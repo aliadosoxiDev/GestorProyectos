@@ -25,7 +25,7 @@ const schema = z.object({
   // IA: `anthropic` (API de Claude) o `local` (worker compatible con OpenAI en la red).
   IA_PROVEEDOR: z.enum(["anthropic", "local"]).default("anthropic"),
   ANTHROPIC_API_KEY: z.string().optional(),
-  IA_LOCAL_URL: z.url().default("http://192.168.2.16:8000/v1"),
+  IA_LOCAL_URL: z.url().optional(),
   IA_LOCAL_API_KEY: z.string().optional(),
   /** Modelo para evaluador, formulador y validador. */
   IA_LOCAL_MODELO: z.string().optional(),
@@ -45,6 +45,9 @@ const schema = z.object({
     ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=anthropic" });
   }
   if (v.IA_PROVEEDOR === "local") {
+    if (!v.IA_LOCAL_URL) {
+      ctx.addIssue({ code: "custom", path: ["IA_LOCAL_URL"], message: "Obligatoria con IA_PROVEEDOR=local" });
+    }
     if (!v.IA_LOCAL_MODELO) {
       ctx.addIssue({ code: "custom", path: ["IA_LOCAL_MODELO"], message: "Obligatorio con IA_PROVEEDOR=local" });
     }

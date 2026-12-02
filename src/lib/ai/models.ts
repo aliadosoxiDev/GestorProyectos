@@ -28,7 +28,8 @@ const local =
   env.IA_PROVEEDOR === "local"
     ? createOpenAICompatible({
         name: "local",
-        baseURL: env.IA_LOCAL_URL,
+        // superRefine en env.ts garantiza IA_LOCAL_URL con proveedor local.
+        baseURL: env.IA_LOCAL_URL!,
         apiKey: env.IA_LOCAL_API_KEY,
         includeUsage: true,
         supportsStructuredOutputs: true,
