@@ -6,7 +6,7 @@ import { guardarMensaje } from "@/features/chat/data/guardar-mensaje";
 import { listarMensajes } from "@/features/chat/data/listar-mensajes";
 import { obtenerContexto } from "@/features/chat/data/obtener-contexto";
 import { MAX_CARACTERES_PREGUNTA, textoDePregunta, turnoSchema } from "@/features/chat/schemas";
-import { MAX_HISTORIAL, responder } from "@/features/chat/server/responder";
+import { MAX_HISTORIAL, prepararExpediente, responder } from "@/features/chat/server/responder";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { requireUser } from "@/lib/auth";
 import { flushTelemetria } from "@/lib/telemetry";
@@ -42,20 +42,25 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
   });
   if (!propia) return error(403, "Esta conversación no es tuya.");
 
+  // El expediente se prepara antes de guardar la pregunta: si no se puede
+  // leer, la pregunta no queda en el historial sin respuesta.
+  let expediente: Awaited<ReturnType<typeof prepararExpediente>>;
+  try {
+    expediente = await prepararExpediente(proyecto);
+  } catch (e) {
+    if (e instanceof ExpedienteDemasiadoGrandeError) return error(413, e.message);
+    console.error("chat-proyecto: no se pudo preparar el expediente:", e);
+    return error(500, "No se pudo leer el expediente. Intenta de nuevo.");
+  }
+
   const pregunta: UIMessage = { id: turno.data.mensaje.id, role: "user", parts: [{ type: "text", text: texto }] };
   await guardarMensaje(conversacionId, pregunta);
   const mensajes = await listarMensajes(conversacionId, MAX_HISTORIAL);
 
-  try {
-    const { respuesta, terminado } = await responder({ proyecto, conversacionId, usuarioId: usuario.id, mensajes });
-    after(async () => {
-      await terminado;
-      await flushTelemetria();
-    });
-    return respuesta;
-  } catch (e) {
-    if (e instanceof ExpedienteDemasiadoGrandeError) return error(413, e.message);
-    console.error("chat-proyecto: no se pudo preparar la respuesta:", e);
-    return error(500, "No se pudo leer el expediente. Intenta de nuevo.");
-  }
+  const { respuesta, terminado } = await responder({ expediente, conversacionId, usuarioId: usuario.id, mensajes });
+  after(async () => {
+    await terminado;
+    await flushTelemetria();
+  });
+  return respuesta;
 }

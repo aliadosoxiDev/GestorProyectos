@@ -11,9 +11,9 @@ import {
 } from "ai";
 import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { aPartes, verificarTamano } from "@/lib/ai/partes-documento";
-import { descargarDocumento } from "@/lib/storage";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import { guardarMensaje } from "../data/guardar-mensaje";
+import { descargarConCache } from "./descargas";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;
@@ -48,13 +48,17 @@ function descripcionProyecto(p: ContextoProyecto): string {
     .join("\n");
 }
 
-/** Descarga el expediente y lo arma como primer mensaje, con punto de caché al final. */
-async function mensajeExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
+/**
+ * Descarga el expediente y lo arma como primer mensaje, con punto de caché al
+ * final. Lanza `ExpedienteDemasiadoGrandeError` si no cabe: la ruta lo llama
+ * antes de guardar la pregunta para no dejarla sin respuesta.
+ */
+export async function prepararExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
   const documentos = await Promise.all(
     proyecto.documentos.map(async (d) => ({
       nombre: d.nombre,
       mimeType: d.mimeType,
-      contenido: await descargarDocumento(d.storagePath),
+      contenido: await descargarConCache(d.storagePath),
     })),
   );
   verificarTamano(documentos, "el chat");
@@ -79,18 +83,18 @@ async function mensajeExpediente(proyecto: ContextoProyecto): Promise<ModelMessa
  * respuesta quedó guardada: la ruta lo espera con `after()`.
  */
 export async function responder({
-  proyecto,
+  expediente,
   conversacionId,
   usuarioId,
   mensajes,
 }: {
-  proyecto: ContextoProyecto;
+  /** Lo que devuelve `prepararExpediente`. */
+  expediente: ModelMessage;
   conversacionId: string;
   usuarioId: string;
   /** Historial guardado, terminando en la pregunta nueva. */
   mensajes: UIMessage[];
 }) {
-  const expediente = await mensajeExpediente(proyecto);
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
