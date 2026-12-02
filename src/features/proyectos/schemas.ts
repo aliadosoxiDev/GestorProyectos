@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
 
@@ -14,13 +15,22 @@ export const TIPOS_PERMITIDOS = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 ] as const;
 
-export const crearProyectoSchema = z.object({
+const opcional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
+
+/** Campos del proyecto sin la regla que cruza departamento y municipio, para poder hacer `.pick()`. */
+export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
   entidad: z.string().trim().min(3, "Mínimo 3 caracteres").max(200),
-  departamento: z.string().trim().max(100).optional().transform((v) => v || null),
-  municipio: z.string().trim().max(100).optional().transform((v) => v || null),
-  descripcion: z.string().trim().max(5000).optional().transform((v) => v || null),
+  departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
+  municipio: opcional(100),
+  descripcion: opcional(5000),
 });
+
+/** Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser de ese departamento. */
+export const crearProyectoSchema = camposProyectoSchema.refine(
+  (d) => d.municipio === null || municipiosDe(d.departamento).includes(d.municipio),
+  { path: ["municipio"], message: "Elige un municipio del departamento" },
+);
 
 export const archivoSchema = z.object({
   proyectoId: z.uuid(),

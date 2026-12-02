@@ -3,12 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent } from "react";
 import { z } from "zod";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
-import { crearProyectoSchema } from "@/features/proyectos/schemas";
+import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
+import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
 import { formatoTamano } from "@/lib/formato";
 
 /**
@@ -24,7 +33,7 @@ type Datos = z.input<typeof crearProyectoSchema>;
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
-const PASO_DATOS = crearProyectoSchema.pick({ nombre: true, entidad: true });
+const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, entidad: true });
 const PASO_EXPEDIENTE = 3;
 
 const VACIO = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "" } satisfies Datos;
@@ -144,8 +153,26 @@ export function AsistenteProyecto() {
         <Step title="Ubicación">
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <CampoTexto id="departamento" etiqueta="Departamento" valor={datos.departamento} onCambio={cambiar("departamento")} errores={errores.departamento} />
-              <CampoTexto id="municipio" etiqueta="Municipio" valor={datos.municipio} onCambio={cambiar("municipio")} errores={errores.municipio} />
+              <CampoSeleccion
+                id="departamento"
+                etiqueta="Departamento"
+                placeholder="Busca un departamento"
+                opciones={NOMBRES_DEPARTAMENTOS}
+                valor={datos.departamento}
+                // El municipio depende del departamento: al cambiarlo se limpia.
+                onCambio={(v) => setDatos((d) => (d.departamento === v ? d : { ...d, departamento: v, municipio: "" }))}
+                errores={errores.departamento}
+              />
+              <CampoSeleccion
+                id="municipio"
+                etiqueta="Municipio"
+                placeholder={datos.departamento ? "Busca un municipio" : "Elige primero el departamento"}
+                opciones={municipiosDe(datos.departamento)}
+                valor={datos.municipio}
+                onCambio={cambiar("municipio")}
+                errores={errores.municipio}
+                deshabilitado={!datos.departamento}
+              />
             </div>
             <div className="space-y-1">
               <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
@@ -223,6 +250,64 @@ function CampoTexto({
         aria-invalid={errores ? true : undefined}
         onChange={(e) => onCambio(e.target.value)}
       />
+      {errores?.map((e) => (
+        <p key={e} className="text-sm text-destructive">{e}</p>
+      ))}
+    </div>
+  );
+}
+
+/** Lista con búsqueda (sin distinguir tildes ni mayúsculas) que solo admite valores de `opciones`. */
+function CampoSeleccion({
+  id,
+  etiqueta,
+  opciones,
+  valor,
+  onCambio,
+  errores,
+  placeholder,
+  deshabilitado,
+}: {
+  id: string;
+  etiqueta: string;
+  opciones: readonly string[];
+  valor: string | undefined;
+  onCambio: (valor: string) => void;
+  errores?: string[];
+  placeholder?: string;
+  deshabilitado?: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {etiqueta}
+      </label>
+      <Combobox
+        items={opciones}
+        value={valor || null}
+        onValueChange={(v) => onCambio(v ?? "")}
+        disabled={deshabilitado}
+        autoHighlight
+      >
+        <ComboboxInput
+          id={id}
+          className="w-full"
+          placeholder={placeholder}
+          aria-invalid={errores ? true : undefined}
+          disabled={deshabilitado}
+          showClear={Boolean(valor)}
+        />
+        <ComboboxContent>
+          <ComboboxEmpty>Sin resultados</ComboboxEmpty>
+          <ComboboxList>
+            {(opcion: string) => (
+              <ComboboxItem key={opcion} value={opcion}>
+                {opcion}
+              </ComboboxItem>
+            )}
+          </ComboboxList>
+        </ComboboxContent>
+      </Combobox>
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
