@@ -146,6 +146,9 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   `.env.produccion` y exigen `CONFIRMAR_PRODUCCION=si pnpm db:migrate:prod`.
 - **IA**: los modelos se eligen por rol en `src/lib/ai/models.ts`. Contexto estable
   (catálogo, documentos) va primero y marcado con `CACHE` para abaratar relecturas.
+  Para probar sin gastar API, `IA_PROVEEDOR=local` en `.env.local` usa el worker
+  local compatible con OpenAI (`IA_LOCAL_URL`, `IA_LOCAL_MODELO`, ver `.env.example`).
+  Volver a Claude es poner `IA_PROVEEDOR=anthropic` y reiniciar `pnpm dev`.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`.
 - **Texto visible**: lo que lee el usuario (páginas, botones, errores, títulos) no usa raya

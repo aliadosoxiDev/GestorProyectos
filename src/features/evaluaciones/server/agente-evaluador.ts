@@ -2,7 +2,7 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type FilePart, type TextPart } from "ai";
 import type { Requisito } from "@/db/schema";
-import { CACHE, MODELOS, modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -122,7 +122,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
 
       return {
         salida: resultado.output,
-        modelo: MODELOS.evaluador,
+        modelo: nombreModelo("evaluador"),
         finishReason: resultado.finishReason,
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,

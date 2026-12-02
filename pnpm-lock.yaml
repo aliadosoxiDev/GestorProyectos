@@ -178,6 +178,9 @@ importers:
       '@ai-sdk/anthropic':
         specifier: ^4.0.112
         version: 4.0.112(zod@4.6.7)
+      '@ai-sdk/openai-compatible':
+        specifier: ^3.0.97
+        version: 3.0.97(zod@4.6.7)
       '@ai-sdk/otel':
         specifier: ^1.0.186
         version: 1.0.186(zod@4.6.7)
@@ -295,6 +298,12 @@ packages:
 
   '@ai-sdk/gateway@4.0.159':
     resolution: {integrity: sha512-TDnLuDYTrEIGPBKSpxY0ZMXBu3VausRr4eEIx9sB70iqYJeNG2cmMaGsAJFWPF/uKyErCVbyjf/Ee+UURtFbbA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/openai-compatible@3.0.97':
+    resolution: {integrity: sha512-nWPBODOJJVZKMpwUJjYf3rpaL2sUJ2XXOcV1SXpbXH/rhZ4WLDSIkIXxt+1IrH4h4kJzE4FTdvz0w+ekHxvegQ==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -5012,6 +5021,12 @@ snapshots:
       '@ai-sdk/provider': 4.0.39
       '@ai-sdk/provider-utils': 5.0.86(zod@4.6.7)
       '@vercel/oidc': 3.2.0
+      zod: 4.6.7
+
+  '@ai-sdk/openai-compatible@3.0.97(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.86(zod@4.6.7)
       zod: 4.6.7
 
   '@ai-sdk/otel@1.0.186(zod@4.6.7)':

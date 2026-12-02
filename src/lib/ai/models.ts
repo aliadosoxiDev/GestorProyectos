@@ -1,5 +1,7 @@
 import "server-only";
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { env } from "@/env";
 
 /**
  * Un modelo por rol de agente. Cambiar de proveedor (p. ej. DeepSeek para las
@@ -18,12 +20,37 @@ export const MODELOS = {
 
 export type RolAgente = keyof typeof MODELOS;
 
+/**
+ * Worker de inferencia local (compatible con OpenAI) para pruebas sin gastar
+ * API. Se activa con `IA_PROVEEDOR=local` en `.env.local`.
+ */
+const local =
+  env.IA_PROVEEDOR === "local"
+    ? createOpenAICompatible({
+        name: "local",
+        baseURL: env.IA_LOCAL_URL,
+        apiKey: env.IA_LOCAL_API_KEY,
+        includeUsage: true,
+        supportsStructuredOutputs: true,
+      })
+    : null;
+
+/** Id del modelo que atiende el rol con el proveedor activo (se guarda en BD). */
+export function nombreModelo(rol: RolAgente): string {
+  if (env.IA_PROVEEDOR === "local") {
+    // superRefine en env.ts garantiza IA_LOCAL_MODELO con proveedor local.
+    const pesado = env.IA_LOCAL_MODELO!;
+    return rol === "lector" ? (env.IA_LOCAL_MODELO_LECTOR ?? pesado) : pesado;
+  }
+  return MODELOS[rol];
+}
+
 export function modelo(rol: RolAgente) {
-  return anthropic(MODELOS[rol]);
+  return local ? local(nombreModelo(rol)) : anthropic(MODELOS[rol]);
 }
 
 /**
- * Opciones por defecto para Claude:
+ * Opciones por defecto para Claude (otros proveedores las ignoran):
  * - `fallbacks: "default"`: si un clasificador de seguridad rechaza el turno
  *   (falso positivo), la API reintenta en un modelo de respaldo.
  * - `effort`: controla profundidad de razonamiento y costo.

@@ -22,8 +22,15 @@ const schema = z.object({
   ALLOWED_EMAILS: z.string().default(""),
   ALLOWED_EMAIL_DOMAINS: z.string().default(""),
 
-  // IA
-  ANTHROPIC_API_KEY: z.string().min(1),
+  // IA: `anthropic` (API de Claude) o `local` (worker compatible con OpenAI en la red).
+  IA_PROVEEDOR: z.enum(["anthropic", "local"]).default("anthropic"),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  IA_LOCAL_URL: z.url().default("http://192.168.2.16:8000/v1"),
+  IA_LOCAL_API_KEY: z.string().optional(),
+  /** Modelo para evaluador, formulador y validador. */
+  IA_LOCAL_MODELO: z.string().optional(),
+  /** Modelo para el rol `lector`. Si falta, usa IA_LOCAL_MODELO. */
+  IA_LOCAL_MODELO_LECTOR: z.string().optional(),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),
@@ -33,6 +40,19 @@ const schema = z.object({
   LANGFUSE_PUBLIC_KEY: z.string().optional(),
   LANGFUSE_SECRET_KEY: z.string().optional(),
   LANGFUSE_BASE_URL: z.url().optional(),
+}).superRefine((v, ctx) => {
+  if (v.IA_PROVEEDOR === "anthropic" && !v.ANTHROPIC_API_KEY) {
+    ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=anthropic" });
+  }
+  if (v.IA_PROVEEDOR === "local") {
+    if (!v.IA_LOCAL_MODELO) {
+      ctx.addIssue({ code: "custom", path: ["IA_LOCAL_MODELO"], message: "Obligatorio con IA_PROVEEDOR=local" });
+    }
+    // El worker local es solo para pruebas en la máquina del desarrollador.
+    if (v.NODE_ENV === "production" && process.env.VERCEL) {
+      ctx.addIssue({ code: "custom", path: ["IA_PROVEEDOR"], message: "El worker local no se usa en despliegues" });
+    }
+  }
 });
 
 const parsed = schema.safeParse(process.env);

@@ -36,6 +36,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",
+    "@ai-sdk/openai-compatible": "^3.0.97",
     "@ai-sdk/otel": "^1.0.186",
     "@base-ui/react": "^1.9.0",
     "@langfuse/otel": "^6.1.1",
