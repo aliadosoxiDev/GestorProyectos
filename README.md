@@ -9,7 +9,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 |---|---|
 | App | Next.js 16 (App Router, Cache Components) + Tailwind 4 |
 | Datos | Supabase Postgres + **Drizzle ORM** (migraciones con `drizzle-kit`) |
-| Auth y archivos | Supabase Auth (Google) + Supabase Storage (bucket privado) |
+| Auth y archivos | Supabase Auth (Google y correo + contraseña) + Supabase Storage (bucket privado) |
 | IA | AI SDK 7 + `@ai-sdk/anthropic` (Claude Sonnet 5.5 / Haiku 5.5) |
 | Orquestación | Inngest (pasos durables, reintentos, revisión humana) |
 | Observabilidad | Langfuse vía OpenTelemetry |
@@ -76,6 +76,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 - **Esquema**: lo crean las migraciones de Drizzle, igual que en remoto. `supabase/migrations/`
   no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.
   Después de `pnpm db:generate`, aplica con `pnpm db:migrate` o `pnpm supabase:setup`.
+- **Correo y contraseña en local**: no pide confirmar el correo; los enlaces de recuperación
+  llegan a Mailpit (`http://127.0.0.1:56324`).
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de
   redirección `http://127.0.0.1:56321/auth/v1/callback` y pon sus credenciales en `supabase/.env`
   (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`); luego
@@ -90,8 +92,12 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 
 ## Puesta en marcha con Supabase remoto
 
-1. **Supabase**: crea el proyecto y activa el proveedor Google en *Authentication → Providers*.
-   Agrega `http://localhost:3000/auth/callback` a las URLs de redirección.
+1. **Supabase**: crea el proyecto y activa los proveedores Google y Email en
+   *Authentication → Providers*. En Email, deja *Confirm email* activo y pon la longitud mínima de
+   contraseña en 8. En *URL Configuration* agrega `http://localhost:3000/**` (y el dominio de
+   producción con `/**`) a las URLs de redirección: la recuperación vuelve a `/auth/callback?next=…`.
+   El SMTP por defecto de Supabase solo envía unos pocos correos por hora: en producción configura
+   uno propio en *Authentication → Emails → SMTP Settings*.
 2. **Variables**: `cp .env.example .env.local` y complétalas, incluida `DB_ENVIRONMENT=development`.
 3. **Base de datos**:
    ```bash

@@ -50,6 +50,7 @@ additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://local
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
+minimum_password_length = 8
 enable_anonymous_sign_ins = false
 
 [auth.email]

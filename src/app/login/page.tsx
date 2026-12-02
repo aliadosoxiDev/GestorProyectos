@@ -1,10 +1,13 @@
 import { Suspense } from "react";
-import Image from "next/image";
+import Link from "next/link";
+import { entrar } from "./actions";
 import { BotonGoogle } from "./boton-google";
+import { FormularioAcceso } from "./formulario-acceso";
+import { TarjetaAcceso } from "./tarjeta-acceso";
 
 const ERRORES: Record<string, string> = {
   no_autorizado: "Tu cuenta no está autorizada para usar esta herramienta.",
-  autenticacion: "No se pudo iniciar sesión. Intenta de nuevo.",
+  autenticacion: "No se pudo iniciar sesión o el enlace expiró. Intenta de nuevo.",
 };
 
 async function MensajeError({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
@@ -16,18 +19,31 @@ async function MensajeError({ searchParams }: { searchParams: PageProps<"/login"
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Image src="/logo.png" alt="Aliados Oxi" width={64} height={64} priority />
-          <h1 className="text-xl font-semibold">Gestor de Proyectos</h1>
-          <p className="text-sm text-slate-500">Herramienta interna de Aliados Oxi</p>
-        </div>
-        <Suspense>
-          <MensajeError searchParams={props.searchParams} />
-        </Suspense>
-        <BotonGoogle />
+    <TarjetaAcceso titulo="Gestor de Proyectos">
+      <Suspense>
+        <MensajeError searchParams={props.searchParams} />
+      </Suspense>
+      <BotonGoogle />
+      <div className="flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" />o con tu correo<span className="h-px flex-1 bg-slate-200" />
       </div>
-    </main>
+      <FormularioAcceso
+        accion={entrar}
+        boton="Entrar"
+        enviando="Entrando…"
+        campos={[
+          { name: "correo", label: "Correo", type: "email", autoComplete: "email" },
+          { name: "contrasena", label: "Contraseña", type: "password", autoComplete: "current-password" },
+        ]}
+      />
+      <div className="flex justify-between text-sm">
+        <Link href="/login/recuperar" className="text-slate-600 hover:underline">
+          ¿Olvidaste tu contraseña?
+        </Link>
+        <Link href="/login/registro" className="font-medium text-slate-900 hover:underline">
+          Crear cuenta
+        </Link>
+      </div>
+    </TarjetaAcceso>
   );
 }

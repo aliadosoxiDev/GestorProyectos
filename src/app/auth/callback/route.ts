@@ -2,7 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { correoAutorizado } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
-/** Retorno del flujo OAuth de Google: intercambia el código por la sesión. */
+/**
+ * Retorno de Google OAuth y de los enlaces por correo (confirmación de cuenta y
+ * recuperación de contraseña): intercambia el código por la sesión.
+ */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
