@@ -19,7 +19,19 @@
     "db:studio:prod": "tsx scripts/con-entorno.ts .env.produccion produccion drizzle-kit studio",
     "db:seed": "tsx scripts/con-entorno.ts .env.local no-produccion tsx scripts/seed.ts",
     "db:seed:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx scripts/seed.ts",
-    "inngest:dev": "inngest-cli dev -u http://localhost:3000/api/inngest"
+    "inngest:dev": "inngest-cli dev -u http://localhost:3000/api/inngest",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:status": "supabase status",
+    "supabase:env": "tsx scripts/supabase-local.ts sync-env",
+    "supabase:setup": "tsx scripts/supabase-local.ts setup",
+    "supabase:reset": "supabase db reset && tsx scripts/supabase-local.ts setup",
+    "langfuse:start": "tsx scripts/langfuse-local.ts start",
+    "langfuse:stop": "tsx scripts/langfuse-local.ts stop",
+    "langfuse:status": "tsx scripts/langfuse-local.ts status",
+    "langfuse:credentials": "tsx scripts/langfuse-local.ts credentials",
+    "langfuse:env": "tsx scripts/langfuse-local.ts sync-env",
+    "langfuse:env:off": "tsx scripts/langfuse-local.ts unsync-env"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",
@@ -49,6 +61,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "inngest-cli": "^1.53.0",
+    "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",

@@ -40,10 +40,55 @@ src/
 test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 data/requisitos/            Catálogo de requisitos por modalidad (JSON)
 drizzle/                    Migraciones SQL generadas
-scripts/                    seed.ts y con-entorno.ts (guardia de entornos de BD)
+scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
+supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
+langfuse/                   Langfuse local en Docker Compose
 ```
 
-## Puesta en marcha
+## Entorno local
+
+Requiere Docker en marcha. La CLI de Supabase va como dependencia de desarrollo
+(`pnpm exec supabase …`), así que no hace falta instalarla aparte.
+
+```bash
+pnpm install
+pnpm supabase:start     # Postgres, Auth, Storage, Studio y Mailpit; crea el bucket `documentos`
+pnpm supabase:env       # escribe las variables del Supabase local en .env.local
+pnpm supabase:setup     # migraciones de Drizzle + catálogo de requisitos (URL local fija)
+pnpm langfuse:start     # opcional: Langfuse local (genera langfuse/.env con sus claves)
+pnpm langfuse:env       # opcional: conecta la app a ese Langfuse
+```
+
+Luego completa a mano en `.env.local` lo que no es de Supabase (`ANTHROPIC_API_KEY`,
+`INNGEST_DEV=1`, `ALLOWED_EMAILS`…) y arranca en dos terminales `pnpm dev` y `pnpm inngest:dev`.
+
+| Servicio | URL |
+|---|---|
+| API de Supabase | `http://127.0.0.1:56321` |
+| Postgres | `postgresql://postgres:postgres@127.0.0.1:56322/postgres` |
+| Studio | `http://127.0.0.1:56323` |
+| Correos de Auth (Mailpit) | `http://127.0.0.1:56324` |
+| Langfuse | `http://localhost:3033` (usuario y clave: `pnpm langfuse:credentials`) |
+| Inngest Dev Server | `http://localhost:8288` |
+
+Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 3031, 3032).
+
+- **Esquema**: lo crean las migraciones de Drizzle, igual que en remoto. `supabase/migrations/`
+  no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.
+  Después de `pnpm db:generate`, aplica con `pnpm db:migrate` o `pnpm supabase:setup`.
+- **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de
+  redirección `http://127.0.0.1:56321/auth/v1/callback` y pon sus credenciales en `supabase/.env`
+  (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`); luego
+  `pnpm supabase:stop && pnpm supabase:start`.
+- **Langfuse local** recibe el contenido completo de prompts y documentos. `pnpm langfuse:env` se
+  niega a escribir en `.env.local` si la base o Supabase no son locales, y `pnpm langfuse:env:off`
+  quita sus variables.
+- **Otros comandos**: `pnpm supabase:status` (URLs y llaves), `pnpm supabase:stop` (conserva los
+  datos), `pnpm supabase:reset` (borra base, usuarios y archivos y vuelve a correr `setup`),
+  `pnpm langfuse:status`, `pnpm langfuse:stop`. Para borrar los datos de Langfuse:
+  `docker compose -p gestor-proyectos-langfuse down -v`.
+
+## Puesta en marcha con Supabase remoto
 
 1. **Supabase**: crea el proyecto y activa el proveedor Google en *Authentication → Providers*.
    Agrega `http://localhost:3000/auth/callback` a las URLs de redirección.

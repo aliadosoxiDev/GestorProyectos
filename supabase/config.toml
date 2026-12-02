@@ -1,0 +1,76 @@
+# Supabase local para desarrollo (CLI oficial en Docker). Pone la infraestructura
+# (Postgres, Auth, Storage, Studio y Mailpit); el esquema lo crean las migraciones
+# de Drizzle (`drizzle/`), nunca `supabase/migrations/`. Ver README → «Entorno local».
+#
+# Puertos 563xx para convivir con otros proyectos locales (543xx y 553xx).
+project_id = "gestor-proyectos-local"
+
+[api]
+enabled = true
+port = 56321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 56322
+shadow_port = 56320
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+# El seed es `pnpm supabase:setup` (catálogo de requisitos de data/requisitos).
+[db.seed]
+enabled = false
+
+[studio]
+enabled = true
+port = 56323
+
+# Correos de Auth (enlaces mágicos, invitaciones): http://127.0.0.1:56324
+[local_smtp]
+enabled = true
+port = 56324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+# Bucket privado de expedientes (SUPABASE_STORAGE_BUCKET). El navegador sube con
+# URL firmada y el servidor lee con la llave secreta, así que no lleva políticas.
+[storage.buckets.documentos]
+public = false
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/**"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enabled = true
+double_confirm_changes = true
+enable_confirmations = false
+
+# Google: credenciales OAuth de desarrollo en supabase/.env (ignorado por Git).
+# En Google Cloud, la URI de redirección autorizada es
+# http://127.0.0.1:56321/auth/v1/callback
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = true
+
+[realtime]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
