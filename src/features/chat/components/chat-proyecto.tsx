@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial } from "../types";
 
@@ -32,6 +33,8 @@ const SUGERENCIAS = [
     text: "¿Hay datos que no coincidan entre documentos?",
   },
 ] satisfies PromptBarComando[];
+
+const textoDe = (m: UIMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
 function textoDeError(error: Error): string {
@@ -90,6 +93,8 @@ function Conversacion({
   mensajesIniciales: UIMessage[];
 }) {
   const final = useRef<HTMLDivElement>(null);
+  /** Hay una pregunta enviada en esta sesión: su indicador sigue visible al responder. */
+  const [preguntoAqui, setPreguntoAqui] = useState(false);
 
   const { messages, sendMessage, status, stop, error, clearError } = useChat({
     id: conversacionId,
@@ -104,6 +109,10 @@ function Conversacion({
   });
 
   const ocupado = status === "submitted" || status === "streaming";
+  const ultimo = messages.at(-1);
+  // Pensando hasta que llega el primer texto de la respuesta.
+  const pensando = status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !textoDe(ultimo));
+  const ultimaPreguntaId = messages.findLast((m) => m.role === "user")?.id;
 
   useEffect(() => {
     final.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -113,6 +122,7 @@ function Conversacion({
     const limpio = texto.trim();
     if (!limpio || ocupado) return;
     clearError();
+    setPreguntoAqui(true);
     void sendMessage({ text: limpio });
   };
 
@@ -136,14 +146,26 @@ function Conversacion({
         )}
 
         {messages.map((m, i) => {
-          const texto = m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
+          const texto = textoDe(m);
           if (m.role === "user") {
             return (
-              <div key={m.id} className="flex justify-end">
-                <p className="max-w-[85%] rounded-lg bg-slate-100 px-3 py-2 text-sm whitespace-pre-wrap">{texto}</p>
+              <div key={m.id} className="space-y-4">
+                <div className="flex justify-end">
+                  <p className="max-w-[85%] rounded-lg bg-slate-100 px-3 py-2 text-sm whitespace-pre-wrap">{texto}</p>
+                </div>
+                {preguntoAqui && m.id === ultimaPreguntaId && (
+                  <ThoughtLine
+                    label="Leyendo el expediente…"
+                    doneLabel="Leyó el expediente en"
+                    working={pensando}
+                    fontSize={14}
+                    className="text-slate-500"
+                  />
+                )}
               </div>
             );
           }
+          if (!texto) return null;
           const escribiendo = status === "streaming" && i === messages.length - 1;
           return (
             <div key={m.id} className="text-sm leading-relaxed">
@@ -152,7 +174,6 @@ function Conversacion({
           );
         })}
 
-        {status === "submitted" && <p className="animate-pulse text-sm text-slate-500">Leyendo el expediente…</p>}
         {error && (
           <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
             {textoDeError(error)}
