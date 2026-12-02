@@ -85,7 +85,9 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   redirección `http://127.0.0.1:56321/auth/v1/callback` y pon sus credenciales en `supabase/.env`
   (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`); luego
   `pnpm supabase:stop && pnpm supabase:start`.
-- **Langfuse local** recibe el contenido completo de prompts y documentos. `pnpm langfuse:env` se
+- **Langfuse local** recibe el contenido completo de prompts y documentos. Un Langfuse remoto
+  solo recibe la medición (modelo, tokens, tiempos y errores sin su mensaje): lo filtra
+  `src/lib/telemetry-sin-contenido.ts` según `LANGFUSE_BASE_URL`. `pnpm langfuse:env` se
   niega a escribir en `.env.local` si la base o Supabase no son locales, y `pnpm langfuse:env:off`
   quita sus variables.
 - **Otros comandos**: `pnpm supabase:status` (URLs y llaves), `pnpm supabase:stop` (conserva los
