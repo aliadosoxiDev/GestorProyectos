@@ -53,13 +53,11 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">Evaluación de completitud</h2>
           <BotonEvaluar proyectoId={proyecto.id} deshabilitado={procesando || proyecto.documentos.length === 0} />
         </div>
-        {evaluacion ? <PanelEvaluacion evaluacion={evaluacion} /> : (
-          <p className="text-sm text-slate-500">Sube los documentos y ejecuta la evaluación.</p>
-        )}
+        <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={proyecto.documentos.length > 0} />
       </section>
     </div>
   );

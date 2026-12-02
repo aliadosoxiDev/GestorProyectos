@@ -1,0 +1,155 @@
+/*
+ * Estilos de MagicBento (tema claro). El foco de luz y el brillo del borde se
+ * controlan con variables CSS que el componente escribe al mover el puntero.
+ */
+
+@property --mb-near {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --mb-hot {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.magic-bento {
+  --mb-surface: linear-gradient(180deg, #ffffff 0%, #f7f7f9 100%);
+  --mb-edge: rgba(24, 24, 27, 0.08);
+  --mb-highlight: rgba(255, 255, 255, 1);
+  --mb-shadow: 0 24px 48px -30px rgba(24, 24, 27, 0.28), 0 8px 18px -14px rgba(24, 24, 27, 0.16);
+  --mb-well: rgba(24, 24, 27, 0.025);
+  --mb-well-edge: rgba(24, 24, 27, 0.06);
+  --mb-glow-rgb: 24, 24, 27;
+  --mb-glow-alpha: 0.5;
+  --mb-spot-alpha: 0.06;
+  --mb-inner-radius: 8px;
+  --mb-pad: 16px;
+  --mb-near: 0;
+  position: relative;
+  display: grid;
+  grid-auto-flow: row dense;
+  width: 100%;
+  transition: --mb-near 400ms ease-out;
+}
+
+.magic-bento[data-cerca] {
+  --mb-near: 1;
+  transition-duration: 150ms;
+}
+
+.magic-bento__cell {
+  position: relative;
+  min-width: 0;
+}
+
+.magic-bento__card {
+  --mb-hot: 0;
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--mb-radius);
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow);
+  isolation: isolate;
+  transition: --mb-hot 320ms ease-out;
+}
+
+.magic-bento__card[data-activo] {
+  --mb-hot: 1;
+  transition-duration: 140ms;
+}
+
+.magic-bento__light {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: radial-gradient(
+    var(--mb-spot-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
+    rgba(var(--mb-glow-rgb), calc(var(--mb-spot-alpha) * var(--mb-hot))) 0%,
+    rgba(var(--mb-glow-rgb), calc(var(--mb-spot-alpha) * var(--mb-hot) * 0.6)) 45%,
+    rgba(var(--mb-glow-rgb), 0) 100%
+  );
+  pointer-events: none;
+}
+
+.magic-bento__rim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--mb-edge),
+    inset 0 1px 0 var(--mb-highlight);
+  pointer-events: none;
+}
+
+.magic-bento__border {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    var(--mb-border-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
+    rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-near))) 0%,
+    rgba(var(--mb-glow-rgb), calc(var(--mb-glow-alpha) * var(--mb-near) * 0.6)) 45%,
+    rgba(var(--mb-glow-rgb), 0) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.magic-bento__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: var(--mb-pad);
+}
+
+/* Recuadro interno para agrupar datos dentro de una tarjeta. */
+.magic-bento__well {
+  border-radius: var(--mb-inner-radius);
+  background: var(--mb-well);
+  box-shadow: inset 0 0 0 1px var(--mb-well-edge);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .magic-bento[data-intro] .magic-bento__cell {
+    animation: magic-bento-entrada 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--mb-i, 0) * 70ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magic-bento,
+  .magic-bento__card {
+    transition: none;
+  }
+}
+
+@keyframes magic-bento-entrada {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,89 +1,370 @@
+import type { CSSProperties, ReactNode } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  Loader2,
+  MinusCircle,
+  ShieldAlert,
+  Sparkles,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
 import { EstadoBadge } from "@/components/estado-badge";
+import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
+import type { Veredicto } from "@/db/schema";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
 import { FormularioRevision } from "./acciones-evaluacion";
+import { CartaSolicitud } from "./carta-solicitud";
+import { TablaRequisitos } from "./tabla-requisitos";
 
-/** Resultado de la última evaluación: conteos, revisión humana, riesgos y tabla por requisito. */
-export function PanelEvaluacion({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
-  if (evaluacionEnProceso(evaluacion.estado)) {
-    return <p className="rounded-lg bg-blue-50 p-4 text-sm text-blue-800">El agente está revisando el expediente. Esto puede tardar unos minutos…</p>;
-  }
-  if (evaluacion.estado === "fallida") {
-    return <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700">La evaluación falló: {evaluacion.error}</p>;
-  }
+/** Tonos de tarjeta: superficie, borde y color del brillo. */
+const TONOS = {
+  neutro: {},
+  azul: { "--mb-glow-rgb": "37, 99, 235" },
+  ambar: {
+    "--mb-surface": "linear-gradient(180deg, #fffdf4 0%, #fef8e1 100%)",
+    "--mb-edge": "rgba(217, 119, 6, 0.28)",
+    "--mb-glow-rgb": "217, 119, 6",
+  },
+  esmeralda: {
+    "--mb-surface": "linear-gradient(180deg, #f8fffb 0%, #ecfdf5 100%)",
+    "--mb-edge": "rgba(5, 150, 105, 0.22)",
+    "--mb-glow-rgb": "5, 150, 105",
+  },
+  rosa: {
+    "--mb-surface": "linear-gradient(180deg, #fffafa 0%, #fef2f2 100%)",
+    "--mb-edge": "rgba(225, 29, 72, 0.22)",
+    "--mb-glow-rgb": "225, 29, 72",
+  },
+} satisfies Record<string, Record<string, string>>;
 
-  const resultados = [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden);
-  const conteo = (v: string) => resultados.filter((r) => r.veredicto === v).length;
+type Tono = keyof typeof TONOS;
+
+/** Solo el color del brillo de un tono, sin cambiar la superficie. */
+const brillo = (tono: Tono): CSSProperties =>
+  ({ "--mb-glow-rgb": (TONOS[tono] as Record<string, string>)["--mb-glow-rgb"] }) as CSSProperties;
+const tono = (nombre: Tono) => TONOS[nombre] as CSSProperties;
+
+function Encabezado({ icono, titulo, extra }: { icono: ReactNode; titulo: string; extra?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+      {icono}
+      <h3>{titulo}</h3>
+      {extra && <span className="ml-auto">{extra}</span>}
+    </div>
+  );
+}
+
+function RiesgoItem({ texto }: { texto: string }) {
+  const corte = texto.indexOf(":");
+  const tieneTitulo = corte > 0 && corte <= 60 && !texto.slice(0, corte).includes("\n");
+  const titulo = tieneTitulo ? texto.slice(0, corte + 1) : null;
+  const detalle = tieneTitulo ? texto.slice(corte + 1).trimStart() : texto;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <EstadoBadge estado={evaluacion.estado} />
-        <span>✅ {conteo("cumple")} cumplen</span>
-        <span>⚠️ {conteo("parcial")} parciales</span>
-        <span>❌ {conteo("no_cumple")} faltan</span>
-        <span className="flex gap-x-3 border-l border-slate-300 pl-3 text-slate-500">
-          <span>{evaluacion.modelo}</span>
-          <span>
-            {evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens entrada /{" "}
-            {evaluacion.tokensSalida.toLocaleString("es-CO")} salida
-          </span>
-        </span>
+    <li className="flex items-start gap-2.5">
+      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+      <span className="min-w-0">
+        {titulo && <span className="font-semibold text-slate-900">{titulo} </span>}
+        <span className="text-slate-700">{detalle}</span>
+      </span>
+    </li>
+  );
+}
+
+/** Resultado de la última evaluación: resumen en grilla bento, detalle por requisito y carta. */
+export function PanelEvaluacion({
+  evaluacion,
+  tieneDocumentos = true,
+}: {
+  evaluacion?: EvaluacionDetalle;
+  tieneDocumentos?: boolean;
+}) {
+  if (!evaluacion) {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+        <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500" />
+        <p>
+          {tieneDocumentos
+            ? "El expediente ya tiene soportes cargados. Usa Evaluar completitud para contrastarlos con el catálogo de requisitos."
+            : "Sube los documentos del expediente y ejecuta la evaluación para verificar el cumplimiento de requisitos."}
+        </p>
       </div>
+    );
+  }
 
-      {evaluacion.estado === "esperando_revision" && <FormularioRevision evaluacionId={evaluacion.id} />}
-      {evaluacion.comentarioRevision && (
-        <p className="text-sm text-slate-600">Comentario de revisión: {evaluacion.comentarioRevision}</p>
-      )}
+  if (evaluacionEnProceso(evaluacion.estado)) return <PanelEnProceso evaluacion={evaluacion} />;
 
-      {evaluacion.resumen && <p className="whitespace-pre-line rounded-lg border border-slate-200 bg-white p-4 text-sm">{evaluacion.resumen}</p>}
+  if (evaluacion.estado === "fallida") {
+    return (
+      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+        <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600" />
+        <div className="space-y-1">
+          <p className="text-sm text-red-800">
+            La evaluación falló: {evaluacion.error ?? "ocurrió un error inesperado al procesar el expediente."}
+          </p>
+          <p className="text-xs text-red-700/80">
+            Revisa los documentos cargados y vuelve a ejecutar Evaluar completitud.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-      {evaluacion.riesgos.length > 0 && (
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <h3 className="mb-2 text-sm font-semibold">Riesgos</h3>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {evaluacion.riesgos.map((r) => <li key={r}>{r}</li>)}
+  return <PanelResultados evaluacion={evaluacion} />;
+}
+
+function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
+  const enCurso = evaluacion.estado === "en_curso";
+  const etapas = [
+    { nombre: "En cola", estado: enCurso ? "listo" : "activo" },
+    { nombre: "Evaluación del agente", estado: enCurso ? "activo" : "pendiente" },
+    { nombre: "Revisión humana", estado: "pendiente" },
+  ] as const;
+
+  const items: MagicBentoItem[] = [
+    {
+      id: "proceso-detalle",
+      colSpan: 3,
+      style: brillo("azul"),
+      content: (
+        <div className="flex flex-1 flex-col gap-3">
+          <Encabezado
+            icono={<Loader2 size={15} className="animate-spin text-blue-600" />}
+            titulo="Evaluación en proceso"
+            extra={<EstadoBadge estado={evaluacion.estado} />}
+          />
+          <p className="text-sm leading-relaxed text-slate-600">
+            {enCurso
+              ? "El agente está contrastando los documentos con el catálogo de requisitos. Puede tardar unos minutos según el tamaño de los soportes."
+              : "La evaluación espera turno en la cola de ejecución."}{" "}
+            La vista se actualiza sola al terminar.
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: "proceso-etapas",
+      style: brillo("azul"),
+      content: (
+        <div className="flex flex-1 flex-col gap-3">
+          <Encabezado icono={<ClipboardList size={15} className="text-slate-700" />} titulo="Etapas" />
+          <ol className="space-y-2 text-xs">
+            {etapas.map((etapa, indice) => (
+              <li key={etapa.nombre} className="flex items-center gap-2.5">
+                {etapa.estado === "listo" ? (
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-emerald-600 text-white">
+                    <Check size={10} strokeWidth={3} />
+                  </span>
+                ) : etapa.estado === "activo" ? (
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700">
+                    <Loader2 size={10} className="animate-spin" />
+                  </span>
+                ) : (
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full border border-slate-300 text-[10px] font-medium text-slate-400">
+                    {indice + 1}
+                  </span>
+                )}
+                <span className={etapa.estado === "pendiente" ? "text-slate-400" : "font-medium text-slate-800"}>
+                  {etapa.nombre}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ),
+    },
+  ];
+
+  return <MagicBento items={items} rowHeight={120} />;
+}
+
+function Conteo({ icono, etiqueta, valor, tenue }: { icono: ReactNode; etiqueta: string; valor: number; tenue?: boolean }) {
+  return (
+    <li className="flex items-center justify-between gap-2">
+      <span className={`flex items-center gap-1.5 ${tenue ? "text-slate-500" : "text-slate-700"}`}>
+        {icono}
+        {etiqueta}
+      </span>
+      <span className={`tabular-nums ${tenue ? "font-medium text-slate-600" : "font-semibold text-slate-900"}`}>
+        {valor}
+      </span>
+    </li>
+  );
+}
+
+function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
+  const resultados = [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden);
+  const conteo = (v: Veredicto) => resultados.filter((r) => r.veredicto === v).length;
+
+  const cumplen = conteo("cumple");
+  const parciales = conteo("parcial");
+  const faltan = conteo("no_cumple");
+  const noAplica = conteo("no_aplica");
+  // Porcentaje y barra usan la misma base: solo los requisitos que aplican.
+  const evaluables = cumplen + parciales + faltan;
+  const porcentaje = evaluables > 0 ? Math.round((cumplen / evaluables) * 100) : null;
+  const ancho = (n: number) => `${(n / evaluables) * 100}%`;
+
+  const tonoCumplimiento: Tono =
+    evaluables === 0 ? "neutro" : faltan === 0 && parciales === 0 ? "esmeralda" : cumplen > 0 || parciales > 0 ? "ambar" : "rosa";
+
+  const esperandoRevision = evaluacion.estado === "esperando_revision";
+  const aprobada = evaluacion.estado === "aprobada";
+
+  const items: MagicBentoItem[] = [
+    {
+      id: "cumplimiento",
+      colSpan: 2,
+      style: brillo(tonoCumplimiento),
+      content: (
+        <div className="flex flex-1 flex-col gap-3">
+          <Encabezado
+            icono={<CheckCircle2 size={15} className="text-slate-700" />}
+            titulo="Cumplimiento"
+            extra={
+              <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                {cumplen}/{evaluables}
+              </span>
+            }
+          />
+          {porcentaje === null ? (
+            <p className="text-sm text-slate-600">Ningún requisito del catálogo aplica a este proyecto.</p>
+          ) : (
+            <>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{porcentaje}%</span>
+                <span className="text-xs text-slate-500">de los requisitos que aplican</span>
+              </div>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                {cumplen > 0 && <span className="bg-emerald-500" style={{ width: ancho(cumplen) }} />}
+                {parciales > 0 && <span className="bg-amber-400" style={{ width: ancho(parciales) }} />}
+                {faltan > 0 && <span className="bg-rose-500" style={{ width: ancho(faltan) }} />}
+              </div>
+            </>
+          )}
+          <ul className="mt-auto grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-2">
+            <Conteo icono={<CheckCircle2 size={13} className="text-emerald-600" />} etiqueta="Cumplen" valor={cumplen} />
+            <Conteo icono={<AlertTriangle size={13} className="text-amber-600" />} etiqueta="Parciales" valor={parciales} />
+            <Conteo icono={<XCircle size={13} className="text-rose-600" />} etiqueta="Faltan" valor={faltan} />
+            {noAplica > 0 && (
+              <Conteo
+                icono={<MinusCircle size={13} className="text-slate-400" />}
+                etiqueta="No aplican"
+                valor={noAplica}
+                tenue
+              />
+            )}
           </ul>
         </div>
-      )}
+      ),
+    },
+    {
+      id: "revision",
+      colSpan: 2,
+      style: tono(esperandoRevision ? "ambar" : aprobada ? "esmeralda" : "rosa"),
+      content: esperandoRevision ? (
+        <div className="flex flex-1 flex-col gap-3">
+          <Encabezado
+            icono={<ShieldAlert size={15} className="text-amber-700" />}
+            titulo="Revisión humana"
+            extra={
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                Pendiente
+              </span>
+            }
+          />
+          <FormularioRevision evaluacionId={evaluacion.id} integrado />
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col gap-3">
+          <Encabezado
+            icono={<UserCheck size={15} className={aprobada ? "text-emerald-700" : "text-rose-700"} />}
+            titulo="Revisión humana"
+            extra={<EstadoBadge estado={evaluacion.estado} />}
+          />
+          <p className="text-sm font-medium text-slate-900">
+            {aprobada
+              ? "Evaluación aprobada. El proyecto pasó a formulación."
+              : "Evaluación rechazada. El proyecto volvió a borrador."}
+          </p>
+          {evaluacion.comentarioRevision ? (
+            <div className="magic-bento__well mt-auto p-3 text-sm text-slate-700">
+              <p className="mb-1 text-xs font-medium text-slate-500">Comentario de revisión</p>
+              <p className="whitespace-pre-line leading-relaxed">{evaluacion.comentarioRevision}</p>
+            </div>
+          ) : (
+            <p className="mt-auto text-xs text-slate-500">No se registraron comentarios en esta revisión.</p>
+          )}
+        </div>
+      ),
+    },
+  ];
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              <th className="px-4 py-2">Requisito</th>
-              <th className="px-4 py-2">Veredicto</th>
-              <th className="px-4 py-2">Justificación</th>
-              <th className="px-4 py-2">Acción requerida</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200 align-top">
-            {resultados.map((r) => (
-              <tr key={r.id}>
-                <td className="px-4 py-2">
-                  <span className="font-mono text-xs text-slate-500">{r.requisito.codigo}</span>
-                  <p>{r.requisito.nombre}</p>
-                </td>
-                <td className="px-4 py-2"><EstadoBadge estado={r.veredicto} /></td>
-                <td className="px-4 py-2">
-                  {r.justificacion}
-                  {r.documentosSoporte.length > 0 && (
-                    <p className="mt-1 text-xs text-slate-500">Soportes: {r.documentosSoporte.join(", ")}</p>
-                  )}
-                </td>
-                <td className="px-4 py-2">{r.accionRequerida ?? "Ninguna"}</td>
-              </tr>
+  const tieneRiesgos = evaluacion.riesgos.length > 0;
+
+  if (evaluacion.resumen) {
+    items.push({
+      id: "resumen",
+      colSpan: tieneRiesgos ? 2 : 4,
+      content: (
+        <div className="flex flex-1 flex-col gap-2.5">
+          <Encabezado icono={<FileText size={15} className="text-slate-700" />} titulo="Resumen ejecutivo" />
+          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{evaluacion.resumen}</p>
+        </div>
+      ),
+    });
+  }
+
+  if (tieneRiesgos) {
+    items.push({
+      id: "riesgos",
+      colSpan: evaluacion.resumen ? 2 : 4,
+      style: brillo("ambar"),
+      content: (
+        <div className="flex flex-1 flex-col gap-2.5">
+          <Encabezado
+            icono={<AlertTriangle size={15} className="text-amber-600" />}
+            titulo="Riesgos detectados"
+            extra={
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800">
+                {evaluacion.riesgos.length}
+              </span>
+            }
+          />
+          <ul className="space-y-2.5 text-sm leading-relaxed">
+            {evaluacion.riesgos.map((riesgo, indice) => (
+              // Los riesgos son texto libre del modelo y pueden repetirse.
+              <RiesgoItem key={indice} texto={riesgo} />
             ))}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </div>
+      ),
+    });
+  }
 
-      {evaluacion.cartaSolicitud && (
-        <details className="rounded-lg border border-slate-200 bg-white p-4">
-          <summary className="cursor-pointer text-sm font-semibold">Borrador de carta a la entidad</summary>
-          <p className="mt-3 whitespace-pre-line text-sm">{evaluacion.cartaSolicitud}</p>
-        </details>
-      )}
+  return (
+    <div className="space-y-3">
+      {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
+      <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />
+
+      <p className="flex flex-wrap gap-x-3 px-1 text-xs text-slate-500">
+        <span className="font-mono">{evaluacion.modelo ?? "Modelo no registrado"}</span>
+        <span className="tabular-nums">{evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens de entrada</span>
+        <span className="tabular-nums">{evaluacion.tokensSalida.toLocaleString("es-CO")} de salida</span>
+        {evaluacion.tokensCacheLectura > 0 && (
+          <span className="tabular-nums">{evaluacion.tokensCacheLectura.toLocaleString("es-CO")} leídos de caché</span>
+        )}
+      </p>
+
+      <TablaRequisitos resultados={resultados} />
+
+      {evaluacion.cartaSolicitud && <CartaSolicitud texto={evaluacion.cartaSolicitud} />}
     </div>
   );
 }
