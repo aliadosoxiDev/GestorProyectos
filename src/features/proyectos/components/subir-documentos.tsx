@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
 import { archivoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 type DocumentoSubido = { nombre: string; tamanoBytes: number };
 
@@ -18,6 +19,7 @@ export function SubirDocumentos({
   const [pendiente, iniciar] = useTransition();
   const [progreso, setProgreso] = useState<string | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
+  const [arrastrando, setArrastrando] = useState(false);
 
   function subir(archivos: FileList | null) {
     if (!archivos?.length) return;
@@ -59,7 +61,23 @@ export function SubirDocumentos({
 
   return (
     <div className="space-y-2">
-      <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white px-6 py-8 text-center hover:border-slate-400">
+      <label
+        // Sin estos manejadores el navegador abre el archivo soltado en vez de subirlo.
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!pendiente) setArrastrando(true);
+        }}
+        onDragLeave={() => setArrastrando(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setArrastrando(false);
+          if (!pendiente) subir(e.dataTransfer.files);
+        }}
+        className={cn(
+          "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white px-6 py-8 text-center hover:border-slate-400",
+          arrastrando && "border-slate-500 bg-slate-50",
+        )}
+      >
         <span className="text-sm font-medium">{pendiente ? progreso : "Selecciona o arrastra los documentos del expediente"}</span>
         <span className="mt-1 text-xs text-slate-500">PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo</span>
         <input
