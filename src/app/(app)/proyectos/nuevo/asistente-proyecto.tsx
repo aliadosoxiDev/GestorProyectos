@@ -3,14 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox";
+import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
@@ -178,7 +171,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
                 <CampoSeleccion
                   id="departamento"
                   etiqueta="Departamento"
-                  placeholder="Busca un departamento"
+                  placeholder="Elige un departamento"
                   opciones={NOMBRES_DEPARTAMENTOS}
                   valor={datos.departamento}
                   // El municipio depende del departamento: al cambiarlo se limpia.
@@ -188,7 +181,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
                 <CampoSeleccion
                   id="municipio"
                   etiqueta="Municipio"
-                  placeholder={datos.departamento ? "Busca un municipio" : "Elige primero el departamento"}
+                  placeholder={datos.departamento ? "Elige un municipio" : "Elige primero el departamento"}
                   opciones={municipiosDe(datos.departamento)}
                   valor={datos.municipio}
                   onCambio={(v) => cambiarUbicacion({ departamento: datos.departamento, municipio: v })}
@@ -323,7 +316,7 @@ function CampoTexto({
   );
 }
 
-/** Lista con búsqueda (sin distinguir tildes ni mayúsculas) que solo admite valores de `opciones`. */
+/** Lista desplegable que solo admite valores de `opciones`. */
 function CampoSeleccion({
   id,
   etiqueta,
@@ -348,32 +341,16 @@ function CampoSeleccion({
       <label htmlFor={id} className="text-sm font-medium">
         {etiqueta}
       </label>
-      <Combobox
-        items={opciones}
-        value={valor || null}
-        onValueChange={(v) => onCambio(v ?? "")}
+      <GlideSelect
+        id={id}
+        fullWidth
+        options={opciones}
+        value={valor ?? ""}
+        onChange={onCambio}
+        placeholder={placeholder}
+        ariaInvalid={Boolean(errores)}
         disabled={deshabilitado}
-        autoHighlight
-      >
-        <ComboboxInput
-          id={id}
-          className="w-full"
-          placeholder={placeholder}
-          aria-invalid={errores ? true : undefined}
-          disabled={deshabilitado}
-          showClear={Boolean(valor)}
-        />
-        <ComboboxContent>
-          <ComboboxEmpty>Sin resultados</ComboboxEmpty>
-          <ComboboxList>
-            {(opcion: string) => (
-              <ComboboxItem key={opcion} value={opcion}>
-                {opcion}
-              </ComboboxItem>
-            )}
-          </ComboboxList>
-        </ComboboxContent>
-      </Combobox>
+      />
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}

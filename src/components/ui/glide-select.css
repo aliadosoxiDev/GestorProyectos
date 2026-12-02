@@ -1,0 +1,266 @@
+/*
+ * Estilos del GlideSelect. Los colores derivan de los tokens de shadcn
+ * (globals.css), así que siguen el tema claro y el oscuro sin props.
+ * Las variables se repiten en el menú porque vive en un portal.
+ */
+.glide-select,
+.glide-select__menu {
+  --gs-accent: var(--foreground);
+  --gs-field: color-mix(in oklch, var(--foreground) 5%, transparent);
+  --gs-field-hover: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --gs-surface: var(--popover);
+  --gs-highlight: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --gs-text: var(--foreground);
+  --gs-muted: var(--muted-foreground);
+  --gs-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.glide-select {
+  position: relative;
+  display: inline-block;
+}
+
+.glide-select[data-full] {
+  display: block;
+  width: 100%;
+}
+
+.glide-select[data-disabled] {
+  opacity: 0.5;
+}
+
+.glide-select__trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--gs-chip);
+  margin: 0;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--gs-inner-radius);
+  background: var(--gs-field);
+  color: var(--gs-text);
+  font-family: inherit;
+  font-size: var(--gs-font);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 100ms ease,
+    box-shadow 100ms ease,
+    transform 160ms var(--gs-ease-out);
+}
+
+.glide-select[data-full] .glide-select__trigger {
+  width: 100%;
+}
+
+.glide-select__trigger:disabled {
+  cursor: not-allowed;
+}
+
+.glide-select__trigger:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+
+.glide-select__trigger[aria-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--destructive), 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glide-select__trigger:not(:disabled):hover {
+    background: var(--gs-field-hover);
+  }
+}
+
+.glide-select__trigger[aria-expanded="true"] {
+  background: var(--gs-field-hover);
+}
+
+.glide-select__trigger:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.glide-select[data-full] .glide-select__trigger:not(:disabled):active {
+  transform: scale(0.99);
+}
+
+.glide-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.glide-select__label[data-empty] {
+  color: var(--gs-muted);
+}
+
+.glide-select[data-swap] .glide-select__label {
+  animation: gs-swap 160ms ease;
+}
+
+@keyframes gs-swap {
+  from {
+    opacity: 0.6;
+    filter: blur(2px);
+  }
+}
+
+.glide-select__chevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: color-mix(in oklch, var(--gs-text) 55%, transparent);
+  transition: transform 200ms var(--gs-ease-out);
+}
+
+.glide-select__trigger[aria-expanded="true"] .glide-select__chevron {
+  transform: rotate(180deg);
+}
+
+.glide-select__menu {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--gs-radius);
+  background: var(--gs-surface);
+  color: var(--gs-text);
+  box-shadow: 0 4px 16px color-mix(in oklch, black 18%, transparent);
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity var(--gs-pop) var(--gs-ease-out),
+    transform var(--gs-pop) var(--gs-ease-out);
+}
+
+.glide-select__menu[data-state="open"] {
+  opacity: 1;
+  transform: none;
+}
+
+.glide-select__menu[data-state="closed"] {
+  transition-duration: var(--gs-pop-out);
+  pointer-events: none;
+}
+
+.glide-select__list {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  touch-action: pan-y;
+}
+
+.glide-select__pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--gs-row);
+  border-radius: var(--gs-inner-radius);
+  background: var(--gs-highlight);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--gs-glide) var(--gs-ease-out),
+    opacity 150ms ease;
+}
+
+.glide-select__option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--gs-row);
+  padding: 0 8px 0 10px;
+  border-radius: var(--gs-inner-radius);
+  color: var(--gs-text);
+  font-size: var(--gs-font);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease;
+}
+
+.glide-select__option[aria-selected="true"] {
+  background: color-mix(in oklch, var(--gs-highlight) 60%, transparent);
+}
+
+.glide-select__list[data-live] .glide-select__option[aria-selected="true"] {
+  background: transparent;
+}
+
+.glide-select__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.glide-select__tag {
+  flex-shrink: 0;
+  color: var(--gs-muted);
+  font-size: calc(var(--gs-font) - 2px);
+}
+
+.glide-select__check {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--gs-accent);
+  visibility: hidden;
+}
+
+.glide-select__check[data-on] {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide-select__menu {
+    transform: none !important;
+    transition: opacity var(--gs-pop) ease;
+  }
+
+  .glide-select__menu[data-state="closed"] {
+    transition-duration: var(--gs-pop-out);
+  }
+
+  .glide-select__pill {
+    transition: opacity 150ms ease;
+  }
+
+  .glide-select__chevron {
+    transition: none;
+  }
+
+  .glide-select__trigger {
+    transition:
+      background-color 100ms ease,
+      box-shadow 100ms ease;
+  }
+
+  .glide-select__trigger:not(:disabled):active,
+  .glide-select[data-full] .glide-select__trigger:not(:disabled):active {
+    transform: none;
+  }
+
+  .glide-select[data-swap] .glide-select__label {
+    animation: none;
+  }
+}
