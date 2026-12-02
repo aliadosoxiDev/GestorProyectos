@@ -1,1 +1,0 @@
-Gestor de proyectos de aliados oxi

@@ -1,0 +1,70 @@
+{
+  "_nota": "EJEMPLO. Reemplazar con la matriz real de requisitos de Aliados Oxi antes de usar en producción. Los códigos deben ser únicos por modalidad.",
+  "modalidad": "oxi_reconstruccion",
+  "requisitos": [
+    {
+      "codigo": "REC-01",
+      "nombre": "Documento técnico de la UNGRD",
+      "descripcion": "Documento técnico vinculante expedido por la Unidad Nacional para la Gestión del Riesgo de Desastres que soporta la afectación por la emergencia.",
+      "categoria": "Emergencia",
+      "responsable": "UNGRD",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-02",
+      "nombre": "Certificación de titularidad del predio",
+      "descripcion": "Certificado que acredita que el predio donde se ejecuta el proyecto es de propiedad de la entidad territorial.",
+      "categoria": "Certificaciones",
+      "responsable": "Entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-03",
+      "nombre": "Certificación de disponibilidad de servicios públicos",
+      "descripcion": "Certificado de disponibilidad de servicios públicos domiciliarios para el predio del proyecto.",
+      "categoria": "Certificaciones",
+      "responsable": "Empresa de servicios públicos / entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-04",
+      "nombre": "Certificación de sostenibilidad",
+      "descripcion": "Compromiso de la entidad de asumir la operación y el mantenimiento del proyecto una vez entregado.",
+      "categoria": "Certificaciones",
+      "responsable": "Entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-05",
+      "nombre": "Certificación de no financiación con otras fuentes",
+      "descripcion": "Certificado de exclusividad de recursos: el proyecto no ha sido financiado ni está en trámite de financiación con otras fuentes.",
+      "categoria": "Certificaciones",
+      "responsable": "Entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-06",
+      "nombre": "Diagnóstico y árbol de problemas",
+      "descripcion": "Diagnóstico de la situación con datos de la población afectada y árbol de problemas coherente con la MGA.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-07",
+      "nombre": "Presupuesto detallado",
+      "descripcion": "Presupuesto con costos directos, gerencia e interventoría, con análisis de precios unitarios.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "REC-08",
+      "nombre": "Localización georreferenciada",
+      "descripcion": "Mapa o coordenadas del proyecto en el sistema de referencia MAGNA-SIRGAS.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    }
+  ]
+}

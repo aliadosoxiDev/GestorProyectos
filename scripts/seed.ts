@@ -1,0 +1,76 @@
+/**
+ * Carga el catálogo de requisitos desde data/requisitos/*.json (upsert por
+ * modalidad + código) y crea el bucket privado de documentos si no existe.
+ *
+ *   pnpm db:seed
+ */
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { config } from "dotenv";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { z } from "zod";
+import * as schema from "../src/db/schema";
+
+config({ path: ".env.local" });
+
+const archivoSchema = z.object({
+  modalidad: z.enum(schema.modalidad.enumValues),
+  requisitos: z.array(
+    z.object({
+      codigo: z.string().min(1),
+      nombre: z.string().min(1),
+      descripcion: z.string().min(1),
+      categoria: z.string().min(1),
+      responsable: z.string().optional(),
+      obligatorio: z.boolean().default(true),
+    }),
+  ),
+});
+
+async function main() {
+  const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
+  const db = drizzle(client, { schema, casing: "snake_case" });
+
+  const dir = path.join(process.cwd(), "data/requisitos");
+  for (const archivo of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
+    const { modalidad, requisitos } = archivoSchema.parse(
+      JSON.parse(await readFile(path.join(dir, archivo), "utf8")),
+    );
+    const filas = requisitos.map((r, i) => ({ ...r, modalidad, orden: i + 1 }));
+
+    await db
+      .insert(schema.requisitos)
+      .values(filas)
+      .onConflictDoUpdate({
+        target: [schema.requisitos.modalidad, schema.requisitos.codigo],
+        set: {
+          nombre: sql`excluded.nombre`,
+          descripcion: sql`excluded.descripcion`,
+          categoria: sql`excluded.categoria`,
+          responsable: sql`excluded.responsable`,
+          obligatorio: sql`excluded.obligatorio`,
+          orden: sql`excluded.orden`,
+          activo: sql`true`,
+        },
+      });
+    console.log(`✓ ${archivo}: ${filas.length} requisitos (${modalidad})`);
+  }
+  await client.end();
+
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "documentos";
+  const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
+  const { data: existente } = await supabase.storage.getBucket(bucket);
+  if (!existente) {
+    const { error } = await supabase.storage.createBucket(bucket, { public: false, fileSizeLimit: "50MB" });
+    if (error) throw error;
+    console.log(`✓ Bucket privado "${bucket}" creado`);
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

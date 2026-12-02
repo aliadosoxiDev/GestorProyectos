@@ -1,0 +1,20 @@
+import { eventType } from "inngest";
+import { z } from "zod";
+
+/** Se pide una evaluación de completitud del expediente. */
+export const evaluacionSolicitada = eventType("evaluacion/solicitada", {
+  schema: z.object({
+    evaluacionId: z.uuid(),
+    proyectoId: z.uuid(),
+  }),
+});
+
+/** Un humano aprobó o rechazó el resultado de una evaluación. */
+export const evaluacionRevisada = eventType("evaluacion/revisada", {
+  schema: z.object({
+    evaluacionId: z.uuid(),
+    aprobada: z.boolean(),
+    comentario: z.string().nullable(),
+    revisorId: z.uuid(),
+  }),
+});

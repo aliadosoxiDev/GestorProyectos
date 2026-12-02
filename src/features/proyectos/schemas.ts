@@ -1,0 +1,38 @@
+import { z } from "zod";
+
+export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
+
+export const TIPOS_PERMITIDOS = [
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "text/plain",
+  "text/csv",
+  "text/markdown",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+
+export const crearProyectoSchema = z.object({
+  nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
+  entidad: z.string().trim().min(3, "Mínimo 3 caracteres").max(200),
+  departamento: z.string().trim().max(100).optional().transform((v) => v || null),
+  municipio: z.string().trim().max(100).optional().transform((v) => v || null),
+  descripcion: z.string().trim().max(5000).optional().transform((v) => v || null),
+});
+
+export const archivoSchema = z.object({
+  proyectoId: z.uuid(),
+  nombre: z.string().trim().min(1).max(255),
+  mimeType: z.enum(TIPOS_PERMITIDOS, { error: "Tipo de archivo no soportado" }),
+  tamanoBytes: z.number().int().positive().max(MAX_TAMANO_DOCUMENTO, "Máximo 50 MB por archivo"),
+});
+
+export const registrarDocumentoSchema = archivoSchema.extend({ storagePath: z.string().min(1) });
+
+export const revisionSchema = z.object({
+  evaluacionId: z.uuid(),
+  aprobada: z.boolean(),
+  comentario: z.string().trim().max(5000).nullable(),
+});
