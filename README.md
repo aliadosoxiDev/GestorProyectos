@@ -40,6 +40,7 @@ src/
   proxy.ts                  Refresco de sesión y redirección a /login
 test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 test/migraciones.test.ts    Integridad del journal de Drizzle
+test/db/                    Base desechable y fixtures de los tests contra Postgres (*.db.test.ts)
 docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
 data/requisitos/            Catálogo de requisitos por modalidad (JSON)
 drizzle/                    Migraciones SQL generadas
@@ -90,6 +91,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   `src/lib/telemetry-sin-contenido.ts` según `LANGFUSE_BASE_URL`. `pnpm langfuse:env` se
   niega a escribir en `.env.local` si la base o Supabase no son locales, y `pnpm langfuse:env:off`
   quita sus variables.
+- **Tests contra Postgres**: `pnpm test:db` corre los `*.db.test.ts` en una base desechable del
+  Supabase local (ver `docs/operaciones/tests-contra-postgres.md`).
 - **Otros comandos**: `pnpm supabase:status` (URLs y llaves), `pnpm supabase:stop` (conserva los
   datos), `pnpm supabase:reset` (borra base, usuarios y archivos y vuelve a correr `setup`),
   `pnpm langfuse:status`, `pnpm langfuse:stop`. Para borrar los datos de Langfuse:
@@ -170,8 +173,9 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   - Ámbitos: la feature (`proyectos`, `evaluaciones`) o el área (`auth`, `db`, `ui`, `ia`,
     `inngest`, `deps`). Se omite si el cambio es transversal.
 - **Calidad**: `pnpm quality` (docs:check, lint sin advertencias, typecheck y Vitest) debe pasar
-  antes de subir cambios; CI lo corre junto con el build, gitleaks y la verificación
-  de migraciones.
+  antes de subir cambios; CI lo corre junto con el build, gitleaks, la verificación
+  de migraciones y `pnpm test:db`. Si el cambio toca `data/` o el esquema, corre también
+  `pnpm test:db` en local.
 
 ## Pendiente
 

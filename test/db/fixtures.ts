@@ -1,0 +1,45 @@
+/**
+ * Datos mínimos para los tests contra Postgres. Cada función crea una fila con
+ * lo justo para que las consultas reales la acepten.
+ */
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import { evaluaciones, proyectos, requisitos, type EstadoProyecto } from "@/db/schema";
+
+/** Un usuario en `auth.users`, que en la app crea Supabase Auth. */
+export async function crearUsuario(): Promise<string> {
+  const id = randomUUID();
+  await db.execute(sql`insert into auth.users (id) values (${id})`);
+  return id;
+}
+
+export async function crearProyecto(datos: { estado?: EstadoProyecto; creadoPor?: string } = {}) {
+  const [proyecto] = await db
+    .insert(proyectos)
+    .values({ nombre: "Reconstrucción del puente", entidad: "Municipio de Prueba", ...datos })
+    .returning();
+  return proyecto;
+}
+
+export async function crearRequisitos(codigos: { codigo: string; activo?: boolean }[]) {
+  return db
+    .insert(requisitos)
+    .values(
+      codigos.map(({ codigo, activo = true }, i) => ({
+        modalidad: "oxi_reconstruccion" as const,
+        codigo,
+        nombre: `Requisito ${codigo}`,
+        descripcion: "Soporte de prueba",
+        categoria: "General",
+        orden: i,
+        activo,
+      })),
+    )
+    .returning();
+}
+
+export async function crearEvaluacion(proyectoId: string) {
+  const [evaluacion] = await db.insert(evaluaciones).values({ proyectoId }).returning();
+  return evaluacion;
+}

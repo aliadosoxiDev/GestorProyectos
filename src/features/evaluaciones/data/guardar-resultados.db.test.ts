@@ -1,0 +1,87 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { db } from "@/db";
+import { evaluaciones, proyectos, resultadosRequisito } from "@/db/schema";
+import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
+import type { SalidaEvaluador } from "../schemas";
+import { guardarResultados } from "./guardar-resultados";
+
+const usage = { entrada: 1_000, salida: 200, cacheLectura: 50, cacheEscritura: 10 };
+
+function salida(resultados: Partial<SalidaEvaluador["resultados"][number]>[]): SalidaEvaluador {
+  return {
+    resumen: "Faltan soportes.",
+    riesgos: ["Sin estudio de suelos"],
+    cartaSolicitud: null,
+    resultados: resultados.map((r) => ({
+      codigo: "R01",
+      veredicto: "cumple",
+      justificacion: "Está en el expediente.",
+      documentosSoporte: [],
+      accionRequerida: null,
+      ...r,
+    })),
+  } as SalidaEvaluador;
+}
+
+async function preparar() {
+  const proyecto = await crearProyecto({ estado: "en_evaluacion" });
+  const catalogo = await crearRequisitos([{ codigo: "R01" }, { codigo: "R02" }, { codigo: "R03", activo: false }]);
+  const evaluacion = await crearEvaluacion(proyecto.id);
+  return { proyecto, evaluacion, idPorCodigo: new Map(catalogo.map((r) => [r.codigo, r.id])) };
+}
+
+describe("guardarResultados contra Postgres", () => {
+  it("guarda un resultado por requisito activo y descarta los códigos que no conoce", async () => {
+    const { proyecto, evaluacion, idPorCodigo } = await preparar();
+
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: salida([
+        { codigo: "R01" },
+        { codigo: "R02", veredicto: "no_cumple", accionRequerida: "Aportar el certificado" },
+        { codigo: "R03" },
+        { codigo: "INVENTADO" },
+      ]),
+      modelo: "claude-sonnet-5-5",
+      usage,
+    });
+
+    const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(filas.map((f) => [f.requisitoId, f.veredicto]).sort()).toEqual(
+      [
+        [idPorCodigo.get("R01"), "cumple"],
+        [idPorCodigo.get("R02"), "no_cumple"],
+      ].sort(),
+    );
+    const [guardada] = await db.select().from(evaluaciones).where(eq(evaluaciones.id, evaluacion.id));
+    expect(guardada).toMatchObject({ estado: "esperando_revision", modelo: "claude-sonnet-5-5", tokensEntrada: 1_000 });
+    const [actualizado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
+    expect(actualizado.estado).toBe("en_revision");
+  });
+
+  it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {
+    const { proyecto, evaluacion } = await preparar();
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", usage };
+
+    await guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) });
+    await guardarResultados({ ...base, salida: salida([{ codigo: "R01", veredicto: "parcial" }]) });
+
+    const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(filas.map((f) => f.veredicto)).toEqual(["parcial"]);
+  });
+
+  it("dos guardados simultáneos dejan un único juego de resultados", async () => {
+    const { proyecto, evaluacion } = await preparar();
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", usage };
+
+    await Promise.allSettled([
+      guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) }),
+      guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) }),
+    ]);
+
+    const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(filas).toHaveLength(2);
+  });
+});

@@ -141,6 +141,8 @@ const featureDe = (ruta: string) => ruta.match(/^src\/features\/([^/]+)\//)?.[1]
 
 const TODOS = archivos(SRC);
 const DE_FEATURES = TODOS.filter((a) => rel(a).startsWith("src/features/"));
+/** Lo que se despliega de `data/`: sus tests importan Vitest y fixtures, y no salen del repo. */
+const DE_DATA = DE_FEATURES.filter((a) => /\/data\//.test(rel(a)) && !/\.test\.tsx?$/.test(a));
 
 /* -------------------------------------------------------------------------- */
 
@@ -173,7 +175,7 @@ describe("arquitectura", () => {
   });
 
   it("data/ solo habla con nuestra base de datos", () => {
-    const violaciones = DE_FEATURES.filter((a) => /\/data\//.test(rel(a))).flatMap((archivo) => {
+    const violaciones = DE_DATA.flatMap((archivo) => {
       const carpeta = path.posix.dirname(rel(archivo));
       return imports(archivo)
         .filter((i) => !i.soloTipos)
@@ -191,7 +193,7 @@ describe("arquitectura", () => {
   });
 
   it("data/ no usa globales de red", () => {
-    const violaciones = DE_FEATURES.filter((a) => /\/data\//.test(rel(a))).flatMap((archivo) =>
+    const violaciones = DE_DATA.flatMap((archivo) =>
       globalesDeRed(archivo).map((g) => `${rel(archivo)} → ${g}`),
     );
     expect(violaciones).toEqual([]);

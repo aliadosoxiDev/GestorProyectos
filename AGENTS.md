@@ -24,4 +24,4 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
 - Documentación en `docs/` según la taxonomía y reglas de `docs/README.md`; todo documento nuevo se enlaza en su índice. `pnpm docs:check` lo hace cumplir.
 - Texto visible sin raya (—), semirraya (–), punto y coma ni interpunto (·): punto o coma, y `gap-x-*` para separar datos. Lo hace cumplir `test/textos-visibles.test.ts`.
 - Commits: `tipo(ámbito): descripción` en español (ver Convenciones en `README.md`).
-- Antes de terminar un cambio: `pnpm quality`.
+- Antes de terminar un cambio: `pnpm quality`. Si toca `data/` o el esquema, también `pnpm test:db` (Postgres real, `*.db.test.ts`).

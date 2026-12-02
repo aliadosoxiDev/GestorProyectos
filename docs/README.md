@@ -41,6 +41,10 @@ se crea con su primer documento.
 
 ## Índice
 
+### Operaciones
+
+- [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
+
 ### Decisiones
 
 - [2026-12 El chat del expediente corre en un route handler, no en Inngest](decisiones/2026-12-chat-en-route-handler.md)
