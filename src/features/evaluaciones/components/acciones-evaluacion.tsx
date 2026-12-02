@@ -1,8 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { revisarEvaluacion, solicitarEvaluacion } from "@/features/proyectos/actions";
+import { useState, useTransition } from "react";
+import { revisarEvaluacion, solicitarEvaluacion } from "@/features/evaluaciones/actions";
 
 export function BotonEvaluar({ proyectoId, deshabilitado }: { proyectoId: string; deshabilitado: boolean }) {
   const [pendiente, iniciar] = useTransition();
@@ -44,15 +43,4 @@ export function FormularioRevision({ evaluacionId }: { evaluacionId: string }) {
       </div>
     </div>
   );
-}
-
-/** Refresca la página mientras el agente trabaja en segundo plano. */
-export function AutoRefresco({ activo, cadaMs = 5000 }: { activo: boolean; cadaMs?: number }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!activo) return;
-    const id = setInterval(() => router.refresh(), cadaMs);
-    return () => clearInterval(id);
-  }, [activo, cadaMs, router]);
-  return null;
 }

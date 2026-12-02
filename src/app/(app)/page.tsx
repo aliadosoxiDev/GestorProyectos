@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { EstadoBadge } from "@/components/estado-badge";
-import { listarProyectos } from "@/features/proyectos/queries";
+import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
+import { requireUser } from "@/lib/auth";
 
 async function ListaProyectos() {
+  await requireUser();
   const proyectos = await listarProyectos();
 
   if (proyectos.length === 0) {

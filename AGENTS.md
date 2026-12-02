@@ -11,8 +11,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Proyecto
 
 Lee `README.md` (stack, estructura y convenciones). Reglas clave:
-- Datos solo desde el servidor con Drizzle; llamar `requireUser()` antes de leer o escribir.
-- Esquema en `src/db/schema.ts`; migraciones con `pnpm db:generate` / `pnpm db:migrate`.
+- Código por feature: `features/<x>/data/` (solo Drizzle, un archivo por operación), `server/` (IA, Storage, terceros), `actions.ts` (Server Actions), `components/`, `schemas.ts`/`types.ts`. `app/` solo tiene rutas.
+- `requireUser()` en cada página, route handler y Server Action antes de usar `data/`; `data/` no valida sesión.
+- `import "server-only"` al inicio de todo `data/` y `server/`. Imports profundos, sin archivos barril.
+- `test/arquitectura.test.ts` hace cumplir estas reglas; una feature nueva se declara en `DEPENDENCIAS`.
+- Esquema en `src/db/schema/<entidad>.ts`; migraciones con `pnpm db:generate` / `pnpm db:migrate`. Nunca editar `drizzle/` a mano.
 - AI SDK 7: verificar APIs en `node_modules/ai/docs` (p. ej. `instructions`, `Output.object`).
 - Trabajo con IA o largo → función de Inngest, no Server Action.
 - Textos de UI y comentarios en español.
+- Antes de terminar un cambio: `pnpm quality`.

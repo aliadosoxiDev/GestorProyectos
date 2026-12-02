@@ -2,20 +2,9 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos } from "@/db/schema";
-import { requireUser } from "@/lib/auth";
 
-/** Toda lectura valida la sesión primero (Data Access Layer). */
-
-export async function listarProyectos() {
-  await requireUser();
-  return db.query.proyectos.findMany({
-    orderBy: [desc(proyectos.updatedAt)],
-    columns: { id: true, nombre: true, entidad: true, municipio: true, estado: true, updatedAt: true },
-  });
-}
-
+/** Proyecto con sus documentos y la última evaluación con sus resultados. */
 export async function obtenerProyecto(id: string) {
-  await requireUser();
   return db.query.proyectos.findFirst({
     where: eq(proyectos.id, id),
     with: {
@@ -32,5 +21,3 @@ export async function obtenerProyecto(id: string) {
     },
   });
 }
-
-export type ProyectoDetalle = NonNullable<Awaited<ReturnType<typeof obtenerProyecto>>>;

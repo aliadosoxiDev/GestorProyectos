@@ -2,20 +2,18 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { env } from "@/env";
+import { correoPermitido } from "@/lib/correos";
 import { createClient } from "@/lib/supabase/server";
 
 export type Usuario = { id: string; email: string; nombre: string };
 
 /** ¿El correo está autorizado para usar la app interna? */
 export function correoAutorizado(email: string | undefined | null): boolean {
-  if (!email) return false;
-  const correo = email.toLowerCase();
-  const dominio = correo.split("@")[1] ?? "";
-  if (env.allowedEmails.length === 0 && env.allowedEmailDomains.length === 0) {
-    // Sin lista configurada solo se permite en desarrollo.
-    return env.NODE_ENV !== "production";
-  }
-  return env.allowedEmails.includes(correo) || env.allowedEmailDomains.includes(dominio);
+  return correoPermitido(email, {
+    correos: env.allowedEmails,
+    dominios: env.allowedEmailDomains,
+    produccion: env.NODE_ENV === "production",
+  });
 }
 
 /**

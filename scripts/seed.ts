@@ -2,7 +2,10 @@
  * Carga el catálogo de requisitos desde data/requisitos/*.json (upsert por
  * modalidad + código) y crea el bucket privado de documentos si no existe.
  *
- *   pnpm db:seed
+ *   pnpm db:seed          (desarrollo, .env.local)
+ *   pnpm db:seed:prod     (producción, .env.produccion)
+ *
+ * Se ejecuta a través de `scripts/con-entorno.ts`, que valida DB_ENVIRONMENT.
  */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -14,7 +17,7 @@ import postgres from "postgres";
 import { z } from "zod";
 import * as schema from "../src/db/schema";
 
-config({ path: ".env.local" });
+config({ path: process.env.ARCHIVO_ENTORNO ?? ".env.local", quiet: true });
 
 const archivoSchema = z.object({
   modalidad: z.enum(schema.modalidad.enumValues),

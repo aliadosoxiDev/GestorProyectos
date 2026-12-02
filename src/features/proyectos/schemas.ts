@@ -30,9 +30,3 @@ export const archivoSchema = z.object({
 });
 
 export const registrarDocumentoSchema = archivoSchema.extend({ storagePath: z.string().min(1) });
-
-export const revisionSchema = z.object({
-  evaluacionId: z.uuid(),
-  aprobada: z.boolean(),
-  comentario: z.string().trim().max(5000).nullable(),
-});

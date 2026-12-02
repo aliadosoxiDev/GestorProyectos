@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Gitleaks revisa el historial completo, no solo el último commit.
+          fetch-depth: 0
+
+      # La CLI vía Docker y no gitleaks-action: la acción pide licencia para
+      # repositorios de organizaciones.
+      - name: Gitleaks (búsqueda de secretos)
+        run: >
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest
+          git /repo --config /repo/.gitleaks.toml --redact --verbose
+
+  calidad:
+    runs-on: ubuntu-latest
+    env:
+      # Valores de relleno: env.ts los exige al compilar, pero el build no se
+      # conecta a ningún servicio.
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-relleno
+      SUPABASE_SECRET_KEY: ci-relleno
+      ANTHROPIC_API_KEY: ci-relleno
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck y tests
+        run: pnpm quality
+
+      - name: Build de producción
+        run: pnpm build
+
+      - name: Esquema y migraciones sincronizados
+        run: |
+          pnpm db:check
+          pnpm db:generate
+          if [ -n "$(git status --porcelain drizzle)" ]; then
+            echo "::error::El esquema de Drizzle cambió sin migración. Corre 'pnpm db:generate' y sube el resultado."
+            git status --porcelain drizzle
+            exit 1
+          fi

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { UsuarioActual } from "@/components/usuario-actual";
+import { UsuarioActual } from "./usuario-actual";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (

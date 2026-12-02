@@ -1,0 +1,74 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
+import type { SalidaEvaluador } from "../schemas";
+
+type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+
+/**
+ * Guarda el veredicto por requisito y deja la evaluación esperando revisión.
+ * Es idempotente: si el paso de Inngest se reintenta, reemplaza los resultados.
+ */
+export async function guardarResultados({
+  evaluacionId,
+  proyectoId,
+  salida,
+  modelo,
+  usage,
+}: {
+  evaluacionId: string;
+  proyectoId: string;
+  salida: SalidaEvaluador;
+  modelo: string;
+  usage: Consumo;
+}) {
+  const proyecto = await db.query.proyectos.findFirst({
+    where: eq(proyectos.id, proyectoId),
+    columns: { modalidad: true },
+  });
+  if (!proyecto) throw new Error(`Proyecto ${proyectoId} no existe`);
+
+  const catalogo = await db.query.requisitos.findMany({
+    columns: { id: true, codigo: true },
+    where: and(eq(requisitos.modalidad, proyecto.modalidad), eq(requisitos.activo, true)),
+  });
+  const idPorCodigo = new Map(catalogo.map((r) => [r.codigo, r.id]));
+
+  const filas = salida.resultados.flatMap((r) => {
+    const requisitoId = idPorCodigo.get(r.codigo);
+    // El modelo podría devolver un código inexistente: se descarta.
+    return requisitoId
+      ? [
+          {
+            evaluacionId,
+            requisitoId,
+            veredicto: r.veredicto,
+            justificacion: r.justificacion,
+            documentosSoporte: r.documentosSoporte,
+            accionRequerida: r.accionRequerida,
+          },
+        ]
+      : [];
+  });
+
+  await db.transaction(async (tx) => {
+    await tx.delete(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacionId));
+    if (filas.length > 0) await tx.insert(resultadosRequisito).values(filas);
+    await tx
+      .update(evaluaciones)
+      .set({
+        estado: "esperando_revision",
+        modelo,
+        resumen: salida.resumen,
+        riesgos: salida.riesgos,
+        cartaSolicitud: salida.cartaSolicitud,
+        tokensEntrada: usage.entrada,
+        tokensSalida: usage.salida,
+        tokensCacheLectura: usage.cacheLectura,
+        tokensCacheEscritura: usage.cacheEscritura,
+      })
+      .where(eq(evaluaciones.id, evaluacionId));
+    await tx.update(proyectos).set({ estado: "en_revision" }).where(eq(proyectos.id, proyectoId));
+  });
+}

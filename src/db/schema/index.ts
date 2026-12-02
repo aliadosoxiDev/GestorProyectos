@@ -1,0 +1,16 @@
+/**
+ * Esquema de la base de datos, un archivo por entidad.
+ *
+ * Todas las tablas tienen RLS activado y SIN políticas: nadie puede leerlas
+ * con la llave pública de Supabase. El acceso a datos pasa siempre por el
+ * servidor (Drizzle), que valida la sesión antes de consultar.
+ *
+ * Este índice es el único barril permitido: drizzle-kit y el cliente `db`
+ * necesitan el esquema completo en un solo objeto.
+ */
+export * from "./enums";
+export * from "./proyectos";
+export * from "./documentos";
+export * from "./requisitos";
+export * from "./evaluaciones";
+export * from "./relaciones";

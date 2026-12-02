@@ -1,0 +1,66 @@
+import { sql } from "drizzle-orm";
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { timestamps, usuario } from "./columnas";
+import { estadoEvaluacion, veredicto } from "./enums";
+import { proyectos } from "./proyectos";
+import { requisitos } from "./requisitos";
+
+/** Una corrida del agente evaluador de completitud sobre un proyecto. */
+export const evaluaciones = pgTable(
+  "evaluaciones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    estado: estadoEvaluacion("estado").notNull().default("pendiente"),
+    modelo: text("modelo"),
+    /** Resumen ejecutivo generado por el agente. */
+    resumen: text("resumen"),
+    /** Riesgos detectados (p. ej. debilidades en la justificación por sismo). */
+    riesgos: jsonb("riesgos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Borrador de carta a la entidad solicitando los soportes faltantes. */
+    cartaSolicitud: text("carta_solicitud"),
+    error: text("error"),
+
+    // Consumo, para calcular el costo por proyecto.
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSalida: integer("tokens_salida").notNull().default(0),
+    tokensCacheLectura: integer("tokens_cache_lectura").notNull().default(0),
+    tokensCacheEscritura: integer("tokens_cache_escritura").notNull().default(0),
+
+    // Revisión humana (human-in-the-loop).
+    iniciadaPor: usuario("iniciada_por"),
+    revisadaPor: usuario("revisada_por"),
+    revisadaEn: timestamp("revisada_en", { withTimezone: true }),
+    comentarioRevision: text("comentario_revision"),
+
+    finalizadaEn: timestamp("finalizada_en", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("evaluaciones_proyecto_idx").on(t.proyectoId, t.createdAt)],
+).enableRLS();
+
+/** Resultado de una evaluación para cada requisito del catálogo. */
+export const resultadosRequisito = pgTable(
+  "resultados_requisito",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    evaluacionId: uuid("evaluacion_id")
+      .notNull()
+      .references(() => evaluaciones.id, { onDelete: "cascade" }),
+    requisitoId: uuid("requisito_id")
+      .notNull()
+      .references(() => requisitos.id, { onDelete: "restrict" }),
+    veredicto: veredicto("veredicto").notNull(),
+    justificacion: text("justificacion").notNull(),
+    /** Nombres de los documentos del expediente que soportan el veredicto. */
+    documentosSoporte: jsonb("documentos_soporte").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    accionRequerida: text("accion_requerida"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("resultados_evaluacion_requisito_uq").on(t.evaluacionId, t.requisitoId)],
+).enableRLS();
+
+export type Evaluacion = typeof evaluaciones.$inferSelect;
+export type ResultadoRequisito = typeof resultadosRequisito.$inferSelect;

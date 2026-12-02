@@ -5,14 +5,53 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
+  {
+    // Frontera cliente/servidor. Estas carpetas pueden terminar en el bundle
+    // del navegador, así que no importan módulos de servidor. `import
+    // "server-only"` ya rompe el build en ese caso; esta regla avisa antes (en
+    // el editor) y cubre `@/db/schema`, que no lleva "server-only" porque
+    // drizzle-kit y el seed lo importan fuera de Next.
+    //
+    // Los `import type` sí se permiten: se borran al compilar.
+    // `actions.ts` queda fuera porque es "use server": corre en el servidor
+    // aunque lo importe un componente cliente.
+    files: [
+      "src/components/**/*.{ts,tsx}",
+      "src/features/*/*.{ts,tsx}",
+      "src/features/*/components/**/*.{ts,tsx}",
+      "src/features/*/hooks/**/*.{ts,tsx}",
+    ],
+    ignores: ["src/features/*/actions.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/features/*/data/*",
+                "@/features/*/server/*",
+                "**/data/*",
+                "**/server/*",
+                "@/db",
+                "@/db/*",
+                "@/env",
+                "@/inngest/*",
+                "@/lib/auth",
+                "@/lib/storage",
+                "@/lib/supabase/server",
+                "@/lib/supabase/admin",
+              ],
+              allowTypeImports: true,
+              message:
+                "Módulo de servidor importado desde código que puede ir al navegador. Pasa los datos por props o por una Server Action (actions.ts); los tipos compartidos van en schemas.ts/types.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts"]),
 ]);
 
 export default eslintConfig;

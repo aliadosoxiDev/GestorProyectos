@@ -1,0 +1,5 @@
+# Reglas por defecto de gitleaks. Si aparece un falso positivo, agrégalo a
+# `[allowlist]` por su valor o su ruta, con un comentario que explique por qué
+# no es un secreto.
+[extend]
+useDefault = true

@@ -1,0 +1,27 @@
+import "server-only";
+import { and, asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { documentos, proyectos, requisitos } from "@/db/schema";
+
+/**
+ * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su
+ * modalidad y la lista de documentos (sin el contenido, que está en Storage).
+ * Devuelve null si el proyecto no existe.
+ */
+export async function obtenerInsumos(proyectoId: string) {
+  const proyecto = await db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) });
+  if (!proyecto) return null;
+
+  const [catalogo, docs] = await Promise.all([
+    db.query.requisitos.findMany({
+      where: and(eq(requisitos.modalidad, proyecto.modalidad), eq(requisitos.activo, true)),
+      orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
+    }),
+    db.query.documentos.findMany({
+      where: eq(documentos.proyectoId, proyectoId),
+      orderBy: [asc(documentos.createdAt)],
+    }),
+  ]);
+
+  return { proyecto, requisitos: catalogo, documentos: docs };
+}

@@ -1,4 +1,4 @@
-import { FormularioProyecto } from "./formulario";
+import { FormularioProyecto } from "@/features/proyectos/components/formulario-proyecto";
 
 export const metadata = { title: "Nuevo proyecto" };
 

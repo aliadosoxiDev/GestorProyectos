@@ -6,12 +6,19 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "quality": "pnpm lint && pnpm typecheck && pnpm test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx scripts/seed.ts",
+    "db:check": "drizzle-kit check",
+    "db:migrate": "tsx scripts/con-entorno.ts .env.local no-produccion drizzle-kit migrate",
+    "db:migrate:prod": "tsx scripts/con-entorno.ts .env.produccion produccion drizzle-kit migrate",
+    "db:studio": "tsx scripts/con-entorno.ts .env.local no-produccion drizzle-kit studio",
+    "db:studio:prod": "tsx scripts/con-entorno.ts .env.produccion produccion drizzle-kit studio",
+    "db:seed": "tsx scripts/con-entorno.ts .env.local no-produccion tsx scripts/seed.ts",
+    "db:seed:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx scripts/seed.ts",
     "inngest:dev": "inngest-cli dev -u http://localhost:3000/api/inngest"
   },
   "dependencies": {
@@ -44,7 +51,8 @@
     "inngest-cli": "^1.53.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.21.0",
   "engines": {
