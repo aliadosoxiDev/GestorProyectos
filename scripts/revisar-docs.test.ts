@@ -24,7 +24,7 @@ describe("rutasCitadas", () => {
   it("no toma elisiones, comodines, plantillas ni rutas de otro repositorio", () => {
     const prosa =
       "`src/features/.../data/x.ts`, `src/features/…/data/x.ts`, `src/db/schema/*.ts`, " +
-      "`features/<x>/data/crear.ts` y `licitarus:lib/chat/cierre.ts`.";
+      "`features/<x>/data/crear.ts` y `otro-repo:lib/archivo.ts`.";
     expect(rutasCitadas(prosa)).toEqual([]);
   });
 });

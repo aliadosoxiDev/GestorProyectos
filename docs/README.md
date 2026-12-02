@@ -31,7 +31,7 @@ se crea con su primer documento.
 6. Al mover o renombrar un documento o un archivo de código citado, se actualizan los enlaces en
    el mismo cambio. Los documentos que registran un momento (`archivo/`, `incidentes/`) conservan
    las rutas de su fecha.
-7. Una ruta de otro repositorio lleva su nombre como prefijo (`licitarus:lib/chat/cierre.ts`).
+7. Una ruta de otro repositorio lleva su nombre como prefijo (`otro-repo:lib/archivo.ts`).
 8. `pnpm docs:check` (incluido en `pnpm quality`) hace cumplir las reglas 1, 5 y 6: un único
    título, enlaces locales que existen, todo documento enlazado en este índice y rutas citadas
    entre backticks que existen. Una ruta de código vale relativa al documento o por sufijo
