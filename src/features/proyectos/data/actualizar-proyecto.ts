@@ -1,16 +1,19 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { proyectos, type NuevoProyecto } from "@/db/schema";
 
 type Cambios = Pick<NuevoProyecto, "nombre" | "entidad" | "departamento" | "municipio" | "descripcion">;
 
-/** Devuelve null si el proyecto no existe. */
+/**
+ * Solo toca proyectos en borrador: uno en evaluación o revisión ya no se
+ * corrige desde el asistente. Devuelve null si no existe o no está en borrador.
+ */
 export async function actualizarProyecto(id: string, cambios: Cambios) {
   const [proyecto] = await db
     .update(proyectos)
     .set(cambios)
-    .where(eq(proyectos.id, id))
+    .where(and(eq(proyectos.id, id), eq(proyectos.estado, "borrador")))
     .returning({ id: proyectos.id });
   return proyecto ?? null;
 }
