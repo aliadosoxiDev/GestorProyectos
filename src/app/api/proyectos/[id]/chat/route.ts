@@ -33,17 +33,9 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
   const proyecto = await obtenerContexto(id);
   if (!proyecto) return error(404, "Proyecto no encontrado.");
 
-  const { conversacionId } = turno.data;
-  const propia = await asegurarConversacion({
-    id: conversacionId,
-    proyectoId: id,
-    usuarioId: usuario.id,
-    titulo: texto.slice(0, 120),
-  });
-  if (!propia) return error(403, "Esta conversación no es tuya.");
-
-  // El expediente se prepara antes de guardar la pregunta: si no se puede
-  // leer, la pregunta no queda en el historial sin respuesta.
+  // El expediente se prepara antes de crear la conversación y guardar la
+  // pregunta: si no se puede leer, no queda una conversación vacía ni una
+  // pregunta sin respuesta en el historial.
   let expediente: Awaited<ReturnType<typeof prepararExpediente>>;
   try {
     expediente = await prepararExpediente(proyecto);
@@ -52,6 +44,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
     console.error("chat-proyecto: no se pudo preparar el expediente:", e);
     return error(500, "No se pudo leer el expediente. Intenta de nuevo.");
   }
+
+  const { conversacionId } = turno.data;
+  const propia = await asegurarConversacion({
+    id: conversacionId,
+    proyectoId: id,
+    usuarioId: usuario.id,
+    titulo: texto.slice(0, 120),
+  });
+  if (!propia) return error(403, "Esta conversación no es tuya.");
 
   const pregunta: UIMessage = { id: turno.data.mensaje.id, role: "user", parts: [{ type: "text", text: texto }] };
   await guardarMensaje(conversacionId, pregunta);
