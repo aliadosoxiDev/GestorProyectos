@@ -6,6 +6,7 @@ import { EstadoBadge } from "@/components/estado-badge";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
+import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { requireUser } from "@/lib/auth";
@@ -43,9 +44,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
         {proyecto.documentos.length > 0 && (
           <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
             {proyecto.documentos.map((d) => (
-              <li key={d.id} className="flex justify-between px-4 py-2">
-                <span>{d.nombre}</span>
-                <span className="text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
+              <li key={d.id} className="flex items-center gap-x-3 px-4 py-2">
+                <IconoDocumento nombre={d.nombre} />
+                <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
+                <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
               </li>
             ))}
           </ul>

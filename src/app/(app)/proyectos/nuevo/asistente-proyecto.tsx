@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
+import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
 import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
@@ -320,8 +321,9 @@ function ListaDocumentos({ documentos }: { documentos: { nombre: string; tamanoB
   return (
     <ul className="divide-y divide-border rounded-lg border border-border text-sm">
       {documentos.map((d, i) => (
-        <li key={`${i}-${d.nombre}`} className="flex justify-between gap-x-3 px-3 py-2">
-          <span className="truncate">{d.nombre}</span>
+        <li key={`${i}-${d.nombre}`} className="flex items-center gap-x-3 px-3 py-2">
+          <IconoDocumento nombre={d.nombre} />
+          <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
           <span className="shrink-0 text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
         </li>
       ))}
