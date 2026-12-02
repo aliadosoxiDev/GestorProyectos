@@ -1,23 +1,23 @@
+import Image from "next/image";
 import {
   FileArchiveIcon,
   FileAudioIcon,
   FileCodeIcon,
   FileIcon,
   FileImageIcon,
-  FileSpreadsheetIcon,
   FileTextIcon,
   FileVideoIcon,
-  PresentationIcon,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Tipo = { icono: LucideIcon; color: string; etiqueta: string };
+/** Logo oficial (SVG en `public/iconos-archivo/`) o icono de Lucide con color. */
+type Tipo = { etiqueta: string } & ({ logo: string } | { icono: LucideIcon; color: string });
 
-const PDF: Tipo = { icono: FileTextIcon, color: "text-red-600", etiqueta: "PDF" };
-const WORD: Tipo = { icono: FileTextIcon, color: "text-blue-600", etiqueta: "Word" };
-const EXCEL: Tipo = { icono: FileSpreadsheetIcon, color: "text-emerald-600", etiqueta: "Hoja de cálculo" };
-const PRESENTACION: Tipo = { icono: PresentationIcon, color: "text-orange-600", etiqueta: "Presentación" };
+const PDF: Tipo = { logo: "/iconos-archivo/pdf.svg", etiqueta: "PDF" };
+const WORD: Tipo = { logo: "/iconos-archivo/word.svg", etiqueta: "Word" };
+const EXCEL: Tipo = { logo: "/iconos-archivo/excel.svg", etiqueta: "Hoja de cálculo" };
+const PRESENTACION: Tipo = { logo: "/iconos-archivo/powerpoint.svg", etiqueta: "Presentación" };
 const IMAGEN: Tipo = { icono: FileImageIcon, color: "text-violet-600", etiqueta: "Imagen" };
 const TEXTO: Tipo = { icono: FileTextIcon, color: "text-slate-500", etiqueta: "Texto" };
 const CODIGO: Tipo = { icono: FileCodeIcon, color: "text-slate-500", etiqueta: "Datos" };
@@ -61,6 +61,18 @@ const POR_EXTENSION: Record<string, Tipo> = {
 /** Icono según la extensión del nombre del archivo. */
 export function IconoDocumento({ nombre, className }: { nombre: string; className?: string }) {
   const extension = nombre.includes(".") ? nombre.split(".").pop()!.toLowerCase() : "";
-  const { icono: Icono, color, etiqueta } = POR_EXTENSION[extension] ?? OTRO;
+  const tipo = POR_EXTENSION[extension] ?? OTRO;
+  if ("logo" in tipo) {
+    return (
+      <Image
+        src={tipo.logo}
+        alt={tipo.etiqueta}
+        width={16}
+        height={16}
+        className={cn("size-4 shrink-0", className)}
+      />
+    );
+  }
+  const { icono: Icono, color, etiqueta } = tipo;
   return <Icono aria-label={etiqueta} className={cn("size-4 shrink-0", color, className)} />;
 }
