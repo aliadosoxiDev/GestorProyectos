@@ -51,7 +51,7 @@ export function SubirDocumentos({ proyectoId }: { proyectoId: string }) {
     <div className="space-y-2">
       <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white px-6 py-8 text-center hover:border-slate-400">
         <span className="text-sm font-medium">{pendiente ? progreso : "Selecciona o arrastra los documentos del expediente"}</span>
-        <span className="mt-1 text-xs text-slate-500">PDF, imágenes, Word, Excel o texto · máximo 50 MB por archivo</span>
+        <span className="mt-1 text-xs text-slate-500">PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo</span>
         <input
           type="file"
           multiple

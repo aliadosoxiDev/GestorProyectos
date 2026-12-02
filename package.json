@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "quality": "pnpm lint && pnpm typecheck && pnpm test",
     "db:generate": "drizzle-kit generate",
+    "db:generate:custom": "drizzle-kit generate --custom",
     "db:check": "drizzle-kit check",
     "db:migrate": "tsx scripts/con-entorno.ts .env.local no-produccion drizzle-kit migrate",
     "db:migrate:prod": "tsx scripts/con-entorno.ts .env.produccion produccion drizzle-kit migrate",

@@ -60,11 +60,34 @@ function resolver(desde: string, especificador: string): string | null {
   return null;
 }
 
+const fuenteDe = (archivo: string) =>
+  ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
+
+/**
+ * Todas las formas de cargar un módulo, en orden de aparición: `import`,
+ * `export … from`, `import()` dinámico, `typeof import()` y `require()`. Una
+ * forma que no se lee es una salida que no se vigila.
+ */
 function imports(archivo: string): Import[] {
-  const fuente = ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
   const lista: Import[] = [];
-  for (const nodo of fuente.statements) {
+  const visitar = (nodo: ts.Node): void => {
     if (
+      ts.isCallExpression(nodo) &&
+      (nodo.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(nodo.expression) && nodo.expression.text === "require")) &&
+      nodo.arguments[0] &&
+      ts.isStringLiteralLike(nodo.arguments[0])
+    ) {
+      const especificador = nodo.arguments[0].text;
+      lista.push({ especificador, destino: resolver(archivo, especificador), soloTipos: false });
+    } else if (
+      ts.isImportTypeNode(nodo) &&
+      ts.isLiteralTypeNode(nodo.argument) &&
+      ts.isStringLiteral(nodo.argument.literal)
+    ) {
+      const especificador = nodo.argument.literal.text;
+      lista.push({ especificador, destino: resolver(archivo, especificador), soloTipos: true });
+    } else if (
       (ts.isImportDeclaration(nodo) || ts.isExportDeclaration(nodo)) &&
       nodo.moduleSpecifier &&
       ts.isStringLiteral(nodo.moduleSpecifier)
@@ -82,8 +105,34 @@ function imports(archivo: string): Import[] {
       const especificador = nodo.moduleSpecifier.text;
       lista.push({ especificador, destino: resolver(archivo, especificador), soloTipos });
     }
-  }
+    ts.forEachChild(nodo, visitar);
+  };
+  visitar(fuenteDe(archivo));
   return lista;
+}
+
+/**
+ * Globales que abren una conexión sin importar nada: se saltarían la lista de
+ * PERMITIDOS_EN_DATA. Se buscan como identificadores, no como texto, para no
+ * confundirlos con un comentario o un nombre de propiedad (`x.fetch`).
+ */
+const GLOBALES_DE_RED = new Set(["fetch", "WebSocket", "EventSource", "XMLHttpRequest", "navigator"]);
+
+function globalesDeRed(archivo: string): string[] {
+  const usados: string[] = [];
+  const visitar = (nodo: ts.Node): void => {
+    if (
+      ts.isIdentifier(nodo) &&
+      GLOBALES_DE_RED.has(nodo.text) &&
+      !(ts.isPropertyAccessExpression(nodo.parent) && nodo.parent.name === nodo) &&
+      !(ts.isPropertyAssignment(nodo.parent) && nodo.parent.name === nodo)
+    ) {
+      usados.push(nodo.text);
+    }
+    ts.forEachChild(nodo, visitar);
+  };
+  visitar(fuenteDe(archivo));
+  return usados;
 }
 
 const featureDe = (ruta: string) => ruta.match(/^src\/features\/([^/]+)\//)?.[1] ?? null;
@@ -136,6 +185,13 @@ describe("arquitectura", () => {
         })
         .map((i) => `${rel(archivo)} → ${i.especificador}`);
     });
+    expect(violaciones).toEqual([]);
+  });
+
+  it("data/ no usa globales de red", () => {
+    const violaciones = DE_FEATURES.filter((a) => /\/data\//.test(rel(a))).flatMap((archivo) =>
+      globalesDeRed(archivo).map((g) => `${rel(archivo)} → ${g}`),
+    );
     expect(violaciones).toEqual([]);
   });
 

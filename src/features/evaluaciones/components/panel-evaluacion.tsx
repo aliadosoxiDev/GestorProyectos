@@ -22,9 +22,12 @@ export function PanelEvaluacion({ evaluacion }: { evaluacion: EvaluacionDetalle 
         <span>✅ {conteo("cumple")} cumplen</span>
         <span>⚠️ {conteo("parcial")} parciales</span>
         <span>❌ {conteo("no_cumple")} faltan</span>
-        <span className="text-slate-500">
-          · {evaluacion.modelo} · {evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens entrada /{" "}
-          {evaluacion.tokensSalida.toLocaleString("es-CO")} salida
+        <span className="flex gap-x-3 border-l border-slate-300 pl-3 text-slate-500">
+          <span>{evaluacion.modelo}</span>
+          <span>
+            {evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens entrada /{" "}
+            {evaluacion.tokensSalida.toLocaleString("es-CO")} salida
+          </span>
         </span>
       </div>
 
@@ -68,7 +71,7 @@ export function PanelEvaluacion({ evaluacion }: { evaluacion: EvaluacionDetalle 
                     <p className="mt-1 text-xs text-slate-500">Soportes: {r.documentosSoporte.join(", ")}</p>
                   )}
                 </td>
-                <td className="px-4 py-2">{r.accionRequerida ?? "—"}</td>
+                <td className="px-4 py-2">{r.accionRequerida ?? "Ninguna"}</td>
               </tr>
             ))}
           </tbody>

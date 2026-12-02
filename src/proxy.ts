@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { esRutaPublica } from "@/lib/rutas-publicas";
 
 /**
  * Refresca la sesión de Supabase en cada navegación y hace una verificación
@@ -31,9 +32,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const { pathname } = request.nextUrl;
-  const esPublica = pathname.startsWith("/login") || pathname.startsWith("/auth");
-
-  if (!data?.claims && !esPublica) {
+  if (!data?.claims && !esRutaPublica(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

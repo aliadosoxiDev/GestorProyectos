@@ -19,4 +19,9 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
 - AI SDK 7: verificar APIs en `node_modules/ai/docs` (p. ej. `instructions`, `Output.object`).
 - Trabajo con IA o largo → función de Inngest, no Server Action.
 - Textos de UI y comentarios en español.
+- Rutas sin sesión: solo en `src/lib/rutas-publicas.ts`.
+- SQL escrito a mano: `pnpm db:generate:custom`; `test/migraciones.test.ts` vigila el journal.
+- Documentación en `docs/` según la taxonomía y reglas de `docs/README.md`; todo documento nuevo se enlaza en su índice.
+- Texto visible sin raya (—), semirraya (–), punto y coma ni interpunto (·): punto o coma, y `gap-x-*` para separar datos. Lo hace cumplir `test/textos-visibles.test.ts`.
+- Commits: `tipo(ámbito): descripción` en español (ver Convenciones en `README.md`).
 - Antes de terminar un cambio: `pnpm quality`.

@@ -28,10 +28,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
-          <p className="text-slate-500">
-            {proyecto.entidad}
-            {proyecto.municipio ? ` · ${proyecto.municipio}` : ""}
-            {proyecto.departamento ? ` · ${proyecto.departamento}` : ""}
+          <p className="flex flex-wrap gap-x-3 text-slate-500">
+            <span>{proyecto.entidad}</span>
+            {proyecto.municipio && <span>{proyecto.municipio}</span>}
+            {proyecto.departamento && <span>{proyecto.departamento}</span>}
           </p>
         </div>
         <EstadoBadge estado={proyecto.estado} />

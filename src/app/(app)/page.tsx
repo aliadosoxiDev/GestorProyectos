@@ -19,9 +19,9 @@ async function ListaProyectos() {
           <Link href={`/proyectos/${p.id}`} className="flex items-center justify-between px-5 py-4 hover:bg-slate-50">
             <div>
               <p className="font-medium">{p.nombre}</p>
-              <p className="text-sm text-slate-500">
-                {p.entidad}
-                {p.municipio ? ` · ${p.municipio}` : ""}
+              <p className="flex flex-wrap gap-x-3 text-sm text-slate-500">
+                <span>{p.entidad}</span>
+                {p.municipio && <span>{p.municipio}</span>}
               </p>
             </div>
             <EstadoBadge estado={p.estado} />

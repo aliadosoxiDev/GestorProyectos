@@ -36,8 +36,11 @@ src/
     storage.ts              Bucket privado de documentos
     supabase/               Clientes server / browser / admin
     telemetry.ts            Langfuse + OpenTelemetry
+    rutas-publicas.ts       Única lista de rutas accesibles sin sesión
   proxy.ts                  Refresco de sesión y redirección a /login
 test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
+test/migraciones.test.ts    Integridad del journal de Drizzle
+docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
 data/requisitos/            Catálogo de requisitos por modalidad (JSON)
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
@@ -136,7 +139,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   nunca un `index.ts` que reexporte. La única excepción es `src/db/schema/index.ts`.
 - **Cambios de esquema**: edita `src/db/schema/<entidad>.ts` → `pnpm db:generate` →
   revisa el SQL → `pnpm db:migrate`. No uses `supabase migration`. CI falla si el
-  esquema cambia sin su migración.
+  esquema cambia sin su migración. Para SQL a mano (índices, backfills) usa
+  `pnpm db:generate:custom` y llena el archivo vacío que crea: nunca edites el journal.
 - **Entornos de BD**: cada archivo `.env*` declara `DB_ENVIRONMENT`. `db:migrate`,
   `db:studio` y `db:seed` se niegan a tocar producción; sus variantes `:prod` leen
   `.env.produccion` y exigen `CONFIRMAR_PRODUCCION=si pnpm db:migrate:prod`.
@@ -144,6 +148,17 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   (catálogo, documentos) va primero y marcado con `CACHE` para abaratar relecturas.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`.
+- **Texto visible**: lo que lee el usuario (páginas, botones, errores, títulos) no usa raya
+  (—), semirraya (–), punto y coma ni interpunto (·). Se escribe con punto o coma, y los datos
+  se separan con espaciado (`gap-x-*` en un contenedor flex) o, si hace falta una marca, con
+  `border-l` y `pl-*`. Los comentarios y `docs/` escriben normal.
+  `test/textos-visibles.test.ts` lo hace cumplir.
+- **Commits**: `tipo(ámbito): descripción`, en español y en minúscula, sin punto final y en
+  menos de 72 caracteres. La descripción dice cómo queda el comportamiento, no qué archivo se
+  tocó (`fix(evaluaciones): reintentar no duplica los resultados`). El cuerpo explica el porqué.
+  - Tipos: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `ci`, `chore`.
+  - Ámbitos: la feature (`proyectos`, `evaluaciones`) o el área (`auth`, `db`, `ui`, `ia`,
+    `inngest`, `deps`). Se omite si el cambio es transversal.
 - **Calidad**: `pnpm quality` (lint sin advertencias, typecheck y Vitest) debe pasar
   antes de subir cambios; CI lo corre junto con el build, gitleaks y la verificación
   de migraciones.
