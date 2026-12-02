@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
+import { ChatProyecto } from "@/features/chat/components/chat-proyecto";
+import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
@@ -13,11 +15,14 @@ import { requireUser } from "@/lib/auth";
 import { formatoTamano } from "@/lib/formato";
 
 async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]">["params"] }) {
-  await requireUser();
+  const usuario = await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const proyecto = await obtenerProyecto(id);
+  const [proyecto, conversacion] = await Promise.all([
+    obtenerProyecto(id),
+    obtenerConversacionReciente(id, usuario.id),
+  ]);
   if (!proyecto) notFound();
 
   const evaluacion = proyecto.evaluaciones[0];
@@ -53,6 +58,12 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           </ul>
         )}
       </section>
+
+      <ChatProyecto
+        proyectoId={proyecto.id}
+        inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
+        tieneDocumentos={proyecto.documentos.length > 0}
+      />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-4">

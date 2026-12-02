@@ -122,6 +122,10 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
    - guarda un veredicto por requisito, riesgos y borrador de carta a la entidad,
    - **se pausa** hasta que alguien apruebe o rechace (`evaluacion/revisada`).
 
+3. *Preguntar al expediente*: chat por proyecto en `POST /api/proyectos/[id]/chat`. Manda el
+   expediente completo al modelo con caché, responde en vivo citando documentos y guarda la
+   conversación por persona (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).
+
 ## Convenciones
 
 - **Por feature y por rol.** `data/` habla solo con nuestra base de datos (Drizzle);
@@ -150,7 +154,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   local compatible con OpenAI (`IA_LOCAL_URL`, `IA_LOCAL_MODELO`, ver `.env.example`).
   Volver a Claude es poner `IA_PROVEEDOR=anthropic` y reiniciar `pnpm dev`.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
-  nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`.
+  nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única
+  excepción: el chat, que responde en vivo desde un route handler.
 - **Texto visible**: lo que lee el usuario (páginas, botones, errores, títulos) no usa raya
   (—), semirraya (–), punto y coma ni interpunto (·). Se escribe con punto o coma, y los datos
   se separan con espaciado (`gap-x-*` en un contenedor flex) o, si hace falta una marca, con

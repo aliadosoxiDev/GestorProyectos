@@ -14,6 +14,8 @@ export const MODELOS = {
   formulador: "claude-sonnet-5-5",
   /** Valida pasa/no pasa lo que produce el formulador. */
   validador: "claude-sonnet-5-5",
+  /** Responde preguntas sobre el expediente de un proyecto (chat). */
+  asistente: "claude-sonnet-5-5",
   /** Tareas baratas y masivas: clasificar y resumir documentos. */
   lector: "claude-haiku-5-5",
 } as const;

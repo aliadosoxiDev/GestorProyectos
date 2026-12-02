@@ -25,7 +25,11 @@ export const estadoEvaluacion = pgEnum("estado_evaluacion", [
 
 export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", "no_aplica"]);
 
+/** Quién escribió un mensaje del chat. */
+export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
+
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
+export type RolMensaje = (typeof rolMensaje.enumValues)[number];

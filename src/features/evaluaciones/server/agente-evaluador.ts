@@ -1,28 +1,20 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output, type FilePart, type TextPart } from "ai";
+import { generateText, Output } from "ai";
 import type { Requisito } from "@/db/schema";
 import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { aPartes, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Entrada                                   */
 /* -------------------------------------------------------------------------- */
 
-export type DocumentoEntrada = {
-  nombre: string;
-  mimeType: string;
-  contenido: Uint8Array;
-};
-
 export type EntradaEvaluador = {
   proyecto: { id: string; nombre: string; entidad: string; municipio: string | null; departamento: string | null };
   requisitos: Requisito[];
   documentos: DocumentoEntrada[];
 };
-
-/** Límite de la API de Anthropic por petición (32 MB), con margen. */
-const MAX_BYTES_POR_PETICION = 30 * 1024 * 1024;
 
 const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
 
@@ -38,39 +30,10 @@ Cómo trabajar:
 
 Escribe en español formal de Colombia.`;
 
-function aParte(doc: DocumentoEntrada): Array<TextPart | FilePart> {
-  const encabezado: TextPart = { type: "text", text: `--- Documento: ${doc.nombre} (${doc.mimeType}) ---` };
-
-  if (doc.mimeType === "application/pdf" || doc.mimeType.startsWith("image/")) {
-    return [encabezado, { type: "file", data: doc.contenido, mediaType: doc.mimeType, filename: doc.nombre }];
-  }
-
-  if (doc.mimeType.startsWith("text/") || doc.mimeType === "application/json") {
-    return [encabezado, { type: "text", text: new TextDecoder().decode(doc.contenido) }];
-  }
-
-  // TODO(hito 2): extraer texto de Word (.docx) y Excel (.xlsx) antes de enviarlos.
-  return [
-    encabezado,
-    {
-      type: "text",
-      text: "[El sistema aún no puede leer este formato. Trátalo como presente pero no verificable.]",
-    },
-  ];
-}
-
-export class ExpedienteDemasiadoGrandeError extends Error {}
-
 export async function evaluarCompletitud(entrada: EntradaEvaluador) {
   const { proyecto, requisitos, documentos } = entrada;
 
-  const totalBytes = documentos.reduce((acc, d) => acc + d.contenido.byteLength, 0);
-  if (totalBytes > MAX_BYTES_POR_PETICION) {
-    // TODO(hito 2): partir el expediente en lotes o usar la Files API.
-    throw new ExpedienteDemasiadoGrandeError(
-      `El expediente pesa ${(totalBytes / 1024 / 1024).toFixed(1)} MB y el máximo por evaluación es 30 MB.`,
-    );
-  }
+  verificarTamano(documentos, "una evaluación");
 
   const catalogo = requisitos
     .map(
@@ -80,7 +43,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     )
     .join("\n");
 
-  const partesDocumentos = documentos.flatMap(aParte);
+  const partesDocumentos = documentos.flatMap(aPartes);
   // Punto de caché al final de los documentos: una nueva evaluación del mismo
   // expediente relee todo eso a ~5% del costo.
   const ultima = partesDocumentos.at(-1);

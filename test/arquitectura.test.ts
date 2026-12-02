@@ -24,6 +24,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   proyectos: [],
   // Verifica que el proyecto exista y reutiliza el tipo del detalle del proyecto.
   evaluaciones: ["proyectos"],
+  // Conversaciones con el asistente sobre el expediente de un proyecto.
+  chat: [],
 };
 
 /**

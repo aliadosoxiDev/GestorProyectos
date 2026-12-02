@@ -13,4 +13,5 @@ export * from "./proyectos";
 export * from "./documentos";
 export * from "./requisitos";
 export * from "./evaluaciones";
+export * from "./conversaciones";
 export * from "./relaciones";

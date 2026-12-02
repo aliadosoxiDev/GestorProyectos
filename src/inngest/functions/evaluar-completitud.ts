@@ -4,7 +4,7 @@ import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";
 import { obtenerInsumos } from "@/features/evaluaciones/data/obtener-insumos";
 import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
-import { ExpedienteDemasiadoGrandeError } from "@/features/evaluaciones/server/agente-evaluador";
+import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
 import { flushTelemetria } from "@/lib/telemetry";
 import { inngest } from "../client";

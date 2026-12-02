@@ -1,0 +1,156 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import {
+  consumeStream,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  streamText,
+  toUIMessageStream,
+  type ModelMessage,
+  type UIMessage,
+} from "ai";
+import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { aPartes, verificarTamano } from "@/lib/ai/partes-documento";
+import { descargarDocumento } from "@/lib/storage";
+import type { ContextoProyecto } from "../data/obtener-contexto";
+import { guardarMensaje } from "../data/guardar-mensaje";
+
+/** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
+export const MAX_HISTORIAL = 20;
+
+/** Lo que se guarda y se muestra cuando la respuesta falla sin haber escrito nada. */
+export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
+
+const INSTRUCCIONES = `Eres el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
+
+Respondes preguntas del equipo sobre el expediente de UN proyecto. El expediente completo va al inicio de la conversación.
+
+Cómo responder:
+- Básate solo en los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
+- Cita el documento de donde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
+- Antes de decir que algo no está, revisa todos los documentos. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
+- Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
+- Si los documentos se contradicen, muestra ambas versiones con su cita.
+- Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
+
+Escribe en español de Colombia.`;
+
+function descripcionProyecto(p: ContextoProyecto): string {
+  return [
+    `Proyecto: ${p.nombre}`,
+    `Entidad: ${p.entidad}`,
+    p.municipio && `Municipio: ${p.municipio}`,
+    p.departamento && `Departamento: ${p.departamento}`,
+    `Estado: ${p.estado}`,
+    `Documentos en el expediente: ${p.documentos.length}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Descarga el expediente y lo arma como primer mensaje, con punto de caché al final. */
+async function mensajeExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
+  const documentos = await Promise.all(
+    proyecto.documentos.map(async (d) => ({
+      nombre: d.nombre,
+      mimeType: d.mimeType,
+      contenido: await descargarDocumento(d.storagePath),
+    })),
+  );
+  verificarTamano(documentos, "el chat");
+
+  const partes = [
+    { type: "text" as const, text: descripcionProyecto(proyecto) },
+    ...documentos.flatMap(aPartes),
+  ];
+  if (partes.length === 1) {
+    partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });
+  }
+  // Mismos documentos en cada turno: desde la segunda pregunta se releen del
+  // caché a una fracción del costo.
+  partes.at(-1)!.providerOptions = CACHE;
+
+  return { role: "user", content: partes };
+}
+
+/**
+ * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
+ * persona cierre la pantalla antes. `terminado` se resuelve cuando la
+ * respuesta quedó guardada: la ruta lo espera con `after()`.
+ */
+export async function responder({
+  proyecto,
+  conversacionId,
+  usuarioId,
+  mensajes,
+}: {
+  proyecto: ContextoProyecto;
+  conversacionId: string;
+  usuarioId: string;
+  /** Historial guardado, terminando en la pregunta nueva. */
+  mensajes: UIMessage[];
+}) {
+  const expediente = await mensajeExpediente(proyecto);
+  const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL));
+  // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
+  const ultimo = historial.at(-1);
+  if (ultimo) ultimo.providerOptions = CACHE;
+
+  const result = propagateAttributes(
+    { traceName: "chat-proyecto", sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
+    () =>
+      streamText({
+        model: modelo("asistente"),
+        instructions: INSTRUCCIONES,
+        messages: [expediente, ...historial],
+        maxOutputTokens: 8_000,
+        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        telemetry: { functionId: "chat-proyecto" },
+      }),
+  );
+
+  let marcarTerminado: () => void = () => {};
+  const terminado = new Promise<void>((resolve) => {
+    marcarTerminado = resolve;
+  });
+
+  const stream = toUIMessageStream({
+    stream: result.stream,
+    originalMessages: mensajes,
+    generateMessageId: () => crypto.randomUUID(),
+    // El razonamiento no se muestra ni se guarda: su firma queda atada al
+    // prompt exacto y reenviarlo en turnos siguientes hace fallar la llamada.
+    sendReasoning: false,
+    onError: (error) => {
+      console.error("chat-proyecto:", error);
+      return MENSAJE_FALLIDO;
+    },
+    onEnd: async ({ responseMessage }) => {
+      try {
+        const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && p.text.trim());
+        const mensaje: UIMessage = tieneTexto
+          ? responseMessage
+          : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: MENSAJE_FALLIDO }] };
+        const uso = await Promise.resolve(result.totalUsage).catch(() => null);
+        await guardarMensaje(conversacionId, mensaje, {
+          modelo: nombreModelo("asistente"),
+          entrada: uso?.inputTokens ?? 0,
+          salida: uso?.outputTokens ?? 0,
+          cacheLectura: uso?.inputTokenDetails?.cacheReadTokens ?? 0,
+          cacheEscritura: uso?.inputTokenDetails?.cacheWriteTokens ?? 0,
+        });
+      } catch (error) {
+        console.error("chat-proyecto: no se pudo guardar la respuesta:", error);
+      } finally {
+        marcarTerminado();
+      }
+    },
+  });
+
+  return {
+    // Una copia del stream se consume en el servidor: si el navegador se va,
+    // la respuesta igual termina y se guarda.
+    respuesta: createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream }),
+    terminado,
+  };
+}

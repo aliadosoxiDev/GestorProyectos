@@ -34,6 +34,14 @@ se crea con su primer documento.
 
 ## Índice
 
+### Decisiones
+
+- [2026-12 El chat del expediente corre en un route handler, no en Inngest](decisiones/2026-12-chat-en-route-handler.md)
+
+### Planes
+
+- [2026-12 Chat del expediente: siguientes fases y qué reutilizar de licitarus](planes/2026-12-chat-expediente-siguientes-fases.md)
+
 ### Incidentes
 
 - [2026-12 Subida de documentos falla con `42P10` en Supabase local](incidentes/2026-12-storage-subida-42p10.md)
