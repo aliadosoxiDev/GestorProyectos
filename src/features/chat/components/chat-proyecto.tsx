@@ -2,20 +2,36 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, MessageSquarePlus, Square } from "lucide-react";
+import { MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial } from "../types";
 
+/** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
 const SUGERENCIAS = [
-  "Resume el proyecto en cinco puntos.",
-  "¿Cuál es el valor total y cómo se financia?",
-  "¿Qué certificados trae el expediente y cuál es su vigencia?",
-  "¿Hay datos que no coincidan entre documentos?",
-];
+  { key: "resumen", name: "/resumen", description: "Resumen en cinco puntos", text: "Resume el proyecto en cinco puntos." },
+  {
+    key: "financiacion",
+    name: "/financiacion",
+    description: "Valor total y fuentes",
+    text: "¿Cuál es el valor total y cómo se financia?",
+  },
+  {
+    key: "certificados",
+    name: "/certificados",
+    description: "Certificados y vigencia",
+    text: "¿Qué certificados trae el expediente y cuál es su vigencia?",
+  },
+  {
+    key: "inconsistencias",
+    name: "/inconsistencias",
+    description: "Datos que no coinciden",
+    text: "¿Hay datos que no coincidan entre documentos?",
+  },
+] satisfies PromptBarComando[];
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
 function textoDeError(error: Error): string {
@@ -73,7 +89,6 @@ function Conversacion({
   conversacionId: string;
   mensajesIniciales: UIMessage[];
 }) {
-  const [pregunta, setPregunta] = useState("");
   const final = useRef<HTMLDivElement>(null);
 
   const { messages, sendMessage, status, stop, error, clearError } = useChat({
@@ -99,7 +114,6 @@ function Conversacion({
     if (!limpio || ocupado) return;
     clearError();
     void sendMessage({ text: limpio });
-    setPregunta("");
   };
 
   return (
@@ -113,8 +127,8 @@ function Conversacion({
             </p>
             <div className="flex flex-wrap gap-2">
               {SUGERENCIAS.map((s) => (
-                <Button key={s} variant="outline" size="sm" onClick={() => enviar(s)}>
-                  {s}
+                <Button key={s.key} variant="outline" size="sm" onClick={() => enviar(s.text)}>
+                  {s.text}
                 </Button>
               ))}
             </div>
@@ -147,38 +161,18 @@ function Conversacion({
         <div ref={final} />
       </div>
 
-      <form
-        className="flex items-end gap-2 border-t border-slate-200 p-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          enviar(pregunta);
-        }}
-      >
-        <Textarea
-          value={pregunta}
-          onChange={(e) => setPregunta(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter envía y Shift+Enter hace salto de línea.
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              enviar(pregunta);
-            }
-          }}
+      <div className="border-t border-slate-200 p-3">
+        <PromptBar
+          width="100%"
+          busy={ocupado}
+          onSend={enviar}
+          onStop={() => void stop()}
+          commands={SUGERENCIAS}
           maxLength={MAX_CARACTERES_PREGUNTA}
-          placeholder="Escribe tu pregunta sobre el expediente"
-          aria-label="Pregunta sobre el expediente"
-          className="max-h-40 min-h-10 resize-none"
+          placeholder="Escribe tu pregunta o / para ver sugerencias"
+          ariaLabel="Pregunta sobre el expediente"
         />
-        {ocupado ? (
-          <Button type="button" variant="outline" size="icon-lg" onClick={() => void stop()} aria-label="Detener">
-            <Square />
-          </Button>
-        ) : (
-          <Button type="submit" size="icon-lg" disabled={!pregunta.trim()} aria-label="Enviar pregunta">
-            <ArrowUp />
-          </Button>
-        )}
-      </form>
+      </div>
     </div>
   );
 }
