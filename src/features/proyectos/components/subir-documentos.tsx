@@ -5,7 +5,16 @@ import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions
 import { archivoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 
-export function SubirDocumentos({ proyectoId }: { proyectoId: string }) {
+type DocumentoSubido = { nombre: string; tamanoBytes: number };
+
+export function SubirDocumentos({
+  proyectoId,
+  onSubido,
+}: {
+  proyectoId: string;
+  /** Avisa de cada archivo registrado, para quien lleve su propia lista. */
+  onSubido?: (documento: DocumentoSubido) => void;
+}) {
   const [pendiente, iniciar] = useTransition();
   const [progreso, setProgreso] = useState<string | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
@@ -37,6 +46,7 @@ export function SubirDocumentos({ proyectoId }: { proyectoId: string }) {
             .uploadToSignedUrl(storagePath, token, archivo, { contentType: archivo.type });
           if (error) throw error;
           await registrarDocumento({ ...datos, storagePath });
+          onSubido?.({ nombre: datos.nombre, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         }

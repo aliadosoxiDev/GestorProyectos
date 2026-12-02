@@ -1,10 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
+import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { crearDocumento } from "./data/crear-documento";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
@@ -17,15 +17,31 @@ import { archivoSchema, crearProyectoSchema, registrarDocumentoSchema } from "./
  * Las acciones solo orquestan; las consultas viven en `data/`.
  */
 
-export type EstadoFormulario = { errores?: Record<string, string[]>; mensaje?: string } | null;
+export type ResultadoCrearProyecto = { id: string } | { errores: Record<string, string[] | undefined> };
 
-export async function crearProyecto(_prev: EstadoFormulario, formData: FormData): Promise<EstadoFormulario> {
+/** Devuelve el id para que el asistente siga con el expediente sin salir de la página. */
+export async function crearProyecto(input: z.input<typeof crearProyectoSchema>): Promise<ResultadoCrearProyecto> {
   const usuario = await requireUser();
-  const parsed = crearProyectoSchema.safeParse(Object.fromEntries(formData));
+  const parsed = crearProyectoSchema.safeParse(input);
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
 
   const proyecto = await insertarProyecto({ ...parsed.data, creadoPor: usuario.id });
-  redirect(`/proyectos/${proyecto.id}`);
+  return { id: proyecto.id };
+}
+
+/** Corrige los datos de un proyecto ya creado, p. ej. al volver atrás en el asistente. */
+export async function actualizarProyecto(
+  proyectoId: string,
+  input: z.input<typeof crearProyectoSchema>,
+): Promise<ResultadoCrearProyecto> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const parsed = crearProyectoSchema.safeParse(input);
+  if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
+
+  const proyecto = await guardarProyecto(id, parsed.data);
+  if (!proyecto) throw new Error("Proyecto no encontrado");
+  return { id: proyecto.id };
 }
 
 /**

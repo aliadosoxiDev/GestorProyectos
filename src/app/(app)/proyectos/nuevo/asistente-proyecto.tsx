@@ -1,0 +1,245 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type MouseEvent } from "react";
+import { z } from "zod";
+import { Input } from "@/components/ui/input";
+import { Step, Stepper } from "@/components/ui/stepper";
+import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
+import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
+import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
+import { crearProyectoSchema } from "@/features/proyectos/schemas";
+import { formatoTamano } from "@/lib/formato";
+
+/**
+ * Alta de un proyecto en cuatro pasos. Vive junto a la ruta porque combina
+ * proyectos y evaluaciones, y `evaluaciones` ya depende de `proyectos`.
+ *
+ * El proyecto se crea al cerrar el paso 2: el expediente necesita su id para
+ * subir archivos. Si después se vuelve atrás, el paso 2 guarda los cambios
+ * sobre ese mismo proyecto en lugar de crear otro.
+ */
+
+type Datos = z.input<typeof crearProyectoSchema>;
+type Campo = keyof Datos;
+type Errores = Partial<Record<string, string[]>>;
+
+const PASO_DATOS = crearProyectoSchema.pick({ nombre: true, entidad: true });
+const PASO_EXPEDIENTE = 3;
+
+const VACIO = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "" } satisfies Datos;
+
+export function AsistenteProyecto() {
+  const router = useRouter();
+  const [paso, setPaso] = useState(1);
+  const [datos, setDatos] = useState(VACIO);
+  const [errores, setErrores] = useState<Errores>({});
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [proyectoId, setProyectoId] = useState<string | null>(null);
+  /** Datos tal como quedaron en la BD, para no guardar si nada cambió. */
+  const [guardados, setGuardados] = useState<Datos | null>(null);
+  const [documentos, setDocumentos] = useState<{ nombre: string; tamanoBytes: number }[]>([]);
+  const [pendiente, iniciar] = useTransition();
+
+  const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
+
+  const cambiar = (campo: Campo) => (valor: string) => setDatos((d) => ({ ...d, [campo]: valor }));
+
+  const validar = (esquema: z.ZodType) => {
+    const r = esquema.safeParse(datos);
+    setErrores(r.success ? {} : z.flattenError(r.error).fieldErrors);
+    return r.success;
+  };
+
+  function avanzar(e: MouseEvent<HTMLButtonElement>) {
+    // El Stepper avanza solo si no se cancela el evento. Aquí siempre se
+    // cancela y el paso se mueve a mano, después de validar o guardar.
+    e.preventDefault();
+    setErrorGeneral(null);
+
+    if (paso === 1) {
+      if (validar(PASO_DATOS)) setPaso(2);
+      return;
+    }
+    if (paso === 2) {
+      if (!validar(crearProyectoSchema)) return;
+      if (!hayCambios) {
+        setPaso(PASO_EXPEDIENTE);
+        return;
+      }
+      iniciar(async () => {
+        try {
+          const r = proyectoId ? await actualizarProyecto(proyectoId, datos) : await crearProyecto(datos);
+          if ("errores" in r) {
+            setErrores(r.errores);
+            if (r.errores.nombre || r.errores.entidad) setPaso(1);
+            return;
+          }
+          setProyectoId(r.id);
+          setGuardados(datos);
+          setPaso(PASO_EXPEDIENTE);
+        } catch {
+          setErrorGeneral("No se pudo guardar el proyecto. Intenta de nuevo.");
+        }
+      });
+      return;
+    }
+    if (paso === 3) {
+      setPaso(4);
+      return;
+    }
+    if (!proyectoId) return;
+    const destino = `/proyectos/${proyectoId}`;
+    if (documentos.length === 0) {
+      router.push(destino);
+      return;
+    }
+    iniciar(async () => {
+      try {
+        await solicitarEvaluacion(proyectoId);
+        router.push(destino);
+      } catch {
+        setErrorGeneral("No se pudo iniciar la evaluación. Puedes lanzarla desde el proyecto.");
+      }
+    });
+  }
+
+  const textoPaso2 = proyectoId
+    ? pendiente ? "Guardando…" : "Guardar cambios"
+    : pendiente ? "Creando…" : "Crear proyecto";
+  const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
+  const textoFinal = pendiente ? "Enviando…" : documentos.length > 0 ? "Evaluar completitud" : "Ir al proyecto";
+
+  return (
+    <div className="space-y-3">
+      <Stepper
+        step={paso}
+        onStepChange={setPaso}
+        linear
+        // Del expediente en adelante solo con el proyecto creado y sin cambios
+        // pendientes: esos se guardan con el botón del paso 2.
+        canSelectStep={(n) => n < PASO_EXPEDIENTE || (Boolean(proyectoId) && !hayCambios)}
+        width="100%"
+        radius={16}
+        nextButtonText={textoSiguiente}
+        completeButtonText={textoFinal}
+        nextButtonProps={{ onClick: avanzar, disabled: pendiente }}
+        backButtonProps={{ disabled: pendiente }}
+      >
+        <Step title="Datos">
+          <div className="space-y-4">
+            <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
+            <CampoTexto
+              id="entidad"
+              etiqueta="Entidad territorial"
+              placeholder="Gobernación de Risaralda"
+              valor={datos.entidad}
+              onCambio={cambiar("entidad")}
+              errores={errores.entidad}
+            />
+            <p className="text-sm text-muted-foreground">Modalidad: Obras por Impuestos para la Reconstrucción</p>
+          </div>
+        </Step>
+
+        <Step title="Ubicación">
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CampoTexto id="departamento" etiqueta="Departamento" valor={datos.departamento} onCambio={cambiar("departamento")} errores={errores.departamento} />
+              <CampoTexto id="municipio" etiqueta="Municipio" valor={datos.municipio} onCambio={cambiar("municipio")} errores={errores.municipio} />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
+              <textarea
+                id="descripcion"
+                rows={4}
+                value={datos.descripcion}
+                onChange={(e) => cambiar("descripcion")(e.target.value)}
+                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              />
+            </div>
+          </div>
+        </Step>
+
+        <Step title="Expediente">
+          {proyectoId && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Sube los documentos del expediente. También puedes hacerlo después desde el proyecto.
+              </p>
+              <SubirDocumentos proyectoId={proyectoId} onSubido={(d) => setDocumentos((lista) => [...lista, d])} />
+              <ListaDocumentos documentos={documentos} />
+            </div>
+          )}
+        </Step>
+
+        <Step title="Evaluar">
+          <div className="space-y-4 text-sm">
+            <div>
+              <p className="font-medium">{datos.nombre}</p>
+              <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                <span>{datos.entidad}</span>
+                {datos.municipio && <span>{datos.municipio}</span>}
+                {datos.departamento && <span>{datos.departamento}</span>}
+              </p>
+            </div>
+            <ListaDocumentos documentos={documentos} />
+            <p className="text-muted-foreground">
+              {documentos.length > 0
+                ? "Al continuar se evalúa la completitud del expediente y se abre el proyecto."
+                : "Aún no hay documentos. Puedes subirlos y evaluar desde el proyecto."}
+            </p>
+          </div>
+        </Step>
+      </Stepper>
+      {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
+    </div>
+  );
+}
+
+function CampoTexto({
+  id,
+  etiqueta,
+  valor,
+  onCambio,
+  errores,
+  placeholder,
+}: {
+  id: string;
+  etiqueta: string;
+  valor: string | undefined;
+  onCambio: (valor: string) => void;
+  errores?: string[];
+  placeholder?: string;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {etiqueta}
+      </label>
+      <Input
+        id={id}
+        value={valor ?? ""}
+        placeholder={placeholder}
+        aria-invalid={errores ? true : undefined}
+        onChange={(e) => onCambio(e.target.value)}
+      />
+      {errores?.map((e) => (
+        <p key={e} className="text-sm text-destructive">{e}</p>
+      ))}
+    </div>
+  );
+}
+
+function ListaDocumentos({ documentos }: { documentos: { nombre: string; tamanoBytes: number }[] }) {
+  if (documentos.length === 0) return null;
+  return (
+    <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+      {documentos.map((d, i) => (
+        <li key={`${i}-${d.nombre}`} className="flex justify-between gap-x-3 px-3 py-2">
+          <span className="truncate">{d.nombre}</span>
+          <span className="shrink-0 text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
