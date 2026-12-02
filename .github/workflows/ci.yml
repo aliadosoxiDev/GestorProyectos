@@ -30,6 +30,26 @@ jobs:
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest
           git /repo --config /repo/.gitleaks.toml --redact --verbose
 
+  # Análisis estático de seguridad (SAST) con las reglas de la comunidad para
+  # TypeScript, React y Next.js. Un hallazgo rompe el build. Un falso positivo
+  # se silencia con `// nosemgrep: <regla>` y un comentario que diga por qué.
+  semgrep:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Semgrep (SAST)
+        run: >
+          semgrep scan
+          --config p/typescript
+          --config p/react
+          --config p/nextjs
+          --metrics=off
+          --error
+
   calidad:
     runs-on: ubuntu-latest
     env:

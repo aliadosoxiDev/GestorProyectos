@@ -173,7 +173,7 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   - Ámbitos: la feature (`proyectos`, `evaluaciones`) o el área (`auth`, `db`, `ui`, `ia`,
     `inngest`, `deps`). Se omite si el cambio es transversal.
 - **Calidad**: `pnpm quality` (docs:check, lint sin advertencias, typecheck y Vitest) debe pasar
-  antes de subir cambios; CI lo corre junto con el build, gitleaks, la verificación
+  antes de subir cambios; CI lo corre junto con el build, gitleaks, Semgrep, la verificación
   de migraciones y `pnpm test:db`. Si el cambio toca `data/` o el esquema, corre también
   `pnpm test:db` en local.
 
