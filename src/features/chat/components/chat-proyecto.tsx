@@ -55,11 +55,11 @@ export function ChatProyecto({
   const [conversacion, setConversacion] = useState(inicial);
 
   return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold">Preguntar al expediente</h2>
+    <section className="flex h-full min-h-0 flex-col" aria-label="oxIA">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4">
+        <h2 className="font-semibold">oxIA</h2>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={() => setConversacion({ id: crypto.randomUUID(), mensajes: [] })}
         >
@@ -75,7 +75,7 @@ export function ChatProyecto({
           mensajesIniciales={conversacion.mensajes}
         />
       ) : (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500">
+        <p className="m-4 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           Sube documentos al expediente para poder hacer preguntas sobre ellos.
         </p>
       )}
@@ -127,17 +127,23 @@ function Conversacion({
   };
 
   return (
-    <div className="flex flex-col rounded-lg border border-slate-200 bg-white">
-      <div className="max-h-[32rem] min-h-48 space-y-4 overflow-y-auto p-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {messages.length === 0 && (
           <div className="space-y-3">
             <p className="text-sm text-slate-500">
               Pregunta lo que necesites sobre los documentos de este proyecto. Las respuestas citan el documento de
               donde sale cada dato.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col items-start gap-2">
               {SUGERENCIAS.map((s) => (
-                <Button key={s.key} variant="outline" size="sm" onClick={() => enviar(s.text)}>
+                <Button
+                  key={s.key}
+                  variant="outline"
+                  size="sm"
+                  className="h-auto max-w-full py-1.5 text-left whitespace-normal"
+                  onClick={() => enviar(s.text)}
+                >
                   {s.text}
                 </Button>
               ))}
@@ -182,7 +188,7 @@ function Conversacion({
         <div ref={final} />
       </div>
 
-      <div className="border-t border-slate-200 p-3">
+      <div className="shrink-0 border-t border-slate-200 p-3">
         <PromptBar
           width="100%"
           busy={ocupado}

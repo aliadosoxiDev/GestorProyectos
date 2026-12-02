@@ -29,51 +29,58 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   const evaluacion = proyecto.evaluaciones[0];
   const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
 
+  // En pantallas anchas oxIA ocupa un panel a la derecha con todo el alto y el
+  // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8">
-      <AutoRefresco activo={procesando} />
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
-          <p className="flex flex-wrap gap-x-3 text-slate-500">
-            <span>{proyecto.entidad}</span>
-            {proyecto.municipio && <span>{proyecto.municipio}</span>}
-            {proyecto.departamento && <span>{proyecto.departamento}</span>}
-          </p>
+    <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
+      <div className="min-w-0 flex-1 lg:overflow-y-auto lg:px-6 lg:py-8">
+        <div className="mx-auto w-full max-w-5xl space-y-8">
+          <AutoRefresco activo={procesando} />
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+              <p className="flex flex-wrap gap-x-3 text-slate-500">
+                <span>{proyecto.entidad}</span>
+                {proyecto.municipio && <span>{proyecto.municipio}</span>}
+                {proyecto.departamento && <span>{proyecto.departamento}</span>}
+              </p>
+            </div>
+            <EstadoBadge estado={proyecto.estado} />
+          </div>
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Expediente ({proyecto.documentos.length})</h2>
+            <SubirDocumentos proyectoId={proyecto.id} />
+            {proyecto.documentos.length > 0 && (
+              <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+                {proyecto.documentos.map((d) => (
+                  <li key={d.id} className="flex items-center gap-x-3 py-1.5 pr-2 pl-4">
+                    <IconoDocumento nombre={d.nombre} />
+                    <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
+                    <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
+                    <QuitarDocumento documentoId={d.id} nombre={d.nombre} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-lg font-semibold">Evaluación de completitud</h2>
+              <BotonEvaluar proyectoId={proyecto.id} deshabilitado={procesando || proyecto.documentos.length === 0} />
+            </div>
+            <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={proyecto.documentos.length > 0} />
+          </section>
         </div>
-        <EstadoBadge estado={proyecto.estado} />
       </div>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Expediente ({proyecto.documentos.length})</h2>
-        <SubirDocumentos proyectoId={proyecto.id} />
-        {proyecto.documentos.length > 0 && (
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
-            {proyecto.documentos.map((d) => (
-              <li key={d.id} className="flex items-center gap-x-3 py-1.5 pr-2 pl-4">
-                <IconoDocumento nombre={d.nombre} />
-                <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-                <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
-                <QuitarDocumento documentoId={d.id} nombre={d.nombre} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <ChatProyecto
-        proyectoId={proyecto.id}
-        inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
-        tieneDocumentos={proyecto.documentos.length > 0}
-      />
-
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">Evaluación de completitud</h2>
-          <BotonEvaluar proyectoId={proyecto.id} deshabilitado={procesando || proyecto.documentos.length === 0} />
-        </div>
-        <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={proyecto.documentos.length > 0} />
-      </section>
+      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 xl:w-[30rem]">
+        <ChatProyecto
+          proyectoId={proyecto.id}
+          inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
+          tieneDocumentos={proyecto.documentos.length > 0}
+        />
+      </aside>
     </div>
   );
 }
