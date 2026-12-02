@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { EstadoBadge } from "@/components/estado-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { MetricasProyectos } from "@/features/proyectos/components/metricas-proyectos";
+import { TableroProyectos } from "@/features/proyectos/components/tablero-proyectos";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";
 
-async function ListaProyectos() {
+async function Proyectos() {
   await requireUser();
   const proyectos = await listarProyectos();
 
@@ -13,22 +15,27 @@ async function ListaProyectos() {
   }
 
   return (
-    <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
-      {proyectos.map((p) => (
-        <li key={p.id}>
-          <Link href={`/proyectos/${p.id}`} className="flex items-center justify-between px-5 py-4 hover:bg-slate-50">
-            <div>
-              <p className="font-medium">{p.nombre}</p>
-              <p className="flex flex-wrap gap-x-3 text-sm text-slate-500">
-                <span>{p.entidad}</span>
-                {p.municipio && <span>{p.municipio}</span>}
-              </p>
-            </div>
-            <EstadoBadge estado={p.estado} />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <MetricasProyectos proyectos={proyectos} />
+      <TableroProyectos proyectos={proyectos} />
+    </>
+  );
+}
+
+function Cargando() {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-28 rounded-lg" />
+        ))}
+      </div>
+      <div className="flex gap-3 overflow-hidden">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-72 w-64 shrink-0 rounded-lg" />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -41,8 +48,8 @@ export default function InicioPage() {
           Nuevo proyecto
         </Link>
       </div>
-      <Suspense fallback={<p className="text-slate-500">Cargando proyectos…</p>}>
-        <ListaProyectos />
+      <Suspense fallback={<Cargando />}>
+        <Proyectos />
       </Suspense>
     </div>
   );

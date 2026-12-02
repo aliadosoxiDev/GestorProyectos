@@ -2,3 +2,15 @@
 export function formatoTamano(bytes: number) {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/**
+ * Día y mes cortos en hora de Colombia ("2 dic"). A mano y no con
+ * `Intl.DateTimeFormat`: Node y cada navegador traen datos ICU distintos
+ * ("dic" frente a "dic.") y la diferencia rompe la hidratación.
+ */
+export function formatoFechaCorta(fecha: Date | string) {
+  const bogota = new Date(new Date(fecha).getTime() - 5 * 60 * 60 * 1000);
+  return `${bogota.getUTCDate()} ${MESES[bogota.getUTCMonth()]}`;
+}

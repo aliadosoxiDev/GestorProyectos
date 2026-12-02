@@ -2,13 +2,16 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { estadoProyecto } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
+import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { crearDocumento } from "./data/crear-documento";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { proyectoExiste } from "./data/proyecto-existe";
+import { puedeMover } from "./estados";
 import { archivoSchema, crearProyectoSchema, registrarDocumentoSchema } from "./schemas";
 
 /**
@@ -71,6 +74,26 @@ export async function eliminarDocumento(documentoId: string) {
   const doc = await borrarDocumento(id);
   if (doc) await eliminarArchivos([doc.storagePath]);
   refresh();
+}
+
+const moverProyectoSchema = z.object({
+  id: z.uuid(),
+  origen: z.enum(estadoProyecto.enumValues),
+  destino: z.enum(estadoProyecto.enumValues),
+});
+
+/**
+ * Cambio manual de estado desde el tablero. Solo admite las transiciones
+ * manuales: las etapas de evaluación las mueve el flujo automático.
+ */
+export async function moverProyecto(input: z.input<typeof moverProyectoSchema>): Promise<{ error: string } | null> {
+  await requireUser();
+  const { id, origen, destino } = moverProyectoSchema.parse(input);
+  if (!puedeMover(origen, destino)) return { error: "Ese cambio de estado no se puede hacer a mano." };
+
+  const movido = await cambiarEstadoProyecto(id, origen, destino);
+  refresh();
+  return movido ? null : { error: "El proyecto cambió de estado mientras tanto. El tablero ya se actualizó." };
 }
 
 async function asegurarProyecto(id: string) {
