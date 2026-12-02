@@ -21,7 +21,7 @@ Lee `README.md` (stack, estructura y convenciones). Reglas clave:
 - Textos de UI y comentarios en español.
 - Rutas sin sesión: solo en `src/lib/rutas-publicas.ts`.
 - SQL escrito a mano: `pnpm db:generate:custom`; `test/migraciones.test.ts` vigila el journal.
-- Documentación en `docs/` según la taxonomía y reglas de `docs/README.md`; todo documento nuevo se enlaza en su índice.
+- Documentación en `docs/` según la taxonomía y reglas de `docs/README.md`; todo documento nuevo se enlaza en su índice. `pnpm docs:check` lo hace cumplir.
 - Texto visible sin raya (—), semirraya (–), punto y coma ni interpunto (·): punto o coma, y `gap-x-*` para separar datos. Lo hace cumplir `test/textos-visibles.test.ts`.
 - Commits: `tipo(ámbito): descripción` en español (ver Convenciones en `README.md`).
 - Antes de terminar un cambio: `pnpm quality`.

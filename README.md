@@ -169,7 +169,7 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   - Tipos: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `ci`, `chore`.
   - Ámbitos: la feature (`proyectos`, `evaluaciones`) o el área (`auth`, `db`, `ui`, `ia`,
     `inngest`, `deps`). Se omite si el cambio es transversal.
-- **Calidad**: `pnpm quality` (lint sin advertencias, typecheck y Vitest) debe pasar
+- **Calidad**: `pnpm quality` (docs:check, lint sin advertencias, typecheck y Vitest) debe pasar
   antes de subir cambios; CI lo corre junto con el build, gitleaks y la verificación
   de migraciones.
 

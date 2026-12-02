@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "quality": "pnpm lint && pnpm typecheck && pnpm test",
+    "quality": "pnpm docs:check && pnpm lint && pnpm typecheck && pnpm test",
     "db:generate": "drizzle-kit generate",
     "db:generate:custom": "drizzle-kit generate --custom",
     "db:check": "drizzle-kit check",
@@ -32,7 +32,8 @@
     "langfuse:status": "tsx scripts/langfuse-local.ts status",
     "langfuse:credentials": "tsx scripts/langfuse-local.ts credentials",
     "langfuse:env": "tsx scripts/langfuse-local.ts sync-env",
-    "langfuse:env:off": "tsx scripts/langfuse-local.ts unsync-env"
+    "langfuse:env:off": "tsx scripts/langfuse-local.ts unsync-env",
+    "docs:check": "tsx scripts/revisar-docs.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",

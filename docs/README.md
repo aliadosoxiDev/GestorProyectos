@@ -24,13 +24,20 @@ se crea con su primer documento.
 1. Un documento empieza con un único título `#`.
 2. `arquitectura/` y `producto/` describen el estado actual, nunca una cronología. El relato de
    cómo se llegó ahí va a `archivo/` o queda en Git.
-3. Las series temporales llevan prefijo `AAAA-MM` (`incidentes/2026-12-timeout-evaluacion.md`).
+3. Las series temporales llevan prefijo `AAAA-MM` (`incidentes/2026-12-storage-subida-42p10.md`).
 4. Un plan no implementado vive en `planes/`, no en `arquitectura/`. Al implementarse, lo
    vigente pasa a `arquitectura/` o `producto/` y el plan se archiva.
 5. Todo documento nuevo se enlaza desde este índice en el mismo cambio.
 6. Al mover o renombrar un documento o un archivo de código citado, se actualizan los enlaces en
    el mismo cambio. Los documentos que registran un momento (`archivo/`, `incidentes/`) conservan
    las rutas de su fecha.
+7. Una ruta de otro repositorio lleva su nombre como prefijo (`licitarus:lib/chat/cierre.ts`).
+8. `pnpm docs:check` (incluido en `pnpm quality`) hace cumplir las reglas 1, 5 y 6: un único
+   título, enlaces locales que existen, todo documento enlazado en este índice y rutas citadas
+   entre backticks que existen. Una ruta de código vale relativa al documento o por sufijo
+   (`features/chat/server/responder.ts` sin el `src/`). Los documentos que registran un momento no
+   validan sus rutas de código, y una cita a un archivo eliminado a propósito se declara en
+   `CITAS_DE_ARCHIVOS_ELIMINADOS` de `scripts/revisar-docs.ts`.
 
 ## Índice
 
