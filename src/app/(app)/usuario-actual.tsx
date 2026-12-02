@@ -1,15 +1,25 @@
+import { LogOutIcon, UserIcon } from "lucide-react";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { requireUser } from "@/lib/auth";
 
 export async function UsuarioActual() {
   const usuario = await requireUser();
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="text-slate-600">{usuario.nombre}</span>
-      <form action="/auth/signout" method="post">
-        <button className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
-          Salir
-        </button>
-      </form>
-    </div>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton render={<div />} tooltip={usuario.nombre} className="hover:bg-transparent">
+          <UserIcon />
+          <span className="truncate">{usuario.nombre}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <form action="/auth/signout" method="post">
+          <SidebarMenuButton type="submit" tooltip="Salir">
+            <LogOutIcon />
+            <span>Salir</span>
+          </SidebarMenuButton>
+        </form>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }

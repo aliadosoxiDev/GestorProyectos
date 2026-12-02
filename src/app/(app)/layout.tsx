@@ -1,23 +1,64 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { MenuNavegacion, Navegacion } from "./navegacion";
 import { UsuarioActual } from "./usuario-actual";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Image src="/logo.png" alt="" width={28} height={28} />
-            Gestor de Proyectos
-          </Link>
-          <Suspense>
-            <UsuarioActual />
-          </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
-    </>
+    <TooltipProvider>
+      <SidebarProvider>
+        <Sidebar collapsible="icon">
+          <SidebarHeader>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton size="lg" render={<Link href="/" />} tooltip="Gestor de Proyectos">
+                  <Image src="/logo.png" alt="" width={28} height={28} className="size-7 shrink-0" />
+                  <span className="truncate font-semibold">Gestor de Proyectos</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <Suspense fallback={<MenuNavegacion ruta={null} />}>
+                  <Navegacion />
+                </Suspense>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          <SidebarFooter>
+            <Suspense fallback={<SidebarMenuSkeleton showIcon />}>
+              <UsuarioActual />
+            </Suspense>
+          </SidebarFooter>
+          <SidebarRail />
+        </Sidebar>
+        <SidebarInset className="bg-slate-50">
+          <header className="flex h-12 items-center border-b border-slate-200 bg-white px-4">
+            <SidebarTrigger />
+          </header>
+          <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   );
 }
