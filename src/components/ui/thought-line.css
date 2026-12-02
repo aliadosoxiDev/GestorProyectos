@@ -103,7 +103,9 @@
   background-position: 125% 0;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  /* Solo el relleno es transparente: `color` debe seguir siendo el real porque
+     `--tl-color` suele valer `currentColor`, que se resuelve en este elemento.
+     Con `color: transparent` el degradado también lo sería y el texto no se vería. */
   -webkit-text-fill-color: transparent;
   animation: thought-line-shimmer var(--tl-shimmer) linear infinite;
 }
