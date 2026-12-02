@@ -23,9 +23,10 @@ export function correoAutorizado(email: string | undefined | null): boolean {
  * `getClaims` valida el JWT (firma y expiración), a diferencia de `getSession`.
  */
 export const requireUser = cache(async (): Promise<Usuario> => {
-  const supabase = await createClient();
-  // getClaims compara la expiración del JWT con Date.now(): sacarlo de todo prerender.
+  // El cliente de Supabase lee Date.now() al construirse (initialize recupera la sesión)
+  // y getClaims compara la expiración del JWT: sacar ambos de todo prerender.
   await io();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
 
