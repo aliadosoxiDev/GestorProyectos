@@ -20,7 +20,7 @@ const opcional = (max: number) => z.string().trim().max(max).optional().transfor
 /** Campos del proyecto sin la regla que cruza departamento y municipio, para poder hacer `.pick()`. */
 export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
-  entidad: z.string().trim().min(3, "Mínimo 3 caracteres").max(200),
+  entidad: z.string().trim().min(1, "Elige la entidad").min(3, "Mínimo 3 caracteres").max(200),
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
   municipio: opcional(100),
   descripcion: opcional(5000),

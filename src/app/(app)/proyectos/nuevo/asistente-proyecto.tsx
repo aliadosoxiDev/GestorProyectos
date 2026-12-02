@@ -17,7 +17,7 @@ import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
-import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
+import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
 import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
 import { formatoTamano } from "@/lib/formato";
 
@@ -34,7 +34,9 @@ type Datos = z.input<typeof crearProyectoSchema>;
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
-const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, entidad: true });
+const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, descripcion: true });
+/** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
+const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
 
 const VACIO = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "" } satisfies Datos;
@@ -51,10 +53,26 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
   const [guardados, setGuardados] = useState<Datos | null>(null);
   const [documentos, setDocumentos] = useState<{ nombre: string; tamanoBytes: number }[]>([]);
   const [pendiente, iniciar] = useTransition();
+  /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
+  const [otraEntidad, setOtraEntidad] = useState(false);
 
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
 
   const cambiar = (campo: Campo) => (valor: string) => setDatos((d) => ({ ...d, [campo]: valor }));
+
+  /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
+  const cambiarUbicacion = (cambio: Pick<Datos, "departamento" | "municipio">) =>
+    setDatos((d) => {
+      const nuevo = { ...d, ...cambio };
+      const vigente = otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipio).includes(d.entidad);
+      return vigente ? nuevo : { ...nuevo, entidad: "" };
+    });
+
+  function elegirEntidad(valor: string) {
+    const otra = valor === OTRA_ENTIDAD;
+    setOtraEntidad(otra);
+    cambiar("entidad")(otra ? "" : valor);
+  }
 
   const validar = (esquema: z.ZodType) => {
     const r = esquema.safeParse(datos);
@@ -83,7 +101,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
           const r = proyectoId ? await actualizarProyecto(proyectoId, datos) : await crearProyecto(datos);
           if ("errores" in r) {
             setErrores(r.errores);
-            if (r.errores.nombre || r.errores.entidad) setPaso(1);
+            if (r.errores.nombre || r.errores.descripcion) setPaso(1);
             return;
           }
           setProyectoId(r.id);
@@ -141,14 +159,16 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
           <Step title="Datos">
             <div className="space-y-4">
               <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
-              <CampoTexto
-                id="entidad"
-                etiqueta="Entidad territorial"
-                placeholder="Gobernación de Risaralda"
-                valor={datos.entidad}
-                onCambio={cambiar("entidad")}
-                errores={errores.entidad}
-              />
+              <div className="space-y-1">
+                <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
+                <textarea
+                  id="descripcion"
+                  rows={4}
+                  value={datos.descripcion}
+                  onChange={(e) => cambiar("descripcion")(e.target.value)}
+                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+              </div>
             </div>
           </Step>
 
@@ -162,7 +182,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
                   opciones={NOMBRES_DEPARTAMENTOS}
                   valor={datos.departamento}
                   // El municipio depende del departamento: al cambiarlo se limpia.
-                  onCambio={(v) => setDatos((d) => (d.departamento === v ? d : { ...d, departamento: v, municipio: "" }))}
+                  onCambio={(v) => v !== datos.departamento && cambiarUbicacion({ departamento: v, municipio: "" })}
                   errores={errores.departamento}
                 />
                 <CampoSeleccion
@@ -171,21 +191,30 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
                   placeholder={datos.departamento ? "Busca un municipio" : "Elige primero el departamento"}
                   opciones={municipiosDe(datos.departamento)}
                   valor={datos.municipio}
-                  onCambio={cambiar("municipio")}
+                  onCambio={(v) => cambiarUbicacion({ departamento: datos.departamento, municipio: v })}
                   errores={errores.municipio}
                   deshabilitado={!datos.departamento}
                 />
               </div>
-              <div className="space-y-1">
-                <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
-                <textarea
-                  id="descripcion"
-                  rows={4}
-                  value={datos.descripcion}
-                  onChange={(e) => cambiar("descripcion")(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              <CampoSeleccion
+                id="entidad"
+                etiqueta="Entidad territorial"
+                placeholder={datos.departamento ? "Elige la entidad" : "Elige primero el departamento"}
+                opciones={[...entidadesDe(datos.departamento, datos.municipio), OTRA_ENTIDAD]}
+                valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}
+                onCambio={elegirEntidad}
+                errores={otraEntidad ? undefined : errores.entidad}
+              />
+              {otraEntidad && (
+                <CampoTexto
+                  id="entidad-otra"
+                  etiqueta="Nombre de la entidad"
+                  placeholder="Ministerio de Vivienda"
+                  valor={datos.entidad}
+                  onCambio={cambiar("entidad")}
+                  errores={errores.entidad}
                 />
-              </div>
+              )}
             </div>
           </Step>
 

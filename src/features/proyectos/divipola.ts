@@ -49,3 +49,19 @@ export const NOMBRES_DEPARTAMENTOS = DEPARTAMENTOS.map((d) => d.nombre);
 export function municipiosDe(departamento: string | null | undefined): readonly string[] {
   return DEPARTAMENTOS.find((d) => d.nombre === departamento)?.municipios ?? [];
 }
+
+const BOGOTA = "Bogotá, D.C.";
+
+/**
+ * Entidades territoriales que corresponden a una ubicación: la gobernación del
+ * departamento y la alcaldía del municipio. Bogotá es distrito capital y no
+ * tiene gobernación.
+ */
+export function entidadesDe(departamento: string | null | undefined, municipio: string | null | undefined): string[] {
+  if (!departamento || !NOMBRES_DEPARTAMENTOS.includes(departamento)) return [];
+  const entidades = departamento === BOGOTA ? [] : [`Gobernación de ${departamento}`];
+  if (municipio && municipiosDe(departamento).includes(municipio)) {
+    entidades.push(municipio === BOGOTA ? `Alcaldía Mayor de ${BOGOTA}` : `Alcaldía de ${municipio}`);
+  }
+  return entidades;
+}
