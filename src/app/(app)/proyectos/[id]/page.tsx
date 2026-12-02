@@ -29,7 +29,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-6xl space-y-8">
       <AutoRefresco activo={procesando} />
       <div className="flex items-start justify-between gap-4">
         <div>

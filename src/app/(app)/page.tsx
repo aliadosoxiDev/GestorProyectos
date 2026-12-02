@@ -30,9 +30,9 @@ function Cargando() {
           <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
-      <div className="flex gap-3 overflow-hidden">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-72 w-64 shrink-0 rounded-lg" />
+      <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
+        {Array.from({ length: 8 }, (_, i) => (
+          <Skeleton key={i} className="min-w-44 flex-1 rounded-lg" />
         ))}
       </div>
     </>
@@ -41,7 +41,7 @@ function Cargando() {
 
 export default function InicioPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Proyectos</h1>
         <Link href="/proyectos/nuevo" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">

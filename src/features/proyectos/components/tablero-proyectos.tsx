@@ -17,6 +17,7 @@ import { FileText, GripVertical, Lock } from "lucide-react";
 import Link from "next/link";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
+import { CarrilHorizontal } from "@/components/carril-horizontal";
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
 import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover } from "../estados";
@@ -88,7 +89,7 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
   const destinosActivos = activo ? destinosManuales(activo.estado) : [];
 
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -111,8 +112,9 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
           },
         }}
       >
-        <div className="-mx-6 overflow-x-auto px-6 pb-2">
-          <div className="flex min-w-max gap-3">
+        {/* Las columnas se reparten el ancho. Si no caben, el carril muestra flechas en vez de barra. */}
+        <CarrilHorizontal etiqueta="Tablero de proyectos" className="min-h-72 flex-1">
+          <div className="flex min-w-full flex-1 gap-2">
             {COLUMNAS.map(({ estado, titulo }) => (
               <Columna
                 key={estado}
@@ -126,7 +128,7 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
               />
             ))}
           </div>
-        </div>
+        </CarrilHorizontal>
         <DragOverlay dropAnimation={null}>{activo && <Tarjeta proyecto={activo} levantada />}</DragOverlay>
       </DndContext>
     </div>
@@ -167,7 +169,7 @@ function Columna({
     <section
       ref={setNodeRef}
       aria-label={titulo}
-      className={`flex w-64 shrink-0 flex-col rounded-lg border transition-colors ${resaltado}`}
+      className={`flex min-h-0 min-w-44 flex-1 basis-0 flex-col rounded-lg border transition-colors ${resaltado}`}
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
         <h2 className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
@@ -183,7 +185,8 @@ function Columna({
           {proyectos.length}
         </span>
       </header>
-      <ul className="flex min-h-24 flex-1 flex-col gap-2 px-2 pb-2">
+      {/* Cada columna desplaza sus tarjetas por dentro. */}
+      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {proyectos.map((p) => (
           <li key={p.id}>
             <TarjetaArrastrable proyecto={p} recienArrastrado={recienArrastrado} />
