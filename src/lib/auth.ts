@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { env } from "@/env";
@@ -23,6 +24,8 @@ export function correoAutorizado(email: string | undefined | null): boolean {
  */
 export const requireUser = cache(async (): Promise<Usuario> => {
   const supabase = await createClient();
+  // getClaims compara la expiración del JWT con Date.now(): sacarlo de todo prerender.
+  await io();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
 
