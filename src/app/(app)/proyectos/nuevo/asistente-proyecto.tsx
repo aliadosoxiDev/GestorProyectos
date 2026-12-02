@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type MouseEvent } from "react";
+import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
 import {
   Combobox,
@@ -39,7 +39,8 @@ const PASO_EXPEDIENTE = 3;
 
 const VACIO = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "" } satisfies Datos;
 
-export function AsistenteProyecto() {
+/** `requisitos` es el panel del catálogo, que se carga en el servidor. */
+export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
   const router = useRouter();
   const [paso, setPaso] = useState(1);
   const [datos, setDatos] = useState(VACIO);
@@ -121,106 +122,141 @@ export function AsistenteProyecto() {
   const textoFinal = pendiente ? "Enviando…" : documentos.length > 0 ? "Evaluar completitud" : "Ir al proyecto";
 
   return (
-    <div className="space-y-3">
-      <Stepper
-        step={paso}
-        onStepChange={setPaso}
-        linear
-        // Del expediente en adelante solo con el proyecto creado y sin cambios
-        // pendientes: esos se guardan con el botón del paso 2.
-        canSelectStep={(n) => n < PASO_EXPEDIENTE || (Boolean(proyectoId) && !hayCambios)}
-        width="100%"
-        radius={16}
-        nextButtonText={textoSiguiente}
-        completeButtonText={textoFinal}
-        nextButtonProps={{ onClick: avanzar, disabled: pendiente }}
-        backButtonProps={{ disabled: pendiente }}
-      >
-        <Step title="Datos">
-          <div className="space-y-4">
-            <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
-            <CampoTexto
-              id="entidad"
-              etiqueta="Entidad territorial"
-              placeholder="Gobernación de Risaralda"
-              valor={datos.entidad}
-              onCambio={cambiar("entidad")}
-              errores={errores.entidad}
-            />
-            <p className="text-sm text-muted-foreground">Modalidad: Obras por Impuestos para la Reconstrucción</p>
-          </div>
-        </Step>
-
-        <Step title="Ubicación">
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <CampoSeleccion
-                id="departamento"
-                etiqueta="Departamento"
-                placeholder="Busca un departamento"
-                opciones={NOMBRES_DEPARTAMENTOS}
-                valor={datos.departamento}
-                // El municipio depende del departamento: al cambiarlo se limpia.
-                onCambio={(v) => setDatos((d) => (d.departamento === v ? d : { ...d, departamento: v, municipio: "" }))}
-                errores={errores.departamento}
-              />
-              <CampoSeleccion
-                id="municipio"
-                etiqueta="Municipio"
-                placeholder={datos.departamento ? "Busca un municipio" : "Elige primero el departamento"}
-                opciones={municipiosDe(datos.departamento)}
-                valor={datos.municipio}
-                onCambio={cambiar("municipio")}
-                errores={errores.municipio}
-                deshabilitado={!datos.departamento}
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="space-y-3">
+        <Stepper
+          step={paso}
+          onStepChange={setPaso}
+          linear
+          // Del expediente en adelante solo con el proyecto creado y sin cambios
+          // pendientes: esos se guardan con el botón del paso 2.
+          canSelectStep={(n) => n < PASO_EXPEDIENTE || (Boolean(proyectoId) && !hayCambios)}
+          width="100%"
+          radius={16}
+          nextButtonText={textoSiguiente}
+          completeButtonText={textoFinal}
+          nextButtonProps={{ onClick: avanzar, disabled: pendiente }}
+          backButtonProps={{ disabled: pendiente }}
+        >
+          <Step title="Datos">
+            <div className="space-y-4">
+              <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
+              <CampoTexto
+                id="entidad"
+                etiqueta="Entidad territorial"
+                placeholder="Gobernación de Risaralda"
+                valor={datos.entidad}
+                onCambio={cambiar("entidad")}
+                errores={errores.entidad}
               />
             </div>
-            <div className="space-y-1">
-              <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
-              <textarea
-                id="descripcion"
-                rows={4}
-                value={datos.descripcion}
-                onChange={(e) => cambiar("descripcion")(e.target.value)}
-                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-              />
-            </div>
-          </div>
-        </Step>
+          </Step>
 
-        <Step title="Expediente">
-          {proyectoId && (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Sube los documentos del expediente. También puedes hacerlo después desde el proyecto.
-              </p>
-              <SubirDocumentos proyectoId={proyectoId} onSubido={(d) => setDocumentos((lista) => [...lista, d])} />
+          <Step title="Ubicación">
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <CampoSeleccion
+                  id="departamento"
+                  etiqueta="Departamento"
+                  placeholder="Busca un departamento"
+                  opciones={NOMBRES_DEPARTAMENTOS}
+                  valor={datos.departamento}
+                  // El municipio depende del departamento: al cambiarlo se limpia.
+                  onCambio={(v) => setDatos((d) => (d.departamento === v ? d : { ...d, departamento: v, municipio: "" }))}
+                  errores={errores.departamento}
+                />
+                <CampoSeleccion
+                  id="municipio"
+                  etiqueta="Municipio"
+                  placeholder={datos.departamento ? "Busca un municipio" : "Elige primero el departamento"}
+                  opciones={municipiosDe(datos.departamento)}
+                  valor={datos.municipio}
+                  onCambio={cambiar("municipio")}
+                  errores={errores.municipio}
+                  deshabilitado={!datos.departamento}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
+                <textarea
+                  id="descripcion"
+                  rows={4}
+                  value={datos.descripcion}
+                  onChange={(e) => cambiar("descripcion")(e.target.value)}
+                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+              </div>
+            </div>
+          </Step>
+
+          <Step title="Expediente">
+            {proyectoId && (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  Sube los documentos del expediente. También puedes hacerlo después desde el proyecto.
+                </p>
+                <SubirDocumentos proyectoId={proyectoId} onSubido={(d) => setDocumentos((lista) => [...lista, d])} />
+                <ListaDocumentos documentos={documentos} />
+              </div>
+            )}
+          </Step>
+
+          <Step title="Evaluar">
+            <div className="space-y-4 text-sm">
+              <div>
+                <p className="font-medium">{datos.nombre}</p>
+                <p className="flex flex-wrap gap-x-3 text-muted-foreground">
+                  <span>{datos.entidad}</span>
+                  {datos.municipio && <span>{datos.municipio}</span>}
+                  {datos.departamento && <span>{datos.departamento}</span>}
+                </p>
+              </div>
               <ListaDocumentos documentos={documentos} />
-            </div>
-          )}
-        </Step>
-
-        <Step title="Evaluar">
-          <div className="space-y-4 text-sm">
-            <div>
-              <p className="font-medium">{datos.nombre}</p>
-              <p className="flex flex-wrap gap-x-3 text-muted-foreground">
-                <span>{datos.entidad}</span>
-                {datos.municipio && <span>{datos.municipio}</span>}
-                {datos.departamento && <span>{datos.departamento}</span>}
+              <p className="text-muted-foreground">
+                {documentos.length > 0
+                  ? "Al continuar se evalúa la completitud del expediente y se abre el proyecto."
+                  : "Aún no hay documentos. Puedes subirlos y evaluar desde el proyecto."}
               </p>
             </div>
-            <ListaDocumentos documentos={documentos} />
-            <p className="text-muted-foreground">
-              {documentos.length > 0
-                ? "Al continuar se evalúa la completitud del expediente y se abre el proyecto."
-                : "Aún no hay documentos. Puedes subirlos y evaluar desde el proyecto."}
-            </p>
-          </div>
-        </Step>
-      </Stepper>
-      {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
+          </Step>
+        </Stepper>
+        {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
+      </div>
+      <aside className="space-y-4 lg:sticky lg:top-0">
+        <Resumen datos={datos} documentos={documentos.length} />
+        {requisitos}
+      </aside>
     </div>
+  );
+}
+
+/** Lo que lleva el proyecto hasta ahora, para no perderlo de vista entre pasos. */
+function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
+  const ubicacion = [datos.municipio, datos.departamento].filter(Boolean).join(", ");
+  const filas: [string, string | undefined][] = [
+    ["Nombre", datos.nombre],
+    ["Entidad", datos.entidad],
+    ["Ubicación", ubicacion],
+    ["Documentos", documentos > 0 ? String(documentos) : undefined],
+  ];
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h2 className="text-xs font-medium text-slate-600">Resumen</h2>
+      <dl className="space-y-2 text-sm">
+        {filas.map(([etiqueta, valor]) => (
+          <div key={etiqueta} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3">
+            <dt className="text-slate-500">{etiqueta}</dt>
+            <dd className={valor?.trim() ? "break-words text-slate-900" : "text-slate-400"}>
+              {valor?.trim() || "Sin definir"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
+        Modalidad: Obras por Impuestos para la Reconstrucción
+      </p>
+    </section>
   );
 }
 
