@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { estadoProyecto, lineaInversion, modalidad, tipoIntervencion } from "./enums";
+import { colorProyecto, estadoProyecto, lineaInversion, modalidad, tipoIntervencion } from "./enums";
 
 export const proyectos = pgTable(
   "proyectos",
@@ -18,6 +18,8 @@ export const proyectos = pgTable(
     tipoIntervencion: tipoIntervencion("tipo_intervencion"),
     /** Código BPIN del proyecto en el Banco de Proyectos (MGA), si ya lo tiene. */
     bpin: text("bpin"),
+    /** Null mientras nadie lo elija: se usa uno derivado del id (ver `colorDe`). */
+    color: colorProyecto("color"),
     estado: estadoProyecto("estado").notNull().default("borrador"),
     descripcion: text("descripcion"),
     creadoPor: usuario("creado_por"),

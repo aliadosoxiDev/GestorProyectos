@@ -32,6 +32,26 @@ describe("listarProyectos contra Postgres", () => {
     expect(await tarjeta(otro.id)).toMatchObject({ documentos: 1 });
   });
 
+  it("trae los nombres de los documentos más recientes, hasta cinco", async () => {
+    const [proyecto, vacio] = [await crearProyecto(), await crearProyecto()];
+    await db.insert(documentos).values(
+      Array.from({ length: 6 }, (_, i) => ({
+        proyectoId: proyecto.id,
+        nombre: `doc-${i}.pdf`,
+        storagePath: `${proyecto.id}/${crypto.randomUUID()}`,
+        mimeType: "application/pdf",
+        tamanoBytes: 10,
+        createdAt: new Date(2026, 0, i + 1),
+      })),
+    );
+
+    expect(await tarjeta(proyecto.id)).toMatchObject({
+      documentos: 6,
+      documentosRecientes: ["doc-5.pdf", "doc-4.pdf", "doc-3.pdf", "doc-2.pdf", "doc-1.pdf"],
+    });
+    expect(await tarjeta(vacio.id)).toMatchObject({ documentosRecientes: [] });
+  });
+
   it("sin evaluación no hay completitud", async () => {
     const proyecto = await crearProyecto();
 

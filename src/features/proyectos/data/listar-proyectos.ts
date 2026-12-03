@@ -27,6 +27,14 @@ const contarResultados = (veredictos: Veredicto[]) =>
     Number,
   );
 
+/** Nombres de los documentos más recientes: la vista de carpetas muestra hasta cinco. */
+const documentosRecientes = db
+  .select({ nombre: documentos.nombre })
+  .from(documentos)
+  .where(eq(documentos.proyectoId, proyectos.id))
+  .orderBy(desc(documentos.createdAt))
+  .limit(5);
+
 export async function listarProyectos() {
   return db
     .select({
@@ -34,9 +42,11 @@ export async function listarProyectos() {
       nombre: proyectos.nombre,
       entidad: proyectos.entidad,
       municipio: proyectos.municipio,
+      color: proyectos.color,
       estado: proyectos.estado,
       updatedAt: proyectos.updatedAt,
       documentos: sql<number>`(${db.select({ n: count() }).from(documentos).where(eq(documentos.proyectoId, proyectos.id))})`.mapWith(Number),
+      documentosRecientes: sql<string[]>`coalesce((select json_agg(d.nombre) from (${documentosRecientes}) d), '[]'::json)`,
       // Misma base que el panel de evaluación: solo los requisitos que aplican.
       requisitosCumplen: contarResultados(["cumple"]),
       requisitosEvaluables: contarResultados(["cumple", "parcial", "no_cumple"]),

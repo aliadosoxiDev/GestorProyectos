@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CarpetasProyectos } from "@/features/proyectos/components/carpetas-proyectos";
 import { MetricasProyectos } from "@/features/proyectos/components/metricas-proyectos";
+import { SelectorVista } from "@/features/proyectos/components/selector-vista";
 import { TableroProyectos } from "@/features/proyectos/components/tablero-proyectos";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";
 
-async function Proyectos() {
+async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   await requireUser();
-  const proyectos = await listarProyectos();
+  const [proyectos, { vista }] = await Promise.all([listarProyectos(), searchParams]);
+  const carpetas = vista === "carpetas";
 
   if (proyectos.length === 0) {
     return <p className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500">Aún no hay proyectos.</p>;
@@ -17,7 +20,8 @@ async function Proyectos() {
   return (
     <>
       <MetricasProyectos proyectos={proyectos} />
-      <TableroProyectos proyectos={proyectos} />
+      <SelectorVista actual={carpetas ? "carpetas" : "tablero"} />
+      {carpetas ? <CarpetasProyectos proyectos={proyectos} /> : <TableroProyectos proyectos={proyectos} />}
     </>
   );
 }
@@ -40,7 +44,7 @@ function Cargando() {
   );
 }
 
-export default function InicioPage() {
+export default function InicioPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="flex items-center justify-between">
@@ -50,7 +54,7 @@ export default function InicioPage() {
         </Link>
       </div>
       <Suspense fallback={<Cargando />}>
-        <Proyectos />
+        <Proyectos searchParams={searchParams} />
       </Suspense>
     </div>
   );

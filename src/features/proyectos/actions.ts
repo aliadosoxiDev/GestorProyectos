@@ -3,12 +3,13 @@
 import { refresh } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
-import { estadoProyecto } from "@/db/schema";
+import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { documentoRegistrado } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
+import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { crearDocumento } from "./data/crear-documento";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
@@ -123,6 +124,17 @@ export async function moverProyecto(input: z.input<typeof moverProyectoSchema>):
   const movido = await cambiarEstadoProyecto(id, origen, destino);
   refresh();
   return movido ? null : { error: "El proyecto cambió de estado mientras tanto. El tablero ya se actualizó." };
+}
+
+const cambiarColorSchema = z.object({ id: z.uuid(), color: z.enum(colorProyecto.enumValues) });
+
+/** Color con que se ve el proyecto en el tablero y en la vista de carpetas. */
+export async function cambiarColorProyecto(input: z.input<typeof cambiarColorSchema>): Promise<{ error: string } | null> {
+  await requireUser();
+  const { id, color } = cambiarColorSchema.parse(input);
+  const guardado = await guardarColor(id, color);
+  refresh();
+  return guardado ? null : { error: "El proyecto ya no existe." };
 }
 
 async function asegurarProyecto(id: string) {

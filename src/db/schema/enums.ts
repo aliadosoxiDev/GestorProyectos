@@ -32,6 +32,19 @@ export const lineaInversion = pgEnum("linea_inversion", [
  */
 export const tipoIntervencion = pgEnum("tipo_intervencion", ["obra", "dotacion", "obra_dotacion"]);
 
+/** Color con que se distingue el proyecto en el tablero y en la vista de carpetas. */
+export const colorProyecto = pgEnum("color_proyecto", [
+  "coral",
+  "naranja",
+  "ambar",
+  "verde",
+  "cielo",
+  "indigo",
+  "violeta",
+  "rosa",
+  "pizarra",
+]);
+
 export const estadoProyecto = pgEnum("estado_proyecto", [
   "borrador",
   "en_evaluacion",
@@ -69,6 +82,7 @@ export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_leg
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
+export type ColorProyecto = (typeof colorProyecto.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];

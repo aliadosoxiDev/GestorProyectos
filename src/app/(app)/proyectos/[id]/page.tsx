@@ -16,6 +16,8 @@ import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
+import { SelectorColor } from "@/features/proyectos/components/selector-color";
+import { colorDe } from "@/features/proyectos/colores";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { requireUser } from "@/lib/auth";
@@ -45,7 +47,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           <AutoRefresco activo={procesando} />
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+              <div className="flex items-center gap-x-3">
+                <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
+                <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+              </div>
               <p className="flex flex-wrap gap-x-3 text-slate-500">
                 <span>{proyecto.entidad}</span>
                 {proyecto.municipio && <span>{proyecto.municipio}</span>}
@@ -62,7 +67,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
             </div>
           </div>
 
-          <section className="space-y-3">
+          <section id="expediente" className="scroll-mt-6 space-y-3">
             <h2 className="text-lg font-semibold">Expediente ({proyecto.documentos.length})</h2>
             <SubirDocumentos proyectoId={proyecto.id} />
             {proyecto.documentos.length > 0 && (

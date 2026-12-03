@@ -13,13 +13,14 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight, FileText, GripVertical, ListChecks, Lock } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, ListChecks, Lock } from "lucide-react";
 import Link from "next/link";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
 import { CarrilHorizontal } from "@/components/carril-horizontal";
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
+import { COLORES_PROYECTO, colorDe } from "../colores";
 import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover, tituloDe } from "../estados";
 import type { ProyectoResumen } from "../types";
 
@@ -265,6 +266,7 @@ function TarjetaArrastrable({
 }
 
 function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; movible?: boolean; levantada?: boolean }) {
+  const tonos = COLORES_PROYECTO[colorDe(proyecto)];
   return (
     <article
       className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 ${
@@ -272,7 +274,11 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium text-slate-900">{proyecto.nombre}</p>
+        <p className="flex items-start gap-x-2 text-sm font-medium text-slate-900">
+          {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}
+          <Folder className="mt-px size-4 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
+          {proyecto.nombre}
+        </p>
         {(movible || levantada) && <GripVertical className="mt-0.5 size-4 shrink-0 text-slate-300 group-hover:text-slate-400" aria-hidden />}
       </div>
       <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500">
