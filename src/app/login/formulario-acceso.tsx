@@ -50,7 +50,7 @@ export function FormularioAcceso({ accion, campos, boton, enviando }: Props) {
       {estado?.mensaje && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{estado.mensaje}</p>}
       <button
         disabled={pendiente}
-        className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+        className="boton-marca w-full px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
       >
         {pendiente ? enviando : boton}
       </button>

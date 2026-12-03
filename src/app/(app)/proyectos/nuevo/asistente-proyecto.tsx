@@ -355,7 +355,7 @@ function CampoModalidad({
             <label
               key={m}
               className={`cursor-pointer rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
-                elegida ? "border-slate-900 bg-slate-50" : errores ? "border-destructive" : "border-input hover:bg-slate-50"
+                elegida ? "border-marca bg-marca/5" : errores ? "border-destructive" : "border-input hover:bg-slate-50"
               }`}
             >
               <input type="radio" name="modalidad" value={m} checked={elegida} onChange={() => onCambio(m)} className="sr-only" />

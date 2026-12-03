@@ -20,7 +20,7 @@ export function BotonGoogle() {
       type="button"
       onClick={entrar}
       disabled={cargando}
-      className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+      className="w-full rounded-full bg-noche px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-noche/90 disabled:opacity-60"
     >
       {cargando ? "Redirigiendo…" : "Entrar con Google"}
     </button>

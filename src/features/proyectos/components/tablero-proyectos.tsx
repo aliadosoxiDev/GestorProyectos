@@ -158,7 +158,7 @@ function Columna({
   const resaltado = arrastrando
     ? aceptaActivo
       ? isOver
-        ? "border-slate-900 bg-white"
+        ? "border-cielo-marca bg-white"
         : "border-dashed border-slate-400 bg-white"
       : esOrigen
         ? "border-slate-200 bg-slate-100/70"
@@ -217,7 +217,7 @@ function TarjetaArrastrable({
       onClickCapture={(e) => {
         if (recienArrastrado.current) e.preventDefault();
       }}
-      className={`block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${isDragging ? "opacity-30" : ""}`}
+      className={`block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "opacity-30" : ""}`}
     >
       <Tarjeta proyecto={proyecto} movible={movible} />
     </Link>

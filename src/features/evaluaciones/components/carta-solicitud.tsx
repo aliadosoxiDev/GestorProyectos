@@ -41,7 +41,7 @@ export function CartaSolicitud({ texto }: { texto: string }) {
           <button
             type="button"
             onClick={copiar}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
             {copia === "copiado" ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
             <span>{copia === "copiado" ? "Copiado" : "Copiar"}</span>
@@ -50,7 +50,7 @@ export function CartaSolicitud({ texto }: { texto: string }) {
             type="button"
             aria-expanded={abierta}
             onClick={() => setAbierta((valor) => !valor)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
           >
             <span>{abierta ? "Ocultar" : "Mostrar"}</span>
             {abierta ? <ChevronUp size={14} /> : <ChevronDown size={14} />}

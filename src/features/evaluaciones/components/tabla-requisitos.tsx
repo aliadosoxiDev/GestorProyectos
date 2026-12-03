@@ -45,7 +45,7 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
                 onClick={() => setFiltro(item.id)}
                 className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                   activo
-                    ? "bg-slate-900 text-white"
+                    ? "bg-noche text-white"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
                 }`}
               >
