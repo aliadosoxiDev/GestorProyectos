@@ -7,7 +7,7 @@ import type { EstadoProyecto } from "@/db/schema";
  */
 export const COLUMNAS: readonly { estado: EstadoProyecto; titulo: string; plegable?: boolean }[] = [
   { estado: "borrador", titulo: "Borrador" },
-  { estado: "en_evaluacion", titulo: "Evaluación IA" },
+  { estado: "en_evaluacion", titulo: "Evaluación" },
   { estado: "en_revision", titulo: "Revisión humana" },
   { estado: "en_formulacion", titulo: "En formulación" },
   { estado: "listo", titulo: "Listo para radicar" },

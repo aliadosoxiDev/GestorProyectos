@@ -61,7 +61,7 @@ export function pasosDelProyecto(entrada: Entrada): [Paso, Paso, Paso] {
   const evaluacionPaso: Paso = {
     id: "evaluacion",
     numero: 2,
-    titulo: "Evaluación IA",
+    titulo: "Evaluación",
     ...(!evaluacion
       ? n > 0
         ? { estado: "actual", detalle: "Lista para ejecutar" }
