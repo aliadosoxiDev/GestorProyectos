@@ -66,8 +66,10 @@ sus pruebas.
 - Los originales no se versionan ni se suben a Storage todavía: el script los lee de una carpeta
   local y el índice guarda su SHA-256 para saber de qué versión salió cada texto.
 - El Decreto 1389 es un PDF escaneado con OCR: algunas palabras salen con ruido.
-- Los tres ejemplos de un proyecto real (documento técnico, cronograma y presupuesto) quedan
-  fuera (`incluir: false`): el documento técnico trae nombres, correos y teléfonos de personas.
+- Los tres ejemplos (documento técnico, cronograma y presupuesto) son de un proyecto real de
+  dotación educativa en el Eje Cafetero. Entran completos por decisión del equipo (el repositorio
+  es privado), aunque el documento técnico trae nombres, correos y teléfonos de personas. Si el
+  repositorio se abre o se comparte, hay que anonimizarlos o marcarlos con `incluir: false`.
 
 Siguen los pasos 3 a 5: conectar cada agente con su parte de la biblioteca, con su punto de
 caché y descontada del presupuesto.
@@ -77,8 +79,6 @@ caché y descontada del presupuesto.
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?
 - Faltan el Anexo 6 (lista OxI-R de factibilidad) y el Anexo 21 (versión Convenio). Al llegar
   entran a la biblioteca y se contrastan con el catálogo de requisitos.
-- ¿Los ejemplos son de proyectos reales con datos de una entidad? Si es así, conviene
-  anonimizarlos antes de usarlos como modelo para redactar.
 
 Relación con otros planes: esto adelanta el "corpus normativo" que la fase 3 de
 [Chat del expediente: siguientes fases](2026-12-chat-expediente-siguientes-fases.md) lista como

@@ -531,23 +531,52 @@
       "paginas": 0,
       "tokens": 751,
       "ruta": "textos/certificado-secretaria-educacion.md"
+    },
+    {
+      "id": "ejemplo-documento-tecnico",
+      "titulo": "Ejemplo de Documento Técnico (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Documento técnico completo de un proyecto real de dotación educativa.",
+      "archivo": "16. Ejemplo Documento Técnico.docx",
+      "sha256": "820d5db665fca8e74e3cd1466b68a25155284c8a0fa83d19bf3bbac2a9fa7019",
+      "paginas": 0,
+      "tokens": 76732,
+      "ruta": "textos/ejemplo-documento-tecnico.md"
+    },
+    {
+      "id": "ejemplo-cronograma",
+      "titulo": "Ejemplo de cronograma (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa.",
+      "archivo": "17. Ejemplo Cronograma.xlsx",
+      "sha256": "cb00cf7f5f178d67cf4d195c52b1bda9709eef852a3eb72d1dda05fef4ec828b",
+      "paginas": 0,
+      "tokens": 3832,
+      "ruta": "textos/ejemplo-cronograma.md"
+    },
+    {
+      "id": "ejemplo-presupuesto",
+      "titulo": "Ejemplo de presupuesto (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Presupuesto de un proyecto real de dotación educativa.",
+      "archivo": "18. Ejemplo de Presupuesto.xlsx",
+      "sha256": "3ac01583a19c3e12007bbca9daf9a694edbb75b02f43e803b658ac05d784678e",
+      "paginas": 0,
+      "tokens": 3080,
+      "ruta": "textos/ejemplo-presupuesto.md"
     }
   ],
-  "excluidos": [
-    {
-      "archivo": "16. Ejemplo Documento Técnico.docx",
-      "id": "ejemplo-documento-tecnico",
-      "motivo": "Proyecto real con nombres, correos y teléfonos de personas. Pendiente de decidir si se anonimiza."
-    },
-    {
-      "archivo": "17. Ejemplo Cronograma.xlsx",
-      "id": "ejemplo-cronograma",
-      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
-    },
-    {
-      "archivo": "18. Ejemplo de Presupuesto.xlsx",
-      "id": "ejemplo-presupuesto",
-      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
-    }
-  ]
+  "excluidos": []
 }

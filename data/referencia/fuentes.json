@@ -225,9 +225,7 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": ["formulador"],
-      "descripcion": "Documento técnico completo de un proyecto real de dotación educativa.",
-      "incluir": false,
-      "motivo": "Proyecto real con nombres, correos y teléfonos de personas. Pendiente de decidir si se anonimiza."
+      "descripcion": "Documento técnico completo de un proyecto real de dotación educativa."
     },
     {
       "archivo": "17. Ejemplo Cronograma.xlsx",
@@ -236,9 +234,7 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": ["formulador"],
-      "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa.",
-      "incluir": false,
-      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+      "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa."
     },
     {
       "archivo": "18. Ejemplo de Presupuesto.xlsx",
@@ -247,9 +243,7 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": ["formulador"],
-      "descripcion": "Presupuesto de un proyecto real de dotación educativa.",
-      "incluir": false,
-      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+      "descripcion": "Presupuesto de un proyecto real de dotación educativa."
     }
   ]
 }
