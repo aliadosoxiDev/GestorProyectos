@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronUp, Copy, Mail } from "lucide-react";
 type EstadoCopia = "inactivo" | "copiado" | "error";
 
 /** Borrador de carta a la entidad, plegable y con opción de copiar. */
-export function CartaSolicitud({ texto }: { texto: string }) {
+export function CartaSolicitud({ id, texto }: { id: string; texto: string }) {
   const [abierta, setAbierta] = useState(false);
   const [copia, setCopia] = useState<EstadoCopia>("inactivo");
   const temporizador = useRef<number | null>(null);
@@ -14,6 +14,16 @@ export function CartaSolicitud({ texto }: { texto: string }) {
   useEffect(() => () => {
     if (temporizador.current !== null) window.clearTimeout(temporizador.current);
   }, []);
+
+  // Quien llega desde el enlace del resumen viene a leerla: se despliega sola.
+  useEffect(() => {
+    const abrirSiEsDestino = () => {
+      if (window.location.hash === `#${id}`) setAbierta(true);
+    };
+    abrirSiEsDestino();
+    window.addEventListener("hashchange", abrirSiEsDestino);
+    return () => window.removeEventListener("hashchange", abrirSiEsDestino);
+  }, [id]);
 
   const copiar = async () => {
     let resultado: EstadoCopia;
@@ -31,7 +41,7 @@ export function CartaSolicitud({ texto }: { texto: string }) {
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section id={id} className="scroll-mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
           <Mail size={15} className="text-slate-700" />

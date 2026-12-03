@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   ClipboardList,
   FileText,
+  Info,
   Loader2,
+  Mail,
   MinusCircle,
   ShieldAlert,
   Sparkles,
@@ -44,6 +46,22 @@ const TONOS = {
 } satisfies Record<string, Record<string, string>>;
 
 type Tono = keyof typeof TONOS;
+
+/** Ancla de la carta a la entidad, para llegar a ella desde el resumen. */
+const ID_CARTA = "carta-entidad";
+
+/** Acceso a la carta, que queda al final después de la tabla de requisitos. */
+function EnlaceCarta() {
+  return (
+    <a
+      href={`#${ID_CARTA}`}
+      className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+    >
+      <Mail size={13} />
+      Ver carta a la entidad
+    </a>
+  );
+}
 
 /** Solo el color del brillo de un tono, sin cambiar la superficie. */
 const brillo = (tono: Tono): CSSProperties =>
@@ -307,6 +325,8 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
   ];
 
   const tieneRiesgos = evaluacion.riesgos.length > 0;
+  // El enlace va en la última tarjeta del resumen: riesgos si hay, si no el resumen ejecutivo.
+  const enlaceCarta = evaluacion.cartaSolicitud ? <EnlaceCarta /> : null;
 
   if (evaluacion.resumen) {
     items.push({
@@ -316,6 +336,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
         <div className="flex flex-1 flex-col gap-2.5">
           <Encabezado icono={<FileText size={15} className="text-slate-700" />} titulo="Resumen ejecutivo" />
           <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{evaluacion.resumen}</p>
+          {!tieneRiesgos && enlaceCarta}
         </div>
       ),
     });
@@ -343,6 +364,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
               <RiesgoItem key={indice} texto={riesgo} />
             ))}
           </ul>
+          {enlaceCarta}
         </div>
       ),
     });
@@ -353,18 +375,25 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
       <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />
 
-      <p className="flex flex-wrap gap-x-3 px-1 text-xs text-slate-500">
-        <span className="font-mono">{evaluacion.modelo ?? "Modelo no registrado"}</span>
-        <span className="tabular-nums">{evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens de entrada</span>
-        <span className="tabular-nums">{evaluacion.tokensSalida.toLocaleString("es-CO")} de salida</span>
-        {evaluacion.tokensCacheLectura > 0 && (
-          <span className="tabular-nums">{evaluacion.tokensCacheLectura.toLocaleString("es-CO")} leídos de caché</span>
-        )}
-      </p>
-
       <TablaRequisitos resultados={resultados} />
 
-      {evaluacion.cartaSolicitud && <CartaSolicitud texto={evaluacion.cartaSolicitud} />}
+      {evaluacion.cartaSolicitud && <CartaSolicitud id={ID_CARTA} texto={evaluacion.cartaSolicitud} />}
+
+      {/* Costo y modelo sirven para medir, no para decidir: quedan plegados al final. */}
+      <details className="px-1 text-xs text-slate-500">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-slate-700 [&::-webkit-details-marker]:hidden">
+          <Info size={13} />
+          Detalles técnicos
+        </summary>
+        <p className="mt-1.5 flex flex-wrap gap-x-3">
+          <span className="font-mono">{evaluacion.modelo ?? "Modelo no registrado"}</span>
+          <span className="tabular-nums">{evaluacion.tokensEntrada.toLocaleString("es-CO")} tokens de entrada</span>
+          <span className="tabular-nums">{evaluacion.tokensSalida.toLocaleString("es-CO")} de salida</span>
+          {evaluacion.tokensCacheLectura > 0 && (
+            <span className="tabular-nums">{evaluacion.tokensCacheLectura.toLocaleString("es-CO")} leídos de caché</span>
+          )}
+        </p>
+      </details>
     </div>
   );
 }
