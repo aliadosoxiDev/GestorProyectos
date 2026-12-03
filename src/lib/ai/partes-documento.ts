@@ -30,12 +30,13 @@ export type Presupuesto = {
 export const MAX_CARACTERES_TEXTO = 50_000;
 
 /**
- * Máximo de caracteres de un Word, un Excel o el texto de un PDF. Más alto que
- * el de un TXT: un documento técnico completo es lo que el evaluador tiene que
- * leer, y sus últimas secciones (riesgos, sostenibilidad, indicadores) son
- * requisitos. Unos 100K tokens.
+ * Un Word, un Excel o el texto de un PDF no tienen tope propio: solo los
+ * recorta el reparto del presupuesto. Un documento técnico o un anexo de
+ * requisitos de 271 páginas es lo que el evaluador tiene que leer completo, y
+ * sus últimas secciones (riesgos, indicadores, requisitos sectoriales) son
+ * requisitos.
  */
-export const MAX_CARACTERES_OFFICE = 300_000;
+const SIN_TOPE = Infinity;
 
 /** Filas de muestra que se envían de un CSV, además del encabezado. */
 export const FILAS_MUESTRA_CSV = 50;
@@ -170,7 +171,7 @@ async function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Prom
     if (esImagen(doc)) return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
     if (esPdf(doc)) {
       const { paginas, texto } = await leerPdf(doc.contenido);
-      const pieza = { ...base, paginas, texto, maxCaracteres: MAX_CARACTERES_OFFICE };
+      const pieza = { ...base, paginas, texto, maxCaracteres: SIN_TOPE };
       if (presupuesto.pdfComoArchivo) return { ...pieza, tokensArchivo: paginas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
       return texto ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
     }
@@ -179,10 +180,10 @@ async function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Prom
       return { ...base, texto: new TextDecoder().decode(doc.contenido), modo: "texto" };
     }
     if (doc.mimeType === MIME_WORD) {
-      return { ...base, texto: await textoDeWord(doc.contenido), maxCaracteres: MAX_CARACTERES_OFFICE, modo: "texto" };
+      return { ...base, texto: await textoDeWord(doc.contenido), maxCaracteres: SIN_TOPE, modo: "texto" };
     }
     if (doc.mimeType === MIME_EXCEL) {
-      return { ...base, texto: textoDeExcel(doc.contenido), maxCaracteres: MAX_CARACTERES_OFFICE, modo: "texto" };
+      return { ...base, texto: textoDeExcel(doc.contenido), maxCaracteres: SIN_TOPE, modo: "texto" };
     }
     return { ...base, aviso: NO_LEGIBLE };
   } catch (err) {

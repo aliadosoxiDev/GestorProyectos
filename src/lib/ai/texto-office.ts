@@ -84,17 +84,37 @@ function celdasCombinadas(hoja: XLSX.WorkSheet): Set<string> {
 }
 
 /**
+ * Encabezado de una columna de selección, como "Seleccionar con una X el
+ * indicador a usar" en la hoja de indicadores de la MGA. Exige la X: un rótulo
+ * de formulario como "Seleccione el municipio" no es un catálogo.
+ */
+const ENCABEZADO_SELECCION = /^seleccion(e|ar)\b.*\bX\b/i;
+
+type LecturaHoja = {
+  filas: string[];
+  /** Filas de un catálogo con columna de selección que no se marcaron. */
+  sinSeleccionar: number;
+};
+
+/**
  * Filas de una hoja con el texto que muestra cada celda, sin celdas vacías al
  * final. Una celda vacía con color se marca con `■` solo si su fila tiene
  * texto y también celdas vacías sin color, como la fila de una actividad en un
  * Gantt. Si no, el color es de un encabezado o una franja decorativa.
+ *
+ * Si la hoja es un catálogo con una columna "Seleccionar...", como los casi
+ * 2.000 indicadores de gestión de la MGA, debajo de ese encabezado solo se
+ * dejan las filas marcadas. Las demás son el catálogo del DNP y no dicen nada
+ * del proyecto.
  */
-function filasDeHoja(hoja: XLSX.WorkSheet): string[] {
-  if (!hoja["!ref"]) return [];
+function filasDeHoja(hoja: XLSX.WorkSheet): LecturaHoja {
+  if (!hoja["!ref"]) return { filas: [], sinSeleccionar: 0 };
   const rango = XLSX.utils.decode_range(hoja["!ref"]);
   const ultimaColumna = Math.min(rango.e.c, rango.s.c + MAX_COLUMNAS_HOJA - 1);
   const tapadas = celdasCombinadas(hoja);
   const filas: string[] = [];
+  let columnaSeleccion: number | null = null;
+  let sinSeleccionar = 0;
   for (let r = rango.s.r; r <= rango.e.r; r++) {
     const celdas: Array<{ texto: string; relleno: boolean }> = [];
     for (let c = rango.s.c; c <= ultimaColumna; c++) {
@@ -107,6 +127,15 @@ function filasDeHoja(hoja: XLSX.WorkSheet): string[] {
       const texto = celda && celda.t !== "z" ? XLSX.utils.format_cell(celda).replace(/\s+/g, " ").trim() : "";
       celdas.push({ texto, relleno: !texto && tieneRelleno(celda) });
     }
+    if (columnaSeleccion !== null && celdas.some((c) => c.texto) && !celdas[columnaSeleccion]?.texto) {
+      sinSeleccionar++;
+      continue;
+    }
+    if (columnaSeleccion === null) {
+      const i = celdas.findIndex((c) => ENCABEZADO_SELECCION.test(c.texto));
+      if (i >= 0) columnaSeleccion = i;
+    }
+
     const vacias = celdas.filter((c) => !c.texto);
     const esGantt =
       celdas.some((c) => c.texto) && vacias.some((c) => c.relleno) && vacias.some((c) => !c.relleno);
@@ -114,7 +143,7 @@ function filasDeHoja(hoja: XLSX.WorkSheet): string[] {
     while (textos.length > 0 && textos.at(-1) === "") textos.pop();
     if (textos.length > 0) filas.push(textos.join(" | "));
   }
-  return filas;
+  return { filas, sinSeleccionar };
 }
 
 /**
@@ -127,7 +156,7 @@ export function textoDeExcel(contenido: Uint8Array): string {
   const libro = XLSX.read(contenido, { type: "array", sheetRows: MAX_FILAS_HOJA, cellStyles: true });
   const hojas = libro.SheetNames.map((nombre) => {
     const hoja = libro.Sheets[nombre];
-    const filas = filasDeHoja(hoja);
+    const { filas, sinSeleccionar } = filasDeHoja(hoja);
     if (filas.length === 0) return `## Hoja: ${nombre}\n[Hoja vacía]`;
 
     const nota = filas.some((f) => f.includes(MARCA_RELLENO))
@@ -139,7 +168,11 @@ export function textoDeExcel(contenido: Uint8Array): string {
       completo && completo > MAX_FILAS_HOJA
         ? `\n[Hoja recortada: se leyeron las primeras ${formatoNumero(MAX_FILAS_HOJA)} de ${formatoNumero(completo)} filas. No supongas el contenido del resto.]`
         : "";
-    return `## Hoja: ${nombre}${nota}\n${filas.join("\n")}${aviso}`;
+    const catalogo = sinSeleccionar
+      ? `\n[Se omitieron ${formatoNumero(sinSeleccionar)} filas del catálogo sin marcar en la columna de selección. ` +
+        `Las filas listadas debajo del encabezado son las únicas seleccionadas.]`
+      : "";
+    return `## Hoja: ${nombre}${nota}\n${filas.join("\n")}${catalogo}${aviso}`;
   });
   return hojas.join("\n\n");
 }

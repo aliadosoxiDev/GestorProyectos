@@ -19,12 +19,17 @@ const CLAUDE: Presupuesto = { maxTokens: 500_000, maxPaginasArchivo: 500, maxByt
 const aPartes = (doc: DocumentoEntrada) => partesDeExpediente([doc], CLAUDE, "una prueba");
 const textoDe = (partes: Awaited<ReturnType<typeof aPartes>>) => (partes[1] as { text: string }).text;
 
-/** PDF mínimo con una página por texto. pdf.js reconstruye la tabla xref que falta. */
+/**
+ * PDF mínimo con una página por texto. pdf.js reconstruye la tabla xref que
+ * falta. El texto se parte en líneas de 100 caracteres: pdf.js descarta lo que
+ * se sale de la página.
+ */
 function pdf(paginas: string[]): DocumentoEntrada {
   const objetos = ["<< /Type /Catalog /Pages 2 0 R >>", ""];
   const kids: string[] = [];
   for (const texto of paginas) {
-    const contenido = `BT /F1 10 Tf 20 700 Td (${texto}) Tj ET`;
+    const lineas = texto.match(/.{1,100}/g) ?? [];
+    const contenido = `BT /F1 10 Tf 20 750 Td ${lineas.map((l) => `(${l}) Tj 0 -12 Td`).join(" ")} ET`;
     const n = objetos.length + 1;
     kids.push(`${n} 0 R`);
     objetos.push(
@@ -123,6 +128,36 @@ describe("aPartes con Office", () => {
     expect(texto).not.toMatch(/^■ \| ■/m);
   });
 
+  it("de un catálogo con columna de selección deja solo las filas marcadas", async () => {
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      libro,
+      XLSX.utils.aoa_to_sheet([
+        ["Indicadores de gestión"],
+        ["Código", "Nombre", "Seleccionar con una X el indicador a usar"],
+        ["0700G194", "Docentes que participan", null],
+        ["1500G050", "Días de atención del PAE", "X"],
+        ["0900G107", "Hectáreas monitoreadas", null],
+      ]),
+      "Indicadores",
+    );
+    XLSX.utils.book_append_sheet(
+      libro,
+      XLSX.utils.aoa_to_sheet([
+        ["Seleccione el municipio", "Rionegro"],
+        ["Población", 1200],
+      ]),
+      "Localización",
+    );
+    const contenido = new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }));
+    const texto = textoDe(await aPartes({ nombre: "mga.xlsx", mimeType: MIME_EXCEL, contenido }));
+    expect(texto).toContain("Código | Nombre | Seleccionar con una X el indicador a usar\n1500G050 | Días de atención del PAE | X");
+    expect(texto).not.toContain("0700G194");
+    expect(texto).toContain("Se omitieron 2 filas del catálogo");
+    // Un rótulo "Seleccione..." sin X es un formulario: no oculta filas.
+    expect(texto).toContain("Seleccione el municipio | Rionegro\nPoblación | 1200");
+  });
+
   it("marca como no legible un Word dañado sin tumbar el expediente", async () => {
     const partes = await aPartes({ nombre: "dts.docx", mimeType: MIME_WORD, contenido: new Uint8Array([1, 2, 3]) });
     expect(textoDe(partes)).toContain("no se pudo leer");
@@ -142,6 +177,16 @@ describe("partesDeExpediente con PDF", () => {
     expect(texto).toContain("texto extraído del PDF");
     expect(texto).toContain("[Página 1]\nPagina 1 requisito");
     expect(texto).toContain("[Página 2]");
+  });
+
+  it("manda completo el texto de un PDF largo si cabe en el presupuesto", async () => {
+    // 80 páginas de unos 4.000 caracteres: más que el viejo tope fijo de 300.000.
+    const paginas = Array.from({ length: 80 }, (_, i) => `Pagina ${i + 1} ` + "requisito habilitante del proyecto ".repeat(115));
+    const partes = await partesDeExpediente([pdf(paginas)], { ...CLAUDE, pdfComoArchivo: false }, "una prueba");
+    const texto = textoDe(partes);
+    expect(texto.length).toBeGreaterThan(300_000);
+    expect(texto).toContain("[Página 80]");
+    expect(texto).not.toContain("recortado");
   });
 
   it("con un modelo que no lee PDF siempre manda el texto", async () => {
