@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AlertTriangle, Building2, FileBadge, Hammer, Hash, Layers, MapPin } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { AnimatedList } from "@/components/ui/animated-list";
 import { EstadoBadge } from "@/components/estado-badge";
 import { ChatProyecto } from "@/features/chat/components/chat-proyecto";
 import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
@@ -104,16 +105,16 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           >
             <div className="space-y-3">
               {hayDocumentos && (
-                <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
-                  {proyecto.documentos.map((d) => (
-                    <li key={d.id} className="flex items-center gap-x-3 py-1.5 pr-2 pl-4">
-                      <IconoDocumento nombre={d.nombre} />
-                      <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-                      <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
-                      <QuitarDocumento documentoId={d.id} nombre={d.nombre} />
-                    </li>
-                  ))}
-                </ul>
+                <AnimatedList
+                  aria-label="Documentos del expediente"
+                  items={proyecto.documentos.map((d) => ({
+                    id: d.id,
+                    icono: <IconoDocumento nombre={d.nombre} />,
+                    titulo: d.nombre,
+                    meta: formatoTamano(d.tamanoBytes),
+                    accion: <QuitarDocumento documentoId={d.id} nombre={d.nombre} />,
+                  }))}
+                />
               )}
               <SubirDocumentos proyectoId={proyecto.id} compacto={hayDocumentos} />
             </div>
