@@ -12,8 +12,9 @@ y se adapta a `data/` y `server/`.
 ## Fase 2: texto extraído de cada documento
 
 Al subir un documento, una función de Inngest extrae su texto una vez y lo guarda. Sirve para
-tres cosas: leer Word y Excel (hoy se marcan como no legibles), mandar texto en lugar de PDF
-(más barato por página) y tener la base de un RAG si llega a hacer falta.
+tres cosas: no repetir la extracción de Word y Excel en cada llamada (hoy la hace
+`src/lib/ai/texto-office.ts` con `mammoth` y SheetJS), mandar texto en lugar de PDF (más barato por
+página) y tener la base de un RAG si llega a hacer falta.
 
 Del proyecto de referencia (otro repositorio; sus rutas llevan el prefijo `referencia:` y son relativas a su raíz):
 

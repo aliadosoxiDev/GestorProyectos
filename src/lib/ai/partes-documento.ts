@@ -1,5 +1,6 @@
 import "server-only";
 import type { FilePart, TextPart } from "ai";
+import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
 
 /** Un documento del expediente ya descargado de Storage. */
 export type DocumentoEntrada = {
@@ -17,6 +18,14 @@ export const MAX_BYTES_POR_PETICION = 30 * 1024 * 1024;
  * un archivo de datos llene la ventana de contexto.
  */
 export const MAX_CARACTERES_TEXTO = 50_000;
+
+/**
+ * Máximo de caracteres de un Word o un Excel. Más alto que el de un TXT: un
+ * documento técnico completo es lo que el evaluador tiene que leer, y sus
+ * últimas secciones (riesgos, sostenibilidad, indicadores) son requisitos.
+ * Unos 80K tokens.
+ */
+export const MAX_CARACTERES_OFFICE = 300_000;
 
 /** Filas de muestra que se envían de un CSV, además del encabezado. */
 export const FILAS_MUESTRA_CSV = 50;
@@ -89,31 +98,44 @@ export function verificarTamano(documentos: DocumentoEntrada[], uso: string) {
   }
 }
 
+const NO_LEGIBLE = "[El sistema aún no puede leer este formato. Trátalo como presente pero no verificable.]";
+
+/** Extrae el texto de un documento que el modelo no recibe como archivo. Null si el formato no se lee. */
+async function textoDe(doc: DocumentoEntrada): Promise<string | null> {
+  if (esCsv(doc)) return resumirCsv(new TextDecoder().decode(doc.contenido));
+  if (doc.mimeType.startsWith("text/") || doc.mimeType === "application/json") {
+    return recortarTexto(new TextDecoder().decode(doc.contenido));
+  }
+  if (doc.mimeType === MIME_WORD) return recortarTexto(await textoDeWord(doc.contenido), MAX_CARACTERES_OFFICE);
+  if (doc.mimeType === MIME_EXCEL) return recortarTexto(textoDeExcel(doc.contenido), MAX_CARACTERES_OFFICE);
+  return null;
+}
+
 /**
  * Convierte un documento en partes de mensaje para el modelo, con un
  * encabezado que lleva su nombre exacto para que el modelo pueda citarlo.
+ * Un archivo dañado no tumba la evaluación: se marca como no legible.
  */
-export function aPartes(doc: DocumentoEntrada): Array<TextPart | FilePart> {
+export async function aPartes(doc: DocumentoEntrada): Promise<Array<TextPart | FilePart>> {
   const encabezado: TextPart = { type: "text", text: `--- Documento: ${doc.nombre} (${doc.mimeType}) ---` };
 
   if (doc.mimeType === "application/pdf" || doc.mimeType.startsWith("image/")) {
     return [encabezado, { type: "file", data: doc.contenido, mediaType: doc.mimeType, filename: doc.nombre }];
   }
 
-  if (esCsv(doc)) {
-    return [encabezado, { type: "text", text: resumirCsv(new TextDecoder().decode(doc.contenido)) }];
+  try {
+    const texto = await textoDe(doc);
+    return [encabezado, { type: "text", text: texto ?? NO_LEGIBLE }];
+  } catch (err) {
+    console.error(`aPartes: no se pudo leer ${doc.nombre}:`, err);
+    return [
+      encabezado,
+      { type: "text", text: "[El archivo está dañado o no se pudo leer. Trátalo como presente pero no verificable.]" },
+    ];
   }
+}
 
-  if (doc.mimeType.startsWith("text/") || doc.mimeType === "application/json") {
-    return [encabezado, { type: "text", text: recortarTexto(new TextDecoder().decode(doc.contenido)) }];
-  }
-
-  // TODO(hito 2): extraer texto de Word (.docx) y Excel (.xlsx) antes de enviarlos.
-  return [
-    encabezado,
-    {
-      type: "text",
-      text: "[El sistema aún no puede leer este formato. Trátalo como presente pero no verificable.]",
-    },
-  ];
+/** Todas las partes del expediente, en el orden de los documentos. */
+export async function partesDeExpediente(documentos: DocumentoEntrada[]): Promise<Array<TextPart | FilePart>> {
+  return (await Promise.all(documentos.map(aPartes))).flat();
 }

@@ -180,7 +180,7 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 
 ## Pendiente
 
-- Extraer texto de Word/Excel y OCR para escaneados (hoy se leen PDF, imágenes y texto).
+- OCR para escaneados y guardar el texto extraído al subir cada documento (hoy Word y Excel se extraen en cada llamada al modelo).
 - Expedientes de más de 30 MB (lotes o Files API).
 - Agentes formulador, validador y organizador; exportación a Word/PDF.
 - Importar carpetas desde Google Drive.

@@ -10,7 +10,7 @@ import {
   type UIMessage,
 } from "ai";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { aPartes, errorDeContexto, verificarTamano } from "@/lib/ai/partes-documento";
+import { errorDeContexto, partesDeExpediente, verificarTamano } from "@/lib/ai/partes-documento";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
@@ -67,7 +67,7 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
 
   const partes = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
-    ...documentos.flatMap(aPartes),
+    ...(await partesDeExpediente(documentos)),
   ];
   if (partes.length === 1) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });

@@ -3,7 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { Requisito } from "@/db/schema";
 import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
-import { aPartes, errorDeContexto, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { errorDeContexto, partesDeExpediente, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -43,7 +43,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     )
     .join("\n");
 
-  const partesDocumentos = documentos.flatMap(aPartes);
+  const partesDocumentos = await partesDeExpediente(documentos);
   // Punto de caché al final de los documentos: una nueva evaluación del mismo
   // expediente relee todo eso a ~5% del costo.
   const ultima = partesDocumentos.at(-1);
