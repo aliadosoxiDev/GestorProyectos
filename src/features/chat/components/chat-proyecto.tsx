@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowLeftIcon, HistoryIcon, MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Streamdown } from "streamdown";
+import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
 import { OrbeOxia } from "@/components/ui/orbe-oxia";
 import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
@@ -258,7 +258,7 @@ function Conversacion({
           const escribiendo = status === "streaming" && i === messages.length - 1;
           return (
             <div key={m.id} className="text-sm leading-relaxed">
-              <Streamdown isAnimating={escribiendo}>{texto}</Streamdown>
+              <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
             </div>
           );
         })}

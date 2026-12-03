@@ -1,6 +1,6 @@
 "use client";
 
-import { Streamdown } from "streamdown";
+import { MarkdownIA } from "@/components/markdown-ia";
 
 /**
  * Markdown que escribe el agente (negritas, listas). El modelo separa líneas con un
@@ -8,8 +8,8 @@ import { Streamdown } from "streamdown";
  */
 export function TextoIA({ texto, className }: { texto: string; className?: string }) {
   return (
-    <Streamdown mode="static" className={className}>
+    <MarkdownIA mode="static" className={className}>
       {texto.replace(/([^\n])\n(?!\n)/g, "$1  \n")}
-    </Streamdown>
+    </MarkdownIA>
   );
 }
