@@ -47,6 +47,8 @@ export type StrokeTextProps = {
   text: string;
   strokeColor?: string;
   fillColor?: string;
+  /** Color por carácter (trazo y relleno). Los vacíos usan strokeColor y fillColor. */
+  charColors?: (string | undefined)[];
   strokeWidth?: number;
   drawDuration?: number;
   fillDelay?: number;
@@ -74,6 +76,7 @@ export function StrokeText({
   text,
   strokeColor = "#A78BFA",
   fillColor = "currentColor",
+  charColors,
   strokeWidth = 1.4,
   drawDuration = 1.6,
   fillDelay = 0.2,
@@ -357,7 +360,11 @@ export function StrokeText({
       style={fontStyle}
     >
       {characters.map((char, index) => (
-        <tspan data-stroke-char={dashArray ? undefined : true} key={`s-${index}`}>
+        <tspan
+          data-stroke-char={dashArray ? undefined : true}
+          key={`s-${index}`}
+          stroke={charColors?.[index]}
+        >
           {char}
         </tspan>
       ))}
@@ -451,7 +458,7 @@ export function StrokeText({
             clipPath={fillMode === "wipe" && wipeStart ? `url(#${wipeId})` : undefined}
           >
             {characters.map((char, index) => (
-              <tspan data-fill-char key={`f-${index}`}>
+              <tspan data-fill-char key={`f-${index}`} fill={charColors?.[index]}>
                 {char}
               </tspan>
             ))}

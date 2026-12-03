@@ -92,7 +92,8 @@ export function ChatProyecto({
             letterSpacing={0}
             strokeWidth={0.6}
             drawDuration={1.2}
-            strokeColor="#F07A3A"
+            strokeColor="currentColor"
+            charColors={[undefined, undefined, "var(--color-marca)", "var(--color-azul-marca)"]}
             hoverRedraw
             style={{ width: "var(--stroke-text-width)" }}
           />
