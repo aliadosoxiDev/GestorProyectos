@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { proyectos, type NuevoProyecto } from "@/db/schema";
 
-type Cambios = Pick<NuevoProyecto, "nombre" | "entidad" | "departamento" | "municipio" | "descripcion" | "modalidad" | "lineaInversion">;
+type Cambios = Pick<NuevoProyecto, "nombre" | "entidad" | "departamento" | "municipio" | "descripcion" | "modalidad" | "lineaInversion" | "tipoIntervencion" | "bpin">;
 
 /**
  * Solo toca proyectos en borrador: uno en evaluación o revisión ya no se

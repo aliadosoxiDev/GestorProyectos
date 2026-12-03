@@ -15,6 +15,7 @@ import { indiceParaPrompt } from "@/lib/ai/consulta-referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { INDICE } from "@/lib/ai/referencia";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
@@ -62,6 +63,8 @@ function descripcionProyecto(p: ContextoProyecto): string {
     `Proyecto: ${p.nombre}`,
     `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
     p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
+    p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
+    p.bpin && `Código BPIN: ${p.bpin}`,
     `Entidad: ${p.entidad}`,
     p.municipio && `Municipio: ${p.municipio}`,
     p.departamento && `Departamento: ${p.departamento}`,

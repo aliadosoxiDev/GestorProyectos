@@ -12,6 +12,7 @@ import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
@@ -49,6 +50,8 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 {proyecto.municipio && <span>{proyecto.municipio}</span>}
                 {proyecto.departamento && <span>{proyecto.departamento}</span>}
                 {proyecto.lineaInversion && <span>{NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}</span>}
+                {proyecto.tipoIntervencion && <span>{TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}</span>}
+                {proyecto.bpin && <span>BPIN {proyecto.bpin}</span>}
                 <span>{MODALIDADES_PROYECTO[proyecto.modalidad].nombre}</span>
               </p>
             </div>

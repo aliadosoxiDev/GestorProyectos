@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { estadoProyecto, lineaInversion, modalidad } from "./enums";
+import { estadoProyecto, lineaInversion, modalidad, tipoIntervencion } from "./enums";
 
 export const proyectos = pgTable(
   "proyectos",
@@ -14,6 +14,10 @@ export const proyectos = pgTable(
     modalidad: modalidad("modalidad").notNull().default("oxi_reconstruccion"),
     /** Null en proyectos creados antes de pedirla: el evaluador no recibe requisitos sectoriales. */
     lineaInversion: lineaInversion("linea_inversion"),
+    /** Null en proyectos creados antes de pedirlo. */
+    tipoIntervencion: tipoIntervencion("tipo_intervencion"),
+    /** Código BPIN del proyecto en el Banco de Proyectos (MGA), si ya lo tiene. */
+    bpin: text("bpin"),
     estado: estadoProyecto("estado").notNull().default("borrador"),
     descripcion: text("descripcion"),
     creadoPor: usuario("creado_por"),

@@ -1,11 +1,12 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
-import type { LineaInversion, Modalidad, Requisito } from "@/db/schema";
+import type { LineaInversion, Modalidad, Requisito, TipoIntervencion } from "@/db/schema";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/lib/ai/referencia";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { salidaEvaluadorSchema } from "../schemas";
 
@@ -22,6 +23,8 @@ export type EntradaEvaluador = {
     departamento: string | null;
     modalidad: Modalidad;
     lineaInversion: LineaInversion | null;
+    tipoIntervencion: TipoIntervencion | null;
+    bpin: string | null;
   };
   requisitos: Requisito[];
   documentos: DocumentoEntrada[];
@@ -37,6 +40,8 @@ Cómo trabajar:
 - "parcial" significa que el soporte existe pero le falta algo concreto (firma, vigencia, un anexo, coherencia con otro documento). Di qué falta.
 - Cita los documentos del expediente por su nombre exacto.
 - Antes del expediente va la biblioteca de referencia de Aliados Oxi: la normativa de la modalidad, la sección del Anexo 1 de la línea de inversión del proyecto, las listas de verificación y los modelos de certificados y formatos. Úsala para saber qué exige cada requisito y cómo debe verse cada soporte, en especial los requisitos sectoriales. Cuando un soporte no cumple lo que pide la norma, di qué norma y en qué página (por ejemplo "Anexo 1, línea de educación pública, pág. 52").
+- El tipo de intervención dice qué parte de los requisitos sectoriales de la línea aplica. En una dotación no exijas los soportes propios de obra (POT, planos, estudio de suelos, licencia de construcción, predios) y en una obra no exijas los propios de dotación (cotizaciones por equipo, fichas técnicas, relación de sedes). En obra con dotación aplican ambos. Si el tipo no viene, dedúcelo del expediente.
+- Si viene el código BPIN, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
 - La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte.
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
@@ -104,6 +109,8 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
                 text:
                   `Proyecto: ${proyecto.nombre}\nModalidad: ${MODALIDADES_PROYECTO[proyecto.modalidad].nombre}` +
                   `${proyecto.lineaInversion ? `\nLínea de inversión: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}` : ""}` +
+                  `${proyecto.tipoIntervencion ? `\nTipo de intervención: ${TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}` : ""}` +
+                  `${proyecto.bpin ? `\nCódigo BPIN: ${proyecto.bpin}` : ""}` +
                   `\nEntidad: ${proyecto.entidad}` +
                   `${proyecto.municipio ? `\nMunicipio: ${proyecto.municipio}` : ""}` +
                   `${proyecto.departamento ? `\nDepartamento: ${proyecto.departamento}` : ""}` +

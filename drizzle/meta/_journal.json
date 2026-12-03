@@ -29,6 +29,13 @@
       "when": 1796306935791,
       "tag": "0003_sleepy_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796316223848,
+      "tag": "0004_nifty_dark_beast",
+      "breakpoints": true
     }
   ]
 }

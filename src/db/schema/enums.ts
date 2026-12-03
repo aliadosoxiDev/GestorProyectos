@@ -25,6 +25,13 @@ export const lineaInversion = pgEnum("linea_inversion", [
   "turismo",
 ]);
 
+/**
+ * Qué construye o entrega el proyecto. Dentro de una misma línea cambia los
+ * requisitos sectoriales: una obra pide POT, planos, suelos y licencia; una
+ * dotación pide cotizaciones, fichas técnicas y la relación de sedes.
+ */
+export const tipoIntervencion = pgEnum("tipo_intervencion", ["obra", "dotacion", "obra_dotacion"]);
+
 export const estadoProyecto = pgEnum("estado_proyecto", [
   "borrador",
   "en_evaluacion",
@@ -61,6 +68,7 @@ export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_leg
 
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
+export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];

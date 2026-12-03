@@ -2,6 +2,7 @@ import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
 import { LINEAS_INVERSION, LINEAS_POR_MODALIDAD } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
+import { TIPOS } from "./tipos-intervencion";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
 
@@ -30,6 +31,10 @@ export const camposProyectoSchema = z.object({
   descripcion: opcional(5000),
   /** Define los requisitos sectoriales del Anexo 1 que se le exigen. */
   lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
+  /** Dentro de la línea, separa los requisitos sectoriales de obra de los de dotación. */
+  tipoIntervencion: z.enum(TIPOS, { error: "Elige el tipo de intervención" }),
+  /** Código del Banco de Proyectos, p. ej. 2025000040013. Opcional al crear. */
+  bpin: opcional(20).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
 });
 
 /**

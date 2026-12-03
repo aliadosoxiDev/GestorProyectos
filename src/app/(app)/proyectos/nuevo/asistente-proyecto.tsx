@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import type { LineaInversion, Modalidad } from "@/db/schema";
+import type { LineaInversion, Modalidad, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
@@ -16,6 +16,7 @@ import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/pro
 import { LINEAS_POR_MODALIDAD, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
+import { TIPOS, TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { formatoTamano } from "@/lib/formato";
 
 /**
@@ -27,20 +28,38 @@ import { formatoTamano } from "@/lib/formato";
  * sobre ese mismo proyecto en lugar de crear otro.
  */
 
-/** Modalidad y línea de inversión empiezan vacías: el esquema las exige al validar. */
-type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "lineaInversion"> & {
+/** Modalidad, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
+type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "lineaInversion" | "tipoIntervencion"> & {
   modalidad: Modalidad | "";
   lineaInversion: LineaInversion | "";
+  tipoIntervencion: TipoIntervencion | "";
 };
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
-const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, modalidad: true, lineaInversion: true, descripcion: true });
+const PASO_DATOS = camposProyectoSchema.pick({
+  nombre: true,
+  bpin: true,
+  modalidad: true,
+  lineaInversion: true,
+  tipoIntervencion: true,
+  descripcion: true,
+});
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
 
-const VACIO: Datos = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "", modalidad: "", lineaInversion: "" };
+const VACIO: Datos = {
+  nombre: "",
+  bpin: "",
+  entidad: "",
+  departamento: "",
+  municipio: "",
+  descripcion: "",
+  modalidad: "",
+  lineaInversion: "",
+  tipoIntervencion: "",
+};
 
 /** `requisitos` trae el panel del catálogo de cada modalidad, cargado en el servidor. */
 export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad, ReactNode> }) {
@@ -123,7 +142,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
           const r = proyectoId ? await actualizarProyecto(proyectoId, entrada) : await crearProyecto(entrada);
           if ("errores" in r) {
             setErrores(r.errores);
-            if (r.errores.nombre || r.errores.descripcion || r.errores.modalidad || r.errores.lineaInversion) setPaso(1);
+            if (Object.keys(PASO_DATOS.shape).some((c) => r.errores[c])) setPaso(1);
             return;
           }
           setProyectoId(r.id);
@@ -185,8 +204,27 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
         >
           <Step title="Datos">
             <div className="space-y-4">
-              <CampoModalidad valor={datos.modalidad} onCambio={cambiarModalidad} errores={errores.modalidad} />
-              <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
+              <CampoTarjetas
+                nombre="modalidad"
+                etiqueta="Modalidad"
+                opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
+                valor={datos.modalidad}
+                onCambio={cambiarModalidad}
+                errores={errores.modalidad}
+                className="sm:grid-cols-2"
+              />
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
+                <CampoTexto
+                  id="bpin"
+                  etiqueta="Código BPIN (opcional)"
+                  placeholder="2026000010001"
+                  inputMode="numeric"
+                  valor={datos.bpin}
+                  onCambio={cambiar("bpin")}
+                  errores={errores.bpin}
+                />
+              </div>
               <CampoSeleccion
                 id="lineaInversion"
                 etiqueta="Línea de inversión"
@@ -196,6 +234,15 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
                 onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
                 errores={errores.lineaInversion}
                 deshabilitado={!datos.modalidad}
+              />
+              <CampoTarjetas
+                nombre="tipoIntervencion"
+                etiqueta="Tipo de intervención"
+                opciones={TIPOS.map((t) => ({ valor: t, ...TIPOS_INTERVENCION[t] }))}
+                valor={datos.tipoIntervencion}
+                onCambio={cambiar("tipoIntervencion")}
+                errores={errores.tipoIntervencion}
+                className="sm:grid-cols-3"
               />
               <div className="space-y-1">
                 <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
@@ -310,6 +357,8 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
     ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
     ["Nombre", datos.nombre],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
+    ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
+    ["BPIN", datos.bpin],
     ["Entidad", datos.entidad],
     ["Ubicación", ubicacion],
     ["Documentos", documentos > 0 ? String(documentos) : undefined],
@@ -333,34 +382,44 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
 }
 
 /**
- * La modalidad va primero porque clasifica el proyecto: decide qué requisitos
- * se le exigen y con qué normativa lo evalúa la IA.
+ * Opciones excluyentes como tarjetas con nombre y descripción. La modalidad va
+ * primero en el paso porque clasifica el proyecto: decide qué requisitos se le
+ * exigen y con qué normativa lo evalúa la IA.
  */
-function CampoModalidad({
+function CampoTarjetas<T extends string>({
+  nombre,
+  etiqueta,
+  opciones,
   valor,
   onCambio,
   errores,
+  className,
 }: {
-  valor: Modalidad | "";
-  onCambio: (valor: Modalidad) => void;
+  nombre: string;
+  etiqueta: string;
+  opciones: { valor: T; nombre: string; descripcion: string }[];
+  valor: T | "";
+  onCambio: (valor: T) => void;
   errores?: string[];
+  /** Columnas de la cuadrícula. */
+  className?: string;
 }) {
   return (
     <fieldset className="space-y-1">
-      <legend className="mb-1 text-sm font-medium">Modalidad</legend>
-      <div role="radiogroup" aria-invalid={errores ? true : undefined} className="grid gap-3 sm:grid-cols-2">
-        {MODALIDADES.map((m) => {
-          const elegida = valor === m;
+      <legend className="mb-1 text-sm font-medium">{etiqueta}</legend>
+      <div role="radiogroup" aria-invalid={errores ? true : undefined} className={`grid gap-3 ${className ?? ""}`}>
+        {opciones.map((o) => {
+          const elegida = valor === o.valor;
           return (
             <label
-              key={m}
+              key={o.valor}
               className={`cursor-pointer rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
                 elegida ? "border-marca bg-marca/5" : errores ? "border-destructive" : "border-input hover:bg-slate-50"
               }`}
             >
-              <input type="radio" name="modalidad" value={m} checked={elegida} onChange={() => onCambio(m)} className="sr-only" />
-              <span className="block font-medium text-slate-900">{MODALIDADES_PROYECTO[m].nombre}</span>
-              <span className="mt-1 block text-xs text-slate-500">{MODALIDADES_PROYECTO[m].descripcion}</span>
+              <input type="radio" name={nombre} value={o.valor} checked={elegida} onChange={() => onCambio(o.valor)} className="sr-only" />
+              <span className="block font-medium text-slate-900">{o.nombre}</span>
+              <span className="mt-1 block text-xs text-slate-500">{o.descripcion}</span>
             </label>
           );
         })}
@@ -379,6 +438,7 @@ function CampoTexto({
   onCambio,
   errores,
   placeholder,
+  inputMode,
 }: {
   id: string;
   etiqueta: string;
@@ -386,6 +446,7 @@ function CampoTexto({
   onCambio: (valor: string) => void;
   errores?: string[];
   placeholder?: string;
+  inputMode?: "numeric";
 }) {
   return (
     <div className="space-y-1">
@@ -396,6 +457,7 @@ function CampoTexto({
         id={id}
         value={valor ?? ""}
         placeholder={placeholder}
+        inputMode={inputMode}
         aria-invalid={errores ? true : undefined}
         onChange={(e) => onCambio(e.target.value)}
       />

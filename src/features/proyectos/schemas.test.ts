@@ -8,6 +8,7 @@ const BASE = {
   entidad: "Gobernación de Risaralda",
   modalidad: "oxi_reconstruccion" as const,
   lineaInversion: "transporte" as const,
+  tipoIntervencion: "obra" as const,
 };
 
 describe("crearProyectoSchema", () => {
@@ -20,6 +21,8 @@ describe("crearProyectoSchema", () => {
       descripcion: "  ",
       modalidad: "oxi_tradicional",
       lineaInversion: "transporte",
+      tipoIntervencion: "dotacion",
+      bpin: " 2025000040013 ",
     });
     expect(datos).toEqual({
       nombre: "Puente vereda El Retiro",
@@ -29,6 +32,8 @@ describe("crearProyectoSchema", () => {
       descripcion: null,
       modalidad: "oxi_tradicional",
       lineaInversion: "transporte",
+      tipoIntervencion: "dotacion",
+      bpin: "2025000040013",
     });
   });
 
@@ -46,6 +51,17 @@ describe("crearProyectoSchema", () => {
   it("exige una línea de inversión del Anexo 1", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: undefined }).success).toBe(false);
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "vivienda" }).success).toBe(false);
+  });
+
+  it("exige un tipo de intervención conocido", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, tipoIntervencion: undefined }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, tipoIntervencion: "consultoria" }).success).toBe(false);
+  });
+
+  it("deja el BPIN opcional y solo con números", () => {
+    expect(crearProyectoSchema.parse({ ...BASE, bpin: "" }).bpin).toBeNull();
+    expect(crearProyectoSchema.parse(BASE).bpin).toBeNull();
+    expect(crearProyectoSchema.safeParse({ ...BASE, bpin: "2025-0000-40013" }).success).toBe(false);
   });
 
   it("exige nombre y entidad de al menos 3 caracteres", () => {
