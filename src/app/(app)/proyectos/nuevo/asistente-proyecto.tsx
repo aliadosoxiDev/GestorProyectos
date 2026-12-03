@@ -322,7 +322,7 @@ function CampoTexto({
   );
 }
 
-/** Lista desplegable que solo admite valores de `opciones`. */
+/** Lista desplegable con búsqueda que solo admite valores de `opciones`. */
 function CampoSeleccion({
   id,
   etiqueta,
@@ -350,6 +350,7 @@ function CampoSeleccion({
       <GlideSelect
         id={id}
         fullWidth
+        searchable
         options={opciones}
         value={valor ?? ""}
         onChange={onCambio}
