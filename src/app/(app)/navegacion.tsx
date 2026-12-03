@@ -29,7 +29,12 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
     <SidebarMenu>
       {ENLACES.map(({ href, titulo, icono: Icono }) => (
         <SidebarMenuItem key={href}>
-          <SidebarMenuButton render={<Link href={href} />} isActive={activo(href)} tooltip={titulo}>
+          <SidebarMenuButton
+            render={<Link href={href} />}
+            isActive={activo(href)}
+            tooltip={titulo}
+            className="data-active:bg-azul-claro-marca/12 data-active:text-azul-claro-marca"
+          >
             <Icono />
             <span>{titulo}</span>
           </SidebarMenuButton>

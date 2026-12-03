@@ -27,7 +27,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <TooltipProvider>
       {/* La página nunca se desplaza: solo el área de contenido o sus componentes internos. */}
       <SidebarProvider className="h-svh overflow-hidden">
-        <Sidebar collapsible="icon">
+        <Sidebar collapsible="icon" className="[&_[data-slot=sidebar-inner]]:bg-linear-160 [&_[data-slot=sidebar-inner]]:from-[#060d16] [&_[data-slot=sidebar-inner]]:via-[#091829] [&_[data-slot=sidebar-inner]]:to-[#0d2a45]">
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
