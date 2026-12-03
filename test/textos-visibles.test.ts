@@ -8,7 +8,8 @@
  * Se revisan los textos de JSX y las cadenas del código que puede terminar en
  * pantalla (páginas, componentes, acciones, esquemas). Quedan fuera `data/`,
  * `server/`, la BD, Inngest y la configuración de IA: ahí las cadenas son SQL,
- * prompts o mensajes de log. Los comentarios no son cadenas y escriben normal.
+ * prompts o mensajes de log. Tampoco los `*.glsl.ts`, que guardan shaders.
+ * Los comentarios no son cadenas y escriben normal.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +21,7 @@ const SRC = path.join(RAIZ, "src");
 
 const PROHIBIDOS = /[—–;·]/;
 
-const FUERA = [/\/data\//, /\/server\//, /^src\/db\//, /^src\/inngest\//, /^src\/lib\/ai\//, /\.test\.tsx?$/];
+const FUERA = [/\/data\//, /\/server\//, /^src\/db\//, /^src\/inngest\//, /^src\/lib\/ai\//, /\.test\.tsx?$/, /\.glsl\.ts$/];
 
 /** Atributos JSX que no se muestran: sus valores son clases, rutas o claves. */
 const ATRIBUTOS_TECNICOS = new Set([

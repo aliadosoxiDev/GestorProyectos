@@ -151,12 +151,17 @@
   box-shadow: 0 4px 16px rgb(207 73 49 / 0.3);
 }
 
-/* Giro del logo sobre su eje vertical (encabezado de oxIA). */
-@keyframes giro-logo {
-  from {
-    transform: perspective(200px) rotateY(0deg);
-  }
-  to {
-    transform: perspective(200px) rotateY(360deg);
-  }
+/*
+ * Fondo del orbe de oxIA: como el logo, discos translúcidos superpuestos
+ * (celeste, carmesí, azul y rojo) sobre un degradado durazno a naranja; donde
+ * se cruzan aparecen los violetas. Las hebras de Strands se mezclan encima.
+ */
+@utility fondo-logo-oxia {
+  background-image:
+    radial-gradient(circle at 63% 60%, rgb(64 110 214 / 0.82) 0 28%, rgb(64 110 214 / 0) 34%),
+    radial-gradient(circle at 40% 62%, rgb(200 40 80 / 0.88) 0 29%, rgb(200 40 80 / 0) 35%),
+    radial-gradient(circle at 72% 38%, rgb(130 200 238 / 0.95) 0 34%, rgb(130 200 238 / 0) 40%),
+    radial-gradient(circle at 30% 72%, rgb(229 67 58 / 0.95) 0 32%, rgb(229 67 58 / 0) 38%),
+    radial-gradient(circle at 50% 100%, #6a4ab0 0 30%, transparent 55%),
+    linear-gradient(135deg, #f8bf92 0%, #f08a4e 45%, #e5533a 100%);
 }

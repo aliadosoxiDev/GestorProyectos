@@ -3,11 +3,11 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowLeftIcon, HistoryIcon, MessageSquarePlus } from "lucide-react";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
+import { Strands } from "@/components/ui/strands";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { abrirConversacion } from "../actions";
@@ -37,6 +37,9 @@ const SUGERENCIAS = [
     text: "¿Hay datos que no coincidan entre documentos?",
   },
 ] satisfies PromptBarComando[];
+
+/** Paleta del logo de oxIA en los papeles de Strands: rojo, naranja, ámbar, blanco cálido, celeste, azul y violeta. */
+const COLORES_LOGO = ["#e5433a", "#f07a3a", "#f6a46a", "#ffdcc0", "#8fd3f0", "#3d7fdb", "#5b3fa6"];
 
 type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
 const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
@@ -84,13 +87,20 @@ export function ChatProyecto({
     <section className="flex h-full min-h-0 flex-col" aria-label="oxIA">
       <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4">
         <h2 className="flex items-center gap-2">
-          <Image
-            src="/logo.png"
-            alt=""
-            width={24}
-            height={24}
-            className="size-6 shrink-0 object-contain animate-[giro-logo_4s_linear_infinite] motion-reduce:animate-none"
-          />
+          {/* Orbe vivo con la paleta y el remolino del logo. Las hebras van en la diagonal del remolino y `isolate` limita el `screen` al fondo del orbe. */}
+          <span aria-hidden className="fondo-logo-oxia relative isolate size-6 shrink-0 overflow-hidden rounded-full">
+            <Strands
+              colors={COLORES_LOGO}
+              glassSize={1.2}
+              spread={1.4}
+              thickness={1.3}
+              intensity={0.75}
+              glow={0.5}
+              saturation={0.9}
+              energy={0.75}
+              className="-rotate-35 mix-blend-screen"
+            />
+          </span>
           <StrokeText
             text="oxIA"
             fontSize={16}
