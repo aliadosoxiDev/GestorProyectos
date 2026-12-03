@@ -109,6 +109,25 @@ leyó de la biblioteca, para que las lecturas no se acumulen turno a turno. La l
 
 Sigue el formulador, cuando exista.
 
+## Pendientes
+
+- **Medir el caché de una hora del evaluador.** Un proyecto OXI-R de educación manda unos 141.000
+  tokens de referencia y escribirlos cuesta el doble de la entrada normal. Si en evaluaciones
+  reales `cacheEscritura` casi nunca va seguido de `cacheLectura`, el de 5 minutos sale más barato.
+  Otra salida es que el evaluador también lea bajo demanda, como el chat, aunque arriesga que omita
+  la norma de algún requisito.
+- **Probar el chat con preguntas reales** sobre la norma: si usa `buscarEnReferencia` y
+  `leerReferencia` cuando debe, cuántos pasos gasta y si cita bien documento y página.
+- **Worker local con poco contexto:** la referencia del evaluador cabe en el 40 % del
+  presupuesto, y con el worker la sección sectorial casi siempre queda fuera (`no_cupo`).
+  Para comparar modelos locales conviene subir `IA_LOCAL_CONTEXTO` o que el evaluador lea bajo
+  demanda.
+- **Anonimizar los ejemplos** antes de compartir el repositorio: el documento técnico de ejemplo
+  trae nombres, correos y teléfonos de personas.
+- **Decreto 1389 con ruido de OCR:** conseguir una versión digital y regenerar con
+  `pnpm referencia:extraer`.
+- **Formulador:** recibe plantilla y ejemplo del documento que redacta cuando exista.
+
 ## Preguntas abiertas
 
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?

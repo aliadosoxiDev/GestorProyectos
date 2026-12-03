@@ -55,6 +55,34 @@ para documentos de más de 70.000 caracteres con modelos locales, no con Claude.
 | Índice HNSW sin reconstrucciones | `referencia:docs/decisiones/2026-07-17-no-rebuild-indice-hnsw.md` |
 | Herramientas de lectura | `referencia:lib/chat/tools/buscar-en-pliego.ts`, `leer-documento.ts` |
 
+### Expediente bajo demanda: el paso que queda para el límite de contexto
+
+El chat ya lee la biblioteca de referencia con herramientas (ver
+[Biblioteca de referencia](2026-12-biblioteca-referencia-aliados-oxi.md)), pero sigue mandando el
+expediente completo en cada turno, hasta 500.000 tokens (`presupuestoExpediente()` en
+`src/lib/ai/models.ts`). El caché abarata desde la segunda pregunta, pero cada conversación nueva
+paga el expediente entero, y uno que no cabe se recorta o se rechaza.
+
+Propuesta, cuando el costo o un expediente rechazado lo pidan:
+
+1. Mandar al modelo solo un índice del expediente: nombre, tipo, páginas y tokens de cada
+   documento, y un resumen corto si ya existe.
+2. Dos herramientas sobre `textos_documento`, con la misma forma que las de la biblioteca
+   (`src/features/chat/server/herramientas-referencia.ts`): leer un documento por tramos y desde
+   un numeral, y buscar palabras en todo el expediente. La lógica de `leerTramo` y
+   `buscarEnTextos` (`src/lib/ai/consulta-referencia.ts`) sirve tal cual sobre otro texto.
+3. Un umbral: un expediente que cabe holgado (por ejemplo menos de 100.000 tokens) sigue yendo
+   completo, porque responde mejor y el caché lo abarata. Por encima, índice más herramientas.
+4. Los PDF escaneados y las imágenes no tienen texto que buscar: van como archivo mientras no haya
+   OCR.
+
+Búsqueda semántica (troceado con embeddings) solo si la búsqueda literal falla en preguntas reales,
+por ejemplo cuando el equipo pregunta con palabras distintas a las del documento. Las piezas del
+proyecto de referencia están en la tabla de arriba.
+
+Antes de hacerlo, medir: cuántos tokens trae un expediente típico y cuánto cuesta la primera
+pregunta de una conversación (`cacheEscritura` en `mensajes_chat`).
+
 ## Robustez del chat (se puede hacer antes de las fases 2 y 3)
 
 Lecciones del proyecto de referencia medidas en producción, en orden de prioridad:
@@ -72,7 +100,10 @@ Lecciones del proyecto de referencia medidas en producción, en orden de priorid
 5. **Cálculos exactos con una herramienta** (`referencia:lib/chat/tools/calcular.ts`, `sumar-en-documento.ts`):
    el modelo suma mal presupuestos largos.
 6. **Cierre garantizado** cuando el modelo agota los pasos usando herramientas y no escribe nada
-   (`referencia:lib/chat/cierre.ts`). Aplica cuando el chat tenga herramientas.
+   (`referencia:lib/chat/cierre.ts`). **Ya aplica**: el chat tiene herramientas y un tope de
+   `MAX_PASOS` (`src/features/chat/server/responder.ts`). Si los gasta todos leyendo la
+   biblioteca, hoy guarda el aviso genérico de respuesta fallida. Lo mínimo es un último paso sin
+   herramientas que obligue a responder con lo leído.
 7. **Exportar la conversación** a PDF o Word (`referencia:lib/pdf/conversacion-asistente-documento.tsx`,
    `referencia:lib/chat/tools/entregar-en-word.ts`).
 8. **Tope de uso por persona** (`referencia:lib/ai/limite-uso.ts`). Baja prioridad mientras el acceso sea por
