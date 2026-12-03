@@ -1,0 +1,553 @@
+{
+  "$comentario": "Generado por pnpm referencia:extraer a partir de fuentes.json. No se edita a mano.",
+  "documentos": [
+    {
+      "id": "anexo-1-requisitos-viabilidad",
+      "titulo": "Anexo 1. Requisitos generales y específicos para la viabilidad de proyectos",
+      "tipo": "normativa",
+      "version": "ago. 2026",
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Requisitos generales y sectoriales que exige cada ministerio, por línea de inversión. Un proyecto usa una sola línea.",
+      "archivo": "4. Requisitos generales y especificos para la viabilidad Agos2026.pdf",
+      "sha256": "cf3d663dfdd7a2d6a8e1afe450d722ac2a85600db83a766ac6a76c92f641f10f",
+      "paginas": 271,
+      "tokens": 238984,
+      "secciones": [
+        {
+          "id": "00-portada-y-contenido",
+          "titulo": "Portada y tabla de contenido",
+          "paginas": [
+            1,
+            2
+          ],
+          "tokens": 466,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/00-portada-y-contenido.md"
+        },
+        {
+          "id": "01-agua-potable-alcantarillado-y-saneamiento-basico",
+          "titulo": "1. LÍNEA DE INVERSIÓN EN AGUA POTABLE, ALCANTARILLADO Y SANEAMIENTO BÁSICO",
+          "paginas": [
+            3,
+            15
+          ],
+          "tokens": 14027,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/01-agua-potable-alcantarillado-y-saneamiento-basico.md"
+        },
+        {
+          "id": "02-energia",
+          "titulo": "2. LÍNEA DE INVERSIÓN DE ENERGÍA",
+          "paginas": [
+            15,
+            38
+          ],
+          "tokens": 24604,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/02-energia.md"
+        },
+        {
+          "id": "03-salud-publica",
+          "titulo": "3. LÍNEA DE INVERSIÓN EN SALUD PÚBLICA",
+          "paginas": [
+            39,
+            47
+          ],
+          "tokens": 7572,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/03-salud-publica.md"
+        },
+        {
+          "id": "04-educacion-publica",
+          "titulo": "4. LÍNEA DE INVERSIÓN EN EDUCACIÓN PÚBLICA",
+          "paginas": [
+            47,
+            117
+          ],
+          "tokens": 65878,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/04-educacion-publica.md"
+        },
+        {
+          "id": "05-bienes-publicos-rurales-e-infraestructura-productiva",
+          "titulo": "5. LÍNEA DE INVERSIÓN DE BIENES PÚBLICOS RURALES E INFRAESTRUCTURA PRODUCTIVA",
+          "paginas": [
+            117,
+            128
+          ],
+          "tokens": 9826,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/05-bienes-publicos-rurales-e-infraestructura-productiva.md"
+        },
+        {
+          "id": "06-adaptacion-al-cambio-climatico-y-gestion-del-riesgo-y-pago",
+          "titulo": "6. LÍNEA DE INVERSIÓN DE ADAPTACIÓN AL CAMBIO CLIMÁTICO Y GESTIÓN DEL RIESGO, Y PAGO POR SERVICIOS AMBIENTALES",
+          "paginas": [
+            128,
+            142
+          ],
+          "tokens": 12684,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/06-adaptacion-al-cambio-climatico-y-gestion-del-riesgo-y-pago.md"
+        },
+        {
+          "id": "07-tecnologias-de-informacion-y-las-comunicaciones",
+          "titulo": "7. LÍNEA DE INVERSIÓN DE TECNOLOGÍAS DE INFORMACIÓN Y LAS COMUNICACIONES",
+          "paginas": [
+            143,
+            154
+          ],
+          "tokens": 11155,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/07-tecnologias-de-informacion-y-las-comunicaciones.md"
+        },
+        {
+          "id": "08-infraestructura-de-transporte",
+          "titulo": "8. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA DE TRANSPORTE",
+          "paginas": [
+            154,
+            158
+          ],
+          "tokens": 3344,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/08-infraestructura-de-transporte.md"
+        },
+        {
+          "id": "09-infraestructura-cultural",
+          "titulo": "9. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA CULTURAL",
+          "paginas": [
+            158,
+            172
+          ],
+          "tokens": 14714,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/09-infraestructura-cultural.md"
+        },
+        {
+          "id": "10-infraestructura-deportiva",
+          "titulo": "10. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA DEPORTIVA",
+          "paginas": [
+            172,
+            175
+          ],
+          "tokens": 2283,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/10-infraestructura-deportiva.md"
+        },
+        {
+          "id": "11-seguridad-alimentaria-y-nutricion",
+          "titulo": "11. LÍNEA DE INVERSIÓN DE SEGURIDAD ALIMENTARIA Y NUTRICIÓN",
+          "paginas": [
+            175,
+            230
+          ],
+          "tokens": 34268,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/11-seguridad-alimentaria-y-nutricion.md"
+        },
+        {
+          "id": "12-negocios-verdes",
+          "titulo": "12. LÍNEA DE INVERSIÓN NEGOCIOS VERDES",
+          "paginas": [
+            230,
+            239
+          ],
+          "tokens": 8583,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/12-negocios-verdes.md"
+        },
+        {
+          "id": "13-infraestructura-para-el-acceso-a-la-justicia",
+          "titulo": "13. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA PARA EL ACCESO A LA JUSTICIA",
+          "paginas": [
+            239,
+            260
+          ],
+          "tokens": 17798,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/13-infraestructura-para-el-acceso-a-la-justicia.md"
+        },
+        {
+          "id": "14-infraestructura-turistica-sostenible",
+          "titulo": "14. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA TURÍSTICA SOSTENIBLE",
+          "paginas": [
+            260,
+            271
+          ],
+          "tokens": 11827,
+          "ruta": "textos/anexo-1-requisitos-viabilidad/14-infraestructura-turistica-sostenible.md"
+        }
+      ]
+    },
+    {
+      "id": "manual-operativo-oxi-r",
+      "titulo": "Manual Operativo de Obras por Impuestos para la Reconstrucción",
+      "tipo": "normativa",
+      "version": "1.0",
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Elegibilidad territorial, opciones Fiducia y Convenio, etapas, requisitos habilitantes, viabilidad y vinculación en OXI-R.",
+      "archivo": "9. Manual Operativo OXI- R Versión 1.0.pdf",
+      "sha256": "10e2c465fbaf9077c59539b0e4eec8733730099670c877c2bd8ff0a705c867a3",
+      "paginas": 46,
+      "tokens": 43585,
+      "ruta": "textos/manual-operativo-oxi-r.md"
+    },
+    {
+      "id": "decreto-1389-2026",
+      "titulo": "Decreto Legislativo 1389 de 2026",
+      "tipo": "normativa",
+      "version": "9 sep. 2026",
+      "usos": [
+        "evaluador",
+        "chat"
+      ],
+      "descripcion": "Adopta la modalidad especial de Obras por Impuestos para la Reconstrucción. El PDF es escaneado con OCR: algunas palabras salen con ruido.",
+      "archivo": "7. DECRETO No. 1389 DEL 9 DE SEPTIEMBRE DE 2026.pdf",
+      "sha256": "82f3826e3241ffa5a85470ed6c12899e17a42aaf80a066c4e000ebf7b95cb737",
+      "paginas": 17,
+      "tokens": 16088,
+      "ruta": "textos/decreto-1389-2026.md"
+    },
+    {
+      "id": "guia-vinculacion-plataforma",
+      "titulo": "Guía de presentación de la solicitud de vinculación en la plataforma (Fiducia)",
+      "tipo": "normativa",
+      "version": "4.0, jul. 2024",
+      "usos": [
+        "chat"
+      ],
+      "descripcion": "Manejo de la plataforma web de la ART para vincular el impuesto a un proyecto en la opción Fiducia.",
+      "archivo": "8. Guia presentación solicitud vinculacion plataforma.pdf",
+      "sha256": "c099a113c5af1f9c44cb88a379f4bf71fff607fb96b8df9c60e1020d74bbd089",
+      "paginas": 16,
+      "tokens": 5187,
+      "ruta": "textos/guia-vinculacion-plataforma.md"
+    },
+    {
+      "id": "tabla-contenido-formatos",
+      "titulo": "Tabla de contenido de formatos de proyectos OXI",
+      "tipo": "lista",
+      "version": null,
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Qué formato se usa en cada fase (documentos generales, prefactibilidad, factibilidad), para qué sirve y qué se diligencia.",
+      "archivo": "1. Tabla de contenido formatos proyectos OXI.xlsx",
+      "sha256": "4176c7f4d7aac02325e97474182e57ff3e3507fa4e19b8c98919db64f35fd657",
+      "paginas": 0,
+      "tokens": 2862,
+      "ruta": "textos/tabla-contenido-formatos.md"
+    },
+    {
+      "id": "anexo-10-lista-habilitantes-factibilidad",
+      "titulo": "Anexo 10. Lista de verificación de requisitos habilitantes en factibilidad (Fiducia)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Lista con la que la ART verifica los requisitos habilitantes de un proyecto en factibilidad.",
+      "archivo": "2. Lista de verificación requisitos habilitantes en factibilidad Agos 2026.xlsx",
+      "sha256": "337f0c8e70b454e22a13f57040dc83c521ed04cd11da8b8fa2c7c0d71edc2a0a",
+      "paginas": 0,
+      "tokens": 4955,
+      "ruta": "textos/anexo-10-lista-habilitantes-factibilidad.md"
+    },
+    {
+      "id": "checklist-documentos-mga",
+      "titulo": "Checklist de anexos MGA",
+      "tipo": "lista",
+      "version": null,
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Documentos que acompañan la MGA (carta, documento técnico, cronograma, presupuesto, estudio de mercado, etc.).",
+      "archivo": "10. Check List - Documentos MGA_.xlsx",
+      "sha256": "29bb38cafd688f6a35b4b97b67139ae7aae56cb9cb9d7dcbb170133a76908fb5",
+      "paginas": 0,
+      "tokens": 295,
+      "ruta": "textos/checklist-documentos-mga.md"
+    },
+    {
+      "id": "anexo-8-matriz-riesgos",
+      "titulo": "Anexo 8. Matriz de análisis de riesgo",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Identificación y evaluación de amenazas y riesgos del proyecto, adaptada de la guía DNP y MinAmbiente.",
+      "archivo": "3. Matriz análisis de riesgos.xlsx",
+      "sha256": "f18c40b21b9dfd95d4eb4d051387b3deef7ffd10b8a9721589b187daf73464e6",
+      "paginas": 0,
+      "tokens": 3082,
+      "ruta": "textos/anexo-8-matriz-riesgos.md"
+    },
+    {
+      "id": "anexo-13-estructura-costos-fiducia",
+      "titulo": "Anexo 13. Modelo de estructura de costos (Fiducia)",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Componentes mínimos del costo total del proyecto (gerencia, costos directos e indirectos, interventoría, fiducia, etc.).",
+      "archivo": "5. Modelo de estructura de costos fiducia.docx",
+      "sha256": "73fd7ec3aff47a663ed2431e09b3451bb309bd2a2b7a6a18af15b6e7a409becc",
+      "paginas": 0,
+      "tokens": 2269,
+      "ruta": "textos/anexo-13-estructura-costos-fiducia.md"
+    },
+    {
+      "id": "plantilla-requerimientos-mga",
+      "titulo": "Plantilla de requerimientos MGA",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes.",
+      "archivo": "11. Plantilla requerimientos MGA.xlsx",
+      "sha256": "ab74e14f173d85e2b589e166fcc650f3ac739732fe4a533a393127b4b9b7c41b",
+      "paginas": 0,
+      "tokens": 17561,
+      "ruta": "textos/plantilla-requerimientos-mga.md"
+    },
+    {
+      "id": "carta-presentacion-factibilidad",
+      "titulo": "Formato de carta de presentación en factibilidad (Fiducia)",
+      "tipo": "plantilla",
+      "version": "dic. 2025",
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Carta con la que se presenta el proyecto en factibilidad.",
+      "archivo": "12. Formato carta presentación factibilidad Fiducia Dic 2025.docx",
+      "sha256": "ce7abd8a4e65cb556078f862e186351769429ebf050f82a4b6b26aa3ebcfaeb3",
+      "paginas": 0,
+      "tokens": 559,
+      "ruta": "textos/carta-presentacion-factibilidad.md"
+    },
+    {
+      "id": "plantilla-documento-tecnico",
+      "titulo": "Plantilla del Documento Técnico",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Estructura del documento técnico del proyecto: datos generales, política pública, justificación, problema, objetivos, alternativas y demás capítulos.",
+      "archivo": "13. Plantilla Documento Técnico.docx",
+      "sha256": "3bc993c869b0813123fa1650ae3910ed53e501cb3bf0717ea8ee8d2e24ec6cfd",
+      "paginas": 0,
+      "tokens": 2035,
+      "ruta": "textos/plantilla-documento-tecnico.md"
+    },
+    {
+      "id": "plantilla-cronograma",
+      "titulo": "Plantilla de cronograma",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Cronograma por semanas con actividades y responsables.",
+      "archivo": "14. Plantilla Cronograma.xlsx",
+      "sha256": "06137328ebaeeb3870e5704d28957815cd8ce2abb44ca7d0233415543140f954",
+      "paginas": 0,
+      "tokens": 1674,
+      "ruta": "textos/plantilla-cronograma.md"
+    },
+    {
+      "id": "plantilla-presupuesto",
+      "titulo": "Plantilla de presupuesto",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Presupuesto por componente e ítem con valor unitario, IVA, flete y cantidad.",
+      "archivo": "15. Plantilla Presupuesto.xlsx",
+      "sha256": "7ca72dc9d7c54d4ea4160699a5fecf542c72e9f4cae11d7798f73f2a70131439",
+      "paginas": 0,
+      "tokens": 1693,
+      "ruta": "textos/plantilla-presupuesto.md"
+    },
+    {
+      "id": "encuesta-diagnostico-dotacion-ie",
+      "titulo": "Encuesta de diagnóstico para dotación de instituciones educativas",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Encuesta en blanco para caracterizar una institución educativa en municipios ZOMAC o PDET.",
+      "archivo": "6. Ejemplo diagnóstico proyecto dotación IE_.docx",
+      "sha256": "97a476f9234185963419574d9b1693dd7220887956e50a1f2d1749fc00d4688d",
+      "paginas": 0,
+      "tokens": 2249,
+      "ruta": "textos/encuesta-diagnostico-dotacion-ie.md"
+    },
+    {
+      "id": "encuesta-diagnostica-tic",
+      "titulo": "Encuesta diagnóstica de incorporación de TIC",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Encuesta en blanco sobre el uso de TIC en las aulas de establecimientos educativos ZOMAC o PDET.",
+      "archivo": "ENCUESTA DIAGNÓSTICA.pdf",
+      "sha256": "b36594b507ed4fe93b41575867ca85fa8c159efa2e6c5c3b99b4975dc076fb13",
+      "paginas": 9,
+      "tokens": 2469,
+      "ruta": "textos/encuesta-diagnostica-tic.md"
+    },
+    {
+      "id": "cuadros-diagnostico-educacion",
+      "titulo": "Cuadros de diagnóstico de educación",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador"
+      ],
+      "descripcion": "Cuadros de cantidades por sede (tablets, portátiles, kits, mobiliario, conectividad) para un proyecto de dotación educativa.",
+      "archivo": "Cuadros Diagnosticos Educación.xlsx",
+      "sha256": "9c0857b88416ca51a2080fa8e957f1f208fe02448f3b7774c8fdbed89602c2fb",
+      "paginas": 0,
+      "tokens": 608,
+      "ruta": "textos/cuadros-diagnostico-educacion.md"
+    },
+    {
+      "id": "certificado-alcalde",
+      "titulo": "Modelo de certificado del alcalde",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de servicios de agua y electricidad en las sedes y de sostenibilidad, para un proyecto de dotación educativa.",
+      "archivo": "CERT ALCALDE.docx",
+      "sha256": "37ab0ab43e2d2cc0ce3121f8c8c0ba07971ead6f7baf0ebec99712222bcad9e4",
+      "paginas": 0,
+      "tokens": 479,
+      "ruta": "textos/certificado-alcalde.md"
+    },
+    {
+      "id": "certificado-gobernador",
+      "titulo": "Modelo de certificado del gobernador",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de sostenibilidad del departamento para un proyecto de dotación educativa.",
+      "archivo": "CERT GOBERNADOR.docx",
+      "sha256": "795681ec7950614ecfc7c751d918530652350f7f3a9935606659c0bacd6166a3",
+      "paginas": 0,
+      "tokens": 443,
+      "ruta": "textos/certificado-gobernador.md"
+    },
+    {
+      "id": "certificado-plan-etnodesarrollo",
+      "titulo": "Modelo de certificado de plan de etnodesarrollo",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Constancia de la secretaría de planeación municipal y la autoridad étnica de que el plan de vida o de etnodesarrollo concuerda con los planes de desarrollo.",
+      "archivo": "CERT PLAN ETNODESARROLLO.docx",
+      "sha256": "c8984bd97f9e5193991e5c5c26eb58dadae4abd77724e3356f510fa968d50879",
+      "paginas": 0,
+      "tokens": 419,
+      "ruta": "textos/certificado-plan-etnodesarrollo.md"
+    },
+    {
+      "id": "certificado-precios-unitarios",
+      "titulo": "Modelo de certificado de precios unitarios",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de la secretaría de planeación de que los precios unitarios corresponden al promedio de la región.",
+      "archivo": "CERT PRECIOS UNIT .docx",
+      "sha256": "dc30df86846f003096b3a1f20069852c6c9ed728cf919d98fcc4a37e2e2b8dae",
+      "paginas": 0,
+      "tokens": 286,
+      "ruta": "textos/certificado-precios-unitarios.md"
+    },
+    {
+      "id": "certificado-planeacion-departamental",
+      "titulo": "Modelo de certificado de la secretaría de planeación departamental",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y el plan de desarrollo departamental.",
+      "archivo": "CERT SEC PLANEACION DEPTO.docx",
+      "sha256": "c6b8ddfbe9b387009bf5ed84d617a1a1f49be3eb5fa9aaa32ba4b88b3186bea8",
+      "paginas": 0,
+      "tokens": 291,
+      "ruta": "textos/certificado-planeacion-departamental.md"
+    },
+    {
+      "id": "certificado-planeacion-municipal",
+      "titulo": "Modelo de certificado de la secretaría de planeación municipal",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y los planes de desarrollo departamental y municipal.",
+      "archivo": "CERT SEC PLANEACION MPIO.docx",
+      "sha256": "958e4e70ea17a2777d016d372ae9556d8ca7d8896f9fa02a13ba93f4cb850600",
+      "paginas": 0,
+      "tokens": 292,
+      "ruta": "textos/certificado-planeacion-municipal.md"
+    },
+    {
+      "id": "certificado-secretaria-educacion",
+      "titulo": "Modelo de certificación de la secretaría de educación departamental",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador"
+      ],
+      "descripcion": "Certificado de existencia y funcionamiento de las instituciones educativas beneficiarias.",
+      "archivo": "MODELO CERTIFICACIÓN SED.docx",
+      "sha256": "3848e0eccc7b57c75324b12186def1a09615cba7b7cc9b9c05bc75249c83f8a0",
+      "paginas": 0,
+      "tokens": 751,
+      "ruta": "textos/certificado-secretaria-educacion.md"
+    }
+  ],
+  "excluidos": [
+    {
+      "archivo": "16. Ejemplo Documento Técnico.docx",
+      "id": "ejemplo-documento-tecnico",
+      "motivo": "Proyecto real con nombres, correos y teléfonos de personas. Pendiente de decidir si se anonimiza."
+    },
+    {
+      "archivo": "17. Ejemplo Cronograma.xlsx",
+      "id": "ejemplo-cronograma",
+      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+    },
+    {
+      "archivo": "18. Ejemplo de Presupuesto.xlsx",
+      "id": "ejemplo-presupuesto",
+      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+    }
+  ]
+}

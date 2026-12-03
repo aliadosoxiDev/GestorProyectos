@@ -49,6 +49,29 @@ sectoriales por ministerio, y un proyecto usa uno solo.
 5. **El presupuesto la cuenta.** `presupuestoExpediente()` resta los tokens de la referencia
    antes de repartir el expediente.
 
+## Estado
+
+**Pasos 1 y 2 hechos.** `pnpm referencia:extraer "<carpeta>"` lee el manifiesto escrito a mano
+(`data/referencia/fuentes.json`: tipo, versión, para qué agente sirve y una descripción) y
+regenera `data/referencia/textos/` e `indice.json`, con el hash de cada original y los tokens
+estimados. Falla si la carpeta trae un archivo que el manifiesto no describe, o al revés, para
+que una versión nueva no entre sin revisar. La lógica pura está en `scripts/referencia.ts`, con
+sus pruebas.
+
+- El Anexo 1 se parte en 15 secciones: portada y las 14 líneas de inversión, con los títulos de
+  su tabla de contenido y una marca de página al inicio de cada una. Educación pública ocupa
+  66.000 tokens y las demás entre 2.000 y 34.000, frente a 239.000 del anexo completo.
+- El Manual (44.000 tokens) y el Decreto (16.000) van completos. Partir el Manual por numeral
+  queda para cuando un agente necesite solo una parte.
+- Los originales no se versionan ni se suben a Storage todavía: el script los lee de una carpeta
+  local y el índice guarda su SHA-256 para saber de qué versión salió cada texto.
+- El Decreto 1389 es un PDF escaneado con OCR: algunas palabras salen con ruido.
+- Los tres ejemplos de un proyecto real (documento técnico, cronograma y presupuesto) quedan
+  fuera (`incluir: false`): el documento técnico trae nombres, correos y teléfonos de personas.
+
+Siguen los pasos 3 a 5: conectar cada agente con su parte de la biblioteca, con su punto de
+caché y descontada del presupuesto.
+
 ## Preguntas abiertas
 
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?

@@ -34,6 +34,7 @@
     "langfuse:env": "tsx scripts/langfuse-local.ts sync-env",
     "langfuse:env:off": "tsx scripts/langfuse-local.ts unsync-env",
     "docs:check": "tsx scripts/revisar-docs.ts",
+    "referencia:extraer": "tsx --conditions=react-server scripts/referencia-extraer.ts",
     "test:db": "vitest run --config vitest.db.config.mts"
   },
   "dependencies": {

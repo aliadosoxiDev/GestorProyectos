@@ -1,0 +1,255 @@
+{
+  "$comentario": "Manifiesto de la biblioteca de referencia. Se edita a mano. `pnpm referencia:extraer <carpeta>` lo lee y regenera textos/ e indice.json. Ver docs/planes/2026-12-biblioteca-referencia-aliados-oxi.md.",
+  "fuentes": [
+    {
+      "archivo": "4. Requisitos generales y especificos para la viabilidad Agos2026.pdf",
+      "id": "anexo-1-requisitos-viabilidad",
+      "titulo": "Anexo 1. Requisitos generales y específicos para la viabilidad de proyectos",
+      "tipo": "normativa",
+      "version": "ago. 2026",
+      "usos": ["evaluador", "formulador", "chat"],
+      "descripcion": "Requisitos generales y sectoriales que exige cada ministerio, por línea de inversión. Un proyecto usa una sola línea.",
+      "partir": "lineas-inversion"
+    },
+    {
+      "archivo": "9. Manual Operativo OXI- R Versión 1.0.pdf",
+      "id": "manual-operativo-oxi-r",
+      "titulo": "Manual Operativo de Obras por Impuestos para la Reconstrucción",
+      "tipo": "normativa",
+      "version": "1.0",
+      "usos": ["evaluador", "formulador", "chat"],
+      "descripcion": "Elegibilidad territorial, opciones Fiducia y Convenio, etapas, requisitos habilitantes, viabilidad y vinculación en OXI-R."
+    },
+    {
+      "archivo": "7. DECRETO No. 1389 DEL 9 DE SEPTIEMBRE DE 2026.pdf",
+      "id": "decreto-1389-2026",
+      "titulo": "Decreto Legislativo 1389 de 2026",
+      "tipo": "normativa",
+      "version": "9 sep. 2026",
+      "usos": ["evaluador", "chat"],
+      "descripcion": "Adopta la modalidad especial de Obras por Impuestos para la Reconstrucción. El PDF es escaneado con OCR: algunas palabras salen con ruido."
+    },
+    {
+      "archivo": "8. Guia presentación solicitud vinculacion plataforma.pdf",
+      "id": "guia-vinculacion-plataforma",
+      "titulo": "Guía de presentación de la solicitud de vinculación en la plataforma (Fiducia)",
+      "tipo": "normativa",
+      "version": "4.0, jul. 2024",
+      "usos": ["chat"],
+      "descripcion": "Manejo de la plataforma web de la ART para vincular el impuesto a un proyecto en la opción Fiducia."
+    },
+    {
+      "archivo": "1. Tabla de contenido formatos proyectos OXI.xlsx",
+      "id": "tabla-contenido-formatos",
+      "titulo": "Tabla de contenido de formatos de proyectos OXI",
+      "tipo": "lista",
+      "version": null,
+      "usos": ["formulador", "chat"],
+      "descripcion": "Qué formato se usa en cada fase (documentos generales, prefactibilidad, factibilidad), para qué sirve y qué se diligencia."
+    },
+    {
+      "archivo": "2. Lista de verificación requisitos habilitantes en factibilidad Agos 2026.xlsx",
+      "id": "anexo-10-lista-habilitantes-factibilidad",
+      "titulo": "Anexo 10. Lista de verificación de requisitos habilitantes en factibilidad (Fiducia)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": ["evaluador", "formulador", "chat"],
+      "descripcion": "Lista con la que la ART verifica los requisitos habilitantes de un proyecto en factibilidad."
+    },
+    {
+      "archivo": "10. Check List - Documentos MGA_.xlsx",
+      "id": "checklist-documentos-mga",
+      "titulo": "Checklist de anexos MGA",
+      "tipo": "lista",
+      "version": null,
+      "usos": ["evaluador", "formulador", "chat"],
+      "descripcion": "Documentos que acompañan la MGA (carta, documento técnico, cronograma, presupuesto, estudio de mercado, etc.)."
+    },
+    {
+      "archivo": "3. Matriz análisis de riesgos.xlsx",
+      "id": "anexo-8-matriz-riesgos",
+      "titulo": "Anexo 8. Matriz de análisis de riesgo",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Identificación y evaluación de amenazas y riesgos del proyecto, adaptada de la guía DNP y MinAmbiente."
+    },
+    {
+      "archivo": "5. Modelo de estructura de costos fiducia.docx",
+      "id": "anexo-13-estructura-costos-fiducia",
+      "titulo": "Anexo 13. Modelo de estructura de costos (Fiducia)",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Componentes mínimos del costo total del proyecto (gerencia, costos directos e indirectos, interventoría, fiducia, etc.)."
+    },
+    {
+      "archivo": "11. Plantilla requerimientos MGA.xlsx",
+      "id": "plantilla-requerimientos-mga",
+      "titulo": "Plantilla de requerimientos MGA",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes."
+    },
+    {
+      "archivo": "12. Formato carta presentación factibilidad Fiducia Dic 2025.docx",
+      "id": "carta-presentacion-factibilidad",
+      "titulo": "Formato de carta de presentación en factibilidad (Fiducia)",
+      "tipo": "plantilla",
+      "version": "dic. 2025",
+      "usos": ["formulador"],
+      "descripcion": "Carta con la que se presenta el proyecto en factibilidad."
+    },
+    {
+      "archivo": "13. Plantilla Documento Técnico.docx",
+      "id": "plantilla-documento-tecnico",
+      "titulo": "Plantilla del Documento Técnico",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Estructura del documento técnico del proyecto: datos generales, política pública, justificación, problema, objetivos, alternativas y demás capítulos."
+    },
+    {
+      "archivo": "14. Plantilla Cronograma.xlsx",
+      "id": "plantilla-cronograma",
+      "titulo": "Plantilla de cronograma",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Cronograma por semanas con actividades y responsables."
+    },
+    {
+      "archivo": "15. Plantilla Presupuesto.xlsx",
+      "id": "plantilla-presupuesto",
+      "titulo": "Plantilla de presupuesto",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Presupuesto por componente e ítem con valor unitario, IVA, flete y cantidad."
+    },
+    {
+      "archivo": "6. Ejemplo diagnóstico proyecto dotación IE_.docx",
+      "id": "encuesta-diagnostico-dotacion-ie",
+      "titulo": "Encuesta de diagnóstico para dotación de instituciones educativas",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Encuesta en blanco para caracterizar una institución educativa en municipios ZOMAC o PDET."
+    },
+    {
+      "archivo": "ENCUESTA DIAGNÓSTICA.pdf",
+      "id": "encuesta-diagnostica-tic",
+      "titulo": "Encuesta diagnóstica de incorporación de TIC",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Encuesta en blanco sobre el uso de TIC en las aulas de establecimientos educativos ZOMAC o PDET."
+    },
+    {
+      "archivo": "Cuadros Diagnosticos Educación.xlsx",
+      "id": "cuadros-diagnostico-educacion",
+      "titulo": "Cuadros de diagnóstico de educación",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Cuadros de cantidades por sede (tablets, portátiles, kits, mobiliario, conectividad) para un proyecto de dotación educativa."
+    },
+    {
+      "archivo": "CERT ALCALDE.docx",
+      "id": "certificado-alcalde",
+      "titulo": "Modelo de certificado del alcalde",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de servicios de agua y electricidad en las sedes y de sostenibilidad, para un proyecto de dotación educativa."
+    },
+    {
+      "archivo": "CERT GOBERNADOR.docx",
+      "id": "certificado-gobernador",
+      "titulo": "Modelo de certificado del gobernador",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de sostenibilidad del departamento para un proyecto de dotación educativa."
+    },
+    {
+      "archivo": "CERT PLAN ETNODESARROLLO.docx",
+      "id": "certificado-plan-etnodesarrollo",
+      "titulo": "Modelo de certificado de plan de etnodesarrollo",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Constancia de la secretaría de planeación municipal y la autoridad étnica de que el plan de vida o de etnodesarrollo concuerda con los planes de desarrollo."
+    },
+    {
+      "archivo": "CERT PRECIOS UNIT .docx",
+      "id": "certificado-precios-unitarios",
+      "titulo": "Modelo de certificado de precios unitarios",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de la secretaría de planeación de que los precios unitarios corresponden al promedio de la región."
+    },
+    {
+      "archivo": "CERT SEC PLANEACION DEPTO.docx",
+      "id": "certificado-planeacion-departamental",
+      "titulo": "Modelo de certificado de la secretaría de planeación departamental",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y el plan de desarrollo departamental."
+    },
+    {
+      "archivo": "CERT SEC PLANEACION MPIO.docx",
+      "id": "certificado-planeacion-municipal",
+      "titulo": "Modelo de certificado de la secretaría de planeación municipal",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y los planes de desarrollo departamental y municipal."
+    },
+    {
+      "archivo": "MODELO CERTIFICACIÓN SED.docx",
+      "id": "certificado-secretaria-educacion",
+      "titulo": "Modelo de certificación de la secretaría de educación departamental",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": ["formulador", "evaluador"],
+      "descripcion": "Certificado de existencia y funcionamiento de las instituciones educativas beneficiarias."
+    },
+    {
+      "archivo": "16. Ejemplo Documento Técnico.docx",
+      "id": "ejemplo-documento-tecnico",
+      "titulo": "Ejemplo de Documento Técnico (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Documento técnico completo de un proyecto real de dotación educativa.",
+      "incluir": false,
+      "motivo": "Proyecto real con nombres, correos y teléfonos de personas. Pendiente de decidir si se anonimiza."
+    },
+    {
+      "archivo": "17. Ejemplo Cronograma.xlsx",
+      "id": "ejemplo-cronograma",
+      "titulo": "Ejemplo de cronograma (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa.",
+      "incluir": false,
+      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+    },
+    {
+      "archivo": "18. Ejemplo de Presupuesto.xlsx",
+      "id": "ejemplo-presupuesto",
+      "titulo": "Ejemplo de presupuesto (dotación educativa, Eje Cafetero)",
+      "tipo": "ejemplo",
+      "version": null,
+      "usos": ["formulador"],
+      "descripcion": "Presupuesto de un proyecto real de dotación educativa.",
+      "incluir": false,
+      "motivo": "Mismo proyecto real que el ejemplo de documento técnico. Pendiente de decidir junto con él."
+    }
+  ]
+}
