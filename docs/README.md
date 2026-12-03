@@ -52,6 +52,7 @@ se crea con su primer documento.
 ### Planes
 
 - [2026-12 Chat del expediente: siguientes fases y qué reutilizar de otro proyecto](planes/2026-12-chat-expediente-siguientes-fases.md)
+- [2026-12 Biblioteca de referencia con los formatos de Aliados Oxi](planes/2026-12-biblioteca-referencia-aliados-oxi.md)
 
 ### Incidentes
 
