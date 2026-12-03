@@ -12,3 +12,6 @@ export type ResumenConversacion = {
   titulo: string;
   actualizada: Date;
 };
+
+/** Modelo que se puede elegir en el chat: `id` va a la API, `nombre` a la pantalla. */
+export type OpcionModelo = { id: string; nombre: string };

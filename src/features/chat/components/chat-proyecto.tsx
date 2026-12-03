@@ -11,8 +11,8 @@ import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { abrirConversacion } from "../actions";
-import { MAX_CARACTERES_PREGUNTA } from "../schemas";
-import type { ConversacionInicial } from "../types";
+import { ESFUERZO_POR_DEFECTO, ESFUERZOS, type Esfuerzo, MAX_CARACTERES_PREGUNTA } from "../schemas";
+import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
@@ -38,6 +38,12 @@ const SUGERENCIAS = [
   },
 ] satisfies PromptBarComando[];
 
+type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
+const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
+const etiquetaDe = (esfuerzo: Esfuerzo) =>
+  ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo) ?? ETIQUETAS_ESFUERZO[0]!;
+const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
+
 const textoDe = (m: UIMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
@@ -50,14 +56,20 @@ export function ChatProyecto({
   proyectoId,
   inicial,
   tieneDocumentos,
+  modelos,
 }: {
   proyectoId: string;
   inicial: ConversacionInicial;
   tieneDocumentos: boolean;
+  /** Modelos que se pueden elegir. El primero es el de por defecto. */
+  modelos: OpcionModelo[];
 }) {
   // Cambiar la llave reinicia useChat con otra conversación.
   const [conversacion, setConversacion] = useState(inicial);
   const [vista, setVista] = useState<"chat" | "historial">("chat");
+  // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
+  const [modelo, setModelo] = useState(modelos[0]?.id);
+  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(ESFUERZO_POR_DEFECTO);
 
   const nueva = () => {
     setConversacion({ id: crypto.randomUUID(), mensajes: [] });
@@ -130,6 +142,11 @@ export function ChatProyecto({
               proyectoId={proyectoId}
               conversacionId={conversacion.id}
               mensajesIniciales={conversacion.mensajes}
+              modelos={modelos}
+              modelo={modelo}
+              onModelo={setModelo}
+              esfuerzo={esfuerzo}
+              onEsfuerzo={setEsfuerzo}
             />
           </div>
         </>
@@ -146,10 +163,20 @@ function Conversacion({
   proyectoId,
   conversacionId,
   mensajesIniciales,
+  modelos,
+  modelo,
+  onModelo,
+  esfuerzo,
+  onEsfuerzo,
 }: {
   proyectoId: string;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
+  modelos: OpcionModelo[];
+  modelo: string | undefined;
+  onModelo: (id: string) => void;
+  esfuerzo: Esfuerzo;
+  onEsfuerzo: (esfuerzo: Esfuerzo) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
   /** Hay una pregunta enviada en esta sesión: su indicador sigue visible al responder. */
@@ -161,8 +188,8 @@ function Conversacion({
     transport: new DefaultChatTransport({
       api: `/api/proyectos/${proyectoId}/chat`,
       // Solo la pregunta nueva: el servidor lee el historial de la base.
-      prepareSendMessagesRequest: ({ id, messages }) => ({
-        body: { conversacionId: id, mensaje: messages.at(-1) },
+      prepareSendMessagesRequest: ({ id, messages, body }) => ({
+        body: { conversacionId: id, mensaje: messages.at(-1), modelo: body?.modelo, esfuerzo: body?.esfuerzo },
       }),
     }),
   });
@@ -177,12 +204,12 @@ function Conversacion({
     final.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, status]);
 
-  const enviar = (texto: string) => {
+  const enviar = (texto: string, idModelo = modelo) => {
     const limpio = texto.trim();
     if (!limpio || ocupado) return;
     clearError();
     setPreguntoAqui(true);
-    void sendMessage({ text: limpio });
+    void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo } });
   };
 
   return (
@@ -247,11 +274,26 @@ function Conversacion({
         <div ref={final} />
       </div>
 
-      <div className="shrink-0 border-t border-slate-200 p-3">
+      <div className="shrink-0 p-3">
         <PromptBar
           width="100%"
+          background="#ffffff"
+          color="#0f172a"
+          menuBackground="#ffffff"
+          className="[--pb-field-shadow:0_0_0_1px_#e2e8f0,0_1px_3px_rgb(15_23_42/0.06)]"
           busy={ocupado}
-          onSend={enviar}
+          onSend={(texto, { model }) => {
+            if (model) onModelo(model.key);
+            enviar(texto, model?.key ?? modelo);
+          }}
+          // Con un solo modelo no hay nada que elegir: la barra oculta el selector.
+          models={modelos.length > 1 ? modelos.map((m) => ({ key: m.id, name: m.nombre })) : undefined}
+          defaultModel={modelo}
+          efforts={ETIQUETAS_ESFUERZO}
+          defaultEffort={etiquetaDe(esfuerzo)}
+          onEffortChange={(e) => {
+            if (esEtiqueta(e)) onEsfuerzo(ESFUERZOS[e]);
+          }}
           onStop={() => void stop()}
           commands={SUGERENCIAS}
           maxLength={MAX_CARACTERES_PREGUNTA}

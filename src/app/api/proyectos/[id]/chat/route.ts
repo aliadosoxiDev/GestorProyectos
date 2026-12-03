@@ -58,7 +58,14 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
   await guardarMensaje(conversacionId, pregunta);
   const mensajes = await listarMensajes(conversacionId, MAX_HISTORIAL);
 
-  const { respuesta, terminado } = await responder({ expediente, conversacionId, usuarioId: usuario.id, mensajes });
+  const { respuesta, terminado } = await responder({
+    expediente,
+    conversacionId,
+    usuarioId: usuario.id,
+    mensajes,
+    modelo: turno.data.modelo,
+    esfuerzo: turno.data.esfuerzo,
+  });
   after(async () => {
     await terminado;
     await flushTelemetria();

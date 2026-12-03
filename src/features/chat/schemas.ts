@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+/** Niveles de esfuerzo del chat: etiqueta en pantalla → valor de `reasoning` del AI SDK. */
+export const ESFUERZOS = { Bajo: "low", Medio: "medium", Alto: "high", Máximo: "max" } as const;
+export type Esfuerzo = (typeof ESFUERZOS)[keyof typeof ESFUERZOS];
+export const ESFUERZO_POR_DEFECTO: Esfuerzo = "medium";
+
 /** Largo máximo de una pregunta. */
 export const MAX_CARACTERES_PREGUNTA = 4000;
 
@@ -9,6 +14,9 @@ export const MAX_CARACTERES_PREGUNTA = 4000;
  */
 export const turnoSchema = z.object({
   conversacionId: z.uuid(),
+  /** Id del modelo elegido. El servidor lo valida contra los permitidos. */
+  modelo: z.string().max(200).optional(),
+  esfuerzo: z.enum(Object.values(ESFUERZOS)).optional(),
   mensaje: z.object({
     id: z.string().min(1).max(100),
     role: z.literal("user"),

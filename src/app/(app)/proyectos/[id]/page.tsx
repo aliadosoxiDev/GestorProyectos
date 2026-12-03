@@ -12,6 +12,7 @@ import { IconoDocumento } from "@/features/proyectos/components/icono-documento"
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { modelosChat } from "@/lib/ai/models";
 import { requireUser } from "@/lib/auth";
 import { formatoTamano } from "@/lib/formato";
 
@@ -79,6 +80,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
           tieneDocumentos={proyecto.documentos.length > 0}
+          modelos={modelosChat()}
         />
       </aside>
     </div>

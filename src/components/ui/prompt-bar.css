@@ -147,6 +147,7 @@
   padding: 12px;
   border-radius: var(--pb-radius);
   background: var(--pb-bg);
+  box-shadow: var(--pb-field-shadow, none);
   cursor: text;
 }
 

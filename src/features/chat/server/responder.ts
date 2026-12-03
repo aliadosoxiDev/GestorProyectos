@@ -9,9 +9,10 @@ import {
   type ModelMessage,
   type UIMessage,
 } from "ai";
-import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { CACHE, modeloChat, opcionesAnthropic } from "@/lib/ai/models";
 import { aPartes, verificarTamano } from "@/lib/ai/partes-documento";
 import type { ContextoProyecto } from "../data/obtener-contexto";
+import { ESFUERZO_POR_DEFECTO, type Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 
@@ -87,6 +88,8 @@ export async function responder({
   conversacionId,
   usuarioId,
   mensajes,
+  modelo: modeloElegido,
+  esfuerzo = ESFUERZO_POR_DEFECTO,
 }: {
   /** Lo que devuelve `prepararExpediente`. */
   expediente: ModelMessage;
@@ -94,7 +97,12 @@ export async function responder({
   usuarioId: string;
   /** Historial guardado, terminando en la pregunta nueva. */
   mensajes: UIMessage[];
+  /** Id del modelo elegido en la barra. Si no es válido, se usa el de por defecto. */
+  modelo?: string;
+  /** Cuánto razona el modelo antes de responder. */
+  esfuerzo?: Esfuerzo;
 }) {
+  const { id: idModelo, modelo } = modeloChat(modeloElegido);
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
@@ -104,11 +112,14 @@ export async function responder({
     { traceName: "chat-proyecto", sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
     () =>
       streamText({
-        model: modelo("asistente"),
+        model: modelo,
         instructions: INSTRUCCIONES,
         messages: [expediente, ...historial],
         maxOutputTokens: 8_000,
-        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        // `reasoning` llega al worker local como `reasoning_effort`. En Claude
+        // manda el `effort` de providerOptions, que tiene el mismo valor.
+        reasoning: esfuerzo,
+        providerOptions: opcionesAnthropic({ effort: esfuerzo }),
         telemetry: { functionId: "chat-proyecto" },
       }),
   );
@@ -137,7 +148,7 @@ export async function responder({
           : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: MENSAJE_FALLIDO }] };
         const uso = await Promise.resolve(result.totalUsage).catch(() => null);
         await guardarMensaje(conversacionId, mensaje, {
-          modelo: nombreModelo("asistente"),
+          modelo: idModelo,
           entrada: uso?.inputTokens ?? 0,
           salida: uso?.outputTokens ?? 0,
           cacheLectura: uso?.inputTokenDetails?.cacheReadTokens ?? 0,
