@@ -360,7 +360,8 @@
   height: 38px;
   padding: 0 14px;
   border: none;
-  border-radius: max(8px, calc(var(--stepper-radius) * 0.5));
+  /* Píldora, como el resto de botones de la app. */
+  border-radius: 9999px;
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -395,9 +396,10 @@
 .stepper__button--next {
   margin-left: auto;
   padding-right: 11px;
-  background: var(--stepper-solid);
-  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.5);
-  color: var(--stepper-solid-ink);
+  /* Mismo aspecto que boton-marca. */
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  box-shadow: 0 4px 16px rgb(29 78 216 / 0.25);
+  color: #ffffff;
 }
 
 .stepper__button:disabled {

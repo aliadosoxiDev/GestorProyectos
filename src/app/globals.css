@@ -143,12 +143,15 @@
     @apply font-sans;
   }
 }
-/* Botón principal con el degradado y la forma de píldora de aliadosoxi.com. */
+/*
+ * Botón principal: píldora de aliadosoxi.com en el azul de marca. El rojo
+ * naranja queda para el logo y los acentos, porque en un botón se lee como eliminar.
+ */
 @utility boton-marca {
   border-radius: 9999px;
-  background-image: linear-gradient(135deg, var(--color-marca), var(--color-marca-intenso));
+  background-image: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: #ffffff;
-  box-shadow: 0 4px 16px rgb(207 73 49 / 0.3);
+  box-shadow: 0 4px 16px rgb(29 78 216 / 0.25);
 }
 
 /*
