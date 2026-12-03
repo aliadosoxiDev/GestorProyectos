@@ -22,21 +22,21 @@ export function IndicadorPaso({ numero, estado, className }: { numero: number; e
   );
 }
 
-/** Resumen del flujo arriba del detalle: dónde va el proyecto y acceso directo a cada paso. */
+/**
+ * Resumen del flujo en el banner del detalle: dónde va el proyecto y acceso
+ * directo a cada paso. Las líneas entre pasos se pintan de verde cuando el
+ * paso anterior ya está listo, igual que la línea vertical de las secciones.
+ */
 export function RutaPasos({ pasos }: { pasos: readonly Paso[] }) {
   return (
     <nav aria-label="Pasos del expediente">
-      <ol className="grid gap-2 sm:grid-cols-3">
-        {pasos.map((paso) => (
-          <li key={paso.id}>
+      <ol className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
+        {pasos.map((paso, i) => (
+          <li key={paso.id} className="flex min-w-0 items-center sm:flex-1 sm:last:flex-none">
             <a
               href={`#${paso.id}`}
               aria-current={paso.estado === "actual" ? "step" : undefined}
-              className={cn(
-                "flex h-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 transition-colors hover:bg-slate-50",
-                paso.estado === "actual" ? "border-blue-200 shadow-sm" : "border-slate-200",
-                paso.estado === "alerta" && "border-amber-200",
-              )}
+              className="-mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50"
             >
               <IndicadorPaso numero={paso.numero} estado={paso.estado} />
               <span className="min-w-0">
@@ -58,6 +58,15 @@ export function RutaPasos({ pasos }: { pasos: readonly Paso[] }) {
                 </span>
               </span>
             </a>
+            {i < pasos.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "mx-5 hidden h-0.5 min-w-6 flex-1 rounded-full sm:block",
+                  paso.estado === "hecho" ? "bg-emerald-600" : "bg-slate-200",
+                )}
+              />
+            )}
           </li>
         ))}
       </ol>
@@ -92,7 +101,7 @@ export function SeccionPaso({
           <span
             className={cn(
               "my-2 w-0.5 flex-1 rounded-full",
-              paso.estado === "hecho" ? "bg-emerald-300" : "bg-slate-200",
+              paso.estado === "hecho" ? "bg-emerald-600" : "bg-slate-200",
             )}
           />
         )}

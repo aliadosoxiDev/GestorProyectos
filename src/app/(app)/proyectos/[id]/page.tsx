@@ -65,23 +65,20 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
   return (
     <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
-      <div className="min-w-0 flex-1 lg:overflow-y-auto lg:px-6 lg:py-8">
-        <div className="mx-auto w-full max-w-5xl space-y-10">
-          <AutoRefresco activo={procesando} />
-          <header className="space-y-5">
+      <div className="min-w-0 flex-1 lg:overflow-y-auto">
+        <AutoRefresco activo={procesando} />
+        {/* Banner de borde a borde: qué es el proyecto y en qué paso va. */}
+        <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0">
+          <div className="mx-auto w-full max-w-5xl space-y-5 px-6 pt-6 pb-5">
             <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-2.5">
+              <div className="min-w-0 space-y-3">
                 <div className="flex items-center gap-x-3">
                   <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
                   <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
                 </div>
-                <dl className="flex flex-wrap gap-1.5">
+                <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
                   {datos.map((d) => (
-                    <div
-                      key={d.etiqueta}
-                      title={d.etiqueta}
-                      className="inline-flex max-w-full items-center gap-x-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
-                    >
+                    <div key={d.etiqueta} title={d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
                       <dt className="shrink-0 text-slate-400">
                         {d.icono}
                         <span className="sr-only">{d.etiqueta}</span>
@@ -96,9 +93,13 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
               </div>
             </div>
-            <RutaPasos pasos={pasos} />
-          </header>
+            <div className="border-t border-slate-100 pt-4">
+              <RutaPasos pasos={pasos} />
+            </div>
+          </div>
+        </header>
 
+        <div className="mx-auto w-full max-w-5xl pt-8 lg:px-6 lg:pb-8">
           {/* Sin espacio entre pasos: la línea que los une debe ser continua. */}
           <div>
           <SeccionPaso
