@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   // La ruta se arma en ejecución, así que el trazado no la ve sola.
   outputFileTracingIncludes: {
     "/api/inngest": ["./data/referencia/textos/**/*.md"],
+    "/api/proyectos/*/chat": ["./data/referencia/textos/**/*.md"],
   },
   partialPrefetching: true,
   turbopack: {

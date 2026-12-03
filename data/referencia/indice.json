@@ -280,7 +280,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Identificación y evaluación de amenazas y riesgos del proyecto, adaptada de la guía DNP y MinAmbiente.",
       "archivo": "3. Matriz análisis de riesgos.xlsx",
@@ -296,7 +297,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Componentes mínimos del costo total del proyecto (gerencia, costos directos e indirectos, interventoría, fiducia, etc.).",
       "archivo": "5. Modelo de estructura de costos fiducia.docx",
@@ -311,7 +313,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes.",
       "archivo": "11. Plantilla requerimientos MGA.xlsx",
@@ -326,7 +329,8 @@
       "tipo": "plantilla",
       "version": "dic. 2025",
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Carta con la que se presenta el proyecto en factibilidad.",
       "archivo": "12. Formato carta presentación factibilidad Fiducia Dic 2025.docx",
@@ -342,7 +346,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Estructura del documento técnico del proyecto: datos generales, política pública, justificación, problema, objetivos, alternativas y demás capítulos.",
       "archivo": "13. Plantilla Documento Técnico.docx",
@@ -357,7 +362,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Cronograma por semanas con actividades y responsables.",
       "archivo": "14. Plantilla Cronograma.xlsx",
@@ -372,7 +378,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Presupuesto por componente e ítem con valor unitario, IVA, flete y cantidad.",
       "archivo": "15. Plantilla Presupuesto.xlsx",
@@ -387,7 +394,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Encuesta en blanco para caracterizar una institución educativa en municipios ZOMAC o PDET.",
       "archivo": "6. Ejemplo diagnóstico proyecto dotación IE_.docx",
@@ -402,7 +410,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Encuesta en blanco sobre el uso de TIC en las aulas de establecimientos educativos ZOMAC o PDET.",
       "archivo": "ENCUESTA DIAGNÓSTICA.pdf",
@@ -417,7 +426,8 @@
       "tipo": "plantilla",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Cuadros de cantidades por sede (tablets, portátiles, kits, mobiliario, conectividad) para un proyecto de dotación educativa.",
       "archivo": "Cuadros Diagnosticos Educación.xlsx",
@@ -433,7 +443,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de servicios de agua y electricidad en las sedes y de sostenibilidad, para un proyecto de dotación educativa.",
       "archivo": "CERT ALCALDE.docx",
@@ -449,7 +460,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de sostenibilidad del departamento para un proyecto de dotación educativa.",
       "archivo": "CERT GOBERNADOR.docx",
@@ -465,7 +477,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Constancia de la secretaría de planeación municipal y la autoridad étnica de que el plan de vida o de etnodesarrollo concuerda con los planes de desarrollo.",
       "archivo": "CERT PLAN ETNODESARROLLO.docx",
@@ -481,7 +494,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de la secretaría de planeación de que los precios unitarios corresponden al promedio de la región.",
       "archivo": "CERT PRECIOS UNIT .docx",
@@ -497,7 +511,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y el plan de desarrollo departamental.",
       "archivo": "CERT SEC PLANEACION DEPTO.docx",
@@ -513,7 +528,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y los planes de desarrollo departamental y municipal.",
       "archivo": "CERT SEC PLANEACION MPIO.docx",
@@ -529,7 +545,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "evaluador"
+        "evaluador",
+        "chat"
       ],
       "descripcion": "Certificado de existencia y funcionamiento de las instituciones educativas beneficiarias.",
       "archivo": "MODELO CERTIFICACIÓN SED.docx",
@@ -544,7 +561,8 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Documento técnico completo de un proyecto real de dotación educativa.",
       "archivo": "16. Ejemplo Documento Técnico.docx",
@@ -559,7 +577,8 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa.",
       "archivo": "17. Ejemplo Cronograma.xlsx",
@@ -574,7 +593,8 @@
       "tipo": "ejemplo",
       "version": null,
       "usos": [
-        "formulador"
+        "formulador",
+        "chat"
       ],
       "descripcion": "Presupuesto de un proyecto real de dotación educativa.",
       "archivo": "18. Ejemplo de Presupuesto.xlsx",

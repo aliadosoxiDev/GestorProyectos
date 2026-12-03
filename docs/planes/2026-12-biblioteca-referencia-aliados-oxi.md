@@ -90,7 +90,24 @@ OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la secci
   mismo si la sección no cupo en el presupuesto.
 - Los textos se leen del disco. `next.config.ts` los incluye en la función de `/api/inngest`.
 
-Siguen el chat (índice más una herramienta `consultarReferencia`) y el formulador, cuando exista.
+**Paso 3 hecho para el chat.** El chat no carga la biblioteca: recibe un índice (id, título,
+versión, tamaño y para qué sirve cada documento, con la sección del Anexo 1 de la línea del
+proyecto marcada), que ocupa menos de 3.000 tokens y entra en el caché con el expediente. Lee
+bajo demanda con dos herramientas (`src/features/chat/server/herramientas-referencia.ts`):
+
+- `leerReferencia(documento, desde?, desdeTexto?)` lee tramos de 30.000 caracteres. Con
+  `desdeTexto` empieza en un numeral o título, fuera de la tabla de contenido. Si falta texto,
+  la respuesta dice desde dónde seguir y le pide al modelo no concluir que algo no está.
+- `buscarEnReferencia(consulta, documento?)` busca palabras sin tildes en toda la biblioteca y
+  devuelve fragmentos con documento, página y el `desde` para leerlos completos. A este tamaño
+  (1,3 millones de caracteres) una búsqueda literal basta y no hace falta un índice semántico.
+
+El chat consulta todos los documentos de la modalidad (también plantillas y ejemplos). Un turno
+admite hasta 6 pasos. Las respuestas anteriores vuelven al modelo solo con su texto, sin lo que
+leyó de la biblioteca, para que las lecturas no se acumulen turno a turno. La lógica pura está en
+`src/lib/ai/consulta-referencia.ts`, con sus pruebas.
+
+Sigue el formulador, cuando exista.
 
 ## Preguntas abiertas
 

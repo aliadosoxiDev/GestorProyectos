@@ -4,22 +4,33 @@ import {
   consumeStream,
   convertToModelMessages,
   createUIMessageStreamResponse,
+  isStepCount,
   streamText,
   toUIMessageStream,
   type ModelMessage,
   type UIMessage,
 } from "ai";
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { indiceParaPrompt } from "@/lib/ai/consulta-referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { INDICE } from "@/lib/ai/referencia";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
+import { herramientasReferencia } from "./herramientas-referencia";
 import { modeloChat } from "./modelos-chat";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;
+
+/**
+ * Pasos por turno: cada lectura o búsqueda en la biblioteca es uno. Seis dejan
+ * buscar, leer dos o tres tramos y responder.
+ */
+export const MAX_PASOS = 6;
 
 /** Lo que se guarda y se muestra cuando la respuesta falla sin haber escrito nada. */
 export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
@@ -35,6 +46,12 @@ Cómo responder:
 - Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
 - Si los documentos se contradicen, muestra ambas versiones con su cita.
 - Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
+
+Biblioteca de referencia:
+- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, Manual Operativo y Decreto de OXI-R), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
+- Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo. Para requisitos sectoriales empieza por la sección del Anexo 1 marcada como línea del proyecto.
+- Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
+- La biblioteca no es parte del expediente: nunca digas que un soporte está entregado porque aparece en una plantilla o un ejemplo.
 
 Escribe en español de Colombia.`;
 
@@ -61,9 +78,14 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
   const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
   const partes = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
+    {
+      type: "text" as const,
+      text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: proyecto.modalidad, linea: proyecto.lineaInversion }),
+    },
+    { type: "text" as const, text: "=== EXPEDIENTE DEL PROYECTO ===" },
     ...(await partesDeExpediente(documentos, presupuestoExpediente(), "el chat")),
   ];
-  if (partes.length === 1) {
+  if (partes.length === 3) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });
   }
   // Mismos documentos en cada turno: desde la segunda pregunta se releen del
@@ -74,12 +96,23 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
 }
 
 /**
+ * Las respuestas anteriores van solo con su texto. Lo que leyó de la
+ * biblioteca en turnos pasados (hasta 30.000 caracteres por lectura) inflaría
+ * cada turno siguiente. Si lo necesita otra vez, lo vuelve a leer.
+ */
+export function soloTexto(m: UIMessage): UIMessage {
+  if (m.role !== "assistant") return m;
+  return { ...m, parts: m.parts.filter((p) => p.type === "text") };
+}
+
+/**
  * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
  * persona cierre la pantalla antes. `terminado` se resuelve cuando la
  * respuesta quedó guardada: la ruta lo espera con `after()`.
  */
 export async function responder({
   expediente,
+  modalidad,
   conversacionId,
   usuarioId,
   mensajes,
@@ -88,6 +121,8 @@ export async function responder({
 }: {
   /** Lo que devuelve `prepararExpediente`. */
   expediente: ModelMessage;
+  /** Modalidad del proyecto: decide qué normativa puede leer el chat. */
+  modalidad: Modalidad;
   conversacionId: string;
   usuarioId: string;
   /** Historial guardado, terminando en la pregunta nueva. */
@@ -98,7 +133,7 @@ export async function responder({
   esfuerzo?: Esfuerzo;
 }) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
-  const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL));
+  const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
   if (ultimo) ultimo.providerOptions = CACHE;
@@ -110,6 +145,8 @@ export async function responder({
         model: modelo,
         instructions: INSTRUCCIONES,
         messages: [expediente, ...historial],
+        tools: herramientasReferencia({ modalidad }),
+        stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 8_000,
         // `reasoning` llega al worker local como `reasoning_effort`. En Claude
         // manda el `effort` de providerOptions, que tiene el mismo valor.

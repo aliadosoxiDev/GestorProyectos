@@ -140,7 +140,8 @@ const DIR = path.join(process.cwd(), "data/referencia");
 /** Los textos no cambian mientras corre el servidor: se leen una vez. */
 const textos = new Map<string, Promise<string>>();
 
-function leer(ruta: string): Promise<string> {
+/** Texto de una pieza de la biblioteca, relativo a `data/referencia`. */
+export function leerTextoReferencia(ruta: string): Promise<string> {
   let texto = textos.get(ruta);
   if (!texto) {
     texto = readFile(path.join(DIR, ruta), "utf8");
@@ -174,7 +175,7 @@ export async function partesDeReferencia(seleccion: SeleccionReferencia): Promis
         "documento. NO son parte del expediente del proyecto: no las cites como soporte de un requisito.",
     },
   ];
-  const textosPiezas = await Promise.all(seleccion.piezas.map((p) => leer(p.ruta)));
+  const textosPiezas = await Promise.all(seleccion.piezas.map((p) => leerTextoReferencia(p.ruta)));
   for (const [i, p] of seleccion.piezas.entries()) {
     const detalle = [p.tipo, p.version && `versión ${p.version}`, p.paginas && `páginas ${p.paginas[0]} a ${p.paginas[1]}`]
       .filter(Boolean)

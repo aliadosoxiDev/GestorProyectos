@@ -60,6 +60,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
 
   const { respuesta, terminado } = await responder({
     expediente,
+    modalidad: proyecto.modalidad,
     conversacionId,
     usuarioId: usuario.id,
     mensajes,

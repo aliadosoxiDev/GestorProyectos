@@ -73,7 +73,7 @@
       "titulo": "Anexo 8. Matriz de análisis de riesgo",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Identificación y evaluación de amenazas y riesgos del proyecto, adaptada de la guía DNP y MinAmbiente."
     },
     {
@@ -82,7 +82,7 @@
       "titulo": "Anexo 13. Modelo de estructura de costos (Fiducia)",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Componentes mínimos del costo total del proyecto (gerencia, costos directos e indirectos, interventoría, fiducia, etc.)."
     },
     {
@@ -91,7 +91,7 @@
       "titulo": "Plantilla de requerimientos MGA",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes."
     },
     {
@@ -100,7 +100,7 @@
       "titulo": "Formato de carta de presentación en factibilidad (Fiducia)",
       "tipo": "plantilla",
       "version": "dic. 2025",
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Carta con la que se presenta el proyecto en factibilidad."
     },
     {
@@ -109,7 +109,7 @@
       "titulo": "Plantilla del Documento Técnico",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Estructura del documento técnico del proyecto: datos generales, política pública, justificación, problema, objetivos, alternativas y demás capítulos."
     },
     {
@@ -118,7 +118,7 @@
       "titulo": "Plantilla de cronograma",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Cronograma por semanas con actividades y responsables."
     },
     {
@@ -127,7 +127,7 @@
       "titulo": "Plantilla de presupuesto",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Presupuesto por componente e ítem con valor unitario, IVA, flete y cantidad."
     },
     {
@@ -136,7 +136,7 @@
       "titulo": "Encuesta de diagnóstico para dotación de instituciones educativas",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Encuesta en blanco para caracterizar una institución educativa en municipios ZOMAC o PDET."
     },
     {
@@ -145,7 +145,7 @@
       "titulo": "Encuesta diagnóstica de incorporación de TIC",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Encuesta en blanco sobre el uso de TIC en las aulas de establecimientos educativos ZOMAC o PDET."
     },
     {
@@ -154,7 +154,7 @@
       "titulo": "Cuadros de diagnóstico de educación",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Cuadros de cantidades por sede (tablets, portátiles, kits, mobiliario, conectividad) para un proyecto de dotación educativa."
     },
     {
@@ -163,7 +163,7 @@
       "titulo": "Modelo de certificado del alcalde",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de servicios de agua y electricidad en las sedes y de sostenibilidad, para un proyecto de dotación educativa."
     },
     {
@@ -172,7 +172,7 @@
       "titulo": "Modelo de certificado del gobernador",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de sostenibilidad del departamento para un proyecto de dotación educativa."
     },
     {
@@ -181,7 +181,7 @@
       "titulo": "Modelo de certificado de plan de etnodesarrollo",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Constancia de la secretaría de planeación municipal y la autoridad étnica de que el plan de vida o de etnodesarrollo concuerda con los planes de desarrollo."
     },
     {
@@ -190,7 +190,7 @@
       "titulo": "Modelo de certificado de precios unitarios",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de la secretaría de planeación de que los precios unitarios corresponden al promedio de la región."
     },
     {
@@ -199,7 +199,7 @@
       "titulo": "Modelo de certificado de la secretaría de planeación departamental",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y el plan de desarrollo departamental."
     },
     {
@@ -208,7 +208,7 @@
       "titulo": "Modelo de certificado de la secretaría de planeación municipal",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de que el proyecto concuerda con el Plan Nacional de Desarrollo y los planes de desarrollo departamental y municipal."
     },
     {
@@ -217,7 +217,7 @@
       "titulo": "Modelo de certificación de la secretaría de educación departamental",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "evaluador"],
+      "usos": ["formulador", "evaluador", "chat"],
       "descripcion": "Certificado de existencia y funcionamiento de las instituciones educativas beneficiarias."
     },
     {
@@ -226,7 +226,7 @@
       "titulo": "Ejemplo de Documento Técnico (dotación educativa, Eje Cafetero)",
       "tipo": "ejemplo",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Documento técnico completo de un proyecto real de dotación educativa."
     },
     {
@@ -235,7 +235,7 @@
       "titulo": "Ejemplo de cronograma (dotación educativa, Eje Cafetero)",
       "tipo": "ejemplo",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Cronograma por semanas de un proyecto real de dotación educativa."
     },
     {
@@ -244,7 +244,7 @@
       "titulo": "Ejemplo de presupuesto (dotación educativa, Eje Cafetero)",
       "tipo": "ejemplo",
       "version": null,
-      "usos": ["formulador"],
+      "usos": ["formulador", "chat"],
       "descripcion": "Presupuesto de un proyecto real de dotación educativa."
     }
   ]
