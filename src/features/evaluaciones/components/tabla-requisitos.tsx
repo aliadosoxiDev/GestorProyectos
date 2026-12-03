@@ -5,6 +5,7 @@ import { ClipboardList } from "lucide-react";
 import { EstadoBadge } from "@/components/estado-badge";
 import type { Veredicto } from "@/db/schema";
 import type { EvaluacionDetalle } from "../types";
+import { TextoIA } from "./texto-ia";
 
 type Filtro = "todos" | Veredicto;
 
@@ -92,7 +93,7 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
                     <EstadoBadge estado={r.veredicto} />
                   </td>
                   <td className="min-w-[260px] px-4 py-3 leading-relaxed text-slate-700">
-                    <p>{r.justificacion}</p>
+                    <TextoIA texto={r.justificacion} />
                     {r.documentosSoporte.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-slate-500">Soportes:</span>

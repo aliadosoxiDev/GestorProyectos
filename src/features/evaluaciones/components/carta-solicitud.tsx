@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy, Mail } from "lucide-react";
+import { textoPlano } from "../texto-plano";
+import { TextoIA } from "./texto-ia";
 
 type EstadoCopia = "inactivo" | "copiado" | "error";
 
@@ -28,7 +30,8 @@ export function CartaSolicitud({ id, texto }: { id: string; texto: string }) {
   const copiar = async () => {
     let resultado: EstadoCopia;
     try {
-      await navigator.clipboard.writeText(texto);
+      // Sin marcas de Markdown: la carta se pega en un correo o un documento.
+      await navigator.clipboard.writeText(textoPlano(texto));
       resultado = "copiado";
     } catch {
       resultado = "error";
@@ -71,9 +74,9 @@ export function CartaSolicitud({ id, texto }: { id: string; texto: string }) {
         {copia === "error" ? "No se pudo copiar. Selecciona el texto y cópialo manualmente." : ""}
       </p>
       {abierta ? (
-        <p className="whitespace-pre-line rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">{texto}</p>
+        <TextoIA texto={texto} className="rounded-lg bg-slate-50 p-4 text-sm leading-relaxed text-slate-700" />
       ) : (
-        <p className="line-clamp-2 text-sm text-slate-500">{texto}</p>
+        <p className="line-clamp-2 text-sm text-slate-500">{textoPlano(texto)}</p>
       )}
     </section>
   );

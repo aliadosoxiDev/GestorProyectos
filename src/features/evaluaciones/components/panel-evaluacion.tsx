@@ -18,9 +18,11 @@ import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
 import { cumplimientoDe } from "../pasos";
+import { textoPlano } from "../texto-plano";
 import { FormularioRevision } from "./acciones-evaluacion";
 import { CartaSolicitud } from "./carta-solicitud";
 import { TablaRequisitos } from "./tabla-requisitos";
+import { TextoIA } from "./texto-ia";
 
 /** Tonos de tarjeta: superficie, borde y color del brillo. */
 const TONOS = {
@@ -75,7 +77,9 @@ function Encabezado({ icono, titulo, extra }: { icono: ReactNode; titulo: string
   );
 }
 
-function RiesgoItem({ texto }: { texto: string }) {
+function RiesgoItem({ texto: original }: { texto: string }) {
+  // El título se detecta sobre el texto sin marcas: el modelo suele ponerlo en negrita.
+  const texto = textoPlano(original);
   const corte = texto.indexOf(":");
   const tieneTitulo = corte > 0 && corte <= 60 && !texto.slice(0, corte).includes("\n");
   const titulo = tieneTitulo ? texto.slice(0, corte + 1) : null;
@@ -281,7 +285,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       content: (
         <div className="flex flex-1 flex-col gap-2.5">
           <Encabezado icono={<FileText size={15} className="text-slate-700" />} titulo="Resumen ejecutivo" />
-          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{evaluacion.resumen}</p>
+          <TextoIA texto={evaluacion.resumen} className="text-sm leading-relaxed text-slate-700" />
           {!tieneRiesgos && enlaceCarta}
         </div>
       ),
