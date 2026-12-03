@@ -9,8 +9,8 @@ import {
   type ModelMessage,
   type UIMessage,
 } from "ai";
-import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { errorDeContexto, partesDeExpediente, verificarTamano } from "@/lib/ai/partes-documento";
+import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
@@ -63,11 +63,9 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
       contenido: await descargarConCache(d.storagePath),
     })),
   );
-  verificarTamano(documentos, "el chat");
-
   const partes = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
-    ...(await partesDeExpediente(documentos)),
+    ...(await partesDeExpediente(documentos, presupuestoExpediente(), "el chat")),
   ];
   if (partes.length === 1) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });

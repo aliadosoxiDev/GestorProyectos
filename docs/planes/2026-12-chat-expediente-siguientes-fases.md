@@ -12,9 +12,14 @@ y se adapta a `data/` y `server/`.
 ## Fase 2: texto extraído de cada documento
 
 Al subir un documento, una función de Inngest extrae su texto una vez y lo guarda. Sirve para
-tres cosas: no repetir la extracción de Word y Excel en cada llamada (hoy la hace
-`src/lib/ai/texto-office.ts` con `mammoth` y SheetJS), mandar texto en lugar de PDF (más barato por
-página) y tener la base de un RAG si llega a hacer falta.
+dos cosas: no repetir la extracción en cada llamada (hoy la hacen `src/lib/ai/texto-office.ts`
+con `mammoth` y SheetJS, y `src/lib/ai/texto-pdf.ts` con `unpdf`) y tener la base de un RAG si
+llega a hacer falta.
+
+Ya está hecho el presupuesto del expediente (`src/lib/ai/partes-documento.ts`): se estiman los
+tokens de cada documento y, si no caben, los PDF más pesados pasan de archivo a texto extraído y
+luego el texto se reparte con un tope parejo. Un PDF escaneado sigue yendo como archivo, porque no
+hay OCR. Con el texto guardado, ese cálculo deja de leer cada archivo en cada llamada.
 
 Del proyecto de referencia (otro repositorio; sus rutas llevan el prefijo `referencia:` y son relativas a su raíz):
 

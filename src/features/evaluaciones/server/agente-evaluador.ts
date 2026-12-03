@@ -2,8 +2,8 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { Requisito } from "@/db/schema";
-import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
-import { errorDeContexto, partesDeExpediente, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { CACHE, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -33,8 +33,6 @@ Escribe en español formal de Colombia.`;
 export async function evaluarCompletitud(entrada: EntradaEvaluador) {
   const { proyecto, requisitos, documentos } = entrada;
 
-  verificarTamano(documentos, "una evaluación");
-
   const catalogo = requisitos
     .map(
       (r) =>
@@ -43,7 +41,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     )
     .join("\n");
 
-  const partesDocumentos = await partesDeExpediente(documentos);
+  const partesDocumentos = await partesDeExpediente(documentos, presupuestoExpediente(), "una evaluación");
   // Punto de caché al final de los documentos: una nueva evaluación del mismo
   // expediente relee todo eso a ~5% del costo.
   const ultima = partesDocumentos.at(-1);

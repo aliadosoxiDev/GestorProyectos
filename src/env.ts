@@ -31,6 +31,12 @@ const schema = z.object({
   IA_LOCAL_MODELO: z.string().optional(),
   /** Modelo para el rol `lector`. Si falta, usa IA_LOCAL_MODELO. */
   IA_LOCAL_MODELO_LECTOR: z.string().optional(),
+  /** Ventana de contexto del modelo local en tokens. El expediente se ajusta a ella. */
+  IA_LOCAL_CONTEXTO: z
+    .string()
+    .optional()
+    .transform((v) => (v ? Number(v) : 131_072))
+    .pipe(z.number().int().positive()),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),

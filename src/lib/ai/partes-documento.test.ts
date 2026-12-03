@@ -3,15 +3,50 @@ import path from "node:path";
 import * as XLSX from "xlsx";
 import { describe, expect, it } from "vitest";
 import {
-  aPartes,
   errorDeContexto,
   ExpedienteDemasiadoGrandeError,
+  partesDeExpediente,
   recortarTexto,
   resumirCsv,
+  type DocumentoEntrada,
+  type Presupuesto,
 } from "./partes-documento";
 import { MIME_EXCEL, MIME_WORD } from "./texto-office";
 
+const CLAUDE: Presupuesto = { maxTokens: 500_000, maxPaginasArchivo: 500, maxBytesArchivo: 22 * 1024 * 1024, pdfComoArchivo: true };
+
+/** Partes de un solo documento con un presupuesto holgado. */
+const aPartes = (doc: DocumentoEntrada) => partesDeExpediente([doc], CLAUDE, "una prueba");
 const textoDe = (partes: Awaited<ReturnType<typeof aPartes>>) => (partes[1] as { text: string }).text;
+
+/** PDF mínimo con una página por texto. pdf.js reconstruye la tabla xref que falta. */
+function pdf(paginas: string[]): DocumentoEntrada {
+  const objetos = ["<< /Type /Catalog /Pages 2 0 R >>", ""];
+  const kids: string[] = [];
+  for (const texto of paginas) {
+    const contenido = `BT /F1 10 Tf 20 700 Td (${texto}) Tj ET`;
+    const n = objetos.length + 1;
+    kids.push(`${n} 0 R`);
+    objetos.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${n + 1} 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>`,
+      `<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`,
+    );
+  }
+  objetos[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${paginas.length} >>`;
+  const cuerpo = objetos.map((o, i) => `${i + 1} 0 obj\n${o}\nendobj`).join("\n");
+  return {
+    nombre: "documento.pdf",
+    mimeType: "application/pdf",
+    contenido: new TextEncoder().encode(`%PDF-1.4\n${cuerpo}\ntrailer << /Root 1 0 R >>\n%%EOF`),
+  };
+}
+
+const parrafo = (i: number) => `Pagina ${i} ` + "requisito habilitante del proyecto ".repeat(4);
+const txt = (nombre: string, caracteres: number): DocumentoEntrada => ({
+  nombre,
+  mimeType: "text/plain",
+  contenido: new TextEncoder().encode("linea de texto del expediente\n".repeat(Math.ceil(caracteres / 30))),
+});
 
 describe("recortarTexto", () => {
   it("deja intacto un texto corto", () => {
@@ -91,6 +126,61 @@ describe("aPartes con Office", () => {
   it("marca como no legible un Word dañado sin tumbar el expediente", async () => {
     const partes = await aPartes({ nombre: "dts.docx", mimeType: MIME_WORD, contenido: new Uint8Array([1, 2, 3]) });
     expect(textoDe(partes)).toContain("no se pudo leer");
+  });
+});
+
+describe("partesDeExpediente con PDF", () => {
+  it("manda el PDF como archivo si cabe", async () => {
+    const partes = await aPartes(pdf([parrafo(1), parrafo(2)]));
+    expect(partes[0]).toMatchObject({ type: "text", text: expect.stringContaining("2 páginas") });
+    expect(partes[1]).toMatchObject({ type: "file", mediaType: "application/pdf" });
+  });
+
+  it("pasa a texto el PDF que no cabe como archivo, con marcas de página", async () => {
+    const partes = await partesDeExpediente([pdf([parrafo(1), parrafo(2)])], { ...CLAUDE, maxPaginasArchivo: 1 }, "una prueba");
+    const texto = textoDe(partes);
+    expect(texto).toContain("texto extraído del PDF");
+    expect(texto).toContain("[Página 1]\nPagina 1 requisito");
+    expect(texto).toContain("[Página 2]");
+  });
+
+  it("con un modelo que no lee PDF siempre manda el texto", async () => {
+    const partes = await partesDeExpediente([pdf([parrafo(1)])], { ...CLAUDE, pdfComoArchivo: false }, "una prueba");
+    expect(partes[1].type).toBe("text");
+  });
+
+  it("no pasa a texto un PDF escaneado y avisa si no cabe", async () => {
+    const escaneado = pdf(["", ""]);
+    await expect(partesDeExpediente([escaneado], { ...CLAUDE, maxPaginasArchivo: 1 }, "una prueba")).rejects.toThrow(
+      /PDF escaneados o imágenes suman 2 páginas/,
+    );
+    const local = await partesDeExpediente([escaneado], { ...CLAUDE, pdfComoArchivo: false }, "una prueba");
+    expect(textoDe(local)).toContain("PDF escaneado");
+  });
+});
+
+describe("partesDeExpediente con presupuesto", () => {
+  it("deja completos los documentos cortos y recorta los largos al mismo tope", async () => {
+    const presupuesto = { ...CLAUDE, maxTokens: 12_000 };
+    const partes = await partesDeExpediente(
+      [txt("corto.txt", 3_000), txt("largo1.txt", 45_000), txt("largo2.txt", 45_000)],
+      presupuesto,
+      "una prueba",
+    );
+    const [corto, largo1, largo2] = [1, 3, 5].map((i) => (partes[i] as { text: string }).text);
+    expect(corto).not.toContain("recortado");
+    expect(largo1).toContain("Documento recortado");
+    expect(largo2).toContain("Documento recortado");
+    const tokens = (corto.length + largo1.length + largo2.length) / 3;
+    expect(tokens).toBeLessThanOrEqual(12_000 + 200);
+    expect(Math.abs(largo1.length - largo2.length)).toBeLessThan(100);
+  });
+
+  it("rechaza antes de llamar al modelo si ni recortando cabe", async () => {
+    const docs = Array.from({ length: 10 }, (_, i) => txt(`doc${i}.txt`, 30_000));
+    const err = await partesDeExpediente(docs, { ...CLAUDE, maxTokens: 10_000 }, "el chat").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ExpedienteDemasiadoGrandeError);
+    expect((err as Error).message).toMatch(/no cabe en el chat.*Quita o divide doc/);
   });
 });
 

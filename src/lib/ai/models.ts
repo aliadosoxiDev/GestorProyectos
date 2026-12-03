@@ -2,6 +2,7 @@ import "server-only";
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { env } from "@/env";
+import type { Presupuesto } from "./partes-documento";
 
 /**
  * Un modelo por rol de agente. Cambiar de proveedor (p. ej. DeepSeek para las
@@ -72,6 +73,29 @@ export function opcionesAnthropic({
       effort,
     } satisfies AnthropicLanguageModelOptions,
   };
+}
+
+/**
+ * Cuánto expediente cabe en una petición al proveedor activo.
+ *
+ * Claude: ventana de 1M tokens. Se dejan 500K para documentos (el resto es
+ * instrucciones, historial y respuesta, y acota el costo de cada llamada).
+ * La API admite 600 páginas de PDF y 32 MB por petición. Los archivos viajan
+ * en base64 (un tercio más pesados), por eso el tope de bytes es 22 MB.
+ *
+ * Worker local: el 60 % de `IA_LOCAL_CONTEXTO`, y los PDF siempre como texto
+ * porque los modelos locales no leen el archivo.
+ */
+export function presupuestoExpediente(): Presupuesto {
+  if (env.IA_PROVEEDOR === "local") {
+    return {
+      maxTokens: Math.floor(env.IA_LOCAL_CONTEXTO * 0.6),
+      maxPaginasArchivo: 0,
+      maxBytesArchivo: 22 * 1024 * 1024,
+      pdfComoArchivo: false,
+    };
+  }
+  return { maxTokens: 500_000, maxPaginasArchivo: 500, maxBytesArchivo: 22 * 1024 * 1024, pdfComoArchivo: true };
 }
 
 /** Marca un bloque de contenido como punto de corte del caché de prompts. */
