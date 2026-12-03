@@ -184,4 +184,4 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 - Expedientes de más de 30 MB (lotes o Files API).
 - Agentes formulador, validador y organizador; exportación a Word/PDF.
 - Importar carpetas desde Google Drive.
-- Reemplazar `data/requisitos/oxi_reconstruccion.json` (es un ejemplo) por la matriz real.
+- Contrastar `data/requisitos/oxi_reconstruccion.json` con el Anexo 6 del Manual OXI-R (lista de verificación OxI-R factibilidad) cuando lo tengamos. Hoy se arma desde el Manual OXI-R, el Decreto 1389 y el Anexo 10.

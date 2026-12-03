@@ -1,6 +1,8 @@
 /**
  * Carga el catálogo de requisitos desde data/requisitos/*.json (upsert por
  * modalidad + código) y crea el bucket privado de documentos si no existe.
+ * Los códigos que ya no están en el archivo se desactivan, no se borran:
+ * las evaluaciones anteriores conservan sus resultados.
  *
  *   pnpm db:seed          (desarrollo, .env.local)
  *   pnpm db:seed:prod     (producción, .env.produccion)
@@ -11,7 +13,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
-import { sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { z } from "zod";
@@ -59,7 +61,22 @@ async function main() {
           activo: sql`true`,
         },
       });
+    const retirados = await db
+      .update(schema.requisitos)
+      .set({ activo: false })
+      .where(
+        and(
+          eq(schema.requisitos.modalidad, modalidad),
+          eq(schema.requisitos.activo, true),
+          notInArray(
+            schema.requisitos.codigo,
+            filas.map((f) => f.codigo),
+          ),
+        ),
+      )
+      .returning({ codigo: schema.requisitos.codigo });
     console.log(`✓ ${archivo}: ${filas.length} requisitos (${modalidad})`);
+    if (retirados.length) console.log(`  desactivados: ${retirados.map((r) => r.codigo).join(", ")}`);
   }
   await client.end();
 

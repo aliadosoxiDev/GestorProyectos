@@ -1,0 +1,169 @@
+{
+  "_fuentes": [
+    "Anexo 10. Lista de verificación de requisitos habilitantes ART proyectos en factibilidad Fiducia (ago. 2026). Los códigos siguen la numeración del anexo.",
+    "Pendiente: Anexo 21 (versión Convenio, incluye departamentos amazónicos), no recibido."
+  ],
+  "modalidad": "oxi_tradicional",
+  "requisitos": [
+    {
+      "codigo": "ORD-01",
+      "nombre": "Carta de presentación del proyecto en factibilidad",
+      "descripcion": "Formato Anexo 11 firmado por el representante legal de la entidad que presenta. Debe indicar: nombre completo del proyecto y código ID, valor total desagregado por cada concepto del presupuesto, tiempo estimado de ejecución física y financiera, sector, que se presenta en fase de factibilidad, autorización para entregar los soportes a los contribuyentes que los soliciten y que cumple los requisitos sectoriales del numeral 15. Se verifica en: carta firmada.",
+      "categoria": "Presentación",
+      "responsable": "Representante legal de la entidad que presenta",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-02",
+      "nombre": "Localización en municipio ZOMAC",
+      "descripcion": "El proyecto está localizado total o parcialmente en un municipio ZOMAC. Se verifica en: MGA y documento técnico.",
+      "categoria": "Elegibilidad territorial",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-02A",
+      "nombre": "Justificación del paso por territorio no ZOMAC",
+      "descripcion": "Si el proyecto está parcialmente fuera de ZOMAC, justificación de por qué se requiere ese paso para lograr el beneficio en la ZOMAC (Anexo 3). En proyectos viales, además, concepto de procedencia del Ministerio de Transporte. Se verifica en: MGA y soporte de la justificación.",
+      "categoria": "Elegibilidad territorial",
+      "responsable": "Formulador",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-03",
+      "nombre": "Objeto en un sector elegible",
+      "descripcion": "El objeto es la construcción, mejoramiento, optimización o ampliación de infraestructura o dotación para agua potable, alcantarillado, energía, salud pública, educación pública, o la construcción o reparación de infraestructura vial (Anexo 1). Se verifica en: MGA, documento técnico y Anexo 1.",
+      "categoria": "Elegibilidad territorial",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-04",
+      "nombre": "Financiación 100% con Obras por Impuestos",
+      "descripcion": "La financiación está prevista en su totalidad con el recurso Obras por Impuestos. Se verifica en: MGA y documento técnico.",
+      "categoria": "Financiación",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-05",
+      "nombre": "Focalización en la política Construcción de Paz",
+      "descripcion": "En el capítulo de focalización de la MGA, ítem Políticas sin población, está asociada como mínimo la política Construcción de Paz con su categoría, y se hizo la focalización de recursos (costo de los productos en la política) y de productos (metas de indicadores orientadas a la política). Se verifica en: MGA.",
+      "categoria": "MGA",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-06",
+      "nombre": "Matriz de análisis de riesgos de desastres",
+      "descripcion": "Matriz de análisis de riesgos OXI (Anexo 8) con detalle acorde a la complejidad del proyecto, según el artículo 38 de la Ley 1523 de 2012. En proyectos con intervención física: identificación y evaluación de amenazas, análisis de vulnerabilidad y evaluación del riesgo. Se verifica en: matriz de riesgos.",
+      "categoria": "Riesgos",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-07",
+      "nombre": "Documento técnico de soporte y cronograma",
+      "descripcion": "Debe contener: diagnóstico y situación actual, problema y árbol de problemas, antecedentes, justificación, población afectada, análisis de participantes, situación esperada, objetivos central y específicos, población objetivo, localización, cadena de valor con marco lógico, alternativas y la seleccionada, análisis de riesgos y de sostenibilidad, indicadores, cuantificación de ingresos y beneficios, y cronograma físico y financiero que incluya etapas precontractual, de liquidación y de entrega. Se verifica en: documento técnico, MGA y cronograma.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-08",
+      "nombre": "Plano de localización georreferenciado",
+      "descripcion": "Plano con la ubicación descrita en el capítulo de localización de la MGA, con soportes georreferenciados. Se verifica en: documento técnico o plano y MGA.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-09",
+      "nombre": "Certificación de estudios y especificaciones técnicas",
+      "descripcion": "Cuando aplique. Certificación de estudios y especificaciones técnicas con soportes firmados por el profesional competente y constancia del cumplimiento de las NTC y normas sectoriales. Se verifica en: certificación y soportes.",
+      "categoria": "Estudios técnicos",
+      "responsable": "Profesional competente",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-10",
+      "nombre": "Presupuesto detallado con estructura de costos",
+      "descripcion": "Presupuesto de las actividades con análisis de precios unitarios y de costos. Debe incluir costos directos, indirectos (AIU), interventoría, fiducia, gerencia, estudios o diseños complementarios, rubro contingente no mayor al 10% de los costos directos y póliza del contribuyente por caso fortuito o fuerza mayor (Anexo 13). Se verifica en: presupuesto, APU, cotizaciones y soportes.",
+      "categoria": "Presupuesto y costos",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-10A",
+      "nombre": "Soportes de costos de estructuración",
+      "descripcion": "Si el proyecto tiene aprobados costos de estructuración: aval de la entidad nacional competente, facturas o documentos que prueben el pago de estudios o diseños y documento técnico con su alcance y justificación. Se verifica en: facturas, soportes y concepto de viabilidad del sector.",
+      "categoria": "Presupuesto y costos",
+      "responsable": "Formulador",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-11",
+      "nombre": "Titularidad o posesión del inmueble",
+      "descripcion": "Cuando aplique. Certificado de tradición y libertad de no más de tres meses donde conste propiedad pública y ausencia de gravámenes (se adjunta una única vez, no aplica a bienes de uso público no sujetos a registro). Para municipios basta acreditar posesión y destinación al uso público (artículo 48 de la Ley 1551 de 2012). Se verifica en: certificado de libertad o certificado de posesión.",
+      "categoria": "Predio",
+      "responsable": "Entidad territorial",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-12",
+      "nombre": "Certificado del secretario de planeación",
+      "descripcion": "Certificado del secretario de planeación o funcionario competente que conste: concordancia con el plan de desarrollo municipal, que no está en zona de alto riesgo no mitigable, que no se financia con otros recursos, que es acorde con el uso del suelo del POT, PBOT o EOT, y que los precios son acordes con los de la región. Se verifica en: certificaciones soporte.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Secretaría de planeación",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-12F",
+      "nombre": "Certificado de destinación al uso público",
+      "descripcion": "Certificado del representante legal de la entidad territorial en el que se indique que el proyecto tendrá destinación exclusiva al uso público. Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Representante legal de la entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-13",
+      "nombre": "Certificado de sostenibilidad",
+      "descripcion": "Certificado del representante legal de la entidad que operará los bienes, comprometiéndose a asumir operación y funcionamiento con ingresos de naturaleza permanente. En infraestructura educativa lo firma el representante legal de la entidad territorial certificada por el Ministerio de Educación. Se verifica en: certificación soporte.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Representante legal de la entidad que opera",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-13A",
+      "nombre": "Costos de mantenimiento soportados",
+      "descripcion": "Si el proyecto incluye costos de mantenimiento, deben estar en la estructura de costos con su estudio de mercado y mencionarse en la carta de presentación. Se verifica en: soportes y carta de presentación.",
+      "categoria": "Presupuesto y costos",
+      "responsable": "Formulador",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-14",
+      "nombre": "Certificación del MEC de Buenaventura",
+      "descripcion": "Solo para proyectos en el Distrito de Buenaventura. Si benefician territorios de comunidades étnicas, certificación del Mecanismo Especial de Consulta que apruebe el trámite. Si no, certificación de la alcaldía de que no se ejecuta en territorios de influencia del MEC. Se verifica en: certificación y soportes.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "MEC de Buenaventura o alcaldía",
+      "obligatorio": false
+    },
+    {
+      "codigo": "ORD-15",
+      "nombre": "Requisitos sectoriales en factibilidad",
+      "descripcion": "Soportes de los requisitos sectoriales en etapa de factibilidad del Anexo 1 del Manual Operativo, según el sector del proyecto. Se verifica en: Anexo 1 y soportes sectoriales.",
+      "categoria": "Requisitos sectoriales",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "ORD-16",
+      "nombre": "Estudio de vulnerabilidad",
+      "descripcion": "Aplica cuando la infraestructura no presentó colapso total y se contempla su reconstrucción o intervención. No aplica para construcción completamente nueva. Debe cargarse con los documentos de la MGA. Se verifica en: estudio de vulnerabilidad.",
+      "categoria": "Riesgos",
+      "responsable": "Formulador",
+      "obligatorio": false
+    }
+  ]
+}

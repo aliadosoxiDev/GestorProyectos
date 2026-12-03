@@ -3,7 +3,7 @@ import { timestamps } from "./columnas";
 import { modalidad } from "./enums";
 
 /**
- * Catálogo de requisitos por modalidad (p. ej. la matriz de 32 requisitos).
+ * Catálogo de requisitos por modalidad (lista de verificación de la ART).
  * Se carga desde `data/requisitos/*.json` con `pnpm db:seed`.
  */
 export const requisitos = pgTable(
