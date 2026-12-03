@@ -18,6 +18,7 @@
       "tipo": "normativa",
       "version": "1.0",
       "usos": ["evaluador", "formulador", "chat"],
+      "modalidades": ["oxi_reconstruccion"],
       "descripcion": "Elegibilidad territorial, opciones Fiducia y Convenio, etapas, requisitos habilitantes, viabilidad y vinculación en OXI-R."
     },
     {
@@ -27,6 +28,7 @@
       "tipo": "normativa",
       "version": "9 sep. 2026",
       "usos": ["evaluador", "chat"],
+      "modalidades": ["oxi_reconstruccion"],
       "descripcion": "Adopta la modalidad especial de Obras por Impuestos para la Reconstrucción. El PDF es escaneado con OCR: algunas palabras salen con ruido."
     },
     {

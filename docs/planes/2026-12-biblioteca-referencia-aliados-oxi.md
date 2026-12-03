@@ -71,8 +71,22 @@ sus pruebas.
   es privado), aunque el documento técnico trae nombres, correos y teléfonos de personas. Si el
   repositorio se abre o se comparte, hay que anonimizarlos o marcarlos con `incluir: false`.
 
-Siguen los pasos 3 a 5: conectar cada agente con su parte de la biblioteca, con su punto de
-caché y descontada del presupuesto.
+**Pasos 3 a 5 hechos para el evaluador.** El proyecto guarda su línea de inversión (las 14 del
+Anexo 1), que se elige en el asistente al crearlo. `src/lib/ai/referencia.ts` elige lo que va a
+cada agente: los documentos con su uso en el manifiesto, filtrados por `modalidades` (el Manual
+OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la sección de la línea.
+
+- El evaluador recibe entre 78.000 y 141.000 tokens de referencia en OXI-R y entre 18.000 y
+  81.000 en la modalidad ordinaria, según la línea (educación es la más larga).
+- La referencia va después del catálogo de requisitos y antes del expediente, con su propio punto
+  de caché. Ocupa hasta el 40 % del presupuesto. Si no cabe, entra primero lo más corto y el
+  prompt nombra lo que quedó fuera (pasa con el worker local de poco contexto). El expediente
+  recibe lo que queda.
+- Un proyecto sin línea de inversión (los creados antes de pedirla) no recibe sección sectorial,
+  y el prompt le dice al evaluador que no dé por cumplidos ni por faltantes esos requisitos.
+- Los textos se leen del disco. `next.config.ts` los incluye en la función de `/api/inngest`.
+
+Siguen el chat (índice más una herramienta `consultarReferencia`) y el formulador, cuando exista.
 
 ## Preguntas abiertas
 

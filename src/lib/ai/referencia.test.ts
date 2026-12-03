@@ -1,0 +1,82 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { lineaInversion } from "@/db/schema";
+import { ANEXO_1, INDICE, partesDeReferencia, SECCION_ANEXO_1, seleccionarReferencia } from "./referencia";
+
+const SIN_TOPE = Number.MAX_SAFE_INTEGER;
+const ids = (s: ReturnType<typeof seleccionarReferencia>) => s.piezas.map((p) => p.id);
+
+describe("biblioteca de referencia", () => {
+  it("cada línea de inversión tiene su sección en el Anexo 1", () => {
+    const secciones = INDICE.documentos.find((d) => d.id === ANEXO_1)?.secciones?.map((s) => s.id) ?? [];
+    for (const linea of lineaInversion.enumValues) expect(secciones).toContain(SECCION_ANEXO_1[linea]);
+  });
+
+  it("cada texto del índice está en disco", () => {
+    const rutas = INDICE.documentos.flatMap((d) => [d.ruta, ...(d.secciones ?? []).map((s) => s.ruta)]).filter(Boolean);
+    for (const ruta of rutas) expect(existsSync(path.join(process.cwd(), "data/referencia", ruta!))).toBe(true);
+  });
+});
+
+describe("seleccionarReferencia", () => {
+  it("al evaluador de OXI-R le da la normativa de la modalidad y solo la sección de su línea", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "educacion", maxTokens: SIN_TOPE });
+    expect(ids(s)).toEqual(
+      expect.arrayContaining(["manual-operativo-oxi-r", "decreto-1389-2026", `${ANEXO_1}/04-educacion-publica`, "anexo-10-lista-habilitantes-factibilidad"]),
+    );
+    expect(ids(s).filter((id) => id.startsWith(`${ANEXO_1}/`))).toHaveLength(1);
+    // Solo del formulador o del chat.
+    expect(ids(s)).not.toContain("ejemplo-documento-tecnico");
+    expect(ids(s)).not.toContain("plantilla-cronograma");
+    expect(ids(s)).not.toContain("guia-vinculacion-plataforma");
+    expect(s.conSeccionSectorial).toBe(true);
+    expect(s.omitidas).toEqual([]);
+  });
+
+  it("la modalidad ordinaria no recibe el Manual OXI-R ni el Decreto 1389", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_tradicional", linea: "transporte", maxTokens: SIN_TOPE });
+    expect(ids(s)).not.toContain("manual-operativo-oxi-r");
+    expect(ids(s)).not.toContain("decreto-1389-2026");
+    expect(ids(s)).toContain(`${ANEXO_1}/08-infraestructura-de-transporte`);
+  });
+
+  it("sin línea de inversión no manda ninguna sección del Anexo 1", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: null, maxTokens: SIN_TOPE });
+    expect(ids(s).some((id) => id.startsWith(ANEXO_1))).toBe(false);
+    expect(s.conSeccionSectorial).toBe(false);
+  });
+
+  it("si no cabe todo, omite lo más largo y respeta el tope", () => {
+    const completa = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "educacion", maxTokens: SIN_TOPE });
+    const maxTokens = completa.tokens - 1;
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "educacion", maxTokens });
+    expect(s.tokens).toBeLessThanOrEqual(maxTokens);
+    // La sección de educación (66K) es la más larga.
+    expect(s.omitidas).toEqual([expect.stringContaining("EDUCACIÓN PÚBLICA")]);
+    expect(ids(s)).toContain("anexo-10-lista-habilitantes-factibilidad");
+  });
+
+  it("ordena normativa, listas y plantillas", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "salud", maxTokens: SIN_TOPE });
+    const tipos = s.piezas.map((p) => p.tipo);
+    expect(tipos).toEqual([...tipos].sort((a, b) => ["normativa", "lista", "plantilla"].indexOf(a) - ["normativa", "lista", "plantilla"].indexOf(b)));
+  });
+});
+
+describe("partesDeReferencia", () => {
+  it("encabeza cada texto con título, versión y páginas, y avisa lo que no cupo", async () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "deporte", maxTokens: 40_000 });
+    const texto = (await partesDeReferencia(s)).map((p) => p.text).join("\n");
+    expect(texto).toContain("NO son parte del expediente");
+    expect(texto).toContain("--- Referencia: Anexo 1. Requisitos generales y específicos para la viabilidad de proyectos. 10. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA DEPORTIVA (normativa, versión ago. 2026, páginas 172 a 175) ---");
+    expect(texto).toContain("No cupieron en esta llamada");
+    expect(texto).toContain("Manual Operativo");
+  });
+
+  it("sin línea de inversión avisa que no van los requisitos sectoriales", async () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_tradicional", linea: null, maxTokens: SIN_TOPE });
+    const texto = (await partesDeReferencia(s)).map((p) => p.text).join("\n");
+    expect(texto).toContain("no tiene línea de inversión registrada");
+  });
+});

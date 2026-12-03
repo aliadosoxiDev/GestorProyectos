@@ -1,9 +1,10 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
-import type { Requisito } from "@/db/schema";
+import type { LineaInversion, Modalidad, Requisito } from "@/db/schema";
 import { CACHE, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/lib/ai/referencia";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -11,7 +12,15 @@ import { salidaEvaluadorSchema } from "../schemas";
 /* -------------------------------------------------------------------------- */
 
 export type EntradaEvaluador = {
-  proyecto: { id: string; nombre: string; entidad: string; municipio: string | null; departamento: string | null };
+  proyecto: {
+    id: string;
+    nombre: string;
+    entidad: string;
+    municipio: string | null;
+    departamento: string | null;
+    modalidad: Modalidad;
+    lineaInversion: LineaInversion | null;
+  };
   requisitos: Requisito[];
   documentos: DocumentoEntrada[];
 };
@@ -24,7 +33,9 @@ Cómo trabajar:
 - Evalúa cada requisito del catálogo, sin omitir ninguno, usando su código exacto.
 - Basa cada veredicto solo en lo que está en los documentos. No inventes datos de la entidad (cifras, matrículas, inventarios): si no aparecen, el requisito no se cumple.
 - "parcial" significa que el soporte existe pero le falta algo concreto (firma, vigencia, un anexo, coherencia con otro documento). Di qué falta.
-- Cita los documentos por su nombre exacto.
+- Cita los documentos del expediente por su nombre exacto.
+- Antes del expediente va la biblioteca de referencia de Aliados Oxi: la normativa de la modalidad, la sección del Anexo 1 de la línea de inversión del proyecto, las listas de verificación y los modelos de certificados y formatos. Úsala para saber qué exige cada requisito y cómo debe verse cada soporte, en especial los requisitos sectoriales. Cuando un soporte no cumple lo que pide la norma, di qué norma y en qué página (por ejemplo "Anexo 1, línea de educación pública, pág. 52").
+- La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte.
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
 
@@ -41,7 +52,24 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     )
     .join("\n");
 
-  const partesDocumentos = await partesDeExpediente(documentos, presupuestoExpediente(), "una evaluación");
+  // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
+  const presupuesto = presupuestoExpediente();
+  const referencia = seleccionarReferencia(INDICE, {
+    uso: "evaluador",
+    modalidad: proyecto.modalidad,
+    linea: proyecto.lineaInversion,
+    maxTokens: Math.floor(presupuesto.maxTokens * 0.4),
+  });
+  const partesReferencia = await partesDeReferencia(referencia);
+  // Punto de caché al final de la referencia: la comparten los proyectos de la
+  // misma modalidad y línea de inversión.
+  partesReferencia.at(-1)!.providerOptions = CACHE;
+
+  const partesDocumentos = await partesDeExpediente(
+    documentos,
+    { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens },
+    "una evaluación",
+  );
   // Punto de caché al final de los documentos: una nueva evaluación del mismo
   // expediente relee todo eso a ~5% del costo.
   const ultima = partesDocumentos.at(-1);
@@ -62,6 +90,8 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
                 text: `Catálogo de requisitos (${requisitos.length}):\n${catalogo}`,
                 providerOptions: CACHE,
               },
+              ...partesReferencia,
+              { type: "text", text: "=== EXPEDIENTE DEL PROYECTO ===" },
               ...partesDocumentos,
               {
                 type: "text",

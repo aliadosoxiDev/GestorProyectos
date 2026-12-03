@@ -179,6 +179,9 @@
         "formulador",
         "chat"
       ],
+      "modalidades": [
+        "oxi_reconstruccion"
+      ],
       "descripcion": "Elegibilidad territorial, opciones Fiducia y Convenio, etapas, requisitos habilitantes, viabilidad y vinculación en OXI-R.",
       "archivo": "9. Manual Operativo OXI- R Versión 1.0.pdf",
       "sha256": "10e2c465fbaf9077c59539b0e4eec8733730099670c877c2bd8ff0a705c867a3",
@@ -194,6 +197,9 @@
       "usos": [
         "evaluador",
         "chat"
+      ],
+      "modalidades": [
+        "oxi_reconstruccion"
       ],
       "descripcion": "Adopta la modalidad especial de Obras por Impuestos para la Reconstrucción. El PDF es escaneado con OCR: algunas palabras salen con ruido.",
       "archivo": "7. DECRETO No. 1389 DEL 9 DE SEPTIEMBRE DE 2026.pdf",

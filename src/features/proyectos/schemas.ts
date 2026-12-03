@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
+import { LINEAS_INVERSION } from "./lineas-inversion";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
 
@@ -24,6 +25,8 @@ export const camposProyectoSchema = z.object({
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
   municipio: opcional(100),
   descripcion: opcional(5000),
+  /** Define los requisitos sectoriales del Anexo 1 que se le exigen. */
+  lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
 });
 
 /** Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser de ese departamento. */

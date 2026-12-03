@@ -3,6 +3,28 @@ import { pgEnum } from "drizzle-orm/pg-core";
 /** Línea de trabajo. Primera fase: Obras por Impuestos para la Reconstrucción. */
 export const modalidad = pgEnum("modalidad", ["oxi_reconstruccion", "oxi_tradicional"]);
 
+/**
+ * Línea de inversión del proyecto, una de las 14 del Anexo 1 (requisitos
+ * generales y específicos para la viabilidad). Define qué ministerio lo
+ * revisa y qué requisitos sectoriales debe cumplir.
+ */
+export const lineaInversion = pgEnum("linea_inversion", [
+  "agua_saneamiento",
+  "energia",
+  "salud",
+  "educacion",
+  "bienes_publicos_rurales",
+  "cambio_climatico",
+  "tic",
+  "transporte",
+  "cultura",
+  "deporte",
+  "seguridad_alimentaria",
+  "negocios_verdes",
+  "justicia",
+  "turismo",
+]);
+
 export const estadoProyecto = pgEnum("estado_proyecto", [
   "borrador",
   "en_evaluacion",
@@ -38,6 +60,7 @@ export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_legible", "danado"]);
 
 export type Modalidad = (typeof modalidad.enumValues)[number];
+export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];

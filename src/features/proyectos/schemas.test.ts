@@ -3,7 +3,7 @@ import { archivoSchema, crearProyectoSchema, MAX_TAMANO_DOCUMENTO, registrarDocu
 
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
 
-const BASE = { nombre: "Puente vereda El Retiro", entidad: "Gobernación de Risaralda" };
+const BASE = { nombre: "Puente vereda El Retiro", entidad: "Gobernación de Risaralda", lineaInversion: "transporte" as const };
 
 describe("crearProyectoSchema", () => {
   it("recorta espacios y convierte opcionales vacíos en null", () => {
@@ -13,6 +13,7 @@ describe("crearProyectoSchema", () => {
       departamento: "Risaralda",
       municipio: "Pereira",
       descripcion: "  ",
+      lineaInversion: "transporte",
     });
     expect(datos).toEqual({
       nombre: "Puente vereda El Retiro",
@@ -20,7 +21,13 @@ describe("crearProyectoSchema", () => {
       departamento: "Risaralda",
       municipio: "Pereira",
       descripcion: null,
+      lineaInversion: "transporte",
     });
+  });
+
+  it("exige una línea de inversión del Anexo 1", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: undefined }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "vivienda" }).success).toBe(false);
   });
 
   it("exige nombre y entidad de al menos 3 caracteres", () => {

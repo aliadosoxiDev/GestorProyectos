@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Los agentes leen la biblioteca de referencia del disco (`src/lib/ai/referencia.ts`).
+  // La ruta se arma en ejecución, así que el trazado no la ve sola.
+  outputFileTracingIncludes: {
+    "/api/inngest": ["./data/referencia/textos/**/*.md"],
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

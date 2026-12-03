@@ -10,6 +10,7 @@ import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evalua
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
@@ -45,6 +46,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 <span>{proyecto.entidad}</span>
                 {proyecto.municipio && <span>{proyecto.municipio}</span>}
                 {proyecto.departamento && <span>{proyecto.departamento}</span>}
+                {proyecto.lineaInversion && <span>{NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}</span>}
               </p>
             </div>
             <EstadoBadge estado={proyecto.estado} />

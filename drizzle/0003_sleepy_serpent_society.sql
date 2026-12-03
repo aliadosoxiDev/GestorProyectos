@@ -1,0 +1,2 @@
+CREATE TYPE "public"."linea_inversion" AS ENUM('agua_saneamiento', 'energia', 'salud', 'educacion', 'bienes_publicos_rurales', 'cambio_climatico', 'tic', 'transporte', 'cultura', 'deporte', 'seguridad_alimentaria', 'negocios_verdes', 'justicia', 'turismo');--> statement-breakpoint
+ALTER TABLE "proyectos" ADD COLUMN "linea_inversion" "linea_inversion";

@@ -7,6 +7,8 @@ import { z } from "zod";
 
 export const TIPOS_REFERENCIA = ["normativa", "lista", "plantilla", "ejemplo"] as const;
 export const USOS_REFERENCIA = ["evaluador", "formulador", "chat"] as const;
+/** Los valores del enum `modalidad` de la base de datos. */
+export const MODALIDADES_REFERENCIA = ["oxi_reconstruccion", "oxi_tradicional"] as const;
 
 /** Cómo se parte un documento largo. Hoy solo el Anexo 1, por línea de inversión. */
 export const PARTICIONES = ["lineas-inversion"] as const;
@@ -23,6 +25,8 @@ export const fuentesSchema = z.object({
         tipo: z.enum(TIPOS_REFERENCIA),
         version: z.string().nullable(),
         usos: z.array(z.enum(USOS_REFERENCIA)).min(1),
+        /** Modalidades a las que aplica. Sin el campo, a todas. */
+        modalidades: z.array(z.enum(MODALIDADES_REFERENCIA)).min(1).optional(),
         descripcion: z.string().min(1),
         partir: z.enum(PARTICIONES).optional(),
         /** False para dejarlo fuera del repositorio, con `motivo`. */
