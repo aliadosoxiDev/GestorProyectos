@@ -15,7 +15,8 @@ export type ResumenConversacion = {
 };
 
 /**
- * Modelo que se puede elegir en el chat: `id` va a la API, `nombre` a la
- * pantalla y `esfuerzos` son los niveles que el modelo distingue, de menor a mayor.
+ * Modelo que se puede elegir en el chat: `id` va a la API, `nombre` y `logo`
+ * (del proveedor, o null si no se reconoce) a la pantalla, y `esfuerzos` son
+ * los niveles que el modelo distingue, de menor a mayor.
  */
-export type OpcionModelo = { id: string; nombre: string; esfuerzos: Esfuerzo[] };
+export type OpcionModelo = { id: string; nombre: string; logo: string | null; esfuerzos: Esfuerzo[] };

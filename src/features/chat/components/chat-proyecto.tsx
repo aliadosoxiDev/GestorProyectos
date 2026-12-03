@@ -284,7 +284,7 @@ function Conversacion({
             enviar(texto, model?.key ?? modelo);
           }}
           // Visible aunque haya un solo modelo: así se sabe cuál va a responder.
-          models={modelos.map((m) => ({ key: m.id, name: m.nombre }))}
+          models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
           defaultModel={modelo}
           efforts={esfuerzos.map(etiquetaDe)}
           defaultEffort={etiquetaDe(esfuerzoVigente)}

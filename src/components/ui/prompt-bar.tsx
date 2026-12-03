@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { Check, ChevronDown, CircleHelp, File, Mic, Plus, Sparkles, X, type LucideIcon } from "lucide-react";
+import Image from "next/image";
 
 import "./prompt-bar.css";
 
@@ -42,7 +43,12 @@ export type PromptBarComando = {
   text?: string;
 };
 
-export type PromptBarModelo = { key: string; name: string; tag?: string };
+/** `logo`: URL del logo del proveedor (SVG en `public/`), se pinta a 14 px. */
+export type PromptBarModelo = { key: string; name: string; tag?: string; logo?: string };
+
+function LogoModelo({ src }: { src: string }) {
+  return <Image className="prompt-bar__logo" src={src} alt="" width={14} height={14} aria-hidden="true" />;
+}
 
 export type PromptBarEnvio = { attachments: string[]; model?: PromptBarModelo; effort: string };
 
@@ -663,6 +669,11 @@ export function PromptBar({
                   {open === "at" && "icon" in row ? (
                     <span className="prompt-bar__row-icon">{renderIcon(row.icon, 15)}</span>
                   ) : null}
+                  {open === "model" && "logo" in row && row.logo ? (
+                    <span className="prompt-bar__row-icon">
+                      <LogoModelo src={row.logo} />
+                    </span>
+                  ) : null}
                   <span className="prompt-bar__row-name">{row.name}</span>
                   {"description" in row && row.description ? (
                     <span className="prompt-bar__row-desc">{row.description}</span>
@@ -768,6 +779,7 @@ export function PromptBar({
                 focusInput();
               }}
             >
+              {model.logo ? <LogoModelo src={model.logo} /> : null}
               <span>{model.name}</span>
               <ChevronDown size={12} strokeWidth={2.4} />
             </button>

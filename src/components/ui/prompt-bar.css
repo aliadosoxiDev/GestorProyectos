@@ -94,6 +94,12 @@
   color: color-mix(in srgb, var(--pb-ink) 70%, transparent);
 }
 
+.prompt-bar__logo {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
 .prompt-bar__row-name {
   flex: none;
   font-size: 13px;

@@ -16,6 +16,17 @@ function nombreVisible(id: string): string {
     .replace(/-/g, " ");
 }
 
+/** Logo oficial del proveedor (SVG en `public/logos-ia/`) según el id del modelo. */
+const LOGOS: [RegExp, string][] = [
+  [/claude/i, "/logos-ia/claude.svg"],
+  [/qwen/i, "/logos-ia/qwen.svg"],
+  [/deepseek/i, "/logos-ia/deepseek.svg"],
+];
+
+function logoProveedor(id: string): string | null {
+  return LOGOS.find(([patron]) => patron.test(id))?.[1] ?? null;
+}
+
 const ESFUERZOS_VALIDOS = new Set<string>(Object.values(ESFUERZOS));
 const esEsfuerzo = (e: string): e is Esfuerzo => ESFUERZOS_VALIDOS.has(e);
 
@@ -28,13 +39,21 @@ const ESFUERZOS_CLAUDE: Esfuerzo[] = ["low", "medium", "high", "max"];
  * tiene cargados en este momento.
  */
 export async function modelosChat(): Promise<OpcionModelo[]> {
-  if (env.IA_PROVEEDOR !== "local") return [{ id: MODELOS.asistente, nombre: nombreVisible(MODELOS.asistente), esfuerzos: ESFUERZOS_CLAUDE }];
+  if (env.IA_PROVEEDOR !== "local") {
+    const id = MODELOS.asistente;
+    return [{ id, nombre: nombreVisible(id), logo: logoProveedor(id), esfuerzos: ESFUERZOS_CLAUDE }];
+  }
   const cargados = await modelosCargados();
   // Sin respuesta del worker se ofrece el de `.env.local`.
   const lista = cargados.length > 0 ? cargados : [{ id: env.IA_LOCAL_MODELO!, esfuerzos: [] }];
   return lista.map((m) => {
     const esfuerzos = m.esfuerzos.filter(esEsfuerzo);
-    return { id: m.id, nombre: nombreVisible(m.id), esfuerzos: esfuerzos.length > 0 ? esfuerzos : ESFUERZOS_CLAUDE };
+    return {
+      id: m.id,
+      nombre: nombreVisible(m.id),
+      logo: logoProveedor(m.id),
+      esfuerzos: esfuerzos.length > 0 ? esfuerzos : ESFUERZOS_CLAUDE,
+    };
   });
 }
 
