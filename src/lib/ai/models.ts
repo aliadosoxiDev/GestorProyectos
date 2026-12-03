@@ -1,6 +1,7 @@
 import "server-only";
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { z } from "zod";
 import { env } from "@/env";
 import type { Presupuesto } from "./partes-documento";
 
@@ -39,18 +40,70 @@ const local =
       })
     : null;
 
-/** Id del modelo que atiende el rol con el proveedor activo (se guarda en BD). */
-export function nombreModelo(rol: RolAgente): string {
-  if (env.IA_PROVEEDOR === "local") {
-    // superRefine en env.ts garantiza IA_LOCAL_MODELO con proveedor local.
-    const pesado = env.IA_LOCAL_MODELO!;
-    return rol === "lector" ? (env.IA_LOCAL_MODELO_LECTOR ?? pesado) : pesado;
+/** Lo que el worker (Splash) dice de cada modelo en `GET /v1/models`. */
+const modelosWorkerSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      reasoning: z.object({ efforts: z.array(z.string()) }).loose().optional(),
+    }).loose(),
+  ),
+});
+
+/** Un modelo que el worker local tiene cargado y los niveles de esfuerzo que distingue. */
+export type ModeloCargado = { id: string; esfuerzos: string[] };
+
+/** Cuánto se reutiliza la respuesta de `/v1/models` antes de volver a preguntar. */
+const VIGENCIA_MODELOS_MS = 30_000;
+let cacheWorker: { hasta: number; modelos: Promise<ModeloCargado[]> } | null = null;
+
+async function consultarWorker(): Promise<ModeloCargado[]> {
+  try {
+    const res = await fetch(`${env.IA_LOCAL_URL}/models`, {
+      headers: env.IA_LOCAL_API_KEY ? { Authorization: `Bearer ${env.IA_LOCAL_API_KEY}` } : {},
+      signal: AbortSignal.timeout(3_000),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { data } = modelosWorkerSchema.parse(await res.json());
+    return data.map((m) => ({ id: m.id, esfuerzos: m.reasoning?.efforts ?? [] }));
+  } catch (e) {
+    console.warn("modelos: no se pudo consultar el worker local, se usa IA_LOCAL_MODELO:", e);
+    return [];
   }
-  return MODELOS[rol];
 }
 
-export function modelo(rol: RolAgente) {
-  return local ? local(nombreModelo(rol)) : anthropic(MODELOS[rol]);
+/**
+ * Modelos que el worker local tiene cargados en este momento. Splash sirve un
+ * solo modelo por proceso y rechaza con 404 cualquier otro `model`, así que se
+ * le pregunta en vez de suponerlo desde `.env.local`. Lista vacía si no hay
+ * worker local o no responde.
+ */
+export async function modelosCargados(): Promise<ModeloCargado[]> {
+  if (env.IA_PROVEEDOR !== "local") return [];
+  if (!cacheWorker || cacheWorker.hasta < Date.now()) {
+    cacheWorker = { hasta: Date.now() + VIGENCIA_MODELOS_MS, modelos: consultarWorker() };
+  }
+  return cacheWorker.modelos;
+}
+
+/**
+ * Id del modelo que atiende el rol con el proveedor activo (se guarda en BD).
+ * Con el worker local se prefiere el de `.env.local` si está cargado y, si no,
+ * el que el worker tenga cargado.
+ */
+export async function nombreModelo(rol: RolAgente): Promise<string> {
+  if (env.IA_PROVEEDOR !== "local") return MODELOS[rol];
+  // superRefine en env.ts garantiza IA_LOCAL_MODELO con proveedor local.
+  const pesado = env.IA_LOCAL_MODELO!;
+  const configurado = rol === "lector" ? (env.IA_LOCAL_MODELO_LECTOR ?? pesado) : pesado;
+  const cargados = await modelosCargados();
+  if (cargados.length === 0 || cargados.some((m) => m.id === configurado)) return configurado;
+  return cargados.find((m) => m.id === pesado)?.id ?? cargados[0]!.id;
+}
+
+export async function modelo(rol: RolAgente) {
+  return local ? local(await nombreModelo(rol)) : anthropic(MODELOS[rol]);
 }
 
 /** Modelo por id con el proveedor activo (worker local o Claude). */

@@ -75,11 +75,13 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
   const ultima = partesDocumentos.at(-1);
   if (ultima) ultima.providerOptions = CACHE;
 
+  const idModelo = await nombreModelo("evaluador");
+
   return propagateAttributes(
     { traceName: "evaluar-completitud", sessionId: proyecto.id, tags: ["evaluador"] },
     async () => {
       const resultado = await generateText({
-        model: modelo("evaluador"),
+        model: await modelo("evaluador"),
         instructions: INSTRUCCIONES,
         messages: [
           {
@@ -117,7 +119,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
 
       return {
         salida: resultado.output,
-        modelo: nombreModelo("evaluador"),
+        modelo: idModelo,
         finishReason: resultado.finishReason,
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,
