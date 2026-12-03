@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { MessageSquarePlus } from "lucide-react";
+import { ArrowLeftIcon, HistoryIcon, MessageSquarePlus } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { abrirConversacion } from "../actions";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial } from "../types";
+import { HistorialChat } from "./historial-chat";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
 const SUGERENCIAS = [
@@ -53,8 +55,19 @@ export function ChatProyecto({
   inicial: ConversacionInicial;
   tieneDocumentos: boolean;
 }) {
-  // Cambiar la llave reinicia useChat con una conversación vacía.
+  // Cambiar la llave reinicia useChat con otra conversación.
   const [conversacion, setConversacion] = useState(inicial);
+  const [vista, setVista] = useState<"chat" | "historial">("chat");
+
+  const nueva = () => {
+    setConversacion({ id: crypto.randomUUID(), mensajes: [] });
+    setVista("chat");
+  };
+
+  const abrir = async (id: string) => {
+    if (id !== conversacion.id) setConversacion(await abrirConversacion(proyectoId, id));
+    setVista("chat");
+  };
 
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label="oxIA">
@@ -79,22 +92,47 @@ export function ChatProyecto({
             style={{ width: "var(--stroke-text-width)" }}
           />
         </h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setConversacion({ id: crypto.randomUUID(), mensajes: [] })}
-        >
-          <MessageSquarePlus />
-          Nueva conversación
-        </Button>
+        {tieneDocumentos && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
+              aria-label={vista === "chat" ? "Ver historial" : "Volver a la conversación"}
+              title={vista === "chat" ? "Historial" : "Volver a la conversación"}
+              aria-pressed={vista === "historial"}
+            >
+              {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={nueva}>
+              <MessageSquarePlus />
+              Nueva conversación
+            </Button>
+          </div>
+        )}
       </div>
       {tieneDocumentos ? (
-        <Conversacion
-          key={conversacion.id}
-          proyectoId={proyectoId}
-          conversacionId={conversacion.id}
-          mensajesIniciales={conversacion.mensajes}
-        />
+        <>
+          {vista === "historial" && (
+            <HistorialChat
+              proyectoId={proyectoId}
+              activaId={conversacion.id}
+              onAbrir={abrir}
+              onBorrada={(id) => {
+                if (id === conversacion.id) setConversacion({ id: crypto.randomUUID(), mensajes: [] });
+              }}
+            />
+          )}
+          {/* Oculta y no desmontada: una respuesta en curso sigue llegando mientras se mira el historial. */}
+          <div className={vista === "historial" ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+            <Conversacion
+              key={conversacion.id}
+              proyectoId={proyectoId}
+              conversacionId={conversacion.id}
+              mensajesIniciales={conversacion.mensajes}
+            />
+          </div>
+        </>
       ) : (
         <p className="m-4 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           Sube documentos al expediente para poder hacer preguntas sobre ellos.
