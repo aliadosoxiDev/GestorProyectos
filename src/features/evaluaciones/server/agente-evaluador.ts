@@ -3,7 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { Requisito } from "@/db/schema";
 import { CACHE, modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
-import { aPartes, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { aPartes, errorDeContexto, verificarTamano, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -81,6 +81,8 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
         maxOutputTokens: 32_000,
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-evaluador" },
+      }).catch((err: unknown) => {
+        throw errorDeContexto(err, "una evaluación") ?? err;
       });
 
       return {

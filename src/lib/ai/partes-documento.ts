@@ -11,7 +11,72 @@ export type DocumentoEntrada = {
 /** Límite de la API de Anthropic por petición (32 MB), con margen. */
 export const MAX_BYTES_POR_PETICION = 30 * 1024 * 1024;
 
+/**
+ * Máximo de caracteres que se envían de un documento de texto (TXT, JSON).
+ * Unos 15K tokens: basta para que el modelo vea estructura y contenido sin que
+ * un archivo de datos llene la ventana de contexto.
+ */
+export const MAX_CARACTERES_TEXTO = 50_000;
+
+/** Filas de muestra que se envían de un CSV, además del encabezado. */
+export const FILAS_MUESTRA_CSV = 50;
+
 export class ExpedienteDemasiadoGrandeError extends Error {}
+
+/**
+ * Si el proveedor rechazó la petición porque el prompt no cabe en la ventana
+ * de contexto, devuelve un `ExpedienteDemasiadoGrandeError` con un mensaje
+ * legible. Reintentar no sirve: el expediente seguiría igual de grande.
+ */
+export function errorDeContexto(err: unknown, uso: string): ExpedienteDemasiadoGrandeError | null {
+  const mensaje = err instanceof Error ? err.message : String(err);
+  if (!/context window|prompt is too long|maximum input tokens|context length/i.test(mensaje)) return null;
+  return new ExpedienteDemasiadoGrandeError(
+    `El expediente no cabe en ${uso}: los documentos superan lo que el modelo puede leer de una vez. ` +
+      `Quita o divide los archivos más pesados y vuelve a intentarlo.`,
+  );
+}
+
+const formatoNumero = (n: number) => n.toLocaleString("es-CO");
+
+/** Corta un texto largo en el último salto de línea antes del límite. */
+export function recortarTexto(texto: string, max = MAX_CARACTERES_TEXTO): string {
+  if (texto.length <= max) return texto;
+  const salto = texto.lastIndexOf("\n", max);
+  const corte = salto > max / 2 ? salto : max;
+  const lineas = texto.split("\n").length;
+  const lineasMostradas = texto.slice(0, corte).split("\n").length;
+  return (
+    `${texto.slice(0, corte)}\n` +
+    `[Documento recortado: se muestran ${formatoNumero(lineasMostradas)} de ${formatoNumero(lineas)} líneas ` +
+    `(${formatoNumero(corte)} de ${formatoNumero(texto.length)} caracteres). ` +
+    `Evalúalo con esta muestra y no supongas el contenido del resto.]`
+  );
+}
+
+/**
+ * Resume un CSV: filas, columnas y una muestra de las primeras filas. El
+ * modelo necesita saber qué datos trae el archivo, no leer cada registro.
+ */
+export function resumirCsv(texto: string, filasMuestra = FILAS_MUESTRA_CSV): string {
+  const lineas = texto.replace(/\r\n?/g, "\n").split("\n");
+  while (lineas.length > 0 && lineas.at(-1)!.trim() === "") lineas.pop();
+  const [encabezado = "", ...filas] = lineas;
+  if (filas.length <= filasMuestra) return recortarTexto(lineas.join("\n"));
+
+  const separador = [",", ";", "\t"].reduce((a, b) => (encabezado.split(b).length > encabezado.split(a).length ? b : a));
+  const columnas = encabezado.split(separador).map((c) => c.trim().replace(/^"|"$/g, ""));
+  const muestra = [encabezado, ...filas.slice(0, filasMuestra)].join("\n");
+  return (
+    `[Resumen del CSV: ${formatoNumero(filas.length)} filas de datos y ${columnas.length} columnas ` +
+    `(${columnas.join(", ")}). Se muestran el encabezado y las primeras ${filasMuestra} filas. ` +
+    `No supongas el contenido de las filas restantes.]\n` +
+    recortarTexto(muestra)
+  );
+}
+
+const esCsv = (doc: DocumentoEntrada) =>
+  doc.mimeType === "text/csv" || doc.nombre.toLowerCase().endsWith(".csv");
 
 /** Lanza si el expediente no cabe en una sola petición al modelo. */
 export function verificarTamano(documentos: DocumentoEntrada[], uso: string) {
@@ -35,8 +100,12 @@ export function aPartes(doc: DocumentoEntrada): Array<TextPart | FilePart> {
     return [encabezado, { type: "file", data: doc.contenido, mediaType: doc.mimeType, filename: doc.nombre }];
   }
 
+  if (esCsv(doc)) {
+    return [encabezado, { type: "text", text: resumirCsv(new TextDecoder().decode(doc.contenido)) }];
+  }
+
   if (doc.mimeType.startsWith("text/") || doc.mimeType === "application/json") {
-    return [encabezado, { type: "text", text: new TextDecoder().decode(doc.contenido) }];
+    return [encabezado, { type: "text", text: recortarTexto(new TextDecoder().decode(doc.contenido)) }];
   }
 
   // TODO(hito 2): extraer texto de Word (.docx) y Excel (.xlsx) antes de enviarlos.

@@ -10,7 +10,7 @@ import {
   type UIMessage,
 } from "ai";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { aPartes, verificarTamano } from "@/lib/ai/partes-documento";
+import { aPartes, errorDeContexto, verificarTamano } from "@/lib/ai/partes-documento";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
@@ -125,6 +125,11 @@ export async function responder({
       }),
   );
 
+  // Si el expediente no cabe en la ventana de contexto, el proveedor lo dice
+  // ya con el stream abierto (la ruta respondió 200). Se muestra y se guarda
+  // un mensaje que explica qué hacer, en vez del genérico.
+  let mensajeError = MENSAJE_FALLIDO;
+
   let marcarTerminado: () => void = () => {};
   const terminado = new Promise<void>((resolve) => {
     marcarTerminado = resolve;
@@ -139,14 +144,15 @@ export async function responder({
     sendReasoning: false,
     onError: (error) => {
       console.error("chat-proyecto:", error);
-      return MENSAJE_FALLIDO;
+      mensajeError = errorDeContexto(error, "el chat")?.message ?? MENSAJE_FALLIDO;
+      return mensajeError;
     },
     onEnd: async ({ responseMessage }) => {
       try {
         const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && p.text.trim());
         const mensaje: UIMessage = tieneTexto
           ? responseMessage
-          : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: MENSAJE_FALLIDO }] };
+          : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: mensajeError }] };
         const uso = await Promise.resolve(result.totalUsage).catch(() => null);
         await guardarMensaje(conversacionId, mensaje, {
           modelo: idModelo,
