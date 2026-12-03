@@ -18,6 +18,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Volver } from "@/components/volver";
 import { MenuNavegacion, Navegacion } from "./navegacion";
 import { UsuarioActual } from "./usuario-actual";
 
@@ -54,8 +55,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <SidebarRail />
         </Sidebar>
         <SidebarInset className="min-w-0 overflow-hidden bg-slate-50">
-          <header className="flex h-12 shrink-0 items-center border-b border-slate-200 bg-white px-4">
+          <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-4">
             <SidebarTrigger />
+            {/* usePathname espera a la petición en rutas dinámicas. */}
+            <Suspense>
+              <Volver />
+            </Suspense>
           </header>
           <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 py-8">{children}</div>
         </SidebarInset>

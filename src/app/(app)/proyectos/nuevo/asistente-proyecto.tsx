@@ -6,6 +6,7 @@ import { z } from "zod";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
+import { olvidarRutaActual } from "@/components/volver";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
@@ -111,15 +112,20 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
       return;
     }
     if (!proyectoId) return;
-    const destino = `/proyectos/${proyectoId}`;
+    // Se reemplaza el formulario: al volver desde el proyecto ya creado se
+    // llega al tablero y no a un asistente terminado.
+    const irAlProyecto = () => {
+      olvidarRutaActual("/proyectos/nuevo");
+      router.replace(`/proyectos/${proyectoId}`);
+    };
     if (documentos.length === 0) {
-      router.push(destino);
+      irAlProyecto();
       return;
     }
     iniciar(async () => {
       try {
         await solicitarEvaluacion(proyectoId);
-        router.push(destino);
+        irAlProyecto();
       } catch {
         setErrorGeneral("No se pudo iniciar la evaluación. Puedes lanzarla desde el proyecto.");
       }
