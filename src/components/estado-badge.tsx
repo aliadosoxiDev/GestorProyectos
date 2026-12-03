@@ -19,10 +19,11 @@ const ESTILOS: Record<string, string> = {
   no_aplica: "bg-slate-100 text-slate-500",
 };
 
-export function EstadoBadge({ estado }: { estado: string }) {
+/** `etiqueta` reemplaza el nombre interno del estado cuando la feature tiene uno para mostrar. */
+export function EstadoBadge({ estado, etiqueta }: { estado: string; etiqueta?: string }) {
   return (
     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ESTILOS[estado] ?? ESTILOS.borrador}`}>
-      {estado.replaceAll("_", " ")}
+      {etiqueta ?? estado.replaceAll("_", " ")}
     </span>
   );
 }

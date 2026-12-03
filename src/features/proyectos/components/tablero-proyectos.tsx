@@ -13,17 +13,15 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { FileText, GripVertical, Lock } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, FileText, GripVertical, ListChecks, Lock } from "lucide-react";
 import Link from "next/link";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
 import { CarrilHorizontal } from "@/components/carril-horizontal";
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
-import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover } from "../estados";
+import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover, tituloDe } from "../estados";
 import type { ProyectoResumen } from "../types";
-
-const tituloDe = (estado: EstadoProyecto) => COLUMNAS.find((c) => c.estado === estado)?.titulo ?? estado;
 
 /** Mensajes en español para lectores de pantalla durante el arrastre con teclado. */
 function anuncios(nombreDe: (id: string | number) => string): Announcements {
@@ -90,6 +88,10 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <p className="flex items-center gap-1.5 text-xs text-slate-500">
+        <Lock className="size-3.5 text-slate-400" aria-hidden />
+        Columnas que mueve el flujo de evaluación. Sus proyectos no se arrastran a mano.
+      </p>
       {error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -115,11 +117,12 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
         {/* Las columnas se reparten el ancho. Si no caben, el carril muestra flechas en vez de barra. */}
         <CarrilHorizontal etiqueta="Tablero de proyectos" className="min-h-72 flex-1">
           <div className="flex min-w-full flex-1 gap-2">
-            {COLUMNAS.map(({ estado, titulo }) => (
+            {COLUMNAS.map(({ estado, titulo, plegable }) => (
               <Columna
                 key={estado}
                 estado={estado}
                 titulo={titulo}
+                plegable={plegable}
                 proyectos={optimistas.filter((p) => p.estado === estado)}
                 arrastrando={activo !== null}
                 aceptaActivo={destinosActivos.includes(estado)}
@@ -138,6 +141,7 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
 function Columna({
   estado,
   titulo,
+  plegable = false,
   proyectos,
   arrastrando,
   aceptaActivo,
@@ -146,6 +150,7 @@ function Columna({
 }: {
   estado: EstadoProyecto;
   titulo: string;
+  plegable?: boolean;
   proyectos: ProyectoResumen[];
   arrastrando: boolean;
   aceptaActivo: boolean;
@@ -154,6 +159,7 @@ function Columna({
 }) {
   const automatica = esColumnaAutomatica(estado);
   const { setNodeRef, isOver } = useDroppable({ id: estado, disabled: automatica });
+  const [plegada, setPlegada] = useState(plegable);
 
   const resaltado = arrastrando
     ? aceptaActivo
@@ -164,6 +170,29 @@ function Columna({
         ? "border-slate-200 bg-slate-100/70"
         : "border-slate-200 bg-slate-100/70 opacity-50"
     : "border-slate-200 bg-slate-100/70";
+
+  const contador = (
+    <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums">{proyectos.length}</span>
+  );
+
+  // Plegada sigue siendo zona de destino: se puede soltar un proyecto sin desplegarla.
+  if (plegada) {
+    return (
+      <section ref={setNodeRef} aria-label={titulo} className={`flex w-11 shrink-0 flex-col rounded-lg border transition-colors ${resaltado}`}>
+        <button
+          type="button"
+          onClick={() => setPlegada(false)}
+          aria-expanded={false}
+          className="flex flex-1 flex-col items-center gap-2 rounded-lg py-3 text-slate-500 outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronsLeft className="size-4" aria-hidden />
+          <span className="sr-only">Mostrar la columna</span>
+          {contador}
+          <h2 className="text-sm font-medium [writing-mode:vertical-rl]">{titulo}</h2>
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -181,8 +210,19 @@ function Columna({
             </span>
           )}
         </h2>
-        <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums">
-          {proyectos.length}
+        <span className="flex items-center gap-1">
+          {contador}
+          {plegable && (
+            <button
+              type="button"
+              onClick={() => setPlegada(true)}
+              aria-expanded
+              className="rounded p-0.5 text-slate-400 outline-none hover:text-slate-600 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronsRight className="size-4" aria-hidden />
+              <span className="sr-only">Plegar la columna</span>
+            </button>
+          )}
         </span>
       </header>
       {/* Cada columna desplaza sus tarjetas por dentro. */}
@@ -240,12 +280,30 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
         {proyecto.municipio && <span>{proyecto.municipio}</span>}
       </p>
       <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-        <span className="flex items-center gap-1 tabular-nums">
-          <FileText className="size-3.5" aria-hidden />
-          {proyecto.documentos} {proyecto.documentos === 1 ? "documento" : "documentos"}
-        </span>
+        {proyecto.requisitosEvaluables > 0 ? (
+          <span className="flex items-center gap-1 tabular-nums" title="Requisitos que cumple según la última evaluación">
+            <ListChecks className="size-3.5" aria-hidden />
+            {proyecto.requisitosCumplen}/{proyecto.requisitosEvaluables} requisitos
+          </span>
+        ) : (
+          <span className="flex items-center gap-1 tabular-nums">
+            <FileText className="size-3.5" aria-hidden />
+            {proyecto.documentos} {proyecto.documentos === 1 ? "documento" : "documentos"}
+          </span>
+        )}
         <time dateTime={new Date(proyecto.updatedAt).toISOString()}>{formatoFechaCorta(proyecto.updatedAt)}</time>
       </div>
+      {proyecto.requisitosEvaluables > 0 && <Completitud cumplen={proyecto.requisitosCumplen} total={proyecto.requisitosEvaluables} />}
     </article>
+  );
+}
+
+/** Barra de requisitos cumplidos. El texto de la tarjeta ya da la cifra. */
+function Completitud({ cumplen, total }: { cumplen: number; total: number }) {
+  const completo = cumplen === total;
+  return (
+    <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+      <div className={`h-full rounded-full ${completo ? "bg-emerald-500" : "bg-cielo-marca"}`} style={{ width: `${(cumplen / total) * 100}%` }} />
+    </div>
   );
 }

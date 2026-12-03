@@ -10,6 +10,7 @@ import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evalua
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
@@ -51,7 +52,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 <span>{MODALIDADES_PROYECTO[proyecto.modalidad].nombre}</span>
               </p>
             </div>
-            <EstadoBadge estado={proyecto.estado} />
+            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
           </div>
 
           <section className="space-y-3">

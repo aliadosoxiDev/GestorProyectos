@@ -31,9 +31,10 @@ function Cargando() {
         ))}
       </div>
       <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-        {Array.from({ length: 8 }, (_, i) => (
+        {Array.from({ length: 7 }, (_, i) => (
           <Skeleton key={i} className="min-w-44 flex-1 rounded-lg" />
         ))}
+        <Skeleton className="w-11 shrink-0 rounded-lg" />
       </div>
     </>
   );

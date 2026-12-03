@@ -1,16 +1,23 @@
 import type { EstadoProyecto } from "@/db/schema";
 
-/** Columnas del tablero, en el orden del ciclo de vida del proyecto. */
-export const COLUMNAS: readonly { estado: EstadoProyecto; titulo: string }[] = [
+/**
+ * Columnas del tablero, en el orden del ciclo de vida del proyecto. Primero se
+ * validan los insumos (agente y luego una persona) y después se formula.
+ * `plegable`: columna final que arranca plegada para no quitar ancho.
+ */
+export const COLUMNAS: readonly { estado: EstadoProyecto; titulo: string; plegable?: boolean }[] = [
   { estado: "borrador", titulo: "Borrador" },
-  { estado: "en_evaluacion", titulo: "En evaluación" },
-  { estado: "en_revision", titulo: "En revisión" },
+  { estado: "en_evaluacion", titulo: "Evaluación IA" },
+  { estado: "en_revision", titulo: "Revisión humana" },
   { estado: "en_formulacion", titulo: "En formulación" },
   { estado: "listo", titulo: "Listo para radicar" },
   { estado: "radicado", titulo: "Radicado" },
   { estado: "aprobado", titulo: "Aprobado" },
-  { estado: "rechazado", titulo: "Rechazado" },
+  { estado: "rechazado", titulo: "Rechazado", plegable: true },
 ];
+
+/** Nombre visible de un estado, el mismo de su columna en el tablero. */
+export const tituloDe = (estado: EstadoProyecto) => COLUMNAS.find((c) => c.estado === estado)?.titulo ?? estado;
 
 /**
  * Cambios de estado que una persona puede hacer a mano desde el tablero.
