@@ -28,8 +28,18 @@ export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", 
 /** Quién escribió un mensaje del chat. */
 export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 
+/**
+ * Resultado de extraer el texto de un documento:
+ * - `texto`: hay texto para mandar al modelo.
+ * - `sin_texto`: PDF escaneado o imagen. Solo sirve como archivo.
+ * - `no_legible`: formato que el sistema aún no lee.
+ * - `danado`: el archivo no se pudo abrir.
+ */
+export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_legible", "danado"]);
+
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
+export type EstadoTexto = (typeof estadoTexto.enumValues)[number];

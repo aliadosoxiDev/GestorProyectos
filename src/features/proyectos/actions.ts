@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { estadoProyecto } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { inngest } from "@/inngest/client";
+import { documentoRegistrado } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
@@ -64,7 +66,12 @@ export async function registrarDocumento(input: z.input<typeof registrarDocument
   if (!datos.storagePath.startsWith(`${datos.proyectoId}/`)) throw new Error("Ruta de archivo inválida");
   await asegurarProyecto(datos.proyectoId);
 
-  await crearDocumento({ ...datos, subidoPor: usuario.id });
+  const { id } = await crearDocumento({ ...datos, subidoPor: usuario.id });
+  // Si el evento no sale, el texto se extrae la primera vez que la IA lo pida:
+  // no vale la pena hacer fallar la subida por eso.
+  await inngest
+    .send(documentoRegistrado.create({ documentoId: id }))
+    .catch((err: unknown) => console.error("registrarDocumento: no se pudo pedir la extracción del texto:", err));
   refresh();
 }
 

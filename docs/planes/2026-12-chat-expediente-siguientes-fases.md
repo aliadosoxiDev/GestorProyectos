@@ -11,15 +11,20 @@ y se adapta a `data/` y `server/`.
 
 ## Fase 2: texto extraído de cada documento
 
-Al subir un documento, una función de Inngest extrae su texto una vez y lo guarda. Sirve para
-dos cosas: no repetir la extracción en cada llamada (hoy la hacen `src/lib/ai/texto-office.ts`
-con `mammoth` y SheetJS, y `src/lib/ai/texto-pdf.ts` con `unpdf`) y tener la base de un RAG si
-llega a hacer falta.
+**Hecho.** Al registrar un documento, la función de Inngest `extraer-texto` extrae su texto con
+`src/lib/ai/extraer-texto.ts` (`mammoth`, SheetJS y `unpdf`) y lo guarda en `textos_documento`.
+El chat y el evaluador lo leen de ahí con `entradasExpediente`
+(`src/features/proyectos/server/textos-expediente.ts`), y solo descargan de Storage los PDF e
+imágenes que van al modelo como archivo. Si el texto falta (documento anterior a este cambio, o la
+función aún no termina) o lo produjo una versión vieja del extractor, se extrae en ese momento y
+se guarda. Para volver a extraer todo después de mejorar un lector, se sube `VERSION_EXTRACCION`.
 
-Ya está hecho el presupuesto del expediente (`src/lib/ai/partes-documento.ts`): se estiman los
-tokens de cada documento y, si no caben, los PDF más pesados pasan de archivo a texto extraído y
-luego el texto se reparte con un tope parejo. Un PDF escaneado sigue yendo como archivo, porque no
-hay OCR. Con el texto guardado, ese cálculo deja de leer cada archivo en cada llamada.
+El presupuesto del expediente (`src/lib/ai/partes-documento.ts`) estima los tokens de cada
+documento y, si no caben, los PDF más pesados pasan de archivo a texto extraído y luego el texto se
+reparte con un tope parejo. Un PDF escaneado sigue yendo como archivo, porque no hay OCR.
+
+Pendiente de esta fase: OCR de escaneados, comprimidos y el texto como base de un RAG si llega a
+hacer falta.
 
 Del proyecto de referencia (otro repositorio; sus rutas llevan el prefijo `referencia:` y son relativas a su raíz):
 

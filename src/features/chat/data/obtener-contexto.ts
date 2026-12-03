@@ -4,8 +4,9 @@ import { db } from "@/db";
 import { proyectos } from "@/db/schema";
 
 /**
- * Lo que el asistente necesita del proyecto: sus datos básicos y la lista de
- * documentos (sin contenido, que está en Storage). Null si no existe.
+ * Lo que el asistente necesita del proyecto: sus datos básicos y los
+ * documentos con su texto extraído, si ya está guardado. El archivo sigue en
+ * Storage. Null si no existe.
  */
 export async function obtenerContexto(proyectoId: string) {
   const proyecto = await db.query.proyectos.findFirst({
@@ -14,7 +15,8 @@ export async function obtenerContexto(proyectoId: string) {
     with: {
       documentos: {
         orderBy: (d, { asc }) => [asc(d.createdAt)],
-        columns: { nombre: true, mimeType: true, storagePath: true },
+        columns: { id: true, nombre: true, mimeType: true, storagePath: true, tamanoBytes: true },
+        with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true } } },
       },
     },
   });

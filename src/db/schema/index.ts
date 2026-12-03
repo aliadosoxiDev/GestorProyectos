@@ -11,6 +11,7 @@
 export * from "./enums";
 export * from "./proyectos";
 export * from "./documentos";
+export * from "./textos-documento";
 export * from "./requisitos";
 export * from "./evaluaciones";
 export * from "./conversaciones";

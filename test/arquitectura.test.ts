@@ -22,10 +22,12 @@ const SRC = path.join(RAIZ, "src");
  */
 const DEPENDENCIAS: Record<string, readonly string[]> = {
   proyectos: [],
-  // Verifica que el proyecto exista y reutiliza el tipo del detalle del proyecto.
+  // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto
+  // y el texto extraído de los documentos.
   evaluaciones: ["proyectos"],
-  // Conversaciones con el asistente sobre el expediente de un proyecto.
-  chat: [],
+  // Conversaciones con el asistente sobre el expediente de un proyecto. Usa el
+  // texto extraído de los documentos, que guarda proyectos.
+  chat: ["proyectos"],
 };
 
 /**

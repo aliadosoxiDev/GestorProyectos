@@ -18,3 +18,10 @@ export const evaluacionRevisada = eventType("evaluacion/revisada", {
     revisorId: z.uuid(),
   }),
 });
+
+/** Se registró un documento en el expediente: hay que extraer su texto. */
+export const documentoRegistrado = eventType("documento/registrado", {
+  schema: z.object({
+    documentoId: z.uuid(),
+  }),
+});

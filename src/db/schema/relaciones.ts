@@ -4,6 +4,7 @@ import { documentos } from "./documentos";
 import { evaluaciones, resultadosRequisito } from "./evaluaciones";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
+import { textosDocumento } from "./textos-documento";
 
 /**
  * Todas las relaciones en un solo archivo: declararlas junto a cada tabla
@@ -18,6 +19,11 @@ export const proyectosRelations = relations(proyectos, ({ many }) => ({
 
 export const documentosRelations = relations(documentos, ({ one }) => ({
   proyecto: one(proyectos, { fields: [documentos.proyectoId], references: [proyectos.id] }),
+  texto: one(textosDocumento),
+}));
+
+export const textosDocumentoRelations = relations(textosDocumento, ({ one }) => ({
+  documento: one(documentos, { fields: [textosDocumento.documentoId], references: [documentos.id] }),
 }));
 
 export const evaluacionesRelations = relations(evaluaciones, ({ one, many }) => ({

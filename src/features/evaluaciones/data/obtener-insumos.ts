@@ -20,6 +20,7 @@ export async function obtenerInsumos(proyectoId: string) {
     db.query.documentos.findMany({
       where: eq(documentos.proyectoId, proyectoId),
       orderBy: [asc(documentos.createdAt)],
+      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true } } },
     }),
   ]);
 

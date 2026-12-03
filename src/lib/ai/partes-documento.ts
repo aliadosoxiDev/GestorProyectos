@@ -1,13 +1,18 @@
 import "server-only";
 import type { FilePart, TextPart } from "ai";
-import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
-import { leerPdf } from "./texto-pdf";
+import { esImagen, esPdf, type TextoExtraido } from "./extraer-texto";
+import { MIME_EXCEL, MIME_WORD } from "./texto-office";
 
-/** Un documento del expediente ya descargado de Storage. */
+/**
+ * Un documento del expediente con su texto ya extraído. El archivo solo se
+ * descarga si va al modelo como archivo (PDF o imagen).
+ */
 export type DocumentoEntrada = {
   nombre: string;
   mimeType: string;
-  contenido: Uint8Array;
+  tamanoBytes: number;
+  extraido: TextoExtraido;
+  descargar: () => Promise<Uint8Array>;
 };
 
 /** Cuánto expediente cabe en una petición al modelo activo (ver `presupuestoExpediente`). */
@@ -120,12 +125,6 @@ export function resumirCsv(texto: string, filasMuestra = FILAS_MUESTRA_CSV): str
   );
 }
 
-const esCsv = (doc: DocumentoEntrada) =>
-  doc.mimeType === "text/csv" || doc.nombre.toLowerCase().endsWith(".csv");
-
-const esPdf = (doc: DocumentoEntrada) => doc.mimeType === "application/pdf";
-const esImagen = (doc: DocumentoEntrada) => doc.mimeType.startsWith("image/");
-
 const NO_LEGIBLE = "[El sistema aún no puede leer este formato. Trátalo como presente pero no verificable.]";
 const DANADO = "[El archivo está dañado o no se pudo leer. Trátalo como presente pero no verificable.]";
 const ESCANEADO_SIN_ARCHIVO =
@@ -155,8 +154,9 @@ type Pieza = {
   topeReparto: number;
 };
 
-/** Lee el documento y arma su pieza. Un archivo dañado se marca, no tumba el expediente. */
-async function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Promise<Pieza> {
+/** Arma la pieza de un documento a partir de su texto ya extraído. */
+function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
+  const { estado, paginas, texto } = doc.extraido;
   const base = {
     doc,
     paginas: 0,
@@ -167,35 +167,23 @@ async function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Prom
     modo: "aviso" as const,
     topeReparto: Infinity,
   };
-  try {
-    if (esImagen(doc)) return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
-    if (esPdf(doc)) {
-      const { paginas, texto } = await leerPdf(doc.contenido);
-      const pieza = { ...base, paginas, texto, maxCaracteres: SIN_TOPE };
-      if (presupuesto.pdfComoArchivo) return { ...pieza, tokensArchivo: paginas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
-      return texto ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
-    }
-    if (esCsv(doc)) return { ...base, texto: resumirCsv(new TextDecoder().decode(doc.contenido)), modo: "texto" };
-    if (doc.mimeType.startsWith("text/") || doc.mimeType === "application/json") {
-      return { ...base, texto: new TextDecoder().decode(doc.contenido), modo: "texto" };
-    }
-    if (doc.mimeType === MIME_WORD) {
-      return { ...base, texto: await textoDeWord(doc.contenido), maxCaracteres: SIN_TOPE, modo: "texto" };
-    }
-    if (doc.mimeType === MIME_EXCEL) {
-      return { ...base, texto: textoDeExcel(doc.contenido), maxCaracteres: SIN_TOPE, modo: "texto" };
-    }
-    return { ...base, aviso: NO_LEGIBLE };
-  } catch (err) {
-    console.error(`partes-documento: no se pudo leer ${doc.nombre}:`, err);
-    // Un PDF que pdf.js no abre puede leerlo el modelo: se manda como archivo.
-    if (esPdf(doc) && presupuesto.pdfComoArchivo) {
+  if (esImagen(doc.mimeType)) return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
+  if (esPdf(doc.mimeType)) {
+    if (estado === "danado") {
+      // Un PDF que pdf.js no abre puede leerlo el modelo: se manda como archivo.
+      if (!presupuesto.pdfComoArchivo) return { ...base, aviso: DANADO };
       // Sin páginas no hay cómo medirlo: se estima por peso (~100 KB por página).
-      const paginas = Math.max(1, Math.ceil(doc.contenido.byteLength / 100_000));
-      return { ...base, paginas, tokensArchivo: paginas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
+      const estimadas = Math.max(1, Math.ceil(doc.tamanoBytes / 100_000));
+      return { ...base, paginas: estimadas, tokensArchivo: estimadas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
     }
-    return { ...base, aviso: DANADO };
+    const pieza = { ...base, paginas, texto, maxCaracteres: SIN_TOPE };
+    if (presupuesto.pdfComoArchivo) return { ...pieza, tokensArchivo: paginas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
+    return texto ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
   }
+  if (estado === "danado") return { ...base, aviso: DANADO };
+  if (estado !== "texto" || texto === null) return { ...base, aviso: NO_LEGIBLE };
+  const office = doc.mimeType === MIME_WORD || doc.mimeType === MIME_EXCEL;
+  return { ...base, texto, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
 }
 
 const caracteresDe = (p: Pieza) => Math.min(p.texto?.length ?? 0, p.maxCaracteres, p.topeReparto);
@@ -221,7 +209,7 @@ function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
   const excede = () =>
     sumar(piezas, tokensDe) > presupuesto.maxTokens ||
     sumar(enArchivo(piezas), (p) => p.paginas) > presupuesto.maxPaginasArchivo ||
-    sumar(enArchivo(piezas), (p) => p.doc.contenido.byteLength) > presupuesto.maxBytesArchivo;
+    sumar(enArchivo(piezas), (p) => p.doc.tamanoBytes) > presupuesto.maxBytesArchivo;
 
   while (excede()) {
     const pdf = enArchivo(piezas)
@@ -233,12 +221,12 @@ function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
 
   const archivos = enArchivo(piezas);
   const paginas = sumar(archivos, (p) => p.paginas);
-  const bytes = sumar(archivos, (p) => p.doc.contenido.byteLength);
+  const bytes = sumar(archivos, (p) => p.doc.tamanoBytes);
   if (paginas > presupuesto.maxPaginasArchivo || bytes > presupuesto.maxBytesArchivo) {
     throw new ExpedienteDemasiadoGrandeError(
       `El expediente no cabe en ${uso}: los PDF escaneados o imágenes suman ${formatoNumero(paginas)} páginas ` +
         `y ${(bytes / 1024 / 1024).toFixed(1)} MB, y el máximo es ${formatoNumero(presupuesto.maxPaginasArchivo)} páginas ` +
-        `y ${(presupuesto.maxBytesArchivo / 1024 / 1024).toFixed(0)} MB. Divide o comprime ${masPesados(archivos, (p) => p.doc.contenido.byteLength)}.`,
+        `y ${(presupuesto.maxBytesArchivo / 1024 / 1024).toFixed(0)} MB. Divide o comprime ${masPesados(archivos, (p) => p.doc.tamanoBytes)}.`,
     );
   }
 
@@ -276,23 +264,23 @@ function masPesados(piezas: Pieza[], medida: (p: Pieza) => number): string {
     .join(", ");
 }
 
-function partesDePieza(p: Pieza): Array<TextPart | FilePart> {
+function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextPart | FilePart> {
   const { doc } = p;
   const detalle = p.paginas ? `, ${formatoNumero(p.paginas)} páginas` : "";
   const encabezado: TextPart = { type: "text", text: `--- Documento: ${doc.nombre} (${doc.mimeType}${detalle}) ---` };
-  if (p.modo === "archivo") {
-    return [encabezado, { type: "file", data: doc.contenido, mediaType: doc.mimeType, filename: doc.nombre }];
+  if (p.modo === "archivo" && contenido) {
+    return [encabezado, { type: "file", data: contenido, mediaType: doc.mimeType, filename: doc.nombre }];
   }
   if (p.modo === "texto" && p.texto) {
     const texto = recortarTexto(p.texto, Math.min(p.maxCaracteres, p.topeReparto));
-    return [encabezado, { type: "text", text: esPdf(doc) ? `${AVISO_TEXTO_PDF}\n${texto}` : texto }];
+    return [encabezado, { type: "text", text: esPdf(doc.mimeType) ? `${AVISO_TEXTO_PDF}\n${texto}` : texto }];
   }
   return [encabezado, { type: "text", text: p.aviso ?? NO_LEGIBLE }];
 }
 
 /**
  * Todas las partes del expediente, en el orden de los documentos, ajustadas al
- * presupuesto del modelo. Cada documento lleva un encabezado con su nombre
+ * presupuesto del modelo. Descarga solo los PDF e imágenes que van como archivo. Cada documento lleva un encabezado con su nombre
  * exacto para que el modelo pueda citarlo.
  */
 export async function partesDeExpediente(
@@ -300,7 +288,9 @@ export async function partesDeExpediente(
   presupuesto: Presupuesto,
   uso: string,
 ): Promise<Array<TextPart | FilePart>> {
-  const piezas = await Promise.all(documentos.map((d) => armarPieza(d, presupuesto)));
+  const piezas = documentos.map((d) => armarPieza(d, presupuesto));
   ajustar(piezas, presupuesto, uso);
-  return piezas.flatMap(partesDePieza);
+  // Solo se descarga lo que va como archivo: el resto ya tiene su texto.
+  const contenidos = await Promise.all(piezas.map((p) => (p.modo === "archivo" ? p.doc.descargar() : undefined)));
+  return piezas.flatMap((p, i) => partesDePieza(p, contenidos[i]));
 }

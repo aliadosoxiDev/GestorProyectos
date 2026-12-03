@@ -11,6 +11,7 @@ import {
 } from "ai";
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
@@ -51,18 +52,13 @@ function descripcionProyecto(p: ContextoProyecto): string {
 }
 
 /**
- * Descarga el expediente y lo arma como primer mensaje, con punto de caché al
+ * Arma el expediente como primer mensaje con el texto guardado de cada
+ * documento (solo descarga los PDF e imágenes que van como archivo), con punto de caché al
  * final. Lanza `ExpedienteDemasiadoGrandeError` si no cabe: la ruta lo llama
  * antes de guardar la pregunta para no dejarla sin respuesta.
  */
 export async function prepararExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
-  const documentos = await Promise.all(
-    proyecto.documentos.map(async (d) => ({
-      nombre: d.nombre,
-      mimeType: d.mimeType,
-      contenido: await descargarConCache(d.storagePath),
-    })),
-  );
+  const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
   const partes = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
     ...(await partesDeExpediente(documentos, presupuestoExpediente(), "el chat")),
