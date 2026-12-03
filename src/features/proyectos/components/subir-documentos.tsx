@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FolderUp, Loader2, Upload } from "lucide-react";
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
 import { archivoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
@@ -42,8 +43,11 @@ async function leerEntrada(entrada: FileSystemEntry): Promise<File[]> {
 export function SubirDocumentos({
   proyectoId,
   onSubido,
+  compacto = false,
 }: {
   proyectoId: string;
+  /** Con documentos ya cargados basta una franja para agregar más. */
+  compacto?: boolean;
   /** Avisa de cada archivo registrado, para quien lleve su propia lista. */
   onSubido?: (documento: DocumentoSubido) => void;
 }) {
@@ -108,12 +112,30 @@ export function SubirDocumentos({
             .catch(() => setErrores(["No se pudo leer la carpeta. Intenta elegirla con el botón."]));
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-white px-6 py-8 text-center hover:border-slate-400",
-          arrastrando && "border-slate-500 bg-slate-50",
+          "flex cursor-pointer rounded-lg border-2 border-dashed border-slate-300 bg-white hover:border-slate-400",
+          compacto
+            ? "items-center gap-3 px-4 py-3 text-left"
+            : "flex-col items-center justify-center px-6 py-8 text-center",
+          arrastrando && "border-blue-400 bg-blue-50/50",
         )}
       >
-        <span className="text-sm font-medium">{pendiente ? progreso : "Selecciona o arrastra los documentos o la carpeta del expediente"}</span>
-        <span className="mt-1 text-xs text-slate-500">PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo</span>
+        {compacto && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+            {pendiente ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+          </span>
+        )}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">
+            {pendiente
+              ? progreso
+              : compacto
+                ? "Agrega más documentos"
+                : "Selecciona o arrastra los documentos o la carpeta del expediente"}
+          </span>
+          <span className="mt-0.5 block text-xs text-slate-500">
+            {compacto ? "Arrastra archivos o una carpeta, o haz clic para elegirlos" : "PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo"}
+          </span>
+        </span>
         <input
           type="file"
           multiple
@@ -126,7 +148,13 @@ export function SubirDocumentos({
           className="sr-only"
         />
       </label>
-      <label className={cn("inline-block text-xs text-slate-600 underline-offset-2", pendiente ? "opacity-50" : "cursor-pointer hover:underline")}>
+      <label
+        className={cn(
+          "inline-flex items-center gap-1.5 text-xs text-slate-600 underline-offset-2",
+          pendiente ? "opacity-50" : "cursor-pointer hover:underline",
+        )}
+      >
+        <FolderUp size={13} />
         O elige una carpeta completa
         <input
           type="file"

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
+import { AlertTriangle, Building2, FileBadge, Hammer, Hash, Layers, MapPin } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
@@ -7,8 +8,10 @@ import { ChatProyecto } from "@/features/chat/components/chat-proyecto";
 import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
-import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
+import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
+import { RutaPasos, SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
+import { evaluacionDesactualizada, pasosDelProyecto } from "@/features/evaluaciones/pasos";
 import { AccionesProyecto } from "@/features/proyectos/components/acciones-proyecto";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { tituloDe } from "@/features/proyectos/estados";
@@ -37,67 +40,128 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
 
   const evaluacion = proyecto.evaluaciones[0];
   const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
+  const hayDocumentos = proyecto.documentos.length > 0;
+  const pasos = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
+  const [pasoExpediente, pasoEvaluacion, pasoRevision] = pasos;
+  const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
+  // Con un resultado vigente, volver a evaluar pasa a segundo plano.
+  const resultadoVigente = Boolean(evaluacion) && !procesando && evaluacion?.estado !== "fallida" && !desactualizada;
+
+  const ubicacion = [proyecto.municipio, proyecto.departamento].filter(Boolean).join(", ");
+  const datos: { icono: ReactNode; etiqueta: string; valor: string }[] = [
+    { icono: <Building2 size={13} />, etiqueta: "Entidad", valor: proyecto.entidad },
+    ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion }] : []),
+    { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
+    ...(proyecto.lineaInversion
+      ? [{ icono: <Layers size={13} />, etiqueta: "Línea de inversión", valor: NOMBRES_LINEA_INVERSION[proyecto.lineaInversion] }]
+      : []),
+    ...(proyecto.tipoIntervencion
+      ? [{ icono: <Hammer size={13} />, etiqueta: "Tipo de intervención", valor: TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre }]
+      : []),
+    ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
+  ];
 
   // En pantallas anchas oxIA ocupa un panel a la derecha con todo el alto y el
   // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
   return (
     <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
       <div className="min-w-0 flex-1 lg:overflow-y-auto lg:px-6 lg:py-8">
-        <div className="mx-auto w-full max-w-5xl space-y-8">
+        <div className="mx-auto w-full max-w-5xl space-y-10">
           <AutoRefresco activo={procesando} />
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-x-3">
-                <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
-                <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+          <header className="space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 space-y-2.5">
+                <div className="flex items-center gap-x-3">
+                  <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
+                  <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+                </div>
+                <dl className="flex flex-wrap gap-1.5">
+                  {datos.map((d) => (
+                    <div
+                      key={d.etiqueta}
+                      title={d.etiqueta}
+                      className="inline-flex max-w-full items-center gap-x-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
+                    >
+                      <dt className="shrink-0 text-slate-400">
+                        {d.icono}
+                        <span className="sr-only">{d.etiqueta}</span>
+                      </dt>
+                      <dd className="truncate">{d.valor}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <p className="flex flex-wrap gap-x-3 text-slate-500">
-                <span>{proyecto.entidad}</span>
-                {proyecto.municipio && <span>{proyecto.municipio}</span>}
-                {proyecto.departamento && <span>{proyecto.departamento}</span>}
-                {proyecto.lineaInversion && <span>{NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}</span>}
-                {proyecto.tipoIntervencion && <span>{TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}</span>}
-                {proyecto.bpin && <span>BPIN {proyecto.bpin}</span>}
-                <span>{MODALIDADES_PROYECTO[proyecto.modalidad].nombre}</span>
-              </p>
+              <div className="flex shrink-0 items-center gap-x-2">
+                <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+                <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-x-2">
-              <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
-              <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
+            <RutaPasos pasos={pasos} />
+          </header>
+
+          {/* Sin espacio entre pasos: la línea que los une debe ser continua. */}
+          <div>
+          <SeccionPaso
+            paso={pasoExpediente}
+            descripcion="Los soportes que el agente va a revisar: cartas, certificaciones, estudios y documentos técnicos."
+          >
+            <div className="space-y-3">
+              {hayDocumentos && (
+                <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
+                  {proyecto.documentos.map((d) => (
+                    <li key={d.id} className="flex items-center gap-x-3 py-1.5 pr-2 pl-4">
+                      <IconoDocumento nombre={d.nombre} />
+                      <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
+                      <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
+                      <QuitarDocumento documentoId={d.id} nombre={d.nombre} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <SubirDocumentos proyectoId={proyecto.id} compacto={hayDocumentos} />
             </div>
+          </SeccionPaso>
+
+          <SeccionPaso
+            paso={pasoEvaluacion}
+            descripcion="El agente contrasta el expediente con el catálogo de requisitos de la modalidad."
+            accion={
+              !procesando && (
+                <BotonEvaluar
+                  proyectoId={proyecto.id}
+                  deshabilitado={!hayDocumentos}
+                  secundario={resultadoVigente}
+                  etiqueta={evaluacion ? "Volver a evaluar" : "Evaluar completitud"}
+                />
+              )
+            }
+          >
+            <div className="space-y-3">
+              {desactualizada && (
+                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                  Subiste documentos después de esta evaluación. Vuelve a evaluar para que el resultado los tenga en cuenta.
+                </p>
+              )}
+              <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
+            </div>
+          </SeccionPaso>
+
+          <SeccionPaso
+            paso={pasoRevision}
+            descripcion="Con el resultado a la vista, decide si el expediente pasa a formulación."
+            ultimo
+          >
+            <PanelRevision evaluacion={evaluacion} />
+          </SeccionPaso>
           </div>
-
-          <section id="expediente" className="scroll-mt-6 space-y-3">
-            <h2 className="text-lg font-semibold">Expediente ({proyecto.documentos.length})</h2>
-            <SubirDocumentos proyectoId={proyecto.id} />
-            {proyecto.documentos.length > 0 && (
-              <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white text-sm">
-                {proyecto.documentos.map((d) => (
-                  <li key={d.id} className="flex items-center gap-x-3 py-1.5 pr-2 pl-4">
-                    <IconoDocumento nombre={d.nombre} />
-                    <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-                    <span className="shrink-0 text-slate-500">{formatoTamano(d.tamanoBytes)}</span>
-                    <QuitarDocumento documentoId={d.id} nombre={d.nombre} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-semibold">Evaluación de completitud</h2>
-              <BotonEvaluar proyectoId={proyecto.id} deshabilitado={procesando || proyecto.documentos.length === 0} />
-            </div>
-            <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={proyecto.documentos.length > 0} />
-          </section>
         </div>
       </div>
       <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 xl:w-[30rem]">
         <ChatProyecto
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
-          tieneDocumentos={proyecto.documentos.length > 0}
+          tieneDocumentos={hayDocumentos}
           modelos={modelos}
         />
       </aside>

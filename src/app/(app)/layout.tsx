@@ -25,8 +25,8 @@ import { UsuarioActual } from "./usuario-actual";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <TooltipProvider>
-      {/* La página nunca se desplaza: solo el área de contenido o sus componentes internos. */}
-      <SidebarProvider className="h-svh overflow-hidden">
+      {/* La página nunca se desplaza: solo el área de contenido o sus componentes internos. `overflow-clip` y no `hidden`: un salto a un ancla también desplaza los contenedores ocultos y corre todo el layout. */}
+      <SidebarProvider className="h-svh overflow-clip">
         <Sidebar collapsible="icon" className="[&_[data-slot=sidebar-inner]]:bg-linear-160 [&_[data-slot=sidebar-inner]]:from-[#060d16] [&_[data-slot=sidebar-inner]]:via-[#091829] [&_[data-slot=sidebar-inner]]:to-[#0d2a45]">
           <SidebarHeader>
             <SidebarMenu>
@@ -54,7 +54,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>
-        <SidebarInset className="min-w-0 overflow-hidden bg-slate-50">
+        <SidebarInset className="min-w-0 overflow-clip bg-slate-50">
           <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-4">
             <SidebarTrigger />
             {/* usePathname espera a la petición en rutas dinámicas. */}

@@ -1,44 +1,55 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Check, RotateCcw, Sparkles, X } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { revisarEvaluacion, solicitarEvaluacion } from "@/features/evaluaciones/actions";
 
-export function BotonEvaluar({ proyectoId, deshabilitado }: { proyectoId: string; deshabilitado: boolean }) {
+export function BotonEvaluar({
+  proyectoId,
+  deshabilitado,
+  secundario = false,
+  etiqueta = "Evaluar completitud",
+}: {
+  proyectoId: string;
+  deshabilitado: boolean;
+  /** Cuando ya hay un resultado vigente, volver a evaluar no es la acción principal. */
+  secundario?: boolean;
+  etiqueta?: string;
+}) {
   const [pendiente, iniciar] = useTransition();
   return (
     <button
       type="button"
       onClick={() => iniciar(() => solicitarEvaluacion(proyectoId))}
       disabled={pendiente || deshabilitado}
-      className="boton-marca cursor-pointer px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      className={
+        secundario
+          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          : "boton-marca inline-flex cursor-pointer items-center gap-1.5 px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      }
     >
-      {pendiente ? "Enviando…" : "Evaluar completitud"}
+      {secundario ? <RotateCcw size={14} /> : <Sparkles size={14} />}
+      {pendiente ? "Enviando…" : etiqueta}
     </button>
   );
 }
 
-export function FormularioRevision({
-  evaluacionId,
-  integrado = false,
-}: {
-  evaluacionId: string;
-  integrado?: boolean;
-}) {
+export function FormularioRevision({ evaluacionId }: { evaluacionId: string }) {
   const [pendiente, iniciar] = useTransition();
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Inngest registra la decisión en segundo plano: tras enviarla, refrescamos
   // hasta que la evaluación cambie de estado y este formulario se desmonte.
-  const [enviada, setEnviada] = useState(false);
-  const ocupado = pendiente || enviada;
+  const [enviada, setEnviada] = useState<"aprobar" | "rechazar" | null>(null);
+  const ocupado = pendiente || enviada !== null;
 
   const decidir = (aprobada: boolean) => {
     setError(null);
     iniciar(async () => {
       try {
         await revisarEvaluacion({ evaluacionId, aprobada, comentario: comentario || null });
-        setEnviada(true);
+        setEnviada(aprobada ? "aprobar" : "rechazar");
       } catch {
         setError("No se pudo registrar la revisión. Intenta de nuevo.");
       }
@@ -46,42 +57,38 @@ export function FormularioRevision({
   };
 
   return (
-    <div
-      className={
-        integrado
-          ? "flex flex-1 flex-col gap-3"
-          : "space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
-      }
-    >
-      <AutoRefresco activo={enviada} cadaMs={1500} />
-      <p className="text-sm font-medium text-amber-950">
-        {enviada ? "Registrando tu revisión…" : "Esta evaluación espera tu revisión."}
-      </p>
-      <textarea
-        value={comentario}
-        onChange={(e) => setComentario(e.target.value)}
-        placeholder="Comentarios para el equipo o para la siguiente iteración (opcional)"
-        rows={3}
-        disabled={ocupado}
-        className="w-full resize-y rounded-lg border border-amber-200/90 bg-white/90 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-200/70 disabled:opacity-60"
-      />
-      {error && <p className="text-xs text-red-700">{error}</p>}
-      <div className="mt-auto flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => decidir(true)}
+    <div className="space-y-3">
+      <AutoRefresco activo={enviada !== null} cadaMs={1500} />
+      <label className="block space-y-1.5">
+        <span className="text-xs font-medium text-slate-600">Comentario para el equipo (opcional)</span>
+        <textarea
+          value={comentario}
+          onChange={(e) => setComentario(e.target.value)}
+          placeholder="Qué falta, qué ajustar o por qué lo apruebas"
+          rows={3}
           disabled={ocupado}
-          className="cursor-pointer rounded-full bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {ocupado ? "Guardando…" : "Aprobar"}
-        </button>
+          className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+        />
+      </label>
+      {error && <p className="text-xs text-red-700">{error}</p>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => decidir(false)}
           disabled={ocupado}
-          className="cursor-pointer rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Rechazar
+          <X size={14} />
+          {enviada === "rechazar" ? "Registrando…" : "Rechazar"}
+        </button>
+        <button
+          type="button"
+          onClick={() => decidir(true)}
+          disabled={ocupado}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Check size={14} />
+          {enviada === "aprobar" ? "Registrando…" : "Aprobar"}
         </button>
       </div>
     </div>
