@@ -98,5 +98,16 @@ export function presupuestoExpediente(): Presupuesto {
   return { maxTokens: 500_000, maxPaginasArchivo: 500, maxBytesArchivo: 22 * 1024 * 1024, pdfComoArchivo: true };
 }
 
-/** Marca un bloque de contenido como punto de corte del caché de prompts. */
+/** Marca un bloque de contenido como punto de corte del caché de prompts (dura 5 minutos). */
 export const CACHE = { anthropic: { cacheControl: { type: "ephemeral" } } } as const;
+
+/**
+ * Punto de caché que dura una hora, para lo que comparten llamadas espaciadas:
+ * el catálogo y la biblioteca de referencia, que se repiten al reevaluar un
+ * proyecto tras subir los soportes que faltaban, o entre proyectos de la misma
+ * modalidad y línea. Escribirlo cuesta el doble de la entrada normal (el de 5
+ * minutos, 1,25 veces) y leerlo lo mismo que el de 5 minutos.
+ *
+ * Anthropic exige que los puntos de una hora vayan antes que los de 5 minutos.
+ */
+export const CACHE_1H = { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } } as const;

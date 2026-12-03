@@ -79,11 +79,15 @@ OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la secci
 - El evaluador recibe entre 78.000 y 141.000 tokens de referencia en OXI-R y entre 18.000 y
   81.000 en la modalidad ordinaria, según la línea (educación es la más larga).
 - La referencia va después del catálogo de requisitos y antes del expediente, con su propio punto
-  de caché. Ocupa hasta el 40 % del presupuesto. Si no cabe, entra primero lo más corto y el
+  de caché de una hora (`CACHE_1H`). Con el de 5 minutos casi nunca se reusaba: dos proyectos de
+  la misma modalidad y línea rara vez se evalúan tan seguido. Con una hora lo reusa sobre todo la
+  reevaluación de un proyecto tras subir los soportes que faltaban. Escribirlo cuesta el doble de
+  la entrada normal, frente a 1,25 veces el de 5 minutos. Ocupa hasta el 40 % del presupuesto. Si no cabe, entra primero lo más corto y el
   prompt nombra lo que quedó fuera (pasa con el worker local de poco contexto). El expediente
   recibe lo que queda.
 - Un proyecto sin línea de inversión (los creados antes de pedirla) no recibe sección sectorial,
-  y el prompt le dice al evaluador que no dé por cumplidos ni por faltantes esos requisitos.
+  y el prompt le dice al evaluador que no dé por cumplidos ni por faltantes esos requisitos. Lo
+  mismo si la sección no cupo en el presupuesto.
 - Los textos se leen del disco. `next.config.ts` los incluye en la función de `/api/inngest`.
 
 Siguen el chat (índice más una herramienta `consultarReferencia`) y el formulador, cuando exista.

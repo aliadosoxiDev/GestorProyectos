@@ -2,7 +2,7 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { LineaInversion, Modalidad, Requisito } from "@/db/schema";
-import { CACHE, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/lib/ai/referencia";
 import { salidaEvaluadorSchema } from "../schemas";
@@ -61,9 +61,9 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     maxTokens: Math.floor(presupuesto.maxTokens * 0.4),
   });
   const partesReferencia = await partesDeReferencia(referencia);
-  // Punto de caché al final de la referencia: la comparten los proyectos de la
-  // misma modalidad y línea de inversión.
-  partesReferencia.at(-1)!.providerOptions = CACHE;
+  // Punto de caché de una hora al final de la referencia: lo reusan las
+  // reevaluaciones del proyecto y los proyectos de la misma modalidad y línea.
+  partesReferencia.at(-1)!.providerOptions = CACHE_1H;
 
   const partesDocumentos = await partesDeExpediente(
     documentos,
@@ -88,7 +88,9 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
               {
                 type: "text",
                 text: `Catálogo de requisitos (${requisitos.length}):\n${catalogo}`,
-                providerOptions: CACHE,
+                // De una hora: va antes del de la referencia y Anthropic no admite
+                // uno de 5 minutos antes de uno de una hora.
+                providerOptions: CACHE_1H,
               },
               ...partesReferencia,
               { type: "text", text: "=== EXPEDIENTE DEL PROYECTO ===" },

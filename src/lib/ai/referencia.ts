@@ -74,8 +74,12 @@ export type SeleccionReferencia = {
   tokens: number;
   /** Títulos de lo que aplicaba pero no cupo en `maxTokens`. */
   omitidas: string[];
-  /** False si el proyecto no tiene línea de inversión: no va ninguna sección sectorial. */
-  conSeccionSectorial: boolean;
+  /**
+   * Si va la sección del Anexo 1 de la línea de inversión. `sin_linea`: el
+   * proyecto no la tiene registrada. `no_cupo`: la tiene, pero no cupo en
+   * `maxTokens`.
+   */
+  seccionSectorial: "incluida" | "sin_linea" | "no_cupo";
 };
 
 const ORDEN_TIPO: Record<DocumentoReferencia["tipo"], number> = { normativa: 0, lista: 1, plantilla: 2, ejemplo: 3 };
@@ -123,11 +127,12 @@ export function seleccionarReferencia(
     tokens += p.tokens;
   }
 
+  const sectorial = candidatas.find((p) => p.id.startsWith(`${ANEXO_1}/`));
   return {
     piezas: candidatas.filter((p) => elegidas.has(p.id)).sort((a, b) => ORDEN_TIPO[a.tipo] - ORDEN_TIPO[b.tipo]),
     tokens,
     omitidas: candidatas.filter((p) => !elegidas.has(p.id)).map((p) => p.titulo),
-    conSeccionSectorial: candidatas.some((p) => p.id.startsWith(`${ANEXO_1}/`)),
+    seccionSectorial: !sectorial ? "sin_linea" : elegidas.has(sectorial.id) ? "incluida" : "no_cupo",
   };
 }
 
@@ -146,9 +151,14 @@ function leer(ruta: string): Promise<string> {
   return texto;
 }
 
-const AVISO_SIN_LINEA =
-  "[El proyecto no tiene línea de inversión registrada: no se incluyen los requisitos sectoriales del Anexo 1. " +
-  "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial y pide que se registre la línea.]";
+const AVISO_SIN_SECCION: Record<Exclude<SeleccionReferencia["seccionSectorial"], "incluida">, string> = {
+  sin_linea:
+    "[El proyecto no tiene línea de inversión registrada: no se incluyen los requisitos sectoriales del Anexo 1. " +
+    "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial y pide que se registre la línea.]",
+  no_cupo:
+    "[La sección del Anexo 1 de la línea de inversión del proyecto no cupo en esta llamada: no tienes a la vista los requisitos sectoriales. " +
+    "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial.]",
+};
 
 /**
  * Partes de la biblioteca para el prompt. Cada documento lleva un encabezado
@@ -171,7 +181,9 @@ export async function partesDeReferencia(seleccion: SeleccionReferencia): Promis
       .join(", ");
     partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---\n${textosPiezas[i]}` });
   }
-  if (!seleccion.conSeccionSectorial) partes.push({ type: "text", text: AVISO_SIN_LINEA });
+  if (seleccion.seccionSectorial !== "incluida") {
+    partes.push({ type: "text", text: AVISO_SIN_SECCION[seleccion.seccionSectorial] });
+  }
   if (seleccion.omitidas.length > 0) {
     partes.push({
       type: "text",

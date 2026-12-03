@@ -30,7 +30,7 @@ describe("seleccionarReferencia", () => {
     expect(ids(s)).not.toContain("ejemplo-documento-tecnico");
     expect(ids(s)).not.toContain("plantilla-cronograma");
     expect(ids(s)).not.toContain("guia-vinculacion-plataforma");
-    expect(s.conSeccionSectorial).toBe(true);
+    expect(s.seccionSectorial).toBe("incluida");
     expect(s.omitidas).toEqual([]);
   });
 
@@ -44,7 +44,7 @@ describe("seleccionarReferencia", () => {
   it("sin línea de inversión no manda ninguna sección del Anexo 1", () => {
     const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: null, maxTokens: SIN_TOPE });
     expect(ids(s).some((id) => id.startsWith(ANEXO_1))).toBe(false);
-    expect(s.conSeccionSectorial).toBe(false);
+    expect(s.seccionSectorial).toBe("sin_linea");
   });
 
   it("si no cabe todo, omite lo más largo y respeta el tope", () => {
@@ -54,6 +54,7 @@ describe("seleccionarReferencia", () => {
     expect(s.tokens).toBeLessThanOrEqual(maxTokens);
     // La sección de educación (66K) es la más larga.
     expect(s.omitidas).toEqual([expect.stringContaining("EDUCACIÓN PÚBLICA")]);
+    expect(s.seccionSectorial).toBe("no_cupo");
     expect(ids(s)).toContain("anexo-10-lista-habilitantes-factibilidad");
   });
 
@@ -78,5 +79,13 @@ describe("partesDeReferencia", () => {
     const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_tradicional", linea: null, maxTokens: SIN_TOPE });
     const texto = (await partesDeReferencia(s)).map((p) => p.text).join("\n");
     expect(texto).toContain("no tiene línea de inversión registrada");
+  });
+
+  it("si la sección sectorial no cupo, pide no juzgar los requisitos sectoriales", async () => {
+    const completa = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "educacion", maxTokens: SIN_TOPE });
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", linea: "educacion", maxTokens: completa.tokens - 1 });
+    const texto = (await partesDeReferencia(s)).map((p) => p.text).join("\n");
+    expect(texto).toContain("no cupo en esta llamada");
+    expect(texto).not.toContain("no tiene línea de inversión registrada");
   });
 });

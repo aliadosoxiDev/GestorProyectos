@@ -16,6 +16,31 @@ export type DocumentoConTexto = DocumentoParaExtraer & {
 const guardar = (documentoId: string, extraido: TextoExtraido) =>
   guardarTextoDocumento({ documentoId, version: VERSION_EXTRACCION, ...extraido });
 
+/**
+ * Extracciones en línea a la vez. Leer un PDF de cientos de páginas ocupa
+ * memoria, y un expediente anterior a la extracción al subir puede traer
+ * muchos documentos sin texto. Igual que la función de Inngest.
+ */
+export const MAX_EXTRACCIONES_SIMULTANEAS = 3;
+
+/** Turnos para extraer: deja pasar `limite` a la vez y encola el resto. */
+function semaforo(limite: number) {
+  let activos = 0;
+  const cola: Array<() => void> = [];
+  return async <T>(tarea: () => Promise<T>): Promise<T> => {
+    if (activos >= limite) await new Promise<void>((resolve) => cola.push(resolve));
+    else activos++;
+    try {
+      return await tarea();
+    } finally {
+      // El turno pasa directo al siguiente de la cola, sin liberar el cupo.
+      const siguiente = cola.shift();
+      if (siguiente) siguiente();
+      else activos--;
+    }
+  };
+}
+
 /** Extrae el texto de un documento ya descargado y lo guarda para las próximas llamadas. */
 export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint8Array): Promise<TextoExtraido> {
   const extraido = await extraerTexto({ ...doc, contenido });
@@ -28,12 +53,13 @@ export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint
  * es de la versión actual del extractor. Si falta (documento anterior a la
  * extracción al subir, o la función de Inngest aún no termina) o es viejo, lo
  * extrae ahora y lo guarda. Si guardarlo falla, la llamada sigue con lo
- * extraído.
+ * extraído. Extrae `MAX_EXTRACCIONES_SIMULTANEAS` a la vez.
  */
 export async function entradasExpediente(
   documentos: DocumentoConTexto[],
   descargar: (storagePath: string) => Promise<Uint8Array>,
 ): Promise<DocumentoEntrada[]> {
+  const turno = semaforo(MAX_EXTRACCIONES_SIMULTANEAS);
   return Promise.all(
     documentos.map(async (doc): Promise<DocumentoEntrada> => {
       const base = { nombre: doc.nombre, mimeType: doc.mimeType, tamanoBytes: doc.tamanoBytes };
@@ -41,12 +67,14 @@ export async function entradasExpediente(
         const { estado, paginas, texto } = doc.texto;
         return { ...base, extraido: { estado, paginas, texto }, descargar: () => descargar(doc.storagePath) };
       }
-      const contenido = await descargar(doc.storagePath);
-      const extraido = await extraerTexto({ ...doc, contenido });
-      await guardar(doc.id, extraido).catch((err: unknown) =>
-        console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err),
-      );
-      return { ...base, extraido, descargar: async () => contenido };
+      return turno(async () => {
+        const contenido = await descargar(doc.storagePath);
+        const extraido = await extraerTexto({ ...doc, contenido });
+        await guardar(doc.id, extraido).catch((err: unknown) =>
+          console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err),
+        );
+        return { ...base, extraido, descargar: async () => contenido };
+      });
     }),
   );
 }
