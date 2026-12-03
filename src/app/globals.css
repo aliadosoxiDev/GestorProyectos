@@ -132,3 +132,12 @@
     @apply font-sans;
   }
 }
+/* Giro del logo sobre su eje vertical (encabezado de oxIA). */
+@keyframes giro-logo {
+  from {
+    transform: perspective(200px) rotateY(0deg);
+  }
+  to {
+    transform: perspective(200px) rotateY(360deg);
+  }
+}

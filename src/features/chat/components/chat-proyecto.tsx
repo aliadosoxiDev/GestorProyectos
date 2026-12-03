@@ -3,10 +3,12 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { MessageSquarePlus } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
 import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
+import { StrokeText } from "@/components/ui/stroke-text";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial } from "../types";
@@ -57,7 +59,26 @@ export function ChatProyecto({
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label="oxIA">
       <div className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4">
-        <h2 className="font-semibold">oxIA</h2>
+        <h2 className="flex items-center gap-2">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={24}
+            height={24}
+            className="size-6 shrink-0 object-contain animate-[giro-logo_4s_linear_infinite] motion-reduce:animate-none"
+          />
+          <StrokeText
+            text="oxIA"
+            fontSize={16}
+            fontWeight={600}
+            letterSpacing={0}
+            strokeWidth={0.6}
+            drawDuration={1.2}
+            strokeColor="#F07A3A"
+            hoverRedraw
+            style={{ width: "var(--stroke-text-width)" }}
+          />
+        </h2>
         <Button
           variant="ghost"
           size="sm"
