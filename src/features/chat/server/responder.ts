@@ -9,12 +9,13 @@ import {
   type ModelMessage,
   type UIMessage,
 } from "ai";
-import { CACHE, modeloChat, opcionesAnthropic } from "@/lib/ai/models";
+import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { aPartes, verificarTamano } from "@/lib/ai/partes-documento";
 import type { ContextoProyecto } from "../data/obtener-contexto";
-import { ESFUERZO_POR_DEFECTO, type Esfuerzo } from "../schemas";
+import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
+import { modeloChat } from "./modelos-chat";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;
@@ -89,7 +90,7 @@ export async function responder({
   usuarioId,
   mensajes,
   modelo: modeloElegido,
-  esfuerzo = ESFUERZO_POR_DEFECTO,
+  esfuerzo: esfuerzoElegido,
 }: {
   /** Lo que devuelve `prepararExpediente`. */
   expediente: ModelMessage;
@@ -99,10 +100,10 @@ export async function responder({
   mensajes: UIMessage[];
   /** Id del modelo elegido en la barra. Si no es válido, se usa el de por defecto. */
   modelo?: string;
-  /** Cuánto razona el modelo antes de responder. */
+  /** Cuánto razona el modelo antes de responder. Si el modelo no lo distingue, se usa su nivel por defecto. */
   esfuerzo?: Esfuerzo;
 }) {
-  const { id: idModelo, modelo } = modeloChat(modeloElegido);
+  const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);

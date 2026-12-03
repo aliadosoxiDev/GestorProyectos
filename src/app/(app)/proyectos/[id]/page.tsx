@@ -5,6 +5,7 @@ import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
 import { ChatProyecto } from "@/features/chat/components/chat-proyecto";
 import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
+import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
@@ -12,7 +13,6 @@ import { IconoDocumento } from "@/features/proyectos/components/icono-documento"
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
-import { modelosChat } from "@/lib/ai/models";
 import { requireUser } from "@/lib/auth";
 import { formatoTamano } from "@/lib/formato";
 
@@ -21,9 +21,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, conversacion] = await Promise.all([
+  const [proyecto, conversacion, modelos] = await Promise.all([
     obtenerProyecto(id),
     obtenerConversacionReciente(id, usuario.id),
+    modelosChat(),
   ]);
   if (!proyecto) notFound();
 
@@ -80,7 +81,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
           tieneDocumentos={proyecto.documentos.length > 0}
-          modelos={modelosChat()}
+          modelos={modelos}
         />
       </aside>
     </div>

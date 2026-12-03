@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import type { Esfuerzo } from "./schemas";
 
 /** Conversación que la página entrega al panel del chat. */
 export type ConversacionInicial = {
@@ -13,5 +14,8 @@ export type ResumenConversacion = {
   actualizada: Date;
 };
 
-/** Modelo que se puede elegir en el chat: `id` va a la API, `nombre` a la pantalla. */
-export type OpcionModelo = { id: string; nombre: string };
+/**
+ * Modelo que se puede elegir en el chat: `id` va a la API, `nombre` a la
+ * pantalla y `esfuerzos` son los niveles que el modelo distingue, de menor a mayor.
+ */
+export type OpcionModelo = { id: string; nombre: string; esfuerzos: Esfuerzo[] };

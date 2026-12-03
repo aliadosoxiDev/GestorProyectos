@@ -11,7 +11,7 @@ import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { abrirConversacion } from "../actions";
-import { ESFUERZO_POR_DEFECTO, ESFUERZOS, type Esfuerzo, MAX_CARACTERES_PREGUNTA } from "../schemas";
+import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
 
@@ -40,8 +40,7 @@ const SUGERENCIAS = [
 
 type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
 const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
-const etiquetaDe = (esfuerzo: Esfuerzo) =>
-  ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo) ?? ETIQUETAS_ESFUERZO[0]!;
+const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
 const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
 
 const textoDe = (m: UIMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
@@ -69,7 +68,7 @@ export function ChatProyecto({
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
   const [modelo, setModelo] = useState(modelos[0]?.id);
-  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(ESFUERZO_POR_DEFECTO);
+  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
 
   const nueva = () => {
     setConversacion({ id: crypto.randomUUID(), mensajes: [] });
@@ -179,6 +178,9 @@ function Conversacion({
   onEsfuerzo: (esfuerzo: Esfuerzo) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
+  // Solo los niveles que distingue el modelo elegido.
+  const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
+  const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
   /** Hay una pregunta enviada en esta sesión: su indicador sigue visible al responder. */
   const [preguntoAqui, setPreguntoAqui] = useState(false);
 
@@ -209,7 +211,7 @@ function Conversacion({
     if (!limpio || ocupado) return;
     clearError();
     setPreguntoAqui(true);
-    void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo } });
+    void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo: esfuerzoVigente } });
   };
 
   return (
@@ -286,11 +288,11 @@ function Conversacion({
             if (model) onModelo(model.key);
             enviar(texto, model?.key ?? modelo);
           }}
-          // Con un solo modelo no hay nada que elegir: la barra oculta el selector.
-          models={modelos.length > 1 ? modelos.map((m) => ({ key: m.id, name: m.nombre })) : undefined}
+          // Visible aunque haya un solo modelo: así se sabe cuál va a responder.
+          models={modelos.map((m) => ({ key: m.id, name: m.nombre }))}
           defaultModel={modelo}
-          efforts={ETIQUETAS_ESFUERZO}
-          defaultEffort={etiquetaDe(esfuerzo)}
+          efforts={esfuerzos.map(etiquetaDe)}
+          defaultEffort={etiquetaDe(esfuerzoVigente)}
           onEffortChange={(e) => {
             if (esEtiqueta(e)) onEsfuerzo(ESFUERZOS[e]);
           }}

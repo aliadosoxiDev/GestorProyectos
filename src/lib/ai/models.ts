@@ -52,32 +52,9 @@ export function modelo(rol: RolAgente) {
   return local ? local(nombreModelo(rol)) : anthropic(MODELOS[rol]);
 }
 
-/** "mlx-community/Qwen3.8-27B-4bit" → "Qwen3.8 27B". */
-function nombreVisible(id: string): string {
-  return (id.split("/").at(-1) ?? id)
-    .replace(/-\d+bit$/i, "")
-    .replace(/-/g, " ");
-}
-
-/**
- * Modelos que la persona puede elegir en el chat. El primero es el de por
- * defecto. Con el worker local se ofrecen los dos que tiene cargados.
- */
-export function modelosChat(): { id: string; nombre: string }[] {
-  const ids = local
-    ? [env.IA_LOCAL_MODELO!, env.IA_LOCAL_MODELO_LECTOR].filter((id): id is string => Boolean(id))
-    : [MODELOS.asistente];
-  return [...new Set(ids)].map((id) => ({ id, nombre: nombreVisible(id) }));
-}
-
-/** Modelo del chat por id. Si no está en `modelosChat()`, usa el de por defecto. */
-export function modeloChat(id: string | undefined) {
-  const opciones = modelosChat();
-  const elegido = opciones.find((o) => o.id === id) ?? opciones[0]!;
-  return {
-    id: elegido.id,
-    modelo: local ? local(elegido.id) : anthropic(elegido.id),
-  };
+/** Modelo por id con el proveedor activo (worker local o Claude). */
+export function modeloPorId(id: string) {
+  return local ? local(id) : anthropic(id);
 }
 
 /**
