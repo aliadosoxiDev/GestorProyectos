@@ -63,7 +63,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
             </div>
             <div className="flex shrink-0 items-center gap-x-2">
               <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
-              <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} />
+              <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
             </div>
           </div>
 
