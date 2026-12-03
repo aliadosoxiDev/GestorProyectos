@@ -23,60 +23,8 @@ export function IndicadorPaso({ numero, estado, className }: { numero: number; e
 }
 
 /**
- * Resumen del flujo en el banner del detalle: dónde va el proyecto y acceso
- * directo a cada paso. Las líneas entre pasos se pintan de verde cuando el
- * paso anterior ya está listo, igual que la línea vertical de las secciones.
- */
-export function RutaPasos({ pasos }: { pasos: readonly Paso[] }) {
-  return (
-    <nav aria-label="Pasos del expediente">
-      <ol className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-0">
-        {pasos.map((paso, i) => (
-          <li key={paso.id} className="flex min-w-0 items-center sm:flex-1 sm:last:flex-none">
-            <a
-              href={`#${paso.id}`}
-              aria-current={paso.estado === "actual" ? "step" : undefined}
-              className="-mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50"
-            >
-              <IndicadorPaso numero={paso.numero} estado={paso.estado} />
-              <span className="min-w-0">
-                <span
-                  className={cn(
-                    "block truncate text-sm font-medium",
-                    paso.estado === "pendiente" ? "text-slate-500" : "text-slate-900",
-                  )}
-                >
-                  {paso.titulo}
-                </span>
-                <span
-                  className={cn(
-                    "block truncate text-xs",
-                    paso.estado === "actual" ? "text-blue-700" : paso.estado === "alerta" ? "text-amber-700" : "text-slate-500",
-                  )}
-                >
-                  {paso.detalle}
-                </span>
-              </span>
-            </a>
-            {i < pasos.length - 1 && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mx-5 hidden h-0.5 min-w-6 flex-1 rounded-full sm:block",
-                  paso.estado === "hecho" ? "bg-emerald-600" : "bg-slate-200",
-                )}
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
-/**
- * Sección numerada de un paso: indicador, título, para qué sirve y su acción
- * principal. Una línea vertical une el indicador con el del paso siguiente y
+ * Sección numerada de un paso: indicador, título con su estado, para qué
+ * sirve y su acción principal. Es la única vista del flujo en el detalle. Una línea vertical une el indicador con el del paso siguiente y
  * se pinta de verde cuando el paso ya está listo.
  */
 export function SeccionPaso({
@@ -109,10 +57,23 @@ export function SeccionPaso({
       <div className={cn("min-w-0 flex-1 space-y-4", !ultimo && "pb-12")}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 pt-0.5">
-            <h2 id={`${paso.id}-titulo`} className="text-lg font-semibold leading-tight">
-              <span className="sr-only">Paso {paso.numero}. </span>
-              {paso.titulo}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2 id={`${paso.id}-titulo`} className="text-lg font-semibold leading-tight">
+                <span className="sr-only">Paso {paso.numero}. </span>
+                {paso.titulo}
+              </h2>
+              <span
+                className={cn(
+                  "text-sm font-medium",
+                  paso.estado === "hecho" && "text-emerald-700",
+                  paso.estado === "actual" && "text-blue-700",
+                  paso.estado === "alerta" && "text-amber-700",
+                  paso.estado === "pendiente" && "text-slate-500",
+                )}
+              >
+                {paso.detalle}
+              </span>
+            </div>
             <p className="mt-0.5 text-sm text-slate-500">{descripcion}</p>
           </div>
           {accion && <div className="shrink-0">{accion}</div>}

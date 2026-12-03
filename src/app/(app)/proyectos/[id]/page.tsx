@@ -9,7 +9,7 @@ import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conver
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
-import { RutaPasos, SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
+import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto } from "@/features/evaluaciones/pasos";
 import { AccionesProyecto } from "@/features/proyectos/components/acciones-proyecto";
@@ -41,8 +41,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   const evaluacion = proyecto.evaluaciones[0];
   const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
   const hayDocumentos = proyecto.documentos.length > 0;
-  const pasos = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
-  const [pasoExpediente, pasoEvaluacion, pasoRevision] = pasos;
+  const [pasoExpediente, pasoEvaluacion, pasoRevision] = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
   const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
   // Con un resultado vigente, volver a evaluar pasa a segundo plano.
   const resultadoVigente = Boolean(evaluacion) && !procesando && evaluacion?.estado !== "fallida" && !desactualizada;
@@ -67,9 +66,9 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
     <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
       <div className="min-w-0 flex-1 lg:overflow-y-auto">
         <AutoRefresco activo={procesando} />
-        {/* Banner de borde a borde: qué es el proyecto y en qué paso va. */}
+        {/* Banner de borde a borde: qué es el proyecto. En qué paso va lo cuenta la ruta vertical de abajo. */}
         <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0">
-          <div className="mx-auto w-full max-w-5xl space-y-5 px-6 pt-6 pb-5">
+          <div className="mx-auto w-full max-w-5xl px-6 pt-6 pb-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 space-y-3">
                 <div className="flex items-center gap-x-3">
@@ -92,9 +91,6 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
                 <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
               </div>
-            </div>
-            <div className="border-t border-slate-100 pt-4">
-              <RutaPasos pasos={pasos} />
             </div>
           </div>
         </header>
