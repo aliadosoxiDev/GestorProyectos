@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
 import { estadoProyecto } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -12,6 +13,7 @@ import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { crearDocumento } from "./data/crear-documento";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
+import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
 import { proyectoExiste } from "./data/proyecto-existe";
 import { puedeMover } from "./estados";
 import { archivoSchema, crearProyectoSchema, registrarDocumentoSchema } from "./schemas";
@@ -81,6 +83,26 @@ export async function eliminarDocumento(documentoId: string) {
   const doc = await borrarDocumento(id);
   if (doc) await eliminarArchivos([doc.storagePath]);
   refresh();
+}
+
+/**
+ * Borra el proyecto con todo su expediente, evaluaciones y conversaciones, y
+ * vuelve al tablero. Si Storage falla los archivos quedan huérfanos, pero el
+ * proyecto ya no existe: no vale la pena revertir el borrado por eso.
+ */
+export async function eliminarProyecto(proyectoId: string): Promise<{ error: string }> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const archivos = await borrarProyecto(id);
+  if (!archivos) return { error: "No se puede eliminar mientras la IA evalúa el proyecto. Espera a que termine." };
+
+  if (archivos.length > 0) {
+    await eliminarArchivos(archivos).catch((err: unknown) =>
+      console.error("eliminarProyecto: no se pudieron borrar los archivos de Storage:", err),
+    );
+  }
+  // Sin `replace`, volver atrás llevaría a la página de un proyecto que ya no existe.
+  redirect("/", RedirectType.replace);
 }
 
 const moverProyectoSchema = z.object({

@@ -9,6 +9,7 @@ import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
+import { AccionesProyecto } from "@/features/proyectos/components/acciones-proyecto";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
@@ -55,7 +56,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 <span>{MODALIDADES_PROYECTO[proyecto.modalidad].nombre}</span>
               </p>
             </div>
-            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+            <div className="flex shrink-0 items-center gap-x-2">
+              <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+              <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} />
+            </div>
           </div>
 
           <section className="space-y-3">
