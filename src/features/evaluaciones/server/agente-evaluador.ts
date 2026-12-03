@@ -5,6 +5,8 @@ import type { LineaInversion, Modalidad, Requisito } from "@/db/schema";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/lib/ai/referencia";
+import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -100,7 +102,9 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
               {
                 type: "text",
                 text:
-                  `Proyecto: ${proyecto.nombre}\nEntidad: ${proyecto.entidad}` +
+                  `Proyecto: ${proyecto.nombre}\nModalidad: ${MODALIDADES_PROYECTO[proyecto.modalidad].nombre}` +
+                  `${proyecto.lineaInversion ? `\nLínea de inversión: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}` : ""}` +
+                  `\nEntidad: ${proyecto.entidad}` +
                   `${proyecto.municipio ? `\nMunicipio: ${proyecto.municipio}` : ""}` +
                   `${proyecto.departamento ? `\nDepartamento: ${proyecto.departamento}` : ""}` +
                   `\nDocumentos en el expediente: ${documentos.length}` +

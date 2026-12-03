@@ -14,6 +14,8 @@ import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models
 import { indiceParaPrompt } from "@/lib/ai/consulta-referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { INDICE } from "@/lib/ai/referencia";
+import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
@@ -48,7 +50,7 @@ Cómo responder:
 - Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
 
 Biblioteca de referencia:
-- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, Manual Operativo y Decreto de OXI-R), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
+- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, y en proyectos de reconstrucción el Manual Operativo y el Decreto de OXI-R), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo. Para requisitos sectoriales empieza por la sección del Anexo 1 marcada como línea del proyecto.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
 - La biblioteca no es parte del expediente: nunca digas que un soporte está entregado porque aparece en una plantilla o un ejemplo.
@@ -58,6 +60,8 @@ Escribe en español de Colombia.`;
 function descripcionProyecto(p: ContextoProyecto): string {
   return [
     `Proyecto: ${p.nombre}`,
+    `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
+    p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
     `Entidad: ${p.entidad}`,
     p.municipio && `Municipio: ${p.municipio}`,
     p.departamento && `Departamento: ${p.departamento}`,

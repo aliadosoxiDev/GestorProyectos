@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
 import { LINEAS_INVERSION } from "./lineas-inversion";
+import { MODALIDADES } from "./modalidades";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
 
@@ -21,6 +22,8 @@ const opcional = (max: number) => z.string().trim().max(max).optional().transfor
 /** Campos del proyecto sin la regla que cruza departamento y municipio, para poder hacer `.pick()`. */
 export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
+  /** Define el catálogo de requisitos y la normativa con que se evalúa. */
+  modalidad: z.enum(MODALIDADES, { error: "Elige la modalidad" }),
   entidad: z.string().trim().min(1, "Elige la entidad").min(3, "Mínimo 3 caracteres").max(200),
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
   municipio: opcional(100),

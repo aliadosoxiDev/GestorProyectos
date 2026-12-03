@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Modalidad } from "@/db/schema";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RequisitosExpediente } from "@/features/evaluaciones/components/requisitos-expediente";
 import { listarRequisitos } from "@/features/evaluaciones/data/listar-requisitos";
@@ -7,9 +8,18 @@ import { AsistenteProyecto } from "./asistente-proyecto";
 
 export const metadata = { title: "Nuevo proyecto" };
 
-async function Requisitos() {
+async function Requisitos({ modalidad }: { modalidad: Modalidad }) {
   await requireUser();
-  return <RequisitosExpediente requisitos={await listarRequisitos("oxi_reconstruccion")} />;
+  return <RequisitosExpediente requisitos={await listarRequisitos(modalidad)} />;
+}
+
+/** El panel de cada modalidad se arma en el servidor y el asistente muestra el de la elegida. */
+function panelRequisitos(modalidad: Modalidad) {
+  return (
+    <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
+      <Requisitos modalidad={modalidad} />
+    </Suspense>
+  );
 }
 
 export default function NuevoProyectoPage() {
@@ -17,11 +27,10 @@ export default function NuevoProyectoPage() {
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <h1 className="text-2xl font-semibold">Nuevo proyecto</h1>
       <AsistenteProyecto
-        requisitos={
-          <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
-            <Requisitos />
-          </Suspense>
-        }
+        requisitos={{
+          oxi_reconstruccion: panelRequisitos("oxi_reconstruccion"),
+          oxi_tradicional: panelRequisitos("oxi_tradicional"),
+        }}
       />
     </div>
   );

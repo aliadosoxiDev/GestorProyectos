@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import type { LineaInversion } from "@/db/schema";
+import type { LineaInversion, Modalidad } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
@@ -14,6 +14,7 @@ import { IconoDocumento } from "@/features/proyectos/components/icono-documento"
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
 import { LINEAS_INVERSION, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
 import { formatoTamano } from "@/lib/formato";
 
@@ -26,21 +27,24 @@ import { formatoTamano } from "@/lib/formato";
  * sobre ese mismo proyecto en lugar de crear otro.
  */
 
-/** La línea de inversión empieza vacía: el esquema la exige al validar. */
-type Datos = Omit<z.input<typeof crearProyectoSchema>, "lineaInversion"> & { lineaInversion: LineaInversion | "" };
+/** Modalidad y línea de inversión empiezan vacías: el esquema las exige al validar. */
+type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "lineaInversion"> & {
+  modalidad: Modalidad | "";
+  lineaInversion: LineaInversion | "";
+};
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
-const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, lineaInversion: true, descripcion: true });
+const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, modalidad: true, lineaInversion: true, descripcion: true });
 const OPCIONES_LINEA = LINEAS_INVERSION.map((l) => NOMBRES_LINEA_INVERSION[l]);
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
 
-const VACIO: Datos = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "", lineaInversion: "" };
+const VACIO: Datos = { nombre: "", entidad: "", departamento: "", municipio: "", descripcion: "", modalidad: "", lineaInversion: "" };
 
-/** `requisitos` es el panel del catálogo, que se carga en el servidor. */
-export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
+/** `requisitos` trae el panel del catálogo de cada modalidad, cargado en el servidor. */
+export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad, ReactNode> }) {
   const router = useRouter();
   const [paso, setPaso] = useState(1);
   const [datos, setDatos] = useState(VACIO);
@@ -96,12 +100,12 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
       }
       iniciar(async () => {
         try {
-          // Ya pasó `crearProyectoSchema`: la línea de inversión no está vacía.
+          // Ya pasó `crearProyectoSchema`: modalidad y línea no están vacías.
           const entrada = datos as z.input<typeof crearProyectoSchema>;
           const r = proyectoId ? await actualizarProyecto(proyectoId, entrada) : await crearProyecto(entrada);
           if ("errores" in r) {
             setErrores(r.errores);
-            if (r.errores.nombre || r.errores.descripcion || r.errores.lineaInversion) setPaso(1);
+            if (r.errores.nombre || r.errores.descripcion || r.errores.modalidad || r.errores.lineaInversion) setPaso(1);
             return;
           }
           setProyectoId(r.id);
@@ -163,6 +167,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
         >
           <Step title="Datos">
             <div className="space-y-4">
+              <CampoModalidad valor={datos.modalidad} onCambio={cambiar("modalidad")} errores={errores.modalidad} />
               <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
               <CampoSeleccion
                 id="lineaInversion"
@@ -267,7 +272,13 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
       </div>
       <aside className="space-y-4 lg:sticky lg:top-0">
         <Resumen datos={datos} documentos={documentos.length} />
-        {requisitos}
+        {datos.modalidad ? (
+          requisitos[datos.modalidad]
+        ) : (
+          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+            Elige la modalidad para ver qué pide el expediente.
+          </p>
+        )}
       </aside>
     </div>
   );
@@ -277,6 +288,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: ReactNode }) {
 function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
   const ubicacion = [datos.municipio, datos.departamento].filter(Boolean).join(", ");
   const filas: [string, string | undefined][] = [
+    ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
     ["Nombre", datos.nombre],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Entidad", datos.entidad],
@@ -297,10 +309,47 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
           </div>
         ))}
       </dl>
-      <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
-        Modalidad: Obras por Impuestos para la Reconstrucción
-      </p>
     </section>
+  );
+}
+
+/**
+ * La modalidad va primero porque clasifica el proyecto: decide qué requisitos
+ * se le exigen y con qué normativa lo evalúa la IA.
+ */
+function CampoModalidad({
+  valor,
+  onCambio,
+  errores,
+}: {
+  valor: Modalidad | "";
+  onCambio: (valor: Modalidad) => void;
+  errores?: string[];
+}) {
+  return (
+    <fieldset className="space-y-1">
+      <legend className="mb-1 text-sm font-medium">Modalidad</legend>
+      <div role="radiogroup" aria-invalid={errores ? true : undefined} className="grid gap-3 sm:grid-cols-2">
+        {MODALIDADES.map((m) => {
+          const elegida = valor === m;
+          return (
+            <label
+              key={m}
+              className={`cursor-pointer rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
+                elegida ? "border-slate-900 bg-slate-50" : errores ? "border-destructive" : "border-input hover:bg-slate-50"
+              }`}
+            >
+              <input type="radio" name="modalidad" value={m} checked={elegida} onChange={() => onCambio(m)} className="sr-only" />
+              <span className="block font-medium text-slate-900">{MODALIDADES_PROYECTO[m].nombre}</span>
+              <span className="mt-1 block text-xs text-slate-500">{MODALIDADES_PROYECTO[m].descripcion}</span>
+            </label>
+          );
+        })}
+      </div>
+      {errores?.map((e) => (
+        <p key={e} className="text-sm text-destructive">{e}</p>
+      ))}
+    </fieldset>
   );
 }
 
