@@ -8,7 +8,7 @@ export const MODALIDADES_PROYECTO: Record<Modalidad, { nombre: string; descripci
   },
   oxi_tradicional: {
     nombre: "Obras por Impuestos",
-    descripcion: "Modalidad ordinaria en municipios ZOMAC, con focalización en la política de Construcción de Paz.",
+    descripcion: "Modalidad ordinaria en municipios ZOMAC y territorios habilitados, con focalización en la Construcción de Paz.",
   },
 };
 

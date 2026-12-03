@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
-import { LINEAS_INVERSION } from "./lineas-inversion";
+import { LINEAS_INVERSION, LINEAS_POR_MODALIDAD } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
@@ -32,11 +32,19 @@ export const camposProyectoSchema = z.object({
   lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
 });
 
-/** Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser de ese departamento. */
-export const crearProyectoSchema = camposProyectoSchema.refine(
-  (d) => d.municipio === null || municipiosDe(d.departamento).includes(d.municipio),
-  { path: ["municipio"], message: "Elige un municipio del departamento" },
-);
+/**
+ * Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser
+ * de ese departamento. La línea de inversión debe admitirla la modalidad.
+ */
+export const crearProyectoSchema = camposProyectoSchema
+  .refine((d) => d.municipio === null || municipiosDe(d.departamento).includes(d.municipio), {
+    path: ["municipio"],
+    message: "Elige un municipio del departamento",
+  })
+  .refine((d) => LINEAS_POR_MODALIDAD[d.modalidad].includes(d.lineaInversion), {
+    path: ["lineaInversion"],
+    message: "Esa línea no aplica a la modalidad elegida",
+  });
 
 export const archivoSchema = z.object({
   proyectoId: z.uuid(),

@@ -37,6 +37,12 @@ describe("crearProyectoSchema", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, modalidad: "regalias" }).success).toBe(false);
   });
 
+  it("solo admite las líneas de la modalidad", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "cultura" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, modalidad: "oxi_tradicional", lineaInversion: "cultura" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "deporte" }).success).toBe(true);
+  });
+
   it("exige una línea de inversión del Anexo 1", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: undefined }).success).toBe(false);
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "vivienda" }).success).toBe(false);

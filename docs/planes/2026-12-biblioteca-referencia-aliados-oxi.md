@@ -133,6 +133,16 @@ Sigue el formulador, cuando exista.
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?
 - Faltan el Anexo 6 (lista OxI-R de factibilidad) y el Anexo 21 (versión Convenio). Al llegar
   entran a la biblioteca y se contrastan con el catálogo de requisitos.
+- Faltan las listas de prefactibilidad: Anexo 7 (Fiducia) y Anexo 20 (Convenio). Con ellas y el
+  Anexo 21, el proyecto pide opción de vinculación (Fiducia o Convenio) y fase (prefactibilidad o
+  factibilidad), y el catálogo de requisitos pasa a depender de modalidad, opción y fase. Hoy los
+  dos catálogos son de factibilidad en Fiducia.
+- Vivienda VIS y VIP es línea de OxI-R (artículo 4 del Decreto 1389), pero el Anexo 1 no tiene
+  sección para ella. ¿Con qué requisitos sectoriales se evalúa? Hasta saberlo no se ofrece al
+  crear el proyecto (`LINEAS_POR_MODALIDAD` en `src/features/proyectos/lineas-inversion.ts`).
+- ¿Los municipios PDET que no son ZOMAC son elegibles en la modalidad ordinaria? Los documentos
+  que tenemos solo nombran ZOMAC, la excepción del Anexo 3 y los departamentos amazónicos en
+  Convenio.
 
 Relación con otros planes: esto adelanta el "corpus normativo" que la fase 3 de
 [Chat del expediente: siguientes fases](2026-12-chat-expediente-siguientes-fases.md) lista como

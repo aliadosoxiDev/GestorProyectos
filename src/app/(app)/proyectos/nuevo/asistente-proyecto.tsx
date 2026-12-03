@@ -13,7 +13,7 @@ import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions"
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
-import { LINEAS_INVERSION, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { LINEAS_POR_MODALIDAD, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
 import { formatoTamano } from "@/lib/formato";
@@ -36,7 +36,6 @@ type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
 const PASO_DATOS = camposProyectoSchema.pick({ nombre: true, modalidad: true, lineaInversion: true, descripcion: true });
-const OPCIONES_LINEA = LINEAS_INVERSION.map((l) => NOMBRES_LINEA_INVERSION[l]);
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
@@ -60,15 +59,34 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
 
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
 
-  const cambiar = (campo: Campo) => (valor: string) => setDatos((d) => ({ ...d, [campo]: valor }));
+  /** Quita el error de los campos tocados: ya no describe lo que hay escrito. */
+  const limpiarErrores = (...campos: Campo[]) =>
+    setErrores((e) => (campos.some((c) => e[c]) ? Object.fromEntries(Object.entries(e).filter(([k]) => !campos.includes(k as Campo))) : e));
+
+  const cambiar = (campo: Campo) => (valor: string) => {
+    setDatos((d) => ({ ...d, [campo]: valor }));
+    limpiarErrores(campo);
+  };
+
+  /** Cambia la modalidad y suelta la línea de inversión si esta no la admite. */
+  function cambiarModalidad(modalidad: Modalidad) {
+    setDatos((d) =>
+      d.lineaInversion && !LINEAS_POR_MODALIDAD[modalidad].includes(d.lineaInversion)
+        ? { ...d, modalidad, lineaInversion: "" }
+        : { ...d, modalidad },
+    );
+    limpiarErrores("modalidad");
+  }
 
   /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
-  const cambiarUbicacion = (cambio: Pick<Datos, "departamento" | "municipio">) =>
+  function cambiarUbicacion(cambio: Pick<Datos, "departamento" | "municipio">) {
     setDatos((d) => {
       const nuevo = { ...d, ...cambio };
       const vigente = otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipio).includes(d.entidad);
       return vigente ? nuevo : { ...nuevo, entidad: "" };
     });
+    limpiarErrores("departamento", "municipio");
+  }
 
   function elegirEntidad(valor: string) {
     const otra = valor === OTRA_ENTIDAD;
@@ -167,16 +185,17 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
         >
           <Step title="Datos">
             <div className="space-y-4">
-              <CampoModalidad valor={datos.modalidad} onCambio={cambiar("modalidad")} errores={errores.modalidad} />
+              <CampoModalidad valor={datos.modalidad} onCambio={cambiarModalidad} errores={errores.modalidad} />
               <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
               <CampoSeleccion
                 id="lineaInversion"
                 etiqueta="Línea de inversión"
-                placeholder="Elige la línea del Anexo 1"
-                opciones={OPCIONES_LINEA}
+                placeholder={datos.modalidad ? "Elige la línea de inversión" : "Elige primero la modalidad"}
+                opciones={datos.modalidad ? LINEAS_POR_MODALIDAD[datos.modalidad].map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
                 valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
-                onCambio={(v) => setDatos((d) => ({ ...d, lineaInversion: lineaPorNombre(v) ?? "" }))}
+                onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
                 errores={errores.lineaInversion}
+                deshabilitado={!datos.modalidad}
               />
               <div className="space-y-1">
                 <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
