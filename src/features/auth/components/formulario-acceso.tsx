@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useActionState, useState } from "react";
-import type { EstadoAcceso } from "@/features/auth/types";
+import type { EstadoAcceso } from "../types";
 
 export type Campo = {
   name: string;

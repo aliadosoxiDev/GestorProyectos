@@ -70,7 +70,7 @@ Propuesta, cuando el costo o un expediente rechazado lo pidan:
 2. Dos herramientas sobre `textos_documento`, con la misma forma que las de la biblioteca
    (`src/features/chat/server/herramientas-referencia.ts`): leer un documento por tramos y desde
    un numeral, y buscar palabras en todo el expediente. La lógica de `leerTramo` y
-   `buscarEnTextos` (`src/lib/ai/consulta-referencia.ts`) sirve tal cual sobre otro texto.
+   `buscarEnTextos` (`src/features/referencia/server/consulta-referencia.ts`) sirve tal cual sobre otro texto.
 3. Un umbral: un expediente que cabe holgado (por ejemplo menos de 100.000 tokens) sigue yendo
    completo, porque responde mejor y el caché lo abarata. Por encima, índice más herramientas.
 4. Los PDF escaneados y las imágenes no tienen texto que buscar: van como archivo mientras no haya

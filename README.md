@@ -19,7 +19,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 ```
 src/
   app/                      Solo rutas: páginas, layouts y route handlers
-  components/               UI genérica (auth/, layout/, providers/, ui/) sin dominio
+  components/               UI genérica (layout/, providers/, ui/) sin dominio. No importa de features/
   db/
     index.ts                Cliente Drizzle
     schema/                 Un archivo por entidad + relaciones.ts; index.ts los reúne

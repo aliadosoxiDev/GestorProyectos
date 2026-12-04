@@ -299,6 +299,16 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("src/components/ no depende de ninguna feature", () => {
+    // UI genérica: si necesita algo de una feature (aunque sea un tipo), es UI de esa feature.
+    const violaciones = TODOS.filter((a) => rel(a).startsWith("src/components/")).flatMap((archivo) =>
+      imports(archivo)
+        .filter((i) => featureDe(`${i.destino ?? ""}/`) !== null)
+        .map((i) => `${rel(archivo)} → ${i.especificador}`),
+    );
+    expect(violaciones).toEqual([]);
+  });
+
   it("src/app/ solo contiene rutas y convenciones de Next.js", () => {
     const fuera = TODOS.filter((a) => rel(a).startsWith("src/app/"))
       .filter((a) => !ARCHIVOS_DE_RUTA.has(path.basename(a)))

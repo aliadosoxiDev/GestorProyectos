@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { FormularioAcceso } from "@/components/auth/formulario-acceso";
-import { TarjetaAcceso } from "@/components/auth/tarjeta-acceso";
+import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
+import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
 import { recuperarContrasena } from "@/features/auth/actions";
 
 export default function RecuperarPage() {

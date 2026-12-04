@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { BotonGoogle } from "@/components/auth/boton-google";
-import { FormularioAcceso } from "@/components/auth/formulario-acceso";
-import { TarjetaAcceso } from "@/components/auth/tarjeta-acceso";
+import { BotonGoogle } from "@/features/auth/components/boton-google";
+import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
+import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
 import { entrar } from "@/features/auth/actions";
 
 const ERRORES: Record<string, string> = {
