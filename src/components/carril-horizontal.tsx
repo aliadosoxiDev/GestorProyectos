@@ -71,7 +71,7 @@ function Flecha({ direccion, onClick }: { direccion: 1 | -1; onClick: () => void
       aria-label={texto}
       title={texto}
       onClick={onClick}
-      className={`absolute top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none ${
+      className={`absolute top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/15 dark:bg-[#171f2e] dark:text-slate-300 dark:hover:bg-[#1e293b] dark:hover:text-white ${
         direccion === 1 ? "right-1" : "left-1"
       }`}
     >

@@ -112,15 +112,15 @@ export function SubirDocumentos({
             .catch(() => setErrores(["No se pudo leer la carpeta. Intenta elegirla con el botón."]));
         }}
         className={cn(
-          "flex cursor-pointer rounded-lg border-2 border-dashed border-slate-300 bg-white hover:border-slate-400",
+          "flex cursor-pointer rounded-lg border-2 border-dashed border-slate-300 bg-white hover:border-slate-400 dark:border-white/15 dark:bg-[#121824] dark:hover:border-white/30",
           compacto
             ? "items-center gap-3 px-4 py-3 text-left"
             : "flex-col items-center justify-center px-6 py-8 text-center",
-          arrastrando && "border-blue-400 bg-blue-50/50",
+          arrastrando && "border-blue-400 bg-blue-50/50 dark:border-blue-500 dark:bg-blue-950/30",
         )}
       >
         {compacto && (
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
             {pendiente ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
           </span>
         )}
@@ -132,7 +132,7 @@ export function SubirDocumentos({
                 ? "Agrega más documentos"
                 : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
-          <span className="mt-0.5 block text-xs text-slate-500">
+          <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
             {compacto ? "Arrastra archivos o una carpeta, o haz clic para elegirlos" : "PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo"}
           </span>
         </span>
@@ -150,7 +150,7 @@ export function SubirDocumentos({
       </label>
       <label
         className={cn(
-          "inline-flex items-center gap-1.5 text-xs text-slate-600 underline-offset-2",
+          "inline-flex items-center gap-1.5 text-xs text-slate-600 underline-offset-2 dark:text-slate-400",
           pendiente ? "opacity-50" : "cursor-pointer hover:underline",
         )}
       >
@@ -169,7 +169,9 @@ export function SubirDocumentos({
         />
       </label>
       {errores.map((e) => (
-        <p key={e} className="text-sm text-red-600">{e}</p>
+        <p key={e} className="text-sm text-red-600 dark:text-red-400">
+          {e}
+        </p>
       ))}
     </div>
   );

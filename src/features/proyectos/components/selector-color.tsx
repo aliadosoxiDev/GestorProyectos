@@ -30,7 +30,7 @@ export function SelectorColor({ proyectoId, color }: { proyectoId: string; color
       <DropdownMenuTrigger
         aria-label={`Color del proyecto: ${COLORES_PROYECTO[actual].nombre}. Cambiar`}
         title="Cambiar color"
-        className="size-5 shrink-0 translate-y-0.5 rounded-full ring-2 ring-white ring-offset-1 ring-offset-slate-200 outline-none transition-transform hover:scale-110 focus-visible:ring-offset-slate-500"
+        className="size-5 shrink-0 translate-y-0.5 rounded-full ring-2 ring-white ring-offset-1 ring-offset-slate-200 outline-none transition-transform hover:scale-110 focus-visible:ring-offset-slate-500 dark:ring-[#101622] dark:ring-offset-white/20 dark:focus-visible:ring-offset-slate-400"
         style={{ backgroundColor: COLORES_PROYECTO[actual].fondo }}
       />
       <DropdownMenuContent align="start" className="w-auto">

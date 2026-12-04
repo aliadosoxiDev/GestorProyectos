@@ -29,6 +29,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.dark .rubber-segment {
+  --rs-thumb: color-mix(in oklch, var(--foreground) 12%, var(--card));
+}
+
 .rubber-segment[data-equal] {
   grid-auto-columns: minmax(0, 1fr);
 }

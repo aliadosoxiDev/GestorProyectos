@@ -18,13 +18,13 @@ const PDF: Tipo = { logo: "/iconos-archivo/pdf.svg", etiqueta: "PDF" };
 const WORD: Tipo = { logo: "/iconos-archivo/word.svg", etiqueta: "Word" };
 const EXCEL: Tipo = { logo: "/iconos-archivo/excel.svg", etiqueta: "Hoja de cálculo" };
 const PRESENTACION: Tipo = { logo: "/iconos-archivo/powerpoint.svg", etiqueta: "Presentación" };
-const IMAGEN: Tipo = { icono: FileImageIcon, color: "text-violet-600", etiqueta: "Imagen" };
-const TEXTO: Tipo = { icono: FileTextIcon, color: "text-slate-500", etiqueta: "Texto" };
-const CODIGO: Tipo = { icono: FileCodeIcon, color: "text-slate-500", etiqueta: "Datos" };
-const COMPRIMIDO: Tipo = { icono: FileArchiveIcon, color: "text-amber-600", etiqueta: "Comprimido" };
-const AUDIO: Tipo = { icono: FileAudioIcon, color: "text-pink-600", etiqueta: "Audio" };
-const VIDEO: Tipo = { icono: FileVideoIcon, color: "text-pink-600", etiqueta: "Video" };
-const OTRO: Tipo = { icono: FileIcon, color: "text-slate-400", etiqueta: "Archivo" };
+const IMAGEN: Tipo = { icono: FileImageIcon, color: "text-violet-600 dark:text-violet-400", etiqueta: "Imagen" };
+const TEXTO: Tipo = { icono: FileTextIcon, color: "text-slate-500 dark:text-slate-400", etiqueta: "Texto" };
+const CODIGO: Tipo = { icono: FileCodeIcon, color: "text-slate-500 dark:text-slate-400", etiqueta: "Datos" };
+const COMPRIMIDO: Tipo = { icono: FileArchiveIcon, color: "text-amber-600 dark:text-amber-400", etiqueta: "Comprimido" };
+const AUDIO: Tipo = { icono: FileAudioIcon, color: "text-pink-600 dark:text-pink-400", etiqueta: "Audio" };
+const VIDEO: Tipo = { icono: FileVideoIcon, color: "text-pink-600 dark:text-pink-400", etiqueta: "Video" };
+const OTRO: Tipo = { icono: FileIcon, color: "text-slate-400 dark:text-slate-500", etiqueta: "Archivo" };
 
 const POR_EXTENSION: Record<string, Tipo> = {
   pdf: PDF,

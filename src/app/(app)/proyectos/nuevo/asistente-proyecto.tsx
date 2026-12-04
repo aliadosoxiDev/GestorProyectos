@@ -341,7 +341,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
         {datos.modalidad ? (
           requisitos[datos.modalidad]
         ) : (
-          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
             Elige la modalidad para ver qué pide el expediente.
           </p>
         )}
@@ -365,13 +365,13 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
   ];
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-xs font-medium text-slate-600">Resumen</h2>
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#121824]">
+      <h2 className="text-xs font-medium text-slate-600 dark:text-slate-300">Resumen</h2>
       <dl className="space-y-2 text-sm">
         {filas.map(([etiqueta, valor]) => (
           <div key={etiqueta} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3">
-            <dt className="text-slate-500">{etiqueta}</dt>
-            <dd className={valor?.trim() ? "break-words text-slate-900" : "text-slate-400"}>
+            <dt className="text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+            <dd className={valor?.trim() ? "break-words text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}>
               {valor?.trim() || "Sin definir"}
             </dd>
           </div>
@@ -414,12 +414,16 @@ function CampoTarjetas<T extends string>({
             <label
               key={o.valor}
               className={`cursor-pointer rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
-                elegida ? "border-azul-marca bg-azul-marca/5" : errores ? "border-destructive" : "border-input hover:bg-slate-50"
+                elegida
+                  ? "border-azul-marca bg-azul-marca/5 dark:border-azul-claro-marca dark:bg-azul-claro-marca/10"
+                  : errores
+                    ? "border-destructive"
+                    : "border-input hover:bg-slate-50 dark:hover:bg-white/5"
               }`}
             >
               <input type="radio" name={nombre} value={o.valor} checked={elegida} onChange={() => onCambio(o.valor)} className="sr-only" />
-              <span className="block font-medium text-slate-900">{o.nombre}</span>
-              <span className="mt-1 block text-xs text-slate-500">{o.descripcion}</span>
+              <span className="block font-medium text-slate-900 dark:text-slate-100">{o.nombre}</span>
+              <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{o.descripcion}</span>
             </label>
           );
         })}

@@ -66,7 +66,7 @@ export function AccionesProyecto({
             size="icon-sm"
             aria-label="Más acciones del proyecto"
             disabled={pendiente}
-            className="text-slate-500"
+            className="text-slate-500 dark:text-slate-400"
           />
         }
       >

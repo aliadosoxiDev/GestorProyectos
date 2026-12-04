@@ -26,7 +26,7 @@ export function QuitarDocumento({ documentoId, nombre }: { documentoId: string; 
           }
         });
       }}
-      className="text-slate-400 hover:text-red-600"
+      className="text-slate-400 hover:text-red-600 dark:text-slate-500 dark:hover:text-red-400"
     >
       <Trash2Icon />
     </Button>

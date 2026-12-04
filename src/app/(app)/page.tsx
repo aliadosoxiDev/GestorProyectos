@@ -19,7 +19,11 @@ async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searc
   const carpetas = vista === "carpetas";
 
   if (proyectos.length === 0) {
-    return <p className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500">Aún no hay proyectos.</p>;
+    return (
+      <p className="rounded-lg border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-white/15 dark:text-slate-400">
+        Aún no hay proyectos.
+      </p>
+    );
   }
 
   return (

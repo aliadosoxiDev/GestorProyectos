@@ -11,9 +11,9 @@ export function IndicadorPaso({ numero, estado, className }: { numero: number; e
       className={cn(
         "grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums",
         estado === "hecho" && "bg-emerald-600 text-white",
-        estado === "actual" && "bg-blue-600 text-white ring-4 ring-blue-100",
-        estado === "alerta" && "bg-amber-500 text-white ring-4 ring-amber-100",
-        estado === "pendiente" && "border border-slate-300 bg-white text-slate-400",
+        estado === "actual" && "bg-blue-600 text-white ring-4 ring-blue-100 dark:ring-blue-500/25",
+        estado === "alerta" && "bg-amber-500 text-white ring-4 ring-amber-100 dark:ring-amber-500/25",
+        estado === "pendiente" && "border border-slate-300 bg-white text-slate-400 dark:border-white/15 dark:bg-[#121824] dark:text-slate-500",
         className,
       )}
     >
@@ -49,7 +49,7 @@ export function SeccionPaso({
           <span
             className={cn(
               "my-2 w-0.5 flex-1 rounded-full",
-              paso.estado === "hecho" ? "bg-emerald-600" : "bg-slate-200",
+              paso.estado === "hecho" ? "bg-emerald-600" : "bg-slate-200 dark:bg-white/10",
             )}
           />
         )}
@@ -65,16 +65,16 @@ export function SeccionPaso({
               <span
                 className={cn(
                   "text-sm font-medium",
-                  paso.estado === "hecho" && "text-emerald-700",
-                  paso.estado === "actual" && "text-blue-700",
-                  paso.estado === "alerta" && "text-amber-700",
-                  paso.estado === "pendiente" && "text-slate-500",
+                  paso.estado === "hecho" && "text-emerald-700 dark:text-emerald-400",
+                  paso.estado === "actual" && "text-blue-700 dark:text-blue-400",
+                  paso.estado === "alerta" && "text-amber-700 dark:text-amber-400",
+                  paso.estado === "pendiente" && "text-slate-500 dark:text-slate-400",
                 )}
               >
                 {paso.detalle}
               </span>
             </div>
-            <p className="mt-0.5 text-sm text-slate-500">{descripcion}</p>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{descripcion}</p>
           </div>
           {accion && <div className="shrink-0">{accion}</div>}
         </div>

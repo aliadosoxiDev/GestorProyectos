@@ -17,9 +17,9 @@ export default function RegistroPage() {
           { name: "confirmacion", label: "Confirmar contraseña", type: "password", autoComplete: "new-password" },
         ]}
       />
-      <p className="text-center text-sm text-slate-600">
+      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
         ¿Ya tienes cuenta?{" "}
-        <Link href="/login" className="font-medium text-slate-900 hover:underline">
+        <Link href="/login" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
           Inicia sesión
         </Link>
       </p>

@@ -89,12 +89,12 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="flex items-center gap-1.5 text-xs text-slate-500">
-        <Lock className="size-3.5 text-slate-400" aria-hidden />
+      <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+        <Lock className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
         Columnas que mueve el flujo de evaluación. Sus proyectos no se arrastran a mano.
       </p>
       {error && (
-        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
           {error}
         </p>
       )}
@@ -165,15 +165,17 @@ function Columna({
   const resaltado = arrastrando
     ? aceptaActivo
       ? isOver
-        ? "border-cielo-marca bg-white"
-        : "border-dashed border-slate-400 bg-white"
+        ? "border-cielo-marca bg-white dark:bg-[#151d2c]"
+        : "border-dashed border-slate-400 bg-white dark:border-slate-500 dark:bg-[#121824]"
       : esOrigen
-        ? "border-slate-200 bg-slate-100/70"
-        : "border-slate-200 bg-slate-100/70 opacity-50"
-    : "border-slate-200 bg-slate-100/70";
+        ? "border-slate-200 bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.04]"
+        : "border-slate-200 bg-slate-100/70 opacity-50 dark:border-white/10 dark:bg-white/[0.04]"
+    : "border-slate-200 bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.04]";
 
   const contador = (
-    <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums">{proyectos.length}</span>
+    <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums dark:bg-white/10 dark:text-slate-300">
+      {proyectos.length}
+    </span>
   );
 
   // Plegada sigue siendo zona de destino: se puede soltar un proyecto sin desplegarla.
@@ -184,7 +186,7 @@ function Columna({
           type="button"
           onClick={() => setPlegada(false)}
           aria-expanded={false}
-          className="flex flex-1 flex-col items-center gap-2 rounded-lg py-3 text-slate-500 outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex flex-1 flex-col items-center gap-2 rounded-lg py-3 text-slate-500 outline-none hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-400 dark:hover:text-slate-200"
         >
           <ChevronsLeft className="size-4" aria-hidden />
           <span className="sr-only">Mostrar la columna</span>
@@ -202,11 +204,11 @@ function Columna({
       className={`flex min-h-0 min-w-44 flex-1 basis-0 flex-col rounded-lg border transition-colors ${resaltado}`}
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
-        <h2 className="flex items-center gap-1.5 text-sm font-medium text-slate-700">
+        <h2 className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
           {titulo}
           {automatica && (
             <span title="Lo mueve el flujo de evaluación">
-              <Lock className="size-3.5 text-slate-400" aria-hidden />
+              <Lock className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
               <span className="sr-only">Lo mueve el flujo de evaluación</span>
             </span>
           )}
@@ -218,7 +220,7 @@ function Columna({
               type="button"
               onClick={() => setPlegada(true)}
               aria-expanded
-              className="rounded p-0.5 text-slate-400 outline-none hover:text-slate-600 focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded p-0.5 text-slate-400 outline-none hover:text-slate-600 focus-visible:ring-2 focus-visible:ring-ring dark:text-slate-500 dark:hover:text-slate-300"
             >
               <ChevronsRight className="size-4" aria-hidden />
               <span className="sr-only">Plegar la columna</span>
@@ -269,23 +271,28 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
   return (
     <article
-      className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 ${
+      className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 ${
         levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="flex items-start gap-x-2 text-sm font-medium text-slate-900">
+        <p className="flex items-start gap-x-2 text-sm font-medium text-slate-900 dark:text-slate-100">
           {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}
           <Folder className="mt-px size-4 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
           {proyecto.nombre}
         </p>
-        {(movible || levantada) && <GripVertical className="mt-0.5 size-4 shrink-0 text-slate-300 group-hover:text-slate-400" aria-hidden />}
+        {(movible || levantada) && (
+          <GripVertical
+            className="mt-0.5 size-4 shrink-0 text-slate-300 group-hover:text-slate-400 dark:text-slate-600 dark:group-hover:text-slate-400"
+            aria-hidden
+          />
+        )}
       </div>
-      <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500">
+      <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
         <span>{proyecto.entidad}</span>
         {proyecto.municipio && <span>{proyecto.municipio}</span>}
       </p>
-      <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
+      <div className="mt-3 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
         {proyecto.requisitosEvaluables > 0 ? (
           <span className="flex items-center gap-1 tabular-nums" title="Requisitos que cumple según la última evaluación">
             <ListChecks className="size-3.5" aria-hidden />
@@ -308,7 +315,7 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
 function Completitud({ cumplen, total }: { cumplen: number; total: number }) {
   const completo = cumplen === total;
   return (
-    <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+    <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
       <div className={`h-full rounded-full ${completo ? "bg-emerald-500" : "bg-cielo-marca"}`} style={{ width: `${(cumplen / total) * 100}%` }} />
     </div>
   );

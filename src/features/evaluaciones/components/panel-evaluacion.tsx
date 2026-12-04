@@ -55,7 +55,7 @@ function EnlaceCarta() {
   return (
     <a
       href={`#${ID_CARTA}`}
-      className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+      className="mt-auto inline-flex w-fit items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
     >
       <Mail size={13} />
       Ver carta a la entidad
@@ -69,7 +69,7 @@ const brillo = (tono: Tono): CSSProperties =>
 
 function Encabezado({ icono, titulo, extra }: { icono: ReactNode; titulo: string; extra?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+    <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
       {icono}
       <h3>{titulo}</h3>
       {extra && <span className="ml-auto">{extra}</span>}
@@ -89,8 +89,8 @@ function RiesgoItem({ texto: original }: { texto: string }) {
     <li className="flex items-start gap-2.5">
       <span className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
       <span className="min-w-0">
-        {titulo && <span className="font-semibold text-slate-900">{titulo} </span>}
-        <span className="text-slate-700">{detalle}</span>
+        {titulo && <span className="font-semibold text-slate-900 dark:text-slate-100">{titulo} </span>}
+        <span className="text-slate-700 dark:text-slate-300">{detalle}</span>
       </span>
     </li>
   );
@@ -106,8 +106,8 @@ export function PanelEvaluacion({
 }) {
   if (!evaluacion) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
-        <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500" />
+      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 dark:border-white/15 dark:bg-[#121824] dark:text-slate-300">
+        <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
         <p>
           {tieneDocumentos
             ? "Todo listo para evaluar. El agente revisa cada soporte frente al catálogo de requisitos y te deja un resumen, los riesgos y lo que falta."
@@ -121,13 +121,13 @@ export function PanelEvaluacion({
 
   if (evaluacion.estado === "fallida") {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
-        <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600" />
+      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
+        <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
         <div className="space-y-1">
-          <p className="text-sm text-red-800">
+          <p className="text-sm text-red-800 dark:text-red-200">
             La evaluación falló: {evaluacion.error ?? "ocurrió un error inesperado al procesar el expediente."}
           </p>
-          <p className="text-xs text-red-700/80">
+          <p className="text-xs text-red-700/80 dark:text-red-300/80">
             Revisa los documentos cargados y vuelve a ejecutar la evaluación.
           </p>
         </div>
@@ -154,11 +154,11 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       content: (
         <div className="flex flex-1 flex-col gap-3">
           <Encabezado
-            icono={<Loader2 size={15} className="animate-spin text-blue-600" />}
+            icono={<Loader2 size={15} className="animate-spin text-blue-600 dark:text-blue-400" />}
             titulo="Evaluación en proceso"
             extra={<EstadoBadge estado={evaluacion.estado} />}
           />
-          <p className="text-sm leading-relaxed text-slate-600">
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {enCurso
               ? "El agente está contrastando los documentos con el catálogo de requisitos. Puede tardar unos minutos según el tamaño de los soportes."
               : "La evaluación espera turno en la cola de ejecución."}{" "}
@@ -172,7 +172,7 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       style: brillo("azul"),
       content: (
         <div className="flex flex-1 flex-col gap-3">
-          <Encabezado icono={<ClipboardList size={15} className="text-slate-700" />} titulo="Etapas" />
+          <Encabezado icono={<ClipboardList size={15} className="text-slate-700 dark:text-slate-300" />} titulo="Etapas" />
           <ol className="space-y-2 text-xs">
             {etapas.map((etapa, indice) => (
               <li key={etapa.nombre} className="flex items-center gap-2.5">
@@ -181,15 +181,15 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
                     <Check size={10} strokeWidth={3} />
                   </span>
                 ) : etapa.estado === "activo" ? (
-                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
                     <Loader2 size={10} className="animate-spin" />
                   </span>
                 ) : (
-                  <span className="grid size-4 shrink-0 place-items-center rounded-full border border-slate-300 text-[10px] font-medium text-slate-400">
+                  <span className="grid size-4 shrink-0 place-items-center rounded-full border border-slate-300 text-[10px] font-medium text-slate-400 dark:border-slate-600 dark:text-slate-500">
                     {indice + 1}
                   </span>
                 )}
-                <span className={etapa.estado === "pendiente" ? "text-slate-400" : "font-medium text-slate-800"}>
+                <span className={etapa.estado === "pendiente" ? "text-slate-400 dark:text-slate-500" : "font-medium text-slate-800 dark:text-slate-200"}>
                   {etapa.nombre}
                 </span>
               </li>
@@ -206,11 +206,11 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
 function Conteo({ icono, etiqueta, valor, tenue }: { icono: ReactNode; etiqueta: string; valor: number; tenue?: boolean }) {
   return (
     <li className="flex items-center justify-between gap-2">
-      <span className={`flex items-center gap-1.5 ${tenue ? "text-slate-500" : "text-slate-700"}`}>
+      <span className={`flex items-center gap-1.5 ${tenue ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-300"}`}>
         {icono}
         {etiqueta}
       </span>
-      <span className={`tabular-nums ${tenue ? "font-medium text-slate-600" : "font-semibold text-slate-900"}`}>
+      <span className={`tabular-nums ${tenue ? "font-medium text-slate-600 dark:text-slate-400" : "font-semibold text-slate-900 dark:text-slate-100"}`}>
         {valor}
       </span>
     </li>
@@ -233,23 +233,23 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       content: (
         <div className="flex flex-1 flex-col gap-3">
           <Encabezado
-            icono={<CheckCircle2 size={15} className="text-slate-700" />}
+            icono={<CheckCircle2 size={15} className="text-slate-700 dark:text-slate-300" />}
             titulo="Cumplimiento"
             extra={
-              <span className="font-mono text-[11px] tabular-nums text-slate-500">
+              <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                 {cumplen}/{evaluables}
               </span>
             }
           />
           {porcentaje === null ? (
-            <p className="text-sm text-slate-600">Ningún requisito del catálogo aplica a este proyecto.</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">Ningún requisito del catálogo aplica a este proyecto.</p>
           ) : (
             <>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900">{porcentaje}%</span>
-                <span className="text-xs text-slate-500">de los requisitos que aplican</span>
+                <span className="text-2xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-slate-100">{porcentaje}%</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">de los requisitos que aplican</span>
               </div>
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden="true">
                 {cumplen > 0 && <span className="bg-emerald-500" style={{ width: ancho(cumplen) }} />}
                 {parciales > 0 && <span className="bg-amber-400" style={{ width: ancho(parciales) }} />}
                 {faltan > 0 && <span className="bg-rose-500" style={{ width: ancho(faltan) }} />}
@@ -257,12 +257,12 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
             </>
           )}
           <ul className="mt-auto grid gap-x-8 gap-y-1.5 text-xs sm:grid-cols-4">
-            <Conteo icono={<CheckCircle2 size={13} className="text-emerald-600" />} etiqueta="Cumplen" valor={cumplen} />
-            <Conteo icono={<AlertTriangle size={13} className="text-amber-600" />} etiqueta="Parciales" valor={parciales} />
-            <Conteo icono={<XCircle size={13} className="text-rose-600" />} etiqueta="Faltan" valor={faltan} />
+            <Conteo icono={<CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />} etiqueta="Cumplen" valor={cumplen} />
+            <Conteo icono={<AlertTriangle size={13} className="text-amber-600 dark:text-amber-400" />} etiqueta="Parciales" valor={parciales} />
+            <Conteo icono={<XCircle size={13} className="text-rose-600 dark:text-rose-400" />} etiqueta="Faltan" valor={faltan} />
             {noAplica > 0 && (
               <Conteo
-                icono={<MinusCircle size={13} className="text-slate-400" />}
+                icono={<MinusCircle size={13} className="text-slate-400 dark:text-slate-500" />}
                 etiqueta="No aplican"
                 valor={noAplica}
                 tenue
@@ -284,8 +284,8 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       colSpan: tieneRiesgos ? 2 : 4,
       content: (
         <div className="flex flex-1 flex-col gap-2.5">
-          <Encabezado icono={<FileText size={15} className="text-slate-700" />} titulo="Resumen ejecutivo" />
-          <TextoIA texto={evaluacion.resumen} className="text-sm leading-relaxed text-slate-700" />
+          <Encabezado icono={<FileText size={15} className="text-slate-700 dark:text-slate-300" />} titulo="Resumen ejecutivo" />
+          <TextoIA texto={evaluacion.resumen} className="text-sm leading-relaxed text-slate-700 dark:text-slate-300" />
           {!tieneRiesgos && enlaceCarta}
         </div>
       ),
@@ -300,10 +300,10 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       content: (
         <div className="flex flex-1 flex-col gap-2.5">
           <Encabezado
-            icono={<AlertTriangle size={15} className="text-amber-600" />}
+            icono={<AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />}
             titulo="Riesgos detectados"
             extra={
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800">
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
                 {evaluacion.riesgos.length}
               </span>
             }
@@ -330,8 +330,8 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       {evaluacion.cartaSolicitud && <CartaSolicitud id={ID_CARTA} texto={evaluacion.cartaSolicitud} />}
 
       {/* Costo y modelo sirven para medir, no para decidir: quedan plegados al final. */}
-      <details className="px-1 text-xs text-slate-500">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-slate-700 [&::-webkit-details-marker]:hidden">
+      <details className="px-1 text-xs text-slate-500 dark:text-slate-400">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
           <Info size={13} />
           Detalles técnicos
         </summary>
@@ -354,19 +354,19 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
     const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
     const riesgos = evaluacion.riesgos.length;
     return (
-      <div className="space-y-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+      <div className="space-y-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-500/30 dark:bg-[#121824]">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium text-slate-900">
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
             El agente marcó {cumplen} de {evaluables} requisitos como cumplidos
             {riesgos > 0 ? ` y detectó ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}.` : "."}
           </p>
-          <ul className="space-y-1 text-sm text-slate-600">
+          <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
             <li className="flex items-start gap-2">
-              <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" />
+              <Check size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>Aprobar pasa el proyecto a formulación.</span>
             </li>
             <li className="flex items-start gap-2">
-              <XCircle size={14} className="mt-0.5 shrink-0 text-rose-600" />
+              <XCircle size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
               <span>Rechazar lo devuelve a borrador para completar el expediente.</span>
             </li>
           </ul>
@@ -379,33 +379,33 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
   if (evaluacion?.estado === "aprobada" || evaluacion?.estado === "rechazada") {
     const aprobada = evaluacion.estado === "aprobada";
     return (
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]">
         <div className="flex items-center gap-2">
           {aprobada ? (
-            <CheckCircle2 size={16} className="text-emerald-600" />
+            <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <XCircle size={16} className="text-rose-600" />
+            <XCircle size={16} className="text-rose-600 dark:text-rose-400" />
           )}
-          <p className="text-sm font-medium text-slate-900">
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
             {aprobada
               ? "Evaluación aprobada. El proyecto pasó a formulación."
               : "Evaluación rechazada. Ajusta el expediente y vuelve a evaluarlo."}
           </p>
         </div>
         {evaluacion.comentarioRevision ? (
-          <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-            <p className="mb-1 text-xs font-medium text-slate-500">Comentario de revisión</p>
+          <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-white/5 dark:text-slate-300">
+            <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">Comentario de revisión</p>
             <p className="whitespace-pre-line leading-relaxed">{evaluacion.comentarioRevision}</p>
           </div>
         ) : (
-          <p className="text-xs text-slate-500">No se registraron comentarios en esta revisión.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">No se registraron comentarios en esta revisión.</p>
         )}
       </div>
     );
   }
 
   return (
-    <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500">
+    <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
       Cuando el agente termine, aquí apruebas o rechazas su evaluación.
     </p>
   );

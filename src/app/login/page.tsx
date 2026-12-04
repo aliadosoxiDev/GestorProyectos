@@ -14,7 +14,11 @@ async function MensajeError({ searchParams }: { searchParams: PageProps<"/login"
   const { error } = await searchParams;
   const mensaje = typeof error === "string" ? ERRORES[error] : undefined;
   if (!mensaje) return null;
-  return <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{mensaje}</p>;
+  return (
+    <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
+      {mensaje}
+    </p>
+  );
 }
 
 export default function LoginPage(props: PageProps<"/login">) {
@@ -24,8 +28,8 @@ export default function LoginPage(props: PageProps<"/login">) {
         <MensajeError searchParams={props.searchParams} />
       </Suspense>
       <BotonGoogle />
-      <div className="flex items-center gap-3 text-xs text-slate-400">
-        <span className="h-px flex-1 bg-slate-200" />o con tu correo<span className="h-px flex-1 bg-slate-200" />
+      <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />o con tu correo<span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
       </div>
       <FormularioAcceso
         accion={entrar}
@@ -37,10 +41,10 @@ export default function LoginPage(props: PageProps<"/login">) {
         ]}
       />
       <div className="flex justify-between text-sm">
-        <Link href="/login/recuperar" className="text-slate-600 hover:underline">
+        <Link href="/login/recuperar" className="text-slate-600 hover:underline dark:text-slate-400">
           ¿Olvidaste tu contraseña?
         </Link>
-        <Link href="/login/registro" className="font-medium text-slate-900 hover:underline">
+        <Link href="/login/registro" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
           Crear cuenta
         </Link>
       </div>

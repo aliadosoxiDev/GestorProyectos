@@ -25,7 +25,7 @@ export function BotonEvaluar({
       disabled={pendiente || deshabilitado}
       className={
         secundario
-          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
           : "boton-marca inline-flex cursor-pointer items-center gap-1.5 px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
       }
     >
@@ -60,23 +60,23 @@ export function FormularioRevision({ evaluacionId }: { evaluacionId: string }) {
     <div className="space-y-3">
       <AutoRefresco activo={enviada !== null} cadaMs={1500} />
       <label className="block space-y-1.5">
-        <span className="text-xs font-medium text-slate-600">Comentario para el equipo (opcional)</span>
+        <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Comentario para el equipo (opcional)</span>
         <textarea
           value={comentario}
           onChange={(e) => setComentario(e.target.value)}
           placeholder="Qué falta, qué ajustar o por qué lo apruebas"
           rows={3}
           disabled={ocupado}
-          className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+          className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60 dark:border-white/15 dark:bg-[#0e131e] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-500/20"
         />
       </label>
-      {error && <p className="text-xs text-red-700">{error}</p>}
+      {error && <p className="text-xs text-red-700 dark:text-red-400">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           onClick={() => decidir(false)}
           disabled={ocupado}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-rose-500/40 dark:hover:bg-rose-950/50 dark:hover:text-rose-300"
         >
           <X size={14} />
           {enviada === "rechazar" ? "Registrando…" : "Rechazar"}

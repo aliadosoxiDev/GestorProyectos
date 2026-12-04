@@ -9,7 +9,7 @@ async function Formulario() {
   const usuario = await requireUser();
   return (
     <>
-      <p className="text-sm text-slate-600">Elige una nueva contraseña para {usuario.email}.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">Elige una nueva contraseña para {usuario.email}.</p>
       <FormularioAcceso
         accion={cambiarContrasena}
         boton="Guardar contraseña"

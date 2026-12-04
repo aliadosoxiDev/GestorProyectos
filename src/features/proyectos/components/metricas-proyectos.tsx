@@ -35,13 +35,13 @@ export function MetricasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {metricas.map(({ titulo, valor, detalle, Icono }) => (
-        <div key={titulo} className="rounded-lg border border-slate-200 bg-white p-4">
-          <dt className="flex items-center justify-between gap-2 text-sm text-slate-500">
+        <div key={titulo} className="rounded-lg border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-[#121824]">
+          <dt className="flex items-center justify-between gap-2 text-sm text-slate-500 dark:text-slate-400">
             {titulo}
-            <Icono className="size-4 text-slate-400" aria-hidden />
+            <Icono className="size-4 text-slate-400 dark:text-slate-500" aria-hidden />
           </dt>
-          <dd className="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">{valor}</dd>
-          <dd className="mt-0.5 text-xs text-slate-500">{detalle}</dd>
+          <dd className="mt-2 text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">{valor}</dd>
+          <dd className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{detalle}</dd>
         </div>
       ))}
     </dl>

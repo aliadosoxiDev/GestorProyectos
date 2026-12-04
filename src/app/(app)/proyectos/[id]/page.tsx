@@ -69,7 +69,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       <div className="min-w-0 flex-1 lg:overflow-y-auto">
         <AutoRefresco activo={procesando} />
         {/* Banner de borde a borde: qué es el proyecto. En qué paso va lo cuenta la ruta vertical de abajo. */}
-        <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0">
+        <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0 dark:border-white/10 dark:bg-[#101622]">
           <div className="mx-auto w-full max-w-5xl px-6 pt-6 pb-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 space-y-3">
@@ -79,10 +79,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                     <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
                   </h1>
                 </div>
-                <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
+                <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
                   {datos.map((d) => (
                     <div key={d.etiqueta} title={d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
-                      <dt className="shrink-0 text-slate-400">
+                      <dt className="shrink-0 text-slate-400 dark:text-slate-500">
                         {d.icono}
                         <span className="sr-only">{d.etiqueta}</span>
                       </dt>
@@ -139,8 +139,8 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           >
             <div className="space-y-3">
               {desactualizada && (
-                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
                   Subiste documentos después de esta evaluación. Vuelve a evaluar para que el resultado los tenga en cuenta.
                 </p>
               )}
@@ -158,7 +158,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           </div>
         </div>
       </div>
-      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0d0e12] lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 xl:w-[30rem]">
+      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-[#0d0e12] lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10">
         <ChatOxia
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
@@ -172,7 +172,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
 
 export default function ProyectoPage(props: PageProps<"/proyectos/[id]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500">Cargando proyecto…</p>}>
+    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando proyecto…</p>}>
       <DetalleProyecto params={props.params} />
     </Suspense>
   );

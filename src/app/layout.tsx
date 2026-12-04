@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { ProveedorTema } from "@/components/proveedor-tema";
+import { SCRIPT_TEMA } from "@/lib/tema";
 import "./globals.css";
 
 // Tipografía del sitio de Aliados Oxi.
@@ -14,8 +16,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">{children}</body>
+    <html lang="es" suppressHydrationWarning className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
+      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900 dark:bg-[#0b0f17] dark:text-slate-100">
+        <ProveedorTema>{children}</ProveedorTema>
+      </body>
     </html>
   );
 }
