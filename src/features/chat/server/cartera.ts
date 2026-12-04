@@ -91,7 +91,7 @@ export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()):
     content: [
       {
         type: "text",
-        text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, linea: null }),
+        text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null }),
         providerOptions: CACHE,
       },
       {

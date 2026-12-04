@@ -11,11 +11,13 @@ import {
 } from "./consulta-referencia";
 import { ANEXO_1, INDICE, type PiezaReferencia } from "./referencia";
 
+const FIDUCIA_FACTIBILIDAD = { opcion: "fiducia", fase: "factibilidad" } as const;
+
 const leer = (p: PiezaReferencia) => readFileSync(path.join(process.cwd(), "data/referencia", p.ruta), "utf8");
 
 describe("índice para el prompt", () => {
   it("marca la sección del Anexo 1 de la línea del proyecto y lista las secciones", () => {
-    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", linea: "educacion" });
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: "educacion" });
     expect(texto).toContain(`${ANEXO_1}/04-educacion-publica`);
     expect(texto.match(/\[LÍNEA DEL PROYECTO\]/g)).toHaveLength(1);
     expect(texto).toMatch(/04-educacion-publica.*\[LÍNEA DEL PROYECTO\]/);
@@ -23,14 +25,14 @@ describe("índice para el prompt", () => {
   });
 
   it("la modalidad ordinaria no ve la normativa de OXI-R", () => {
-    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_tradicional", linea: null });
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_tradicional", catalogo: FIDUCIA_FACTIBILIDAD, linea: null });
     expect(texto).not.toContain("manual-operativo-oxi-r");
     expect(texto).not.toContain("decreto-1389-2026");
     expect(texto).toContain("no tiene línea de inversión");
   });
 
   it("sin modalidad (chat de cartera) ve todo y dice a qué modalidad aplica cada documento", () => {
-    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, linea: null });
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null });
     expect(texto).toContain("manual-operativo-oxi-r");
     expect(texto).toMatch(/manual-operativo-oxi-r.*Solo aplica a Obras por Impuestos para la Reconstrucción/);
     expect(texto).not.toContain("[LÍNEA DEL PROYECTO]");
@@ -38,8 +40,29 @@ describe("índice para el prompt", () => {
     expect(resolverPieza(INDICE, { uso: "chat", modalidad: null, id: "decreto-1389-2026" })).not.toBeNull();
   });
 
+  it("marca la lista de la ART de la opción y la fase del proyecto sin ocultar las demás", () => {
+    const texto = indiceParaPrompt(INDICE, {
+      uso: "chat",
+      modalidad: "oxi_tradicional",
+      catalogo: { opcion: "convenio", fase: "prefactibilidad" },
+      linea: "educacion",
+    });
+    expect(texto.match(/\[LISTA DEL PROYECTO\] \(unos/g)).toHaveLength(1);
+    expect(texto).toMatch(/anexo-20-lista-habilitantes-prefactibilidad-convenio.*Aplica a Convenio, prefactibilidad\. \[LISTA DEL PROYECTO\]/);
+    expect(texto).toMatch(/anexo-10-lista-habilitantes-factibilidad:.*Aplica a Fiducia, factibilidad\./);
+    expect(texto).toContain("anexo-21-lista-habilitantes-factibilidad-convenio");
+    expect(texto).toContain("anexo-7-lista-habilitantes-prefactibilidad");
+    expect(texto).toContain("El proyecto va por Convenio en prefactibilidad");
+  });
+
+  it("en el chat de cartera no marca ninguna lista", () => {
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null });
+    expect(texto).not.toContain("[LISTA DEL PROYECTO]");
+    expect(texto).toMatch(/anexo-21-lista-habilitantes-factibilidad-convenio.*Aplica a Convenio, factibilidad\./);
+  });
+
   it("es corto frente a la biblioteca", () => {
-    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", linea: "educacion" });
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: "educacion" });
     // Unos 3.300 tokens como mucho, con 30 documentos en la biblioteca.
     expect(texto.length).toBeLessThan(10_000);
   });

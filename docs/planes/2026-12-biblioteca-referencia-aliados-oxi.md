@@ -112,7 +112,10 @@ Sigue el formulador, cuando exista.
 **Listas de Convenio y de prefactibilidad (dic. 2026).** Entraron el Anexo 21 (factibilidad,
 Convenio), el Anexo 7 (prefactibilidad, Fiducia) y el Anexo 20 (prefactibilidad, Convenio), los
 tres de ago. 2026. Las cuatro listas de la ART (con el Anexo 10) llevan `opciones` y `fases` en el
-manifiesto, y el evaluador recibe solo la de la opción y la fase del proyecto. Cada una es también
+manifiesto, y el evaluador recibe solo la de la opción y la fase del proyecto. El chat ve las
+cuatro en su índice, cada una con la opción y la fase a las que aplica, y la del proyecto marcada
+`[LISTA DEL PROYECTO]`: las demás le sirven para comparar (qué cambia si el proyecto pasa a
+Convenio, por ejemplo). Cada una es también
 un catálogo de requisitos: ver
 [Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
 

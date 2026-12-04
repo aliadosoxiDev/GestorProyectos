@@ -92,7 +92,12 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
     { type: "text" as const, text: descripcionProyecto(proyecto) },
     {
       type: "text" as const,
-      text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: proyecto.modalidad, linea: proyecto.lineaInversion }),
+      text: indiceParaPrompt(INDICE, {
+        uso: "chat",
+        modalidad: proyecto.modalidad,
+        catalogo: { opcion: proyecto.opcion, fase: proyecto.fase },
+        linea: proyecto.lineaInversion,
+      }),
     },
     { type: "text" as const, text: "=== EXPEDIENTE DEL PROYECTO ===" },
     ...(await partesDeExpediente(documentos, presupuestoExpediente(), "el chat")),

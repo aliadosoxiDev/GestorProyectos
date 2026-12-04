@@ -1,5 +1,5 @@
 import "server-only";
-import type { LineaInversion, Modalidad } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
 import {
   ANEXO_1,
   SECCION_ANEXO_1,
@@ -91,16 +91,44 @@ const NOMBRE_MODALIDAD: Record<Modalidad, string> = {
   oxi_tradicional: "Obras por Impuestos",
 };
 
+const NOMBRE_OPCION: Record<OpcionVinculacion, string> = { fiducia: "Fiducia", convenio: "Convenio" };
+const NOMBRE_FASE: Record<FaseProyecto, string> = { prefactibilidad: "prefactibilidad", factibilidad: "factibilidad" };
+
+/** Opción de vinculación y fase del proyecto. Null en el chat de cartera. */
+export type CatalogoProyecto = { opcion: OpcionVinculacion; fase: FaseProyecto } | null;
+
+/** Si el documento es de unas opciones o fases, cuáles: "Fiducia, factibilidad". */
+function alcance(d: DocumentoReferencia): string | null {
+  if (!d.opciones && !d.fases) return null;
+  const opciones = d.opciones?.map((o) => NOMBRE_OPCION[o]).join(" y ");
+  const fases = d.fases?.map((f) => NOMBRE_FASE[f]).join(" y ");
+  return [opciones, fases].filter(Boolean).join(", ");
+}
+
+/** Sin `opciones` o `fases`, el documento vale para todas. */
+function esDelCatalogo(d: DocumentoReferencia, catalogo: NonNullable<CatalogoProyecto>): boolean {
+  return (!d.opciones || d.opciones.includes(catalogo.opcion)) && (!d.fases || d.fases.includes(catalogo.fase));
+}
+
 /**
  * Índice de la biblioteca para el prompt: id, título, versión, tamaño y para
  * qué sirve cada documento. Marca la sección del Anexo 1 de la línea del
- * proyecto. Ocupa unos pocos miles de tokens y cambia solo con la modalidad y
- * la línea, así que entra en el caché. Con `modalidad` null lista todos los
- * documentos y dice a qué modalidad aplica cada uno.
+ * proyecto. Ocupa unos pocos miles de tokens y cambia solo con la modalidad, la
+ * opción, la fase y la línea, así que entra en el caché. Con `modalidad` null
+ * lista todos los documentos y dice a qué modalidad aplica cada uno.
+ *
+ * Las listas de la ART de otra opción o fase no se ocultan: sirven para
+ * comparar (por ejemplo, qué cambia si el proyecto pasa a Convenio). Cada una
+ * dice a qué opción y fase aplica, y la del proyecto va marcada.
  */
 export function indiceParaPrompt(
   indice: IndiceReferencia,
-  { uso, modalidad, linea }: { uso: UsoReferencia; modalidad: Modalidad | null; linea: LineaInversion | null },
+  {
+    uso,
+    modalidad,
+    catalogo,
+    linea,
+  }: { uso: UsoReferencia; modalidad: Modalidad | null; catalogo: CatalogoProyecto; linea: LineaInversion | null },
 ): string {
   const docs = documentosConsultables(indice, uso, modalidad);
   const seccionLinea = linea ? SECCION_ANEXO_1[linea] : null;
@@ -111,7 +139,10 @@ export function indiceParaPrompt(
       const version = d.version ? `, versión ${d.version}` : "";
       const soloPara =
         !modalidad && d.modalidades ? ` Solo aplica a ${d.modalidades.map((m) => NOMBRE_MODALIDAD[m]).join(" y ")}.` : "";
-      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${soloPara}`;
+      const deAlcance = alcance(d);
+      const aplica = deAlcance ? ` Aplica a ${deAlcance}.` : "";
+      const marca = deAlcance && catalogo && esDelCatalogo(d, catalogo) ? " [LISTA DEL PROYECTO]" : "";
+      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${soloPara}${aplica}${marca}`;
       if (!d.secciones) return [`${cabeza} (unos ${formatoNumero(d.tokens)} tokens)`];
       return [
         `${cabeza} Se lee por secciones:`,
@@ -128,7 +159,12 @@ export function indiceParaPrompt(
     : modalidad
       ? ["El proyecto no tiene línea de inversión registrada: si la pregunta depende de los requisitos sectoriales, pregunta cuál es."]
       : ["Si la pregunta depende de los requisitos sectoriales, usa la línea de inversión del proyecto del que se habla, o pregunta cuál es."];
-  return ["=== BIBLIOTECA DE REFERENCIA DE ALIADOS OXI (índice) ===", ...grupos, ...sinLinea].join("\n");
+  const listaDelProyecto = catalogo
+    ? [
+        `El proyecto va por ${NOMBRE_OPCION[catalogo.opcion]} en ${NOMBRE_FASE[catalogo.fase]}. Para lo que exige al proyecto, usa la lista marcada [LISTA DEL PROYECTO]. Las de otra opción o fase sirven solo para comparar: si citas una, di que no es la del proyecto.`,
+      ]
+    : [];
+  return ["=== BIBLIOTECA DE REFERENCIA DE ALIADOS OXI (índice) ===", ...grupos, ...listaDelProyecto, ...sinLinea].join("\n");
 }
 
 /** Página en la que está el carácter `pos`: la última marca `[Página N]` antes de él. */
