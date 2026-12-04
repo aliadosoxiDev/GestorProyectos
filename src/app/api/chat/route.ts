@@ -32,8 +32,7 @@ export async function POST(req: Request) {
     return error(500, "No se pudo leer la cartera de proyectos. Intenta de nuevo.");
   }
 
-  const { conversacionId, pregunta, modelo, esfuerzo } = turno;
-  const titulo = pregunta.parts[0]?.type === "text" ? pregunta.parts[0].text.slice(0, 120) : "";
+  const { conversacionId, pregunta, titulo, modelo, esfuerzo } = turno;
   const propia = await asegurarConversacion({
     id: conversacionId,
     proyectoId: null,

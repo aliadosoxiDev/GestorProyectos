@@ -7,6 +7,8 @@ export type TurnoLeido =
       ok: true;
       conversacionId: string;
       pregunta: UIMessage;
+      /** Título para una conversación nueva: el inicio de la pregunta. */
+      titulo: string;
       modelo: string | undefined;
       esfuerzo: Esfuerzo | undefined;
     }
@@ -33,6 +35,7 @@ export async function leerTurnoChat(req: Request): Promise<TurnoLeido> {
     ok: true,
     conversacionId: turno.data.conversacionId,
     pregunta: { id: turno.data.mensaje.id, role: "user", parts: [{ type: "text", text: texto }] },
+    titulo: texto.slice(0, 120),
     modelo: turno.data.modelo,
     esfuerzo: turno.data.esfuerzo,
   };
