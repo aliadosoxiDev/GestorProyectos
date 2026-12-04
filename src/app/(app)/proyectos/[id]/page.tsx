@@ -71,7 +71,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
   return (
     <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
-      <div className="min-w-0 flex-1 lg:overflow-y-auto">
+      <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
         <AutoRefresco activo={procesando} />
         {/* Banner de borde a borde: qué es el proyecto. En qué paso va lo cuenta la ruta vertical de abajo. */}
         <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0 dark:border-white/10 dark:bg-[#101622]">

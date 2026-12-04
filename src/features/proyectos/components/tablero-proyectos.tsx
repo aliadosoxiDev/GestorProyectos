@@ -229,7 +229,7 @@ function Columna({
         </span>
       </header>
       {/* Cada columna desplaza sus tarjetas por dentro. */}
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      <ul className="scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {proyectos.map((p) => (
           <li key={p.id}>
             <TarjetaArrastrable proyecto={p} recienArrastrado={recienArrastrado} />

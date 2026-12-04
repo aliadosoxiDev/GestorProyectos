@@ -98,3 +98,55 @@
   background-color: rgb(255 255 255 / 0.1);
   color: #f8fafc;
 }
+
+/* Barras de desplazamiento discretas en tablas y bloques de código de Streamdown. */
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+):hover {
+  scrollbar-color: var(--scroll-thumb-hover) transparent;
+}
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+)::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+)::-webkit-scrollbar-track,
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+)::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--scroll-thumb);
+}
+:is(
+  [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),
+  [data-streamdown="code-block-body"],
+  [data-streamdown="raw-code-block"]
+):hover::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb-hover);
+}

@@ -97,6 +97,8 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgb(255 255 255 / 0.1);
   --sidebar-ring: #60a5fa;
+  --scroll-thumb: rgb(15 23 42 / 0.14);
+  --scroll-thumb-hover: rgb(15 23 42 / 0.28);
 }
 
 .dark {
@@ -131,6 +133,8 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgb(255 255 255 / 0.1);
   --sidebar-ring: #60a5fa;
+  --scroll-thumb: rgb(255 255 255 / 0.16);
+  --scroll-thumb-hover: rgb(255 255 255 / 0.3);
 }
 
 @layer base {
@@ -170,36 +174,26 @@
     linear-gradient(135deg, #f8bf92 0%, #f08a4e 45%, #e5533a 100%);
 }
 
-/* Barra de desplazamiento discreta para paneles con lista larga. */
+/* Barra de desplazamiento discreta (vertical y horizontal) para paneles y tablas. */
 .scroll-sutil {
   scrollbar-width: thin;
-  scrollbar-color: rgb(15 23 42 / 0.14) transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 .scroll-sutil:hover {
-  scrollbar-color: rgb(15 23 42 / 0.28) transparent;
+  scrollbar-color: var(--scroll-thumb-hover) transparent;
 }
 .scroll-sutil::-webkit-scrollbar {
   width: 5px;
+  height: 5px;
 }
-.scroll-sutil::-webkit-scrollbar-track {
+.scroll-sutil::-webkit-scrollbar-track,
+.scroll-sutil::-webkit-scrollbar-corner {
   background: transparent;
 }
 .scroll-sutil::-webkit-scrollbar-thumb {
   border-radius: 9999px;
-  background: rgb(15 23 42 / 0.14);
+  background: var(--scroll-thumb);
 }
 .scroll-sutil:hover::-webkit-scrollbar-thumb {
-  background: rgb(15 23 42 / 0.28);
-}
-.dark .scroll-sutil {
-  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
-}
-.dark .scroll-sutil:hover {
-  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
-}
-.dark .scroll-sutil::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.16);
-}
-.dark .scroll-sutil:hover::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.3);
+  background: var(--scroll-thumb-hover);
 }

@@ -90,7 +90,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <Volver />
             </Suspense>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 py-8">{children}</div>
+          <div className="scroll-sutil flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 py-8">{children}</div>
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
