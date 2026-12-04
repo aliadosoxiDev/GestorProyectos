@@ -1,3 +1,4 @@
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,7 +60,11 @@ export default function InicioPage({ searchParams }: PageProps<"/">) {
     <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Proyectos</h1>
-        <Link href="/proyectos/nuevo" className="boton-marca px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90">
+        <Link
+          href="/proyectos/nuevo"
+          className="boton-marca group flex items-center gap-2 py-2 pr-5 pl-4 text-sm font-semibold transition-opacity hover:opacity-90"
+        >
+          <PlusIcon aria-hidden="true" strokeWidth={3} className="size-5 shrink-0 transition-transform duration-200 group-hover:rotate-90" />
           Nuevo proyecto
         </Link>
       </div>
