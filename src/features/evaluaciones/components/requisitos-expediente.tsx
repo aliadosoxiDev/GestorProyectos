@@ -18,7 +18,7 @@ export function RequisitosExpediente({ requisitos }: { requisitos: Item[] }) {
       </div>
 
       {requisitos.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">No hay requisitos cargados para esta modalidad.</p>
+        <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">No hay requisitos cargados para esta modalidad, opción y fase.</p>
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-white/10">
           {[...categorias].map(([categoria, lista]) => (

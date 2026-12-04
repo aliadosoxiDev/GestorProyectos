@@ -80,7 +80,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 
 - **Esquema**: lo crean las migraciones de Drizzle, igual que en remoto. `supabase/migrations/`
   no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.
-  Después de `pnpm db:generate`, aplica con `pnpm db:migrate` o `pnpm supabase:setup`.
+  Después de `pnpm db:generate`, aplica con `pnpm supabase:setup` (migraciones y seed) o con
+  `pnpm db:migrate` seguido de `pnpm db:seed`.
 - **Correo y contraseña en local**: no pide confirmar el correo; los enlaces de recuperación
   llegan a Mailpit (`http://127.0.0.1:56324`).
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de
@@ -149,7 +150,10 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 - **Imports profundos, sin barriles**: `@/features/proyectos/data/crear-proyecto`,
   nunca un `index.ts` que reexporte. La única excepción es `src/db/schema/index.ts`.
 - **Cambios de esquema**: edita `src/db/schema/<entidad>.ts` → `pnpm db:generate` →
-  revisa el SQL → `pnpm db:migrate`. No uses `supabase migration`. CI falla si el
+  revisa el SQL → `pnpm db:migrate` → `pnpm db:seed`. El seed va después de cada migración
+  porque el catálogo de requisitos depende del esquema (una lista por modalidad, opción y fase):
+  sin él, la evaluación falla con "No hay requisitos cargados". En producción,
+  `db:migrate:prod` seguido de `db:seed:prod`. No uses `supabase migration`. CI falla si el
   esquema cambia sin su migración. Para SQL a mano (índices, backfills) usa
   `pnpm db:generate:custom` y llena el archivo vacío que crea: nunca edites el journal.
 - **Entornos de BD**: cada archivo `.env*` declara `DB_ENVIRONMENT`. `db:migrate`,
