@@ -40,8 +40,8 @@ describe("índice para el prompt", () => {
 
   it("es corto frente a la biblioteca", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", linea: "educacion" });
-    // Unos 3.000 tokens como mucho.
-    expect(texto.length).toBeLessThan(9_000);
+    // Unos 3.300 tokens como mucho, con 30 documentos en la biblioteca.
+    expect(texto.length).toBeLessThan(10_000);
   });
 });
 

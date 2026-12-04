@@ -59,6 +59,33 @@
       "descripcion": "Lista con la que la ART verifica los requisitos habilitantes de un proyecto en factibilidad."
     },
     {
+      "archivo": "anexo-21.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-factibilidad---convenio---agosto-2026.xlsx",
+      "id": "anexo-21-lista-habilitantes-factibilidad-convenio",
+      "titulo": "Anexo 21. Lista de verificación de requisitos habilitantes en factibilidad (Convenio)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": ["evaluador", "formulador", "chat"],
+      "descripcion": "Versión Convenio del Anexo 10: admite PDET, departamentos amazónicos y más sectores."
+    },
+    {
+      "archivo": "anexo-7.-lista-de-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---fiducia---agosto-2026.xlsx",
+      "id": "anexo-7-lista-habilitantes-prefactibilidad",
+      "titulo": "Anexo 7. Lista de verificación de requisitos habilitantes en prefactibilidad (Fiducia)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": ["formulador", "chat"],
+      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión)."
+    },
+    {
+      "archivo": "anexo-20.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---convenio---agosto-2026.xlsx",
+      "id": "anexo-20-lista-habilitantes-prefactibilidad-convenio",
+      "titulo": "Anexo 20. Lista de verificación de requisitos habilitantes en prefactibilidad (Convenio)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": ["formulador", "chat"],
+      "descripcion": "Versión Convenio del Anexo 7."
+    },
+    {
       "archivo": "10. Check List - Documentos MGA_.xlsx",
       "id": "checklist-documentos-mga",
       "titulo": "Checklist de anexos MGA",

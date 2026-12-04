@@ -257,6 +257,55 @@
       "ruta": "textos/anexo-10-lista-habilitantes-factibilidad.md"
     },
     {
+      "id": "anexo-21-lista-habilitantes-factibilidad-convenio",
+      "titulo": "Anexo 21. Lista de verificación de requisitos habilitantes en factibilidad (Convenio)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Versión Convenio del Anexo 10: admite PDET, departamentos amazónicos y más sectores.",
+      "archivo": "anexo-21.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-factibilidad---convenio---agosto-2026.xlsx",
+      "sha256": "fcb5aae098f0b9cbf44be72eed595b7dd1b35a1cc930589577cfac10048c3996",
+      "paginas": 0,
+      "tokens": 4847,
+      "ruta": "textos/anexo-21-lista-habilitantes-factibilidad-convenio.md"
+    },
+    {
+      "id": "anexo-7-lista-habilitantes-prefactibilidad",
+      "titulo": "Anexo 7. Lista de verificación de requisitos habilitantes en prefactibilidad (Fiducia)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión).",
+      "archivo": "anexo-7.-lista-de-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---fiducia---agosto-2026.xlsx",
+      "sha256": "70dda6a0f7ed576ac1f5b87c248d83991cd8b82a1a37d7417433a622ad4f43de",
+      "paginas": 0,
+      "tokens": 3381,
+      "ruta": "textos/anexo-7-lista-habilitantes-prefactibilidad.md"
+    },
+    {
+      "id": "anexo-20-lista-habilitantes-prefactibilidad-convenio",
+      "titulo": "Anexo 20. Lista de verificación de requisitos habilitantes en prefactibilidad (Convenio)",
+      "tipo": "lista",
+      "version": "ago. 2026",
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "descripcion": "Versión Convenio del Anexo 7.",
+      "archivo": "anexo-20.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---convenio---agosto-2026.xlsx",
+      "sha256": "6dd0826a8315691a5ff45ca571a976489e7d6184abff09a0196801297eb6a9c5",
+      "paginas": 0,
+      "tokens": 3969,
+      "ruta": "textos/anexo-20-lista-habilitantes-prefactibilidad-convenio.md"
+    },
+    {
       "id": "checklist-documentos-mga",
       "titulo": "Checklist de anexos MGA",
       "tipo": "lista",
