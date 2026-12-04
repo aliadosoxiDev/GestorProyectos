@@ -120,6 +120,14 @@
   -webkit-user-select: none;
 }
 
+.animated-list__item--custom {
+  display: block;
+  padding: 0;
+  cursor: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .animated-list[data-animated] .animated-list__item:not([data-state]) {
   opacity: 0;
 }

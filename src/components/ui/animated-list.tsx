@@ -16,11 +16,13 @@ import "./animated-list.css";
 export type ItemLista = {
   id: string;
   icono?: ReactNode;
-  titulo: ReactNode;
+  titulo?: ReactNode;
   descripcion?: ReactNode;
   meta?: ReactNode;
   /** Control al final de la fila (p. ej. quitar). Sus clics no seleccionan la fila. */
   accion?: ReactNode;
+  /** Contenido libre de la fila (p. ej. columnas tipo tabla). Reemplaza la disposición estándar. */
+  contenido?: ReactNode;
 };
 
 type Animacion = "pop" | "slide" | "fade" | "none";
@@ -53,6 +55,7 @@ const size = (value: number | string) => (typeof value === "number" ? `${value}p
 
 export function AnimatedList({
   items,
+  header,
   onItemSelect,
   initialSelectedIndex = -1,
   selectOnHover = true,
@@ -75,6 +78,8 @@ export function AnimatedList({
   "aria-label": ariaLabel,
 }: {
   items: ItemLista[];
+  /** Cabecera fija encima del área con scroll (p. ej. encabezados de columnas). */
+  header?: ReactNode;
   onItemSelect?: (item: ItemLista, index: number) => void;
   initialSelectedIndex?: number;
   selectOnHover?: boolean;
@@ -256,14 +261,17 @@ export function AnimatedList({
       const s = settingsRef.current;
       const top = viewport.scrollTop;
       const view = viewport.clientHeight;
+      // En filas altas el umbral se acota a la zona de desvanecido para que no desaparezcan en medio de la vista.
+      const cap = Math.max(24, s.fadeSize * 0.75);
       let order = 0;
       itemRefs.current.forEach((item, index) => {
         const box = boxes[index];
         if (!item || !box) return;
         const start = box[0] - top;
         const overlap = Math.min(view, start + box[1]) - Math.max(0, start);
+        const threshold = Math.min(Math.min(box[1], view) * 0.5, cap);
         const hidden =
-          current !== "none" && overlap < Math.min(box[1], view) * 0.5 && !(s.animateOnce && item.dataset.seen);
+          current !== "none" && overlap < threshold && !(s.animateOnce && item.dataset.seen);
         const state: Estado = hidden ? (start + box[1] / 2 < view / 2 ? "above" : "below") : "in";
         if (state === item.dataset.state) return;
         const delay = entrance && !hidden ? (order++ * Math.max(0, s.stagger)).toFixed(3) : 0;
@@ -292,6 +300,8 @@ export function AnimatedList({
         for (const element of elements) element.style.transition = transition;
       }
       measure();
+      updateFades();
+      place(true);
       reveal(restyle.length > 0);
     };
 
@@ -459,6 +469,7 @@ export function AnimatedList({
         } as CSSProperties
       }
     >
+      {header}
       <div
         ref={viewportRef}
         className={`animated-list__viewport${displayScrollbar ? "" : " animated-list__viewport--bare"}`}
@@ -482,7 +493,7 @@ export function AnimatedList({
                   itemRefs.current[index] = element;
                 }}
                 id={`${baseId}-${index}`}
-                className={`animated-list__item ${itemClassName}`.trim()}
+                className={`animated-list__item${item.contenido ? " animated-list__item--custom" : ""} ${itemClassName}`.trim()}
                 role="option"
                 aria-selected={isSelected}
                 data-index={index}
@@ -490,16 +501,20 @@ export function AnimatedList({
                 onPointerEnter={selectOnHover ? () => hover(index) : undefined}
                 onClick={() => choose(item, index)}
               >
-                {item.icono && <span className="animated-list__lead">{item.icono}</span>}
-                <span className="animated-list__text">
-                  <span className="animated-list__title">{item.titulo}</span>
-                  {item.descripcion && <span className="animated-list__description">{item.descripcion}</span>}
-                </span>
-                {item.meta && <span className="animated-list__meta">{item.meta}</span>}
-                {item.accion && (
-                  <span className="animated-list__action" onClick={(event) => event.stopPropagation()}>
-                    {item.accion}
-                  </span>
+                {item.contenido ?? (
+                  <>
+                    {item.icono && <span className="animated-list__lead">{item.icono}</span>}
+                    <span className="animated-list__text">
+                      <span className="animated-list__title">{item.titulo}</span>
+                      {item.descripcion && <span className="animated-list__description">{item.descripcion}</span>}
+                    </span>
+                    {item.meta && <span className="animated-list__meta">{item.meta}</span>}
+                    {item.accion && (
+                      <span className="animated-list__action" onClick={(event) => event.stopPropagation()}>
+                        {item.accion}
+                      </span>
+                    )}
+                  </>
                 )}
                 <span className="animated-list__rim" aria-hidden="true" />
               </div>
