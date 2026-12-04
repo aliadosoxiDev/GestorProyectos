@@ -16,7 +16,7 @@ export async function obtenerContexto(proyectoId: string) {
       documentos: {
         orderBy: (d, { asc }) => [asc(d.createdAt)],
         columns: { id: true, nombre: true, mimeType: true, storagePath: true, tamanoBytes: true },
-        with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true } } },
+        with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
       },
     },
   });

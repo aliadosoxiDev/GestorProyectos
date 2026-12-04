@@ -27,7 +27,7 @@ const entrada = async (a: Archivo): Promise<DocumentoEntrada> => ({
 });
 
 const armar = async (archivos: Archivo[], presupuesto: Presupuesto, uso: string) =>
-  partesDeExpediente(await Promise.all(archivos.map(entrada)), presupuesto, uso);
+  (await partesDeExpediente(await Promise.all(archivos.map(entrada)), presupuesto, uso)).partes;
 
 const CLAUDE: Presupuesto = { maxTokens: 500_000, maxPaginasArchivo: 500, maxBytesArchivo: 22 * 1024 * 1024, pdfComoArchivo: true };
 
@@ -223,7 +223,7 @@ describe("partesDeExpediente con PDF", () => {
 describe("partesDeExpediente con texto ya extraído", () => {
   it("solo descarga lo que va como archivo", async () => {
     const [doc, notas] = await Promise.all([entrada(pdf([parrafo(1)])), entrada(txt("notas.txt", 100))]);
-    const resultado = await partesDeExpediente([doc, notas], CLAUDE, "una prueba");
+    const { partes: resultado } = await partesDeExpediente([doc, notas], CLAUDE, "una prueba");
     expect(resultado[1]).toMatchObject({ type: "file" });
     expect(doc.descargar).toHaveBeenCalledOnce();
     expect(notas.descargar).not.toHaveBeenCalled();
@@ -243,7 +243,7 @@ describe("partesDeExpediente con texto ya extraído", () => {
       extraido: { estado: "danado", paginas: 0, texto: null },
       descargar: async () => new Uint8Array([1]),
     };
-    const resultado = await partesDeExpediente([doc], CLAUDE, "una prueba");
+    const { partes: resultado } = await partesDeExpediente([doc], CLAUDE, "una prueba");
     expect(resultado[0]).toMatchObject({ text: expect.stringContaining("3 páginas") });
     expect(resultado[1]).toMatchObject({ type: "file" });
   });
@@ -284,11 +284,54 @@ describe("partesDeExpediente con presupuesto", () => {
     expect(Math.abs(largo1.length - largo2.length)).toBeLessThan(100);
   });
 
-  it("rechaza antes de llamar al modelo si ni recortando cabe", async () => {
+  it("deja de leer los más pesados si el reparto queda bajo el mínimo por documento", async () => {
+    const docs = await Promise.all([
+      entrada(txt("manual.txt", 600_000)),
+      entrada(txt("anexo.txt", 300_000)),
+      entrada(txt("carta.txt", 3_000)),
+      entrada(txt("certificado.txt", 3_000)),
+    ]);
+    // Sin el manual, al anexo le quedarían unos 1.400 tokens: menos del mínimo.
+    const { partes, omitidos } = await partesDeExpediente(docs, { ...CLAUDE, maxTokens: 3_500 }, "el chat");
+
+    expect(omitidos).toEqual(["manual.txt", "anexo.txt"]);
+    const textos = partes.map((p) => (p as { text: string }).text);
+    expect(textos[1]).toContain("no leído");
+    expect(textos[3]).toContain("no leído");
+    expect(textos[5]).not.toContain("recortado");
+    expect(textos[7]).not.toContain("recortado");
+  });
+
+  it("omite lo mínimo: los demás quedan recortados al mismo tope", async () => {
+    const docs = await Promise.all(Array.from({ length: 10 }, (_, i) => entrada(txt(`doc${i}.txt`, 30_000))));
+    const { partes, omitidos } = await partesDeExpediente(docs, { ...CLAUDE, maxTokens: 10_000 }, "el chat");
+
+    expect(omitidos.length).toBeGreaterThan(0);
+    expect(omitidos.length).toBeLessThan(10);
+    const leidos = partes.map((p) => (p as { text: string }).text).filter((t) => t.includes("recortado"));
+    expect(leidos).toHaveLength(10 - omitidos.length);
+    // Los encabezados y las notas de recorte no entran en el reparto.
+    const tokens = partes.reduce((acc, p) => acc + (p as { text: string }).text.length, 0) / 3;
+    expect(tokens).toBeLessThanOrEqual(10_000 + 600);
+  });
+
+  it("rechaza antes de llamar al modelo si ni omitiendo cabe", async () => {
     const docs = Array.from({ length: 10 }, (_, i) => txt(`doc${i}.txt`, 30_000));
-    const err = await armar(docs, { ...CLAUDE, maxTokens: 10_000 }, "el chat").catch((e: unknown) => e);
+    const err = await armar(docs, { ...CLAUDE, maxTokens: 100 }, "el chat").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ExpedienteDemasiadoGrandeError);
     expect((err as Error).message).toMatch(/no cabe en el chat.*Quita o divide doc/);
+  });
+});
+
+describe("partesDeExpediente con documentos de la biblioteca", () => {
+  it("no manda ni descarga un documento de referencia y avisa qué es", async () => {
+    const doc = { ...(await entrada(pdf([parrafo(1)]))), referencia: "Manual Operativo, versión 6" };
+    const { partes, omitidos } = await partesDeExpediente([doc], CLAUDE, "una prueba");
+
+    expect(partes).toHaveLength(2);
+    expect((partes[1] as { text: string }).text).toMatch(/biblioteca de referencia \(Manual Operativo, versión 6\)/);
+    expect(doc.descargar).not.toHaveBeenCalled();
+    expect(omitidos).toEqual([]);
   });
 });
 

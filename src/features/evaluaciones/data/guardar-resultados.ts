@@ -15,12 +15,15 @@ export async function guardarResultados({
   proyectoId,
   salida,
   modelo,
+  omitidos,
   usage,
 }: {
   evaluacionId: string;
   proyectoId: string;
   salida: SalidaEvaluador;
   modelo: string;
+  /** Documentos que no cupieron en la llamada y el agente no leyó. */
+  omitidos: string[];
   usage: Consumo;
 }) {
   const proyecto = await db.query.proyectos.findFirst({
@@ -68,6 +71,7 @@ export async function guardarResultados({
         resumen: salida.resumen,
         riesgos: salida.riesgos,
         cartaSolicitud: salida.cartaSolicitud,
+        documentosOmitidos: omitidos,
         tokensEntrada: usage.entrada,
         tokensSalida: usage.salida,
         tokensCacheLectura: usage.cacheLectura,

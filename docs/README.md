@@ -41,6 +41,10 @@ se crea con su primer documento.
 
 ## Índice
 
+### Arquitectura
+
+- [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
+
 ### Operaciones
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
@@ -59,3 +63,7 @@ se crea con su primer documento.
 
 - [2026-12 Subida de documentos falla con `42P10` en Supabase local](incidentes/2026-12-storage-subida-42p10.md)
 - [2026-12 La revisión humana de una evaluación no se refleja hasta recargar](incidentes/2026-12-revision-evaluacion-estado-desfasado.md)
+
+### Archivo
+
+- [2026-12 Expediente que no cabe en una llamada: priorizar y descartar la referencia](archivo/2026-12-expediente-que-no-cabe.md)

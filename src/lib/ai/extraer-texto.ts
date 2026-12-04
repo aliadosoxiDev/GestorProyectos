@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { EstadoTexto } from "@/db/schema";
 import { resumirCsv } from "./partes-documento";
 import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
@@ -9,7 +10,15 @@ import { leerPdf } from "./texto-pdf";
  * otro formato de tablas): los textos guardados con una versión anterior se
  * vuelven a extraer la próxima vez que la IA los necesite.
  */
-export const VERSION_EXTRACCION = 1;
+export const VERSION_EXTRACCION = 2;
+
+/**
+ * SHA-256 del archivo, en hexadecimal: la misma huella que guarda
+ * `pnpm referencia:extraer` en el índice de la biblioteca.
+ */
+export function huellaArchivo(contenido: Uint8Array): string {
+  return createHash("sha256").update(contenido).digest("hex");
+}
 
 /** Lo que se sabe de un documento sin volver a abrirlo. */
 export type TextoExtraido = {

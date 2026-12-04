@@ -66,6 +66,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
         proyectoId,
         salida: evaluacion.salida,
         modelo: evaluacion.modelo,
+        omitidos: evaluacion.omitidos,
         usage: evaluacion.usage,
       }),
     );

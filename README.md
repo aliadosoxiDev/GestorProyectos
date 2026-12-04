@@ -163,6 +163,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
   (catálogo, documentos) va primero y marcado con `CACHE` para abaratar relecturas.
   Para probar sin gastar API, `IA_PROVEEDOR=local` en `.env.local` usa el worker
   local compatible con OpenAI (`IA_LOCAL_URL`, `IA_LOCAL_MODELO`, ver `.env.example`).
+  Pon en `IA_LOCAL_CONTEXTO` el contexto con que arrancó el worker: si no, la app asume
+  131.072 tokens y omite documentos que sí cabrían.
   Volver a Claude es poner `IA_PROVEEDOR=anthropic` y reiniciar `pnpm dev`.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única

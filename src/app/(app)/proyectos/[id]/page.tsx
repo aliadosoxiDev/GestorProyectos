@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AlertTriangle, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import { AlertTriangle, BookOpen, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { AnimatedList } from "@/components/ui/animated-list";
@@ -26,6 +26,7 @@ import { SelectorColor } from "@/features/proyectos/components/selector-color";
 import { colorDe } from "@/features/proyectos/colores";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { requireUser } from "@/lib/auth";
 import { formatoTamano } from "@/lib/formato";
 import { FoldText } from "@/components/ui/fold-text";
@@ -118,6 +119,12 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                     id: d.id,
                     icono: <IconoDocumento nombre={d.nombre} />,
                     titulo: d.nombre,
+                    descripcion: documentoDeReferencia(d.texto?.sha256) && (
+                      <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
+                        <BookOpen size={12} className="shrink-0" />
+                        Documento de la biblioteca de referencia. El agente ya lo conoce y no lo cuenta como soporte, puedes quitarlo.
+                      </span>
+                    ),
                     meta: formatoTamano(d.tamanoBytes),
                     accion: <QuitarDocumento documentoId={d.id} nombre={d.nombre} />,
                   }))}

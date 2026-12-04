@@ -23,7 +23,8 @@ const SRC = path.join(RAIZ, "src");
  */
 const DEPENDENCIAS: Record<string, readonly string[]> = {
   auth: [],
-  proyectos: [],
+  // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
+  proyectos: ["referencia"],
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos y la biblioteca de referencia.

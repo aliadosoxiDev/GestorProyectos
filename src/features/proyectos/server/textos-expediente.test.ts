@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
+import { huellaArchivo, VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
+import { INDICE } from "@/features/referencia/server/referencia";
 import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConTexto } from "./textos-expediente";
 
 vi.mock("../data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
@@ -33,11 +34,34 @@ describe("entradasExpediente", () => {
 
   it("no descarga los documentos que ya tienen texto guardado", async () => {
     const descargar = vi.fn(async () => new Uint8Array());
-    const conTexto = { ...doc(0), texto: { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "guardado" } };
+    const conTexto = { ...doc(0), texto: { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "guardado", sha256: "x" } };
 
     const [entrada] = await entradasExpediente([conTexto], descargar);
 
     expect(entrada.extraido.texto).toBe("guardado");
     expect(descargar).not.toHaveBeenCalled();
+  });
+
+  it("marca el documento de la biblioteca por su huella guardada", async () => {
+    const manual = INDICE.documentos.find((d) => d.id === "manual-operativo-oxi")!;
+    const texto = { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "manual" };
+    const [propio, deReferencia] = await entradasExpediente(
+      [
+        { ...doc(0), texto: { ...texto, sha256: "otra" } },
+        { ...doc(1), texto: { ...texto, sha256: manual.sha256 } },
+      ],
+      async () => new Uint8Array(),
+    );
+
+    expect(propio.referencia).toBeNull();
+    expect(deReferencia.referencia).toBe(`${manual.titulo}, versión ${manual.version}`);
+  });
+
+  it("calcula la huella al extraer y reconoce el archivo", async () => {
+    const contenido = new TextEncoder().encode("contenido del documento");
+    const [entrada] = await entradasExpediente([doc(0)], async () => contenido);
+
+    expect(entrada.referencia).toBeNull();
+    expect(huellaArchivo(contenido)).toMatch(/^[0-9a-f]{64}$/);
   });
 });

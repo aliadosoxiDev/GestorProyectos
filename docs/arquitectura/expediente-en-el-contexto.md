@@ -1,0 +1,46 @@
+# El expediente en el contexto del modelo
+
+El evaluador y el chat mandan el expediente completo en cada llamada, sin RAG. Lo arma
+`partesDeExpediente` en `src/lib/ai/partes-documento.ts`, a partir de lo que prepara
+`entradasExpediente` en `src/features/proyectos/server/textos-expediente.ts`.
+
+## Presupuesto
+
+`presupuestoExpediente` en `src/lib/ai/models.ts` dice cuánto cabe:
+
+| Proveedor | Tokens para el expediente | PDF |
+|---|---|---|
+| Claude | 500.000 | Como archivo hasta 500 páginas y 22 MB, el resto como texto |
+| Worker local | 60 % de `IA_LOCAL_CONTEXTO` (131.072 si no está) | Siempre como texto |
+
+En el evaluador, la biblioteca de referencia ocupa hasta el 40 % de ese presupuesto y el
+expediente usa lo que sobra.
+
+## Cómo se ajusta
+
+1. **Documentos de la biblioteca.** Al extraer el texto se guarda el SHA-256 del archivo en
+   `textos_documento.sha256`. Si coincide con una fuente del índice de la biblioteca
+   (`documentoDeReferencia` en `src/features/referencia/server/referencia.ts`), el documento no se
+   manda: va su encabezado y un aviso de que es referencia y no soporte. La página del proyecto
+   lo marca en la lista de documentos para que quien lo subió lo pueda quitar.
+2. **PDF a texto.** Los PDF más pesados pasan de archivo a texto extraído hasta que caben las
+   páginas, los bytes y los tokens.
+3. **Reparto parejo.** Los textos cortos van completos y los largos se recortan todos al mismo
+   tope.
+4. **Omisión.** Si ese tope queda bajo `MIN_TOKENS_POR_DOCUMENTO` (2.000), se deja de leer el
+   documento de texto más pesado y se vuelve a repartir. El omitido va con su encabezado y un
+   aviso de que existe pero no se leyó. El evaluador guarda los omitidos en
+   `evaluaciones.documentos_omitidos` y el panel de la evaluación los muestra.
+
+`ExpedienteDemasiadoGrandeError` queda para lo que omitir no arregla: escaneados o imágenes que
+superan páginas o bytes, o un expediente en el que no cabe ni un documento.
+
+## Límites conocidos
+
+- El reparto no cuenta los encabezados ni las notas de recorte (unos cientos de tokens).
+- Omitir el más pesado puede dejar sin leer un soporte central (por ejemplo, el documento técnico
+  del proyecto). El aviso lo hace visible, pero no lo resuelve. Para expedientes que no caben de
+  forma habitual, la salida es el RAG o el map-reduce por documento descritos en el
+  [plan archivado](../archivo/2026-12-expediente-que-no-cabe.md).
+- La huella reconoce solo copias exactas del archivo. Una versión distinta o un PDF re-exportado
+  del mismo documento no se reconoce.

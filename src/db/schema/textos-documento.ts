@@ -20,6 +20,12 @@ export const textosDocumento = pgTable("textos_documento", {
   paginas: integer("paginas").notNull().default(0),
   /** Lo que se manda al modelo como texto (resumen en un CSV). Null si no hay texto. */
   texto: text("texto"),
+  /**
+   * SHA-256 del archivo, en hexadecimal. Reconoce los documentos de la
+   * biblioteca de referencia subidos al expediente. Null en textos de versiones
+   * anteriores del extractor.
+   */
+  sha256: text("sha256"),
   ...timestamps,
 }).enableRLS();
 

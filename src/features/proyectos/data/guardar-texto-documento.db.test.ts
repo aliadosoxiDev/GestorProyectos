@@ -22,17 +22,17 @@ describe("guardarTextoDocumento contra Postgres", () => {
   it("reemplaza el texto de una versión anterior", async () => {
     const documentoId = await nuevoDocumento();
 
-    await guardarTextoDocumento({ documentoId, version: 1, estado: "danado", paginas: 0, texto: null });
-    await guardarTextoDocumento({ documentoId, version: 2, estado: "texto", paginas: 0, texto: "# Diagnóstico" });
+    await guardarTextoDocumento({ documentoId, version: 1, estado: "danado", paginas: 0, texto: null, sha256: "a" });
+    await guardarTextoDocumento({ documentoId, version: 2, estado: "texto", paginas: 0, texto: "# Diagnóstico", sha256: "b" });
 
     const filas = await db.select().from(textosDocumento).where(eq(textosDocumento.documentoId, documentoId));
     expect(filas).toHaveLength(1);
-    expect(filas[0]).toMatchObject({ version: 2, estado: "texto", texto: "# Diagnóstico" });
+    expect(filas[0]).toMatchObject({ version: 2, estado: "texto", texto: "# Diagnóstico", sha256: "b" });
   });
 
   it("se borra con el documento", async () => {
     const documentoId = await nuevoDocumento();
-    await guardarTextoDocumento({ documentoId, version: 1, estado: "texto", paginas: 0, texto: "x" });
+    await guardarTextoDocumento({ documentoId, version: 1, estado: "texto", paginas: 0, texto: "x", sha256: "a" });
 
     await db.delete(documentos).where(eq(documentos.id, documentoId));
 

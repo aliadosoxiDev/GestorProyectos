@@ -322,6 +322,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
 
   return (
     <div className="space-y-3">
+      {evaluacion.documentosOmitidos.length > 0 && <AvisoOmitidos nombres={evaluacion.documentosOmitidos} />}
       {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
       <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />
 
@@ -408,5 +409,23 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
     <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
       Cuando el agente termine, aquí apruebas o rechazas su evaluación.
     </p>
+  );
+}
+
+/** Documentos que no cupieron en la llamada: el agente sabe que existen, pero no los leyó. */
+function AvisoOmitidos({ nombres }: { nombres: string[] }) {
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="space-y-1">
+        <p>
+          {nombres.length === 1 ? "Un documento no cupo y el agente no lo leyó" : `${nombres.length} documentos no cupieron y el agente no los leyó`}:{" "}
+          <span className="font-medium">{nombres.join(", ")}</span>.
+        </p>
+        <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+          Los requisitos que dependen de ellos quedan sin verificar. Divide esos archivos o quita los que no sean soportes del proyecto, y vuelve a evaluar.
+        </p>
+      </div>
+    </div>
   );
 }

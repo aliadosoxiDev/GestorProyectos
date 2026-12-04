@@ -9,10 +9,11 @@ export async function guardarTextoDocumento(valores: {
   estado: EstadoTexto;
   paginas: number;
   texto: string | null;
+  sha256: string;
 }) {
-  const { version, estado, paginas, texto } = valores;
+  const { version, estado, paginas, texto, sha256 } = valores;
   await db
     .insert(textosDocumento)
     .values(valores)
-    .onConflictDoUpdate({ target: textosDocumento.documentoId, set: { version, estado, paginas, texto } });
+    .onConflictDoUpdate({ target: textosDocumento.documentoId, set: { version, estado, paginas, texto, sha256 } });
 }

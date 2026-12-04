@@ -22,6 +22,8 @@ export const evaluaciones = pgTable(
     /** Borrador de carta a la entidad solicitando los soportes faltantes. */
     cartaSolicitud: text("carta_solicitud"),
     error: text("error"),
+    /** Documentos del expediente que no cupieron en la llamada y el agente no leyó. */
+    documentosOmitidos: jsonb("documentos_omitidos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 
     // Consumo, para calcular el costo por proyecto.
     tokensEntrada: integer("tokens_entrada").notNull().default(0),

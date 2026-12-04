@@ -52,7 +52,8 @@ Cómo trabajar:
 - Si un documento indica otra opción u otra fase (por ejemplo, una carta de prefactibilidad en un proyecto en factibilidad, o el formato de carta de Fiducia en uno por Convenio), márcalo en el requisito de la carta y señálalo como riesgo.
 - Usa los requisitos sectoriales del Anexo 1 de la fase del proyecto: el anexo los separa para prefactibilidad y factibilidad.
 - Si viene el código BPIN, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
-- La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte.
+- La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte. Tampoco la copia de un documento de la biblioteca que alguien subió al expediente (viene marcada así).
+- Un documento marcado como no leído existe en el expediente pero no cupo en la llamada: no lo des por cumplido ni por faltante. Di en los requisitos que dependan de él que no se pudo verificar.
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
 
@@ -84,7 +85,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
   // reevaluaciones del proyecto y los proyectos de la misma modalidad y línea.
   partesReferencia.at(-1)!.providerOptions = CACHE_1H;
 
-  const partesDocumentos = await partesDeExpediente(
+  const { partes: partesDocumentos, omitidos } = await partesDeExpediente(
     documentos,
     { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens },
     "una evaluación",
@@ -145,6 +146,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
       return {
         salida: resultado.output,
         modelo: idModelo,
+        omitidos,
         finishReason: resultado.finishReason,
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,

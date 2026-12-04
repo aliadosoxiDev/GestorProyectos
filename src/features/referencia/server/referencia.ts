@@ -30,6 +30,8 @@ export type DocumentoReferencia = {
   opciones?: OpcionVinculacion[];
   fases?: FaseProyecto[];
   descripcion: string;
+  /** SHA-256 del archivo original, para reconocerlo si alguien lo sube al expediente. */
+  sha256: string;
   tokens: number;
   ruta?: string;
   secciones?: Seccion[];
@@ -59,6 +61,22 @@ export const SECCION_ANEXO_1: Record<LineaInversion, string> = {
   justicia: "13-infraestructura-para-el-acceso-a-la-justicia",
   turismo: "14-infraestructura-turistica-sostenible",
 };
+
+const POR_HUELLA = new Map(INDICE.documentos.map((d) => [d.sha256, d]));
+
+/**
+ * El documento de la biblioteca que es el mismo archivo, o null. Solo por
+ * huella exacta: el nombre no basta, porque una entidad puede llamar
+ * "Documento técnico" a su propio documento.
+ */
+export function documentoDeReferencia(sha256: string | null | undefined): DocumentoReferencia | null {
+  return (sha256 && POR_HUELLA.get(sha256)) || null;
+}
+
+/** Cómo se nombra un documento de la biblioteca ante el modelo y en la interfaz. */
+export function nombreReferencia(doc: DocumentoReferencia): string {
+  return doc.version ? `${doc.titulo}, versión ${doc.version}` : doc.titulo;
+}
 
 /** Un texto de la biblioteca listo para mandar: un documento entero o una sección. */
 export type PiezaReferencia = {

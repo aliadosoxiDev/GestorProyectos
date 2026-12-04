@@ -13,6 +13,12 @@ export type DocumentoEntrada = {
   tamanoBytes: number;
   extraido: TextoExtraido;
   descargar: () => Promise<Uint8Array>;
+  /**
+   * Si el archivo es un documento de la biblioteca de referencia, su nombre
+   * ("Manual Operativo de Obras por Impuestos, versión 6"). No se manda: el
+   * agente ya lo recibe por la biblioteca.
+   */
+  referencia?: string | null;
 };
 
 /** Cuánto expediente cabe en una petición al modelo activo (ver `presupuestoExpediente`). */
@@ -64,8 +70,8 @@ export const TOKENS_POR_IMAGEN = 1_600;
 
 /**
  * Lo mínimo que se deja de cada documento al repartir el presupuesto. Si ni
- * eso cabe, el expediente se rechaza: una muestra más corta no sirve para
- * evaluar.
+ * eso cabe, se dejan de leer los documentos más pesados: una muestra más corta
+ * no sirve para evaluar.
  */
 export const MIN_TOKENS_POR_DOCUMENTO = 2_000;
 
@@ -129,6 +135,12 @@ const NO_LEGIBLE = "[El sistema aún no puede leer este formato. Trátalo como p
 const DANADO = "[El archivo está dañado o no se pudo leer. Trátalo como presente pero no verificable.]";
 const ESCANEADO_SIN_ARCHIVO =
   "[PDF escaneado: no trae texto y este modelo no lee imágenes de PDF. Trátalo como presente pero no verificable.]";
+const OMITIDO =
+  "[Documento presente en el expediente pero no leído: no cupo en esta llamada. No lo des por cumplido ni por faltante. " +
+  "En los requisitos que dependan de él, di que no se pudo verificar porque el documento no se leyó.]";
+const avisoReferencia = (nombre: string) =>
+  `[Documento de la biblioteca de referencia (${nombre}), subido al expediente. No se repite aquí: ya lo tienes en la biblioteca. ` +
+  "No es un soporte del proyecto: no lo cuentes en documentosSoporte ni como cumplimiento de un requisito.]";
 const AVISO_TEXTO_PDF =
   "[Se envía el texto extraído del PDF, no el archivo: firmas, sellos, planos e imágenes no son visibles. " +
   "No des por faltante una firma o un sello solo porque no aparece en este texto.]";
@@ -149,7 +161,8 @@ type Pieza = {
   maxCaracteres: number;
   /** Lo que se manda si no hay ni archivo ni texto. */
   aviso: string | null;
-  modo: "archivo" | "texto" | "aviso";
+  /** `omitido`: tenía texto pero no cupo y va solo con un aviso. */
+  modo: "archivo" | "texto" | "aviso" | "omitido";
   /** Tope de caracteres que deja el reparto del presupuesto. */
   topeReparto: number;
 };
@@ -167,6 +180,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
     modo: "aviso" as const,
     topeReparto: Infinity,
   };
+  if (doc.referencia) return { ...base, aviso: avisoReferencia(doc.referencia) };
   if (esImagen(doc.mimeType)) return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
   if (esPdf(doc.mimeType)) {
     if (estado === "danado") {
@@ -191,8 +205,10 @@ const caracteresDe = (p: Pieza) => Math.min(p.texto?.length ?? 0, p.maxCaractere
 function tokensDe(p: Pieza): number {
   if (p.modo === "archivo") return p.tokensArchivo ?? 0;
   if (p.modo === "texto") return Math.ceil(caracteresDe(p) / CARACTERES_POR_TOKEN);
-  return estimarTokens(p.aviso ?? "");
+  return estimarTokens(avisoDe(p));
 }
+
+const avisoDe = (p: Pieza) => (p.modo === "omitido" ? OMITIDO : (p.aviso ?? NO_LEGIBLE));
 
 const enArchivo = (piezas: Pieza[]) => piezas.filter((p) => p.modo === "archivo");
 const sumar = (piezas: Pieza[], f: (p: Pieza) => number) => piezas.reduce((acc, p) => acc + f(p), 0);
@@ -203,7 +219,12 @@ const sumar = (piezas: Pieza[], f: (p: Pieza) => number) => piezas.reduce((acc, 
  *    por página) hasta que caben los tokens, las páginas y los bytes.
  * 2. Si el texto aún no cabe, se reparte: los documentos cortos van completos
  *    y los largos se recortan todos al mismo tope.
- * Lanza `ExpedienteDemasiadoGrandeError` si ni así cabe, antes de llamar al modelo.
+ * 3. Si ese tope queda por debajo de `MIN_TOKENS_POR_DOCUMENTO`, se deja de
+ *    leer el documento más pesado (va solo con un aviso) y se vuelve a
+ *    repartir. Se empieza por el más pesado porque a ese tope se leería una
+ *    fracción mínima de él, mientras que los cortos caben completos.
+ * Lanza `ExpedienteDemasiadoGrandeError` antes de llamar al modelo solo si lo
+ * que va como archivo excede los límites, o si ni omitiendo cabe.
  */
 function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
   const excede = () =>
@@ -230,29 +251,36 @@ function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
     );
   }
 
-  const textos = piezas.filter((p) => p.modo === "texto");
-  const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
-  if (sumar(textos, tokensDe) <= disponible) return;
+  for (;;) {
+    const textos = piezas.filter((p) => p.modo === "texto");
+    const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
+    if (sumar(textos, tokensDe) <= disponible) return;
+    const tope = topeParejo(textos, disponible);
+    if (tope >= MIN_TOKENS_POR_DOCUMENTO) {
+      for (const p of textos) p.topeReparto = tope * CARACTERES_POR_TOKEN;
+      return;
+    }
+    const masPesado = [...textos].sort((a, b) => tokensDe(b) - tokensDe(a))[0];
+    if (!masPesado || disponible < 0) {
+      throw new ExpedienteDemasiadoGrandeError(
+        `El expediente no cabe en ${uso}: sus documentos suman unos ${formatoNumero(sumar(piezas, tokensDe))} tokens ` +
+          `y el modelo admite ${formatoNumero(presupuesto.maxTokens)}. Quita o divide ${masPesados(piezas, tokensDe)}.`,
+      );
+    }
+    masPesado.modo = "omitido";
+  }
+}
 
-  // Reparto parejo: el tope que hace que la suma de min(tokens, tope) quepa.
+/** El tope que hace que la suma de min(tokens, tope) quepa en `disponible`. */
+function topeParejo(textos: Pieza[], disponible: number): number {
   const ordenados = [...textos].sort((a, b) => tokensDe(a) - tokensDe(b));
   let restante = disponible;
-  let tope = 0;
   for (const [i, p] of ordenados.entries()) {
     const parejo = Math.floor(restante / (ordenados.length - i));
-    if (tokensDe(p) > parejo) {
-      tope = parejo;
-      break;
-    }
+    if (tokensDe(p) > parejo) return parejo;
     restante -= tokensDe(p);
   }
-  if (tope < MIN_TOKENS_POR_DOCUMENTO) {
-    throw new ExpedienteDemasiadoGrandeError(
-      `El expediente no cabe en ${uso}: sus documentos suman unos ${formatoNumero(sumar(piezas, tokensDe))} tokens ` +
-        `y el modelo admite ${formatoNumero(presupuesto.maxTokens)}. Quita o divide ${masPesados(piezas, tokensDe)}.`,
-    );
-  }
-  for (const p of textos) p.topeReparto = tope * CARACTERES_POR_TOKEN;
+  return Infinity;
 }
 
 /** Nombres de los tres documentos más pesados según `medida`, para el mensaje de error. */
@@ -275,22 +303,32 @@ function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextP
     const texto = recortarTexto(p.texto, Math.min(p.maxCaracteres, p.topeReparto));
     return [encabezado, { type: "text", text: esPdf(doc.mimeType) ? `${AVISO_TEXTO_PDF}\n${texto}` : texto }];
   }
-  return [encabezado, { type: "text", text: p.aviso ?? NO_LEGIBLE }];
+  return [encabezado, { type: "text", text: avisoDe(p) }];
 }
+
+export type ExpedienteArmado = {
+  partes: Array<TextPart | FilePart>;
+  /** Nombres de los documentos que no cupieron y van solo con un aviso. */
+  omitidos: string[];
+};
 
 /**
  * Todas las partes del expediente, en el orden de los documentos, ajustadas al
- * presupuesto del modelo. Descarga solo los PDF e imágenes que van como archivo. Cada documento lleva un encabezado con su nombre
- * exacto para que el modelo pueda citarlo.
+ * presupuesto del modelo. Descarga solo los PDF e imágenes que van como
+ * archivo. Cada documento lleva un encabezado con su nombre exacto para que el
+ * modelo pueda citarlo, también los omitidos y los de la biblioteca.
  */
 export async function partesDeExpediente(
   documentos: DocumentoEntrada[],
   presupuesto: Presupuesto,
   uso: string,
-): Promise<Array<TextPart | FilePart>> {
+): Promise<ExpedienteArmado> {
   const piezas = documentos.map((d) => armarPieza(d, presupuesto));
   ajustar(piezas, presupuesto, uso);
   // Solo se descarga lo que va como archivo: el resto ya tiene su texto.
   const contenidos = await Promise.all(piezas.map((p) => (p.modo === "archivo" ? p.doc.descargar() : undefined)));
-  return piezas.flatMap((p, i) => partesDePieza(p, contenidos[i]));
+  return {
+    partes: piezas.flatMap((p, i) => partesDePieza(p, contenidos[i])),
+    omitidos: piezas.filter((p) => p.modo === "omitido").map((p) => p.doc.nombre),
+  };
 }

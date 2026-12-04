@@ -45,6 +45,7 @@ describe("guardarResultados contra Postgres", () => {
         { codigo: "INVENTADO" },
       ]),
       modelo: "claude-sonnet-5-5",
+      omitidos: ["manual.pdf"],
       usage,
     });
 
@@ -56,7 +57,12 @@ describe("guardarResultados contra Postgres", () => {
       ].sort(),
     );
     const [guardada] = await db.select().from(evaluaciones).where(eq(evaluaciones.id, evaluacion.id));
-    expect(guardada).toMatchObject({ estado: "esperando_revision", modelo: "claude-sonnet-5-5", tokensEntrada: 1_000 });
+    expect(guardada).toMatchObject({
+      estado: "esperando_revision",
+      modelo: "claude-sonnet-5-5",
+      tokensEntrada: 1_000,
+      documentosOmitidos: ["manual.pdf"],
+    });
     const [actualizado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
     expect(actualizado.estado).toBe("en_revision");
   });
@@ -75,6 +81,7 @@ describe("guardarResultados contra Postgres", () => {
       proyectoId: proyecto.id,
       salida: salida([{ codigo: "R01" }, { codigo: "R02" }]),
       modelo: "claude-sonnet-5-5",
+      omitidos: [],
       usage,
     });
 
@@ -85,7 +92,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", usage };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], usage };
 
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) });
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01", veredicto: "parcial" }]) });
@@ -96,7 +103,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("dos guardados simultáneos dejan un único juego de resultados", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", usage };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], usage };
 
     await Promise.allSettled([
       guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) }),

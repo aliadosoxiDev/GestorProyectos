@@ -2,7 +2,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { lineaInversion } from "@/db/schema";
-import { ANEXO_1, INDICE, partesDeReferencia, SECCION_ANEXO_1, seleccionarReferencia } from "./referencia";
+import {
+  ANEXO_1,
+  documentoDeReferencia,
+  INDICE,
+  partesDeReferencia,
+  SECCION_ANEXO_1,
+  seleccionarReferencia,
+} from "./referencia";
 
 const SIN_TOPE = Number.MAX_SAFE_INTEGER;
 const ids = (s: ReturnType<typeof seleccionarReferencia>) => s.piezas.map((p) => p.id);
@@ -11,6 +18,18 @@ describe("biblioteca de referencia", () => {
   it("cada línea de inversión tiene su sección en el Anexo 1", () => {
     const secciones = INDICE.documentos.find((d) => d.id === ANEXO_1)?.secciones?.map((s) => s.id) ?? [];
     for (const linea of lineaInversion.enumValues) expect(secciones).toContain(SECCION_ANEXO_1[linea]);
+  });
+
+  it("reconoce un documento solo por su huella exacta", () => {
+    const anexo = INDICE.documentos.find((d) => d.id === ANEXO_1)!;
+    expect(documentoDeReferencia(anexo.sha256)?.id).toBe(ANEXO_1);
+    expect(documentoDeReferencia("0".repeat(64))).toBeNull();
+    expect(documentoDeReferencia(null)).toBeNull();
+  });
+
+  it("no hay dos documentos con la misma huella", () => {
+    const huellas = INDICE.documentos.map((d) => d.sha256);
+    expect(new Set(huellas).size).toBe(huellas.length);
   });
 
   it("cada texto del índice está en disco", () => {
