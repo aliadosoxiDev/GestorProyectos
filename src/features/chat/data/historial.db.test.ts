@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { mensajesChat } from "@/db/schema";
-import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { evaluaciones, mensajesChat } from "@/db/schema";
+import { crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { asegurarConversacion } from "./asegurar-conversacion";
 import { eliminarConversacion } from "./eliminar-conversacion";
 import { guardarMensaje } from "./guardar-mensaje";
 import { listarConversaciones } from "./listar-conversaciones";
 import { obtenerCartera } from "./obtener-cartera";
 import { obtenerConversacion } from "./obtener-conversacion";
+import { obtenerDetalleCartera } from "./obtener-detalle-cartera";
 import { obtenerConversacionReciente } from "./obtener-conversacion-reciente";
 
 async function conversacion(proyectoId: string | null, usuarioId: string, titulo: string) {
@@ -87,5 +88,25 @@ describe("historial del chat contra Postgres", () => {
     const fila = cartera.find((p) => p.id === proyecto.id);
 
     expect(fila).toMatchObject({ nombre: proyecto.nombre, documentos: [], evaluaciones: [] });
+  });
+
+  it("el detalle de un proyecto trae la misma evaluación vigente que el resumen", async () => {
+    const proyecto = await crearProyecto();
+    const evaluacion = async (estado: "aprobada" | "rechazada" | "en_curso", createdAt: Date) => {
+      const { id } = await crearEvaluacion(proyecto.id);
+      await db.update(evaluaciones).set({ estado, createdAt }).where(eq(evaluaciones.id, id));
+      return id;
+    };
+    // La aprobada es la vigente aunque haya una rechazada y otra en curso más recientes.
+    await evaluacion("aprobada", new Date("2026-12-01T00:00:00Z"));
+    await evaluacion("rechazada", new Date("2026-12-02T00:00:00Z"));
+    await evaluacion("en_curso", new Date("2026-12-03T00:00:00Z"));
+
+    const resumen = (await obtenerCartera()).find((p) => p.id === proyecto.id);
+    const detalle = await obtenerDetalleCartera(proyecto.id);
+
+    expect(resumen?.evaluaciones.map((e) => e.estado)).toEqual(["aprobada"]);
+    expect(detalle?.evaluaciones.map((e) => e.estado)).toEqual(["aprobada"]);
+    expect(detalle?.evaluaciones[0]?.createdAt).toEqual(resumen?.evaluaciones[0]?.createdAt);
   });
 });

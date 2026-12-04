@@ -3,10 +3,10 @@ import type { ProyectoCartera } from "../data/obtener-cartera";
 
 // Sin entorno ni base: solo se prueba cómo se arma el resumen.
 vi.mock("@/lib/ai/models", () => ({ CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } } }));
-vi.mock("@/features/proyectos/data/obtener-proyecto", () => ({ obtenerProyecto: vi.fn() }));
+vi.mock("../data/obtener-detalle-cartera", () => ({ obtenerDetalleCartera: vi.fn() }));
 vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
 
-const { prepararCartera } = await import("./cartera");
+const { MAX_DOCUMENTOS_RESUMEN, prepararCartera } = await import("./cartera");
 
 const HOY = new Date("2026-12-03T12:00:00Z");
 
@@ -50,6 +50,14 @@ describe("prepararCartera", () => {
       proyecto({ evaluaciones: [{ estado: "esperando_revision", createdAt: new Date("2026-12-02T00:00:00Z"), resultados }] }),
     ]);
     expect(texto).toContain("cumplen 2 de 4 requisitos, 1 parciales, 1 no cumplen, 1 no aplican");
+  });
+
+  it("recorta la lista de documentos y remite a consultarProyecto", () => {
+    const documentos = Array.from({ length: MAX_DOCUMENTOS_RESUMEN + 3 }, (_, i) => ({ nombre: `doc-${i}.pdf` }));
+    const texto = textoDe([proyecto({ documentos })]);
+    expect(texto).toContain(`Documentos (${MAX_DOCUMENTOS_RESUMEN + 3}):`);
+    expect(texto).toContain(`doc-${MAX_DOCUMENTOS_RESUMEN - 1}.pdf y 3 más (la lista completa con consultarProyecto)`);
+    expect(texto).not.toContain(`doc-${MAX_DOCUMENTOS_RESUMEN}.pdf`);
   });
 
   it("avisa cuando no hay proyectos", () => {

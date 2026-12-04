@@ -8,12 +8,15 @@ import { INDICE } from "@/lib/ai/referencia";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-cartera";
+import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
 
-/** Nombres de documentos por proyecto en el resumen. El resto se ve con `consultarProyecto`. */
-const MAX_DOCUMENTOS_RESUMEN = 40;
+/**
+ * Nombres de documentos por proyecto en el resumen. El resumen va en cada
+ * turno, así que se queda corto: la lista completa se ve con `consultarProyecto`.
+ */
+export const MAX_DOCUMENTOS_RESUMEN = 10;
 
 export const INSTRUCCIONES_CARTERA = `Eres el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
@@ -52,7 +55,7 @@ function lineaDeProyecto(p: ProyectoCartera): string {
   const documentos =
     p.documentos.length === 0
       ? "Sin documentos."
-      : `Documentos (${p.documentos.length}): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más` : ""}.`;
+      : `Documentos (${p.documentos.length}): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
     `- ${p.nombre} [id ${p.id}]`,
     `  Entidad: ${p.entidad}${p.municipio ? `. Municipio: ${p.municipio}` : ""}${p.departamento ? `. Departamento: ${p.departamento}` : ""}.`,
@@ -99,14 +102,14 @@ export function herramientasCartera() {
 
     consultarProyecto: tool({
       description:
-        "Trae el detalle de un proyecto de la cartera: sus datos, la lista de documentos y su última evaluación con el veredicto, la justificación y la acción requerida de cada requisito, más el resumen y los riesgos. " +
+        "Trae el detalle de un proyecto de la cartera: la lista completa de documentos y la misma evaluación del resumen (la última con dictamen vigente) con el veredicto, la justificación y la acción requerida de cada requisito, más el resumen y los riesgos. " +
         "No trae el contenido de los documentos. Úsala cuando la pregunta baje a requisitos, faltantes o riesgos de un proyecto.",
       inputSchema: z.object({
         proyectoId: z.string().describe("El id del proyecto, tal como sale en el resumen de la cartera ([id ...])."),
       }),
       execute: async ({ proyectoId }) => {
         const id = z.uuid().safeParse(proyectoId.trim());
-        const proyecto = id.success ? await obtenerProyecto(id.data) : undefined;
+        const proyecto = id.success ? await obtenerDetalleCartera(id.data) : undefined;
         if (!proyecto) return { encontrado: false, aviso: "No hay un proyecto con ese id. Usa un id del resumen de la cartera." };
 
         const evaluacion = proyecto.evaluaciones[0];
