@@ -56,3 +56,48 @@
   background-color: rgb(226 232 240 / 0.8);
   color: #0f172a;
 }
+
+:root
+  .dark[data-chat-fullscreen]
+  :is(
+    [data-streamdown="table-wrapper"],
+    [data-streamdown="code-block"],
+    [data-streamdown="raw-code-block"],
+    [data-streamdown="mermaid-block"],
+    [data-streamdown="table-fullscreen"],
+    [data-streamdown="mermaid-fullscreen"]
+  ) {
+  --sidebar: #161922;
+  --border: rgb(255 255 255 / 0.12);
+  --muted-foreground: #94a3b8;
+  --foreground: #f1f5f9;
+  --background: #0f1118;
+  --muted: #1d212c;
+}
+
+:root
+  .dark[data-chat-fullscreen]
+  :is(
+    [data-streamdown="table-wrapper"],
+    [data-streamdown="code-block-actions"],
+    [data-streamdown="mermaid-block-actions"],
+    [data-streamdown="table-fullscreen"],
+    [data-streamdown="mermaid-fullscreen"]
+  )
+  button.text-muted-foreground {
+  color: #cbd5e1;
+}
+
+:root
+  .dark[data-chat-fullscreen]
+  :is(
+    [data-streamdown="table-wrapper"],
+    [data-streamdown="code-block-actions"],
+    [data-streamdown="mermaid-block-actions"],
+    [data-streamdown="table-fullscreen"],
+    [data-streamdown="mermaid-fullscreen"]
+  )
+  button.text-muted-foreground:not(:disabled):hover {
+  background-color: rgb(255 255 255 / 0.1);
+  color: #f8fafc;
+}
