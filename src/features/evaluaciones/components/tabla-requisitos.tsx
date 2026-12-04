@@ -91,8 +91,8 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
                 <div className={`grid grid-cols-1 gap-y-2.5 px-3.5 py-3 text-sm @xl:items-start @xl:gap-y-0 ${COLUMNAS}`}>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.requisito.codigo}</span>
-                      {!r.requisito.obligatorio && (
+                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{r.codigo}</span>
+                      {!r.obligatorio && (
                         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
                           Opcional
                         </span>
@@ -101,7 +101,7 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
                         <EstadoBadge estado={r.veredicto} />
                       </span>
                     </div>
-                    <p className="mt-0.5 font-medium leading-snug text-slate-900 dark:text-slate-100">{r.requisito.nombre}</p>
+                    <p className="mt-0.5 font-medium leading-snug text-slate-900 dark:text-slate-100">{r.nombre}</p>
                   </div>
 
                   <div className="hidden pt-0.5 whitespace-nowrap @xl:block">

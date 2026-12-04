@@ -71,6 +71,27 @@
       "when": 1796403493680,
       "tag": "0009_referencia-omitida",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796408612153,
+      "tag": "0010_copia-requisito-en-resultado",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796408612450,
+      "tag": "0011_rellenar-copia-requisito",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796408617470,
+      "tag": "0012_copia-requisito-obligatoria",
+      "breakpoints": true
     }
   ]
 }

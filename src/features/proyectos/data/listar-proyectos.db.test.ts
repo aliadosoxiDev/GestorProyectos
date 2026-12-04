@@ -9,7 +9,15 @@ async function evaluar(proyectoId: string, estado: EstadoEvaluacion, veredictos:
   const catalogo = await crearRequisitos(veredictos.map(() => ({ codigo: crypto.randomUUID() })));
   const [evaluacion] = await db.insert(evaluaciones).values({ proyectoId, estado, createdAt: creadaEn }).returning();
   await db.insert(resultadosRequisito).values(
-    veredictos.map((veredicto, i) => ({ evaluacionId: evaluacion.id, requisitoId: catalogo[i].id, veredicto, justificacion: "Prueba" })),
+    veredictos.map((veredicto, i) => ({
+      evaluacionId: evaluacion.id,
+      requisitoId: catalogo[i].id,
+      codigo: catalogo[i].codigo,
+      nombre: catalogo[i].nombre,
+      obligatorio: catalogo[i].obligatorio,
+      veredicto,
+      justificacion: "Prueba",
+    })),
   );
 }
 

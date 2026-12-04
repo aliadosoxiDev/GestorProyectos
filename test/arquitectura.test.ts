@@ -33,6 +33,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
   // proyectos y la biblioteca de referencia.
   chat: ["proyectos", "referencia"],
+  // Edición del catálogo de requisitos. Usa las modalidades, opciones y fases de los proyectos.
+  requisitos: ["proyectos"],
 };
 
 /**

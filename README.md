@@ -42,7 +42,7 @@ test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 test/migraciones.test.ts    Integridad del journal de Drizzle
 test/db/                    Base desechable y fixtures de los tests contra Postgres (*.db.test.ts)
 docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
-data/requisitos/            Catálogo de requisitos por modalidad, opción y fase (JSON)
+data/requisitos/            Carga inicial del catálogo de requisitos (JSON). Luego se edita en /requisitos
 data/referencia/            Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`)
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
@@ -81,7 +81,8 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 - **Esquema**: lo crean las migraciones de Drizzle, igual que en remoto. `supabase/migrations/`
   no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.
   Después de `pnpm db:generate`, aplica con `pnpm supabase:setup` (migraciones y seed) o con
-  `pnpm db:migrate` seguido de `pnpm db:seed`.
+  `pnpm db:migrate` seguido de `pnpm db:seed`. El seed solo inserta los requisitos que faltan: el
+  catálogo se edita en la app (`/requisitos`), por quien esté en `ADMIN_EMAILS`.
 - **Correo y contraseña en local**: no pide confirmar el correo; los enlaces de recuperación
   llegan a Mailpit (`http://127.0.0.1:56324`).
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de

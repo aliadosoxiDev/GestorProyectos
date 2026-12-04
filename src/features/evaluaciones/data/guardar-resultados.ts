@@ -36,7 +36,7 @@ export async function guardarResultados({
   if (!proyecto) throw new Error(`Proyecto ${proyectoId} no existe`);
 
   const catalogo = await db.query.requisitos.findMany({
-    columns: { id: true, codigo: true },
+    columns: { id: true, codigo: true, nombre: true, obligatorio: true },
     where: and(
       eq(requisitos.modalidad, proyecto.modalidad),
       eq(requisitos.opcion, proyecto.opcion),
@@ -44,16 +44,20 @@ export async function guardarResultados({
       eq(requisitos.activo, true),
     ),
   });
-  const idPorCodigo = new Map(catalogo.map((r) => [r.codigo, r.id]));
+  const porCodigo = new Map(catalogo.map((r) => [r.codigo, r]));
 
   const filas = salida.resultados.flatMap((r) => {
-    const requisitoId = idPorCodigo.get(r.codigo);
+    const requisito = porCodigo.get(r.codigo);
     // El modelo podría devolver un código inexistente: se descarta.
-    return requisitoId
+    return requisito
       ? [
           {
             evaluacionId,
-            requisitoId,
+            requisitoId: requisito.id,
+            // Copia del requisito al evaluar: el catálogo se edita en la app.
+            codigo: requisito.codigo,
+            nombre: requisito.nombre,
+            obligatorio: requisito.obligatorio,
             veredicto: r.veredicto,
             justificacion: r.justificacion,
             documentosSoporte: r.documentosSoporte,

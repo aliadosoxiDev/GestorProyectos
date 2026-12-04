@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { evaluaciones, proyectos, resultadosRequisito } from "@/db/schema";
+import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
 import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import type { SalidaEvaluador } from "../schemas";
 import { guardarResultados } from "./guardar-resultados";
@@ -91,6 +91,23 @@ describe("guardarResultados contra Postgres", () => {
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
     const delCatalogo = catalogo.find((r) => r.opcion === "convenio" && r.fase === "prefactibilidad");
     expect(filas.map((f) => f.requisitoId)).toEqual([delCatalogo?.id]);
+  });
+
+  it("copia el requisito como era al evaluar, aunque después se edite", async () => {
+    const { proyecto, evaluacion, idPorCodigo } = await preparar();
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: salida([{ codigo: "R01" }]),
+      modelo: "claude-sonnet-5-5",
+      omitidos: [],
+      referenciaOmitida: [],
+      usage,
+    });
+    await db.update(requisitos).set({ nombre: "Nombre nuevo", obligatorio: false }).where(eq(requisitos.id, idPorCodigo.get("R01")!));
+
+    const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(fila).toMatchObject({ codigo: "R01", nombre: "Requisito R01", obligatorio: true });
   });
 
   it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {

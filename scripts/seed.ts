@@ -1,10 +1,12 @@
 /**
- * Carga el catálogo de requisitos desde data/requisitos/*.json (upsert por
- * modalidad, opción, fase y código) y crea el bucket privado de documentos si
- * no existe. Cada archivo es la lista de una modalidad y una fase, y se carga
- * una vez por cada opción de vinculación que declara. Los códigos que ya no
- * están en el archivo se desactivan, no se borran: las evaluaciones
- * anteriores conservan sus resultados.
+ * Carga inicial del catálogo de requisitos desde data/requisitos/*.json y crea
+ * el bucket privado de documentos si no existe. Cada archivo es la lista de una
+ * modalidad y una fase, y se carga una vez por cada opción de vinculación que
+ * declara.
+ *
+ * Solo inserta los códigos que la base no tiene: el catálogo se edita en la
+ * app (`/requisitos`), así que el seed no pisa esos cambios ni desactiva lo que
+ * falte en el archivo. Ver docs/planes/2026-12-gestion-de-datos-desde-la-app.md.
  *
  *   pnpm db:seed          (desarrollo, .env.local)
  *   pnpm db:seed:prod     (producción, .env.produccion)
@@ -15,7 +17,6 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
-import { and, eq, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { z } from "zod";
@@ -52,39 +53,12 @@ async function main() {
     for (const opcion of opciones) {
       const filas = requisitos.map((r, i) => ({ ...r, modalidad, opcion, fase, orden: i + 1 }));
 
-      await db
+      const nuevos = await db
         .insert(schema.requisitos)
         .values(filas)
-        .onConflictDoUpdate({
-          target: [schema.requisitos.modalidad, schema.requisitos.opcion, schema.requisitos.fase, schema.requisitos.codigo],
-          set: {
-            nombre: sql`excluded.nombre`,
-            descripcion: sql`excluded.descripcion`,
-            categoria: sql`excluded.categoria`,
-            responsable: sql`excluded.responsable`,
-            obligatorio: sql`excluded.obligatorio`,
-            orden: sql`excluded.orden`,
-            activo: sql`true`,
-          },
-        });
-      const retirados = await db
-        .update(schema.requisitos)
-        .set({ activo: false })
-        .where(
-          and(
-            eq(schema.requisitos.modalidad, modalidad),
-            eq(schema.requisitos.opcion, opcion),
-            eq(schema.requisitos.fase, fase),
-            eq(schema.requisitos.activo, true),
-            notInArray(
-              schema.requisitos.codigo,
-              filas.map((f) => f.codigo),
-            ),
-          ),
-        )
+        .onConflictDoNothing()
         .returning({ codigo: schema.requisitos.codigo });
-      console.log(`✓ ${archivo}: ${filas.length} requisitos (${modalidad}, ${opcion}, ${fase})`);
-      if (retirados.length) console.log(`  desactivados: ${retirados.map((r) => r.codigo).join(", ")}`);
+      console.log(`✓ ${archivo}: ${nuevos.length} de ${filas.length} requisitos nuevos (${modalidad}, ${opcion}, ${fase})`);
     }
   }
   await client.end();

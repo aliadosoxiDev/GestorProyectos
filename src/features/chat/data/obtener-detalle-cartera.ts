@@ -21,8 +21,8 @@ export async function obtenerDetalleCartera(id: string) {
         columns: { estado: true, createdAt: true, resumen: true, riesgos: true, comentarioRevision: true },
         with: {
           resultados: {
-            columns: { veredicto: true, justificacion: true, documentosSoporte: true, accionRequerida: true },
-            with: { requisito: { columns: { codigo: true, nombre: true, orden: true, obligatorio: true } } },
+            columns: { codigo: true, nombre: true, obligatorio: true, veredicto: true, justificacion: true, documentosSoporte: true, accionRequerida: true },
+            with: { requisito: { columns: { orden: true } } },
           },
         },
       },

@@ -1,0 +1,210 @@
+"use client";
+
+import { useId, useState, useTransition, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import type { Catalogo } from "@/features/proyectos/catalogo";
+import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "../actions";
+import type { ErroresRequisito } from "../schemas";
+import type { RequisitoCatalogo } from "../types";
+
+type Campos = {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  categoria: string;
+  responsable: string;
+  obligatorio: boolean;
+};
+
+const VACIO: Campos = { codigo: "", nombre: "", descripcion: "", categoria: "", responsable: "", obligatorio: true };
+
+/**
+ * Crea un requisito en la lista elegida o edita uno existente. Se monta con
+ * `key` por requisito, así que cada apertura parte de sus datos.
+ */
+export function FormularioRequisito({
+  abierto,
+  onAbierto,
+  catalogo,
+  requisito,
+  categorias,
+  nombreLista,
+}: {
+  abierto: boolean;
+  onAbierto: (abierto: boolean) => void;
+  catalogo: Catalogo;
+  /** Sin requisito, crea uno nuevo. */
+  requisito: RequisitoCatalogo | null;
+  /** Las categorías que ya usa la lista, como sugerencias. */
+  categorias: string[];
+  nombreLista: string;
+}) {
+  const [campos, setCampos] = useState<Campos>(
+    requisito ? { ...requisito, responsable: requisito.responsable ?? "" } : VACIO,
+  );
+  const [errores, setErrores] = useState<ErroresRequisito>({});
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [pendiente, iniciar] = useTransition();
+  const idCategorias = useId();
+
+  const cambiar = <K extends keyof Campos>(campo: K, valor: Campos[K]) => setCampos((c) => ({ ...c, [campo]: valor }));
+
+  const guardar = () =>
+    iniciar(async () => {
+      setErrorGeneral(null);
+      try {
+        const resultado: ResultadoRequisito = requisito
+          ? await actualizarRequisito(requisito.id, campos)
+          : await crearRequisito(catalogo, campos);
+        if ("errores" in resultado) {
+          setErrores(resultado.errores);
+          return;
+        }
+        onAbierto(false);
+      } catch {
+        setErrorGeneral("No se pudo guardar el requisito. Inténtalo de nuevo.");
+      }
+    });
+
+  return (
+    <Sheet open={abierto} onOpenChange={onAbierto}>
+      <SheetContent className="w-full gap-0 sm:max-w-lg">
+        <SheetHeader className="border-b border-slate-100 dark:border-white/10">
+          <SheetTitle>{requisito ? `Editar ${requisito.codigo}` : "Nuevo requisito"}</SheetTitle>
+          <SheetDescription>{nombreLista}</SheetDescription>
+        </SheetHeader>
+
+        <form
+          id="formulario-requisito"
+          className="scroll-sutil flex-1 space-y-4 overflow-y-auto p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            guardar();
+          }}
+        >
+          <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3">
+            <Campo etiqueta="Código" errores={errores.codigo}>
+              {(id) => (
+                <Input
+                  id={id}
+                  value={campos.codigo}
+                  onChange={(e) => cambiar("codigo", e.target.value.toUpperCase())}
+                  placeholder="OXIR-04A"
+                  aria-invalid={errores.codigo ? true : undefined}
+                  className="font-mono"
+                />
+              )}
+            </Campo>
+            <Campo etiqueta="Categoría" errores={errores.categoria}>
+              {(id) => (
+                <>
+                  <Input
+                    id={id}
+                    list={idCategorias}
+                    value={campos.categoria}
+                    onChange={(e) => cambiar("categoria", e.target.value)}
+                    aria-invalid={errores.categoria ? true : undefined}
+                  />
+                  <datalist id={idCategorias}>
+                    {categorias.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Campo>
+          </div>
+
+          <Campo etiqueta="Nombre" errores={errores.nombre}>
+            {(id) => (
+              <Input
+                id={id}
+                value={campos.nombre}
+                onChange={(e) => cambiar("nombre", e.target.value)}
+                aria-invalid={errores.nombre ? true : undefined}
+              />
+            )}
+          </Campo>
+
+          <Campo
+            etiqueta="Qué debe verificar el evaluador"
+            ayuda="El agente lee este texto para decidir si el expediente cumple."
+            errores={errores.descripcion}
+          >
+            {(id) => (
+              <Textarea
+                id={id}
+                value={campos.descripcion}
+                onChange={(e) => cambiar("descripcion", e.target.value)}
+                aria-invalid={errores.descripcion ? true : undefined}
+                className="min-h-40"
+              />
+            )}
+          </Campo>
+
+          <Campo etiqueta="Quién lo expide" ayuda="Opcional. Por ejemplo, el municipio o la UNGRD." errores={errores.responsable}>
+            {(id) => (
+              <Input
+                id={id}
+                value={campos.responsable}
+                onChange={(e) => cambiar("responsable", e.target.value)}
+                aria-invalid={errores.responsable ? true : undefined}
+              />
+            )}
+          </Campo>
+
+          <label className="flex items-center gap-x-2 text-sm">
+            <input
+              type="checkbox"
+              checked={campos.obligatorio}
+              onChange={(e) => cambiar("obligatorio", e.target.checked)}
+              className="size-4 accent-azul-claro-marca"
+            />
+            Obligatorio
+          </label>
+        </form>
+
+        <SheetFooter className="flex-row items-center justify-end border-t border-slate-100 dark:border-white/10">
+          {errorGeneral && <p className="mr-auto text-sm text-destructive">{errorGeneral}</p>}
+          <Button variant="ghost" onClick={() => onAbierto(false)} disabled={pendiente}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="formulario-requisito" disabled={pendiente}>
+            {pendiente ? "Guardando" : "Guardar"}
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Campo({
+  etiqueta,
+  ayuda,
+  errores,
+  children,
+}: {
+  etiqueta: string;
+  ayuda?: string;
+  errores?: string[];
+  children: (id: string) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {etiqueta}
+      </label>
+      {children(id)}
+      {ayuda && <p className="text-xs text-slate-500 dark:text-slate-400">{ayuda}</p>}
+      {errores?.map((e) => (
+        <p key={e} className="text-sm text-destructive">
+          {e}
+        </p>
+      ))}
+    </div>
+  );
+}

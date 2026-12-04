@@ -136,9 +136,9 @@ export function herramientasCartera() {
                 requisitos: evaluacion.resultados
                   .toSorted((a, b) => a.requisito.orden - b.requisito.orden)
                   .map((r) => ({
-                    codigo: r.requisito.codigo,
-                    nombre: r.requisito.nombre,
-                    obligatorio: r.requisito.obligatorio,
+                    codigo: r.codigo,
+                    nombre: r.nombre,
+                    obligatorio: r.obligatorio,
                     veredicto: r.veredicto,
                     justificacion: r.justificacion,
                     documentosSoporte: r.documentosSoporte,

@@ -6,7 +6,13 @@ import { env } from "@/env";
 import { correoPermitido } from "@/lib/correos";
 import { createClient } from "@/lib/supabase/server";
 
-export type Usuario = { id: string; email: string; nombre: string };
+export type Usuario = {
+  id: string;
+  email: string;
+  nombre: string;
+  /** Puede editar los datos de referencia (catálogo de requisitos). */
+  admin: boolean;
+};
 
 /** ¿El correo está autorizado para usar la app interna? */
 export function correoAutorizado(email: string | undefined | null): boolean {
@@ -15,6 +21,11 @@ export function correoAutorizado(email: string | undefined | null): boolean {
     dominios: env.allowedEmailDomains,
     produccion: env.NODE_ENV === "production",
   });
+}
+
+/** ¿El correo puede editar los datos de referencia? Misma regla que el acceso: sin lista, solo fuera de producción. */
+export function correoAdmin(email: string | undefined | null): boolean {
+  return correoPermitido(email, { correos: env.adminEmails, dominios: [], produccion: env.NODE_ENV === "production" });
 }
 
 /**
@@ -38,5 +49,6 @@ export const requireUser = cache(async (): Promise<Usuario> => {
     id: claims.sub,
     email: claims.email!,
     nombre: (metadata.full_name as string | undefined) ?? claims.email!,
+    admin: correoAdmin(claims.email),
   };
 });

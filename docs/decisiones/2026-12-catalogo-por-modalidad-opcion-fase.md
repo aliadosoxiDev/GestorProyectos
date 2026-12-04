@@ -10,7 +10,9 @@ el catálogo de requisitos con que se evalúa: cada requisito de la tabla `requi
 una modalidad, una opción y una fase.
 
 Cada archivo de `data/requisitos/` es una lista de verificación y declara su modalidad, su fase y
-las opciones a las que aplica. `pnpm db:seed` lo carga una vez por opción.
+las opciones a las que aplica. `pnpm db:seed` lo carga una vez por opción. Desde dic. 2026 es solo
+la carga inicial: el catálogo se edita en la app (`/requisitos`) y el seed únicamente inserta los
+códigos que faltan. Ver [Gestión de los datos de referencia desde la app](../planes/2026-12-gestion-de-datos-desde-la-app.md).
 
 | Archivo | Fuente | Códigos |
 |---|---|---|
@@ -54,4 +56,5 @@ ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas`
   llegar los Anexos 5 y 6 (dic. 2026). Varios códigos cambiaron de sentido (`OXIR-05` era la
   financiación y ahora es la matriz del rubro contingente). Como los resultados apuntan al
   requisito por id, una evaluación anterior a ese cambio muestra el nombre nuevo: hay que
-  reevaluar esos proyectos. Ver [Biblioteca de referencia](../planes/2026-12-biblioteca-referencia-aliados-oxi.md).
+  reevaluar esos proyectos. Desde que el catálogo se edita en la app, cada resultado guarda una
+  copia del código, el nombre y la obligatoriedad, y una edición posterior ya no lo cambia. Ver [Biblioteca de referencia](../planes/2026-12-biblioteca-referencia-aliados-oxi.md).

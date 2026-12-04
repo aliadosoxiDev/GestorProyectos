@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { estadoEvaluacion, veredicto } from "./enums";
 import { proyectos } from "./proyectos";
@@ -56,6 +56,13 @@ export const resultadosRequisito = pgTable(
     requisitoId: uuid("requisito_id")
       .notNull()
       .references(() => requisitos.id, { onDelete: "restrict" }),
+    /**
+     * El requisito como era al evaluar: el catálogo se edita en la app y la
+     * evaluación debe mostrar lo que se evaluó, no el nombre de hoy.
+     */
+    codigo: text("codigo").notNull(),
+    nombre: text("nombre").notNull(),
+    obligatorio: boolean("obligatorio").notNull(),
     veredicto: veredicto("veredicto").notNull(),
     justificacion: text("justificacion").notNull(),
     /** Nombres de los documentos del expediente que soportan el veredicto. */
