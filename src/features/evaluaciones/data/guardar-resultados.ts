@@ -16,6 +16,7 @@ export async function guardarResultados({
   salida,
   modelo,
   omitidos,
+  referenciaOmitida,
   usage,
 }: {
   evaluacionId: string;
@@ -24,6 +25,8 @@ export async function guardarResultados({
   modelo: string;
   /** Documentos que no cupieron en la llamada y el agente no leyó. */
   omitidos: string[];
+  /** Piezas de la biblioteca de referencia que no cupieron en el presupuesto del modelo. */
+  referenciaOmitida: string[];
   usage: Consumo;
 }) {
   const proyecto = await db.query.proyectos.findFirst({
@@ -72,6 +75,7 @@ export async function guardarResultados({
         riesgos: salida.riesgos,
         cartaSolicitud: salida.cartaSolicitud,
         documentosOmitidos: omitidos,
+        referenciaOmitida,
         tokensEntrada: usage.entrada,
         tokensSalida: usage.salida,
         tokensCacheLectura: usage.cacheLectura,

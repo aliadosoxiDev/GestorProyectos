@@ -1,0 +1,1 @@
+ALTER TABLE "evaluaciones" ADD COLUMN "referencia_omitida" jsonb DEFAULT '[]'::jsonb NOT NULL;

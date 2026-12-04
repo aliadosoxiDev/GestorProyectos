@@ -10,6 +10,7 @@ import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { corregirSalidaEvaluador } from "../saltos-literales";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */
@@ -144,9 +145,10 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
       });
 
       return {
-        salida: resultado.output,
+        salida: corregirSalidaEvaluador(resultado.output),
         modelo: idModelo,
         omitidos,
+        referenciaOmitida: referencia.omitidas,
         finishReason: resultado.finishReason,
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,

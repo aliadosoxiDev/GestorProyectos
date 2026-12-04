@@ -24,6 +24,8 @@ export const evaluaciones = pgTable(
     error: text("error"),
     /** Documentos del expediente que no cupieron en la llamada y el agente no leyó. */
     documentosOmitidos: jsonb("documentos_omitidos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Piezas de la biblioteca de referencia que no cupieron en el presupuesto del modelo. */
+    referenciaOmitida: jsonb("referencia_omitida").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 
     // Consumo, para calcular el costo por proyecto.
     tokensEntrada: integer("tokens_entrada").notNull().default(0),

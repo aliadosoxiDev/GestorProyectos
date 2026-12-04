@@ -14,7 +14,13 @@ El evaluador y el chat mandan el expediente completo en cada llamada, sin RAG. L
 | Worker local | 60 % del contexto que informa el worker en `/status` (131.072 si no responde) | Siempre como texto |
 
 En el evaluador, la biblioteca de referencia ocupa hasta el 40 % de ese presupuesto y el
-expediente usa lo que sobra.
+expediente usa lo que sobra. `seleccionarReferencia` mete las piezas de la más pequeña a la más
+grande y deja por fuera las que no caben. Con un worker de poco contexto suelen quedar por fuera
+las grandes, como la sección del Anexo 1 de la línea o los manuales. El evaluador las guarda en
+`evaluaciones.referencia_omitida` y el panel avisa que se evaluó sin ellas.
+
+El contexto es un tope, no una meta: si el expediente y la referencia que aplica pesan 100.000
+tokens, eso es lo que se manda aunque el modelo admita 600.000.
 
 ## Cómo se ajusta
 

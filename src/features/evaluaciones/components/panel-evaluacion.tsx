@@ -323,6 +323,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
   return (
     <div className="space-y-3">
       {evaluacion.documentosOmitidos.length > 0 && <AvisoOmitidos nombres={evaluacion.documentosOmitidos} />}
+      {evaluacion.referenciaOmitida.length > 0 && <AvisoReferenciaOmitida titulos={evaluacion.referenciaOmitida} />}
       {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
       <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />
 
@@ -424,6 +425,26 @@ function AvisoOmitidos({ nombres }: { nombres: string[] }) {
         </p>
         <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
           Los requisitos que dependen de ellos quedan sin verificar. Divide esos archivos o quita los que no sean soportes del proyecto, y vuelve a evaluar.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Normativa y formatos que no cupieron: el agente evaluó sin ellos y puede exigir de más o de menos. */
+function AvisoReferenciaOmitida({ titulos }: { titulos: string[] }) {
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="space-y-1">
+        <p>
+          {titulos.length === 1
+            ? "Una pieza de la biblioteca de referencia no cupo y el agente evaluó sin ella"
+            : `${titulos.length} piezas de la biblioteca de referencia no cupieron y el agente evaluó sin ellas`}
+          : <span className="font-medium">{titulos.join(", ")}</span>.
+        </p>
+        <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
+          El modelo tiene poco contexto para esta evaluación. Los veredictos que dependen de esa norma son menos confiables. Usa un modelo con más contexto y vuelve a evaluar.
         </p>
       </div>
     </div>
