@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TextPart } from "ai";
 import type { LineaInversion, Modalidad } from "@/db/schema";
-import indiceJson from "../../../data/referencia/indice.json";
+import indiceJson from "../../../../data/referencia/indice.json";
 
 /**
  * Biblioteca de referencia de Aliados Oxi: normativa, listas de verificación y

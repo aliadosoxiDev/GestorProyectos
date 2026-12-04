@@ -6,7 +6,7 @@
  * Se lee el AST con TypeScript (no expresiones regulares sobre el texto) para
  * distinguir `import type`, que se borra al compilar y no acopla en ejecución.
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import path from "node:path";
 import ts from "typescript";
@@ -18,18 +18,51 @@ const SRC = path.join(RAIZ, "src");
 /**
  * De qué otras features puede depender cada una. Toda carpeta nueva en
  * `src/features/` tiene que aparecer aquí. Mantenerlo acíclico: si dos
- * features se necesitan mutuamente, lo compartido va en una tercera.
+ * features se necesitan mutuamente, lo compartido va en una tercera o se
+ * inyecta desde la página.
  */
 const DEPENDENCIAS: Record<string, readonly string[]> = {
+  auth: [],
   proyectos: [],
-  // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto
-  // y el texto extraído de los documentos.
-  evaluaciones: ["proyectos"],
+  referencia: [],
+  // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
+  // el texto extraído de los documentos y la biblioteca de referencia.
+  evaluaciones: ["proyectos", "referencia"],
   // Conversaciones con el asistente sobre el expediente de un proyecto o sobre
-  // la cartera. Usa el texto extraído de los documentos y el detalle de los
-  // proyectos, que guarda proyectos.
-  chat: ["proyectos"],
+  // la cartera. Usa el texto extraído de los documentos, el detalle de los
+  // proyectos y la biblioteca de referencia.
+  chat: ["proyectos", "referencia"],
 };
+
+/**
+ * Acciones de `src/features/auth/actions.ts` que son públicas por naturaleza
+ * (inicio de sesión, registro y recuperación). Cualquier otra Server Action
+ * exportada en cualquier feature debe llamar a `requireUser()`.
+ */
+const ACCIONES_PUBLICAS: Record<string, ReadonlySet<string>> = {
+  "src/features/auth/actions.ts": new Set(["entrar", "registrarse", "recuperarContrasena"]),
+};
+
+/** Archivos `.ts`/`.tsx` permitidos dentro de `src/app/` (solo rutas y convenciones de Next.js). */
+const ARCHIVOS_DE_RUTA = new Set([
+  "page.tsx",
+  "layout.tsx",
+  "loading.tsx",
+  "error.tsx",
+  "global-error.tsx",
+  "not-found.tsx",
+  "template.tsx",
+  "default.tsx",
+  "route.ts",
+  "route.test.ts",
+  "opengraph-image.tsx",
+  "twitter-image.tsx",
+  "icon.tsx",
+  "apple-icon.tsx",
+  "robots.ts",
+  "sitemap.ts",
+  "manifest.ts",
+]);
 
 /**
  * Lo único que puede importar en ejecución un módulo de `data/`: el ORM,
@@ -37,16 +70,27 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
  * tercero (IA, Inngest, Storage) va en `server/`.
  */
 const PERMITIDOS_EN_DATA = ["server-only", "drizzle-orm", "zod", "src/db", "src/db/schema"];
+/** Paquetes de infraestructura permitidos solo en `src/db/` (cableado del pool), no directo en `data/`. */
+const SOLO_EN_DB = ["postgres"];
 const BUILTINS_CON_RED = new Set(["http", "https", "http2", "net", "tls", "dgram", "dns", "child_process"]);
 
 /** Módulos fuera de features que deben empezar con `import "server-only"`. */
-const SERVIDOR_EN_LIB = ["src/db/index.ts", "src/env.ts", "src/lib/auth.ts", "src/lib/storage.ts"];
+const SERVIDOR_EN_LIB = [
+  "src/db/index.ts",
+  "src/env.ts",
+  "src/lib/auth.ts",
+  "src/lib/storage.ts",
+  "src/lib/telemetry.ts",
+  "src/lib/supabase/server.ts",
+  "src/lib/supabase/admin.ts",
+];
 
 /* -------------------------------------------------------------------------- */
 
 type Import = { especificador: string; destino: string | null; soloTipos: boolean };
 
 function archivos(dir: string): string[] {
+  if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((nombre) => {
     const ruta = path.join(dir, nombre);
     if (statSync(ruta).isDirectory()) return archivos(ruta);
@@ -61,6 +105,17 @@ function resolver(desde: string, especificador: string): string | null {
   if (especificador.startsWith("@/")) return `src/${especificador.slice(2)}`;
   if (especificador.startsWith(".")) {
     return rel(path.resolve(path.dirname(desde), especificador)).replace(/\.tsx?$/, "");
+  }
+  return null;
+}
+
+/** Resuelve una ruta del repo a su archivo `.ts`/`.tsx` real si existe, para poder seguirlo. */
+function resolverArchivo(desde: string, especificador: string): string | null {
+  const baseSinExt = resolver(desde, especificador);
+  if (!baseSinExt) return null;
+  const base = path.join(RAIZ, baseSinExt);
+  for (const candidato of [`${base}.ts`, `${base}.tsx`, path.join(base, "index.ts"), path.join(base, "index.tsx")]) {
+    if (existsSync(candidato) && statSync(candidato).isFile()) return candidato;
   }
   return null;
 }
@@ -118,18 +173,32 @@ function imports(archivo: string): Import[] {
 
 /**
  * Globales que abren una conexión sin importar nada: se saltarían la lista de
- * PERMITIDOS_EN_DATA. Se buscan como identificadores, no como texto, para no
- * confundirlos con un comentario o un nombre de propiedad (`x.fetch`).
+ * PERMITIDOS_EN_DATA. Se buscan como identificadores o acceso por corchetes al
+ * objeto global, no como texto, para no confundirlos con comentarios o `x.fetch`.
  */
-const GLOBALES_DE_RED = new Set(["fetch", "WebSocket", "EventSource", "XMLHttpRequest", "navigator"]);
+const GLOBALES_OBJETO = new Set(["globalThis", "global", "window"]);
+const GLOBALES_DE_RED = new Set(["fetch", "WebSocket", "EventSource", "XMLHttpRequest"]);
+const MIEMBROS_DE_RED = new Set(["sendBeacon"]);
 
 function globalesDeRed(archivo: string): string[] {
   const usados: string[] = [];
   const visitar = (nodo: ts.Node): void => {
     if (
+      ts.isElementAccessExpression(nodo) &&
+      ts.isIdentifier(nodo.expression) &&
+      GLOBALES_OBJETO.has(nodo.expression.text)
+    ) {
+      usados.push(`${nodo.expression.text}[...]`);
+    } else if (ts.isIdentifier(nodo) && MIEMBROS_DE_RED.has(nodo.text)) {
+      usados.push(nodo.text);
+    } else if (
       ts.isIdentifier(nodo) &&
       GLOBALES_DE_RED.has(nodo.text) &&
-      !(ts.isPropertyAccessExpression(nodo.parent) && nodo.parent.name === nodo) &&
+      !(
+        ts.isPropertyAccessExpression(nodo.parent) &&
+        nodo.parent.name === nodo &&
+        !(ts.isIdentifier(nodo.parent.expression) && GLOBALES_OBJETO.has(nodo.parent.expression.text))
+      ) &&
       !(ts.isPropertyAssignment(nodo.parent) && nodo.parent.name === nodo)
     ) {
       usados.push(nodo.text);
@@ -140,12 +209,70 @@ function globalesDeRed(archivo: string): string[] {
   return usados;
 }
 
+function encontrarCiclo(grafo: Record<string, readonly string[]>): string[] | null {
+  const visitados = new Set<string>();
+  const activos = new Set<string>();
+  const camino: string[] = [];
+
+  function visitar(nodo: string): string[] | null {
+    if (activos.has(nodo)) return [...camino.slice(camino.indexOf(nodo)), nodo];
+    if (visitados.has(nodo)) return null;
+    visitados.add(nodo);
+    activos.add(nodo);
+    camino.push(nodo);
+    for (const dep of grafo[nodo] ?? []) {
+      const ciclo = visitar(dep);
+      if (ciclo) return ciclo;
+    }
+    camino.pop();
+    activos.delete(nodo);
+    return null;
+  }
+
+  for (const nodo of Object.keys(grafo)) {
+    const ciclo = visitar(nodo);
+    if (ciclo) return ciclo;
+  }
+  return null;
+}
+
 const featureDe = (ruta: string) => ruta.match(/^src\/features\/([^/]+)\//)?.[1] ?? null;
+
+const ROLES_NO_RAIZ = new Set(["data", "server", "components", "hooks"]);
+
+/** Módulos que `data/` puede alcanzar en el repo y que el recorrido vigila transitivamente. */
+function esModuloSeguidoPorData(abs: string): boolean {
+  const r = rel(abs);
+  if (/\.test\.tsx?$/.test(r)) return false;
+  if (r === "src/db/index.ts" || r === "src/env.ts") return true;
+  if (r.startsWith("src/db/schema/")) return true;
+  const segs = r.split("/");
+  return segs[0] === "src" && segs[1] === "features" && (segs.length === 4 || !ROLES_NO_RAIZ.has(segs[3] ?? ""));
+}
 
 const TODOS = archivos(SRC);
 const DE_FEATURES = TODOS.filter((a) => rel(a).startsWith("src/features/"));
 /** Lo que se despliega de `data/`: sus tests importan Vitest y fixtures, y no salen del repo. */
 const DE_DATA = DE_FEATURES.filter((a) => /\/data\//.test(rel(a)) && !/\.test\.tsx?$/.test(a));
+
+function modulosAlcanzadosDesdeData(): Map<string, string | null> {
+  const pendientes = [...DE_DATA];
+  const alcanzados = new Map<string, string | null>(pendientes.map((a) => [a, null]));
+
+  while (pendientes.length > 0) {
+    const archivo = pendientes.pop()!;
+    for (const imp of imports(archivo)) {
+      if (imp.soloTipos) continue;
+      const resuelto = resolverArchivo(archivo, imp.especificador);
+      if (!resuelto || alcanzados.has(resuelto) || !esModuloSeguidoPorData(resuelto)) continue;
+      alcanzados.set(resuelto, archivo);
+      pendientes.push(resuelto);
+    }
+  }
+  return alcanzados;
+}
+
+const coincidePrefijo = (valor: string, prefijo: string) => valor === prefijo || valor.startsWith(`${prefijo}/`);
 
 /* -------------------------------------------------------------------------- */
 
@@ -155,6 +282,10 @@ describe("arquitectura", () => {
       statSync(path.join(SRC, "features", n)).isDirectory(),
     );
     expect(features.filter((f) => !(f in DEPENDENCIAS))).toEqual([]);
+  });
+
+  it("no hay ciclos en DEPENDENCIAS", () => {
+    expect(encontrarCiclo(DEPENDENCIAS)).toBeNull();
   });
 
   it("las features solo dependen de las declaradas", () => {
@@ -168,9 +299,17 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
-  it("data/ y server/ empiezan con import \"server-only\"", () => {
+  it("src/app/ solo contiene rutas y convenciones de Next.js", () => {
+    const fuera = TODOS.filter((a) => rel(a).startsWith("src/app/"))
+      .filter((a) => !ARCHIVOS_DE_RUTA.has(path.basename(a)))
+      .map(rel);
+    expect(fuera).toEqual([]);
+  });
+
+  it("data/, server/ y los módulos de servidor en lib/ empiezan con import \"server-only\"", () => {
     const servidor = [
-      ...DE_FEATURES.filter((a) => /\/(data|server)\//.test(rel(a)) && !a.endsWith(".test.ts")),
+      ...DE_FEATURES.filter((a) => /\/(data|server)\//.test(rel(a)) && !/\.test\.tsx?$/.test(a)),
+      ...archivos(path.join(SRC, "lib", "ai")).filter((a) => !/\.test\.tsx?$/.test(a)),
       ...SERVIDOR_EN_LIB.map((r) => path.join(RAIZ, r)),
     ];
     const sinMarca = servidor.filter((a) => imports(a)[0]?.especificador !== "server-only").map(rel);
@@ -178,25 +317,51 @@ describe("arquitectura", () => {
   });
 
   it("data/ solo habla con nuestra base de datos", () => {
-    const violaciones = DE_DATA.flatMap((archivo) => {
-      const carpeta = path.posix.dirname(rel(archivo));
-      return imports(archivo)
-        .filter((i) => !i.soloTipos)
-        .filter(({ especificador, destino }) => {
-          if (destino) return !(PERMITIDOS_EN_DATA.includes(destino) || path.posix.dirname(destino) === carpeta);
-          const paquete = especificador.startsWith("@")
-            ? especificador.split("/").slice(0, 2).join("/")
-            : especificador.split("/")[0];
-          if (isBuiltin(especificador)) return BUILTINS_CON_RED.has(especificador.replace(/^node:/, ""));
-          return !PERMITIDOS_EN_DATA.includes(paquete);
-        })
-        .map((i) => `${rel(archivo)} → ${i.especificador}`);
-    });
+    const alcanzados = modulosAlcanzadosDesdeData();
+    const violaciones: string[] = [];
+
+    for (const archivo of alcanzados.keys()) {
+      const r = rel(archivo);
+      const carpeta = path.posix.dirname(r);
+      const esDb = r === "src/db/index.ts";
+
+      for (const imp of imports(archivo)) {
+        if (imp.soloTipos) continue;
+        const resuelto = resolverArchivo(archivo, imp.especificador);
+        if (resuelto) {
+          if (alcanzados.has(resuelto) || path.posix.dirname(rel(resuelto)) === carpeta) continue;
+          violaciones.push(`${r} → ${imp.especificador}`);
+          continue;
+        }
+        if (imp.destino) {
+          if (
+            PERMITIDOS_EN_DATA.some((p) => coincidePrefijo(imp.destino!, p)) ||
+            path.posix.dirname(imp.destino) === carpeta
+          ) {
+            continue;
+          }
+          violaciones.push(`${r} → ${imp.especificador}`);
+          continue;
+        }
+        if (isBuiltin(imp.especificador)) {
+          if (BUILTINS_CON_RED.has(imp.especificador.replace(/^node:/, ""))) {
+            violaciones.push(`${r} → ${imp.especificador}`);
+          }
+          continue;
+        }
+        const permitidos = esDb ? [...PERMITIDOS_EN_DATA, ...SOLO_EN_DB] : PERMITIDOS_EN_DATA;
+        if (!permitidos.some((p) => coincidePrefijo(imp.especificador, p))) {
+          violaciones.push(`${r} → ${imp.especificador}`);
+        }
+      }
+    }
+
     expect(violaciones).toEqual([]);
   });
 
   it("data/ no usa globales de red", () => {
-    const violaciones = DE_DATA.flatMap((archivo) =>
+    const alcanzados = modulosAlcanzadosDesdeData();
+    const violaciones = [...alcanzados.keys()].flatMap((archivo) =>
       globalesDeRed(archivo).map((g) => `${rel(archivo)} → ${g}`),
     );
     expect(violaciones).toEqual([]);
@@ -216,12 +381,15 @@ describe("arquitectura", () => {
   it("cada Server Action exportada llama a requireUser()", () => {
     const acciones = DE_FEATURES.filter((a) => a.endsWith("/actions.ts"));
     const sinSesion = acciones.flatMap((archivo) => {
+      const rutaRel = rel(archivo);
+      const publicas = ACCIONES_PUBLICAS[rutaRel];
       const fuente = ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
       return fuente.statements
         .filter(ts.isFunctionDeclaration)
         .filter((f) => f.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+        .filter((f) => !publicas?.has(f.name?.text ?? ""))
         .filter((f) => !f.body?.getText().includes("requireUser("))
-        .map((f) => `${rel(archivo)}: ${f.name?.text}`);
+        .map((f) => `${rutaRel}: ${f.name?.text}`);
     });
     expect(acciones.length).toBeGreaterThan(0);
     expect(sinSesion).toEqual([]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useTema } from "@/components/proveedor-tema";
+import { useTema } from "@/components/providers/proveedor-tema";
 import { RubberSegment, type RubberSegmentItem } from "@/components/ui/rubber-segment";
 import type { Tema } from "@/lib/tema";
 

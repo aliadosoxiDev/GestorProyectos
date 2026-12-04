@@ -12,12 +12,36 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { CabeceraSidebar } from "@/components/layout/cabecera-sidebar";
+import { MenuCuenta } from "@/components/layout/menu-cuenta";
+import { MenuNavegacion, Navegacion } from "@/components/layout/navegacion";
+import { Volver } from "@/components/layout/volver";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Volver } from "@/components/volver";
-import { CabeceraSidebar } from "./cabecera-sidebar";
-import { MenuNavegacion, Navegacion } from "./navegacion";
-import { ProyectosSidebar } from "./proyectos-sidebar";
-import { UsuarioActual } from "./usuario-actual";
+import { colorDe } from "@/features/proyectos/colores";
+import { ListaProyectosSidebar } from "@/features/proyectos/components/lista-proyectos-sidebar";
+import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
+import { requireUser } from "@/lib/auth";
+
+const MAX_RECIENTES = 15;
+
+async function ProyectosSidebar() {
+  await requireUser();
+  const proyectos = await listarProyectos();
+  return (
+    <ListaProyectosSidebar
+      proyectos={proyectos.slice(0, MAX_RECIENTES).map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        color: colorDe(p),
+      }))}
+    />
+  );
+}
+
+async function UsuarioActual() {
+  const usuario = await requireUser();
+  return <MenuCuenta nombre={usuario.nombre} email={usuario.email} />;
+}
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (

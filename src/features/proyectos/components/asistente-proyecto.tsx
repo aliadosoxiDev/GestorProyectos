@@ -7,21 +7,21 @@ import type { LineaInversion, Modalidad, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
-import { olvidarRutaActual } from "@/components/volver";
-import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
-import { actualizarProyecto, crearProyecto } from "@/features/proyectos/actions";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
-import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
-import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/proyectos/divipola";
-import { LINEAS_POR_MODALIDAD, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { camposProyectoSchema, crearProyectoSchema } from "@/features/proyectos/schemas";
-import { TIPOS, TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { olvidarRutaActual } from "@/components/layout/volver";
+import { actualizarProyecto, crearProyecto } from "../actions";
+import { IconoDocumento } from "./icono-documento";
+import { SubirDocumentos } from "./subir-documentos";
+import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
+import { LINEAS_POR_MODALIDAD, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
+import { camposProyectoSchema, crearProyectoSchema } from "../schemas";
+import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
 import { formatoTamano } from "@/lib/formato";
 
 /**
- * Alta de un proyecto en cuatro pasos. Vive junto a la ruta porque combina
- * proyectos y evaluaciones, y `evaluaciones` ya depende de `proyectos`.
+ * Alta de un proyecto en cuatro pasos. La acción de evaluar llega como prop
+ * desde la página para no acoplar `proyectos` con `evaluaciones` (que ya
+ * depende de `proyectos`).
  *
  * El proyecto se crea al cerrar el paso 2: el expediente necesita su id para
  * subir archivos. Si después se vuelve atrás, el paso 2 guarda los cambios
@@ -62,7 +62,13 @@ const VACIO: Datos = {
 };
 
 /** `requisitos` trae el panel del catálogo de cada modalidad, cargado en el servidor. */
-export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad, ReactNode> }) {
+export function AsistenteProyecto({
+  requisitos,
+  evaluarProyecto,
+}: {
+  requisitos: Record<Modalidad, ReactNode>;
+  evaluarProyecto: (proyectoId: string) => Promise<void>;
+}) {
   const router = useRouter();
   const [paso, setPaso] = useState(1);
   const [datos, setDatos] = useState(VACIO);
@@ -171,7 +177,7 @@ export function AsistenteProyecto({ requisitos }: { requisitos: Record<Modalidad
     }
     iniciar(async () => {
       try {
-        await solicitarEvaluacion(proyectoId);
+        await evaluarProyecto(proyectoId);
         irAlProyecto();
       } catch {
         setErrorGeneral("No se pudo iniciar la evaluación. Puedes lanzarla desde el proyecto.");

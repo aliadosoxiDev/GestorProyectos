@@ -2,7 +2,7 @@
 
 import { LogOutIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, SunMoonIcon } from "lucide-react";
 import { useRef } from "react";
-import { useTema } from "@/components/proveedor-tema";
+import { useTema } from "@/components/providers/proveedor-tema";
 import {
   DropdownMenu,
   DropdownMenuContent,

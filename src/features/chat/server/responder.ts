@@ -11,9 +11,9 @@ import {
   type UIMessage,
 } from "ai";
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
-import { indiceParaPrompt } from "@/lib/ai/consulta-referencia";
+import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
+import { INDICE } from "@/features/referencia/server/referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
-import { INDICE } from "@/lib/ai/referencia";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";

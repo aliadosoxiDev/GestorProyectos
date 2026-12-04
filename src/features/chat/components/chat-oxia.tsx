@@ -6,15 +6,15 @@ import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
-import { OrbeOxia } from "@/components/ui/orbe-oxia";
-import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 import { StrokeText } from "@/components/ui/stroke-text";
-import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
+import { OrbeOxia } from "./orbe-oxia";
+import { PromptBar, type PromptBarComando } from "./prompt-bar";
+import { ThoughtLine } from "./thought-line";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
 const SUGERENCIAS_PROYECTO = [

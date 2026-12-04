@@ -2,8 +2,8 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { Modalidad } from "@/db/schema";
-import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "@/lib/ai/consulta-referencia";
-import { INDICE, leerTextoReferencia } from "@/lib/ai/referencia";
+import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "@/features/referencia/server/consulta-referencia";
+import { INDICE, leerTextoReferencia } from "@/features/referencia/server/referencia";
 
 /**
  * Herramientas para que el chat lea la biblioteca de referencia bajo demanda,

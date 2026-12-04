@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { entrar } from "./actions";
-import { BotonGoogle } from "./boton-google";
-import { FormularioAcceso } from "./formulario-acceso";
-import { TarjetaAcceso } from "./tarjeta-acceso";
+import { BotonGoogle } from "@/components/auth/boton-google";
+import { FormularioAcceso } from "@/components/auth/formulario-acceso";
+import { TarjetaAcceso } from "@/components/auth/tarjeta-acceso";
+import { entrar } from "@/features/auth/actions";
 
 const ERRORES: Record<string, string> = {
   no_autorizado: "Tu cuenta no está autorizada para usar esta herramienta.",

@@ -4,7 +4,7 @@ import { generateText, Output } from "ai";
 import type { LineaInversion, Modalidad, Requisito, TipoIntervencion } from "@/db/schema";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
-import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/lib/ai/referencia";
+import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";

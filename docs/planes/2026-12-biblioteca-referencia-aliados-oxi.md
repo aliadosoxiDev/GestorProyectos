@@ -72,7 +72,7 @@ sus pruebas.
   repositorio se abre o se comparte, hay que anonimizarlos o marcarlos con `incluir: false`.
 
 **Pasos 3 a 5 hechos para el evaluador.** El proyecto guarda su línea de inversión (las 14 del
-Anexo 1), que se elige en el asistente al crearlo. `src/lib/ai/referencia.ts` elige lo que va a
+Anexo 1), que se elige en el asistente al crearlo. `src/features/referencia/server/referencia.ts` elige lo que va a
 cada agente: los documentos con su uso en el manifiesto, filtrados por `modalidades` (el Manual
 OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la sección de la línea.
 
@@ -105,7 +105,7 @@ bajo demanda con dos herramientas (`src/features/chat/server/herramientas-refere
 El chat consulta todos los documentos de la modalidad (también plantillas y ejemplos). Un turno
 admite hasta 6 pasos. Las respuestas anteriores vuelven al modelo solo con su texto, sin lo que
 leyó de la biblioteca, para que las lecturas no se acumulen turno a turno. La lógica pura está en
-`src/lib/ai/consulta-referencia.ts`, con sus pruebas.
+`src/features/referencia/server/consulta-referencia.ts`, con sus pruebas.
 
 Sigue el formulador, cuando exista.
 

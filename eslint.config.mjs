@@ -37,10 +37,13 @@ const eslintConfig = defineConfig([
                 "@/db/*",
                 "@/env",
                 "@/inngest/*",
+                "@/lib/ai/*",
                 "@/lib/auth",
                 "@/lib/storage",
                 "@/lib/supabase/server",
                 "@/lib/supabase/admin",
+                "@/lib/telemetry",
+                "@/lib/telemetry-sin-contenido",
               ],
               allowTypeImports: true,
               message:

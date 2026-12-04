@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { OrbeOxia } from "@/components/ui/orbe-oxia";
+import { OrbeOxia } from "./orbe-oxia";
 import { cn } from "@/lib/utils";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { ChatOxia } from "./chat-oxia";

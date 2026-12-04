@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
-import { ProveedorTema } from "@/components/proveedor-tema";
+import { ProveedorTema } from "@/components/providers/proveedor-tema";
 import { SCRIPT_TEMA } from "@/lib/tema";
 import "./globals.css";
 

@@ -1,4 +1,4 @@
-import { Strands } from "./strands";
+import { Strands } from "@/components/ui/strands";
 
 /** Paleta del logo en los papeles de Strands: rojo, naranja, ámbar, blanco cálido, celeste, azul y violeta. */
 const COLORES_LOGO = ["#e5433a", "#f07a3a", "#f6a46a", "#ffdcc0", "#8fd3f0", "#3d7fdb", "#5b3fa6"];

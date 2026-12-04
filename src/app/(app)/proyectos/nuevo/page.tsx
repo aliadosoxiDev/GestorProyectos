@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import type { Modalidad } from "@/db/schema";
+import { FoldText } from "@/components/ui/fold-text";
 import { Skeleton } from "@/components/ui/skeleton";
+import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { RequisitosExpediente } from "@/features/evaluaciones/components/requisitos-expediente";
 import { listarRequisitos } from "@/features/evaluaciones/data/listar-requisitos";
+import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
 import { requireUser } from "@/lib/auth";
-import { AsistenteProyecto } from "./asistente-proyecto";
-import { FoldText } from "@/components/ui/fold-text";
 
 export const metadata = { title: "Nuevo proyecto" };
 
@@ -34,6 +35,7 @@ export default function NuevoProyectoPage() {
           oxi_reconstruccion: panelRequisitos("oxi_reconstruccion"),
           oxi_tradicional: panelRequisitos("oxi_tradicional"),
         }}
+        evaluarProyecto={solicitarEvaluacion}
       />
     </div>
   );

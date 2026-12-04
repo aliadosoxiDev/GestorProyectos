@@ -19,7 +19,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 ```
 src/
   app/                      Solo rutas: páginas, layouts y route handlers
-  components/               UI genérica, sin dominio (badges, auto-refresco)
+  components/               UI genérica (auth/, layout/, providers/, ui/) sin dominio
   db/
     index.ts                Cliente Drizzle
     schema/                 Un archivo por entidad + relaciones.ts; index.ts los reúne
@@ -31,7 +31,7 @@ src/
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
-    ai/models.ts            Modelo por rol de agente (cambiar proveedor aquí)
+    ai/                     Modelos por rol (`models.ts`) y extractores de texto de documentos
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     storage.ts              Bucket privado de documentos
     supabase/               Clientes server / browser / admin

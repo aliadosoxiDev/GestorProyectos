@@ -1,8 +1,8 @@
 import { Suspense } from "react";
+import { FormularioAcceso } from "@/components/auth/formulario-acceso";
+import { TarjetaAcceso } from "@/components/auth/tarjeta-acceso";
+import { cambiarContrasena } from "@/features/auth/actions";
 import { requireUser } from "@/lib/auth";
-import { cambiarContrasena } from "../actions";
-import { FormularioAcceso } from "../formulario-acceso";
-import { TarjetaAcceso } from "../tarjeta-acceso";
 
 /** Destino del enlace de recuperación: el callback ya abrió la sesión. */
 async function Formulario() {

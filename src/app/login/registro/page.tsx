@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { registrarse } from "../actions";
-import { FormularioAcceso } from "../formulario-acceso";
-import { TarjetaAcceso } from "../tarjeta-acceso";
+import { FormularioAcceso } from "@/components/auth/formulario-acceso";
+import { TarjetaAcceso } from "@/components/auth/tarjeta-acceso";
+import { registrarse } from "@/features/auth/actions";
 
 export default function RegistroPage() {
   return (

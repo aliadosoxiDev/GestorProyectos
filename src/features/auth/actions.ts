@@ -6,6 +6,7 @@ import { z } from "zod";
 import { correoAutorizado, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { entrarSchema, nuevaContrasenaSchema, recuperarSchema, registroSchema } from "./schemas";
+import type { EstadoAcceso } from "./types";
 
 /**
  * Acceso con correo y contraseña (Supabase Auth). Son públicas por
@@ -13,12 +14,6 @@ import { entrarSchema, nuevaContrasenaSchema, recuperarSchema, registroSchema } 
  * enlace de recuperación. La lista de correos autorizados se revisa antes
  * de hablar con Supabase y otra vez en `requireUser`.
  */
-
-export type EstadoAcceso = {
-  errores?: Record<string, string[] | undefined>;
-  mensaje?: string;
-  exito?: string;
-} | null;
 
 const NO_AUTORIZADO = "Tu cuenta no está autorizada para usar esta herramienta.";
 
