@@ -1,14 +1,10 @@
 "use client";
 
-import { FilePlusIcon, FolderKanbanIcon } from "lucide-react";
+import { FolderKanbanIcon, SquarePenIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-
-const ENLACES = [
-  { href: "/", titulo: "Proyectos", icono: FolderKanbanIcon },
-  { href: "/proyectos/nuevo", titulo: "Nuevo proyecto", icono: FilePlusIcon },
-] as const;
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 
 /** Enlaces principales. Es cliente solo para marcar la ruta activa. */
 export function Navegacion() {
@@ -21,25 +17,47 @@ export function Navegacion() {
  * como respaldo del prerender.
  */
 export function MenuNavegacion({ ruta }: { ruta: string | null }) {
-  // "Proyectos" sigue activo dentro del detalle de un proyecto, no en el formulario de nuevo.
-  const activo = (href: string) =>
-    href === "/" ? ruta === "/" || (!!ruta?.startsWith("/proyectos/") && ruta !== "/proyectos/nuevo") : ruta === href;
+  const { isMobile, setOpenMobile } = useSidebar();
+  const enNuevo = ruta === "/proyectos/nuevo";
+  const enProyectos = ruta === "/" || (Boolean(ruta?.startsWith("/proyectos/")) && !enNuevo);
+
+  const cerrarEnMovil = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
   return (
-    <SidebarMenu>
-      {ENLACES.map(({ href, titulo, icono: Icono }) => (
-        <SidebarMenuItem key={href}>
-          <SidebarMenuButton
-            render={<Link href={href} />}
-            isActive={activo(href)}
-            tooltip={titulo}
-            className="data-active:bg-azul-claro-marca/12 data-active:text-azul-claro-marca"
-          >
-            <Icono />
-            <span>{titulo}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+    <SidebarMenu className="gap-1">
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={<Link href="/proyectos/nuevo" onClick={cerrarEnMovil} />}
+          isActive={enNuevo}
+          tooltip="Nuevo proyecto"
+          className={cn(
+            "h-9 rounded-full px-3 font-medium transition-colors",
+            "bg-white/8 text-sidebar-foreground hover:bg-white/14",
+            "data-active:bg-azul-claro-marca/18 data-active:text-azul-claro-marca",
+            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+          )}
+        >
+          <SquarePenIcon />
+          <span>Nuevo proyecto</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={<Link href="/" onClick={cerrarEnMovil} />}
+          isActive={enProyectos}
+          tooltip="Proyectos"
+          className={cn(
+            "h-9 rounded-full px-3 transition-colors",
+            "data-active:bg-azul-claro-marca/14 data-active:text-azul-claro-marca",
+            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+          )}
+        >
+          <FolderKanbanIcon />
+          <span>Proyectos</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
     </SidebarMenu>
   );
 }
