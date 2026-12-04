@@ -47,7 +47,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
         // Oculto mientras el panel está abierto: fuera del orden de tabulación.
         inert={abierto}
         className={cn(
-          "fixed right-6 bottom-6 z-30 flex items-center gap-x-2.5 rounded-full border border-white/10 bg-[#0d0e12] py-2 pr-4 pl-2 text-sm font-medium text-slate-100 shadow-[0_12px_32px_rgb(0_0_0/0.35)] transition-[opacity,translate] duration-200 hover:bg-[#1a1c22] dark:border-white/15 dark:bg-[#151923] dark:hover:bg-[#1e2432]",
+          "fixed right-6 bottom-6 z-30 flex items-center gap-x-2.5 rounded-full border border-slate-200 bg-white py-2 pr-4 pl-2 text-sm font-medium text-slate-900 shadow-[0_12px_32px_rgb(15_23_42/0.12)] transition-[opacity,translate] duration-200 hover:bg-slate-50 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:shadow-[0_12px_32px_rgb(0_0_0/0.35)] dark:hover:bg-[#1e2432]",
           abierto && "pointer-events-none translate-y-2 opacity-0",
         )}
       >
@@ -66,7 +66,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
         aria-hidden={!abierto}
         inert={!abierto}
         className={cn(
-          "fixed inset-y-0 right-0 z-40 w-full overflow-hidden border-l border-white/10 shadow-[-24px_0_48px_rgb(0_0_0/0.25)] transition-[translate,visibility] duration-300 ease-out sm:w-[28rem] xl:w-[30rem]",
+          "fixed inset-y-0 right-0 z-40 w-full overflow-hidden border-l border-slate-200 shadow-[-24px_0_48px_rgb(15_23_42/0.12)] transition-[translate,visibility] duration-300 ease-out sm:w-[28rem] xl:w-[30rem] dark:border-white/10 dark:shadow-[-24px_0_48px_rgb(0_0_0/0.25)]",
           !abierto && "invisible translate-x-full",
         )}
       >

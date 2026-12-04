@@ -158,7 +158,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           </div>
         </div>
       </div>
-      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-[#0d0e12] lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10">
+      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10 dark:bg-[#0d0e12]">
         <ChatOxia
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}

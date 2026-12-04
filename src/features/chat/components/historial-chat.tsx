@@ -86,7 +86,7 @@ export function HistorialChat({
 
   if (items === null && !error) {
     return (
-      <p className="flex items-center gap-2 p-4 text-sm text-slate-400">
+      <p className="flex items-center gap-2 p-4 text-sm text-slate-500 dark:text-slate-400">
         <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
         Cargando el historial
       </p>
@@ -99,12 +99,12 @@ export function HistorialChat({
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       <div className={cn("space-y-3", pantallaCompleta && "mx-auto w-full max-w-3xl py-2")}>
         {error && (
-          <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/60 px-3 py-2 text-sm text-red-200">
+          <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-950/60 dark:text-red-200">
             {error}
           </p>
         )}
         {items?.length === 0 && (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {proyectoId ? "Todavía no tienes conversaciones en este proyecto." : "Todavía no tienes conversaciones sobre la cartera."} Las
             preguntas que hagas quedan guardadas aquí.
           </p>
@@ -121,17 +121,17 @@ export function HistorialChat({
                     aria-current={activa ? "true" : undefined}
                     disabled={abriendo !== null}
                     className={cn(
-                      "flex min-h-10 min-w-0 flex-1 items-center gap-x-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-white/8 disabled:cursor-wait",
-                      activa && "bg-white/12 hover:bg-white/16",
+                      "flex min-h-10 min-w-0 flex-1 items-center gap-x-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-100 disabled:cursor-wait dark:hover:bg-white/8",
+                      activa && "bg-slate-100 hover:bg-slate-200/70 dark:bg-white/12 dark:hover:bg-white/16",
                     )}
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{c.titulo}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-200">{c.titulo}</span>
                     {abriendo === c.id ? (
-                      <Loader2Icon className="size-3.5 shrink-0 animate-spin text-slate-400" aria-label="Abriendo" />
+                      <Loader2Icon className="size-3.5 shrink-0 animate-spin text-slate-500 dark:text-slate-400" aria-label="Abriendo" />
                     ) : (
                       <time
                         dateTime={c.actualizada.toISOString()}
-                        className="shrink-0 text-xs text-slate-400 tabular-nums"
+                        className="shrink-0 text-xs text-slate-500 tabular-nums dark:text-slate-400"
                       >
                         {cuando(c.actualizada, ahora)}
                       </time>
@@ -144,7 +144,7 @@ export function HistorialChat({
                     disabled={borrando !== null}
                     aria-label={`Borrar la conversación "${c.titulo}"`}
                     title="Borrar conversación"
-                    className="text-slate-400 hover:bg-white/10 hover:text-red-400 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                    className="text-slate-400 hover:bg-slate-100 hover:text-red-600 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-white/10 dark:hover:text-red-400"
                   >
                     {borrando === c.id ? <Loader2Icon className="animate-spin" /> : <Trash2Icon />}
                   </Button>

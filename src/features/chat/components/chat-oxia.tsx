@@ -185,7 +185,7 @@ export function ChatOxia({
     <section
       data-chat-oxia=""
       className={cn(
-        "dark relative isolate flex flex-col overflow-hidden bg-[#0d0e12] text-slate-100",
+        "relative isolate flex flex-col overflow-hidden bg-white text-slate-900 [--oxia-a:var(--color-azul-marca)] [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:bg-[#0d0e12] dark:text-slate-100 dark:[--oxia-a:var(--color-azul-claro-marca)] dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]",
         pantallaCompleta ? "fixed inset-0 z-40 h-dvh min-h-0" : "h-full min-h-0",
       )}
       aria-label="oxIA"
@@ -194,7 +194,7 @@ export function ChatOxia({
         aria-hidden="true"
         className={cn(
           "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-500",
-          mostrarHalo ? "opacity-100" : "opacity-0",
+          mostrarHalo ? "opacity-45 dark:opacity-100" : "opacity-0",
         )}
         style={{ backgroundImage: pantallaCompleta ? FONDO_HALO_COMPLETO : FONDO_HALO_PANEL }}
       />
@@ -209,7 +209,7 @@ export function ChatOxia({
             strokeWidth={0.6}
             drawDuration={1.2}
             strokeColor="currentColor"
-            charColors={[undefined, undefined, "var(--color-marca)", "var(--color-azul-claro-marca)"]}
+            charColors={[undefined, undefined, "var(--color-marca)", "var(--oxia-a)"]}
             hoverRedraw
             style={{ width: "var(--stroke-text-width)" }}
           />
@@ -220,7 +220,7 @@ export function ChatOxia({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-slate-300 hover:bg-white/10 hover:text-white"
+                className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
                 aria-label={vista === "chat" ? "Ver historial" : "Volver a la conversación"}
                 title={vista === "chat" ? "Historial" : "Volver a la conversación"}
@@ -231,7 +231,7 @@ export function ChatOxia({
               <Button
                 variant="ghost"
                 size="sm"
-                className="border border-white/10 bg-white/8 text-slate-200 hover:bg-white/14 hover:text-white"
+                className="border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-white/10 dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/14 dark:hover:text-white"
                 onClick={nueva}
               >
                 <MessageSquarePlus />
@@ -242,7 +242,7 @@ export function ChatOxia({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="text-slate-300 hover:bg-white/10 hover:text-white"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
             onClick={() => setPantallaCompleta((v) => !v)}
             aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
             title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
@@ -254,7 +254,7 @@ export function ChatOxia({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-slate-300 hover:bg-white/10 hover:text-white"
+              className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
               onClick={cerrar}
               aria-label="Cerrar oxIA"
               title="Cerrar"
@@ -299,7 +299,7 @@ export function ChatOxia({
         </>
       ) : (
         <div className="flex flex-1 items-center justify-center p-4">
-          <p className="max-w-md rounded-lg border border-dashed border-white/15 bg-white/5 px-4 py-6 text-center text-sm text-slate-300">
+          <p className="max-w-md rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
             Sube documentos al expediente para poder hacer preguntas sobre ellos.
           </p>
         </div>
@@ -393,7 +393,7 @@ function Conversacion({
           {messages.length === 0 && (
             <h3
               className={cn(
-                "text-center font-medium tracking-tight text-slate-100",
+                "text-center font-medium tracking-tight text-slate-900 dark:text-slate-100",
                 pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
               )}
             >
@@ -407,7 +407,7 @@ function Conversacion({
               return (
                 <div key={m.id} className="space-y-4">
                   <div className="flex justify-end">
-                    <p className="max-w-[85%] rounded-2xl bg-white/10 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-100">
+                    <p className="max-w-[85%] rounded-2xl bg-slate-100 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-900 dark:bg-white/10 dark:text-slate-100">
                       {texto}
                     </p>
                   </div>
@@ -417,7 +417,7 @@ function Conversacion({
                       doneLabel={textos.leyo}
                       working={pensando}
                       fontSize={14}
-                      className="text-slate-400"
+                      className="text-slate-500 dark:text-slate-400"
                     />
                   )}
                 </div>
@@ -426,14 +426,17 @@ function Conversacion({
             if (!texto) return null;
             const escribiendo = status === "streaming" && i === messages.length - 1;
             return (
-              <div key={m.id} className="text-sm leading-relaxed text-slate-100">
+              <div key={m.id} className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">
                 <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
               </div>
             );
           })}
 
           {error && (
-            <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/60 px-3 py-2 text-sm text-red-200">
+            <p
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-950/60 dark:text-red-200"
+            >
               {textoDeError(error)}
             </p>
           )}
@@ -451,11 +454,11 @@ function Conversacion({
         <div className={cn("w-full", heroVacio && pantallaCompleta && "max-w-2xl", !heroVacio && pantallaCompleta && "mx-auto max-w-4xl")}>
           <PromptBar
             width="100%"
-            background="#1e2027"
-            color="#f1f5f9"
-            menuBackground="#272a34"
+            background="var(--pb-tema-bg)"
+            color="var(--pb-tema-ink)"
+            menuBackground="var(--pb-tema-menu)"
             radius={22}
-            className="[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
+            className="[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
             busy={ocupado}
             onSend={(texto, { model }) => {
               if (model) onModelo(model.key);
@@ -482,7 +485,7 @@ function Conversacion({
                   key={s.key}
                   type="button"
                   onClick={() => enviar(s.text)}
-                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-white/20 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   {s.description}
                 </button>
