@@ -43,7 +43,7 @@ export type PromptBarComando = {
   text?: string;
 };
 
-/** `logo`: URL del logo del proveedor (SVG en `public/`), se pinta a 14 px. */
+/** `logo`: URL del logo del proveedor (SVG o PNG en `public/`), se pinta a 14 px. */
 export type PromptBarModelo = { key: string; name: string; tag?: string; logo?: string };
 
 function LogoModelo({ src }: { src: string }) {

@@ -16,11 +16,15 @@ function nombreVisible(id: string): string {
     .replace(/-/g, " ");
 }
 
-/** Logo oficial del proveedor (SVG en `public/logos-ia/`) según el id del modelo. */
+/**
+ * Logo oficial del proveedor (en `public/logos-ia/`) según el id del modelo.
+ * Thinking Machines no publica un SVG, se usa el favicon de su sitio.
+ */
 const LOGOS: [RegExp, string][] = [
   [/claude/i, "/logos-ia/claude.svg"],
   [/qwen/i, "/logos-ia/qwen.svg"],
   [/deepseek/i, "/logos-ia/deepseek.svg"],
+  [/inkling/i, "/logos-ia/thinking-machines.png"],
 ];
 
 function logoProveedor(id: string): string | null {
