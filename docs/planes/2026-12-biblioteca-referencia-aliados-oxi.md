@@ -76,8 +76,9 @@ Anexo 1), que se elige en el asistente al crearlo. `src/features/referencia/serv
 cada agente: los documentos con su uso en el manifiesto, filtrados por `modalidades` (el Manual
 OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la sección de la línea.
 
-- El evaluador recibe entre 78.000 y 141.000 tokens de referencia en OXI-R y entre 18.000 y
-  81.000 en la modalidad ordinaria, según la línea (educación es la más larga).
+- El evaluador recibe entre 76.000 y 141.000 tokens de referencia, según la línea (educación es
+  la más larga). Hasta que entró el Manual ordinario, la modalidad ordinaria recibía entre 18.000
+  y 81.000.
 - La referencia va después del catálogo de requisitos y antes del expediente, con su propio punto
   de caché de una hora (`CACHE_1H`). Con el de 5 minutos casi nunca se reusaba: dos proyectos de
   la misma modalidad y línea rara vez se evalúan tan seguido. Con una hora lo reusa sobre todo la
@@ -121,6 +122,30 @@ Operativo OXI-R y del Decreto 1389, con las listas ordinarias como complemento. 
 un catálogo de requisitos: ver
 [Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
 
+**Manual ordinario, PIIP, cartas y costos de Convenio (dic. 2026).** Entraron el Manual Operativo
+de Obras por Impuestos (versión 6, ago. 2026, 60.000 tokens), el Anexo 5 (instructivo de la PIIP,
+485 páginas y 122.000 tokens, casi todo capturas de pantalla), las cartas de presentación de los
+Anexos 6, 19 y 22 y el modelo de costos de Convenio (Anexo 23).
+
+- El Manual ordinario va al evaluador, al formulador y al chat, solo en la modalidad ordinaria.
+  El evaluador de esa modalidad recibe ahora entre 76.000 y 141.000 tokens de referencia, como el
+  de OXI-R.
+- El instructivo de la PIIP es solo del chat, en las dos modalidades: OXI-R también registra en la
+  MGA Web y la PIIP. Es demasiado largo para mandarlo entero a un agente.
+- Las cartas (Anexos 6, 11, 19 y 22) y los modelos de costos (Anexos 13 y 23) llevan `opciones`
+  y, las cartas, `fases`. El evaluador recibe solo el modelo de costos de la opción del proyecto.
+  En el índice del chat la carta y el modelo de costos del proyecto van marcados
+  `[FORMATO DEL PROYECTO]`.
+
+**Listas OxI-R (dic. 2026).** Entraron los Anexos 5 (prefactibilidad) y 6 (factibilidad) del
+Manual OXI-R, cada uno para Fiducia y Convenio. Con ellos cada modalidad tiene sus listas, y las
+listas, cartas y modelos de costos del régimen ordinario llevan `modalidades: ["oxi_tradicional"]`.
+Un proyecto OXI-R ya no los recibe como complemento: su carta es la de los Anexos 9 y 10 del Manual
+OXI-R, que no están en la biblioteca, y su estructura de costos la Tabla 3 del Manual. El índice
+del chat marca `[LISTA DEL PROYECTO]` en las dos modalidades. Los catálogos de reconstrucción se
+rehicieron con la numeración de los anexos: ver
+[Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
+
 ## Pendientes
 
 - **Medir el caché de una hora del evaluador.** Un proyecto OXI-R de educación manda unos 141.000
@@ -136,6 +161,8 @@ un catálogo de requisitos: ver
   demanda.
 - **Anonimizar los ejemplos** antes de compartir el repositorio: el documento técnico de ejemplo
   trae nombres, correos y teléfonos de personas.
+- **Cartas de OXI-R:** faltan los Anexos 9 y 10 del Manual OXI-R (cartas de presentación en
+  prefactibilidad y factibilidad) y el Anexo 7 con su cartilla 7A (matriz del rubro contingente).
 - **Decreto 1389 con ruido de OCR:** conseguir una versión digital y regenerar con
   `pnpm referencia:extraer`.
 - **Formulador:** recibe plantilla y ejemplo del documento que redacta cuando exista.
@@ -143,15 +170,8 @@ un catálogo de requisitos: ver
 ## Preguntas abiertas
 
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?
-- Faltan el Anexo 6 del Manual OXI-R (lista OxI-R de factibilidad) y su Anexo 5 (lista OxI-R de
-  prefactibilidad). Al llegar entran a la biblioteca y se contrastan con los catálogos de
-  reconstrucción, hoy armados desde el Manual OXI-R.
 - Las listas ordinarias no nombran turismo (Fiducia admite 6 sectores, Convenio 13), aunque el
   Anexo 1 tiene sección para esa línea. Hoy se ofrece solo con Convenio. ¿Es elegible?
-- Faltan documentos que nombra la tabla de formatos de la ART: el Manual Operativo ordinario
-  (versión 6, ago. 2026), el Anexo 5 (instructivo de la PIIP), las cartas de prefactibilidad
-  (Anexos 6 y 19) y de factibilidad en Convenio (Anexo 22), y el modelo de costos de Convenio
-  (Anexo 23). Sin el Manual ordinario, la modalidad ordinaria se evalúa sin su manual.
 - Vivienda VIS y VIP es línea de OxI-R (artículo 4 del Decreto 1389), pero el Anexo 1 no tiene
   sección para ella. ¿Con qué requisitos sectoriales se evalúa? Hasta saberlo no se ofrece al
   crear el proyecto (`lineasAdmitidas` en `src/features/proyectos/lineas-inversion.ts`).

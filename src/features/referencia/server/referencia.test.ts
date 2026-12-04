@@ -23,8 +23,11 @@ describe("seleccionarReferencia", () => {
   it("al evaluador de OXI-R le da la normativa de la modalidad y solo la sección de su línea", () => {
     const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", opcion: "fiducia", fase: "factibilidad", linea: "educacion", maxTokens: SIN_TOPE });
     expect(ids(s)).toEqual(
-      expect.arrayContaining(["manual-operativo-oxi-r", "decreto-1389-2026", `${ANEXO_1}/04-educacion-publica`, "anexo-10-lista-habilitantes-factibilidad"]),
+      expect.arrayContaining(["manual-operativo-oxi-r", "decreto-1389-2026", `${ANEXO_1}/04-educacion-publica`, "anexo-6-oxi-r-lista-habilitantes-factibilidad"]),
     );
+    // Las listas, cartas y modelos de costos del régimen ordinario no.
+    expect(ids(s)).not.toContain("anexo-10-lista-habilitantes-factibilidad");
+    expect(ids(s)).not.toContain("anexo-13-estructura-costos-fiducia");
     expect(ids(s).filter((id) => id.startsWith(`${ANEXO_1}/`))).toHaveLength(1);
     // Solo del formulador o del chat.
     expect(ids(s)).not.toContain("ejemplo-documento-tecnico");
@@ -39,6 +42,33 @@ describe("seleccionarReferencia", () => {
     expect(ids(s)).not.toContain("manual-operativo-oxi-r");
     expect(ids(s)).not.toContain("decreto-1389-2026");
     expect(ids(s)).toContain(`${ANEXO_1}/08-infraestructura-de-transporte`);
+    expect(ids(s)).toContain("manual-operativo-oxi");
+  });
+
+  it("OXI-R no recibe el Manual Operativo ordinario, y el instructivo de la PIIP es solo del chat", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", opcion: "fiducia", fase: "factibilidad", linea: "educacion", maxTokens: SIN_TOPE });
+    expect(ids(s)).not.toContain("manual-operativo-oxi");
+    expect(ids(s)).not.toContain("anexo-5-instructivo-piip");
+  });
+
+  it("manda solo el modelo de costos de la opción", () => {
+    const costos = (opcion: "fiducia" | "convenio") =>
+      ids(seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_tradicional", opcion, fase: "factibilidad", linea: "educacion", maxTokens: SIN_TOPE })).filter(
+        (id) => id.includes("estructura-costos"),
+      );
+    expect(costos("fiducia")).toEqual(["anexo-13-estructura-costos-fiducia"]);
+    expect(costos("convenio")).toEqual(["anexo-23-estructura-costos-convenio"]);
+  });
+
+  it("en OXI-R manda la lista de su Manual de la fase, para Fiducia y Convenio", () => {
+    for (const opcion of ["fiducia", "convenio"] as const) {
+      const listas = (fase: "prefactibilidad" | "factibilidad") =>
+        ids(seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_reconstruccion", opcion, fase, linea: "educacion", maxTokens: SIN_TOPE })).filter(
+          (id) => id.includes("lista-habilitantes"),
+        );
+      expect(listas("prefactibilidad")).toEqual(["anexo-5-oxi-r-lista-habilitantes-prefactibilidad"]);
+      expect(listas("factibilidad")).toEqual(["anexo-6-oxi-r-lista-habilitantes-factibilidad"]);
+    }
   });
 
   it("manda solo la lista de verificación de la opción y la fase", () => {
@@ -72,7 +102,7 @@ describe("seleccionarReferencia", () => {
     // La sección de educación (66K) es la más larga.
     expect(s.omitidas).toEqual([expect.stringContaining("EDUCACIÓN PÚBLICA")]);
     expect(s.seccionSectorial).toBe("no_cupo");
-    expect(ids(s)).toContain("anexo-10-lista-habilitantes-factibilidad");
+    expect(ids(s)).toContain("anexo-6-oxi-r-lista-habilitantes-factibilidad");
   });
 
   it("ordena normativa, listas y plantillas", () => {

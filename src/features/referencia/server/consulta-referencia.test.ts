@@ -55,25 +55,55 @@ describe("índice para el prompt", () => {
     expect(texto).toContain("El proyecto va por Convenio en prefactibilidad");
   });
 
-  it("en un proyecto OXI-R no marca ninguna lista de la ART: son del régimen ordinario", () => {
+  it("en un proyecto OXI-R marca su lista y no muestra las listas ni los formatos del régimen ordinario", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: "educacion" });
-    expect(texto).not.toContain("[LISTA DEL PROYECTO]");
-    expect(texto).toMatch(/anexo-10-lista-habilitantes-factibilidad:.*Aplica a Fiducia, factibilidad\./);
-    expect(texto).toContain("El proyecto es OXI-R y va por Fiducia en factibilidad");
-    expect(texto).toContain("del régimen ordinario");
+    expect(texto.match(/\[LISTA DEL PROYECTO\] \(unos/g)).toHaveLength(1);
+    expect(texto).toMatch(/anexo-6-oxi-r-lista-habilitantes-factibilidad:.*Aplica a factibilidad\. \[LISTA DEL PROYECTO\]/);
+    expect(texto).toContain("anexo-5-oxi-r-lista-habilitantes-prefactibilidad");
+    expect(texto).not.toContain("anexo-10-lista-habilitantes-factibilidad");
+    expect(texto).not.toContain("carta-presentacion-factibilidad");
+    expect(texto).not.toContain("[FORMATO DEL PROYECTO] (unos");
+    expect(texto).toContain("Anexos 9 y 10 del Manual OXI-R");
   });
 
   it("en el chat de cartera no marca ninguna lista", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null });
     expect(texto).not.toContain("[LISTA DEL PROYECTO]");
-    expect(texto).toContain("son del régimen ordinario");
-    expect(texto).toMatch(/anexo-21-lista-habilitantes-factibilidad-convenio.*Aplica a Convenio, factibilidad\./);
+    expect(texto).toMatch(/anexo-21-lista-habilitantes-factibilidad-convenio.*Solo aplica a Obras por Impuestos\. Aplica a Convenio, factibilidad\./);
+    expect(texto).toMatch(/anexo-6-oxi-r-lista-habilitantes-factibilidad.*Solo aplica a Obras por Impuestos para la Reconstrucción\. Aplica a factibilidad\./);
+  });
+
+  it("marca la carta y el modelo de costos de la opción y la fase del proyecto", () => {
+    const texto = indiceParaPrompt(INDICE, {
+      uso: "chat",
+      modalidad: "oxi_tradicional",
+      catalogo: { opcion: "convenio", fase: "prefactibilidad" },
+      linea: "educacion",
+    });
+    expect(texto).toMatch(/anexo-19-carta-prefactibilidad-convenio:.*\[FORMATO DEL PROYECTO\]/);
+    expect(texto).toMatch(/anexo-23-estructura-costos-convenio:.*\[FORMATO DEL PROYECTO\]/);
+    expect(texto.match(/\[FORMATO DEL PROYECTO\] \(unos/g)).toHaveLength(2);
+    expect(texto).toMatch(/anexo-6-carta-prefactibilidad-fiducia:.*Aplica a Fiducia, prefactibilidad\. \(unos/);
+    expect(texto).toContain("usa los marcados [FORMATO DEL PROYECTO]");
+  });
+
+  it("en el chat de cartera no marca formatos", () => {
+    const cartera = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null });
+    expect(cartera).not.toContain("[FORMATO DEL PROYECTO]");
+  });
+
+  it("la modalidad ordinaria ve su Manual Operativo y la OXI-R no", () => {
+    const ordinaria = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_tradicional", catalogo: FIDUCIA_FACTIBILIDAD, linea: null });
+    expect(ordinaria).toContain("manual-operativo-oxi:");
+    const oxiR = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: null });
+    expect(oxiR).not.toContain("manual-operativo-oxi:");
+    expect(oxiR).toContain("anexo-5-instructivo-piip");
   });
 
   it("es corto frente a la biblioteca", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: "educacion" });
-    // Unos 3.300 tokens como mucho, con 30 documentos en la biblioteca.
-    expect(texto.length).toBeLessThan(10_000);
+    // Unos 4.000 tokens como mucho, con 36 documentos en la biblioteca.
+    expect(texto.length).toBeLessThan(12_000);
   });
 });
 

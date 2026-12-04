@@ -170,6 +170,26 @@
       ]
     },
     {
+      "id": "manual-operativo-oxi",
+      "titulo": "Manual Operativo de Obras por Impuestos",
+      "tipo": "normativa",
+      "version": "6, ago. 2026",
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "descripcion": "Manual del régimen ordinario: opciones Fiducia y Convenio, etapas, presentación en prefactibilidad y factibilidad, requisitos habilitantes, viabilidad, vinculación del impuesto y ejecución.",
+      "archivo": "manual-operativo-obras-por-impuestos-vs-6.0.pdf",
+      "sha256": "cd7e6a81908b25a3f37225ecd69508b4d92f616ddb2df9de78a6cb7c90cf5d2b",
+      "paginas": 76,
+      "tokens": 59734,
+      "ruta": "textos/manual-operativo-oxi.md"
+    },
+    {
       "id": "manual-operativo-oxi-r",
       "titulo": "Manual Operativo de Obras por Impuestos para la Reconstrucción",
       "tipo": "normativa",
@@ -224,6 +244,21 @@
       "ruta": "textos/guia-vinculacion-plataforma.md"
     },
     {
+      "id": "anexo-5-instructivo-piip",
+      "titulo": "Anexo 5. Instructivo operativo de la PIIP para Obras por Impuestos",
+      "tipo": "normativa",
+      "version": "ago. 2026",
+      "usos": [
+        "chat"
+      ],
+      "descripcion": "Paso a paso de la MGA Web y la Plataforma Integrada de Inversión Pública: registro, viabilidad en prefactibilidad y factibilidad, devoluciones y seguimiento. Casi todo son capturas de pantalla.",
+      "archivo": "anexo-5.-instructivo-operativo-piip.pdf",
+      "sha256": "726a80fad5a95c0358a802316b34c577187d19aeff3d7598c772154cb8a170f2",
+      "paginas": 485,
+      "tokens": 122062,
+      "ruta": "textos/anexo-5-instructivo-piip.md"
+    },
+    {
       "id": "tabla-contenido-formatos",
       "titulo": "Tabla de contenido de formatos de proyectos OXI",
       "tipo": "lista",
@@ -249,6 +284,9 @@
         "formulador",
         "chat"
       ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
       "opciones": [
         "fiducia"
       ],
@@ -271,6 +309,9 @@
         "evaluador",
         "formulador",
         "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
       ],
       "opciones": [
         "convenio"
@@ -295,6 +336,9 @@
         "formulador",
         "chat"
       ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
       "opciones": [
         "fiducia"
       ],
@@ -318,6 +362,9 @@
         "formulador",
         "chat"
       ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
       "opciones": [
         "convenio"
       ],
@@ -330,6 +377,52 @@
       "paginas": 0,
       "tokens": 3969,
       "ruta": "textos/anexo-20-lista-habilitantes-prefactibilidad-convenio.md"
+    },
+    {
+      "id": "anexo-5-oxi-r-lista-habilitantes-prefactibilidad",
+      "titulo": "Anexo 5 del Manual OXI-R. Lista de verificación de requisitos habilitantes en prefactibilidad (Fiducia y Convenio)",
+      "tipo": "lista",
+      "version": null,
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_reconstruccion"
+      ],
+      "fases": [
+        "prefactibilidad"
+      ],
+      "descripcion": "Lista de la ART para proyectos OXI-R en prefactibilidad.",
+      "archivo": "anexo-5.-lista-verificacion-requisitos-habilitantes-art-oxi-r-prefactibilidad-fiducia-y-convenio.xlsx",
+      "sha256": "e73a3dd706ab2d5c8ca0ca3356f219f4a4e6a9c73cc8250d5ac541266440661e",
+      "paginas": 0,
+      "tokens": 2793,
+      "ruta": "textos/anexo-5-oxi-r-lista-habilitantes-prefactibilidad.md"
+    },
+    {
+      "id": "anexo-6-oxi-r-lista-habilitantes-factibilidad",
+      "titulo": "Anexo 6 del Manual OXI-R. Lista de verificación de requisitos habilitantes en factibilidad (Fiducia y Convenio)",
+      "tipo": "lista",
+      "version": null,
+      "usos": [
+        "evaluador",
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_reconstruccion"
+      ],
+      "fases": [
+        "factibilidad"
+      ],
+      "descripcion": "Lista de la ART para proyectos OXI-R en factibilidad.",
+      "archivo": "anexo-6.-lista-verificacion-requisitos-habilitantes-art-oxi-r--factibilidad-fiducia-y-convenio.xlsx",
+      "sha256": "d3509132a547ced0fc297d1eba4ad111fd85165df8b9a713c5c343d0c78f42f1",
+      "paginas": 0,
+      "tokens": 3225,
+      "ruta": "textos/anexo-6-oxi-r-lista-habilitantes-factibilidad.md"
     },
     {
       "id": "checklist-documentos-mga",
@@ -375,12 +468,41 @@
         "evaluador",
         "chat"
       ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "fiducia"
+      ],
       "descripcion": "Componentes mínimos del costo total del proyecto (gerencia, costos directos e indirectos, interventoría, fiducia, etc.).",
       "archivo": "5. Modelo de estructura de costos fiducia.docx",
       "sha256": "73fd7ec3aff47a663ed2431e09b3451bb309bd2a2b7a6a18af15b6e7a409becc",
       "paginas": 0,
       "tokens": 2269,
       "ruta": "textos/anexo-13-estructura-costos-fiducia.md"
+    },
+    {
+      "id": "anexo-23-estructura-costos-convenio",
+      "titulo": "Anexo 23. Modelo de estructura de costos (Convenio)",
+      "tipo": "plantilla",
+      "version": null,
+      "usos": [
+        "formulador",
+        "evaluador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "convenio"
+      ],
+      "descripcion": "Versión Convenio del Anexo 13: componentes mínimos del costo total del proyecto.",
+      "archivo": "anexo-23.-modelo-estructura-de-costos---convenio.docx",
+      "sha256": "6a095fa43c39f4d395e4fb3479e3ea1336bac665fc96fa186b35fc5a66e2f8fb",
+      "paginas": 0,
+      "tokens": 2411,
+      "ruta": "textos/anexo-23-estructura-costos-convenio.md"
     },
     {
       "id": "plantilla-requerimientos-mga",
@@ -400,12 +522,21 @@
     },
     {
       "id": "carta-presentacion-factibilidad",
-      "titulo": "Formato de carta de presentación en factibilidad (Fiducia)",
+      "titulo": "Anexo 11. Formato de carta de presentación en factibilidad (Fiducia)",
       "tipo": "plantilla",
       "version": "dic. 2025",
       "usos": [
         "formulador",
         "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "fiducia"
+      ],
+      "fases": [
+        "factibilidad"
       ],
       "descripcion": "Carta con la que se presenta el proyecto en factibilidad.",
       "archivo": "12. Formato carta presentación factibilidad Fiducia Dic 2025.docx",
@@ -413,6 +544,81 @@
       "paginas": 0,
       "tokens": 559,
       "ruta": "textos/carta-presentacion-factibilidad.md"
+    },
+    {
+      "id": "anexo-6-carta-prefactibilidad-fiducia",
+      "titulo": "Anexo 6. Formato de carta de presentación en prefactibilidad (Fiducia)",
+      "tipo": "plantilla",
+      "version": "dic. 2025",
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "fiducia"
+      ],
+      "fases": [
+        "prefactibilidad"
+      ],
+      "descripcion": "Carta con la que se presenta el proyecto en prefactibilidad.",
+      "archivo": "Anexo 6. Formato carta presentación prefactibilidad - Fiducia - Diciembre 2025.docx",
+      "sha256": "a35273833b290b8ca548925601718b07290a7001d3fe7361473e1da10f65f792",
+      "paginas": 0,
+      "tokens": 594,
+      "ruta": "textos/anexo-6-carta-prefactibilidad-fiducia.md"
+    },
+    {
+      "id": "anexo-19-carta-prefactibilidad-convenio",
+      "titulo": "Anexo 19. Formato de carta de presentación en prefactibilidad (Convenio)",
+      "tipo": "plantilla",
+      "version": "dic. 2025",
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "convenio"
+      ],
+      "fases": [
+        "prefactibilidad"
+      ],
+      "descripcion": "Versión Convenio del Anexo 6.",
+      "archivo": "Anexo 19. Formato Carta Presentación Prefactibilidad Convenio - Diciembre 2025.docx",
+      "sha256": "62c6bc9076f0b97a2a0d4b3bc71914af321cb9760ab67525fda6f822f88eb6f9",
+      "paginas": 0,
+      "tokens": 591,
+      "ruta": "textos/anexo-19-carta-prefactibilidad-convenio.md"
+    },
+    {
+      "id": "anexo-22-carta-factibilidad-convenio",
+      "titulo": "Anexo 22. Formato de carta de presentación en factibilidad (Convenio)",
+      "tipo": "plantilla",
+      "version": "dic. 2025",
+      "usos": [
+        "formulador",
+        "chat"
+      ],
+      "modalidades": [
+        "oxi_tradicional"
+      ],
+      "opciones": [
+        "convenio"
+      ],
+      "fases": [
+        "factibilidad"
+      ],
+      "descripcion": "Versión Convenio del Anexo 11.",
+      "archivo": "Anexo 22. Formato carta presentación factibilidad - Convenio - Diciembre 2025.docx",
+      "sha256": "34455c67c8404fb50917653e79238378392ed66e8a789edef9f01288e30d4ea0",
+      "paginas": 0,
+      "tokens": 647,
+      "ruta": "textos/anexo-22-carta-factibilidad-convenio.md"
     },
     {
       "id": "plantilla-documento-tecnico",
