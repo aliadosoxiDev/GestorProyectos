@@ -1,33 +1,37 @@
+"use client";
+
 import { Folder, SquareKanban } from "lucide-react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useOptimistic, useTransition } from "react";
+import { RubberSegment } from "@/components/ui/rubber-segment";
 
 export type VistaProyectos = "tablero" | "carpetas";
 
+const HREF: Record<VistaProyectos, string> = { tablero: "/", carpetas: "/?vista=carpetas" };
+
 const VISTAS = [
-  { vista: "tablero", nombre: "Tablero", href: "/", Icono: SquareKanban },
-  { vista: "carpetas", nombre: "Carpetas", href: "/?vista=carpetas", Icono: Folder },
-] as const;
+  { value: "tablero", label: "Tablero", icon: <SquareKanban aria-hidden /> },
+  { value: "carpetas", label: "Carpetas", icon: <Folder aria-hidden /> },
+] satisfies { value: VistaProyectos; label: string; icon: React.ReactNode }[];
 
 /** Alterna entre el tablero por etapas y la vista de carpetas. La elección queda en la URL. */
 export function SelectorVista({ actual }: { actual: VistaProyectos }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  // Mientras llega la página nueva, la píldora se queda en la vista elegida.
+  const [vista, setVista] = useOptimistic(actual);
+
   return (
-    <nav aria-label="Vista de proyectos" className="inline-flex self-start rounded-lg border border-slate-200 bg-white p-0.5">
-      {VISTAS.map(({ vista, nombre, href, Icono }) => {
-        const activa = vista === actual;
-        return (
-          <Link
-            key={vista}
-            href={href}
-            aria-current={activa ? "page" : undefined}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              activa ? "bg-slate-100 font-medium text-slate-900" : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            <Icono className="size-4" aria-hidden />
-            {nombre}
-          </Link>
-        );
-      })}
-    </nav>
+    <RubberSegment
+      aria-label="Vista de proyectos"
+      items={VISTAS}
+      value={vista}
+      onChange={(nueva) =>
+        startTransition(() => {
+          setVista(nueva);
+          router.push(HREF[nueva]);
+        })
+      }
+    />
   );
 }
