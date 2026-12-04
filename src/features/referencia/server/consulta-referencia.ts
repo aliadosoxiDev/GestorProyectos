@@ -120,6 +120,11 @@ function esDelCatalogo(d: DocumentoReferencia, catalogo: NonNullable<CatalogoPro
  * Las listas de la ART de otra opción o fase no se ocultan: sirven para
  * comparar (por ejemplo, qué cambia si el proyecto pasa a Convenio). Cada una
  * dice a qué opción y fase aplica, y la del proyecto va marcada.
+ *
+ * Esas listas (anexos 7, 10, 20 y 21) son del régimen ordinario: solo se marcan
+ * en un proyecto de esa modalidad. Un proyecto OXI-R se rige por su Manual
+ * Operativo y el Decreto 1389, y las listas ordinarias le sirven de
+ * complemento, no como su lista.
  */
 export function indiceParaPrompt(
   indice: IndiceReferencia,
@@ -131,6 +136,7 @@ export function indiceParaPrompt(
   }: { uso: UsoReferencia; modalidad: Modalidad | null; catalogo: CatalogoProyecto; linea: LineaInversion | null },
 ): string {
   const docs = documentosConsultables(indice, uso, modalidad);
+  const catalogoOrdinario = modalidad === "oxi_tradicional" ? catalogo : null;
   const seccionLinea = linea ? SECCION_ANEXO_1[linea] : null;
   const grupos = (Object.keys(ETIQUETA_TIPO) as DocumentoReferencia["tipo"][]).flatMap((tipo) => {
     const delTipo = docs.filter((d) => d.tipo === tipo);
@@ -141,7 +147,7 @@ export function indiceParaPrompt(
         !modalidad && d.modalidades ? ` Solo aplica a ${d.modalidades.map((m) => NOMBRE_MODALIDAD[m]).join(" y ")}.` : "";
       const deAlcance = alcance(d);
       const aplica = deAlcance ? ` Aplica a ${deAlcance}.` : "";
-      const marca = deAlcance && catalogo && esDelCatalogo(d, catalogo) ? " [LISTA DEL PROYECTO]" : "";
+      const marca = deAlcance && catalogoOrdinario && esDelCatalogo(d, catalogoOrdinario) ? " [LISTA DEL PROYECTO]" : "";
       const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${soloPara}${aplica}${marca}`;
       if (!d.secciones) return [`${cabeza} (unos ${formatoNumero(d.tokens)} tokens)`];
       return [
@@ -159,11 +165,19 @@ export function indiceParaPrompt(
     : modalidad
       ? ["El proyecto no tiene línea de inversión registrada: si la pregunta depende de los requisitos sectoriales, pregunta cuál es."]
       : ["Si la pregunta depende de los requisitos sectoriales, usa la línea de inversión del proyecto del que se habla, o pregunta cuál es."];
-  const listaDelProyecto = catalogo
-    ? [
-        `El proyecto va por ${NOMBRE_OPCION[catalogo.opcion]} en ${NOMBRE_FASE[catalogo.fase]}. Para lo que exige al proyecto, usa la lista marcada [LISTA DEL PROYECTO]. Las de otra opción o fase sirven solo para comparar: si citas una, di que no es la del proyecto.`,
-      ]
-    : [];
+  const listasOrdinarias =
+    "Las listas de verificación que dicen a qué opción y fase aplican son del régimen ordinario de Obras por Impuestos.";
+  const listaDelProyecto = !catalogo
+    ? modalidad === null
+      ? [`${listasOrdinarias} En un proyecto OXI-R lo exigible sale del Manual Operativo OXI-R y del Decreto 1389, y esas listas sirven solo de complemento.`]
+      : []
+    : catalogoOrdinario
+      ? [
+          `El proyecto va por ${NOMBRE_OPCION[catalogo.opcion]} en ${NOMBRE_FASE[catalogo.fase]}. Para lo que exige al proyecto, usa la lista marcada [LISTA DEL PROYECTO]. Las de otra opción o fase sirven solo para comparar: si citas una, di que no es la del proyecto.`,
+        ]
+      : [
+          `El proyecto es OXI-R y va por ${NOMBRE_OPCION[catalogo.opcion]} en ${NOMBRE_FASE[catalogo.fase]}. ${listasOrdinarias} Lo que exige al proyecto sale del Manual Operativo OXI-R y del Decreto 1389. Usa esas listas solo como complemento para lo que el régimen ordinario mantiene, y si citas una, di que es del régimen ordinario.`,
+        ];
   return ["=== BIBLIOTECA DE REFERENCIA DE ALIADOS OXI (índice) ===", ...grupos, ...listaDelProyecto, ...sinLinea].join("\n");
 }
 

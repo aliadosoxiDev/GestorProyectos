@@ -115,7 +115,9 @@ tres de ago. 2026. Las cuatro listas de la ART (con el Anexo 10) llevan `opcione
 manifiesto, y el evaluador recibe solo la de la opción y la fase del proyecto. El chat ve las
 cuatro en su índice, cada una con la opción y la fase a las que aplica, y la del proyecto marcada
 `[LISTA DEL PROYECTO]`: las demás le sirven para comparar (qué cambia si el proyecto pasa a
-Convenio, por ejemplo). Cada una es también
+Convenio, por ejemplo). Son listas del régimen ordinario, así que solo se marcan en proyectos de
+esa modalidad. En uno OXI-R ninguna va marcada y el índice aclara que lo exigible sale del Manual
+Operativo OXI-R y del Decreto 1389, con las listas ordinarias como complemento. Cada una es también
 un catálogo de requisitos: ver
 [Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
 

@@ -55,9 +55,18 @@ describe("índice para el prompt", () => {
     expect(texto).toContain("El proyecto va por Convenio en prefactibilidad");
   });
 
+  it("en un proyecto OXI-R no marca ninguna lista de la ART: son del régimen ordinario", () => {
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", catalogo: FIDUCIA_FACTIBILIDAD, linea: "educacion" });
+    expect(texto).not.toContain("[LISTA DEL PROYECTO]");
+    expect(texto).toMatch(/anexo-10-lista-habilitantes-factibilidad:.*Aplica a Fiducia, factibilidad\./);
+    expect(texto).toContain("El proyecto es OXI-R y va por Fiducia en factibilidad");
+    expect(texto).toContain("del régimen ordinario");
+  });
+
   it("en el chat de cartera no marca ninguna lista", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null });
     expect(texto).not.toContain("[LISTA DEL PROYECTO]");
+    expect(texto).toContain("son del régimen ordinario");
     expect(texto).toMatch(/anexo-21-lista-habilitantes-factibilidad-convenio.*Aplica a Convenio, factibilidad\./);
   });
 
