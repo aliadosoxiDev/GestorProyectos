@@ -169,3 +169,37 @@
     radial-gradient(circle at 50% 100%, #6a4ab0 0 30%, transparent 55%),
     linear-gradient(135deg, #f8bf92 0%, #f08a4e 45%, #e5533a 100%);
 }
+
+/* Barra de desplazamiento discreta para paneles con lista larga. */
+.scroll-sutil {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(15 23 42 / 0.14) transparent;
+}
+.scroll-sutil:hover {
+  scrollbar-color: rgb(15 23 42 / 0.28) transparent;
+}
+.scroll-sutil::-webkit-scrollbar {
+  width: 5px;
+}
+.scroll-sutil::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-sutil::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgb(15 23 42 / 0.14);
+}
+.scroll-sutil:hover::-webkit-scrollbar-thumb {
+  background: rgb(15 23 42 / 0.28);
+}
+.dark .scroll-sutil {
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+}
+.dark .scroll-sutil:hover {
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+}
+.dark .scroll-sutil::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.16);
+}
+.dark .scroll-sutil:hover::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.3);
+}

@@ -7,7 +7,7 @@ import { archivoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type DocumentoSubido = { nombre: string; tamanoBytes: number };
+type DocumentoSubido = { id: string; nombre: string; tamanoBytes: number };
 
 /** Archivos de sistema que traen las carpetas (.DS_Store, bloqueos de Office): se omiten sin avisar. */
 function esDeSistema(nombre: string) {
@@ -82,8 +82,8 @@ export function SubirDocumentos({
             .from(bucket)
             .uploadToSignedUrl(storagePath, token, archivo, { contentType: archivo.type });
           if (error) throw error;
-          await registrarDocumento({ ...datos, storagePath });
-          onSubido?.({ nombre: datos.nombre, tamanoBytes: datos.tamanoBytes });
+          const { id } = await registrarDocumento({ ...datos, storagePath });
+          onSubido?.({ id, nombre: datos.nombre, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         }

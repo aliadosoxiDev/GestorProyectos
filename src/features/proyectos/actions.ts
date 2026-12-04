@@ -76,6 +76,7 @@ export async function registrarDocumento(input: z.input<typeof registrarDocument
     .send(documentoRegistrado.create({ documentoId: id }))
     .catch((err: unknown) => console.error("registrarDocumento: no se pudo pedir la extracción del texto:", err));
   refresh();
+  return { id };
 }
 
 export async function eliminarDocumento(documentoId: string) {

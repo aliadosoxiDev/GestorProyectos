@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Building2, Check, FileCheck2, Info, Sparkles } from "lucide-react";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { Step, Stepper } from "@/components/ui/stepper";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { actualizarProyecto, crearProyecto } from "../actions";
 import { IconoDocumento } from "./icono-documento";
+import { QuitarDocumento } from "./quitar-documento";
 import { SubirDocumentos } from "./subir-documentos";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
 import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
@@ -42,6 +43,7 @@ type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | 
 };
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
+type DocumentoAsistente = { id: string; nombre: string; tamanoBytes: number };
 
 const PASO_DATOS = camposProyectoSchema.pick({
   nombre: true,
@@ -53,9 +55,12 @@ const PASO_DATOS = camposProyectoSchema.pick({
   tipoIntervencion: true,
   descripcion: true,
 });
+/** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
+const CAMPOS_OBLIGATORIOS: Campo[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
+const MAX_DESCRIPCION = 5000;
 
 const VACIO: Datos = {
   nombre: "",
@@ -80,19 +85,34 @@ export function AsistenteProyecto({
   evaluarProyecto: (proyectoId: string) => Promise<void>;
 }) {
   const router = useRouter();
+  const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
   const [datos, setDatos] = useState(VACIO);
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [avisoLinea, setAvisoLinea] = useState<string | null>(null);
+  const [avisoEntidad, setAvisoEntidad] = useState<string | null>(null);
   const [proyectoId, setProyectoId] = useState<string | null>(null);
   /** Datos tal como quedaron en la BD, para no guardar si nada cambió. */
   const [guardados, setGuardados] = useState<Datos | null>(null);
-  const [documentos, setDocumentos] = useState<{ nombre: string; tamanoBytes: number }[]>([]);
+  const [documentos, setDocumentos] = useState<DocumentoAsistente[]>([]);
   const [pendiente, iniciar] = useTransition();
   /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
   const [otraEntidad, setOtraEntidad] = useState(false);
 
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
+  const tieneBorradorLocal = !proyectoId && Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0);
+  const entidadNacional =
+    datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
+
+  useEffect(() => {
+    if (!tieneBorradorLocal) return;
+    const confirmarSalida = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", confirmarSalida);
+    return () => window.removeEventListener("beforeunload", confirmarSalida);
+  }, [tieneBorradorLocal]);
 
   /** Quita el error de los campos tocados: ya no describe lo que hay escrito. */
   const limpiarErrores = (...campos: Campo[]) =>
@@ -101,39 +121,55 @@ export function AsistenteProyecto({
   const cambiar = (campo: Campo) => (valor: string) => {
     setDatos((d) => ({ ...d, [campo]: valor }));
     limpiarErrores(campo);
+    if (campo === "lineaInversion") setAvisoLinea(null);
+    if (campo === "entidad") setAvisoEntidad(null);
   };
 
   /** Cambia la modalidad o la opción y suelta la línea de inversión si ya no la admiten. */
   function cambiarAdmision(cambio: { modalidad: Modalidad } | { opcion: OpcionVinculacion }) {
-    setDatos((d) => {
-      const nuevo = { ...d, ...cambio };
-      const admitida =
-        !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
-      return admitida ? nuevo : { ...nuevo, lineaInversion: "" };
-    });
+    const nuevo = { ...datos, ...cambio };
+    const admitida =
+      !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
+    setDatos(admitida ? nuevo : { ...nuevo, lineaInversion: "" });
+    setAvisoLinea(admitida ? null : "Se limpió la línea anterior porque no aplica a esta modalidad y opción.");
     limpiarErrores(...(Object.keys(cambio) as Campo[]));
   }
 
   /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
   function cambiarUbicacion(cambio: Pick<Datos, "departamento" | "municipio">) {
-    setDatos((d) => {
-      const nuevo = { ...d, ...cambio };
-      const vigente = otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipio).includes(d.entidad);
-      return vigente ? nuevo : { ...nuevo, entidad: "" };
-    });
+    const nuevo = { ...datos, ...cambio };
+    const vigente = !datos.entidad || otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipio).includes(datos.entidad);
+    setDatos(vigente ? nuevo : { ...nuevo, entidad: "" });
+    setAvisoEntidad(vigente ? null : "Se limpió la entidad anterior porque no corresponde a la nueva ubicación.");
     limpiarErrores("departamento", "municipio");
   }
 
   function elegirEntidad(valor: string) {
     const otra = valor === OTRA_ENTIDAD;
     setOtraEntidad(otra);
+    setAvisoEntidad(null);
     cambiar("entidad")(otra ? "" : valor);
+  }
+
+  function enfocarPrimerError() {
+    requestAnimationFrame(() => {
+      const invalido = contenedorRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (!invalido) return;
+      invalido.scrollIntoView({ behavior: "smooth", block: "center" });
+      const objetivo = invalido.getAttribute("role") === "radiogroup" ? invalido.querySelector<HTMLElement>("input") : invalido;
+      objetivo?.focus({ preventScroll: true });
+    });
   }
 
   const validar = (esquema: z.ZodType) => {
     const r = esquema.safeParse(datos);
-    setErrores(r.success ? {} : z.flattenError(r.error).fieldErrors);
-    return r.success;
+    if (r.success) {
+      setErrores({});
+      return true;
+    }
+    setErrores(z.flattenError(r.error).fieldErrors);
+    enfocarPrimerError();
+    return false;
   };
 
   function avanzar(e: MouseEvent<HTMLButtonElement>) {
@@ -160,6 +196,7 @@ export function AsistenteProyecto({
           if ("errores" in r) {
             setErrores(r.errores);
             if (Object.keys(PASO_DATOS.shape).some((c) => r.errores[c])) setPaso(1);
+            enfocarPrimerError();
             return;
           }
           setProyectoId(r.id);
@@ -201,10 +238,23 @@ export function AsistenteProyecto({
     : pendiente ? "Creando…" : "Crear proyecto";
   const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
   const textoFinal = pendiente ? "Enviando…" : documentos.length > 0 ? "Evaluar completitud" : "Ir al proyecto";
+  const longitudDescripcion = (datos.descripcion ?? "").length;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div ref={contenedorRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-3">
+        {proyectoId && hayCambios && paso < PASO_EXPEDIENTE && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            <Info size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p>
+              Tienes cambios sin guardar. Pulsa <span className="font-medium">Guardar cambios</span> en Ubicación para actualizar el proyecto y volver al expediente.
+            </p>
+          </div>
+        )}
+
         <Stepper
           step={paso}
           onStepChange={setPaso}
@@ -220,17 +270,23 @@ export function AsistenteProyecto({
           backButtonProps={{ disabled: pendiente }}
         >
           <Step title="Datos">
-            <div className="space-y-4">
-              <CampoTarjetas
-                nombre="modalidad"
-                etiqueta="Modalidad"
-                opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
-                valor={datos.modalidad}
-                onCambio={(modalidad) => cambiarAdmision({ modalidad })}
-                errores={errores.modalidad}
-                className="sm:grid-cols-2"
-              />
-              <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-6">
+              <section className="space-y-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">1. Clasificación normativa</h2>
+                  <p className="text-xs text-muted-foreground">Define los requisitos del expediente y la normativa con la que se evalúa.</p>
+                </div>
+
+                <CampoTarjetas
+                  nombre="modalidad"
+                  etiqueta="Modalidad"
+                  opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
+                  valor={datos.modalidad}
+                  onCambio={(modalidad) => cambiarAdmision({ modalidad })}
+                  errores={errores.modalidad}
+                  className="sm:grid-cols-2"
+                />
+
                 <CampoTarjetas
                   nombre="opcion"
                   etiqueta="Opción de vinculación"
@@ -238,8 +294,9 @@ export function AsistenteProyecto({
                   valor={datos.opcion}
                   onCambio={(opcion) => cambiarAdmision({ opcion })}
                   errores={errores.opcion}
-                  className="grid-cols-2"
+                  className="sm:grid-cols-2"
                 />
+
                 <CampoTarjetas
                   nombre="fase"
                   etiqueta="Fase"
@@ -247,68 +304,111 @@ export function AsistenteProyecto({
                   valor={datos.fase}
                   onCambio={cambiar("fase")}
                   errores={errores.fase}
-                  className="grid-cols-2"
+                  className="sm:grid-cols-2"
                 />
-              </div>
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-                <CampoTexto
-                  id="nombre"
-                  etiqueta="Nombre del proyecto"
-                  placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
-                  valor={datos.nombre}
-                  onCambio={cambiar("nombre")}
-                  errores={errores.nombre}
+
+                <div className="space-y-2">
+                  <CampoSeleccion
+                    id="lineaInversion"
+                    etiqueta="Línea de inversión"
+                    placeholder={datos.modalidad && datos.opcion ? "Elige la línea de inversión" : "Elige primero la modalidad y la opción"}
+                    opciones={datos.modalidad && datos.opcion ? lineasAdmitidas(datos.modalidad, datos.opcion).map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
+                    valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
+                    onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
+                    errores={errores.lineaInversion}
+                    deshabilitado={!datos.modalidad || !datos.opcion}
+                  />
+                  {avisoLinea && (
+                    <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                      <Info size={13} className="shrink-0" />
+                      {avisoLinea}
+                    </p>
+                  )}
+                  {entidadNacional && (
+                    <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                      <Building2 size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />
+                      <span>
+                        Entidad nacional competente: <span className="font-medium text-slate-900 dark:text-slate-100">{entidadNacional}</span>
+                      </span>
+                    </p>
+                  )}
+                </div>
+
+                <CampoTarjetas
+                  nombre="tipoIntervencion"
+                  etiqueta="Tipo de intervención"
+                  opciones={TIPOS.map((t) => ({ valor: t, ...TIPOS_INTERVENCION[t] }))}
+                  valor={datos.tipoIntervencion}
+                  onCambio={cambiar("tipoIntervencion")}
+                  errores={errores.tipoIntervencion}
+                  className="sm:grid-cols-3"
                 />
-                <CampoTexto
-                  id="bpin"
-                  etiqueta="Código BPIN (opcional)"
-                  placeholder="Solo números"
-                  inputMode="numeric"
-                  maxLength={20}
-                  valor={datos.bpin}
-                  onCambio={cambiar("bpin")}
-                  errores={errores.bpin}
-                />
-              </div>
-              <CampoSeleccion
-                id="lineaInversion"
-                etiqueta="Línea de inversión"
-                placeholder={datos.modalidad && datos.opcion ? "Elige la línea de inversión" : "Elige primero la modalidad y la opción"}
-                opciones={datos.modalidad && datos.opcion ? lineasAdmitidas(datos.modalidad, datos.opcion).map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
-                valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
-                onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
-                errores={errores.lineaInversion}
-                deshabilitado={!datos.modalidad || !datos.opcion}
-              />
-              <CampoTarjetas
-                nombre="tipoIntervencion"
-                etiqueta="Tipo de intervención"
-                opciones={TIPOS.map((t) => ({ valor: t, ...TIPOS_INTERVENCION[t] }))}
-                valor={datos.tipoIntervencion}
-                onCambio={cambiar("tipoIntervencion")}
-                errores={errores.tipoIntervencion}
-                className="sm:grid-cols-3"
-              />
-              <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
-              <div className="space-y-1">
-                <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
-                <textarea
-                  id="descripcion"
-                  rows={4}
-                  value={datos.descripcion}
-                  onChange={(e) => cambiar("descripcion")(e.target.value)}
-                  className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-                />
-              </div>
+
+                <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
+              </section>
+
+              <section className="space-y-4 border-t border-border/70 pt-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Identificación del proyecto</h2>
+                  <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                  <CampoTexto
+                    id="nombre"
+                    etiqueta="Nombre del proyecto"
+                    placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
+                    valor={datos.nombre}
+                    onCambio={cambiar("nombre")}
+                    errores={errores.nombre}
+                  />
+                  <CampoTexto
+                    id="bpin"
+                    etiqueta="Código BPIN (opcional)"
+                    placeholder="Solo números"
+                    inputMode="numeric"
+                    maxLength={20}
+                    valor={datos.bpin}
+                    onCambio={cambiar("bpin")}
+                    errores={errores.bpin}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label htmlFor="descripcion" className="text-sm font-medium">
+                      Descripción (opcional)
+                    </label>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {longitudDescripcion} / {MAX_DESCRIPCION}
+                    </span>
+                  </div>
+                  <textarea
+                    id="descripcion"
+                    rows={4}
+                    maxLength={MAX_DESCRIPCION}
+                    placeholder="Ej. Alcance general, población beneficiaria o necesidad que atiende el proyecto"
+                    value={datos.descripcion}
+                    onChange={(e) => cambiar("descripcion")(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                  />
+                </div>
+              </section>
             </div>
           </Step>
 
           <Step title="Ubicación">
             <div className="space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Territorio y entidad proponente</h2>
+                <p className="text-xs text-muted-foreground">
+                  Si el proyecto corresponde a un departamento y municipio, elígelos para filtrar las entidades territoriales.
+                </p>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <CampoSeleccion
                   id="departamento"
-                  etiqueta="Departamento"
+                  etiqueta="Departamento (opcional)"
                   placeholder="Elige un departamento"
                   opciones={NOMBRES_DEPARTAMENTOS}
                   valor={datos.departamento}
@@ -318,7 +418,7 @@ export function AsistenteProyecto({
                 />
                 <CampoSeleccion
                   id="municipio"
-                  etiqueta="Municipio"
+                  etiqueta="Municipio (opcional)"
                   placeholder={datos.departamento ? "Elige un municipio" : "Elige primero el departamento"}
                   opciones={municipiosDe(datos.departamento)}
                   valor={datos.municipio}
@@ -327,20 +427,28 @@ export function AsistenteProyecto({
                   deshabilitado={!datos.departamento}
                 />
               </div>
-              <CampoSeleccion
-                id="entidad"
-                etiqueta="Entidad territorial"
-                placeholder={datos.departamento ? "Elige la entidad" : "Elige primero el departamento"}
-                opciones={[...entidadesDe(datos.departamento, datos.municipio), OTRA_ENTIDAD]}
-                valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}
-                onCambio={elegirEntidad}
-                errores={otraEntidad ? undefined : errores.entidad}
-              />
+              <div className="space-y-2">
+                <CampoSeleccion
+                  id="entidad"
+                  etiqueta="Entidad territorial"
+                  placeholder={datos.departamento ? "Elige la entidad" : "Elige primero el departamento o elige Otra entidad"}
+                  opciones={[...entidadesDe(datos.departamento, datos.municipio), OTRA_ENTIDAD]}
+                  valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}
+                  onCambio={elegirEntidad}
+                  errores={otraEntidad ? undefined : errores.entidad}
+                />
+                {avisoEntidad && (
+                  <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                    <Info size={13} className="shrink-0" />
+                    {avisoEntidad}
+                  </p>
+                )}
+              </div>
               {otraEntidad && (
                 <CampoTexto
                   id="entidad-otra"
                   etiqueta="Nombre de la entidad"
-                  placeholder="Ministerio de Vivienda"
+                  placeholder="Ej. Ministerio de Vivienda o resguardo indígena"
                   valor={datos.entidad}
                   onCambio={cambiar("entidad")}
                   errores={errores.entidad}
@@ -351,12 +459,27 @@ export function AsistenteProyecto({
 
           <Step title="Expediente">
             {proyectoId && (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  Sube los documentos del expediente. También puedes hacerlo después desde el proyecto.
-                </p>
-                <SubirDocumentos proyectoId={proyectoId} onSubido={(d) => setDocumentos((lista) => [...lista, d])} />
-                <ListaDocumentos documentos={documentos} />
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Documentos del expediente</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Sube los soportes que tengas listos. También puedes agregarlos o ajustarlos después desde el proyecto.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium tabular-nums text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                    {documentos.length} {documentos.length === 1 ? "archivo" : "archivos"}
+                  </span>
+                </div>
+                <SubirDocumentos
+                  proyectoId={proyectoId}
+                  compacto={documentos.length > 0}
+                  onSubido={(d) => setDocumentos((lista) => [...lista, d])}
+                />
+                <ListaDocumentos
+                  documentos={documentos}
+                  onQuitado={(id) => setDocumentos((lista) => lista.filter((item) => item.id !== id))}
+                />
               </div>
             )}
           </Step>
@@ -364,26 +487,106 @@ export function AsistenteProyecto({
           <Step title="Evaluar">
             <div className="space-y-4 text-sm">
               <div>
-                <p className="font-medium">{datos.nombre}</p>
-                <p className="flex flex-wrap gap-x-3 text-muted-foreground">
-                  <span>{datos.entidad}</span>
-                  {datos.municipio && <span>{datos.municipio}</span>}
-                  {datos.departamento && <span>{datos.departamento}</span>}
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Revisión final antes de continuar</h2>
+                <p className="text-xs text-muted-foreground">Confirma los datos del proyecto y el expediente cargado.</p>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-border bg-slate-50/70 p-4 dark:bg-white/[0.03]">
+                <div>
+                  <p className="text-base font-semibold text-slate-900 dark:text-slate-100">{datos.nombre}</p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    <span>{datos.entidad}</span>
+                    {datos.municipio && <span>{datos.municipio}</span>}
+                    {datos.departamento && <span>{datos.departamento}</span>}
+                    {datos.bpin?.trim() && <span>BPIN {datos.bpin.trim()}</span>}
+                  </p>
+                </div>
+
+                <div className="grid gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-xs sm:grid-cols-2">
+                  <div>
+                    <span className="text-muted-foreground">Modalidad: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : ""}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Opción y fase: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : ""},{" "}
+                      {datos.fase ? FASES_PROYECTO[datos.fase].nombre : ""}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Línea: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Intervención: </span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
+                      {datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : ""}
+                    </span>
+                  </div>
+                  {entidadNacional && (
+                    <div className="sm:col-span-2">
+                      <span className="text-muted-foreground">Entidad nacional competente: </span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">{entidadNacional}</span>
+                    </div>
+                  )}
+                </div>
+
+                {datos.descripcion?.trim() && (
+                  <p className="line-clamp-3 border-t border-border/70 pt-2.5 text-xs text-slate-600 dark:text-slate-300">
+                    {datos.descripcion.trim()}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <FileCheck2 size={14} />
+                    Expediente ({documentos.length} {documentos.length === 1 ? "documento" : "documentos"})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPaso(PASO_EXPEDIENTE)}
+                    className="text-xs font-medium text-azul-marca hover:underline dark:text-azul-claro-marca"
+                  >
+                    Gestionar documentos
+                  </button>
+                </div>
+                <ListaDocumentos documentos={documentos} />
+              </div>
+
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
+                  documentos.length > 0
+                    ? "border-azul-marca/25 bg-azul-marca/5 text-slate-700 dark:border-azul-claro-marca/30 dark:bg-azul-claro-marca/10 dark:text-slate-200"
+                    : "border-border bg-slate-50 text-muted-foreground dark:bg-white/[0.03]"
+                }`}
+              >
+                <Sparkles size={15} className="mt-0.5 shrink-0 text-azul-marca dark:text-azul-claro-marca" />
+                <p>
+                  {documentos.length > 0
+                    ? "Al pulsar Evaluar completitud, la IA contrasta los documentos cargados contra los requisitos normativos en segundo plano y abre la vista del proyecto."
+                    : "Aún no hay documentos en el expediente. Puedes abrir el proyecto ahora y subirlos cuando los tengas listos."}
                 </p>
               </div>
-              <ListaDocumentos documentos={documentos} />
-              <p className="text-muted-foreground">
-                {documentos.length > 0
-                  ? "Al continuar se evalúa la completitud del expediente y se abre el proyecto."
-                  : "Aún no hay documentos. Puedes subirlos y evaluar desde el proyecto."}
-              </p>
             </div>
           </Step>
         </Stepper>
         {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
       </div>
-      <aside className="space-y-4 lg:sticky lg:top-0">
-        <Resumen datos={datos} documentos={documentos.length} />
+
+      <aside className="space-y-4 lg:sticky lg:top-4">
+        <Resumen
+          datos={datos}
+          documentos={documentos.length}
+          paso={paso}
+          onEditarDatos={() => setPaso(1)}
+        />
         {datos.modalidad && datos.opcion && datos.fase ? (
           requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
         ) : (
@@ -396,36 +599,71 @@ export function AsistenteProyecto({
   );
 }
 
-/** Lo que lleva el proyecto hasta ahora, para no perderlo de vista entre pasos. */
-function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
+/** Resumen progresivo de lo diligenciado, evitando filas vacías al comenzar. */
+function Resumen({
+  datos,
+  documentos,
+  paso,
+  onEditarDatos,
+}: {
+  datos: Datos;
+  documentos: number;
+  paso: number;
+  onEditarDatos: () => void;
+}) {
   const ubicacion = [datos.municipio, datos.departamento].filter(Boolean).join(", ");
+  const entidadNacional =
+    datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
+  const completados = CAMPOS_OBLIGATORIOS.filter((c) => Boolean(datos[c]?.trim())).length;
+
   const filas: [string, string | undefined][] = [
     ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
     ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined],
     ["Fase", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
-    ["Nombre", datos.nombre],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
+    ["Nombre", datos.nombre],
     ["BPIN", datos.bpin],
     ["Entidad territorial", datos.entidad],
-    ["Entidad nacional", datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined],
+    ["Entidad nacional", entidadNacional],
     ["Ubicación", ubicacion],
     ["Documentos", documentos > 0 ? String(documentos) : undefined],
-  ];
+  ].filter(([, valor]) => Boolean(valor?.trim())) as [string, string][];
 
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#121824]">
-      <h2 className="text-xs font-medium text-slate-600 dark:text-slate-300">Resumen</h2>
-      <dl className="space-y-2 text-sm">
-        {filas.map(([etiqueta, valor]) => (
-          <div key={etiqueta} className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3">
-            <dt className="text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-            <dd className={valor?.trim() ? "break-words text-slate-900 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}>
-              {valor?.trim() || "Sin definir"}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-medium text-slate-700 dark:text-slate-200">Resumen</h2>
+        <div className="flex items-center gap-2">
+          {paso >= PASO_EXPEDIENTE && (
+            <button
+              type="button"
+              onClick={onEditarDatos}
+              className="text-[11px] font-medium text-azul-marca hover:underline dark:text-azul-claro-marca"
+            >
+              Editar
+            </button>
+          )}
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            {completados}/{CAMPOS_OBLIGATORIOS.length}
+          </span>
+        </div>
+      </div>
+
+      {filas.length === 0 ? (
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          Completa los primeros campos para ver aquí la ficha resumida del proyecto.
+        </p>
+      ) : (
+        <dl className="space-y-2 text-sm">
+          {filas.map(([etiqueta, valor]) => (
+            <div key={etiqueta} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+              <dd className="break-words text-xs font-medium text-slate-900 dark:text-slate-100">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }
@@ -447,9 +685,8 @@ function AvisoFase({ aviso, onFactibilidad }: { aviso: string | null; onFactibil
 }
 
 /**
- * Opciones excluyentes como tarjetas con nombre y descripción. La modalidad va
- * primero en el paso porque clasifica el proyecto: decide qué requisitos se le
- * exigen y con qué normativa lo evalúa la IA.
+ * Opciones excluyentes como tarjetas con nombre, descripción e indicador visual
+ * de selección. La modalidad va primero en el paso porque clasifica el proyecto.
  */
 function CampoTarjetas<T extends string>({
   nombre,
@@ -470,15 +707,15 @@ function CampoTarjetas<T extends string>({
   className?: string;
 }) {
   return (
-    <fieldset className="space-y-1">
-      <legend className="mb-1 text-sm font-medium">{etiqueta}</legend>
+    <fieldset className="space-y-1.5">
+      <legend className="text-sm font-medium">{etiqueta}</legend>
       <div role="radiogroup" aria-invalid={errores ? true : undefined} className={`grid gap-3 ${className ?? ""}`}>
         {opciones.map((o) => {
           const elegida = valor === o.valor;
           return (
             <label
               key={o.valor}
-              className={`cursor-pointer rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
+              className={`flex h-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
                 elegida
                   ? "border-azul-marca bg-azul-marca/5 dark:border-azul-claro-marca dark:bg-azul-claro-marca/10"
                   : errores
@@ -487,8 +724,20 @@ function CampoTarjetas<T extends string>({
               }`}
             >
               <input type="radio" name={nombre} value={o.valor} checked={elegida} onChange={() => onCambio(o.valor)} className="sr-only" />
-              <span className="block font-medium text-slate-900 dark:text-slate-100">{o.nombre}</span>
-              <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{o.descripcion}</span>
+              <span className="min-w-0">
+                <span className="block font-medium text-slate-900 dark:text-slate-100">{o.nombre}</span>
+                <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{o.descripcion}</span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                  elegida
+                    ? "border-azul-marca bg-azul-marca text-white dark:border-azul-claro-marca dark:bg-azul-claro-marca dark:text-slate-950"
+                    : "border-slate-300 dark:border-white/25"
+                }`}
+              >
+                {elegida && <Check size={11} strokeWidth={3} />}
+              </span>
             </label>
           );
         })}
@@ -587,15 +836,22 @@ function CampoSeleccion({
   );
 }
 
-function ListaDocumentos({ documentos }: { documentos: { nombre: string; tamanoBytes: number }[] }) {
+function ListaDocumentos({
+  documentos,
+  onQuitado,
+}: {
+  documentos: DocumentoAsistente[];
+  onQuitado?: (id: string) => void;
+}) {
   if (documentos.length === 0) return null;
   return (
     <ul className="divide-y divide-border rounded-lg border border-border text-sm">
-      {documentos.map((d, i) => (
-        <li key={`${i}-${d.nombre}`} className="flex items-center gap-x-3 px-3 py-2">
+      {documentos.map((d) => (
+        <li key={d.id} className="flex items-center gap-x-3 px-3 py-2">
           <IconoDocumento nombre={d.nombre} />
           <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-          <span className="shrink-0 text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
+          {onQuitado && <QuitarDocumento documentoId={d.id} nombre={d.nombre} onQuitado={() => onQuitado(d.id)} />}
         </li>
       ))}
     </ul>
