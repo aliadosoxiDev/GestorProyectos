@@ -9,14 +9,26 @@ async function Formulario() {
   const usuario = await requireUser();
   return (
     <>
-      <p className="text-sm text-slate-600 dark:text-slate-400">Elige una nueva contraseña para {usuario.email}.</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Elige una nueva contraseña para {usuario.email}.</p>
       <FormularioAcceso
         accion={cambiarContrasena}
         boton="Guardar contraseña"
         enviando="Guardando…"
         campos={[
-          { name: "contrasena", label: "Nueva contraseña", type: "password", autoComplete: "new-password" },
-          { name: "confirmacion", label: "Confirmar contraseña", type: "password", autoComplete: "new-password" },
+          {
+            name: "contrasena",
+            label: "Nueva contraseña",
+            type: "password",
+            autoComplete: "new-password",
+            placeholder: "Mínimo 8 caracteres",
+          },
+          {
+            name: "confirmacion",
+            label: "Confirmar contraseña",
+            type: "password",
+            autoComplete: "new-password",
+            placeholder: "Repite tu contraseña",
+          },
         ]}
       />
     </>
@@ -25,7 +37,7 @@ async function Formulario() {
 
 export default function NuevaContrasenaPage() {
   return (
-    <TarjetaAcceso titulo="Nueva contraseña">
+    <TarjetaAcceso titulo="Elige una nueva contraseña" subtitulo="Actualiza tu clave para volver al Gestor de Proyectos">
       <Suspense>
         <Formulario />
       </Suspense>

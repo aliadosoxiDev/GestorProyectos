@@ -15,7 +15,7 @@ async function MensajeError({ searchParams }: { searchParams: PageProps<"/login"
   const mensaje = typeof error === "string" ? ERRORES[error] : undefined;
   if (!mensaje) return null;
   return (
-    <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
+    <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
       {mensaje}
     </p>
   );
@@ -23,25 +23,42 @@ async function MensajeError({ searchParams }: { searchParams: PageProps<"/login"
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <TarjetaAcceso titulo="Gestor de Proyectos">
+    <TarjetaAcceso
+      titulo="Formula cada proyecto con rigor"
+      subtitulo="Gestor de Proyectos para inversión pública y Obras por Impuestos"
+    >
       <Suspense>
         <MensajeError searchParams={props.searchParams} />
       </Suspense>
       <BotonGoogle />
-      <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
-        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />o con tu correo<span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+      <div className="flex items-center gap-3 text-[11px] font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
+        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+        <span>o con tu correo</span>
+        <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
       </div>
       <FormularioAcceso
         accion={entrar}
-        boton="Entrar"
+        boton="Entrar con correo"
         enviando="Entrando…"
         campos={[
-          { name: "correo", label: "Correo", type: "email", autoComplete: "email" },
-          { name: "contrasena", label: "Contraseña", type: "password", autoComplete: "current-password" },
+          {
+            name: "correo",
+            label: "Correo institucional",
+            type: "email",
+            autoComplete: "email",
+            placeholder: "nombre@aliadosoxi.com",
+          },
+          {
+            name: "contrasena",
+            label: "Contraseña",
+            type: "password",
+            autoComplete: "current-password",
+            placeholder: "Tu contraseña",
+          },
         ]}
       />
-      <div className="flex justify-between text-sm">
-        <Link href="/login/recuperar" className="text-slate-600 hover:underline dark:text-slate-400">
+      <div className="flex items-center justify-between pt-1 text-xs sm:text-sm">
+        <Link href="/login/recuperar" className="text-slate-500 transition-colors hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200">
           ¿Olvidaste tu contraseña?
         </Link>
         <Link href="/login/registro" className="font-medium text-slate-900 hover:underline dark:text-slate-100">

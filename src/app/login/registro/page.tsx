@@ -5,19 +5,37 @@ import { TarjetaAcceso } from "../tarjeta-acceso";
 
 export default function RegistroPage() {
   return (
-    <TarjetaAcceso titulo="Crear cuenta">
+    <TarjetaAcceso titulo="Crea tu cuenta" subtitulo="Acceso interno para el equipo de Aliados Oxi">
       <FormularioAcceso
         accion={registrarse}
         boton="Crear cuenta"
         enviando="Creando…"
         campos={[
-          { name: "nombre", label: "Nombre", type: "text", autoComplete: "name" },
-          { name: "correo", label: "Correo", type: "email", autoComplete: "email" },
-          { name: "contrasena", label: "Contraseña", type: "password", autoComplete: "new-password" },
-          { name: "confirmacion", label: "Confirmar contraseña", type: "password", autoComplete: "new-password" },
+          { name: "nombre", label: "Nombre completo", type: "text", autoComplete: "name", placeholder: "Tu nombre" },
+          {
+            name: "correo",
+            label: "Correo institucional",
+            type: "email",
+            autoComplete: "email",
+            placeholder: "nombre@aliadosoxi.com",
+          },
+          {
+            name: "contrasena",
+            label: "Contraseña",
+            type: "password",
+            autoComplete: "new-password",
+            placeholder: "Mínimo 8 caracteres",
+          },
+          {
+            name: "confirmacion",
+            label: "Confirmar contraseña",
+            type: "password",
+            autoComplete: "new-password",
+            placeholder: "Repite tu contraseña",
+          },
         ]}
       />
-      <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+      <p className="pt-1 text-center text-sm text-slate-500 dark:text-slate-400">
         ¿Ya tienes cuenta?{" "}
         <Link href="/login" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
           Inicia sesión

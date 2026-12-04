@@ -5,16 +5,26 @@ import { TarjetaAcceso } from "../tarjeta-acceso";
 
 export default function RecuperarPage() {
   return (
-    <TarjetaAcceso titulo="Recuperar contraseña">
-      <p className="text-sm text-slate-600 dark:text-slate-400">Te enviaremos un enlace para crear una nueva contraseña.</p>
+    <TarjetaAcceso titulo="Recupera tu acceso" subtitulo="Te enviaremos un enlace para crear una nueva contraseña">
       <FormularioAcceso
         accion={recuperarContrasena}
         boton="Enviar enlace"
         enviando="Enviando…"
-        campos={[{ name: "correo", label: "Correo", type: "email", autoComplete: "email" }]}
+        campos={[
+          {
+            name: "correo",
+            label: "Correo institucional",
+            type: "email",
+            autoComplete: "email",
+            placeholder: "nombre@aliadosoxi.com",
+          },
+        ]}
       />
-      <p className="text-center text-sm">
-        <Link href="/login" className="text-slate-600 hover:underline dark:text-slate-400">
+      <p className="pt-1 text-center text-sm">
+        <Link
+          href="/login"
+          className="text-slate-500 transition-colors hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
+        >
           Volver a iniciar sesión
         </Link>
       </p>

@@ -12,6 +12,7 @@
   --font-sans: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-jakarta);
+  --font-editorial: var(--font-editorial), Georgia, serif;
   /* Identidad de aliadosoxi.com. */
   --color-marca: #cf4931;
   --color-marca-intenso: #d43926;
