@@ -26,6 +26,7 @@ import { SubirDocumentos } from "@/features/proyectos/components/subir-documento
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { requireUser } from "@/lib/auth";
 import { formatoTamano } from "@/lib/formato";
+import { FoldText } from "@/components/ui/fold-text";
 
 async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]">["params"] }) {
   const usuario = await requireUser();
@@ -74,7 +75,9 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
               <div className="min-w-0 space-y-3">
                 <div className="flex items-center gap-x-3">
                   <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
-                  <h1 className="text-2xl font-semibold">{proyecto.nombre}</h1>
+                  <h1 className="text-2xl font-semibold">
+                    <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
+                  </h1>
                 </div>
                 <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
                   {datos.map((d) => (

@@ -5,6 +5,7 @@ import { RequisitosExpediente } from "@/features/evaluaciones/components/requisi
 import { listarRequisitos } from "@/features/evaluaciones/data/listar-requisitos";
 import { requireUser } from "@/lib/auth";
 import { AsistenteProyecto } from "./asistente-proyecto";
+import { FoldText } from "@/components/ui/fold-text";
 
 export const metadata = { title: "Nuevo proyecto" };
 
@@ -25,7 +26,9 @@ function panelRequisitos(modalidad: Modalidad) {
 export default function NuevoProyectoPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <h1 className="text-2xl font-semibold">Nuevo proyecto</h1>
+      <h1 className="text-2xl font-semibold">
+        <FoldText text="Nuevo proyecto" hoverRefold refoldRadius={60} />
+      </h1>
       <AsistenteProyecto
         requisitos={{
           oxi_reconstruccion: panelRequisitos("oxi_reconstruccion"),

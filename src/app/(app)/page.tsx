@@ -11,6 +11,7 @@ import { SelectorVista } from "@/features/proyectos/components/selector-vista";
 import { TableroProyectos } from "@/features/proyectos/components/tablero-proyectos";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";
+import { FoldText } from "@/components/ui/fold-text";
 
 async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   await requireUser();
@@ -59,7 +60,9 @@ export default function InicioPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Proyectos</h1>
+        <h1 className="text-2xl font-semibold">
+          <FoldText text="Proyectos" hoverRefold refoldRadius={60} />
+        </h1>
         <Link
           href="/proyectos/nuevo"
           className="boton-marca group flex items-center gap-2 py-2 pr-5 pl-4 text-sm font-semibold transition-opacity hover:opacity-90"
