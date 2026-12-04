@@ -36,11 +36,11 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
             "h-9 rounded-full px-3 font-medium transition-colors",
             "bg-white/8 text-sidebar-foreground hover:bg-white/14",
             "data-active:bg-azul-claro-marca/18 data-active:text-azul-claro-marca",
-            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!",
           )}
         >
           <SquarePenIcon />
-          <span>Nuevo proyecto</span>
+          <span className="group-data-[collapsible=icon]:hidden">Nuevo proyecto</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
       <SidebarMenuItem>
@@ -51,11 +51,11 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
           className={cn(
             "h-9 rounded-full px-3 transition-colors",
             "data-active:bg-azul-claro-marca/14 data-active:text-azul-claro-marca",
-            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!",
+            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!",
           )}
         >
           <FolderKanbanIcon />
-          <span>Proyectos</span>
+          <span className="group-data-[collapsible=icon]:hidden">Proyectos</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

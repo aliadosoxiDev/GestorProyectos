@@ -34,7 +34,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       >
         <Sidebar
           collapsible="icon"
-          className="border-sidebar-border [&_[data-slot=sidebar-inner]]:bg-linear-160 [&_[data-slot=sidebar-inner]]:from-[#060d16] [&_[data-slot=sidebar-inner]]:via-[#091829] [&_[data-slot=sidebar-inner]]:to-[#0d2a45] dark:[&_[data-slot=sidebar-inner]]:from-[#101520] dark:[&_[data-slot=sidebar-inner]]:via-[#121826] dark:[&_[data-slot=sidebar-inner]]:to-[#141c2c]"
+          className="border-sidebar-border [&_[data-slot=sidebar-inner]]:overflow-hidden [&_[data-slot=sidebar-inner]]:bg-linear-160 [&_[data-slot=sidebar-inner]]:from-[#060d16] [&_[data-slot=sidebar-inner]]:via-[#091829] [&_[data-slot=sidebar-inner]]:to-[#0d2a45] dark:[&_[data-slot=sidebar-inner]]:from-[#101520] dark:[&_[data-slot=sidebar-inner]]:via-[#121826] dark:[&_[data-slot=sidebar-inner]]:to-[#141c2c]"
         >
           <SidebarHeader className="pt-3 pb-2">
             <CabeceraSidebar />
@@ -51,7 +51,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
               <ProyectosSidebar />
             </Suspense>
           </SidebarContent>
-          <SidebarFooter className="p-2.5">
+          <SidebarFooter className="p-2.5 group-data-[collapsible=icon]:p-2">
             <Suspense fallback={<SidebarMenuSkeleton showIcon />}>
               <UsuarioActual />
             </Suspense>

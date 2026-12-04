@@ -35,9 +35,9 @@ export function CabeceraSidebar() {
               <Image
                 src="/logo.png"
                 alt="Gestor de Proyectos"
-                width={26}
+                width={30}
                 height={26}
-                className="size-6.5 shrink-0 transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0"
+                className="h-6 w-auto shrink-0 object-contain transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0"
               />
               <PanelLeftOpenIcon
                 className="absolute size-4.5 opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100"
@@ -54,13 +54,13 @@ export function CabeceraSidebar() {
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+    <div className="flex min-w-0 items-center justify-between gap-2 overflow-hidden px-1 py-0.5">
       <Link
         href="/"
         onClick={() => isMobile && setOpenMobile(false)}
         className="flex min-w-0 items-center gap-2.5 rounded-full py-1 pr-2 pl-1 text-sidebar-foreground outline-none ring-sidebar-ring transition-colors hover:bg-sidebar-accent/70 focus-visible:ring-2"
       >
-        <Image src="/logo.png" alt="" width={26} height={26} className="size-6.5 shrink-0" />
+        <Image src="/logo.png" alt="" width={30} height={26} className="h-6 w-auto shrink-0 object-contain" />
         <span className="truncate text-sm font-semibold tracking-tight">Gestor de Proyectos</span>
       </Link>
       <Tooltip>
