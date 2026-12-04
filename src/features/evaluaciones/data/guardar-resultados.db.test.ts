@@ -61,6 +61,28 @@ describe("guardarResultados contra Postgres", () => {
     expect(actualizado.estado).toBe("en_revision");
   });
 
+  it("guarda contra el catálogo de la opción y la fase del proyecto", async () => {
+    const proyecto = await crearProyecto({ estado: "en_evaluacion", opcion: "convenio", fase: "prefactibilidad" });
+    const catalogo = await crearRequisitos([
+      { codigo: "R01" },
+      { codigo: "R01", opcion: "convenio", fase: "prefactibilidad" },
+      { codigo: "R02", opcion: "convenio", fase: "factibilidad" },
+    ]);
+    const evaluacion = await crearEvaluacion(proyecto.id);
+
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: salida([{ codigo: "R01" }, { codigo: "R02" }]),
+      modelo: "claude-sonnet-5-5",
+      usage,
+    });
+
+    const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    const delCatalogo = catalogo.find((r) => r.opcion === "convenio" && r.fase === "prefactibilidad");
+    expect(filas.map((f) => f.requisitoId)).toEqual([delCatalogo?.id]);
+  });
+
   it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {
     const { proyecto, evaluacion } = await preparar();
     const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", usage };

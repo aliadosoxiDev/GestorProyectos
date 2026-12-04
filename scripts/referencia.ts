@@ -9,6 +9,9 @@ export const TIPOS_REFERENCIA = ["normativa", "lista", "plantilla", "ejemplo"] a
 export const USOS_REFERENCIA = ["evaluador", "formulador", "chat"] as const;
 /** Los valores del enum `modalidad` de la base de datos. */
 export const MODALIDADES_REFERENCIA = ["oxi_reconstruccion", "oxi_tradicional"] as const;
+/** Los valores de los enums `opcion_vinculacion` y `fase_proyecto`. */
+export const OPCIONES_REFERENCIA = ["fiducia", "convenio"] as const;
+export const FASES_REFERENCIA = ["prefactibilidad", "factibilidad"] as const;
 
 /** Cómo se parte un documento largo. Hoy solo el Anexo 1, por línea de inversión. */
 export const PARTICIONES = ["lineas-inversion"] as const;
@@ -27,6 +30,10 @@ export const fuentesSchema = z.object({
         usos: z.array(z.enum(USOS_REFERENCIA)).min(1),
         /** Modalidades a las que aplica. Sin el campo, a todas. */
         modalidades: z.array(z.enum(MODALIDADES_REFERENCIA)).min(1).optional(),
+        /** Opciones de vinculación a las que aplica (las listas de la ART son de una). Sin el campo, a todas. */
+        opciones: z.array(z.enum(OPCIONES_REFERENCIA)).min(1).optional(),
+        /** Fases a las que aplica. Sin el campo, a todas. */
+        fases: z.array(z.enum(FASES_REFERENCIA)).min(1).optional(),
         descripcion: z.string().min(1),
         partir: z.enum(PARTICIONES).optional(),
         /** False para dejarlo fuera del repositorio, con `motivo`. */

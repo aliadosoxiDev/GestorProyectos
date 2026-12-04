@@ -27,6 +27,8 @@ export async function obtenerCartera() {
       departamento: true,
       estado: true,
       modalidad: true,
+      opcion: true,
+      fase: true,
       lineaInversion: true,
       bpin: true,
       createdAt: true,

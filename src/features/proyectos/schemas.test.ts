@@ -7,6 +7,8 @@ const BASE = {
   nombre: "Puente vereda El Retiro",
   entidad: "Gobernación de Risaralda",
   modalidad: "oxi_reconstruccion" as const,
+  opcion: "fiducia" as const,
+  fase: "factibilidad" as const,
   lineaInversion: "transporte" as const,
   tipoIntervencion: "obra" as const,
 };
@@ -20,6 +22,8 @@ describe("crearProyectoSchema", () => {
       municipio: "Pereira",
       descripcion: "  ",
       modalidad: "oxi_tradicional",
+      opcion: "convenio",
+      fase: "prefactibilidad",
       lineaInversion: "transporte",
       tipoIntervencion: "dotacion",
       bpin: " 2025000040013 ",
@@ -31,6 +35,8 @@ describe("crearProyectoSchema", () => {
       municipio: "Pereira",
       descripcion: null,
       modalidad: "oxi_tradicional",
+      opcion: "convenio",
+      fase: "prefactibilidad",
       lineaInversion: "transporte",
       tipoIntervencion: "dotacion",
       bpin: "2025000040013",
@@ -44,8 +50,28 @@ describe("crearProyectoSchema", () => {
 
   it("solo admite las líneas de la modalidad", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "cultura" }).success).toBe(false);
-    expect(crearProyectoSchema.safeParse({ ...BASE, modalidad: "oxi_tradicional", lineaInversion: "cultura" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, modalidad: "oxi_tradicional", opcion: "convenio", lineaInversion: "cultura" }).success).toBe(true);
     expect(crearProyectoSchema.safeParse({ ...BASE, lineaInversion: "deporte" }).success).toBe(true);
+  });
+
+  it("en la modalidad ordinaria con Fiducia solo admite los sectores de los Anexos 7 y 10", () => {
+    const ordinaria = { ...BASE, modalidad: "oxi_tradicional" as const, opcion: "fiducia" as const };
+    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "cultura" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "tic" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "transporte" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "educacion" }).success).toBe(true);
+  });
+
+  it("en reconstrucción la opción no cambia las líneas", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, opcion: "convenio", lineaInversion: "deporte" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, opcion: "convenio", lineaInversion: "cultura" }).success).toBe(false);
+  });
+
+  it("exige opción de vinculación y fase conocidas", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, opcion: undefined }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, opcion: "regalias" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, fase: undefined }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, fase: "perfil" }).success).toBe(false);
   });
 
   it("exige una línea de inversión del Anexo 1", () => {

@@ -1,8 +1,10 @@
 /**
  * Carga el catálogo de requisitos desde data/requisitos/*.json (upsert por
- * modalidad + código) y crea el bucket privado de documentos si no existe.
- * Los códigos que ya no están en el archivo se desactivan, no se borran:
- * las evaluaciones anteriores conservan sus resultados.
+ * modalidad, opción, fase y código) y crea el bucket privado de documentos si
+ * no existe. Cada archivo es la lista de una modalidad y una fase, y se carga
+ * una vez por cada opción de vinculación que declara. Los códigos que ya no
+ * están en el archivo se desactivan, no se borran: las evaluaciones
+ * anteriores conservan sus resultados.
  *
  *   pnpm db:seed          (desarrollo, .env.local)
  *   pnpm db:seed:prod     (producción, .env.produccion)
@@ -23,6 +25,9 @@ config({ path: process.env.ARCHIVO_ENTORNO ?? ".env.local", quiet: true });
 
 const archivoSchema = z.object({
   modalidad: z.enum(schema.modalidad.enumValues),
+  /** Opciones de vinculación a las que aplica la misma lista. */
+  opciones: z.array(z.enum(schema.opcionVinculacion.enumValues)).min(1),
+  fase: z.enum(schema.faseProyecto.enumValues),
   requisitos: z.array(
     z.object({
       codigo: z.string().min(1),
@@ -41,42 +46,46 @@ async function main() {
 
   const dir = path.join(process.cwd(), "data/requisitos");
   for (const archivo of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
-    const { modalidad, requisitos } = archivoSchema.parse(
+    const { modalidad, opciones, fase, requisitos } = archivoSchema.parse(
       JSON.parse(await readFile(path.join(dir, archivo), "utf8")),
     );
-    const filas = requisitos.map((r, i) => ({ ...r, modalidad, orden: i + 1 }));
+    for (const opcion of opciones) {
+      const filas = requisitos.map((r, i) => ({ ...r, modalidad, opcion, fase, orden: i + 1 }));
 
-    await db
-      .insert(schema.requisitos)
-      .values(filas)
-      .onConflictDoUpdate({
-        target: [schema.requisitos.modalidad, schema.requisitos.codigo],
-        set: {
-          nombre: sql`excluded.nombre`,
-          descripcion: sql`excluded.descripcion`,
-          categoria: sql`excluded.categoria`,
-          responsable: sql`excluded.responsable`,
-          obligatorio: sql`excluded.obligatorio`,
-          orden: sql`excluded.orden`,
-          activo: sql`true`,
-        },
-      });
-    const retirados = await db
-      .update(schema.requisitos)
-      .set({ activo: false })
-      .where(
-        and(
-          eq(schema.requisitos.modalidad, modalidad),
-          eq(schema.requisitos.activo, true),
-          notInArray(
-            schema.requisitos.codigo,
-            filas.map((f) => f.codigo),
+      await db
+        .insert(schema.requisitos)
+        .values(filas)
+        .onConflictDoUpdate({
+          target: [schema.requisitos.modalidad, schema.requisitos.opcion, schema.requisitos.fase, schema.requisitos.codigo],
+          set: {
+            nombre: sql`excluded.nombre`,
+            descripcion: sql`excluded.descripcion`,
+            categoria: sql`excluded.categoria`,
+            responsable: sql`excluded.responsable`,
+            obligatorio: sql`excluded.obligatorio`,
+            orden: sql`excluded.orden`,
+            activo: sql`true`,
+          },
+        });
+      const retirados = await db
+        .update(schema.requisitos)
+        .set({ activo: false })
+        .where(
+          and(
+            eq(schema.requisitos.modalidad, modalidad),
+            eq(schema.requisitos.opcion, opcion),
+            eq(schema.requisitos.fase, fase),
+            eq(schema.requisitos.activo, true),
+            notInArray(
+              schema.requisitos.codigo,
+              filas.map((f) => f.codigo),
+            ),
           ),
-        ),
-      )
-      .returning({ codigo: schema.requisitos.codigo });
-    console.log(`✓ ${archivo}: ${filas.length} requisitos (${modalidad})`);
-    if (retirados.length) console.log(`  desactivados: ${retirados.map((r) => r.codigo).join(", ")}`);
+        )
+        .returning({ codigo: schema.requisitos.codigo });
+      console.log(`✓ ${archivo}: ${filas.length} requisitos (${modalidad}, ${opcion}, ${fase})`);
+      if (retirados.length) console.log(`  desactivados: ${retirados.map((r) => r.codigo).join(", ")}`);
+    }
   }
   await client.end();
 

@@ -56,6 +56,8 @@
       "tipo": "lista",
       "version": "ago. 2026",
       "usos": ["evaluador", "formulador", "chat"],
+      "opciones": ["fiducia"],
+      "fases": ["factibilidad"],
       "descripcion": "Lista con la que la ART verifica los requisitos habilitantes de un proyecto en factibilidad."
     },
     {
@@ -65,6 +67,8 @@
       "tipo": "lista",
       "version": "ago. 2026",
       "usos": ["evaluador", "formulador", "chat"],
+      "opciones": ["convenio"],
+      "fases": ["factibilidad"],
       "descripcion": "Versión Convenio del Anexo 10: admite PDET, departamentos amazónicos y más sectores."
     },
     {
@@ -73,8 +77,10 @@
       "titulo": "Anexo 7. Lista de verificación de requisitos habilitantes en prefactibilidad (Fiducia)",
       "tipo": "lista",
       "version": "ago. 2026",
-      "usos": ["formulador", "chat"],
-      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión)."
+      "usos": ["evaluador", "formulador", "chat"],
+      "opciones": ["fiducia"],
+      "fases": ["prefactibilidad"],
+      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión) por Fiducia."
     },
     {
       "archivo": "anexo-20.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---convenio---agosto-2026.xlsx",
@@ -82,7 +88,9 @@
       "titulo": "Anexo 20. Lista de verificación de requisitos habilitantes en prefactibilidad (Convenio)",
       "tipo": "lista",
       "version": "ago. 2026",
-      "usos": ["formulador", "chat"],
+      "usos": ["evaluador", "formulador", "chat"],
+      "opciones": ["convenio"],
+      "fases": ["prefactibilidad"],
       "descripcion": "Versión Convenio del Anexo 7."
     },
     {

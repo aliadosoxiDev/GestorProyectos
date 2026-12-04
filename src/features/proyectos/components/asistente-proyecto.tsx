@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import type { LineaInversion, Modalidad, TipoIntervencion } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Step, Stepper } from "@/components/ui/stepper";
@@ -12,8 +12,11 @@ import { actualizarProyecto, crearProyecto } from "../actions";
 import { IconoDocumento } from "./icono-documento";
 import { SubirDocumentos } from "./subir-documentos";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
-import { LINEAS_POR_MODALIDAD, lineaPorNombre, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
+import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
+import { FASES, FASES_PROYECTO } from "../fases";
+import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
 import { camposProyectoSchema, crearProyectoSchema } from "../schemas";
 import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
 import { formatoTamano } from "@/lib/formato";
@@ -28,9 +31,11 @@ import { formatoTamano } from "@/lib/formato";
  * sobre ese mismo proyecto en lugar de crear otro.
  */
 
-/** Modalidad, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
-type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "lineaInversion" | "tipoIntervencion"> & {
+/** Modalidad, opción, fase, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
+type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion"> & {
   modalidad: Modalidad | "";
+  opcion: OpcionVinculacion | "";
+  fase: FaseProyecto | "";
   lineaInversion: LineaInversion | "";
   tipoIntervencion: TipoIntervencion | "";
 };
@@ -41,6 +46,8 @@ const PASO_DATOS = camposProyectoSchema.pick({
   nombre: true,
   bpin: true,
   modalidad: true,
+  opcion: true,
+  fase: true,
   lineaInversion: true,
   tipoIntervencion: true,
   descripcion: true,
@@ -57,16 +64,18 @@ const VACIO: Datos = {
   municipio: "",
   descripcion: "",
   modalidad: "",
+  opcion: "",
+  fase: "",
   lineaInversion: "",
   tipoIntervencion: "",
 };
 
-/** `requisitos` trae el panel del catálogo de cada modalidad, cargado en el servidor. */
+/** `requisitos` trae el panel de cada catálogo (modalidad, opción y fase), cargado en el servidor. */
 export function AsistenteProyecto({
   requisitos,
   evaluarProyecto,
 }: {
-  requisitos: Record<Modalidad, ReactNode>;
+  requisitos: Record<ClaveCatalogo, ReactNode>;
   evaluarProyecto: (proyectoId: string) => Promise<void>;
 }) {
   const router = useRouter();
@@ -93,14 +102,15 @@ export function AsistenteProyecto({
     limpiarErrores(campo);
   };
 
-  /** Cambia la modalidad y suelta la línea de inversión si esta no la admite. */
-  function cambiarModalidad(modalidad: Modalidad) {
-    setDatos((d) =>
-      d.lineaInversion && !LINEAS_POR_MODALIDAD[modalidad].includes(d.lineaInversion)
-        ? { ...d, modalidad, lineaInversion: "" }
-        : { ...d, modalidad },
-    );
-    limpiarErrores("modalidad");
+  /** Cambia la modalidad o la opción y suelta la línea de inversión si ya no la admiten. */
+  function cambiarAdmision(cambio: { modalidad: Modalidad } | { opcion: OpcionVinculacion }) {
+    setDatos((d) => {
+      const nuevo = { ...d, ...cambio };
+      const admitida =
+        !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
+      return admitida ? nuevo : { ...nuevo, lineaInversion: "" };
+    });
+    limpiarErrores(...(Object.keys(cambio) as Campo[]));
   }
 
   /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
@@ -143,7 +153,7 @@ export function AsistenteProyecto({
       }
       iniciar(async () => {
         try {
-          // Ya pasó `crearProyectoSchema`: modalidad y línea no están vacías.
+          // Ya pasó `crearProyectoSchema`: modalidad, opción, fase y línea no están vacías.
           const entrada = datos as z.input<typeof crearProyectoSchema>;
           const r = proyectoId ? await actualizarProyecto(proyectoId, entrada) : await crearProyecto(entrada);
           if ("errores" in r) {
@@ -215,10 +225,30 @@ export function AsistenteProyecto({
                 etiqueta="Modalidad"
                 opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
                 valor={datos.modalidad}
-                onCambio={cambiarModalidad}
+                onCambio={(modalidad) => cambiarAdmision({ modalidad })}
                 errores={errores.modalidad}
                 className="sm:grid-cols-2"
               />
+              <div className="grid gap-4 lg:grid-cols-2">
+                <CampoTarjetas
+                  nombre="opcion"
+                  etiqueta="Opción de vinculación"
+                  opciones={OPCIONES.map((o) => ({ valor: o, ...OPCIONES_VINCULACION[o] }))}
+                  valor={datos.opcion}
+                  onCambio={(opcion) => cambiarAdmision({ opcion })}
+                  errores={errores.opcion}
+                  className="grid-cols-2"
+                />
+                <CampoTarjetas
+                  nombre="fase"
+                  etiqueta="Fase"
+                  opciones={FASES.map((f) => ({ valor: f, ...FASES_PROYECTO[f] }))}
+                  valor={datos.fase}
+                  onCambio={cambiar("fase")}
+                  errores={errores.fase}
+                  className="grid-cols-2"
+                />
+              </div>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
                 <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
                 <CampoTexto
@@ -234,12 +264,12 @@ export function AsistenteProyecto({
               <CampoSeleccion
                 id="lineaInversion"
                 etiqueta="Línea de inversión"
-                placeholder={datos.modalidad ? "Elige la línea de inversión" : "Elige primero la modalidad"}
-                opciones={datos.modalidad ? LINEAS_POR_MODALIDAD[datos.modalidad].map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
+                placeholder={datos.modalidad && datos.opcion ? "Elige la línea de inversión" : "Elige primero la modalidad y la opción"}
+                opciones={datos.modalidad && datos.opcion ? lineasAdmitidas(datos.modalidad, datos.opcion).map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
                 valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
                 onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
                 errores={errores.lineaInversion}
-                deshabilitado={!datos.modalidad}
+                deshabilitado={!datos.modalidad || !datos.opcion}
               />
               <CampoTarjetas
                 nombre="tipoIntervencion"
@@ -344,11 +374,11 @@ export function AsistenteProyecto({
       </div>
       <aside className="space-y-4 lg:sticky lg:top-0">
         <Resumen datos={datos} documentos={documentos.length} />
-        {datos.modalidad ? (
-          requisitos[datos.modalidad]
+        {datos.modalidad && datos.opcion && datos.fase ? (
+          requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
         ) : (
           <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
-            Elige la modalidad para ver qué pide el expediente.
+            Elige la modalidad, la opción de vinculación y la fase para ver qué pide el expediente.
           </p>
         )}
       </aside>
@@ -361,6 +391,8 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
   const ubicacion = [datos.municipio, datos.departamento].filter(Boolean).join(", ");
   const filas: [string, string | undefined][] = [
     ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
+    ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined],
+    ["Fase", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
     ["Nombre", datos.nombre],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],

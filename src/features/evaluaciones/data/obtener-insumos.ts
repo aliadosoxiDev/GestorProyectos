@@ -5,7 +5,7 @@ import { documentos, proyectos, requisitos } from "@/db/schema";
 
 /**
  * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su
- * modalidad y la lista de documentos (sin el contenido, que está en Storage).
+ * modalidad, opción de vinculación y fase, y la lista de documentos (sin el contenido, que está en Storage).
  * Devuelve null si el proyecto no existe.
  */
 export async function obtenerInsumos(proyectoId: string) {
@@ -14,7 +14,12 @@ export async function obtenerInsumos(proyectoId: string) {
 
   const [catalogo, docs] = await Promise.all([
     db.query.requisitos.findMany({
-      where: and(eq(requisitos.modalidad, proyecto.modalidad), eq(requisitos.activo, true)),
+      where: and(
+        eq(requisitos.modalidad, proyecto.modalidad),
+        eq(requisitos.opcion, proyecto.opcion),
+        eq(requisitos.fase, proyecto.fase),
+        eq(requisitos.activo, true),
+      ),
       orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
     }),
     db.query.documentos.findMany({

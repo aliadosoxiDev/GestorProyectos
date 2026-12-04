@@ -42,7 +42,7 @@ test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 test/migraciones.test.ts    Integridad del journal de Drizzle
 test/db/                    Base desechable y fixtures de los tests contra Postgres (*.db.test.ts)
 docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
-data/requisitos/            Catálogo de requisitos por modalidad (JSON)
+data/requisitos/            Catálogo de requisitos por modalidad, opción y fase (JSON)
 data/referencia/            Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`)
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
@@ -185,4 +185,4 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
 - Expedientes de más de 30 MB (lotes o Files API).
 - Agentes formulador, validador y organizador; exportación a Word/PDF.
 - Importar carpetas desde Google Drive.
-- Contrastar `data/requisitos/oxi_reconstruccion.json` con el Anexo 6 del Manual OXI-R (lista de verificación OxI-R factibilidad) cuando lo tengamos. Hoy se arma desde el Manual OXI-R, el Decreto 1389 y el Anexo 10.
+- Contrastar `data/requisitos/oxi_reconstruccion-factibilidad.json` y `oxi_reconstruccion-prefactibilidad.json` con los Anexos 6 y 5 del Manual OXI-R (listas de verificación OxI-R) cuando los tengamos. Hoy se arman desde el Manual OXI-R, el Decreto 1389 y las listas ordinarias.

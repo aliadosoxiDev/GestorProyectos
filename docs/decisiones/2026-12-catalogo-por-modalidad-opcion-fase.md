@@ -1,0 +1,51 @@
+# Catálogo de requisitos por modalidad, opción y fase
+
+**Fecha:** diciembre de 2026.
+
+## Decisión
+
+El proyecto guarda la opción de vinculación (`opcion`: Fiducia o Convenio) y la fase (`fase`:
+prefactibilidad o factibilidad), y se eligen en el asistente al crearlo. Con la modalidad eligen
+el catálogo de requisitos con que se evalúa: cada requisito de la tabla `requisitos` pertenece a
+una modalidad, una opción y una fase.
+
+Cada archivo de `data/requisitos/` es una lista de verificación y declara su modalidad, su fase y
+las opciones a las que aplica. `pnpm db:seed` lo carga una vez por opción.
+
+| Archivo | Fuente | Códigos |
+|---|---|---|
+| `oxi_tradicional-fiducia-factibilidad.json` | Anexo 10 | `ORD-` |
+| `oxi_tradicional-convenio-factibilidad.json` | Anexo 21 | `CNV-` |
+| `oxi_tradicional-fiducia-prefactibilidad.json` | Anexo 7 | `PRF-` |
+| `oxi_tradicional-convenio-prefactibilidad.json` | Anexo 20 | `PRC-` |
+| `oxi_reconstruccion-factibilidad.json` (Fiducia y Convenio) | Manual OXI-R, Decreto 1389 y Anexo 10 | `OXIR-` |
+| `oxi_reconstruccion-prefactibilidad.json` (Fiducia y Convenio) | Manual OXI-R, numeral 3.5.1 | `OXIRP-` |
+
+Los códigos siguen la numeración de cada anexo. El prefijo distingue la lista, porque el mismo
+número cambia de sentido entre listas (el 15 es requisitos sectoriales en el Anexo 10 y alineación
+con el PATR en el 21).
+
+En la modalidad ordinaria, la opción también limita las líneas de inversión: con Fiducia solo se
+ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas` en
+`src/features/proyectos/lineas-inversion.ts`).
+
+## Por qué
+
+- La ART revisa con una lista distinta para cada opción y fase. Cambian la carta (Anexos 6, 11, 19
+  y 22), los territorios elegibles (Convenio admite PDET y departamentos amazónicos), los sectores
+  (6 en Fiducia, 13 en Convenio) y lo que se presenta (en prefactibilidad, el presupuesto de
+  estudios y diseños, no el del proyecto).
+- Un catálogo único con el texto de las dos opciones obligaba al evaluador a deducir la opción de
+  la carta o de la MGA, y no servía para prefactibilidad.
+- Un archivo por lista deja ver en un diff qué cambió cuando la ART publica una versión nueva.
+
+## Consecuencias
+
+- Los proyectos y requisitos anteriores quedaron en Fiducia y factibilidad (los valores por
+  defecto de las columnas), que es lo que el catálogo único asumía.
+- El evaluador recibe la opción y la fase en los datos del proyecto, y de la biblioteca solo la
+  lista de verificación que les corresponde (`opciones` y `fases` en `data/referencia/fuentes.json`).
+- La opción y la fase solo se cambian mientras el proyecto está en borrador, como el resto de sus
+  datos. Pasar un proyecto aprobado en prefactibilidad a factibilidad todavía no tiene flujo.
+- Los catálogos de reconstrucción no salen de una lista de la ART: faltan los Anexos 5 y 6 del
+  Manual OXI-R. Ver [Biblioteca de referencia](../planes/2026-12-biblioteca-referencia-aliados-oxi.md).

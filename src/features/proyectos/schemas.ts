@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
-import { LINEAS_INVERSION, LINEAS_POR_MODALIDAD } from "./lineas-inversion";
+import { FASES } from "./fases";
+import { LINEAS_INVERSION, lineasAdmitidas } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
+import { OPCIONES } from "./opciones-vinculacion";
 import { TIPOS } from "./tipos-intervencion";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
@@ -25,6 +27,10 @@ export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
   /** Define el catálogo de requisitos y la normativa con que se evalúa. */
   modalidad: z.enum(MODALIDADES, { error: "Elige la modalidad" }),
+  /** Con modalidad y fase elige el catálogo de requisitos. En la ordinaria cambia las líneas admitidas. */
+  opcion: z.enum(OPCIONES, { error: "Elige la opción de vinculación" }),
+  /** Fase en que se presenta: cambia la carta, la lista de verificación y los requisitos sectoriales. */
+  fase: z.enum(FASES, { error: "Elige la fase" }),
   entidad: z.string().trim().min(1, "Elige la entidad").min(3, "Mínimo 3 caracteres").max(200),
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
   municipio: opcional(100),
@@ -39,16 +45,17 @@ export const camposProyectoSchema = z.object({
 
 /**
  * Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser
- * de ese departamento. La línea de inversión debe admitirla la modalidad.
+ * de ese departamento. La línea de inversión debe admitirla la modalidad con
+ * la opción de vinculación elegida.
  */
 export const crearProyectoSchema = camposProyectoSchema
   .refine((d) => d.municipio === null || municipiosDe(d.departamento).includes(d.municipio), {
     path: ["municipio"],
     message: "Elige un municipio del departamento",
   })
-  .refine((d) => LINEAS_POR_MODALIDAD[d.modalidad].includes(d.lineaInversion), {
+  .refine((d) => lineasAdmitidas(d.modalidad, d.opcion).includes(d.lineaInversion), {
     path: ["lineaInversion"],
-    message: "Esa línea no aplica a la modalidad elegida",
+    message: "Esa línea no aplica a la modalidad y la opción elegidas",
   });
 
 export const archivoSchema = z.object({

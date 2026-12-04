@@ -6,6 +6,11 @@
     "Pendiente: Anexo 6 del Manual OXI-R (lista de verificación OxI-R factibilidad), no recibido. Al tenerlo, contrastar este catálogo contra él."
   ],
   "modalidad": "oxi_reconstruccion",
+  "opciones": [
+    "fiducia",
+    "convenio"
+  ],
+  "fase": "factibilidad",
   "requisitos": [
     {
       "codigo": "OXIR-01",

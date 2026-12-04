@@ -25,13 +25,18 @@ export async function guardarResultados({
 }) {
   const proyecto = await db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
-    columns: { modalidad: true },
+    columns: { modalidad: true, opcion: true, fase: true },
   });
   if (!proyecto) throw new Error(`Proyecto ${proyectoId} no existe`);
 
   const catalogo = await db.query.requisitos.findMany({
     columns: { id: true, codigo: true },
-    where: and(eq(requisitos.modalidad, proyecto.modalidad), eq(requisitos.activo, true)),
+    where: and(
+      eq(requisitos.modalidad, proyecto.modalidad),
+      eq(requisitos.opcion, proyecto.opcion),
+      eq(requisitos.fase, proyecto.fase),
+      eq(requisitos.activo, true),
+    ),
   });
   const idPorCodigo = new Map(catalogo.map((r) => [r.codigo, r.id]));
 

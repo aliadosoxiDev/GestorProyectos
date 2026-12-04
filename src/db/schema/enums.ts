@@ -32,6 +32,19 @@ export const lineaInversion = pgEnum("linea_inversion", [
  */
 export const tipoIntervencion = pgEnum("tipo_intervencion", ["obra", "dotacion", "obra_dotacion"]);
 
+/**
+ * Opción de vinculación del contribuyente (Manual Operativo). Cambia la carta,
+ * la lista de verificación de la ART y, en la modalidad ordinaria, los
+ * territorios y sectores elegibles.
+ */
+export const opcionVinculacion = pgEnum("opcion_vinculacion", ["fiducia", "convenio"]);
+
+/**
+ * Fase en que se presenta el proyecto. En prefactibilidad se aprueba el
+ * presupuesto de estudios y diseños. En factibilidad, el proyecto estructurado.
+ */
+export const faseProyecto = pgEnum("fase_proyecto", ["prefactibilidad", "factibilidad"]);
+
 /** Color con que se distingue el proyecto en el tablero y en la vista de carpetas. */
 export const colorProyecto = pgEnum("color_proyecto", [
   "coral",
@@ -82,6 +95,8 @@ export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_leg
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
+export type OpcionVinculacion = (typeof opcionVinculacion.enumValues)[number];
+export type FaseProyecto = (typeof faseProyecto.enumValues)[number];
 export type ColorProyecto = (typeof colorProyecto.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];

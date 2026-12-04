@@ -1,30 +1,33 @@
 {
   "_fuentes": [
-    "Anexo 10. Lista de verificación de requisitos habilitantes ART proyectos en factibilidad Fiducia (ago. 2026). Los códigos siguen la numeración del anexo.",
-    "Anexo 21. Lista de verificación de requisitos habilitantes ART proyectos en factibilidad Convenio (ago. 2026). Lo que cambia frente al Anexo 10 está en la descripción de cada requisito, marcado por opción."
+    "Anexo 10. Lista de verificación de requisitos habilitantes ART proyectos en factibilidad Fiducia (ago. 2026). Los códigos siguen la numeración del anexo."
   ],
   "modalidad": "oxi_tradicional",
+  "opciones": [
+    "fiducia"
+  ],
+  "fase": "factibilidad",
   "requisitos": [
     {
       "codigo": "ORD-01",
       "nombre": "Carta de presentación del proyecto en factibilidad",
-      "descripcion": "Formato Anexo 11 (Fiducia) o Anexo 22 (Convenio) firmado por el representante legal de la entidad que presenta. Debe indicar: nombre completo del proyecto y código ID, valor total desagregado por cada concepto del presupuesto, tiempo estimado de ejecución física y financiera, sector, que se presenta en fase de factibilidad, autorización para entregar los soportes a los contribuyentes que los soliciten y que cumple los requisitos sectoriales del Anexo 1. En Convenio, si presenta el proyecto un contribuyente o una persona natural, además: manifestación de interés certificada por la junta directiva u órgano equivalente (persona natural: cédula y RUT), declaración de renta del periodo anterior y certificación del contador o revisor fiscal de que el proyecto no supera el 30% de su patrimonio contable. Se verifica en: carta firmada y documentos del contribuyente.",
+      "descripcion": "Formato Anexo 11 firmado por el representante legal de la entidad que presenta. Debe indicar: nombre completo del proyecto y código ID, valor total desagregado por cada concepto del presupuesto, tiempo estimado de ejecución física y financiera, sector, que se presenta en fase de factibilidad, autorización para entregar los soportes a los contribuyentes que los soliciten y que cumple los requisitos sectoriales del numeral 15. Se verifica en: carta firmada.",
       "categoria": "Presentación",
       "responsable": "Representante legal de la entidad que presenta",
       "obligatorio": true
     },
     {
       "codigo": "ORD-02",
-      "nombre": "Localización en territorio elegible",
-      "descripcion": "Fiducia: el proyecto está localizado total o parcialmente en un municipio ZOMAC. Convenio: en municipios ZOMAC, PDET o departamentos amazónicos con menos de 85.000 habitantes con corte al 31 de diciembre de 2022. Se verifica en: MGA y documento técnico.",
+      "nombre": "Localización en municipio ZOMAC",
+      "descripcion": "El proyecto está localizado total o parcialmente en un municipio ZOMAC. Se verifica en: MGA y documento técnico.",
       "categoria": "Elegibilidad territorial",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
       "codigo": "ORD-02A",
-      "nombre": "Soportes para territorio fuera de ZOMAC",
-      "descripcion": "Si el proyecto está parcialmente fuera de ZOMAC, justificación de por qué se requiere ese paso para lograr el beneficio en la ZOMAC (Anexo 3). En proyectos viales, además, concepto de procedencia del Ministerio de Transporte. Solo en Convenio: si se ejecuta en jurisdicciones no ZOMAC que la ART considere estratégicas para la reactivación de las ZOMAC, soporte según la metodología del Anexo 3, y si se ejecuta en los municipios PDET no ZOMAC de Santa Marta, Valledupar o Ciénaga, certificación del representante legal de la entidad territorial de que el proyecto se alinea con iniciativas del PATR (código, nombre y descripción). Se verifica en: MGA, soporte de la justificación y certificaciones.",
+      "nombre": "Justificación del paso por territorio no ZOMAC",
+      "descripcion": "Si el proyecto está parcialmente fuera de ZOMAC, justificación de por qué se requiere ese paso para lograr el beneficio en la ZOMAC (Anexo 3). En proyectos viales, además, concepto de procedencia del Ministerio de Transporte. Se verifica en: MGA y soporte de la justificación.",
       "categoria": "Elegibilidad territorial",
       "responsable": "Formulador",
       "obligatorio": false
@@ -32,7 +35,7 @@
     {
       "codigo": "ORD-03",
       "nombre": "Objeto en un sector elegible",
-      "descripcion": "Fiducia: el objeto es la construcción, mejoramiento, optimización o ampliación de infraestructura o dotación para agua potable, alcantarillado, energía, salud pública, educación pública, o la construcción o reparación de infraestructura vial. Convenio: además saneamiento básico, bienes públicos rurales e infraestructura productiva, TIC, adaptación al cambio climático, pago por servicios ambientales y gestión del riesgo, infraestructura deportiva, cultural y de transporte, seguridad alimentaria y nutrición, negocios verdes e infraestructura para el acceso a la justicia (Anexo 1). Se verifica en: MGA, documento técnico y Anexo 1.",
+      "descripcion": "El objeto es la construcción, mejoramiento, optimización o ampliación de infraestructura o dotación para agua potable, alcantarillado, energía, salud pública, educación pública, o la construcción o reparación de infraestructura vial (Anexo 1). Se verifica en: MGA, documento técnico y Anexo 1.",
       "categoria": "Elegibilidad territorial",
       "responsable": "Formulador",
       "obligatorio": true
@@ -88,7 +91,7 @@
     {
       "codigo": "ORD-10",
       "nombre": "Presupuesto detallado con estructura de costos",
-      "descripcion": "Presupuesto de las actividades con análisis de precios unitarios y de costos. Debe incluir costos directos, indirectos (AIU), interventoría, fiducia, gerencia, estudios o diseños complementarios, rubro contingente no mayor al 10% de los costos directos y la póliza por caso fortuito o fuerza mayor (Decreto 1147 de 2018, artículo 1.6.6.4.2), según el modelo de estructura de costos (Anexo 13. En Convenio también vale el Anexo 23). Se verifica en: presupuesto, APU, cotizaciones y soportes.",
+      "descripcion": "Presupuesto de las actividades con análisis de precios unitarios y de costos. Debe incluir costos directos, indirectos (AIU), interventoría, fiducia, gerencia, estudios o diseños complementarios, rubro contingente no mayor al 10% de los costos directos y póliza del contribuyente por caso fortuito o fuerza mayor (Anexo 13). Se verifica en: presupuesto, APU, cotizaciones y soportes.",
       "categoria": "Presupuesto y costos",
       "responsable": "Formulador",
       "obligatorio": true
@@ -144,7 +147,7 @@
     {
       "codigo": "ORD-14",
       "nombre": "Certificación del MEC de Buenaventura",
-      "descripcion": "Solo para proyectos en el Distrito de Buenaventura. Si benefician territorios de comunidades étnicas, certificación del Mecanismo Especial de Consulta que apruebe el trámite. Si no, en Fiducia se pide certificación de la alcaldía de que no se ejecuta en territorios de influencia del MEC. En Convenio esa certificación no se pide. Se verifica en: certificación y soportes.",
+      "descripcion": "Solo para proyectos en el Distrito de Buenaventura. Si benefician territorios de comunidades étnicas, certificación del Mecanismo Especial de Consulta que apruebe el trámite. Si no, certificación de la alcaldía de que no se ejecuta en territorios de influencia del MEC. Se verifica en: certificación y soportes.",
       "categoria": "Certificaciones de la entidad territorial",
       "responsable": "MEC de Buenaventura o alcaldía",
       "obligatorio": false
@@ -160,7 +163,7 @@
     {
       "codigo": "ORD-16",
       "nombre": "Estudio de vulnerabilidad",
-      "descripcion": "Lo pide el Anexo 10 (Fiducia). Aplica cuando la infraestructura no presentó colapso total y se contempla su reconstrucción o intervención. No aplica para construcción completamente nueva. Debe cargarse con los documentos de la MGA. Se verifica en: estudio de vulnerabilidad.",
+      "descripcion": "Aplica cuando la infraestructura no presentó colapso total y se contempla su reconstrucción o intervención. No aplica para construcción completamente nueva. Debe cargarse con los documentos de la MGA. Se verifica en: estudio de vulnerabilidad.",
       "categoria": "Riesgos",
       "responsable": "Formulador",
       "obligatorio": false

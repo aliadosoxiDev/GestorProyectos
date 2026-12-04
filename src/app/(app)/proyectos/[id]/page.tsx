@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AlertTriangle, Building2, FileBadge, Hammer, Hash, Layers, MapPin } from "lucide-react";
+import { AlertTriangle, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { AnimatedList } from "@/components/ui/animated-list";
@@ -18,7 +18,9 @@ import { IconoDocumento } from "@/features/proyectos/components/icono-documento"
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SelectorColor } from "@/features/proyectos/components/selector-color";
 import { colorDe } from "@/features/proyectos/colores";
@@ -53,6 +55,8 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
     { icono: <Building2 size={13} />, etiqueta: "Entidad", valor: proyecto.entidad },
     ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion }] : []),
     { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
+    { icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre },
+    { icono: <Milestone size={13} />, etiqueta: "Fase", valor: FASES_PROYECTO[proyecto.fase].nombre },
     ...(proyecto.lineaInversion
       ? [{ icono: <Layers size={13} />, etiqueta: "Línea de inversión", valor: NOMBRES_LINEA_INVERSION[proyecto.lineaInversion] }]
       : []),

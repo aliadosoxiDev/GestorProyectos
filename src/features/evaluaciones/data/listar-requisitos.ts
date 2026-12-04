@@ -1,13 +1,27 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { requisitos, type Modalidad } from "@/db/schema";
+import { requisitos } from "@/db/schema";
 
-/** Catálogo activo de requisitos de una modalidad, en el orden de la matriz. */
-export async function listarRequisitos(modalidad: Modalidad) {
+/**
+ * Todos los catálogos activos, con la modalidad, la opción y la fase de cada
+ * requisito, en el orden de la matriz. Una sola consulta para los paneles del
+ * asistente, que muestra el del catálogo elegido.
+ */
+export async function listarRequisitos() {
   return db.query.requisitos.findMany({
-    where: and(eq(requisitos.modalidad, modalidad), eq(requisitos.activo, true)),
-    columns: { id: true, codigo: true, nombre: true, categoria: true, obligatorio: true, responsable: true },
+    where: eq(requisitos.activo, true),
+    columns: {
+      id: true,
+      modalidad: true,
+      opcion: true,
+      fase: true,
+      codigo: true,
+      nombre: true,
+      categoria: true,
+      obligatorio: true,
+      responsable: true,
+    },
     orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
   });
 }

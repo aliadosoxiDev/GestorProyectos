@@ -1,6 +1,6 @@
 import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { colorProyecto, estadoProyecto, lineaInversion, modalidad, tipoIntervencion } from "./enums";
+import { colorProyecto, estadoProyecto, faseProyecto, lineaInversion, modalidad, opcionVinculacion, tipoIntervencion } from "./enums";
 
 export const proyectos = pgTable(
   "proyectos",
@@ -12,6 +12,10 @@ export const proyectos = pgTable(
     departamento: text("departamento"),
     municipio: text("municipio"),
     modalidad: modalidad("modalidad").notNull().default("oxi_reconstruccion"),
+    /** Con modalidad y fase elige el catálogo de requisitos. Los proyectos anteriores quedaron en Fiducia. */
+    opcion: opcionVinculacion("opcion").notNull().default("fiducia"),
+    /** Los proyectos anteriores quedaron en factibilidad, la única fase que se evaluaba. */
+    fase: faseProyecto("fase").notNull().default("factibilidad"),
     /** Null en proyectos creados antes de pedirla: el evaluador no recibe requisitos sectoriales. */
     lineaInversion: lineaInversion("linea_inversion"),
     /** Null en proyectos creados antes de pedirlo. */

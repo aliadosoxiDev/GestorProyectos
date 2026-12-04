@@ -249,6 +249,12 @@
         "formulador",
         "chat"
       ],
+      "opciones": [
+        "fiducia"
+      ],
+      "fases": [
+        "factibilidad"
+      ],
       "descripcion": "Lista con la que la ART verifica los requisitos habilitantes de un proyecto en factibilidad.",
       "archivo": "2. Lista de verificación requisitos habilitantes en factibilidad Agos 2026.xlsx",
       "sha256": "337f0c8e70b454e22a13f57040dc83c521ed04cd11da8b8fa2c7c0d71edc2a0a",
@@ -266,6 +272,12 @@
         "formulador",
         "chat"
       ],
+      "opciones": [
+        "convenio"
+      ],
+      "fases": [
+        "factibilidad"
+      ],
       "descripcion": "Versión Convenio del Anexo 10: admite PDET, departamentos amazónicos y más sectores.",
       "archivo": "anexo-21.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-factibilidad---convenio---agosto-2026.xlsx",
       "sha256": "fcb5aae098f0b9cbf44be72eed595b7dd1b35a1cc930589577cfac10048c3996",
@@ -279,10 +291,17 @@
       "tipo": "lista",
       "version": "ago. 2026",
       "usos": [
+        "evaluador",
         "formulador",
         "chat"
       ],
-      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión).",
+      "opciones": [
+        "fiducia"
+      ],
+      "fases": [
+        "prefactibilidad"
+      ],
+      "descripcion": "Lista de la ART para proyectos en prefactibilidad (preinversión) por Fiducia.",
       "archivo": "anexo-7.-lista-de-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---fiducia---agosto-2026.xlsx",
       "sha256": "70dda6a0f7ed576ac1f5b87c248d83991cd8b82a1a37d7417433a622ad4f43de",
       "paginas": 0,
@@ -295,8 +314,15 @@
       "tipo": "lista",
       "version": "ago. 2026",
       "usos": [
+        "evaluador",
         "formulador",
         "chat"
+      ],
+      "opciones": [
+        "convenio"
+      ],
+      "fases": [
+        "prefactibilidad"
       ],
       "descripcion": "Versión Convenio del Anexo 7.",
       "archivo": "anexo-20.-lista-verificacion-requisitos-habilitantes-art-proyectos-en-prefactibilidad---convenio---agosto-2026.xlsx",

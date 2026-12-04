@@ -1,8 +1,8 @@
 # Biblioteca de referencia con los formatos de Aliados Oxi
 
-Hoy la experiencia de Aliados Oxi llega a la IA por un solo camino: el catálogo de requisitos
-(`data/requisitos/oxi_reconstruccion.json` y `data/requisitos/oxi_tradicional.json`), armado a mano
-desde el Manual Operativo OXI-R, el Decreto 1389 y el Anexo 10. Las plantillas, los ejemplos y la
+Antes de este plan, la experiencia de Aliados Oxi llegaba a la IA por un solo camino: el catálogo
+de requisitos (`data/requisitos/`), armado a mano desde el Manual Operativo OXI-R, el Decreto 1389
+y el Anexo 10. Las plantillas, los ejemplos y la
 normativa completa no los usa ningún agente. Si alguien los sube al expediente para que la IA
 "los sepa", ocupan contexto en cada llamada y se mezclan con los documentos del proyecto
 evaluado.
@@ -111,26 +111,10 @@ Sigue el formulador, cuando exista.
 
 **Listas de Convenio y de prefactibilidad (dic. 2026).** Entraron el Anexo 21 (factibilidad,
 Convenio), el Anexo 7 (prefactibilidad, Fiducia) y el Anexo 20 (prefactibilidad, Convenio), los
-tres de ago. 2026. El Anexo 21 va también al evaluador. Los de prefactibilidad solo van al chat y al
-formulador, porque la app evalúa solo factibilidad.
-
-El catálogo ordinario (`data/requisitos/oxi_tradicional.json`) se contrastó con el Anexo 21 y
-ahora sirve para las dos opciones: cada requisito dice qué cambia en Convenio. El proyecto no
-guarda la opción, así que el evaluador la deduce de la carta (Anexo 11 o 22) o de la MGA. Lo que
-cambia en Convenio:
-
-- Carta en el Anexo 22 y, si presenta un contribuyente, manifestación de interés, declaración de
-  renta y certificación de que el proyecto no supera el 30 % de su patrimonio (ORD-01).
-- Territorio: ZOMAC, PDET y departamentos amazónicos de menos de 85.000 habitantes (ORD-02).
-  Jurisdicciones no ZOMAC estratégicas por el Anexo 3 y, en Santa Marta, Valledupar y Ciénaga
-  (PDET no ZOMAC), certificación de alineación con el PATR (ORD-02A).
-- Sectores: 13 en Convenio frente a 6 en Fiducia (ORD-03). Ninguna de las dos listas nombra
-  turismo, que sí tiene sección en el Anexo 1.
-- Buenaventura: fuera de los territorios del MEC no se pide la certificación de la alcaldía
-  (ORD-14).
-- El estudio de vulnerabilidad (ORD-16) solo lo pide el Anexo 10.
-- El Anexo 21 cita el Anexo 13 de estructura de costos, aunque la tabla de formatos de la ART
-  pone el Anexo 23 para Convenio. ORD-10 acepta los dos.
+tres de ago. 2026. Las cuatro listas de la ART (con el Anexo 10) llevan `opciones` y `fases` en el
+manifiesto, y el evaluador recibe solo la de la opción y la fase del proyecto. Cada una es también
+un catálogo de requisitos: ver
+[Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
 
 ## Pendientes
 
@@ -154,21 +138,18 @@ cambia en Convenio:
 ## Preguntas abiertas
 
 - ¿El documento de 271 páginas es el Anexo 1 del Manual? ¿Hay versión vigente más reciente?
-- Falta el Anexo 6 del Manual OXI-R (lista OxI-R de factibilidad). Al llegar entra a la
-  biblioteca y se contrasta con el catálogo de reconstrucción.
+- Faltan el Anexo 6 del Manual OXI-R (lista OxI-R de factibilidad) y su Anexo 5 (lista OxI-R de
+  prefactibilidad). Al llegar entran a la biblioteca y se contrastan con los catálogos de
+  reconstrucción, hoy armados desde el Manual OXI-R.
+- Las listas ordinarias no nombran turismo (Fiducia admite 6 sectores, Convenio 13), aunque el
+  Anexo 1 tiene sección para esa línea. Hoy se ofrece solo con Convenio. ¿Es elegible?
 - Faltan documentos que nombra la tabla de formatos de la ART: el Manual Operativo ordinario
   (versión 6, ago. 2026), el Anexo 5 (instructivo de la PIIP), las cartas de prefactibilidad
   (Anexos 6 y 19) y de factibilidad en Convenio (Anexo 22), y el modelo de costos de Convenio
   (Anexo 23). Sin el Manual ordinario, la modalidad ordinaria se evalúa sin su manual.
-- ¿Guardar en el proyecto la opción (Fiducia o Convenio) y la fase (prefactibilidad o
-  factibilidad)? Con los Anexos 7, 20 y 21 ya se puede armar un catálogo por modalidad, opción y
-  fase. Hoy el ordinario es de factibilidad y cubre las dos opciones con texto, y el evaluador
-  deduce la opción. Guardarla quitaría esa deducción, y con la fase la app podría evaluar
-  prefactibilidad. Las líneas que se ofrecen al crear el proyecto también dependerían de la
-  opción (6 sectores en Fiducia).
 - Vivienda VIS y VIP es línea de OxI-R (artículo 4 del Decreto 1389), pero el Anexo 1 no tiene
   sección para ella. ¿Con qué requisitos sectoriales se evalúa? Hasta saberlo no se ofrece al
-  crear el proyecto (`LINEAS_POR_MODALIDAD` en `src/features/proyectos/lineas-inversion.ts`).
+  crear el proyecto (`lineasAdmitidas` en `src/features/proyectos/lineas-inversion.ts`).
 - Los municipios PDET que no son ZOMAC son elegibles en la modalidad ordinaria solo en Convenio
   (Anexos 20 y 21). En Fiducia, los Anexos 7 y 10 piden ZOMAC.
 

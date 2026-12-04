@@ -1,16 +1,20 @@
 import { boolean, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
-import { modalidad } from "./enums";
+import { faseProyecto, modalidad, opcionVinculacion } from "./enums";
 
 /**
- * Catálogo de requisitos por modalidad (lista de verificación de la ART).
- * Se carga desde `data/requisitos/*.json` con `pnpm db:seed`.
+ * Catálogo de requisitos por modalidad, opción de vinculación y fase (listas
+ * de verificación de la ART). Se carga desde `data/requisitos/*.json` con
+ * `pnpm db:seed`.
  */
 export const requisitos = pgTable(
   "requisitos",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     modalidad: modalidad("modalidad").notNull(),
+    /** Los valores por defecto son los del catálogo que existía antes de separar por opción y fase. */
+    opcion: opcionVinculacion("opcion").notNull().default("fiducia"),
+    fase: faseProyecto("fase").notNull().default("factibilidad"),
     codigo: text("codigo").notNull(),
     nombre: text("nombre").notNull(),
     descripcion: text("descripcion").notNull(),
@@ -22,7 +26,7 @@ export const requisitos = pgTable(
     activo: boolean("activo").notNull().default(true),
     ...timestamps,
   },
-  (t) => [uniqueIndex("requisitos_modalidad_codigo_uq").on(t.modalidad, t.codigo)],
+  (t) => [uniqueIndex("requisitos_catalogo_codigo_uq").on(t.modalidad, t.opcion, t.fase, t.codigo)],
 ).enableRLS();
 
 export type Requisito = typeof requisitos.$inferSelect;

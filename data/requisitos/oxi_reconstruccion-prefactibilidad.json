@@ -1,0 +1,87 @@
+{
+  "_fuentes": [
+    "Manual Operativo OXI-R Versión 1.0, numeral 3.5.1 (presentación de proyectos en prefactibilidad, Fase 2).",
+    "Decreto Legislativo 1389 del 9 de septiembre de 2026, artículo 4 (líneas de inversión).",
+    "Pendiente: Anexo 5 del Manual OXI-R (lista de verificación de requisitos habilitantes OxI-R prefactibilidad, Fiducia y Convenio), no recibido. Al tenerlo, contrastar este catálogo contra él."
+  ],
+  "modalidad": "oxi_reconstruccion",
+  "opciones": [
+    "fiducia",
+    "convenio"
+  ],
+  "fase": "prefactibilidad",
+  "requisitos": [
+    {
+      "codigo": "OXIRP-01",
+      "nombre": "Carta de presentación del proyecto en prefactibilidad",
+      "descripcion": "Formato de carta de presentación prefactibilidad OXI-R (Anexo 9 del Manual OXI-R, Fiducia y Convenio) firmado por quien presenta el proyecto. Debe indicar que el proyecto se presenta en fase de prefactibilidad. Se verifica en: carta firmada.",
+      "categoria": "Presentación",
+      "responsable": "Representante legal de quien presenta",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-02",
+      "nombre": "Localización en el ámbito territorial del sismo",
+      "descripcion": "El proyecto se localiza en los municipios del ámbito territorial de los artículos 1 y 2 del Decreto 1261 de 2026 (modificado por el Decreto 1348 de 2026) que publica la UNGRD, y los beneficia. Se verifica en: MGA y documento técnico.",
+      "categoria": "Elegibilidad por el sismo",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-03",
+      "nombre": "Línea de inversión elegible y relación directa con el sismo",
+      "descripcion": "El proyecto atiende, recupera, rehabilita, reconstruye, repone, refuerza o mejora infraestructura o bienes directamente afectados por el terremoto o sus réplicas, en una de las líneas del artículo 4 del Decreto 1389: vivienda VIS y VIP, educación pública, salud pública, agua potable y saneamiento básico, energía y servicios públicos, infraestructura vial y de transporte, TIC, bienes públicos rurales e infraestructura productiva, infraestructura deportiva o gestión del riesgo de desastres. Es de naturaleza pública y no beneficia activos del contribuyente. Se verifica en: MGA y documento técnico.",
+      "categoria": "Elegibilidad por el sismo",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-04",
+      "nombre": "Proyecto en fase de prefactibilidad",
+      "descripcion": "El proyecto tiene las características de la fase de prefactibilidad: pide aprobar el presupuesto de los estudios y diseños necesarios para estructurarlo y llevarlo a factibilidad. Se verifica en: MGA y documento técnico.",
+      "categoria": "Presentación",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-05",
+      "nombre": "Financiación 100% con Obras por Impuestos",
+      "descripcion": "Sin otras fuentes de financiación o cofinanciación: lo financian únicamente los contribuyentes que lo elijan por el mecanismo. Se verifica en: capítulo de fuentes de la MGA y documento técnico.",
+      "categoria": "Financiación",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-06",
+      "nombre": "Matriz de riesgos de desastres",
+      "descripcion": "Matriz de análisis de riesgos de desastres OXI-R (Anexo 8 del Manual OXI-R). Se verifica en: matriz de riesgos.",
+      "categoria": "Riesgos",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-07",
+      "nombre": "Documento técnico del proyecto",
+      "descripcion": "Documento técnico que soporte el proyecto en prefactibilidad, incluido el daño causado por el sismo y la relación del proyecto con la reconstrucción. Se verifica en: documento técnico y MGA.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-08",
+      "nombre": "Presupuesto de estudios y diseños con estudio de mercado",
+      "descripcion": "Presupuesto de los estudios y diseños requeridos para avanzar en la estructuración, con su estudio de mercado y estudio del sector que demuestren que los costos corresponden a los precios de la región o, si no hay oferta regional suficiente, a los del mercado aplicable. Puede incluir los costos de la gestión predial. Solo costos directamente asociados a la estructuración técnica, financiera, jurídica, ambiental y predial. Se verifica en: presupuesto, estudio de mercado y estudio del sector.",
+      "categoria": "Presupuesto y costos",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-09",
+      "nombre": "Requisitos sectoriales en prefactibilidad",
+      "descripcion": "Soportes de los requisitos de prefactibilidad del Anexo 1 que exige la entidad nacional competente según la línea de inversión. La entidad define el alcance de los costos de preinversión. Se verifica en: Anexo 1 y soportes sectoriales.",
+      "categoria": "Requisitos sectoriales",
+      "responsable": "Formulador",
+      "obligatorio": true
+    }
+  ]
+}

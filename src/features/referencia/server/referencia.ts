@@ -2,14 +2,14 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TextPart } from "ai";
-import type { LineaInversion, Modalidad } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
 import indiceJson from "../../../../data/referencia/indice.json";
 
 /**
  * Biblioteca de referencia de Aliados Oxi: normativa, listas de verificación y
  * plantillas que `pnpm referencia:extraer` deja en `data/referencia/`. Cada
- * agente recibe solo lo que le sirve según la modalidad y la línea de
- * inversión del proyecto. Ver docs/planes/2026-12-biblioteca-referencia-aliados-oxi.md.
+ * agente recibe solo lo que le sirve según la modalidad, la opción de
+ * vinculación, la fase y la línea de inversión del proyecto. Ver docs/planes/2026-12-biblioteca-referencia-aliados-oxi.md.
  *
  * Los textos se leen del disco: `next.config.ts` los incluye en las funciones
  * que los usan (`outputFileTracingIncludes`).
@@ -26,6 +26,9 @@ export type DocumentoReferencia = {
   version: string | null;
   usos: UsoReferencia[];
   modalidades?: Modalidad[];
+  /** Sin el campo, aplica a todas. Las listas de verificación de la ART son de una opción y una fase. */
+  opciones?: OpcionVinculacion[];
+  fases?: FaseProyecto[];
   descripcion: string;
   tokens: number;
   ruta?: string;
@@ -86,21 +89,38 @@ const ORDEN_TIPO: Record<DocumentoReferencia["tipo"], number> = { normativa: 0, 
 
 /**
  * Lo que recibe un agente para un proyecto: los documentos marcados para su
- * uso y su modalidad, y del Anexo 1 solo la sección de la línea de inversión.
+ * uso, su modalidad, su opción de vinculación y su fase, y del Anexo 1 solo
+ * la sección de la línea de inversión.
  *
  * Si no cabe todo en `maxTokens`, entra primero lo más corto (listas,
  * plantillas, la sección sectorial) y se omite lo más largo. El orden de
  * salida es fijo (normativa, listas, plantillas) para que proyectos de la
- * misma modalidad y línea compartan el prefijo en el caché.
+ * misma modalidad, opción, fase y línea compartan el prefijo en el caché.
  */
 export function seleccionarReferencia(
   indice: IndiceReferencia,
-  { uso, modalidad, linea, maxTokens }: { uso: UsoReferencia; modalidad: Modalidad; linea: LineaInversion | null; maxTokens: number },
+  {
+    uso,
+    modalidad,
+    opcion,
+    fase,
+    linea,
+    maxTokens,
+  }: {
+    uso: UsoReferencia;
+    modalidad: Modalidad;
+    opcion: OpcionVinculacion;
+    fase: FaseProyecto;
+    linea: LineaInversion | null;
+    maxTokens: number;
+  },
 ): SeleccionReferencia {
   const candidatas: PiezaReferencia[] = [];
   for (const doc of indice.documentos) {
     if (!doc.usos.includes(uso)) continue;
     if (doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
+    if (doc.opciones && !doc.opciones.includes(opcion)) continue;
+    if (doc.fases && !doc.fases.includes(fase)) continue;
     const base = { tipo: doc.tipo, version: doc.version };
     if (doc.secciones) {
       const seccion = linea && doc.id === ANEXO_1 ? doc.secciones.find((s) => s.id === SECCION_ANEXO_1[linea]) : undefined;

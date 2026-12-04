@@ -7,7 +7,9 @@ import { indiceParaPrompt } from "@/features/referencia/server/consulta-referenc
 import { INDICE } from "@/features/referencia/server/referencia";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-cartera";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
@@ -60,7 +62,7 @@ function lineaDeProyecto(p: ProyectoCartera): string {
   return [
     `- ${p.nombre} [id ${p.id}]`,
     `  Entidad: ${p.entidad}${p.municipio ? `. Municipio: ${p.municipio}` : ""}${p.departamento ? `. Departamento: ${p.departamento}` : ""}.`,
-    `  Estado: ${tituloDe(p.estado)}. Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}.${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}${p.bpin ? ` BPIN: ${p.bpin}.` : ""}`,
+    `  Estado: ${tituloDe(p.estado)}. Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}${p.bpin ? ` BPIN: ${p.bpin}.` : ""}`,
     `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.`,
     `  ${documentos}`,
     `  ${resultadoEvaluacion(p)}`,

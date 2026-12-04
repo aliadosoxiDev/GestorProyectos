@@ -45,7 +45,8 @@ export const evaluarCompletitudFn = inngest.createFunction(
       const insumos = await obtenerInsumos(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       if (insumos.requisitos.length === 0) {
-        throw new NonRetriableError(`No hay requisitos cargados para la modalidad ${insumos.proyecto.modalidad}`);
+        const { modalidad, opcion, fase } = insumos.proyecto;
+        throw new NonRetriableError(`No hay requisitos cargados para ${modalidad}, ${opcion}, ${fase}`);
       }
       if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
 

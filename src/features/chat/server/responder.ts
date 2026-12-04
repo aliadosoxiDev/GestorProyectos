@@ -16,7 +16,9 @@ import { INDICE } from "@/features/referencia/server/referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
@@ -63,6 +65,8 @@ function descripcionProyecto(p: ContextoProyecto): string {
   return [
     `Proyecto: ${p.nombre}`,
     `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
+    `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
+    `Fase: ${FASES_PROYECTO[p.fase].nombre}`,
     p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
     p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
     p.bpin && `Código BPIN: ${p.bpin}`,

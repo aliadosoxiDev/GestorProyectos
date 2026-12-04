@@ -19,6 +19,8 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     departamento: "Risaralda",
     estado: "en_revision",
     modalidad: "oxi_tradicional",
+    opcion: "fiducia",
+    fase: "factibilidad",
     lineaInversion: null,
     bpin: null,
     createdAt: new Date("2026-12-01T00:00:00Z"),

@@ -37,6 +37,8 @@ type Entrada = {
   version: string | null;
   usos: Fuente["usos"];
   modalidades?: Fuente["modalidades"];
+  opciones?: Fuente["opciones"];
+  fases?: Fuente["fases"];
   descripcion: string;
   archivo: string;
   sha256: string;
@@ -61,7 +63,7 @@ async function procesar(fuente: Fuente, carpeta: string): Promise<Entrada> {
     throw new Error(`${fuente.archivo}: no se obtuvo texto (estado ${extraido.estado})`);
   }
 
-  const { archivo, id, titulo, tipo, version, usos, modalidades, descripcion } = fuente;
+  const { archivo, id, titulo, tipo, version, usos, modalidades, opciones, fases, descripcion } = fuente;
   const entrada: Entrada = {
     id,
     titulo,
@@ -69,6 +71,8 @@ async function procesar(fuente: Fuente, carpeta: string): Promise<Entrada> {
     version,
     usos,
     modalidades,
+    opciones,
+    fases,
     descripcion,
     archivo,
     sha256: createHash("sha256").update(contenido).digest("hex"),
