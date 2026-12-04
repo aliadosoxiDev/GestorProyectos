@@ -64,3 +64,35 @@ export function lineasAdmitidas(modalidad: Modalidad, opcion: OpcionVinculacion)
 export function lineaPorNombre(nombre: string): LineaInversion | null {
   return LINEAS_INVERSION.find((l) => NOMBRES_LINEA_INVERSION[l] === nombre) ?? null;
 }
+
+/** Entidad nacional competente de cada línea, como la nombra el Anexo 1 al inicio de su sección. */
+const ENTIDAD_NACIONAL_COMPETENTE: Record<LineaInversion, string> = {
+  agua_saneamiento: "Ministerio de Vivienda, Ciudad y Territorio",
+  energia: "Ministerio de Minas y Energía",
+  salud: "Ministerio de Salud y Protección Social",
+  educacion: "Ministerio de Educación Nacional",
+  bienes_publicos_rurales: "Ministerio de Agricultura y Desarrollo Rural o Ministerio de Vivienda, Ciudad y Territorio, según el proyecto",
+  cambio_climatico: "Ministerio de Ambiente y Desarrollo Sostenible o Departamento Administrativo de la Presidencia, según el proyecto",
+  tic: "Ministerio de Tecnologías de la Información y las Comunicaciones",
+  transporte: "Ministerio de Transporte",
+  cultura: "Ministerio de Cultura",
+  deporte: "Ministerio del Deporte",
+  seguridad_alimentaria: "Instituto Colombiano de Bienestar Familiar",
+  negocios_verdes: "Ministerio de Ambiente y Desarrollo Sostenible",
+  justicia: "Ministerio de Justicia y del Derecho",
+  turismo: "Ministerio de Comercio, Industria y Turismo",
+};
+
+/**
+ * Entidad que conceptúa el proyecto según su línea. En reconstrucción, la
+ * línea de cambio climático es "gestión del riesgo de desastres" (Decreto 1389,
+ * artículo 4) y la conceptúa la UNGRD. Bienes públicos rurales queda en el
+ * Ministerio de Agricultura, como lo nombra el Manual OXI-R.
+ */
+export function entidadNacionalCompetente(modalidad: Modalidad, linea: LineaInversion): string {
+  if (modalidad === "oxi_reconstruccion") {
+    if (linea === "cambio_climatico") return "Unidad Nacional para la Gestión del Riesgo de Desastres";
+    if (linea === "bienes_publicos_rurales") return "Ministerio de Agricultura y Desarrollo Rural";
+  }
+  return ENTIDAD_NACIONAL_COMPETENTE[linea];
+}

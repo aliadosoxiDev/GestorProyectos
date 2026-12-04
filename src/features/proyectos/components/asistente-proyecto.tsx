@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
+import { AlertTriangle } from "lucide-react";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
@@ -13,8 +14,8 @@ import { IconoDocumento } from "./icono-documento";
 import { SubirDocumentos } from "./subir-documentos";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
 import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
-import { FASES, FASES_PROYECTO } from "../fases";
-import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
+import { avisoFase, FASES, FASES_PROYECTO } from "../fases";
+import { entidadNacionalCompetente, lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
 import { camposProyectoSchema, crearProyectoSchema } from "../schemas";
@@ -250,11 +251,18 @@ export function AsistenteProyecto({
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-                <CampoTexto id="nombre" etiqueta="Nombre del proyecto" valor={datos.nombre} onCambio={cambiar("nombre")} errores={errores.nombre} />
+                <CampoTexto
+                  id="nombre"
+                  etiqueta="Nombre del proyecto"
+                  placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
+                  valor={datos.nombre}
+                  onCambio={cambiar("nombre")}
+                  errores={errores.nombre}
+                />
                 <CampoTexto
                   id="bpin"
                   etiqueta="Código BPIN (opcional)"
-                  placeholder="2026000010001"
+                  placeholder="Solo números"
                   inputMode="numeric"
                   valor={datos.bpin}
                   onCambio={cambiar("bpin")}
@@ -280,6 +288,7 @@ export function AsistenteProyecto({
                 errores={errores.tipoIntervencion}
                 className="sm:grid-cols-3"
               />
+              <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
               <div className="space-y-1">
                 <label htmlFor="descripcion" className="text-sm font-medium">Descripción</label>
                 <textarea
@@ -397,7 +406,8 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
     ["BPIN", datos.bpin],
-    ["Entidad", datos.entidad],
+    ["Entidad territorial", datos.entidad],
+    ["Entidad nacional", datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined],
     ["Ubicación", ubicacion],
     ["Documentos", documentos > 0 ? String(documentos) : undefined],
   ];
@@ -416,6 +426,22 @@ function Resumen({ datos, documentos }: { datos: Datos; documentos: number }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** Advierte que la fase no corresponde al proyecto y ofrece cambiarla. No bloquea: la entidad competente puede admitir la excepción. */
+function AvisoFase({ aviso, onFactibilidad }: { aviso: string | null; onFactibilidad: () => void }) {
+  if (!aviso) return null;
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="space-y-2">
+        <p>{aviso}</p>
+        <button type="button" onClick={onFactibilidad} className="font-medium underline underline-offset-2 hover:no-underline">
+          Cambiar a factibilidad
+        </button>
+      </div>
+    </div>
   );
 }
 
