@@ -31,7 +31,7 @@ Cómo responder:
 - Sé directo: responde primero y luego da el detalle.
 
 Biblioteca de referencia:
-- Después del resumen va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, y para reconstrucción el Manual Operativo y el Decreto de OXI-R), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
+- Antes del resumen va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, y para reconstrucción el Manual Operativo y el Decreto de OXI-R), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo.
 - Algunos documentos solo aplican a una modalidad: tenlo en cuenta según el proyecto del que se hable.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
@@ -67,9 +67,10 @@ function lineaDeProyecto(p: ProyectoCartera): string {
 }
 
 /**
- * El resumen de la cartera como primer mensaje, con el índice de la
- * biblioteca y un punto de caché al final. Cambia solo cuando cambia algún
- * proyecto, así que en una misma conversación se relee del caché.
+ * El primer mensaje del chat de cartera: el índice de la biblioteca y después
+ * el resumen de la cartera, cada uno con su punto de caché. El índice va
+ * primero porque no cambia: sigue en caché aunque cambie algún proyecto, que
+ * solo invalida el resumen.
  */
 export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()): ModelMessage {
   const visibles = proyectos.slice(0, MAX_PROYECTOS_CARTERA);
@@ -85,10 +86,14 @@ export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()):
   return {
     role: "user",
     content: [
-      { type: "text", text: `Fecha de hoy: ${fecha(hoy)}.\n\n=== CARTERA DE PROYECTOS ===\n${resumen}` },
       {
         type: "text",
         text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, linea: null }),
+        providerOptions: CACHE,
+      },
+      {
+        type: "text",
+        text: `Fecha de hoy: ${fecha(hoy)}.\n\n=== CARTERA DE PROYECTOS ===\n${resumen}`,
         providerOptions: CACHE,
       },
     ],

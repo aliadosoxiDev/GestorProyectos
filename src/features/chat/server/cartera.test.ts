@@ -64,7 +64,11 @@ describe("prepararCartera", () => {
     expect(textoDe([])).toContain("Todavía no hay proyectos registrados.");
   });
 
-  it("deja el punto de caché al final del contexto", () => {
-    expect(partes([proyecto()]).at(-1)?.providerOptions).toBeTruthy();
+  it("pone el índice antes que la cartera, cada uno con su punto de caché", () => {
+    const [indice, cartera] = partes([proyecto()]);
+    expect(indice?.text).toContain("BIBLIOTECA DE REFERENCIA");
+    expect(cartera?.text).toContain("CARTERA DE PROYECTOS");
+    expect(indice?.providerOptions).toBeTruthy();
+    expect(cartera?.providerOptions).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OrbeOxia } from "@/components/ui/orbe-oxia";
 import { cn } from "@/lib/utils";
 import type { ConversacionInicial, OpcionModelo } from "../types";
@@ -15,6 +15,10 @@ import { ChatOxia } from "./chat-oxia";
 export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicial; modelos: OpcionModelo[] }) {
   const [abierto, setAbierto] = useState(false);
   const [montado, setMontado] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // Solo después de abrirlo una vez: al cargar la página el foco no se toca.
+  const abiertoAntes = useRef(false);
   const cerrar = useCallback(() => setAbierto(false), []);
 
   const abrir = () => {
@@ -22,13 +26,26 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
     setAbierto(true);
   };
 
+  // Al abrir, el foco pasa a la pregunta. Al cerrar, vuelve al botón.
+  useEffect(() => {
+    if (abierto) {
+      abiertoAntes.current = true;
+      const marco = requestAnimationFrame(() => panel.current?.querySelector("textarea")?.focus());
+      return () => cancelAnimationFrame(marco);
+    }
+    if (abiertoAntes.current) boton.current?.focus();
+  }, [abierto]);
+
   return (
     <>
       <button
+        ref={boton}
         type="button"
         onClick={abrir}
         aria-haspopup="dialog"
         aria-expanded={abierto}
+        // Oculto mientras el panel está abierto: fuera del orden de tabulación.
+        inert={abierto}
         className={cn(
           "fixed right-6 bottom-6 z-30 flex items-center gap-x-2.5 rounded-full border border-white/10 bg-[#0d0e12] py-2 pr-4 pl-2 text-sm font-medium text-slate-100 shadow-[0_12px_32px_rgb(0_0_0/0.35)] transition-[opacity,translate] duration-200 hover:bg-[#1a1c22]",
           abierto && "pointer-events-none translate-y-2 opacity-0",
@@ -43,6 +60,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
        * volvería relativo a él el `fixed` de la pantalla completa del chat.
        */}
       <div
+        ref={panel}
         role="dialog"
         aria-label="oxIA"
         aria-hidden={!abierto}
