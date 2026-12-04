@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SelectorTema } from "@/components/selector-tema";
-import { OrbeOxia } from "@/components/ui/orbe-oxia";
 
 type Props = {
   titulo: string;
@@ -57,21 +56,6 @@ export function TarjetaAcceso({ titulo, subtitulo = "Herramienta interna de Alia
             priority
             className="object-cover object-center"
           />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071320]/85 via-[#071320]/15 to-transparent"
-          />
-          <div className="absolute inset-x-6 bottom-6 flex items-center gap-3.5 rounded-2xl border border-white/15 bg-[#071320]/55 px-4 py-3 backdrop-blur-md">
-            <OrbeOxia className="size-8 shadow-md" />
-            <div className="min-w-0">
-              <p className="font-mono text-[11px] font-medium tracking-wider text-celeste-marca uppercase">
-                Obras por Impuestos
-              </p>
-              <p className="truncate text-sm font-medium text-white/95">
-                Formulación MGA y revisión documental asistida por oxIA
-              </p>
-            </div>
-          </div>
         </div>
       </aside>
     </main>
