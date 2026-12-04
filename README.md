@@ -129,7 +129,7 @@ Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 30
    - guarda un veredicto por requisito, riesgos y borrador de carta a la entidad,
    - **se pausa** hasta que alguien apruebe o rechace (`evaluacion/revisada`).
 
-3. *oxIA*: chat por proyecto, en un panel a la derecha del detalle, sobre
+3. *Hugo*: chat por proyecto, en un panel a la derecha del detalle, sobre
    `POST /api/proyectos/[id]/chat`. Manda el
    expediente completo al modelo con caché, responde en vivo citando documentos y guarda la
    conversación por persona (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).

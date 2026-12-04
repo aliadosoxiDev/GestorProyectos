@@ -14,6 +14,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
             etiqueta={p.nombre}
             subetiqueta={
               <>
+                <span className="tabular-nums">{p.bpin ? `BPIN ${p.bpin}` : "Sin BPIN"}</span>
                 <span>{tituloDe(p.estado)}</span>
                 <span>
                   {p.documentos} {p.documentos === 1 ? "documento" : "documentos"}

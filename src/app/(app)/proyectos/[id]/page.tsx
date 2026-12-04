@@ -67,7 +67,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
     ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
   ];
 
-  // En pantallas anchas oxIA ocupa un panel a la derecha con todo el alto y el
+  // En pantallas anchas Hugo ocupa un panel a la derecha con todo el alto y el
   // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
   return (
     <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">

@@ -35,7 +35,7 @@ async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searc
   );
 }
 
-/** oxIA sobre la cartera, con la última conversación de cartera de la persona. */
+/** Hugo sobre la cartera, con la última conversación de cartera de la persona. */
 async function ChatCartera() {
   const usuario = await requireUser();
   const [conversacion, modelos] = await Promise.all([obtenerConversacionReciente(null, usuario.id), modelosChat()]);

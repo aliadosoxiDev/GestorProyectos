@@ -7,7 +7,7 @@ import type { ConversacionInicial, OpcionModelo } from "../types";
 import { ChatOxia } from "./chat-oxia";
 
 /**
- * oxIA en la página de inicio: un botón flotante que abre el chat de cartera
+ * Hugo en la página de inicio: un botón flotante que abre el chat de cartera
  * en un panel lateral, para que el tablero conserve todo su ancho. El panel
  * se monta al abrirlo la primera vez y después solo se oculta: una respuesta
  * en curso sigue llegando aunque se cierre.
@@ -52,7 +52,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
         )}
       >
         <OrbeOxia className="size-7" />
-        Pregúntale a oxIA
+        Pregúntale a Hugo
       </button>
 
       {/*
@@ -62,7 +62,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
       <div
         ref={panel}
         role="dialog"
-        aria-label="oxIA"
+        aria-label="Hugo"
         aria-hidden={!abierto}
         inert={!abierto}
         className={cn(

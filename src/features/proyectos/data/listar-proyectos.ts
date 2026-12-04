@@ -40,6 +40,7 @@ export async function listarProyectos() {
     .select({
       id: proyectos.id,
       nombre: proyectos.nombre,
+      bpin: proyectos.bpin,
       entidad: proyectos.entidad,
       municipio: proyectos.municipio,
       color: proyectos.color,

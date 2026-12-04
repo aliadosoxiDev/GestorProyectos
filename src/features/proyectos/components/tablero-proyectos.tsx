@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, ListChecks, Lock } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, Hash, ListChecks, Lock } from "lucide-react";
 import Link from "next/link";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
@@ -275,6 +275,18 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
         levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""
       }`}
     >
+      {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
+      <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">
+        <Hash className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
+        {proyecto.bpin ? (
+          <span className="font-medium text-slate-700 dark:text-slate-200">
+            <span className="sr-only">BPIN </span>
+            {proyecto.bpin}
+          </span>
+        ) : (
+          <span className="text-slate-400 dark:text-slate-500">Sin BPIN</span>
+        )}
+      </p>
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-start gap-x-2 text-sm font-medium text-slate-900 dark:text-slate-100">
           {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}

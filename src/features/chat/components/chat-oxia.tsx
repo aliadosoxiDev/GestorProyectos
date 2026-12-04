@@ -111,7 +111,7 @@ function textoDeError(error: Error): string {
 }
 
 /**
- * Panel de oxIA. Con `proyectoId` responde sobre el expediente de ese
+ * Panel de Hugo. Con `proyectoId` responde sobre el expediente de ese
  * proyecto. Con null es el chat de cartera de la página de inicio, sobre
  * todos los proyectos.
  */
@@ -185,10 +185,10 @@ export function ChatOxia({
     <section
       data-chat-oxia=""
       className={cn(
-        "relative isolate flex flex-col overflow-hidden bg-white text-slate-900 [--oxia-a:var(--color-azul-marca)] [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:bg-[#0d0e12] dark:text-slate-100 dark:[--oxia-a:var(--color-azul-claro-marca)] dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]",
+        "relative isolate flex flex-col overflow-hidden bg-white text-slate-900 [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:bg-[#0d0e12] dark:text-slate-100 dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]",
         pantallaCompleta ? "fixed inset-0 z-40 h-dvh min-h-0" : "h-full min-h-0",
       )}
-      aria-label="oxIA"
+      aria-label="Hugo"
     >
       <div
         aria-hidden="true"
@@ -202,14 +202,13 @@ export function ChatOxia({
         <h2 className="flex items-center gap-2">
           <OrbeOxia className="size-6" />
           <StrokeText
-            text="oxIA"
+            text="Hugo"
             fontSize={16}
             fontWeight={600}
             letterSpacing={0}
             strokeWidth={0.6}
             drawDuration={1.2}
             strokeColor="currentColor"
-            charColors={[undefined, undefined, "var(--color-marca)", "var(--oxia-a)"]}
             hoverRedraw
             style={{ width: "var(--stroke-text-width)" }}
           />
@@ -256,7 +255,7 @@ export function ChatOxia({
               size="icon-sm"
               className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
               onClick={cerrar}
-              aria-label="Cerrar oxIA"
+              aria-label="Cerrar Hugo"
               title="Cerrar"
             >
               <XIcon />

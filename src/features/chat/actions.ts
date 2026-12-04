@@ -8,7 +8,7 @@ import { obtenerConversacion } from "./data/obtener-conversacion";
 import type { ConversacionInicial, ResumenConversacion } from "./types";
 
 /**
- * El historial de oxIA. Cada acción vuelve a validar la sesión y los ids, y
+ * El historial de Hugo. Cada acción vuelve a validar la sesión y los ids, y
  * las consultas filtran por la persona: nadie ve ni borra conversaciones ajenas.
  * `proyectoId` null es el chat de cartera de la página de inicio.
  */

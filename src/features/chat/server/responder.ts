@@ -41,7 +41,7 @@ export const MAX_PASOS = 6;
 /** Lo que se guarda y se muestra cuando la respuesta falla sin haber escrito nada. */
 export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
 
-const INSTRUCCIONES = `Eres el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
+const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
 Respondes preguntas del equipo sobre el expediente de UN proyecto. El expediente completo va al inicio de la conversación.
 
