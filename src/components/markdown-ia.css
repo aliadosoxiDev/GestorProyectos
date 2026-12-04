@@ -58,7 +58,7 @@
 }
 
 :root
-  .dark[data-chat-fullscreen]
+  .dark[data-chat-oxia]
   :is(
     [data-streamdown="table-wrapper"],
     [data-streamdown="code-block"],
@@ -76,7 +76,7 @@
 }
 
 :root
-  .dark[data-chat-fullscreen]
+  .dark[data-chat-oxia]
   :is(
     [data-streamdown="table-wrapper"],
     [data-streamdown="code-block-actions"],
@@ -89,7 +89,7 @@
 }
 
 :root
-  .dark[data-chat-fullscreen]
+  .dark[data-chat-oxia]
   :is(
     [data-streamdown="table-wrapper"],
     [data-streamdown="code-block-actions"],

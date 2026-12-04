@@ -44,6 +44,18 @@ const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
 const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
 const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
 
+const FONDO_HALO_PANEL = [
+  "radial-gradient(ellipse 62% 32% at 26% 52%, rgb(229 67 58 / 0.36) 0%, rgb(229 67 58 / 0.18) 34%, rgb(229 67 58 / 0.05) 62%, transparent 84%)",
+  "radial-gradient(ellipse 64% 34% at 74% 52%, rgb(29 78 216 / 0.42) 0%, rgb(29 78 216 / 0.2) 36%, rgb(29 78 216 / 0.06) 64%, transparent 86%)",
+  "radial-gradient(ellipse 68% 36% at 50% 52%, rgb(106 74 176 / 0.22) 0%, rgb(106 74 176 / 0.08) 45%, transparent 78%)",
+].join(", ");
+
+const FONDO_HALO_COMPLETO = [
+  "radial-gradient(ellipse 36% 38% at 38% 52%, rgb(229 67 58 / 0.36) 0%, rgb(229 67 58 / 0.18) 34%, rgb(229 67 58 / 0.05) 62%, transparent 84%)",
+  "radial-gradient(ellipse 38% 40% at 62% 52%, rgb(29 78 216 / 0.42) 0%, rgb(29 78 216 / 0.2) 36%, rgb(29 78 216 / 0.06) 64%, transparent 86%)",
+  "radial-gradient(ellipse 46% 42% at 50% 52%, rgb(106 74 176 / 0.22) 0%, rgb(106 74 176 / 0.08) 45%, transparent 78%)",
+].join(", ");
+
 const textoDe = (m: UIMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
@@ -68,6 +80,7 @@ export function ChatProyecto({
   const [conversacion, setConversacion] = useState(inicial);
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  const [hayMensajes, setHayMensajes] = useState(inicial.mensajes.length > 0);
   // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
@@ -92,31 +105,39 @@ export function ChatProyecto({
 
   const nueva = () => {
     setConversacion({ id: crypto.randomUUID(), mensajes: [] });
+    setHayMensajes(false);
     setVista("chat");
   };
 
   const abrir = async (id: string) => {
-    if (id !== conversacion.id) setConversacion(await abrirConversacion(proyectoId, id));
+    if (id !== conversacion.id) {
+      const cargada = await abrirConversacion(proyectoId, id);
+      setConversacion(cargada);
+      setHayMensajes(cargada.mensajes.length > 0);
+    }
     setVista("chat");
   };
 
+  const mostrarHalo = tieneDocumentos && vista === "chat" && !hayMensajes;
+
   return (
     <section
-      data-chat-fullscreen={pantallaCompleta ? "" : undefined}
+      data-chat-oxia=""
       className={cn(
-        "flex flex-col",
-        pantallaCompleta
-          ? "dark fondo-chat-pantalla-completa fixed inset-0 z-40 h-dvh min-h-0 text-slate-100"
-          : "h-full min-h-0 bg-white text-slate-900",
+        "dark relative isolate flex flex-col overflow-hidden bg-[#0d0e12] text-slate-100",
+        pantallaCompleta ? "fixed inset-0 z-40 h-dvh min-h-0" : "h-full min-h-0",
       )}
       aria-label="oxIA"
     >
       <div
+        aria-hidden="true"
         className={cn(
-          "flex h-12 shrink-0 items-center justify-between gap-4 px-4",
-          pantallaCompleta ? "border-b border-transparent" : "border-b border-slate-200",
+          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-500",
+          mostrarHalo ? "opacity-100" : "opacity-0",
         )}
-      >
+        style={{ backgroundImage: pantallaCompleta ? FONDO_HALO_COMPLETO : FONDO_HALO_PANEL }}
+      />
+      <div className="flex h-12 shrink-0 items-center justify-between gap-4 px-4">
         <h2 className="flex items-center gap-2">
           <OrbeOxia className="size-6" />
           <StrokeText
@@ -127,12 +148,7 @@ export function ChatProyecto({
             strokeWidth={0.6}
             drawDuration={1.2}
             strokeColor="currentColor"
-            charColors={[
-              undefined,
-              undefined,
-              "var(--color-marca)",
-              pantallaCompleta ? "var(--color-azul-claro-marca)" : "var(--color-azul-marca)",
-            ]}
+            charColors={[undefined, undefined, "var(--color-marca)", "var(--color-azul-claro-marca)"]}
             hoverRedraw
             style={{ width: "var(--stroke-text-width)" }}
           />
@@ -143,7 +159,7 @@ export function ChatProyecto({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className={cn(pantallaCompleta && "text-slate-300 hover:bg-white/10 hover:text-white")}
+                className="text-slate-300 hover:bg-white/10 hover:text-white"
                 onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
                 aria-label={vista === "chat" ? "Ver historial" : "Volver a la conversación"}
                 title={vista === "chat" ? "Historial" : "Volver a la conversación"}
@@ -154,9 +170,7 @@ export function ChatProyecto({
               <Button
                 variant="ghost"
                 size="sm"
-                className={cn(
-                  pantallaCompleta && "border border-white/10 bg-white/8 text-slate-200 hover:bg-white/14 hover:text-white",
-                )}
+                className="border border-white/10 bg-white/8 text-slate-200 hover:bg-white/14 hover:text-white"
                 onClick={nueva}
               >
                 <MessageSquarePlus />
@@ -167,7 +181,7 @@ export function ChatProyecto({
           <Button
             variant="ghost"
             size="icon-sm"
-            className={cn(pantallaCompleta && "text-slate-300 hover:bg-white/10 hover:text-white")}
+            className="text-slate-300 hover:bg-white/10 hover:text-white"
             onClick={() => setPantallaCompleta((v) => !v)}
             aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
             title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
@@ -186,7 +200,10 @@ export function ChatProyecto({
               pantallaCompleta={pantallaCompleta}
               onAbrir={abrir}
               onBorrada={(id) => {
-                if (id === conversacion.id) setConversacion({ id: crypto.randomUUID(), mensajes: [] });
+                if (id === conversacion.id) {
+                  setConversacion({ id: crypto.randomUUID(), mensajes: [] });
+                  setHayMensajes(false);
+                }
               }}
             />
           )}
@@ -203,19 +220,13 @@ export function ChatProyecto({
               esfuerzo={esfuerzo}
               onEsfuerzo={setEsfuerzo}
               pantallaCompleta={pantallaCompleta}
+              onTieneMensajes={setHayMensajes}
             />
           </div>
         </>
       ) : (
-        <div className={cn(pantallaCompleta ? "flex flex-1 items-center justify-center p-4" : "")}>
-          <p
-            className={cn(
-              "rounded-lg border border-dashed px-4 py-6 text-center text-sm",
-              pantallaCompleta
-                ? "max-w-md border-white/15 bg-white/5 text-slate-300"
-                : "m-4 border-slate-300 text-slate-500",
-            )}
-          >
+        <div className="flex flex-1 items-center justify-center p-4">
+          <p className="max-w-md rounded-lg border border-dashed border-white/15 bg-white/5 px-4 py-6 text-center text-sm text-slate-300">
             Sube documentos al expediente para poder hacer preguntas sobre ellos.
           </p>
         </div>
@@ -234,6 +245,7 @@ function Conversacion({
   esfuerzo,
   onEsfuerzo,
   pantallaCompleta,
+  onTieneMensajes,
 }: {
   proyectoId: string;
   conversacionId: string;
@@ -244,6 +256,7 @@ function Conversacion({
   esfuerzo: Esfuerzo;
   onEsfuerzo: (esfuerzo: Esfuerzo) => void;
   pantallaCompleta: boolean;
+  onTieneMensajes: (tiene: boolean) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
   // Solo los niveles que distingue el modelo elegido.
@@ -271,6 +284,10 @@ function Conversacion({
   const ultimaPreguntaId = messages.findLast((m) => m.role === "user")?.id;
 
   useEffect(() => {
+    onTieneMensajes(messages.length > 0);
+  }, [messages.length, onTieneMensajes]);
+
+  useEffect(() => {
     final.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [messages, status]);
 
@@ -282,49 +299,33 @@ function Conversacion({
     void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo: esfuerzoVigente } });
   };
 
-  const heroVacio = pantallaCompleta && messages.length === 0;
+  const heroVacio = messages.length === 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
           "min-h-0 flex-1 overflow-y-auto p-4",
-          heroVacio && "flex flex-col items-center justify-end pb-6",
+          heroVacio && "flex flex-col items-center justify-end pb-5",
         )}
       >
         <div
           className={cn(
             "space-y-4",
             pantallaCompleta && !heroVacio && "mx-auto w-full max-w-4xl space-y-6 py-4",
-            heroVacio && "w-full max-w-2xl",
+            heroVacio && cn("w-full", pantallaCompleta && "max-w-2xl"),
           )}
         >
-          {messages.length === 0 &&
-            (heroVacio ? (
-              <h3 className="text-center text-2xl font-medium tracking-tight text-slate-100 sm:text-3xl">
-                ¿Por dónde empezamos?
-              </h3>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-slate-500">
-                  Pregunta lo que necesites sobre los documentos de este proyecto. Las respuestas citan el documento de
-                  donde sale cada dato.
-                </p>
-                <div className="flex flex-col items-start gap-2">
-                  {SUGERENCIAS.map((s) => (
-                    <Button
-                      key={s.key}
-                      variant="outline"
-                      size="sm"
-                      className="h-auto max-w-full py-1.5 text-left whitespace-normal"
-                      onClick={() => enviar(s.text)}
-                    >
-                      {s.text}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          {messages.length === 0 && (
+            <h3
+              className={cn(
+                "text-center font-medium tracking-tight text-slate-100",
+                pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
+              )}
+            >
+              ¿Por dónde empezamos?
+            </h3>
+          )}
 
           {messages.map((m, i) => {
             const texto = textoDe(m);
@@ -332,12 +333,7 @@ function Conversacion({
               return (
                 <div key={m.id} className="space-y-4">
                   <div className="flex justify-end">
-                    <p
-                      className={cn(
-                        "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap",
-                        pantallaCompleta ? "bg-white/10 text-slate-100" : "rounded-lg bg-slate-100 text-slate-900",
-                      )}
-                    >
+                    <p className="max-w-[85%] rounded-2xl bg-white/10 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-100">
                       {texto}
                     </p>
                   </div>
@@ -347,7 +343,7 @@ function Conversacion({
                       doneLabel="Leyó el expediente en"
                       working={pensando}
                       fontSize={14}
-                      className={pantallaCompleta ? "text-slate-400" : "text-slate-500"}
+                      className="text-slate-400"
                     />
                   )}
                 </div>
@@ -356,20 +352,14 @@ function Conversacion({
             if (!texto) return null;
             const escribiendo = status === "streaming" && i === messages.length - 1;
             return (
-              <div key={m.id} className={cn("text-sm leading-relaxed", pantallaCompleta && "text-slate-100")}>
+              <div key={m.id} className="text-sm leading-relaxed text-slate-100">
                 <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
               </div>
             );
           })}
 
           {error && (
-            <p
-              role="alert"
-              className={cn(
-                "rounded-md px-3 py-2 text-sm",
-                pantallaCompleta ? "border border-red-500/30 bg-red-950/60 text-red-200" : "bg-red-50 text-red-700",
-              )}
-            >
+            <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/60 px-3 py-2 text-sm text-red-200">
               {textoDeError(error)}
             </p>
           )}
@@ -380,22 +370,18 @@ function Conversacion({
       <div
         className={cn(
           heroVacio
-            ? "flex flex-1 flex-col items-center justify-start px-4 pt-1 pb-6"
+            ? "flex flex-1 flex-col items-center justify-start px-3 pt-1 pb-6"
             : cn("shrink-0 p-3", pantallaCompleta && "px-4 pt-2 pb-5"),
         )}
       >
-        <div className={cn("w-full", heroVacio ? "max-w-2xl" : pantallaCompleta && "mx-auto max-w-4xl")}>
+        <div className={cn("w-full", heroVacio && pantallaCompleta && "max-w-2xl", !heroVacio && pantallaCompleta && "mx-auto max-w-4xl")}>
           <PromptBar
             width="100%"
-            background={pantallaCompleta ? "#1e2027" : "#ffffff"}
-            color={pantallaCompleta ? "#f1f5f9" : "#0f172a"}
-            menuBackground={pantallaCompleta ? "#272a34" : "#ffffff"}
-            radius={pantallaCompleta ? 22 : 16}
-            className={
-              pantallaCompleta
-                ? "[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
-                : "[--pb-field-shadow:0_0_0_1px_#e2e8f0,0_1px_3px_rgb(15_23_42/0.06)]"
-            }
+            background="#1e2027"
+            color="#f1f5f9"
+            menuBackground="#272a34"
+            radius={22}
+            className="[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
             busy={ocupado}
             onSend={(texto, { model }) => {
               if (model) onModelo(model.key);
