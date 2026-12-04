@@ -1,8 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { proyectos } from "@/db/schema";
-import { ESTADOS_EVALUACION_VIGENTE } from "./obtener-cartera";
+import { ESTADOS_EVALUACION_VIGENTE, proyectos } from "@/db/schema";
 
 /**
  * El detalle de un proyecto para la herramienta `consultarProyecto` del chat

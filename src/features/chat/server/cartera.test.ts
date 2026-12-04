@@ -39,7 +39,7 @@ describe("prepararCartera", () => {
     expect(texto).toContain("Fecha de hoy: 2026-12-03");
     expect(texto).toContain("IA local para Colegios [id 6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f]");
     expect(texto).toContain("Estado: Revisión humana");
-    expect(texto).toContain("Documentos (1): Certificado CDP.pdf.");
+    expect(texto).toContain("Documentos (1, el más reciente primero): Certificado CDP.pdf.");
     expect(texto).toContain("Sin evaluación vigente.");
     expect(texto).toContain("BIBLIOTECA DE REFERENCIA");
   });
@@ -55,7 +55,7 @@ describe("prepararCartera", () => {
   it("recorta la lista de documentos y remite a consultarProyecto", () => {
     const documentos = Array.from({ length: MAX_DOCUMENTOS_RESUMEN + 3 }, (_, i) => ({ nombre: `doc-${i}.pdf` }));
     const texto = textoDe([proyecto({ documentos })]);
-    expect(texto).toContain(`Documentos (${MAX_DOCUMENTOS_RESUMEN + 3}):`);
+    expect(texto).toContain(`Documentos (${MAX_DOCUMENTOS_RESUMEN + 3}, el más reciente primero):`);
     expect(texto).toContain(`doc-${MAX_DOCUMENTOS_RESUMEN - 1}.pdf y 3 más (la lista completa con consultarProyecto)`);
     expect(texto).not.toContain(`doc-${MAX_DOCUMENTOS_RESUMEN}.pdf`);
   });

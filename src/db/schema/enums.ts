@@ -85,6 +85,13 @@ export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
 export type ColorProyecto = (typeof colorProyecto.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
+
+/**
+ * Estados con dictamen vigente: la rechazada por la persona no cuenta (su
+ * dictamen se descartó), y las que corren o fallaron todavía no tienen
+ * dictamen. La usan el tablero y el chat de cartera.
+ */
+export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as const satisfies readonly EstadoEvaluacion[];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];

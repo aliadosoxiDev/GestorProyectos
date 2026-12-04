@@ -2,7 +2,7 @@ import "server-only";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { documentos, evaluaciones, proyectos, resultadosRequisito, type Veredicto } from "@/db/schema";
+import { documentos, ESTADOS_EVALUACION_VIGENTE, evaluaciones, proyectos, resultadosRequisito, type Veredicto } from "@/db/schema";
 
 /*
  * Se usa el select normal y no `db.query`: en los `extras` de la API relacional
@@ -15,7 +15,7 @@ const ultima = alias(evaluaciones, "ultima");
 const ultimaEvaluacion = db
   .select({ id: ultima.id })
   .from(ultima)
-  .where(and(eq(ultima.proyectoId, proyectos.id), inArray(ultima.estado, ["esperando_revision", "aprobada"])))
+  .where(and(eq(ultima.proyectoId, proyectos.id), inArray(ultima.estado, [...ESTADOS_EVALUACION_VIGENTE])))
   .orderBy(desc(ultima.createdAt))
   .limit(1);
 

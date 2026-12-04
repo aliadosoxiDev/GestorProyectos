@@ -13,8 +13,9 @@ import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
 
 /**
- * Nombres de documentos por proyecto en el resumen. El resumen va en cada
- * turno, así que se queda corto: la lista completa se ve con `consultarProyecto`.
+ * Nombres de documentos por proyecto en el resumen, los más recientes (así los
+ * ordena `obtenerCartera`). El resumen va en cada turno, así que se queda
+ * corto: la lista completa se ve con `consultarProyecto`.
  */
 export const MAX_DOCUMENTOS_RESUMEN = 10;
 
@@ -55,7 +56,7 @@ function lineaDeProyecto(p: ProyectoCartera): string {
   const documentos =
     p.documentos.length === 0
       ? "Sin documentos."
-      : `Documentos (${p.documentos.length}): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
+      : `Documentos (${p.documentos.length}, el más reciente primero): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
     `- ${p.nombre} [id ${p.id}]`,
     `  Entidad: ${p.entidad}${p.municipio ? `. Municipio: ${p.municipio}` : ""}${p.departamento ? `. Departamento: ${p.departamento}` : ""}.`,
