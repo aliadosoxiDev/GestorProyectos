@@ -29,6 +29,15 @@ describe("índice para el prompt", () => {
     expect(texto).toContain("no tiene línea de inversión");
   });
 
+  it("sin modalidad (chat de cartera) ve todo y dice a qué modalidad aplica cada documento", () => {
+    const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, linea: null });
+    expect(texto).toContain("manual-operativo-oxi-r");
+    expect(texto).toMatch(/manual-operativo-oxi-r.*Solo aplica a Obras por Impuestos para la Reconstrucción/);
+    expect(texto).not.toContain("[LÍNEA DEL PROYECTO]");
+    expect(texto).not.toContain("El proyecto no tiene línea");
+    expect(resolverPieza(INDICE, { uso: "chat", modalidad: null, id: "decreto-1389-2026" })).not.toBeNull();
+  });
+
   it("es corto frente a la biblioteca", () => {
     const texto = indiceParaPrompt(INDICE, { uso: "chat", modalidad: "oxi_reconstruccion", linea: "educacion" });
     // Unos 3.000 tokens como mucho.

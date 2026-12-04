@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { EstadoBadge } from "@/components/estado-badge";
-import { ChatProyecto } from "@/features/chat/components/chat-proyecto";
+import { ChatOxia } from "@/features/chat/components/chat-oxia";
 import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
@@ -156,7 +156,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
         </div>
       </div>
       <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0d0e12] lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 xl:w-[30rem]">
-        <ChatProyecto
+        <ChatOxia
           proyectoId={proyecto.id}
           inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
           tieneDocumentos={hayDocumentos}

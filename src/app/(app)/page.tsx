@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ChatFlotante } from "@/features/chat/components/chat-flotante";
+import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
+import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { CarpetasProyectos } from "@/features/proyectos/components/carpetas-proyectos";
 import { MetricasProyectos } from "@/features/proyectos/components/metricas-proyectos";
 import { SelectorVista } from "@/features/proyectos/components/selector-vista";
@@ -24,6 +27,13 @@ async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searc
       {carpetas ? <CarpetasProyectos proyectos={proyectos} /> : <TableroProyectos proyectos={proyectos} />}
     </>
   );
+}
+
+/** oxIA sobre la cartera, con la última conversación de cartera de la persona. */
+async function ChatCartera() {
+  const usuario = await requireUser();
+  const [conversacion, modelos] = await Promise.all([obtenerConversacionReciente(null, usuario.id), modelosChat()]);
+  return <ChatFlotante inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }} modelos={modelos} />;
 }
 
 function Cargando() {
@@ -55,6 +65,9 @@ export default function InicioPage({ searchParams }: PageProps<"/">) {
       </div>
       <Suspense fallback={<Cargando />}>
         <Proyectos searchParams={searchParams} />
+      </Suspense>
+      <Suspense>
+        <ChatCartera />
       </Suspense>
     </div>
   );

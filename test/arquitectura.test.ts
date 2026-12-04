@@ -25,8 +25,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto
   // y el texto extraído de los documentos.
   evaluaciones: ["proyectos"],
-  // Conversaciones con el asistente sobre el expediente de un proyecto. Usa el
-  // texto extraído de los documentos, que guarda proyectos.
+  // Conversaciones con el asistente sobre el expediente de un proyecto o sobre
+  // la cartera. Usa el texto extraído de los documentos y el detalle de los
+  // proyectos, que guarda proyectos.
   chat: ["proyectos"],
 };
 

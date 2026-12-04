@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon } from "lucide-react";
+import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
-const SUGERENCIAS = [
+const SUGERENCIAS_PROYECTO = [
   { key: "resumen", name: "/resumen", description: "Resumen en cinco puntos", text: "Resume el proyecto en cinco puntos." },
   {
     key: "financiacion",
@@ -38,6 +38,52 @@ const SUGERENCIAS = [
     text: "¿Hay datos que no coincidan entre documentos?",
   },
 ] satisfies PromptBarComando[];
+
+const SUGERENCIAS_CARTERA = [
+  {
+    key: "estado",
+    name: "/estado",
+    description: "Estado de la cartera",
+    text: "Resume el estado de la cartera por columna del tablero.",
+  },
+  {
+    key: "revision",
+    name: "/revision",
+    description: "Esperan revisión humana",
+    text: "¿Qué proyectos esperan revisión humana y qué les falta a cada uno?",
+  },
+  {
+    key: "faltantes",
+    name: "/faltantes",
+    description: "Requisitos que no se cumplen",
+    text: "¿Qué requisitos obligatorios no cumplen los proyectos evaluados?",
+  },
+  {
+    key: "norma",
+    name: "/norma",
+    description: "Qué exige la norma",
+    text: "¿Qué soportes exige la norma para radicar un proyecto por Obras por Impuestos?",
+  },
+] satisfies PromptBarComando[];
+
+/** Lo que cambia entre el chat de un proyecto y el de cartera. */
+function textosDe(proyectoId: string | null) {
+  return proyectoId
+    ? {
+        api: `/api/proyectos/${proyectoId}/chat`,
+        sugerencias: SUGERENCIAS_PROYECTO,
+        leyendo: "Leyendo el expediente…",
+        leyo: "Leyó el expediente en",
+        ariaPregunta: "Pregunta sobre el expediente",
+      }
+    : {
+        api: "/api/chat",
+        sugerencias: SUGERENCIAS_CARTERA,
+        leyendo: "Revisando la cartera…",
+        leyo: "Revisó la cartera en",
+        ariaPregunta: "Pregunta sobre los proyectos",
+      };
+}
 
 type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
 const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
@@ -64,17 +110,26 @@ function textoDeError(error: Error): string {
   return propio ? error.message : "No se pudo enviar la pregunta. Revisa tu conexión e intenta de nuevo.";
 }
 
-export function ChatProyecto({
+/**
+ * Panel de oxIA. Con `proyectoId` responde sobre el expediente de ese
+ * proyecto. Con null es el chat de cartera de la página de inicio, sobre
+ * todos los proyectos.
+ */
+export function ChatOxia({
   proyectoId,
   inicial,
-  tieneDocumentos,
+  tieneDocumentos = true,
   modelos,
+  onCerrar,
 }: {
-  proyectoId: string;
+  proyectoId: string | null;
   inicial: ConversacionInicial;
-  tieneDocumentos: boolean;
+  /** Sin documentos, el chat de un proyecto no tiene sobre qué responder. */
+  tieneDocumentos?: boolean;
   /** Modelos que se pueden elegir. El primero es el de por defecto. */
   modelos: OpcionModelo[];
+  /** Si el panel se puede cerrar (el flotante del inicio), muestra el botón y Escape lo cierra. */
+  onCerrar?: () => void;
 }) {
   // Cambiar la llave reinicia useChat con otra conversación.
   const [conversacion, setConversacion] = useState(inicial);
@@ -86,7 +141,7 @@ export function ChatProyecto({
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
 
   useEffect(() => {
-    if (!pantallaCompleta) return;
+    if (!pantallaCompleta && !onCerrar) return;
     const alTecla = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Si hay un menú de PromptBar o una tabla/diagrama en pantalla completa, Escape cierra eso primero.
@@ -97,11 +152,17 @@ export function ChatProyecto({
       ) {
         return;
       }
-      setPantallaCompleta(false);
+      if (pantallaCompleta) setPantallaCompleta(false);
+      else onCerrar?.();
     };
     window.addEventListener("keydown", alTecla);
     return () => window.removeEventListener("keydown", alTecla);
-  }, [pantallaCompleta]);
+  }, [pantallaCompleta, onCerrar]);
+
+  const cerrar = () => {
+    setPantallaCompleta(false);
+    onCerrar?.();
+  };
 
   const nueva = () => {
     setConversacion({ id: crypto.randomUUID(), mensajes: [] });
@@ -189,6 +250,18 @@ export function ChatProyecto({
           >
             {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
           </Button>
+          {onCerrar && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
+              onClick={cerrar}
+              aria-label="Cerrar oxIA"
+              title="Cerrar"
+            >
+              <XIcon />
+            </Button>
+          )}
         </div>
       </div>
       {tieneDocumentos ? (
@@ -247,7 +320,7 @@ function Conversacion({
   pantallaCompleta,
   onTieneMensajes,
 }: {
-  proyectoId: string;
+  proyectoId: string | null;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
   modelos: OpcionModelo[];
@@ -259,6 +332,7 @@ function Conversacion({
   onTieneMensajes: (tiene: boolean) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
+  const textos = textosDe(proyectoId);
   // Solo los niveles que distingue el modelo elegido.
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
@@ -269,7 +343,7 @@ function Conversacion({
     id: conversacionId,
     messages: mensajesIniciales,
     transport: new DefaultChatTransport({
-      api: `/api/proyectos/${proyectoId}/chat`,
+      api: textos.api,
       // Solo la pregunta nueva: el servidor lee el historial de la base.
       prepareSendMessagesRequest: ({ id, messages, body }) => ({
         body: { conversacionId: id, mensaje: messages.at(-1), modelo: body?.modelo, esfuerzo: body?.esfuerzo },
@@ -339,8 +413,8 @@ function Conversacion({
                   </div>
                   {preguntoAqui && m.id === ultimaPreguntaId && (
                     <ThoughtLine
-                      label="Leyendo el expediente…"
-                      doneLabel="Leyó el expediente en"
+                      label={textos.leyendo}
+                      doneLabel={textos.leyo}
                       working={pensando}
                       fontSize={14}
                       className="text-slate-400"
@@ -396,14 +470,14 @@ function Conversacion({
               if (esEtiqueta(e)) onEsfuerzo(ESFUERZOS[e]);
             }}
             onStop={() => void stop()}
-            commands={SUGERENCIAS}
+            commands={textos.sugerencias}
             maxLength={MAX_CARACTERES_PREGUNTA}
             placeholder="Escribe tu pregunta o / para ver sugerencias"
-            ariaLabel="Pregunta sobre el expediente"
+            ariaLabel={textos.ariaPregunta}
           />
           {heroVacio && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {SUGERENCIAS.map((s) => (
+              {textos.sugerencias.map((s) => (
                 <button
                   key={s.key}
                   type="button"

@@ -18,7 +18,8 @@ function cuando(fecha: Date, ahora: Date) {
 }
 
 /**
- * Las conversaciones guardadas de la persona en el proyecto. Se cargan cada
+ * Las conversaciones guardadas de la persona en el proyecto (o en cartera,
+ * con `proyectoId` null). Se cargan cada
  * vez que se abre la vista, para que la que se acaba de tener ya aparezca
  * arriba.
  */
@@ -29,7 +30,7 @@ export function HistorialChat({
   onAbrir,
   onBorrada,
 }: {
-  proyectoId: string;
+  proyectoId: string | null;
   activaId: string;
   pantallaCompleta?: boolean;
   /** Resuelve cuando la conversación ya se cargó en el chat. */
@@ -104,7 +105,8 @@ export function HistorialChat({
         )}
         {items?.length === 0 && (
           <p className="text-sm text-slate-400">
-            Todavía no tienes conversaciones en este proyecto. Las preguntas que hagas quedan guardadas aquí.
+            {proyectoId ? "Todavía no tienes conversaciones en este proyecto." : "Todavía no tienes conversaciones sobre la cartera."} Las
+            preguntas que hagas quedan guardadas aquí.
           </p>
         )}
         {items && items.length > 0 && (

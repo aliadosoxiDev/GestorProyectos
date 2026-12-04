@@ -8,9 +8,11 @@ import { asegurarConversacion } from "./asegurar-conversacion";
 import { eliminarConversacion } from "./eliminar-conversacion";
 import { guardarMensaje } from "./guardar-mensaje";
 import { listarConversaciones } from "./listar-conversaciones";
+import { obtenerCartera } from "./obtener-cartera";
 import { obtenerConversacion } from "./obtener-conversacion";
+import { obtenerConversacionReciente } from "./obtener-conversacion-reciente";
 
-async function conversacion(proyectoId: string, usuarioId: string, titulo: string) {
+async function conversacion(proyectoId: string | null, usuarioId: string, titulo: string) {
   const id = randomUUID();
   await asegurarConversacion({ id, proyectoId, usuarioId, titulo });
   await guardarMensaje(id, { id: randomUUID(), role: "user", parts: [{ type: "text", text: titulo }] });
@@ -56,5 +58,34 @@ describe("historial del chat contra Postgres", () => {
 
     expect(await listarConversaciones(proyecto.id, usuarioId)).toEqual([]);
     expect(await db.select().from(mensajesChat).where(eq(mensajesChat.conversacionId, id))).toEqual([]);
+  });
+
+  it("separa las conversaciones de cartera de las de los proyectos", async () => {
+    const usuarioId = await crearUsuario();
+    const proyecto = await crearProyecto();
+    const deProyecto = await conversacion(proyecto.id, usuarioId, "Del proyecto");
+    const deCartera = await conversacion(null, usuarioId, "De la cartera");
+
+    expect((await listarConversaciones(null, usuarioId)).map((c) => c.id)).toEqual([deCartera]);
+    expect((await listarConversaciones(proyecto.id, usuarioId)).map((c) => c.id)).toEqual([deProyecto]);
+    expect((await obtenerConversacionReciente(null, usuarioId))?.id).toBe(deCartera);
+    expect(await obtenerConversacion(deProyecto, null, usuarioId)).toBeNull();
+    expect(await obtenerConversacion(deCartera, proyecto.id, usuarioId)).toBeNull();
+  });
+
+  it("no deja reusar como de cartera una conversación de un proyecto", async () => {
+    const usuarioId = await crearUsuario();
+    const proyecto = await crearProyecto();
+    const id = await conversacion(proyecto.id, usuarioId, "Del proyecto");
+
+    expect(await asegurarConversacion({ id, proyectoId: null, usuarioId, titulo: "Otra" })).toBe(false);
+  });
+
+  it("la cartera trae los proyectos con sus documentos y solo la evaluación vigente", async () => {
+    const proyecto = await crearProyecto();
+    const cartera = await obtenerCartera();
+    const fila = cartera.find((p) => p.id === proyecto.id);
+
+    expect(fila).toMatchObject({ nombre: proyecto.nombre, documentos: [], evaluaciones: [] });
   });
 });

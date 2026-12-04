@@ -40,15 +40,20 @@ const ES_INDICE = /\.{4,}/;
 
 const MARCA_PAGINA = /^\[Página (\d+)\]$/;
 
-/** Documentos que el uso puede consultar en la modalidad del proyecto. */
-export function documentosConsultables(indice: IndiceReferencia, uso: UsoReferencia, modalidad: Modalidad) {
-  return indice.documentos.filter((d) => d.usos.includes(uso) && (!d.modalidades || d.modalidades.includes(modalidad)));
+/**
+ * Documentos que el uso puede consultar en la modalidad del proyecto. Con
+ * `modalidad` null (chat de cartera, sin proyecto) entran los de todas.
+ */
+export function documentosConsultables(indice: IndiceReferencia, uso: UsoReferencia, modalidad: Modalidad | null) {
+  return indice.documentos.filter(
+    (d) => d.usos.includes(uso) && (!modalidad || !d.modalidades || d.modalidades.includes(modalidad)),
+  );
 }
 
 /** Un documento entero o una sección (`<documento>/<seccion>`) por su id, si el uso lo puede consultar. */
 export function resolverPieza(
   indice: IndiceReferencia,
-  { uso, modalidad, id }: { uso: UsoReferencia; modalidad: Modalidad; id: string },
+  { uso, modalidad, id }: { uso: UsoReferencia; modalidad: Modalidad | null; id: string },
 ): PiezaReferencia | null {
   const [docId, seccionId] = id.trim().split("/", 2);
   const doc = documentosConsultables(indice, uso, modalidad).find((d) => d.id === docId);
@@ -64,7 +69,7 @@ export function resolverPieza(
 }
 
 /** Todas las piezas consultables: cada documento entero o cada sección de los que se parten. */
-export function piezasConsultables(indice: IndiceReferencia, uso: UsoReferencia, modalidad: Modalidad): PiezaReferencia[] {
+export function piezasConsultables(indice: IndiceReferencia, uso: UsoReferencia, modalidad: Modalidad | null): PiezaReferencia[] {
   return documentosConsultables(indice, uso, modalidad).flatMap((d) =>
     d.secciones
       ? d.secciones.map((s) => resolverPieza(indice, { uso, modalidad, id: `${d.id}/${s.id}` })!)
@@ -81,15 +86,21 @@ const ETIQUETA_TIPO: Record<DocumentoReferencia["tipo"], string> = {
   ejemplo: "Ejemplos diligenciados",
 };
 
+const NOMBRE_MODALIDAD: Record<Modalidad, string> = {
+  oxi_reconstruccion: "Obras por Impuestos para la Reconstrucción",
+  oxi_tradicional: "Obras por Impuestos",
+};
+
 /**
  * Índice de la biblioteca para el prompt: id, título, versión, tamaño y para
  * qué sirve cada documento. Marca la sección del Anexo 1 de la línea del
  * proyecto. Ocupa unos pocos miles de tokens y cambia solo con la modalidad y
- * la línea, así que entra en el caché.
+ * la línea, así que entra en el caché. Con `modalidad` null lista todos los
+ * documentos y dice a qué modalidad aplica cada uno.
  */
 export function indiceParaPrompt(
   indice: IndiceReferencia,
-  { uso, modalidad, linea }: { uso: UsoReferencia; modalidad: Modalidad; linea: LineaInversion | null },
+  { uso, modalidad, linea }: { uso: UsoReferencia; modalidad: Modalidad | null; linea: LineaInversion | null },
 ): string {
   const docs = documentosConsultables(indice, uso, modalidad);
   const seccionLinea = linea ? SECCION_ANEXO_1[linea] : null;
@@ -98,7 +109,9 @@ export function indiceParaPrompt(
     if (delTipo.length === 0) return [];
     const lineas = delTipo.flatMap((d) => {
       const version = d.version ? `, versión ${d.version}` : "";
-      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}`;
+      const soloPara =
+        !modalidad && d.modalidades ? ` Solo aplica a ${d.modalidades.map((m) => NOMBRE_MODALIDAD[m]).join(" y ")}.` : "";
+      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${soloPara}`;
       if (!d.secciones) return [`${cabeza} (unos ${formatoNumero(d.tokens)} tokens)`];
       return [
         `${cabeza} Se lee por secciones:`,
@@ -112,7 +125,9 @@ export function indiceParaPrompt(
   });
   const sinLinea = linea
     ? []
-    : ["El proyecto no tiene línea de inversión registrada: si la pregunta depende de los requisitos sectoriales, pregunta cuál es."];
+    : modalidad
+      ? ["El proyecto no tiene línea de inversión registrada: si la pregunta depende de los requisitos sectoriales, pregunta cuál es."]
+      : ["Si la pregunta depende de los requisitos sectoriales, usa la línea de inversión del proyecto del que se habla, o pregunta cuál es."];
   return ["=== BIBLIOTECA DE REFERENCIA DE ALIADOS OXI (índice) ===", ...grupos, ...sinLinea].join("\n");
 }
 

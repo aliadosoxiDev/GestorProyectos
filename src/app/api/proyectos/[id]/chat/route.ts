@@ -59,8 +59,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
   const mensajes = await listarMensajes(conversacionId, MAX_HISTORIAL);
 
   const { respuesta, terminado } = await responder({
-    expediente,
-    modalidad: proyecto.modalidad,
+    contexto: expediente,
+    ambito: { tipo: "proyecto", modalidad: proyecto.modalidad },
     conversacionId,
     usuarioId: usuario.id,
     mensajes,

@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ProyectoCartera } from "../data/obtener-cartera";
+
+// Sin entorno ni base: solo se prueba cómo se arma el resumen.
+vi.mock("@/lib/ai/models", () => ({ CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } } }));
+vi.mock("@/features/proyectos/data/obtener-proyecto", () => ({ obtenerProyecto: vi.fn() }));
+vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
+
+const { prepararCartera } = await import("./cartera");
+
+const HOY = new Date("2026-12-03T12:00:00Z");
+
+function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
+  return {
+    id: "6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f",
+    nombre: "IA local para Colegios",
+    entidad: "Gobernación de Risaralda",
+    municipio: "Dosquebradas",
+    departamento: "Risaralda",
+    estado: "en_revision",
+    modalidad: "oxi_tradicional",
+    lineaInversion: null,
+    bpin: null,
+    createdAt: new Date("2026-12-01T00:00:00Z"),
+    updatedAt: new Date("2026-12-03T00:00:00Z"),
+    documentos: [{ nombre: "Certificado CDP.pdf" }],
+    evaluaciones: [],
+    ...datos,
+  };
+}
+
+/** Las partes del mensaje: siempre son de texto. */
+const partes = (p: ProyectoCartera[]) => prepararCartera(p, HOY).content as { text: string; providerOptions?: unknown }[];
+const textoDe = (p: ProyectoCartera[]) => partes(p).map((c) => c.text).join("\n");
+
+describe("prepararCartera", () => {
+  it("resume cada proyecto con su estado del tablero, documentos y fecha de hoy", () => {
+    const texto = textoDe([proyecto()]);
+    expect(texto).toContain("Fecha de hoy: 2026-12-03");
+    expect(texto).toContain("IA local para Colegios [id 6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f]");
+    expect(texto).toContain("Estado: Revisión humana");
+    expect(texto).toContain("Documentos (1): Certificado CDP.pdf.");
+    expect(texto).toContain("Sin evaluación vigente.");
+    expect(texto).toContain("BIBLIOTECA DE REFERENCIA");
+  });
+
+  it("cuenta los veredictos de la última evaluación sin los que no aplican", () => {
+    const resultados = (["cumple", "cumple", "parcial", "no_cumple", "no_aplica"] as const).map((veredicto) => ({ veredicto }));
+    const texto = textoDe([
+      proyecto({ evaluaciones: [{ estado: "esperando_revision", createdAt: new Date("2026-12-02T00:00:00Z"), resultados }] }),
+    ]);
+    expect(texto).toContain("cumplen 2 de 4 requisitos, 1 parciales, 1 no cumplen, 1 no aplican");
+  });
+
+  it("avisa cuando no hay proyectos", () => {
+    expect(textoDe([])).toContain("Todavía no hay proyectos registrados.");
+  });
+
+  it("deja el punto de caché al final del contexto", () => {
+    expect(partes([proyecto()]).at(-1)?.providerOptions).toBeTruthy();
+  });
+});

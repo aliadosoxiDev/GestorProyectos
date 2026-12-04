@@ -8,6 +8,9 @@ El chat por proyecto (`POST /api/proyectos/[id]/chat`) llama al modelo desde un 
 streaming, no desde una función de Inngest. Es la única excepción a la regla "trabajo con IA o
 largo → Inngest".
 
+El chat de cartera de la página de inicio (`POST /api/chat`) sigue la misma decisión: es el mismo
+asistente sin proyecto, sobre todos.
+
 ## Por qué
 
 - Un chat se lee mientras se escribe. Inngest corre en segundo plano y devuelve el resultado al
@@ -32,9 +35,18 @@ límite de 30 MB por petición es el mismo de la evaluación), las respuestas ve
 documentos a la vez y, desde la segunda pregunta, el expediente se relee del caché. RAG queda
 para cuando haga falta (ver [el plan de siguientes fases](../planes/2026-12-chat-expediente-siguientes-fases.md)).
 
+## Chat de cartera
+
+En vez del expediente, el primer mensaje lleva un resumen de cada proyecto (datos, estado en el
+tablero, nombres de documentos y conteo de veredictos de la última evaluación vigente) y el índice
+de la biblioteca de todas las modalidades. El detalle de un proyecto se trae bajo demanda con la
+herramienta `consultarProyecto`. No lee el contenido de los documentos: para eso está el chat del
+proyecto. Sus conversaciones se guardan con `proyecto_id` nulo.
+
 ## Código
 
-- Ruta: `src/app/api/proyectos/[id]/chat/route.ts`
+- Rutas: `src/app/api/proyectos/[id]/chat/route.ts` y `src/app/api/chat/route.ts` (cartera)
 - Respuesta y persistencia: `src/features/chat/server/responder.ts`
+- Contexto y herramientas de cartera: `src/features/chat/server/cartera.ts`
 - Esquema: `src/db/schema/conversaciones.ts`
-- Panel: `src/features/chat/components/chat-proyecto.tsx`
+- Panel: `src/features/chat/components/chat-oxia.tsx`, y en el inicio `src/features/chat/components/chat-flotante.tsx`

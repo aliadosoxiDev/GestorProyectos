@@ -5,17 +5,17 @@ import { rolMensaje } from "./enums";
 import { proyectos } from "./proyectos";
 
 /**
- * Conversación de una persona con el asistente sobre el expediente de un
- * proyecto. Cada persona ve solo las suyas.
+ * Conversación de una persona con el asistente. Con proyecto, es sobre su
+ * expediente. Sin proyecto, es el chat de cartera de la página de inicio.
+ * Cada persona ve solo las suyas.
  */
 export const conversaciones = pgTable(
   "conversaciones",
   {
     /** Lo genera el navegador al abrir una conversación nueva (ver features/chat). */
     id: uuid("id").primaryKey(),
-    proyectoId: uuid("proyecto_id")
-      .notNull()
-      .references(() => proyectos.id, { onDelete: "cascade" }),
+    /** Null en las conversaciones de cartera, que no son de un proyecto. */
+    proyectoId: uuid("proyecto_id").references(() => proyectos.id, { onDelete: "cascade" }),
     usuarioId: usuario("usuario_id"),
     /** La primera pregunta, recortada: sirve de título en un historial. */
     titulo: text("titulo"),

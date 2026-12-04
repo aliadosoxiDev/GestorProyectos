@@ -10,20 +10,23 @@ import type { ConversacionInicial, ResumenConversacion } from "./types";
 /**
  * El historial de oxIA. Cada acción vuelve a validar la sesión y los ids, y
  * las consultas filtran por la persona: nadie ve ni borra conversaciones ajenas.
+ * `proyectoId` null es el chat de cartera de la página de inicio.
  */
 
-export async function listarConversaciones(proyectoId: string): Promise<ResumenConversacion[]> {
+const ambitoSchema = z.uuid().nullable();
+
+export async function listarConversaciones(proyectoId: string | null): Promise<ResumenConversacion[]> {
   const usuario = await requireUser();
-  const id = z.uuid().parse(proyectoId);
+  const id = ambitoSchema.parse(proyectoId);
   const filas = await consultarConversaciones(id, usuario.id);
   return filas.map((f) => ({ id: f.id, titulo: f.titulo ?? "Conversación sin título", actualizada: f.updatedAt }));
 }
 
-export async function abrirConversacion(proyectoId: string, conversacionId: string): Promise<ConversacionInicial> {
+export async function abrirConversacion(proyectoId: string | null, conversacionId: string): Promise<ConversacionInicial> {
   const usuario = await requireUser();
   const conversacion = await obtenerConversacion(
     z.uuid().parse(conversacionId),
-    z.uuid().parse(proyectoId),
+    ambitoSchema.parse(proyectoId),
     usuario.id,
   );
   if (!conversacion) throw new Error("Conversación no encontrada");

@@ -8,9 +8,10 @@ import { INDICE, leerTextoReferencia } from "@/lib/ai/referencia";
 /**
  * Herramientas para que el chat lea la biblioteca de referencia bajo demanda,
  * en vez de cargar la normativa en cada turno. El índice va en el prompt
- * (`indiceParaPrompt`) y el modelo pide lo que necesita.
+ * (`indiceParaPrompt`) y el modelo pide lo que necesita. Con `modalidad` null
+ * (chat de cartera) se consultan los documentos de todas las modalidades.
  */
-export function herramientasReferencia({ modalidad }: { modalidad: Modalidad }) {
+export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | null }) {
   const opciones = { uso: "chat" as const, modalidad };
 
   return {

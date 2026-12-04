@@ -23,6 +23,7 @@ import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
+import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
 import { modeloChat } from "./modelos-chat";
 
@@ -112,24 +113,34 @@ export function soloTexto(m: UIMessage): UIMessage {
   return { ...m, parts: m.parts.filter((p) => p.type === "text") };
 }
 
+/** De qué es el chat: un proyecto (con su modalidad) o la cartera completa. */
+export type AmbitoChat = { tipo: "proyecto"; modalidad: Modalidad } | { tipo: "cartera" };
+
+/** Instrucciones, herramientas y nombre de la traza según el ámbito. */
+function configuracion(ambito: AmbitoChat) {
+  return ambito.tipo === "proyecto"
+    ? { funcion: "chat-proyecto", instrucciones: INSTRUCCIONES, herramientas: herramientasReferencia({ modalidad: ambito.modalidad }) }
+    : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, herramientas: herramientasCartera() };
+}
+
 /**
  * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
  * persona cierre la pantalla antes. `terminado` se resuelve cuando la
  * respuesta quedó guardada: la ruta lo espera con `after()`.
  */
 export async function responder({
-  expediente,
-  modalidad,
+  contexto,
+  ambito,
   conversacionId,
   usuarioId,
   mensajes,
   modelo: modeloElegido,
   esfuerzo: esfuerzoElegido,
 }: {
-  /** Lo que devuelve `prepararExpediente`. */
-  expediente: ModelMessage;
-  /** Modalidad del proyecto: decide qué normativa puede leer el chat. */
-  modalidad: Modalidad;
+  /** Primer mensaje: lo que devuelve `prepararExpediente` o `prepararCartera`. */
+  contexto: ModelMessage;
+  /** Decide instrucciones y herramientas. En un proyecto, su modalidad decide qué normativa puede leer el chat. */
+  ambito: AmbitoChat;
   conversacionId: string;
   usuarioId: string;
   /** Historial guardado, terminando en la pregunta nueva. */
@@ -140,26 +151,27 @@ export async function responder({
   esfuerzo?: Esfuerzo;
 }) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
+  const { funcion, instrucciones, herramientas } = configuracion(ambito);
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
   if (ultimo) ultimo.providerOptions = CACHE;
 
   const result = propagateAttributes(
-    { traceName: "chat-proyecto", sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
+    { traceName: funcion, sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
     () =>
       streamText({
         model: modelo,
-        instructions: INSTRUCCIONES,
-        messages: [expediente, ...historial],
-        tools: herramientasReferencia({ modalidad }),
+        instructions: instrucciones,
+        messages: [contexto, ...historial],
+        tools: herramientas,
         stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 8_000,
         // `reasoning` llega al worker local como `reasoning_effort`. En Claude
         // manda el `effort` de providerOptions, que tiene el mismo valor.
         reasoning: esfuerzo,
         providerOptions: opcionesAnthropic({ effort: esfuerzo }),
-        telemetry: { functionId: "chat-proyecto" },
+        telemetry: { functionId: funcion },
       }),
   );
 
@@ -181,7 +193,7 @@ export async function responder({
     // prompt exacto y reenviarlo en turnos siguientes hace fallar la llamada.
     sendReasoning: false,
     onError: (error) => {
-      console.error("chat-proyecto:", error);
+      console.error(`${funcion}:`, error);
       mensajeError = errorDeContexto(error, "el chat")?.message ?? MENSAJE_FALLIDO;
       return mensajeError;
     },
@@ -200,7 +212,7 @@ export async function responder({
           cacheEscritura: uso?.inputTokenDetails?.cacheWriteTokens ?? 0,
         });
       } catch (error) {
-        console.error("chat-proyecto: no se pudo guardar la respuesta:", error);
+        console.error(`${funcion}: no se pudo guardar la respuesta:`, error);
       } finally {
         marcarTerminado();
       }

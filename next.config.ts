@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/inngest": ["./data/referencia/textos/**/*.md"],
     "/api/proyectos/*/chat": ["./data/referencia/textos/**/*.md"],
+    "/api/chat": ["./data/referencia/textos/**/*.md"],
   },
   partialPrefetching: true,
   turbopack: {
