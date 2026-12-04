@@ -157,8 +157,8 @@ rehicieron con la numeración de los anexos: ver
   `leerReferencia` cuando debe, cuántos pasos gasta y si cita bien documento y página.
 - **Worker local con poco contexto:** la referencia del evaluador cabe en el 40 % del
   presupuesto, y con el worker la sección sectorial casi siempre queda fuera (`no_cupo`).
-  Para comparar modelos locales conviene subir `IA_LOCAL_CONTEXTO` o que el evaluador lea bajo
-  demanda.
+  Para comparar modelos locales conviene arrancar el worker con más contexto o que el
+  evaluador lea bajo demanda.
 - **Anonimizar los ejemplos** antes de compartir el repositorio: el documento técnico de ejemplo
   trae nombres, correos y teléfonos de personas.
 - **Cartas de OXI-R:** faltan los Anexos 9 y 10 del Manual OXI-R (cartas de presentación en

@@ -100,7 +100,7 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
       }),
     },
     { type: "text" as const, text: "=== EXPEDIENTE DEL PROYECTO ===" },
-    ...(await partesDeExpediente(documentos, presupuestoExpediente(), "el chat")).partes,
+    ...(await partesDeExpediente(documentos, await presupuestoExpediente(), "el chat")).partes,
   ];
   if (partes.length === 3) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });

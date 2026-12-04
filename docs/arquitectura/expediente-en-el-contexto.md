@@ -11,7 +11,7 @@ El evaluador y el chat mandan el expediente completo en cada llamada, sin RAG. L
 | Proveedor | Tokens para el expediente | PDF |
 |---|---|---|
 | Claude | 500.000 | Como archivo hasta 500 páginas y 22 MB, el resto como texto |
-| Worker local | 60 % de `IA_LOCAL_CONTEXTO` (131.072 si no está) | Siempre como texto |
+| Worker local | 60 % del contexto que informa el worker en `/status` (131.072 si no responde) | Siempre como texto |
 
 En el evaluador, la biblioteca de referencia ocupa hasta el 40 % de ese presupuesto y el
 expediente usa lo que sobra.

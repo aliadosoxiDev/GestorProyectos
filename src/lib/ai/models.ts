@@ -45,61 +45,79 @@ const modelosWorkerSchema = z.object({
   data: z.array(
     z.object({
       id: z.string(),
+      context_length: z.number().int().positive().optional(),
       reasoning: z.object({ efforts: z.array(z.string()) }).loose().optional(),
     }).loose(),
   ),
 });
 
+/** `GET /status` (fuera de `/v1`): el contexto con que arrancó el worker según la RAM que reservó. */
+const estadoWorkerSchema = z.object({ maximum_context_tokens: z.number().int().positive() }).loose();
+
 /** Un modelo que el worker local tiene cargado y los niveles de esfuerzo que distingue. */
 export type ModeloCargado = { id: string; esfuerzos: string[] };
 
-/** Cuánto se reutiliza la respuesta de `/v1/models` antes de volver a preguntar. */
-const VIGENCIA_MODELOS_MS = 30_000;
-let cacheWorker: { hasta: number; modelos: Promise<ModeloCargado[]> } | null = null;
+/** Lo que el worker local tiene cargado ahora y cuánto contexto admite. */
+type EstadoWorker = { modelos: ModeloCargado[]; contexto: number | null };
 
-async function consultarWorker(): Promise<ModeloCargado[]> {
-  try {
-    const res = await fetch(`${env.IA_LOCAL_URL}/models`, {
-      headers: env.IA_LOCAL_API_KEY ? { Authorization: `Bearer ${env.IA_LOCAL_API_KEY}` } : {},
-      signal: AbortSignal.timeout(3_000),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { data } = modelosWorkerSchema.parse(await res.json());
-    return data.map((m) => ({ id: m.id, esfuerzos: m.reasoning?.efforts ?? [] }));
-  } catch (e) {
-    console.warn("modelos: no se pudo consultar el worker local, se usa IA_LOCAL_MODELO:", e);
-    return [];
+/** Contexto que se asume si el worker no lo informa. */
+const CONTEXTO_LOCAL_POR_DEFECTO = 131_072;
+
+/** Cuánto se reutiliza la respuesta del worker antes de volver a preguntar. */
+const VIGENCIA_ESTADO_MS = 30_000;
+let cacheWorker: { hasta: number; estado: Promise<EstadoWorker> } | null = null;
+
+async function getWorker(url: string): Promise<unknown> {
+  const res = await fetch(url, {
+    headers: env.IA_LOCAL_API_KEY ? { Authorization: `Bearer ${env.IA_LOCAL_API_KEY}` } : {},
+    signal: AbortSignal.timeout(3_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} en ${url}`);
+  return res.json();
+}
+
+async function consultarWorker(): Promise<EstadoWorker> {
+  // IA_LOCAL_URL termina en /v1, y /status cuelga de la raíz.
+  const [modelos, estado] = await Promise.allSettled([
+    getWorker(`${env.IA_LOCAL_URL}/models`).then((j) => modelosWorkerSchema.parse(j).data),
+    getWorker(new URL("/status", env.IA_LOCAL_URL).href).then((j) => estadoWorkerSchema.parse(j)),
+  ]);
+  if (modelos.status === "rejected") {
+    console.warn("modelos: no se pudo consultar el worker local:", modelos.reason);
+    return { modelos: [], contexto: null };
   }
+  const data = modelos.value;
+  // Sin /status, el que anuncia el modelo (puede ser más de lo que el worker reservó).
+  const contexto =
+    estado.status === "fulfilled" ? estado.value.maximum_context_tokens : (data[0]?.context_length ?? null);
+  return { modelos: data.map((m) => ({ id: m.id, esfuerzos: m.reasoning?.efforts ?? [] })), contexto };
 }
 
 /**
- * Modelos que el worker local tiene cargados en este momento. Splash sirve un
- * solo modelo por proceso y rechaza con 404 cualquier otro `model`, así que se
- * le pregunta en vez de suponerlo desde `.env.local`. Lista vacía si no hay
- * worker local o no responde.
+ * Estado del worker local, consultado a lo sumo cada 30 s. Splash sirve un
+ * solo modelo por proceso y rechaza con 404 cualquier otro `model`, así que
+ * se le pregunta en vez de fijarlo en `.env.local`.
  */
+function estadoWorker(): Promise<EstadoWorker> {
+  if (!cacheWorker || cacheWorker.hasta < Date.now()) {
+    cacheWorker = { hasta: Date.now() + VIGENCIA_ESTADO_MS, estado: consultarWorker() };
+  }
+  return cacheWorker.estado;
+}
+
+/** Modelos que el worker local tiene cargados. Lista vacía si no hay worker local o no responde. */
 export async function modelosCargados(): Promise<ModeloCargado[]> {
   if (env.IA_PROVEEDOR !== "local") return [];
-  if (!cacheWorker || cacheWorker.hasta < Date.now()) {
-    cacheWorker = { hasta: Date.now() + VIGENCIA_MODELOS_MS, modelos: consultarWorker() };
-  }
-  return cacheWorker.modelos;
+  return (await estadoWorker()).modelos;
 }
 
-/**
- * Id del modelo que atiende el rol con el proveedor activo (se guarda en BD).
- * Con el worker local se prefiere el de `.env.local` si está cargado y, si no,
- * el que el worker tenga cargado.
- */
+/** Id del modelo que atiende el rol con el proveedor activo (se guarda en BD). */
 export async function nombreModelo(rol: RolAgente): Promise<string> {
   if (env.IA_PROVEEDOR !== "local") return MODELOS[rol];
-  // superRefine en env.ts garantiza IA_LOCAL_MODELO con proveedor local.
-  const pesado = env.IA_LOCAL_MODELO!;
-  const configurado = rol === "lector" ? (env.IA_LOCAL_MODELO_LECTOR ?? pesado) : pesado;
-  const cargados = await modelosCargados();
-  if (cargados.length === 0 || cargados.some((m) => m.id === configurado)) return configurado;
-  return cargados.find((m) => m.id === pesado)?.id ?? cargados[0]!.id;
+  const [cargado] = await modelosCargados();
+  if (!cargado) throw new Error(`El worker local no responde en ${env.IA_LOCAL_URL} o no tiene un modelo cargado`);
+  return cargado.id;
 }
 
 export async function modelo(rol: RolAgente) {
@@ -136,13 +154,14 @@ export function opcionesAnthropic({
  * La API admite 600 páginas de PDF y 32 MB por petición. Los archivos viajan
  * en base64 (un tercio más pesados), por eso el tope de bytes es 22 MB.
  *
- * Worker local: el 60 % de `IA_LOCAL_CONTEXTO`, y los PDF siempre como texto
- * porque los modelos locales no leen el archivo.
+ * Worker local: el 60 % del contexto con que arrancó el worker (`/status`),
+ * y los PDF siempre como texto porque los modelos locales no leen el archivo.
  */
-export function presupuestoExpediente(): Presupuesto {
+export async function presupuestoExpediente(): Promise<Presupuesto> {
   if (env.IA_PROVEEDOR === "local") {
+    const contexto = (await estadoWorker()).contexto ?? CONTEXTO_LOCAL_POR_DEFECTO;
     return {
-      maxTokens: Math.floor(env.IA_LOCAL_CONTEXTO * 0.6),
+      maxTokens: Math.floor(contexto * 0.6),
       maxPaginasArchivo: 0,
       maxBytesArchivo: 22 * 1024 * 1024,
       pdfComoArchivo: false,

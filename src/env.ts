@@ -27,16 +27,6 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   IA_LOCAL_URL: z.url().optional(),
   IA_LOCAL_API_KEY: z.string().optional(),
-  /** Modelo para evaluador, formulador y validador. */
-  IA_LOCAL_MODELO: z.string().optional(),
-  /** Modelo para el rol `lector`. Si falta, usa IA_LOCAL_MODELO. */
-  IA_LOCAL_MODELO_LECTOR: z.string().optional(),
-  /** Ventana de contexto del modelo local en tokens. El expediente se ajusta a ella. */
-  IA_LOCAL_CONTEXTO: z
-    .string()
-    .optional()
-    .transform((v) => (v ? Number(v) : 131_072))
-    .pipe(z.number().int().positive()),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),
@@ -53,9 +43,6 @@ const schema = z.object({
   if (v.IA_PROVEEDOR === "local") {
     if (!v.IA_LOCAL_URL) {
       ctx.addIssue({ code: "custom", path: ["IA_LOCAL_URL"], message: "Obligatoria con IA_PROVEEDOR=local" });
-    }
-    if (!v.IA_LOCAL_MODELO) {
-      ctx.addIssue({ code: "custom", path: ["IA_LOCAL_MODELO"], message: "Obligatorio con IA_PROVEEDOR=local" });
     }
     // El worker local es solo para pruebas en la máquina del desarrollador.
     if (v.NODE_ENV === "production" && process.env.VERCEL) {

@@ -47,10 +47,8 @@ export async function modelosChat(): Promise<OpcionModelo[]> {
     const id = MODELOS.asistente;
     return [{ id, nombre: nombreVisible(id), logo: logoProveedor(id), esfuerzos: ESFUERZOS_CLAUDE }];
   }
-  const cargados = await modelosCargados();
-  // Sin respuesta del worker se ofrece el de `.env.local`.
-  const lista = cargados.length > 0 ? cargados : [{ id: env.IA_LOCAL_MODELO!, esfuerzos: [] }];
-  return lista.map((m) => {
+  // Sin respuesta del worker la lista queda vacía y el chat avisa al enviar.
+  return (await modelosCargados()).map((m) => {
     const esfuerzos = m.esfuerzos.filter(esEsfuerzo);
     return {
       id: m.id,
@@ -68,7 +66,8 @@ export async function modelosChat(): Promise<OpcionModelo[]> {
  */
 export async function modeloChat(id: string | undefined, esfuerzo: Esfuerzo | undefined) {
   const opciones = await modelosChat();
-  const elegido = opciones.find((o) => o.id === id) ?? opciones[0]!;
+  const elegido = opciones.find((o) => o.id === id) ?? opciones[0];
+  if (!elegido) throw new Error("El worker local no responde o no tiene un modelo cargado");
   return {
     id: elegido.id,
     modelo: modeloPorId(elegido.id),

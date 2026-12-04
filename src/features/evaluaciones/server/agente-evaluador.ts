@@ -71,7 +71,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
     .join("\n");
 
   // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
-  const presupuesto = presupuestoExpediente();
+  const presupuesto = await presupuestoExpediente();
   const referencia = seleccionarReferencia(INDICE, {
     uso: "evaluador",
     modalidad: proyecto.modalidad,
