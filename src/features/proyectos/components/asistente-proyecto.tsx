@@ -264,6 +264,7 @@ export function AsistenteProyecto({
                   etiqueta="Código BPIN (opcional)"
                   placeholder="Solo números"
                   inputMode="numeric"
+                  maxLength={20}
                   valor={datos.bpin}
                   onCambio={cambiar("bpin")}
                   errores={errores.bpin}
@@ -507,6 +508,7 @@ function CampoTexto({
   errores,
   placeholder,
   inputMode,
+  maxLength,
 }: {
   id: string;
   etiqueta: string;
@@ -515,6 +517,7 @@ function CampoTexto({
   errores?: string[];
   placeholder?: string;
   inputMode?: "numeric";
+  maxLength?: number;
 }) {
   return (
     <div className="space-y-1">
@@ -526,8 +529,13 @@ function CampoTexto({
         value={valor ?? ""}
         placeholder={placeholder}
         inputMode={inputMode}
+        pattern={inputMode === "numeric" ? "[0-9]*" : undefined}
+        maxLength={maxLength}
         aria-invalid={errores ? true : undefined}
-        onChange={(e) => onCambio(e.target.value)}
+        onChange={(e) => {
+          const limpio = inputMode === "numeric" ? e.target.value.replace(/\D/g, "") : e.target.value;
+          onCambio(maxLength ? limpio.slice(0, maxLength) : limpio);
+        }}
       />
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
