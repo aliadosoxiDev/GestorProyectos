@@ -1,9 +1,8 @@
 {
   "_fuentes": [
-    "Manual Operativo OXI-R Versión 1.0, numerales 2.1 (acreditación de la afectación), 3.4 (no concurrencia de fuentes), 3.5.2 (estructura de costos) y 3.5.2.1 (requisitos habilitantes ART)",
-    "Decreto Legislativo 1389 del 9 de septiembre de 2026, artículos 2, 4 y 5",
-    "Anexo 10. Lista de verificación de requisitos habilitantes ART factibilidad Fiducia (ago. 2026), para lo que el régimen ordinario mantiene y el decreto no modifica",
-    "Pendiente: Anexo 6 del Manual OXI-R (lista de verificación OxI-R factibilidad), no recibido. Al tenerlo, contrastar este catálogo contra él."
+    "Anexo 6 del Manual OXI-R. Lista de verificación de requisitos habilitantes ART OxI-R en factibilidad, Fiducia y Convenio. Los códigos siguen la numeración del anexo. Los que llevan letra sin estar en el anexo, o pasan de su último numeral, vienen del Manual OXI-R o del Decreto 1389.",
+    "Manual Operativo OXI-R Versión 1.0, numerales 2.1 (acreditación de la afectación), 3.4 (no concurrencia de fuentes), 3.5.2 (estructura de costos) y 3.5.2.1 (requisitos habilitantes ART).",
+    "Decreto Legislativo 1389 del 9 de septiembre de 2026, artículos 2, 4 y 5."
   ],
   "modalidad": "oxi_reconstruccion",
   "opciones": [
@@ -15,23 +14,31 @@
     {
       "codigo": "OXIR-01",
       "nombre": "Carta de presentación del proyecto en factibilidad",
-      "descripcion": "Formato de carta de presentación factibilidad OXI-R (Fiducia o Convenio) firmado por el representante legal de la entidad que presenta. Debe indicar: nombre completo del proyecto y código ID de la MGA, valor total desagregado por cada concepto del presupuesto, tiempo estimado de ejecución física y financiera, línea de inversión, que se presenta en fase de factibilidad, autorización para entregar los soportes a los contribuyentes que los soliciten y que el proyecto cumple los requisitos sectoriales de su línea. Si el presupuesto incluye mantenimiento, la carta debe mencionarlo. Se verifica en: carta firmada.",
+      "descripcion": "Formato de carta de presentación factibilidad (Anexo 10 del Manual OXI-R, no el Anexo 10 del régimen ordinario) firmado por el representante legal de la entidad que presenta. Debe indicar: fase del proyecto (factibilidad), opción (Fiducia o Convenio), nombre completo del proyecto y código ID de la MGA Web, valor total alineado con el presupuesto, el documento técnico y la cadena de valor, tiempo estimado de ejecución física y financiera alineado con el cronograma y el documento técnico, sector, y que se aportaron todos los documentos de los requisitos generales y sectoriales del Anexo 1. Si el presupuesto incluye mantenimiento, la carta debe mencionarlo. Se verifica en: carta firmada.",
       "categoria": "Presentación",
       "responsable": "Representante legal de la entidad que presenta",
       "obligatorio": true
     },
     {
       "codigo": "OXIR-02",
-      "nombre": "Afectación registrada en el reporte situacional de la UNGRD",
-      "descripcion": "El municipio está en el ámbito territorial del Decreto 1261 de 2026 (modificado por el 1348) y la afectación del territorio, la infraestructura, el bien, el servicio o los beneficiarios del proyecto por el sismo del 10 de agosto de 2026 figura en el reporte situacional de la UNGRD. No se exige que el municipio sea ZOMAC o PDET. Si la afectación no figura en el reporte, se acredita con la certificación OXIR-03. Se verifica en: reporte situacional UNGRD, MGA y documento técnico.",
+      "nombre": "Localización en el ámbito territorial del sismo",
+      "descripcion": "El proyecto está localizado en los municipios del ámbito territorial del artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026, que publica la UNGRD. No se exige que el municipio sea ZOMAC o PDET. Se verifica en: listado de municipios de la UNGRD, MGA y documento técnico.",
+      "categoria": "Elegibilidad por el sismo",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-03",
+      "nombre": "Afectación registrada por la UNGRD",
+      "descripcion": "La infraestructura, el bien o servicio y los beneficiarios del proyecto están incluidos en el registro de afectación de la UNGRD por el sismo del 10 de agosto de 2026. Si no figuran, se acredita con la certificación OXIR-03A. Se verifica en: página web de la UNGRD, MGA y documento técnico.",
       "categoria": "Elegibilidad por el sismo",
       "responsable": "UNGRD",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-03",
+      "codigo": "OXIR-03A",
       "nombre": "Certificación de afectación por el sismo",
-      "descripcion": "Solo cuando la afectación no figura específicamente en el reporte de la UNGRD. Certificación del representante legal de la entidad territorial que acredite que el proyecto se deriva de la emergencia del 10 de agosto de 2026, con el activo afectado, su localización, el diagnóstico de daños, la relación causal con el terremoto y registro fotográfico o técnico. Se verifica en: certificación firmada y sus soportes.",
+      "descripcion": "Solo cuando la afectación no figura específicamente en los datos de la UNGRD (nota del numeral 3). Certificación del representante legal de la entidad territorial que acredite que el proyecto se deriva de la emergencia del 10 de agosto de 2026, con el activo afectado, su localización, el diagnóstico de daños, la relación causal con el terremoto y registro fotográfico o técnico. Se verifica en: certificación firmada y sus soportes.",
       "categoria": "Elegibilidad por el sismo",
       "responsable": "Representante legal de la entidad territorial",
       "obligatorio": false
@@ -39,61 +46,37 @@
     {
       "codigo": "OXIR-04",
       "nombre": "Línea de inversión elegible y relación directa con el sismo",
-      "descripcion": "El proyecto atiende, recupera, rehabilita, reconstruye, repone, refuerza o mejora infraestructura o bienes directamente afectados por el terremoto o sus réplicas, en una de las líneas del artículo 4 del Decreto 1389: vivienda VIS y VIP, educación pública, salud pública, agua potable y saneamiento básico, energía y servicios públicos, infraestructura vial y de transporte, TIC, bienes públicos rurales e infraestructura productiva, infraestructura deportiva o gestión del riesgo de desastres. Es de naturaleza pública y no beneficia activos del contribuyente. Se verifica en: MGA y documento técnico.",
+      "descripcion": "El proyecto atiende, recupera, rehabilita, reconstruye, repone, refuerza o mejora infraestructura o bienes directamente afectados por el terremoto o sus réplicas, en una de las líneas del artículo 4 del Decreto 1389: vivienda VIS y VIP, educación pública, salud pública, agua potable y saneamiento básico, energía y servicios públicos, infraestructura vial y de transporte, TIC, bienes públicos rurales e infraestructura productiva, infraestructura deportiva o gestión del riesgo de desastres. Es de naturaleza pública y no beneficia activos del contribuyente. Debe cumplir los requisitos técnicos del Anexo 1. Se verifica en: MGA y documento técnico.",
       "categoria": "Elegibilidad por el sismo",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-05",
+      "codigo": "OXIR-04A",
       "nombre": "Financiación 100% con Obras por Impuestos",
-      "descripcion": "La fuente de financiación prevista es en su totalidad Obras por Impuestos, sin cofinanciación de otras fuentes. Se verifica en: capítulo de fuentes de la MGA y documento técnico.",
+      "descripcion": "La fuente de financiación prevista es en su totalidad Obras por Impuestos, sin cofinanciación de otras fuentes. No figura en la lista de la ART: lo exigen el Manual OXI-R y el Decreto 1389. Se verifica en: capítulo de fuentes de la MGA y documento técnico.",
       "categoria": "Financiación",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-06",
-      "nombre": "Declaración de no concurrencia de fuentes",
-      "descripcion": "Declaración bajo la gravedad de juramento del representante legal de la entidad que presenta de que ninguna otra entidad o empresa, nacional o internacional, ejecuta o financia el mismo proyecto o su mismo alcance físico y financiero, en particular con recursos de la Subcuenta SISMO 2026, el SGR, el PGN o presupuestos territoriales, y del compromiso de informar a la ART cualquier cambio. Se verifica en: declaración firmada.",
-      "categoria": "Financiación",
-      "responsable": "Representante legal de la entidad que presenta",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIR-07",
-      "nombre": "Documento técnico de soporte",
-      "descripcion": "Debe contener: diagnóstico y situación actual (incluido el daño causado por el sismo), planteamiento del problema y árbol de problemas, antecedentes, justificación, población afectada, análisis de participantes con su rol, situación esperada, objetivo central y específicos, población objetivo, localización específica, cadena de valor con enfoque de marco lógico y desarrollo de actividades, alternativas de solución y la seleccionada, análisis de riesgos y de sostenibilidad de la alternativa, indicadores de gestión, producto e impacto, y cuantificación de ingresos y beneficios. Se verifica en: documento técnico y MGA.",
-      "categoria": "Documento técnico de soporte",
-      "responsable": "Formulador",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIR-08",
-      "nombre": "Cronograma físico y financiero",
-      "descripcion": "Cronograma con el horizonte de las actividades físicas y financieras, sus responsables y los tiempos de las etapas precontractual, de liquidación y de entrega. Si el proyecto se divide en hitos o unidades funcionales, cada uno debe tener alcance, productos o cantidades, fecha prevista, criterios de aceptación y valor asociado. Se verifica en: cronograma, documento técnico y MGA.",
-      "categoria": "Documento técnico de soporte",
-      "responsable": "Formulador",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIR-09",
-      "nombre": "Plano de localización georreferenciado",
-      "descripcion": "Plano con la ubicación del proyecto descrita en el capítulo de localización de la MGA, con soportes georreferenciados. Se verifica en: plano o documento técnico y MGA.",
-      "categoria": "Documento técnico de soporte",
-      "responsable": "Formulador",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIR-10",
-      "nombre": "Matriz de riesgos y sustento del rubro contingente",
-      "descripcion": "Matriz de valoración de riesgos OXI-R (Anexo 7 del Manual OXI-R) con identificación y evaluación de amenazas, análisis de vulnerabilidad y evaluación del riesgo según el artículo 38 de la Ley 1523 de 2012. Debe sustentar el porcentaje del rubro contingente del presupuesto. Se verifica en: matriz de riesgos.",
+      "codigo": "OXIR-05",
+      "nombre": "Matriz de valoración de riesgos y sustento del rubro contingente",
+      "descripcion": "Matriz de valoración de riesgos y sustento del rubro contingente OXI-R (Anexo 7 del Manual OXI-R, con su cartilla, Anexo 7A) diligenciada en su totalidad. Sustenta el cálculo del rubro contingente del presupuesto. Se verifica en: matriz de valoración del rubro contingente.",
       "categoria": "Riesgos",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-11",
+      "codigo": "OXIR-06",
+      "nombre": "Matriz de análisis de riesgos de desastres",
+      "descripcion": "Matriz de análisis de riesgos de desastres OXI-R (Anexo 8 del Manual OXI-R) con el nivel de detalle acorde a la complejidad y naturaleza del proyecto, según el artículo 38 de la Ley 1523 de 2012. En proyectos con intervención física detalla: identificación y evaluación de las amenazas, análisis de vulnerabilidad y evaluación del riesgo. Se verifica en: matriz de riesgos.",
+      "categoria": "Riesgos",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-06A",
       "nombre": "Estudio de vulnerabilidad",
       "descripcion": "Aplica cuando la infraestructura no colapsó por completo y se plantea su reconstrucción, reforzamiento o intervención. No aplica para construcción completamente nueva. Debe cargarse con los anexos de la MGA. Se verifica en: estudio de vulnerabilidad.",
       "categoria": "Riesgos",
@@ -101,63 +84,95 @@
       "obligatorio": false
     },
     {
-      "codigo": "OXIR-12",
+      "codigo": "OXIR-07",
+      "nombre": "Documento técnico de soporte y cronograma",
+      "descripcion": "Documento técnico con la formulación detallada según la Metodología General Ajustada: diagnóstico y situación actual (incluido el daño causado por el sismo), planteamiento del problema y árbol de problemas, antecedentes, justificación, población afectada, análisis de participantes con su rol, situación esperada, objetivo central y específicos, población objetivo, localización específica, cadena de valor con enfoque de marco lógico, alternativas de solución y la seleccionada, análisis de riesgos y de sostenibilidad, indicadores de gestión, producto e impacto, y cuantificación de ingresos y beneficios. Incluye el cronograma con las actividades precontractual, contractual, de ejecución, entrega, cierre y liquidación, y sus responsables. Si el proyecto se divide en hitos o unidades funcionales, cada uno debe tener alcance, productos o cantidades, fecha prevista, criterios de aceptación y valor asociado. Se verifica en: documento técnico, MGA Web y cronograma.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-08",
+      "nombre": "Plano de localización georreferenciado",
+      "descripcion": "Plano con la ubicación del proyecto descrita en el capítulo de localización de la MGA, con soportes georreferenciados. Se verifica en: plano o documento técnico y MGA.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-09",
       "nombre": "Presupuesto detallado con estructura de costos",
-      "descripcion": "Presupuesto con las actividades necesarias para lograr los productos, según el modelo de estructura de costos del Manual OXI-R: costos directos (suministro separado de obra, con AIU para obra), costos indirectos, gerencia e interventoría costeadas por actividades si la entidad nacional competente las aprueba, fiducia, rubro contingente obligatorio, estudios complementarios y GMF. Debe venir con análisis de precios unitarios, estudio de mercado y cotizaciones que justifiquen los precios. Los costos de mantenimiento, si se incluyen, requieren su estudio de mercado. Se verifica en: presupuesto, APU, cotizaciones y estudio de mercado.",
+      "descripcion": "Presupuesto con las actividades necesarias para lograr los productos, acompañado del análisis de precios unitarios, el análisis de costos, el estudio de mercado o las cotizaciones que justifiquen los precios. El presupuesto y la cadena de valor de la MGA Web deben incluir los costos de Obras por Impuestos de la Tabla 3 del Manual OXI-R: costos directos (suministro separado de obra, con AIU para obra), costos indirectos, gerencia e interventoría costeadas por actividades si la entidad nacional competente las aprueba, fiducia, rubro contingente obligatorio, estudios complementarios y GMF. Los costos de mantenimiento, si se incluyen, requieren su estudio de mercado. Se verifica en: presupuesto, APU, cotizaciones, estudio de mercado y cadena de valor de la MGA.",
       "categoria": "Presupuesto y costos",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-13",
+      "codigo": "OXIR-10",
       "nombre": "Soportes de costos de estructuración",
-      "descripcion": "Cuando el valor del proyecto incluye costos de estructuración o preinversión: aval de la entidad nacional competente, facturas o documentos equivalentes que prueben el pago de los estudios o diseños, y documento técnico con su alcance y justificación. No pueden superar el valor aprobado. Se verifica en: aval, facturas y documento de alcance.",
+      "descripcion": "Cuando el proyecto tiene aprobados costos de estructuración: concepto de viabilidad de la entidad nacional competente y facturas o documentos equivalentes que prueben el pago de los estudios o diseños. No pueden superar el valor aprobado. Se verifica en: concepto de viabilidad y facturas o documentos soporte.",
       "categoria": "Presupuesto y costos",
       "responsable": "Formulador",
       "obligatorio": false
     },
     {
-      "codigo": "OXIR-14",
-      "nombre": "Certificación de estudios y especificaciones técnicas",
-      "descripcion": "Cuando aplique por el tipo de obra. Certificación de estudios y especificaciones técnicas con soportes firmados por el profesional competente y constancia del cumplimiento de las Normas Técnicas Colombianas y sectoriales aplicables. Se verifica en: certificación y estudios firmados.",
-      "categoria": "Estudios técnicos",
-      "responsable": "Profesional competente",
-      "obligatorio": false
-    },
-    {
-      "codigo": "OXIR-15",
+      "codigo": "OXIR-11",
       "nombre": "Titularidad o posesión del inmueble",
-      "descripcion": "Cuando aplique. Certificado de tradición y libertad con no más de tres meses de expedición donde conste que el predio es del departamento, municipio, distrito o entidad pública y está libre de gravámenes. Para municipios basta acreditar la posesión y su destinación al uso público (artículo 48 de la Ley 1551 de 2012). No aplica a bienes de uso público no sujetos a registro. Se verifica en: certificado de libertad o certificado de posesión.",
+      "descripcion": "Cuando aplique (proyectos de infraestructura). Certificado de tradición y libertad con no más de tres meses de expedición, contados desde la remisión a verificación de requisitos, donde conste que el predio es del departamento, municipio, distrito o entidad pública y está libre de gravámenes que impidan disponer de él. Para bienes de uso público no sujetos a registro, certificado de sana posesión. Revisar además los requisitos del Anexo 1 para la línea. Se verifica en: certificado de tradición y libertad o de sana posesión.",
       "categoria": "Predio",
       "responsable": "Entidad territorial",
       "obligatorio": false
     },
     {
-      "codigo": "OXIR-16",
-      "nombre": "Certificado del secretario de planeación",
-      "descripcion": "Certificado del secretario de planeación o funcionario competente de la entidad territorial donde se ejecuta el proyecto, que conste: concordancia con el plan de desarrollo, que no está en zona de alto riesgo no mitigable, que no se financia con otros recursos, que es acorde con el uso del suelo del POT, PBOT o EOT, y que los precios son acordes con los de la región. Se verifica en: certificado firmado.",
+      "codigo": "OXIR-12A",
+      "nombre": "Certificado de riesgo no mitigable y uso del suelo",
+      "descripcion": "Certificado de que el proyecto no está en zona de alto riesgo no mitigable y es acorde con el uso y tratamiento del suelo del instrumento de ordenamiento territorial (POT, PBOT o EOT). El Manual OXI-R pide que el secretario de planeación certifique además la concordancia con el plan de desarrollo. Se verifica en: certificado firmado.",
       "categoria": "Certificaciones de la entidad territorial",
       "responsable": "Secretaría de planeación",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-17",
+      "codigo": "OXIR-12B",
+      "nombre": "Declaración de no concurrencia de fuentes",
+      "descripcion": "Declaración firmada por el representante de la entidad territorial beneficiaria de que ninguna otra entidad o empresa, nacional o internacional, financia el mismo proyecto o su mismo alcance físico, en particular con recursos de la Subcuenta SISMO 2026, el SGR, el PGN o presupuestos territoriales, y del compromiso de informar a la ART de inmediato cualquier cambio. Se verifica en: declaración firmada.",
+      "categoria": "Financiación",
+      "responsable": "Representante legal de la entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-12C",
+      "nombre": "Certificado de precios acordes con la región",
+      "descripcion": "Certificado de que los precios del proyecto son acordes con los de la región. Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Secretaría de planeación",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIR-12D",
+      "nombre": "Certificado de cumplimiento de las NTC",
+      "descripcion": "Cuando aplique (proyectos de infraestructura). Certificación de estudios y especificaciones técnicas con soportes firmados por el profesional competente y constancia del cumplimiento de las Normas Técnicas Colombianas y sectoriales aplicables. Se verifica en: certificación y estudios firmados.",
+      "categoria": "Estudios técnicos",
+      "responsable": "Profesional competente",
+      "obligatorio": false
+    },
+    {
+      "codigo": "OXIR-12E",
+      "nombre": "Certificado de sostenibilidad",
+      "descripcion": "Cuando aplique. Certificado del representante legal de la entidad que operará los bienes en el que se compromete a asumir la operación y el funcionamiento con ingresos de naturaleza permanente. Si el proyecto va por Convenio, la entidad territorial se compromete además a suscribir el convenio de Obras por Impuestos con la entidad nacional competente y el contribuyente. En infraestructura educativa lo firma el representante legal de la entidad territorial certificada por el Ministerio de Educación. Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Representante legal de la entidad que opera",
+      "obligatorio": false
+    },
+    {
+      "codigo": "OXIR-12F",
       "nombre": "Certificado de destinación al uso público",
-      "descripcion": "Certificado del representante legal de la entidad territorial que indique que el proyecto tendrá destinación exclusiva al uso público. Se verifica en: certificado firmado.",
+      "descripcion": "Certificado del representante legal de la entidad territorial que indique que el proyecto tendrá destinación exclusiva al uso público. No figura en la lista de la ART: lo exige el Manual OXI-R. Se verifica en: certificado firmado.",
       "categoria": "Certificaciones de la entidad territorial",
       "responsable": "Representante legal de la entidad territorial",
       "obligatorio": true
     },
     {
-      "codigo": "OXIR-18",
-      "nombre": "Certificado de sostenibilidad",
-      "descripcion": "Certificado del representante legal de la entidad que operará los bienes en el que se compromete a asumir la operación y el funcionamiento con ingresos de naturaleza permanente. En infraestructura educativa debe firmarlo el representante legal de la entidad territorial certificada en educación. Se verifica en: certificado firmado.",
-      "categoria": "Certificaciones de la entidad territorial",
-      "responsable": "Representante legal de la entidad que opera",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIR-19",
+      "codigo": "OXIR-13",
       "nombre": "Certificación del MEC de Buenaventura",
       "descripcion": "Solo para proyectos en el Distrito de Buenaventura. Si benefician territorios de comunidades étnicas, certificación del Mecanismo Especial de Consulta que apruebe el trámite por Obras por Impuestos. Si no, certificación de la alcaldía de que no se ejecuta en territorios de influencia del MEC. Se verifica en: certificación firmada.",
       "categoria": "Certificaciones de la entidad territorial",
@@ -165,7 +180,7 @@
       "obligatorio": false
     },
     {
-      "codigo": "OXIR-20",
+      "codigo": "OXIR-14",
       "nombre": "Requisitos sectoriales de la entidad nacional competente",
       "descripcion": "Soportes de los requisitos generales y sectoriales del Anexo 1 que exige la entidad nacional competente según la línea de inversión: MinVivienda (vivienda, agua y saneamiento), MinEducación (educación), MinSalud (salud), MinEnergía (energía), MinTransporte (vías y transporte), MinTIC (TIC), MinAgricultura (bienes públicos rurales), MinDeporte (deporte) o UNGRD (gestión del riesgo). Se verifica en: Anexo 1 y soportes sectoriales.",
       "categoria": "Requisitos sectoriales",

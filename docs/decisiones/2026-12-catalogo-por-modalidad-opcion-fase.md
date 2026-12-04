@@ -18,10 +18,13 @@ las opciones a las que aplica. `pnpm db:seed` lo carga una vez por opción.
 | `oxi_tradicional-convenio-factibilidad.json` | Anexo 21 | `CNV-` |
 | `oxi_tradicional-fiducia-prefactibilidad.json` | Anexo 7 | `PRF-` |
 | `oxi_tradicional-convenio-prefactibilidad.json` | Anexo 20 | `PRC-` |
-| `oxi_reconstruccion-factibilidad.json` (Fiducia y Convenio) | Manual OXI-R, Decreto 1389 y Anexo 10 | `OXIR-` |
-| `oxi_reconstruccion-prefactibilidad.json` (Fiducia y Convenio) | Manual OXI-R, numeral 3.5.1 | `OXIRP-` |
+| `oxi_reconstruccion-factibilidad.json` (Fiducia y Convenio) | Anexo 6 del Manual OXI-R | `OXIR-` |
+| `oxi_reconstruccion-prefactibilidad.json` (Fiducia y Convenio) | Anexo 5 del Manual OXI-R | `OXIRP-` |
 
-Los códigos siguen la numeración de cada anexo. El prefijo distingue la lista, porque el mismo
+Los códigos siguen la numeración de cada anexo. Lo que exige el Manual Operativo o el Decreto 1389
+y la lista no nombra lleva letra (`OXIR-04A`, financiación 100 % con Obras por Impuestos) o va
+después del último numeral (`OXIR-14`, requisitos sectoriales). Los certificados que la lista
+agrupa en un numeral se separan con la letra del anexo (`OXIR-12A` a `OXIR-12E`). El prefijo distingue la lista, porque el mismo
 número cambia de sentido entre listas (el 15 es requisitos sectoriales en el Anexo 10 y alineación
 con el PATR en el 21).
 
@@ -47,5 +50,8 @@ ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas`
   lista de verificación que les corresponde (`opciones` y `fases` en `data/referencia/fuentes.json`).
 - La opción y la fase solo se cambian mientras el proyecto está en borrador, como el resto de sus
   datos. Pasar un proyecto aprobado en prefactibilidad a factibilidad todavía no tiene flujo.
-- Los catálogos de reconstrucción no salen de una lista de la ART: faltan los Anexos 5 y 6 del
-  Manual OXI-R. Ver [Biblioteca de referencia](../planes/2026-12-biblioteca-referencia-aliados-oxi.md).
+- Los catálogos de reconstrucción se armaron primero desde el Manual OXI-R y se renumeraron al
+  llegar los Anexos 5 y 6 (dic. 2026). Varios códigos cambiaron de sentido (`OXIR-05` era la
+  financiación y ahora es la matriz del rubro contingente). Como los resultados apuntan al
+  requisito por id, una evaluación anterior a ese cambio muestra el nombre nuevo: hay que
+  reevaluar esos proyectos. Ver [Biblioteca de referencia](../planes/2026-12-biblioteca-referencia-aliados-oxi.md).

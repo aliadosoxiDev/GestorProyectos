@@ -1,8 +1,8 @@
 {
   "_fuentes": [
+    "Anexo 5 del Manual OXI-R. Lista de verificación de requisitos habilitantes ART OxI-R en prefactibilidad, Fiducia y Convenio. Los códigos siguen la numeración del anexo. Los que llevan letra sin estar en el anexo, o pasan de su último numeral, vienen del Manual OXI-R o del Decreto 1389.",
     "Manual Operativo OXI-R Versión 1.0, numeral 3.5.1 (presentación de proyectos en prefactibilidad, Fase 2).",
-    "Decreto Legislativo 1389 del 9 de septiembre de 2026, artículo 4 (líneas de inversión).",
-    "Pendiente: Anexo 5 del Manual OXI-R (lista de verificación de requisitos habilitantes OxI-R prefactibilidad, Fiducia y Convenio), no recibido. Al tenerlo, contrastar este catálogo contra él."
+    "Decreto Legislativo 1389 del 9 de septiembre de 2026, artículo 4 (líneas de inversión)."
   ],
   "modalidad": "oxi_reconstruccion",
   "opciones": [
@@ -14,55 +14,71 @@
     {
       "codigo": "OXIRP-01",
       "nombre": "Carta de presentación del proyecto en prefactibilidad",
-      "descripcion": "Formato de carta de presentación prefactibilidad OXI-R (Anexo 9 del Manual OXI-R, Fiducia y Convenio) firmado por quien presenta el proyecto. Debe indicar que el proyecto se presenta en fase de prefactibilidad. Se verifica en: carta firmada.",
+      "descripcion": "Formato de carta de presentación prefactibilidad (Anexo 9 del Manual OXI-R) firmado por el representante legal de la entidad que presenta. Debe indicar: fase del proyecto (prefactibilidad), opción (Fiducia o Convenio), nombre completo del proyecto y código ID de la MGA Web, valor total de la preinversión alineado con el presupuesto, el documento técnico y la cadena de valor, tiempo estimado de la preinversión, sector, y compromiso de no incluir costos de asesorías sobre la implementación del mecanismo (solo los de la estructuración técnica de estudios y diseños). Se verifica en: carta firmada.",
       "categoria": "Presentación",
-      "responsable": "Representante legal de quien presenta",
+      "responsable": "Representante legal de la entidad que presenta",
       "obligatorio": true
     },
     {
       "codigo": "OXIRP-02",
       "nombre": "Localización en el ámbito territorial del sismo",
-      "descripcion": "El proyecto se localiza en los municipios del ámbito territorial de los artículos 1 y 2 del Decreto 1261 de 2026 (modificado por el Decreto 1348 de 2026) que publica la UNGRD, y los beneficia. Se verifica en: MGA y documento técnico.",
+      "descripcion": "El proyecto está localizado en los municipios del ámbito territorial del artículo 1 del Decreto 1261 de 2026, modificado por el Decreto 1348 de 2026, que publica la UNGRD. No se exige que el municipio sea ZOMAC o PDET. Se verifica en: listado de municipios de la UNGRD, MGA y documento técnico.",
       "categoria": "Elegibilidad por el sismo",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
       "codigo": "OXIRP-03",
+      "nombre": "Afectación registrada por la UNGRD",
+      "descripcion": "La infraestructura, el bien o servicio y los beneficiarios del proyecto están incluidos en el registro de afectación de la UNGRD por el sismo del 10 de agosto de 2026. Si no figuran, se acredita con la certificación OXIRP-03A. Se verifica en: datos de la UNGRD, MGA y documento técnico.",
+      "categoria": "Elegibilidad por el sismo",
+      "responsable": "UNGRD",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-03A",
+      "nombre": "Certificación de afectación por el sismo",
+      "descripcion": "Solo cuando la afectación no figura específicamente en los datos de la UNGRD (nota del numeral 3). Certificación del representante legal de la entidad territorial que acredite que el proyecto se deriva de la emergencia del 10 de agosto de 2026, con el activo afectado, su localización, el diagnóstico de daños, la relación causal con el terremoto y registro fotográfico o técnico. Se verifica en: certificación firmada y sus soportes.",
+      "categoria": "Elegibilidad por el sismo",
+      "responsable": "Representante legal de la entidad territorial",
+      "obligatorio": false
+    },
+    {
+      "codigo": "OXIRP-04",
       "nombre": "Línea de inversión elegible y relación directa con el sismo",
-      "descripcion": "El proyecto atiende, recupera, rehabilita, reconstruye, repone, refuerza o mejora infraestructura o bienes directamente afectados por el terremoto o sus réplicas, en una de las líneas del artículo 4 del Decreto 1389: vivienda VIS y VIP, educación pública, salud pública, agua potable y saneamiento básico, energía y servicios públicos, infraestructura vial y de transporte, TIC, bienes públicos rurales e infraestructura productiva, infraestructura deportiva o gestión del riesgo de desastres. Es de naturaleza pública y no beneficia activos del contribuyente. Se verifica en: MGA y documento técnico.",
+      "descripcion": "El proyecto atiende, recupera, rehabilita, reconstruye, repone, refuerza o mejora infraestructura o bienes directamente afectados por el terremoto o sus réplicas, en una de las líneas del artículo 4 del Decreto 1389: vivienda VIS y VIP, educación pública, salud pública, agua potable y saneamiento básico, energía y servicios públicos, infraestructura vial y de transporte, TIC, bienes públicos rurales e infraestructura productiva, infraestructura deportiva o gestión del riesgo de desastres. Es de naturaleza pública y no beneficia activos del contribuyente. Debe cumplir los requisitos técnicos del Anexo 1. Se verifica en: MGA y documento técnico.",
       "categoria": "Elegibilidad por el sismo",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIRP-04",
-      "nombre": "Proyecto en fase de prefactibilidad",
-      "descripcion": "El proyecto tiene las características de la fase de prefactibilidad: pide aprobar el presupuesto de los estudios y diseños necesarios para estructurarlo y llevarlo a factibilidad. Se verifica en: MGA y documento técnico.",
-      "categoria": "Presentación",
-      "responsable": "Formulador",
-      "obligatorio": true
-    },
-    {
-      "codigo": "OXIRP-05",
+      "codigo": "OXIRP-04A",
       "nombre": "Financiación 100% con Obras por Impuestos",
-      "descripcion": "Sin otras fuentes de financiación o cofinanciación: lo financian únicamente los contribuyentes que lo elijan por el mecanismo. Se verifica en: capítulo de fuentes de la MGA y documento técnico.",
+      "descripcion": "La fuente de financiación prevista es en su totalidad Obras por Impuestos, sin cofinanciación de otras fuentes. No figura en la lista de la ART: lo exigen el Manual OXI-R y el Decreto 1389. Se verifica en: capítulo de fuentes de la MGA y documento técnico.",
       "categoria": "Financiación",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
-      "codigo": "OXIRP-06",
-      "nombre": "Matriz de riesgos de desastres",
-      "descripcion": "Matriz de análisis de riesgos de desastres OXI-R (Anexo 8 del Manual OXI-R). Se verifica en: matriz de riesgos.",
+      "codigo": "OXIRP-05",
+      "nombre": "Matriz de análisis de riesgos de desastres",
+      "descripcion": "Matriz de análisis de riesgos de desastres OXI-R (Anexo 8 del Manual OXI-R) con el nivel de detalle acorde a la complejidad y naturaleza del proyecto, según el artículo 38 de la Ley 1523 de 2012. En proyectos con intervención física detalla: identificación y evaluación de las amenazas, análisis de vulnerabilidad y evaluación del riesgo. Se verifica en: matriz de riesgos.",
       "categoria": "Riesgos",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
+      "codigo": "OXIRP-06",
+      "nombre": "Documento técnico y cronograma de la prefactibilidad",
+      "descripcion": "Documento técnico con la formulación detallada del proyecto según la Metodología General Ajustada, incluido el daño causado por el sismo y la relación del proyecto con la reconstrucción. Incluye el cronograma desde la etapa precontractual, el desarrollo de los estudios y diseños y su entrega para presentar el proyecto en factibilidad. Se verifica en: documento técnico, MGA Web y cronograma.",
+      "categoria": "Documento técnico de soporte",
+      "responsable": "Formulador",
+      "obligatorio": true
+    },
+    {
       "codigo": "OXIRP-07",
-      "nombre": "Documento técnico del proyecto",
-      "descripcion": "Documento técnico que soporte el proyecto en prefactibilidad, incluido el daño causado por el sismo y la relación del proyecto con la reconstrucción. Se verifica en: documento técnico y MGA.",
+      "nombre": "Plano de localización georreferenciado",
+      "descripcion": "Plano con la ubicación del proyecto descrita en el capítulo de localización de la MGA, con soportes georreferenciados. Se verifica en: plano o documento técnico y MGA.",
       "categoria": "Documento técnico de soporte",
       "responsable": "Formulador",
       "obligatorio": true
@@ -70,13 +86,53 @@
     {
       "codigo": "OXIRP-08",
       "nombre": "Presupuesto de estudios y diseños con estudio de mercado",
-      "descripcion": "Presupuesto de los estudios y diseños requeridos para avanzar en la estructuración, con su estudio de mercado y estudio del sector que demuestren que los costos corresponden a los precios de la región o, si no hay oferta regional suficiente, a los del mercado aplicable. Puede incluir los costos de la gestión predial. Solo costos directamente asociados a la estructuración técnica, financiera, jurídica, ambiental y predial. Se verifica en: presupuesto, estudio de mercado y estudio del sector.",
+      "descripcion": "Presupuesto con el detalle de las actividades necesarias para los estudios y diseños que permiten avanzar en la estructuración, con los soportes del estudio de mercado que demuestren que los costos corresponden a los precios de la región o, si no hay oferta regional suficiente, a los del mercado aplicable. Puede incluir la gestión predial. Solo costos de la estructuración técnica, financiera, jurídica, ambiental y predial. Revisar además los requisitos del Anexo 1. Se verifica en: presupuesto, soportes del presupuesto y cadena de valor de la MGA.",
       "categoria": "Presupuesto y costos",
       "responsable": "Formulador",
       "obligatorio": true
     },
     {
       "codigo": "OXIRP-09",
+      "nombre": "Titularidad o posesión del inmueble",
+      "descripcion": "Cuando aplique (proyectos de infraestructura). Certificado de tradición y libertad con no más de tres meses de expedición, contados desde la remisión a verificación de requisitos, donde conste que el predio es del departamento, municipio, distrito o entidad pública y está libre de gravámenes que impidan disponer de él. Para bienes de uso público no sujetos a registro, certificado de sana posesión. Revisar además los requisitos del Anexo 1 para la línea. Se verifica en: certificado de tradición y libertad o de sana posesión.",
+      "categoria": "Predio",
+      "responsable": "Entidad territorial",
+      "obligatorio": false
+    },
+    {
+      "codigo": "OXIRP-10A",
+      "nombre": "Certificado de riesgo no mitigable y uso del suelo",
+      "descripcion": "Certificado de que el proyecto no está en zona de alto riesgo no mitigable y es acorde con el uso y tratamiento del suelo del instrumento de ordenamiento territorial (POT, PBOT o EOT). Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Secretaría de planeación",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-10B",
+      "nombre": "Declaración de no concurrencia de fuentes",
+      "descripcion": "Declaración firmada por el representante de la entidad territorial beneficiaria y el representante legal del contribuyente que presenta el proyecto, de que ninguna otra entidad o empresa, nacional o internacional, financia el mismo proyecto o su mismo alcance físico, y del compromiso de informar a la ART de inmediato cualquier cambio. Se verifica en: declaración firmada.",
+      "categoria": "Financiación",
+      "responsable": "Representante legal de la entidad territorial y del contribuyente",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-10C",
+      "nombre": "Aval de la entidad territorial y destinación al uso público",
+      "descripcion": "Certificado del representante legal de la entidad territorial en el que indica que está de acuerdo con el desarrollo del proyecto en su municipio y, cuando aplique, que tendrá destinación al uso público. Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Representante legal de la entidad territorial",
+      "obligatorio": true
+    },
+    {
+      "codigo": "OXIRP-10D",
+      "nombre": "Certificado de sostenibilidad",
+      "descripcion": "Cuando aplique. Certificado del representante legal de la entidad que operará los bienes en el que se compromete a asumir la operación y el funcionamiento con ingresos de naturaleza permanente. Si el proyecto va por Convenio, la entidad territorial se compromete además a suscribir el convenio de Obras por Impuestos con la entidad nacional competente y el contribuyente. En infraestructura educativa lo firma el representante legal de la entidad territorial certificada por el Ministerio de Educación. Se verifica en: certificado firmado.",
+      "categoria": "Certificaciones de la entidad territorial",
+      "responsable": "Representante legal de la entidad que opera",
+      "obligatorio": false
+    },
+    {
+      "codigo": "OXIRP-11",
       "nombre": "Requisitos sectoriales en prefactibilidad",
       "descripcion": "Soportes de los requisitos de prefactibilidad del Anexo 1 que exige la entidad nacional competente según la línea de inversión. La entidad define el alcance de los costos de preinversión. Se verifica en: Anexo 1 y soportes sectoriales.",
       "categoria": "Requisitos sectoriales",
