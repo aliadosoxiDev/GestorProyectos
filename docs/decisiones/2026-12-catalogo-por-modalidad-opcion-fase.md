@@ -30,6 +30,13 @@ agrupa en un numeral se separan con la letra del anexo (`OXIR-12A` a `OXIR-12E`)
 número cambia de sentido entre listas (el 15 es requisitos sectoriales en el Anexo 10 y alineación
 con el PATR en el 21).
 
+Cada requisito declara además el entregable del expediente en que se verifica (`documento`: carta,
+documentos del contribuyente, MGA con documento técnico y cronograma, matriz de riesgos, estudios,
+presupuesto, predio, certificados de la entidad territorial o soportes sectoriales). La pantalla
+`/requisitos` agrupa por él, con el formato de la carpeta de la ART que corresponde a cada uno
+(`src/features/requisitos/documentos.ts`). Los criterios de elegibilidad, como la localización o la
+financiación 100 % con Obras por Impuestos, van en la MGA porque ahí los revisa la ART.
+
 En la modalidad ordinaria, la opción también limita las líneas de inversión: con Fiducia solo se
 ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas` en
 `src/features/proyectos/lineas-inversion.ts`).

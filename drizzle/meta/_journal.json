@@ -92,6 +92,27 @@
       "when": 1796408617470,
       "tag": "0012_copia-requisito-obligatoria",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796409175476,
+      "tag": "0013_documento-requisito",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796409186869,
+      "tag": "0014_rellenar-documento-requisito",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796409187295,
+      "tag": "0015_documento-requisito-obligatorio",
+      "breakpoints": true
     }
   ]
 }

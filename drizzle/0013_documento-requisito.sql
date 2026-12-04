@@ -1,0 +1,2 @@
+CREATE TYPE "public"."documento_requisito" AS ENUM('carta', 'contribuyente', 'mga', 'riesgos', 'estudios', 'presupuesto', 'predio', 'certificados', 'sectoriales');--> statement-breakpoint
+ALTER TABLE "requisitos" ADD COLUMN "documento" "documento_requisito";

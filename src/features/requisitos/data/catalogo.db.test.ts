@@ -8,7 +8,7 @@ import { crearRequisito } from "./crear-requisito";
 import { moverRequisito } from "./mover-requisito";
 
 const lista = { modalidad: "oxi_reconstruccion", opcion: "fiducia", fase: "factibilidad" } as const;
-const datos = { codigo: "R09", nombre: "Nuevo", descripcion: "Soporte nuevo", categoria: "General", responsable: null, obligatorio: true };
+const datos = { codigo: "R09", nombre: "Nuevo", descripcion: "Soporte nuevo", categoria: "General", documento: "mga" as const, responsable: null, obligatorio: true };
 
 async function codigosEnOrden() {
   const filas = await db

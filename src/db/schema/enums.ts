@@ -45,6 +45,23 @@ export const opcionVinculacion = pgEnum("opcion_vinculacion", ["fiducia", "conve
  */
 export const faseProyecto = pgEnum("fase_proyecto", ["prefactibilidad", "factibilidad"]);
 
+/**
+ * Entregable del expediente en que se verifica un requisito. Agrupa el
+ * catálogo como el formulador arma la carpeta: la carta, la MGA con su
+ * documento técnico, la matriz de riesgos, el presupuesto, los certificados...
+ */
+export const documentoRequisito = pgEnum("documento_requisito", [
+  "carta",
+  "contribuyente",
+  "mga",
+  "riesgos",
+  "estudios",
+  "presupuesto",
+  "predio",
+  "certificados",
+  "sectoriales",
+]);
+
 /** Color con que se distingue el proyecto en el tablero y en la vista de carpetas. */
 export const colorProyecto = pgEnum("color_proyecto", [
   "coral",
@@ -97,6 +114,7 @@ export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
 export type OpcionVinculacion = (typeof opcionVinculacion.enumValues)[number];
 export type FaseProyecto = (typeof faseProyecto.enumValues)[number];
+export type DocumentoRequisito = (typeof documentoRequisito.enumValues)[number];
 export type ColorProyecto = (typeof colorProyecto.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];

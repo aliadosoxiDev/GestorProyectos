@@ -2,11 +2,14 @@
 
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import type { DocumentoRequisito } from "@/db/schema";
 import type { Catalogo } from "@/features/proyectos/catalogo";
 import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "../actions";
+import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../documentos";
 import type { ErroresRequisito } from "../schemas";
 import type { RequisitoCatalogo } from "../types";
 
@@ -15,11 +18,15 @@ type Campos = {
   nombre: string;
   descripcion: string;
   categoria: string;
+  /** Vacío hasta que se elige, en un requisito nuevo. */
+  documento: DocumentoRequisito | "";
   responsable: string;
   obligatorio: boolean;
 };
 
-const VACIO: Campos = { codigo: "", nombre: "", descripcion: "", categoria: "", responsable: "", obligatorio: true };
+const VACIO: Campos = { codigo: "", nombre: "", descripcion: "", categoria: "", documento: "", responsable: "", obligatorio: true };
+
+const OPCIONES_DOCUMENTO = DOCUMENTOS.map((d) => ({ value: d, label: DOCUMENTOS_REQUISITO[d].nombre }));
 
 /**
  * Crea un requisito en la lista elegida o edita uno existente. Se monta con
@@ -30,6 +37,7 @@ export function FormularioRequisito({
   onAbierto,
   catalogo,
   requisito,
+  documentoInicial,
   categorias,
   nombreLista,
 }: {
@@ -38,12 +46,14 @@ export function FormularioRequisito({
   catalogo: Catalogo;
   /** Sin requisito, crea uno nuevo. */
   requisito: RequisitoCatalogo | null;
+  /** Documento con que arranca un requisito nuevo, si se creó desde su grupo. */
+  documentoInicial?: DocumentoRequisito;
   /** Las categorías que ya usa la lista, como sugerencias. */
   categorias: string[];
   nombreLista: string;
 }) {
   const [campos, setCampos] = useState<Campos>(
-    requisito ? { ...requisito, responsable: requisito.responsable ?? "" } : VACIO,
+    requisito ? { ...requisito, responsable: requisito.responsable ?? "" } : { ...VACIO, documento: documentoInicial ?? "" },
   );
   const [errores, setErrores] = useState<ErroresRequisito>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -55,10 +65,12 @@ export function FormularioRequisito({
   const guardar = () =>
     iniciar(async () => {
       setErrorGeneral(null);
+      // Sin documento elegido, el esquema del servidor devuelve el error del campo.
+      const datos = { ...campos, documento: campos.documento as DocumentoRequisito };
       try {
         const resultado: ResultadoRequisito = requisito
-          ? await actualizarRequisito(requisito.id, campos)
-          : await crearRequisito(catalogo, campos);
+          ? await actualizarRequisito(requisito.id, datos)
+          : await crearRequisito(catalogo, datos);
         if ("errores" in resultado) {
           setErrores(resultado.errores);
           return;
@@ -117,6 +129,21 @@ export function FormularioRequisito({
               )}
             </Campo>
           </div>
+
+          <Campo etiqueta="Documento en que se verifica" errores={errores.documento}>
+            {(id) => (
+              <GlideSelect
+                id={id}
+                options={OPCIONES_DOCUMENTO}
+                value={campos.documento}
+                onChange={(v) => cambiar("documento", v as DocumentoRequisito)}
+                placeholder="Elige el documento"
+                menuWidth={300}
+                fullWidth
+                ariaInvalid={errores.documento ? true : undefined}
+              />
+            )}
+          </Campo>
 
           <Campo etiqueta="Nombre" errores={errores.nombre}>
             {(id) => (

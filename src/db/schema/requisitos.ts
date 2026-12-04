@@ -1,6 +1,6 @@
 import { boolean, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
-import { faseProyecto, modalidad, opcionVinculacion } from "./enums";
+import { documentoRequisito, faseProyecto, modalidad, opcionVinculacion } from "./enums";
 
 /**
  * Catálogo de requisitos por modalidad, opción de vinculación y fase (listas
@@ -19,6 +19,8 @@ export const requisitos = pgTable(
     nombre: text("nombre").notNull(),
     descripcion: text("descripcion").notNull(),
     categoria: text("categoria").notNull(),
+    /** Entregable en que se verifica. La pantalla del catálogo agrupa por él. */
+    documento: documentoRequisito("documento").notNull(),
     obligatorio: boolean("obligatorio").notNull().default(true),
     /** Entidad que expide el soporte (municipio, UNGRD, ministerio...). */
     responsable: text("responsable"),

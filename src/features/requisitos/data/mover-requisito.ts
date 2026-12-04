@@ -5,8 +5,8 @@ import { requisitos } from "@/db/schema";
 import { moverEnLista, type Direccion } from "../orden";
 
 /**
- * Sube o baja un requisito un puesto entre los de su mismo estado (activos o
- * inactivos) y renumera la lista de 1 en adelante, así un empate de `orden`
+ * Sube o baja un requisito un puesto entre los de su mismo grupo (activos del
+ * mismo documento, o inactivos) y renumera la lista de 1 en adelante, así un empate de `orden`
  * no deja el movimiento sin efecto. Devuelve false si el requisito no existe.
  */
 export async function moverRequisito(id: string, direccion: Direccion) {
@@ -18,7 +18,7 @@ export async function moverRequisito(id: string, direccion: Direccion) {
     if (!requisito) return false;
 
     const lista = await tx
-      .select({ id: requisitos.id, activo: requisitos.activo, orden: requisitos.orden })
+      .select({ id: requisitos.id, activo: requisitos.activo, documento: requisitos.documento, orden: requisitos.orden })
       .from(requisitos)
       .where(
         and(

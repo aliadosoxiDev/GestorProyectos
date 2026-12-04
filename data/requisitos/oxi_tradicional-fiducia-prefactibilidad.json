@@ -13,6 +13,7 @@
       "nombre": "Carta de presentación del proyecto en prefactibilidad",
       "descripcion": "Formato Anexo 6 firmado por el representante legal de la entidad que presenta. Debe indicar: nombre completo del proyecto y código ID, valor total de la preinversión, sector, tiempos de ejecución de la preinversión, compromiso de no incluir costos de asesorías sobre la implementación del mecanismo (solo los de la estructuración técnica de estudios y diseños) y compromiso de que el proyecto tiene todas las características de un proyecto en fase de prefactibilidad. Se verifica en: carta firmada.",
       "categoria": "Presentación",
+      "documento": "carta",
       "responsable": "Representante legal de la entidad que presenta",
       "obligatorio": true
     },
@@ -21,6 +22,7 @@
       "nombre": "Localización en municipio ZOMAC",
       "descripcion": "El proyecto está localizado total o parcialmente en un municipio ZOMAC. Se presenta en tipología A. Se verifica en: MGA y documento técnico.",
       "categoria": "Elegibilidad territorial",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -29,6 +31,7 @@
       "nombre": "Justificación del paso por territorio no ZOMAC",
       "descripcion": "Si el proyecto está parcialmente fuera de ZOMAC, justificación de por qué se requiere ese paso para lograr el beneficio en la ZOMAC (Anexo 3). En proyectos viales, además, concepto de procedencia del Ministerio de Transporte. Se verifica en: documento técnico y concepto de procedencia.",
       "categoria": "Elegibilidad territorial",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": false
     },
@@ -37,6 +40,7 @@
       "nombre": "Objeto en un sector elegible",
       "descripcion": "El objeto es la construcción, mejoramiento, optimización o ampliación de infraestructura o dotación para agua potable, alcantarillado, energía, salud pública, educación pública, o infraestructura vial (Anexo 1). Se verifica en: MGA, documento técnico y Anexo 1.",
       "categoria": "Elegibilidad territorial",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -45,6 +49,7 @@
       "nombre": "Financiación 100% con Obras por Impuestos",
       "descripcion": "La financiación está prevista en su totalidad con el recurso Obras por Impuestos. Se verifica en: MGA, documento técnico y soportes.",
       "categoria": "Financiación",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -53,6 +58,7 @@
       "nombre": "Focalización en la política Construcción de Paz",
       "descripcion": "En el capítulo de focalización de la MGA, ítem Políticas sin población, está asociada como mínimo la política Construcción de Paz con su categoría, y se hizo la focalización de recursos (costo de los productos en la política) y de productos (metas de indicadores orientadas a la política). Se verifica en: MGA.",
       "categoria": "MGA",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -61,6 +67,7 @@
       "nombre": "Matriz de análisis de riesgos de desastres",
       "descripcion": "Matriz de análisis de riesgos OXI (Anexo 8) con detalle acorde a la complejidad del proyecto, según el artículo 38 de la Ley 1523 de 2012. En proyectos con intervención física: identificación y evaluación de amenazas, análisis de vulnerabilidad y evaluación del riesgo. Debe identificar los instrumentos de planeación de gestión del riesgo y cambio climático consultados para esta fase y sus resultados. Se verifica en: matriz de riesgos.",
       "categoria": "Riesgos",
+      "documento": "riesgos",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -69,6 +76,7 @@
       "nombre": "Documento técnico de soporte y cronograma de la prefactibilidad",
       "descripcion": "Debe contener: situación actual, problema y árbol de problemas, antecedentes, población afectada y objetivo, justificación, análisis de participantes con su rol y contribución, objetivos central y específicos, población y localización de la intervención, marco lógico y cadena de valor con productos e indicadores, alternativas de solución con el análisis de riesgos técnicamente predecibles de cada una según las amenazas de la zona, y cronograma de la prefactibilidad con las actividades físicas y financieras y las etapas precontractual, de liquidación y de entrega de los estudios y diseños. Se verifica en: documento técnico, MGA y cronograma.",
       "categoria": "Documento técnico de soporte",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -77,6 +85,7 @@
       "nombre": "Plano de localización georreferenciado",
       "descripcion": "Plano con la ubicación descrita en el capítulo de localización de la MGA, con soportes georreferenciados. Se verifica en: documento técnico o plano y MGA.",
       "categoria": "Documento técnico de soporte",
+      "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -85,6 +94,7 @@
       "nombre": "Presupuesto de la preinversión con estudio de mercado",
       "descripcion": "Presupuesto de las actividades de la preinversión con los soportes del estudio de mercado. Debe incluir costos directos del servicio, costos de seguimiento y validación del proyecto, IVA y estudios o diseños complementarios, en el marco del Anexo 1. Los ítems que aún no tengan precio se proyectan y se aclara que no es un estudio de mercado definitivo. Se verifica en: presupuesto y documentos soporte.",
       "categoria": "Presupuesto y costos",
+      "documento": "presupuesto",
       "responsable": "Formulador",
       "obligatorio": true
     },
@@ -93,6 +103,7 @@
       "nombre": "Titularidad o posesión del inmueble",
       "descripcion": "Cuando aplique en prefactibilidad (puede pedirse solo en factibilidad, según la entidad nacional competente). Certificado de tradición y libertad de no más de tres meses donde conste propiedad pública y ausencia de gravámenes (no aplica a bienes de uso público no sujetos a registro). Para municipios basta acreditar posesión y destinación al uso público (artículo 48 de la Ley 1551 de 2012). Se verifica en: certificado de libertad o certificado de posesión.",
       "categoria": "Predio",
+      "documento": "predio",
       "responsable": "Entidad territorial",
       "obligatorio": false
     },
@@ -101,6 +112,7 @@
       "nombre": "Certificado del secretario de planeación",
       "descripcion": "Si se tiene al presentar el proyecto. Certificado del secretario de planeación o funcionario competente que conste: concordancia con el plan de desarrollo municipal, que no está en zona de alto riesgo no mitigable, que no se financia con otros recursos y que es acorde con el uso del suelo del POT, PBOT o EOT. Se verifica en: certificaciones soporte.",
       "categoria": "Certificaciones de la entidad territorial",
+      "documento": "certificados",
       "responsable": "Secretaría de planeación",
       "obligatorio": false
     },
@@ -109,6 +121,7 @@
       "nombre": "Aval del representante legal de la entidad territorial",
       "descripcion": "Certificado del representante legal de la entidad territorial de que está de acuerdo con el desarrollo del proyecto en su municipio y de que el proyecto tiene destinación al uso público. Se verifica en: certificación firmada.",
       "categoria": "Certificaciones de la entidad territorial",
+      "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
       "obligatorio": true
     },
@@ -117,6 +130,7 @@
       "nombre": "Certificación del MEC de Buenaventura",
       "descripcion": "Solo para proyectos en el Distrito de Buenaventura. Si benefician territorios de comunidades étnicas, certificación del Mecanismo Especial de Consulta que apruebe el trámite. Si no, certificación de la alcaldía de que no se ejecuta en territorios de influencia del MEC. Se verifica en: certificación y soportes.",
       "categoria": "Certificaciones de la entidad territorial",
+      "documento": "certificados",
       "responsable": "MEC de Buenaventura o alcaldía",
       "obligatorio": false
     },
@@ -125,6 +139,7 @@
       "nombre": "Requisitos sectoriales en prefactibilidad",
       "descripcion": "Soportes de los requisitos sectoriales en etapa de prefactibilidad del Anexo 1 del Manual Operativo, según el sector del proyecto. Se verifica en: Anexo 1 y soportes sectoriales.",
       "categoria": "Requisitos sectoriales",
+      "documento": "sectoriales",
       "responsable": "Formulador",
       "obligatorio": true
     }

@@ -1,0 +1,1 @@
+ALTER TABLE "requisitos" ALTER COLUMN "documento" SET NOT NULL;

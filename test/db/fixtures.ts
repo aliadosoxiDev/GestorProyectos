@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos, requisitos, type EstadoProyecto, type FaseProyecto, type OpcionVinculacion } from "@/db/schema";
+import { evaluaciones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type OpcionVinculacion } from "@/db/schema";
 
 /** Un usuario en `auth.users`, que en la app crea Supabase Auth. */
 export async function crearUsuario(): Promise<string> {
@@ -25,12 +25,12 @@ export async function crearProyecto(
 }
 
 export async function crearRequisitos(
-  codigos: { codigo: string; activo?: boolean; opcion?: OpcionVinculacion; fase?: FaseProyecto }[],
+  codigos: { codigo: string; activo?: boolean; opcion?: OpcionVinculacion; fase?: FaseProyecto; documento?: DocumentoRequisito }[],
 ) {
   return db
     .insert(requisitos)
     .values(
-      codigos.map(({ codigo, activo = true, opcion, fase }, i) => ({
+      codigos.map(({ codigo, activo = true, opcion, fase, documento }, i) => ({
         modalidad: "oxi_reconstruccion" as const,
         opcion,
         fase,
@@ -38,6 +38,7 @@ export async function crearRequisitos(
         nombre: `Requisito ${codigo}`,
         descripcion: "Soporte de prueba",
         categoria: "General",
+        documento: documento ?? ("mga" as const),
         orden: i,
         activo,
       })),

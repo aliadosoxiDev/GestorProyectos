@@ -1,18 +1,21 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon, ClipboardList, EyeOffIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ClipboardList, EyeOffIcon, FileTextIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import type { DocumentoRequisito } from "@/db/schema";
 import type { Catalogo } from "@/features/proyectos/catalogo";
 import { cambiarActivo, moverRequisito } from "../actions";
+import { DOCUMENTOS, DOCUMENTOS_REQUISITO, plantillasDe } from "../documentos";
 import type { RequisitoCatalogo } from "../types";
 import { FormularioRequisito } from "./formulario-requisito";
 
-type Edicion = { requisito: RequisitoCatalogo | null; clave: number };
+type Edicion = { requisito: RequisitoCatalogo | null; documento?: DocumentoRequisito; clave: number };
 
 /**
- * La lista de verificación elegida: activos en el orden de la matriz y los
- * inactivos aparte. Quien administra la edita; los demás solo la consultan.
+ * La lista de verificación elegida, agrupada por el documento del expediente en
+ * que se verifica cada requisito. Dentro de cada documento, los activos van en
+ * el orden de la matriz. Los inactivos van aparte. Quien administra la edita; los demás solo la consultan.
  */
 export function CatalogoRequisitos({
   catalogo,
@@ -31,9 +34,14 @@ export function CatalogoRequisitos({
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [abierto, setAbierto] = useState(false);
 
-  const editar = (requisito: RequisitoCatalogo | null) => {
+  const grupos = DOCUMENTOS.map((documento) => ({
+    documento,
+    requisitos: activos.filter((r) => r.documento === documento),
+  })).filter((g) => g.requisitos.length > 0);
+
+  const editar = (requisito: RequisitoCatalogo | null, documento?: DocumentoRequisito) => {
     // Clave nueva en cada apertura: el formulario arranca con los datos del requisito.
-    setEdicion({ requisito, clave: Date.now() });
+    setEdicion({ requisito, documento, clave: Date.now() });
     setAbierto(true);
   };
 
@@ -57,15 +65,27 @@ export function CatalogoRequisitos({
         <p className="px-4 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Esta lista todavía no tiene requisitos.</p>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-white/10">
-          {activos.map((r, i) => (
-            <Fila
-              key={r.id}
-              requisito={r}
-              admin={admin}
-              primero={i === 0}
-              ultimo={i === activos.length - 1}
-              onEditar={() => editar(r)}
-            />
+          {grupos.map((g) => (
+            <li key={g.documento}>
+              <EncabezadoDocumento
+                documento={g.documento}
+                plantillas={plantillasDe(g.documento, catalogo)}
+                cantidad={g.requisitos.length}
+                onAgregar={admin ? () => editar(null, g.documento) : undefined}
+              />
+              <ul className="divide-y divide-slate-100 dark:divide-white/10">
+                {g.requisitos.map((r, i) => (
+                  <Fila
+                    key={r.id}
+                    requisito={r}
+                    admin={admin}
+                    primero={i === 0}
+                    ultimo={i === g.requisitos.length - 1}
+                    onEditar={() => editar(r)}
+                  />
+                ))}
+              </ul>
+            </li>
           ))}
           {inactivos.length > 0 && (
             <li className="bg-slate-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-white/3 dark:text-slate-400">
@@ -92,11 +112,55 @@ export function CatalogoRequisitos({
           onAbierto={setAbierto}
           catalogo={catalogo}
           requisito={edicion.requisito}
+          documentoInicial={edicion.documento}
           categorias={categorias}
           nombreLista={nombreLista}
         />
       )}
     </section>
+  );
+}
+
+function EncabezadoDocumento({
+  documento,
+  plantillas,
+  cantidad,
+  onAgregar,
+}: {
+  documento: DocumentoRequisito;
+  plantillas: string[];
+  cantidad: number;
+  onAgregar?: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-x-3 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 dark:border-white/10 dark:bg-white/3">
+      <FileTextIcon size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />
+      <div className="min-w-0 flex-1">
+        <h3 className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">{DOCUMENTOS_REQUISITO[documento].nombre}</h3>
+        {plantillas.length > 0 && (
+          <p className="flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>Formato:</span>
+            {plantillas.map((p) => (
+              <span key={p}>{p}</span>
+            ))}
+          </p>
+        )}
+      </div>
+      <span className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+        {cantidad} {cantidad === 1 ? "requisito" : "requisitos"}
+      </span>
+      {onAgregar && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Nuevo requisito en ${DOCUMENTOS_REQUISITO[documento].nombre}`}
+          title="Nuevo requisito en este documento"
+          onClick={onAgregar}
+        >
+          <PlusIcon />
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -144,6 +208,7 @@ function Fila({
           {r.descripcion}
         </p>
         <p className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+          {!r.activo && <span>{DOCUMENTOS_REQUISITO[r.documento].nombre}</span>}
           <span>{r.categoria}</span>
           {r.responsable && <span>Expide: {r.responsable}</span>}
         </p>

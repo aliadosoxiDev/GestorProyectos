@@ -2,6 +2,7 @@ import { z } from "zod";
 import { FASES } from "@/features/proyectos/fases";
 import { MODALIDADES } from "@/features/proyectos/modalidades";
 import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
+import { DOCUMENTOS } from "./documentos";
 
 /** Una lista de verificación: modalidad, opción de vinculación y fase. */
 export const catalogoSchema = z.object({
@@ -22,6 +23,7 @@ export const requisitoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
   descripcion: z.string().trim().min(3, "Mínimo 3 caracteres").max(4000),
   categoria: z.string().trim().min(2, "Escribe la categoría").max(120),
+  documento: z.enum(DOCUMENTOS, "Elige el documento en que se verifica"),
   responsable: z
     .string()
     .trim()

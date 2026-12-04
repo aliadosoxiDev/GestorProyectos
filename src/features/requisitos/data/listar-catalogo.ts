@@ -14,6 +14,7 @@ export async function listarCatalogo({ modalidad, opcion, fase }: Catalogo) {
       nombre: true,
       descripcion: true,
       categoria: true,
+      documento: true,
       responsable: true,
       obligatorio: true,
       activo: true,

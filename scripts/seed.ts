@@ -35,6 +35,7 @@ const archivoSchema = z.object({
       nombre: z.string().min(1),
       descripcion: z.string().min(1),
       categoria: z.string().min(1),
+      documento: z.enum(schema.documentoRequisito.enumValues),
       responsable: z.string().optional(),
       obligatorio: z.boolean().default(true),
     }),
