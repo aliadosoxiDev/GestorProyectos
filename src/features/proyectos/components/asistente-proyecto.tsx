@@ -768,7 +768,7 @@ function CampoTarjetas<T extends string>({
                 {o.nombre}
               </label>
               <div className="relative z-10 flex shrink-0 items-center gap-2">
-                <InfoOpcion nombre={o.nombre} descripcion={o.descripcion} />
+                <InfoAyuda titulo={o.nombre} descripcion={o.descripcion} />
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
@@ -791,22 +791,22 @@ function CampoTarjetas<T extends string>({
   );
 }
 
-/** Botón de información que muestra la explicación de una opción al pasar el cursor o hacer clic. */
-function InfoOpcion({ nombre, descripcion }: { nombre: string; descripcion: string }) {
+/** Botón de información que muestra una explicación al pasar el cursor o hacer clic. */
+function InfoAyuda({ titulo, descripcion }: { titulo: string; descripcion: string }) {
   return (
     <Popover>
       <PopoverTrigger
         openOnHover
         delay={150}
         closeDelay={100}
-        aria-label={`Información sobre ${nombre}`}
+        aria-label={`Información sobre ${titulo}`}
         onClick={(e) => e.stopPropagation()}
         className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-slate-200/70 aria-expanded:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200 dark:aria-expanded:bg-white/10 dark:aria-expanded:text-slate-200"
       >
         <Info size={14} />
       </PopoverTrigger>
       <PopoverContent side="top" align="center">
-        <p className="font-medium text-slate-900 dark:text-slate-100">{nombre}</p>
+        <p className="font-medium text-slate-900 dark:text-slate-100">{titulo}</p>
         <p className="mt-1 text-slate-600 dark:text-slate-300">{descripcion}</p>
       </PopoverContent>
     </Popover>
@@ -836,9 +836,12 @@ function CampoTexto({
 }) {
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-medium">
-        {etiqueta}
-      </label>
+      <div className="flex min-h-6 items-center gap-1">
+        <label htmlFor={id} className="text-sm font-medium">
+          {etiqueta}
+        </label>
+        {ayuda && <InfoAyuda titulo={etiqueta} descripcion={ayuda} />}
+      </div>
       <Input
         id={id}
         value={valor ?? ""}
@@ -852,7 +855,6 @@ function CampoTexto({
           onCambio(maxLength ? limpio.slice(0, maxLength) : limpio);
         }}
       />
-      {ayuda && <p className="text-xs text-muted-foreground">{ayuda}</p>}
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
