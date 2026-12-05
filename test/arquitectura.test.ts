@@ -36,6 +36,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Edición del catálogo de requisitos. Usa las modalidades, opciones y fases de
   // los proyectos, y muestra los documentos de la biblioteca de donde salen.
   requisitos: ["proyectos", "referencia"],
+  // Consulta de los archivos originales de la ART. Filtra con las modalidades,
+  // opciones y fases de los proyectos, nombra los entregables del expediente y
+  // reutiliza el visor de texto de la pantalla de requisitos.
+  biblioteca: ["proyectos", "referencia", "requisitos"],
 };
 
 /**

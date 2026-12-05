@@ -165,7 +165,7 @@ export function VisorFuente({
   );
 }
 
-function BloqueFuente({
+export function BloqueFuente({
   bloque: b,
   codigos,
   resaltado,

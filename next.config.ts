@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     "/api/chat": ["./data/referencia/textos/**/*.md"],
     // El visor de la pantalla de requisitos muestra la lista y la normativa de donde salen.
     "/requisitos": ["./data/referencia/textos/**/*.md"],
+    // La biblioteca muestra el texto extraído de cualquier archivo de la ART.
+    "/biblioteca": ["./data/referencia/textos/**/*.md"],
   },
   partialPrefetching: true,
   turbopack: {

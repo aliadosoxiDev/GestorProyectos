@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderKanbanIcon, ListChecksIcon, SquarePenIcon } from "lucide-react";
+import { FolderKanbanIcon, LibraryIcon, ListChecksIcon, SquarePenIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
@@ -21,6 +21,7 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
   const enNuevo = ruta === "/proyectos/nuevo";
   const enProyectos = ruta === "/" || (Boolean(ruta?.startsWith("/proyectos/")) && !enNuevo);
   const enRequisitos = ruta === "/requisitos";
+  const enBiblioteca = ruta === "/biblioteca";
 
   const cerrarEnMovil = () => {
     if (isMobile) setOpenMobile(false);
@@ -72,6 +73,21 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
         >
           <ListChecksIcon />
           <span className="group-data-[collapsible=icon]:hidden">Requisitos</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          render={<Link href="/biblioteca" onClick={cerrarEnMovil} />}
+          isActive={enBiblioteca}
+          tooltip="Biblioteca"
+          className={cn(
+            "h-9 rounded-full px-3 transition-colors",
+            "data-active:bg-azul-claro-marca/14 data-active:text-azul-claro-marca",
+            "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!",
+          )}
+        >
+          <LibraryIcon />
+          <span className="group-data-[collapsible=icon]:hidden">Biblioteca</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

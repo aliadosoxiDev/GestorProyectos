@@ -1,0 +1,78 @@
+import type { DocumentoRequisito } from "@/db/schema";
+import type { DocumentoReferencia, UsoReferencia } from "@/features/referencia/server/referencia";
+
+/**
+ * Cómo se agrupan en la biblioteca los archivos de la ART: por el uso que se
+ * les da al armar un expediente, más fino que el `tipo` del índice (que separa
+ * lo que el modelo recibe primero). Los modelos de certificado y los
+ * diagnósticos son plantillas en el índice, pero se buscan aparte.
+ */
+export const CATEGORIAS = {
+  normativa: { nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
+  listas: { nombre: "Listas de verificación", descripcion: "Requisitos habilitantes por fase y opción, y listas de chequeo" },
+  plantillas: { nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
+  certificados: { nombre: "Modelos de certificado", descripcion: "Certificados que expide la entidad territorial" },
+  diagnosticos: { nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
+} as const;
+
+export type CategoriaBiblioteca = keyof typeof CATEGORIAS;
+
+/** Las categorías en el orden en que se muestran. */
+export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as CategoriaBiblioteca[];
+
+const DIAGNOSTICOS = new Set(["encuesta-diagnostico-dotacion-ie", "encuesta-diagnostica-tic", "cuadros-diagnostico-educacion"]);
+
+export function categoriaDe(doc: Pick<DocumentoReferencia, "id" | "tipo">): CategoriaBiblioteca {
+  if (doc.id.startsWith("certificado-")) return "certificados";
+  if (doc.tipo === "ejemplo" || DIAGNOSTICOS.has(doc.id)) return "diagnosticos";
+  if (doc.tipo === "lista") return "listas";
+  if (doc.tipo === "normativa") return "normativa";
+  return "plantillas";
+}
+
+/**
+ * En qué entregable del expediente se usa cada archivo. Las claves son ids del
+ * índice de la biblioteca; un test verifica que existan.
+ */
+export const ENTREGABLES_DE: Record<string, DocumentoRequisito[]> = {
+  "carta-presentacion-factibilidad": ["carta"],
+  "anexo-6-carta-prefactibilidad-fiducia": ["carta"],
+  "anexo-19-carta-prefactibilidad-convenio": ["carta"],
+  "anexo-22-carta-factibilidad-convenio": ["carta"],
+  "plantilla-requerimientos-mga": ["mga"],
+  "plantilla-documento-tecnico": ["mga"],
+  "plantilla-cronograma": ["mga"],
+  "checklist-documentos-mga": ["mga"],
+  "ejemplo-documento-tecnico": ["mga"],
+  "ejemplo-cronograma": ["mga"],
+  "anexo-8-matriz-riesgos": ["riesgos"],
+  "plantilla-presupuesto": ["presupuesto"],
+  "anexo-13-estructura-costos-fiducia": ["presupuesto"],
+  "anexo-23-estructura-costos-convenio": ["presupuesto"],
+  "ejemplo-presupuesto": ["presupuesto"],
+  "certificado-alcalde": ["certificados"],
+  "certificado-gobernador": ["certificados"],
+  "certificado-plan-etnodesarrollo": ["certificados"],
+  "certificado-precios-unitarios": ["certificados"],
+  "certificado-planeacion-departamental": ["certificados"],
+  "certificado-planeacion-municipal": ["certificados"],
+  "certificado-secretaria-educacion": ["certificados"],
+  "anexo-1-requisitos-viabilidad": ["sectoriales"],
+  "encuesta-diagnostico-dotacion-ie": ["sectoriales"],
+  "encuesta-diagnostica-tic": ["sectoriales"],
+  "cuadros-diagnostico-educacion": ["sectoriales"],
+};
+
+/** Quién lee cada archivo, con el nombre que se ve en la app. */
+export const LECTORES: Record<UsoReferencia, string> = {
+  evaluador: "Evaluador",
+  formulador: "Formulador",
+  chat: "Hugo",
+};
+
+const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".docx": "Word" };
+
+export function formatoDe(archivo: string) {
+  const extension = archivo.slice(archivo.lastIndexOf(".")).toLowerCase();
+  return { extension, formato: FORMATOS[extension] ?? extension.slice(1).toUpperCase() };
+}
