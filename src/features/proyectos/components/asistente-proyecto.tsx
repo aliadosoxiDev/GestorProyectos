@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { AlertTriangle, Building2, Check, FileCheck2, Info, Sparkles } from "lucide-react";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { actualizarProyecto, crearProyecto } from "../actions";
@@ -685,8 +686,8 @@ function AvisoFase({ aviso, onFactibilidad }: { aviso: string | null; onFactibil
 }
 
 /**
- * Opciones excluyentes como tarjetas con nombre, descripción e indicador visual
- * de selección. La modalidad va primero en el paso porque clasifica el proyecto.
+ * Opciones excluyentes como tarjetas con nombre, botón de información bajo demanda
+ * e indicador visual de selección.
  */
 function CampoTarjetas<T extends string>({
   nombre,
@@ -706,16 +707,18 @@ function CampoTarjetas<T extends string>({
   /** Columnas de la cuadrícula. */
   className?: string;
 }) {
+  const grupoId = useId();
   return (
     <fieldset className="space-y-1.5">
       <legend className="text-sm font-medium">{etiqueta}</legend>
       <div role="radiogroup" aria-invalid={errores ? true : undefined} className={`grid gap-3 ${className ?? ""}`}>
         {opciones.map((o) => {
           const elegida = valor === o.valor;
+          const inputId = `${grupoId}-${o.valor}`;
           return (
-            <label
+            <div
               key={o.valor}
-              className={`flex h-full cursor-pointer items-start justify-between gap-3 rounded-lg border p-3 text-sm transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/50 ${
+              className={`relative flex h-full items-center justify-between gap-2.5 rounded-lg border px-3.5 py-3 text-sm transition-colors has-[>input:focus-visible]:ring-3 has-[>input:focus-visible]:ring-ring/50 ${
                 elegida
                   ? "border-azul-marca bg-azul-marca/5 dark:border-azul-claro-marca dark:bg-azul-claro-marca/10"
                   : errores
@@ -723,22 +726,35 @@ function CampoTarjetas<T extends string>({
                     : "border-input hover:bg-slate-50 dark:hover:bg-white/5"
               }`}
             >
-              <input type="radio" name={nombre} value={o.valor} checked={elegida} onChange={() => onCambio(o.valor)} className="sr-only" />
-              <span className="min-w-0">
-                <span className="block font-medium text-slate-900 dark:text-slate-100">{o.nombre}</span>
-                <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{o.descripcion}</span>
-              </span>
-              <span
-                aria-hidden="true"
-                className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
-                  elegida
-                    ? "border-azul-marca bg-azul-marca text-white dark:border-azul-claro-marca dark:bg-azul-claro-marca dark:text-slate-950"
-                    : "border-slate-300 dark:border-white/25"
-                }`}
+              <input
+                id={inputId}
+                type="radio"
+                name={nombre}
+                value={o.valor}
+                checked={elegida}
+                onChange={() => onCambio(o.valor)}
+                className="sr-only"
+              />
+              <label
+                htmlFor={inputId}
+                className="min-w-0 flex-1 cursor-pointer font-medium leading-snug text-slate-900 after:absolute after:inset-0 after:content-[''] dark:text-slate-100"
               >
-                {elegida && <Check size={11} strokeWidth={3} />}
-              </span>
-            </label>
+                {o.nombre}
+              </label>
+              <div className="relative z-10 flex shrink-0 items-center gap-2">
+                <InfoOpcion nombre={o.nombre} descripcion={o.descripcion} />
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
+                    elegida
+                      ? "border-azul-marca bg-azul-marca text-white dark:border-azul-claro-marca dark:bg-azul-claro-marca dark:text-slate-950"
+                      : "border-slate-300 dark:border-white/25"
+                  }`}
+                >
+                  {elegida && <Check size={11} strokeWidth={3} />}
+                </span>
+              </div>
+            </div>
           );
         })}
       </div>
@@ -746,6 +762,28 @@ function CampoTarjetas<T extends string>({
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
     </fieldset>
+  );
+}
+
+/** Botón de información que muestra la explicación de una opción al pasar el cursor o hacer clic. */
+function InfoOpcion({ nombre, descripcion }: { nombre: string; descripcion: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={150}
+        closeDelay={100}
+        aria-label={`Información sobre ${nombre}`}
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-slate-200/70 aria-expanded:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200 dark:aria-expanded:bg-white/10 dark:aria-expanded:text-slate-200"
+      >
+        <Info size={14} />
+      </PopoverTrigger>
+      <PopoverContent side="top" align="center">
+        <p className="font-medium text-slate-900 dark:text-slate-100">{nombre}</p>
+        <p className="mt-1 text-slate-600 dark:text-slate-300">{descripcion}</p>
+      </PopoverContent>
+    </Popover>
   );
 }
 
