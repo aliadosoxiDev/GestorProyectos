@@ -123,7 +123,7 @@ export function ChatOxia({
   onCerrar,
 }: {
   proyectoId: string | null;
-  inicial: ConversacionInicial;
+  inicial?: ConversacionInicial;
   /** Sin documentos, el chat de un proyecto no tiene sobre qué responder. */
   tieneDocumentos?: boolean;
   /** Modelos que se pueden elegir. El primero es el de por defecto. */
@@ -132,10 +132,12 @@ export function ChatOxia({
   onCerrar?: () => void;
 }) {
   // Cambiar la llave reinicia useChat con otra conversación.
-  const [conversacion, setConversacion] = useState(inicial);
+  const [conversacion, setConversacion] = useState<ConversacionInicial>(
+    () => inicial ?? { id: crypto.randomUUID(), mensajes: [] },
+  );
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
-  const [hayMensajes, setHayMensajes] = useState(inicial.mensajes.length > 0);
+  const [hayMensajes, setHayMensajes] = useState(() => (inicial?.mensajes.length ?? 0) > 0);
   // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
 import { ChatOxia } from "@/features/chat/components/chat-oxia";
-import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
@@ -34,15 +33,11 @@ import { FoldText } from "@/components/ui/fold-text";
 import { formatoFechaCorta } from "@/lib/formato";
 
 async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]">["params"] }) {
-  const usuario = await requireUser();
+  await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, conversacion, modelos] = await Promise.all([
-    obtenerProyecto(id),
-    obtenerConversacionReciente(id, usuario.id),
-    modelosChat(),
-  ]);
+  const [proyecto, modelos] = await Promise.all([obtenerProyecto(id), modelosChat()]);
   if (!proyecto) notFound();
 
   const evaluacion = proyecto.evaluaciones[0];
@@ -192,8 +187,9 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       </div>
       <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10 dark:bg-[#0d0e12]">
         <ChatOxia
+          key={proyecto.id}
           proyectoId={proyecto.id}
-          inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }}
+          inicial={{ id: crypto.randomUUID(), mensajes: [] }}
           tieneDocumentos={hayDocumentos}
           modelos={modelos}
         />

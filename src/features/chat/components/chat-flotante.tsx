@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OrbeOxia } from "./orbe-oxia";
 import { cn } from "@/lib/utils";
-import type { ConversacionInicial, OpcionModelo } from "../types";
+import type { OpcionModelo } from "../types";
 import { ChatOxia } from "./chat-oxia";
 
 /**
@@ -12,7 +12,7 @@ import { ChatOxia } from "./chat-oxia";
  * se monta al abrirlo la primera vez y después solo se oculta: una respuesta
  * en curso sigue llegando aunque se cierre.
  */
-export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicial; modelos: OpcionModelo[] }) {
+export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
   const [abierto, setAbierto] = useState(false);
   const [montado, setMontado] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
@@ -70,7 +70,7 @@ export function ChatFlotante({ inicial, modelos }: { inicial: ConversacionInicia
           !abierto && "invisible translate-x-full",
         )}
       >
-        {montado && <ChatOxia proyectoId={null} inicial={inicial} modelos={modelos} onCerrar={cerrar} />}
+        {montado && <ChatOxia proyectoId={null} modelos={modelos} onCerrar={cerrar} />}
       </div>
     </>
   );

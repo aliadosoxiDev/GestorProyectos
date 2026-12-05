@@ -11,7 +11,6 @@ import { listarConversaciones } from "./listar-conversaciones";
 import { obtenerCartera } from "./obtener-cartera";
 import { obtenerConversacion } from "./obtener-conversacion";
 import { obtenerDetalleCartera } from "./obtener-detalle-cartera";
-import { obtenerConversacionReciente } from "./obtener-conversacion-reciente";
 
 async function conversacion(proyectoId: string | null, usuarioId: string, titulo: string) {
   const id = randomUUID();
@@ -69,7 +68,6 @@ describe("historial del chat contra Postgres", () => {
 
     expect((await listarConversaciones(null, usuarioId)).map((c) => c.id)).toEqual([deCartera]);
     expect((await listarConversaciones(proyecto.id, usuarioId)).map((c) => c.id)).toEqual([deProyecto]);
-    expect((await obtenerConversacionReciente(null, usuarioId))?.id).toBe(deCartera);
     expect(await obtenerConversacion(deProyecto, null, usuarioId)).toBeNull();
     expect(await obtenerConversacion(deCartera, proyecto.id, usuarioId)).toBeNull();
   });

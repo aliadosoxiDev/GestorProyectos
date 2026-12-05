@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatFlotante } from "@/features/chat/components/chat-flotante";
-import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { CarpetasProyectos } from "@/features/proyectos/components/carpetas-proyectos";
 import { MetricasProyectos } from "@/features/proyectos/components/metricas-proyectos";
@@ -35,11 +34,10 @@ async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searc
   );
 }
 
-/** Hugo sobre la cartera, con la última conversación de cartera de la persona. */
+/** Hugo sobre la cartera, siempre con una conversación vacía al abrir. */
 async function ChatCartera() {
-  const usuario = await requireUser();
-  const [conversacion, modelos] = await Promise.all([obtenerConversacionReciente(null, usuario.id), modelosChat()]);
-  return <ChatFlotante inicial={conversacion ?? { id: crypto.randomUUID(), mensajes: [] }} modelos={modelos} />;
+  await requireUser();
+  return <ChatFlotante modelos={await modelosChat()} />;
 }
 
 function Cargando() {
