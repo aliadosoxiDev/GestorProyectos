@@ -57,13 +57,15 @@ export default function LoginPage(props: PageProps<"/login">) {
           },
         ]}
       />
-      <div className="flex items-center justify-between pt-1 text-xs sm:text-sm">
+      <div className="flex items-center justify-center pt-1 text-xs sm:text-sm">
         <Link href="/login/recuperar" className="text-slate-500 transition-colors hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200">
           ¿Olvidaste tu contraseña?
         </Link>
+        {/* Registro público deshabilitado (app interna). Para reactivarlo, descomentar este enlace, /login/registro y `registrarse`.
         <Link href="/login/registro" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
           Crear cuenta
         </Link>
+        */}
       </div>
     </TarjetaAcceso>
   );

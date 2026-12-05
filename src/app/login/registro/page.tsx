@@ -1,3 +1,11 @@
+import { redirect } from "next/navigation";
+
+/** Registro público deshabilitado (app interna): redirige a /login. */
+export default function RegistroPage() {
+  redirect("/login");
+}
+
+/*
 import Link from "next/link";
 import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
 import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
@@ -44,3 +52,4 @@ export default function RegistroPage() {
     </TarjetaAcceso>
   );
 }
+*/

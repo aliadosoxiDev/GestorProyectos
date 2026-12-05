@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { correoAutorizado, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { entrarSchema, nuevaContrasenaSchema, recuperarSchema, registroSchema } from "./schemas";
+import { entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
 import type { EstadoAcceso } from "./types";
 
 /**
@@ -58,6 +58,7 @@ export async function entrar(_prev: EstadoAcceso, formData: FormData): Promise<E
   redirect("/");
 }
 
+/* Registro público deshabilitado (app interna). Para reactivarlo, restaurar `registroSchema` arriba y descomentar esta acción.
 export async function registrarse(_prev: EstadoAcceso, formData: FormData): Promise<EstadoAcceso> {
   const parsed = registroSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
@@ -79,6 +80,7 @@ export async function registrarse(_prev: EstadoAcceso, formData: FormData): Prom
   if (data.session) redirect("/");
   return { exito: `Te enviamos un enlace a ${correo} para confirmar tu cuenta.` };
 }
+*/
 
 export async function recuperarContrasena(_prev: EstadoAcceso, formData: FormData): Promise<EstadoAcceso> {
   const parsed = recuperarSchema.safeParse(Object.fromEntries(formData));
