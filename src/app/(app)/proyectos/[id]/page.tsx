@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AlertTriangle, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import { AlertTriangle, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
@@ -13,6 +13,10 @@ import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto } from "@/features/evaluaciones/pasos";
 import { AccionesProyecto } from "@/features/proyectos/components/acciones-proyecto";
+import { EditarDatosRegistro } from "@/features/proyectos/components/editar-datos-registro";
+import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
+import { textoMunicipios } from "@/features/proyectos/divipola";
+import { nombreTentativo } from "@/features/proyectos/identidad";
 import { ListaExpediente } from "@/features/proyectos/components/lista-expediente";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
@@ -27,6 +31,7 @@ import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { requireUser } from "@/lib/auth";
 import { FoldText } from "@/components/ui/fold-text";
+import { formatoFechaCorta } from "@/lib/formato";
 
 async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]">["params"] }) {
   const usuario = await requireUser();
@@ -48,10 +53,14 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   // Con un resultado vigente, volver a evaluar pasa a segundo plano.
   const resultadoVigente = Boolean(evaluacion) && !procesando && evaluacion?.estado !== "fallida" && !desactualizada;
 
-  const ubicacion = [proyecto.municipio, proyecto.departamento].filter(Boolean).join(", ");
-  const datos: { icono: ReactNode; etiqueta: string; valor: string }[] = [
-    { icono: <Building2 size={13} />, etiqueta: "Entidad", valor: proyecto.entidad },
-    ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion }] : []),
+  const ubicacion = [textoMunicipios(proyecto.departamento, proyecto.municipios), proyecto.departamento].filter(Boolean).join(", ");
+  // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
+  const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
+  const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn ? proyecto.radicadoEn : null;
+  const datos: { icono: ReactNode; etiqueta: string; valor: string; detalle?: string }[] = [
+    { icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad },
+    ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
+    ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion, detalle: detalleUbicacion }] : []),
     { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
     { icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre },
     { icono: <Milestone size={13} />, etiqueta: "Fase", valor: FASES_PROYECTO[proyecto.fase].nombre },
@@ -62,6 +71,9 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       ? [{ icono: <Hammer size={13} />, etiqueta: "Tipo de intervención", valor: TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre }]
       : []),
     ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
+    ...(proyecto.radicadoEn
+      ? [{ icono: <CalendarCheck size={13} />, etiqueta: "Radicado", valor: `Radicado el ${formatoFechaCorta(proyecto.radicadoEn)}` }]
+      : []),
   ];
 
   // En pantallas anchas Hugo ocupa un panel a la derecha con todo el alto y el
@@ -81,9 +93,14 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                     <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
                   </h1>
                 </div>
+                {nombreTentativo(proyecto) && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.
+                  </p>
+                )}
                 <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
                   {datos.map((d) => (
-                    <div key={d.etiqueta} title={d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
+                    <div key={d.etiqueta} title={d.detalle ?? d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
                       <dt className="shrink-0 text-slate-400 dark:text-slate-500">
                         {d.icono}
                         <span className="sr-only">{d.etiqueta}</span>
@@ -94,6 +111,14 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
                 </dl>
               </div>
               <div className="flex shrink-0 items-center gap-x-2">
+                <EditarDatosRegistro
+                  proyectoId={proyecto.id}
+                  nombre={proyecto.nombre}
+                  bpin={proyecto.bpin}
+                  contribuyente={proyecto.contribuyente}
+                  radicadoEn={proyecto.radicadoEn}
+                  mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
+                />
                 <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
                 <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
               </div>
@@ -102,6 +127,11 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
         </header>
 
         <div className="mx-auto w-full max-w-5xl pt-8 lg:px-6 lg:pb-8">
+          {radicado && (
+            <div className="mb-8">
+              <PlazoRevision modalidad={proyecto.modalidad} fase={proyecto.fase} opcion={proyecto.opcion} radicadoEn={radicado} />
+            </div>
+          )}
           {/* Sin espacio entre pasos: la línea que los une debe ser continua. */}
           <div>
           <SeccionPaso

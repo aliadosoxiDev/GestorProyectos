@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esColumnaAutomatica, puedeMover } from "./estados";
+import { esColumnaAutomatica, puedeMover, radicacionAlMover } from "./estados";
 
 describe("transiciones manuales del tablero", () => {
   it("no deja mover a mano las etapas del flujo de evaluación", () => {
@@ -20,5 +20,19 @@ describe("transiciones manuales del tablero", () => {
     expect(["borrador", "en_evaluacion", "en_revision"].every((e) => esColumnaAutomatica(e as never))).toBe(true);
     expect(esColumnaAutomatica("en_formulacion")).toBe(false);
     expect(esColumnaAutomatica("listo")).toBe(false);
+  });
+});
+
+describe("radicacionAlMover", () => {
+  const ahora = new Date("2026-12-04T15:00:00Z");
+
+  it("fija la radicación al pasar de listo a radicado", () => {
+    expect(radicacionAlMover("listo", "radicado", ahora)).toBe(ahora);
+  });
+
+  it("la borra al devolverlo a listo y no la toca en los demás casos", () => {
+    expect(radicacionAlMover("radicado", "listo", ahora)).toBeNull();
+    expect(radicacionAlMover("aprobado", "radicado", ahora)).toBeUndefined();
+    expect(radicacionAlMover("radicado", "rechazado", ahora)).toBeUndefined();
   });
 });

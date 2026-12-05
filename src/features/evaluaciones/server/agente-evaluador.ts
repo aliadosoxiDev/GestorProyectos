@@ -5,6 +5,7 @@ import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, Requis
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { lineasIdentidad } from "@/features/proyectos/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
@@ -22,7 +23,8 @@ export type EntradaEvaluador = {
     id: string;
     nombre: string;
     entidad: string;
-    municipio: string | null;
+    contribuyente: string | null;
+    municipios: string[];
     departamento: string | null;
     modalidad: Modalidad;
     opcion: OpcionVinculacion;
@@ -37,7 +39,7 @@ export type EntradaEvaluador = {
 
 const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
 
-Tu trabajo es revisar el expediente que entrega una entidad territorial y determinar, requisito por requisito, si los soportes están completos para presentar el proyecto por el mecanismo de Obras por Impuestos.
+Tu trabajo es revisar el expediente de un proyecto y determinar, requisito por requisito, si los soportes están completos para presentarlo por el mecanismo de Obras por Impuestos. El proyecto lo presenta el contribuyente con Aliados Oxi, no la entidad territorial: la entidad es la beneficiaria, y es quien expide certificaciones como la de sostenibilidad o la de afectación.
 
 Cómo trabajar:
 - Evalúa cada requisito del catálogo, sin omitir ninguno, usando su código exacto.
@@ -121,15 +123,11 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
               {
                 type: "text",
                 text:
-                  `Proyecto: ${proyecto.nombre}\nModalidad: ${MODALIDADES_PROYECTO[proyecto.modalidad].nombre}` +
+                  `${lineasIdentidad(proyecto).join("\n")}\nModalidad: ${MODALIDADES_PROYECTO[proyecto.modalidad].nombre}` +
                   `\nOpción de vinculación: ${OPCIONES_VINCULACION[proyecto.opcion].nombre}` +
                   `\nFase: ${FASES_PROYECTO[proyecto.fase].nombre}` +
                   `${proyecto.lineaInversion ? `\nLínea de inversión: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}` : ""}` +
                   `${proyecto.tipoIntervencion ? `\nTipo de intervención: ${TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}` : ""}` +
-                  `${proyecto.bpin ? `\nCódigo BPIN: ${proyecto.bpin}` : ""}` +
-                  `\nEntidad: ${proyecto.entidad}` +
-                  `${proyecto.municipio ? `\nMunicipio: ${proyecto.municipio}` : ""}` +
-                  `${proyecto.departamento ? `\nDepartamento: ${proyecto.departamento}` : ""}` +
                   `\nDocumentos en el expediente: ${documentos.length}` +
                   `\n\nEvalúa la completitud del expediente frente al catálogo.`,
               },

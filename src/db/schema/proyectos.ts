@@ -1,4 +1,4 @@
-import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { colorProyecto, estadoProyecto, faseProyecto, lineaInversion, modalidad, opcionVinculacion, tipoIntervencion } from "./enums";
 
@@ -7,10 +7,16 @@ export const proyectos = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     nombre: text("nombre").notNull(),
-    /** Entidad territorial que presenta el proyecto (gobernación, municipio...). */
+    /**
+     * Entidad territorial beneficiaria (gobernación, alcaldía...). No es quien
+     * presenta: el proyecto lo presenta el contribuyente con Aliados Oxi.
+     */
     entidad: text("entidad").notNull(),
+    /** Contribuyente que financia y presenta el proyecto, si ya se conoce. */
+    contribuyente: text("contribuyente"),
     departamento: text("departamento"),
-    municipio: text("municipio"),
+    /** Municipios que cubre, todos del departamento. Vacío si el proyecto es de todo el departamento o no se eligió. */
+    municipios: text("municipios").array().notNull().default([]),
     modalidad: modalidad("modalidad").notNull().default("oxi_reconstruccion"),
     /** Con modalidad y fase elige el catálogo de requisitos. Los proyectos anteriores quedaron en Fiducia. */
     opcion: opcionVinculacion("opcion").notNull().default("fiducia"),
@@ -20,8 +26,13 @@ export const proyectos = pgTable(
     lineaInversion: lineaInversion("linea_inversion"),
     /** Null en proyectos creados antes de pedirlo. */
     tipoIntervencion: tipoIntervencion("tipo_intervencion"),
-    /** Código BPIN del proyecto en el Banco de Proyectos (MGA), si ya lo tiene. */
+    /**
+     * Código BPIN del proyecto en el Banco de Proyectos (MGA), si ya lo tiene.
+     * Mientras no lo tenga, el nombre es tentativo: la MGA asigna el definitivo.
+     */
     bpin: text("bpin"),
+    /** Cuándo se radicó ante la ART. Desde ahí corren los plazos de revisión. */
+    radicadoEn: timestamp("radicado_en", { withTimezone: true }),
     /** Null mientras nadie lo elija: se usa uno derivado del id (ver `colorDe`). */
     color: colorProyecto("color"),
     estado: estadoProyecto("estado").notNull().default("borrador"),

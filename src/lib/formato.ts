@@ -14,3 +14,11 @@ export function formatoFechaCorta(fecha: Date | string) {
   const bogota = new Date(new Date(fecha).getTime() - 5 * 60 * 60 * 1000);
   return `${bogota.getUTCDate()} ${MESES[bogota.getUTCMonth()]}`;
 }
+
+/**
+ * Día civil guardado a medianoche UTC ("29 dic"), como las fechas de los
+ * plazos. Sin restar la hora de Colombia, que lo correría al día anterior.
+ */
+export function formatoDiaCorto(fecha: Date) {
+  return `${fecha.getUTCDate()} ${MESES[fecha.getUTCMonth()]}`;
+}

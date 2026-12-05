@@ -53,15 +53,28 @@ export function municipiosDe(departamento: string | null | undefined): readonly 
 const BOGOTA = "Bogotá, D.C.";
 
 /**
- * Entidades territoriales que corresponden a una ubicación: la gobernación del
- * departamento y la alcaldía del municipio. Bogotá es distrito capital y no
- * tiene gobernación.
+ * Entidades territoriales que pueden ser beneficiarias según la ubicación: la
+ * gobernación del departamento y, si el proyecto es de un solo municipio, su
+ * alcaldía. Uno de varios municipios suele ir con la gobernación como
+ * beneficiaria. Bogotá es distrito capital y no tiene gobernación.
  */
-export function entidadesDe(departamento: string | null | undefined, municipio: string | null | undefined): string[] {
+export function entidadesDe(departamento: string | null | undefined, municipios: readonly string[]): string[] {
   if (!departamento || !NOMBRES_DEPARTAMENTOS.includes(departamento)) return [];
   const entidades = departamento === BOGOTA ? [] : [`Gobernación de ${departamento}`];
-  if (municipio && municipiosDe(departamento).includes(municipio)) {
+  const [municipio] = municipios;
+  if (municipios.length === 1 && municipio && municipiosDe(departamento).includes(municipio)) {
     entidades.push(municipio === BOGOTA ? `Alcaldía Mayor de ${BOGOTA}` : `Alcaldía de ${municipio}`);
   }
   return entidades;
+}
+
+/**
+ * Cómo se lee la cobertura: el municipio, "N municipios" o "todos los
+ * municipios" cuando se eligieron todos los del departamento.
+ */
+export function textoMunicipios(departamento: string | null | undefined, municipios: readonly string[]): string | null {
+  if (municipios.length === 0) return null;
+  if (municipios.length === 1) return municipios[0] ?? null;
+  const total = municipiosDe(departamento).length;
+  return total > 0 && municipios.length === total ? "Todos los municipios" : `${municipios.length} municipios`;
 }

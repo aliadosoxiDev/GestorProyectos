@@ -21,7 +21,9 @@ import { CarrilHorizontal } from "@/components/carril-horizontal";
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
 import { COLORES_PROYECTO, colorDe } from "../colores";
-import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover, tituloDe } from "../estados";
+import { textoMunicipios } from "../divipola";
+import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover, radicacionAlMover, tituloDe } from "../estados";
+import { PlazoRevisionCorto } from "./plazo-revision";
 import type { ProyectoResumen } from "../types";
 
 /** Mensajes en español para lectores de pantalla durante el arrastre con teclado. */
@@ -38,7 +40,12 @@ function anuncios(nombreDe: (id: string | number) => string): Announcements {
 
 export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }) {
   const [optimistas, mover] = useOptimistic(proyectos, (actuales, { id, destino }: { id: string; destino: EstadoProyecto }) =>
-    actuales.map((p) => (p.id === id ? { ...p, estado: destino } : p)),
+    actuales.map((p) => {
+      if (p.id !== id) return p;
+      // Igual que en el servidor: radicarlo fija la fecha y devolverlo a listo la borra.
+      const radicadoEn = radicacionAlMover(p.estado, destino);
+      return { ...p, estado: destino, radicadoEn: radicadoEn === undefined ? p.radicadoEn : radicadoEn };
+    }),
   );
   const [, startTransition] = useTransition();
   // dnd-kit numera sus ids de accesibilidad con un contador global que no coincide entre servidor y navegador.
@@ -269,6 +276,7 @@ function TarjetaArrastrable({
 
 function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; movible?: boolean; levantada?: boolean }) {
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
+  const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
   return (
     <article
       className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 ${
@@ -284,7 +292,9 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
             {proyecto.bpin}
           </span>
         ) : (
-          <span className="text-slate-400 dark:text-slate-500">Sin BPIN</span>
+          <span className="text-slate-400 dark:text-slate-500" title="Nombre tentativo: la MGA asigna el definitivo al registrar el proyecto">
+            Sin BPIN, nombre tentativo
+          </span>
         )}
       </p>
       <div className="flex items-start justify-between gap-2">
@@ -302,8 +312,11 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
       </div>
       <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
         <span>{proyecto.entidad}</span>
-        {proyecto.municipio && <span>{proyecto.municipio}</span>}
+        {cobertura && <span>{cobertura}</span>}
       </p>
+      {proyecto.estado === "radicado" && proyecto.radicadoEn && (
+        <PlazoRevisionCorto modalidad={proyecto.modalidad} fase={proyecto.fase} opcion={proyecto.opcion} radicadoEn={new Date(proyecto.radicadoEn)} />
+      )}
       <div className="mt-3 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
         {proyecto.requisitosEvaluables > 0 ? (
           <span className="flex items-center gap-1 tabular-nums" title="Requisitos que cumple según la última evaluación">

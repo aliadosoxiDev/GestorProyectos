@@ -31,9 +31,17 @@ export const camposProyectoSchema = z.object({
   opcion: z.enum(OPCIONES, { error: "Elige la opción de vinculación" }),
   /** Fase en que se presenta: cambia la carta, la lista de verificación y los requisitos sectoriales. */
   fase: z.enum(FASES, { error: "Elige la fase" }),
-  entidad: z.string().trim().min(1, "Elige la entidad").min(3, "Mínimo 3 caracteres").max(200),
+  /** Entidad territorial beneficiaria. Quien presenta es el contribuyente con Aliados Oxi. */
+  entidad: z.string().trim().min(1, "Elige la entidad beneficiaria").min(3, "Mínimo 3 caracteres").max(200),
+  /** Contribuyente que financia y presenta el proyecto. Muchas veces aún no se conoce al estructurarlo. */
+  contribuyente: opcional(200),
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
-  municipio: opcional(100),
+  /** Municipios que cubre. Vacío si es de todo el departamento o aún no se sabe. */
+  municipios: z
+    .array(z.string().trim().min(1).max(100))
+    .max(200)
+    .optional()
+    .transform((v) => [...new Set(v ?? [])]),
   descripcion: opcional(5000),
   /** Define los requisitos sectoriales del Anexo 1 que se le exigen. */
   lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
@@ -43,15 +51,34 @@ export const camposProyectoSchema = z.object({
   bpin: opcional(20).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
 });
 
+/** Fecha de un `<input type="date">`: AAAA-MM-DD. Vacía es null. */
+const fechaDia = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || null)
+  .refine((v) => v === null || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`))), "Fecha inválida");
+
 /**
- * Departamento y municipio salen del catálogo DIVIPOLA, y el municipio debe ser
- * de ese departamento. La línea de inversión debe admitirla la modalidad con
- * la opción de vinculación elegida.
+ * Datos que llegan después de crear el proyecto y se corrigen en cualquier
+ * estado: el nombre definitivo y el BPIN que asigna la MGA al registrarlo, el
+ * contribuyente cuando se consigue y la fecha real de radicación.
+ */
+export const datosRegistroSchema = camposProyectoSchema
+  .pick({ nombre: true, bpin: true, contribuyente: true })
+  .extend({
+    radicadoEn: fechaDia.refine((v) => v === null || v <= new Date().toISOString().slice(0, 10), "La radicación no puede ser en el futuro"),
+  });
+
+/**
+ * Departamento y municipios salen del catálogo DIVIPOLA, y los municipios
+ * deben ser de ese departamento. La línea de inversión debe admitirla la
+ * modalidad con la opción de vinculación elegida.
  */
 export const crearProyectoSchema = camposProyectoSchema
-  .refine((d) => d.municipio === null || municipiosDe(d.departamento).includes(d.municipio), {
-    path: ["municipio"],
-    message: "Elige un municipio del departamento",
+  .refine((d) => d.municipios.every((m) => municipiosDe(d.departamento).includes(m)), {
+    path: ["municipios"],
+    message: "Elige municipios del departamento",
   })
   .refine((d) => lineasAdmitidas(d.modalidad, d.opcion).includes(d.lineaInversion), {
     path: ["lineaInversion"],

@@ -40,3 +40,14 @@ export const puedeMover = (origen: EstadoProyecto, destino: EstadoProyecto) =>
 /** Columnas que solo cambia el flujo automático: nadie arrastra hacia ni desde ellas. */
 export const esColumnaAutomatica = (estado: EstadoProyecto) =>
   destinosManuales(estado).length === 0 && !Object.values(TRANSICIONES_MANUALES).some((d) => d.includes(estado));
+
+/**
+ * Qué pasa con la fecha de radicación al mover el proyecto: pasar de listo a
+ * radicado la fija hoy, y devolverlo a listo la borra porque ya no está
+ * radicado. Undefined: no se toca (p. ej. de aprobado de vuelta a radicado).
+ */
+export function radicacionAlMover(origen: EstadoProyecto, destino: EstadoProyecto, ahora = new Date()): Date | null | undefined {
+  if (origen === "listo" && destino === "radicado") return ahora;
+  if (destino === "listo") return null;
+  return undefined;
+}

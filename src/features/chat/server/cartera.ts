@@ -10,7 +10,9 @@ import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { seguimientoRevision } from "@/features/proyectos/plazos";
 import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-cartera";
+import { buscarProyectosPorReferencia } from "../data/buscar-proyectos-por-referencia";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
 
@@ -28,6 +30,8 @@ Estás en la página de inicio: respondes preguntas del equipo sobre la cartera 
 Cómo responder:
 - Básate solo en el resumen de la cartera, en lo que devuelvan las herramientas y en la biblioteca. No inventes proyectos, cifras, fechas ni datos de las entidades.
 - Nombra los proyectos por su nombre exacto y, si lo tienen, su código BPIN: es como el equipo los identifica. Cuando compares o listes varios, usa una tabla.
+- Un proyecto sin BPIN tiene nombre tentativo: la MGA le asigna el definitivo al registrarlo. Si importa, dilo.
+- La entidad territorial de cada proyecto es la beneficiaria. Los proyectos los presenta el contribuyente con Aliados Oxi, no la entidad.
 - El resumen solo trae los nombres de los documentos, no su contenido. Para el detalle de un proyecto (requisitos que cumple o no, justificaciones, acciones pendientes, riesgos) usa consultarProyecto. Si la pregunta es sobre lo que dice un documento por dentro, dilo y sugiere abrir el chat del proyecto, que sí lee el expediente.
 - Que un documento tenga un nombre no prueba lo que contiene: cuando concluyas algo por el nombre, dilo.
 - Si un proyecto no tiene evaluación vigente, dilo en vez de suponer su resultado.
@@ -52,7 +56,23 @@ function resultadoEvaluacion(p: ProyectoCartera): string {
   return `Última evaluación (${estado}, ${fecha(evaluacion.createdAt)}): cumplen ${n("cumple")} de ${evaluables} requisitos, ${n("parcial")} parciales, ${n("no_cumple")} no cumplen, ${n("no_aplica")} no aplican.`;
 }
 
-function lineaDeProyecto(p: ProyectoCartera): string {
+function ubicacion(p: ProyectoCartera): string {
+  const municipios =
+    p.municipios.length === 0 ? "" : p.municipios.length === 1 ? `. Municipio: ${p.municipios[0]}` : `. Municipios (${p.municipios.length}): ${p.municipios.join(", ")}`;
+  return `${municipios}${p.departamento ? `. Departamento: ${p.departamento}` : ""}`;
+}
+
+/** Mientras está radicado, cuándo vence el plazo máximo de revisión de la norma. */
+function radicacion(p: ProyectoCartera, hoy: Date): string {
+  if (!p.radicadoEn) return "";
+  const texto = ` Radicado ${fecha(p.radicadoEn)}.`;
+  if (p.estado !== "radicado") return texto;
+  const s = seguimientoRevision({ ...p, radicadoEn: p.radicadoEn }, hoy);
+  const estado = s.diasRestantes >= 0 ? `faltan ${s.diasRestantes} días hábiles` : `venció hace ${-s.diasRestantes} días hábiles`;
+  return `${texto} Plazo máximo de revisión (${s.diasTotales} días hábiles según el manual): ${fecha(s.vence)}, ${estado}.`;
+}
+
+function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
   const nombres = p.documentos.slice(0, MAX_DOCUMENTOS_RESUMEN).map((d) => d.nombre);
   const resto = p.documentos.length - nombres.length;
   const documentos =
@@ -60,10 +80,10 @@ function lineaDeProyecto(p: ProyectoCartera): string {
       ? "Sin documentos."
       : `Documentos (${p.documentos.length}, el más reciente primero): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
-    `- ${p.nombre} [id ${p.id}]`,
-    `  Entidad: ${p.entidad}${p.municipio ? `. Municipio: ${p.municipio}` : ""}${p.departamento ? `. Departamento: ${p.departamento}` : ""}.`,
-    `  Estado: ${tituloDe(p.estado)}. Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}${p.bpin ? ` BPIN: ${p.bpin}.` : ""}`,
-    `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.`,
+    `- ${p.nombre}${p.bpin ? ` (BPIN ${p.bpin})` : " (sin BPIN, nombre tentativo)"}`,
+    `  Beneficiaria: ${p.entidad}${ubicacion(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.`,
+    `  Estado: ${tituloDe(p.estado)}. Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}`,
+    `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.${radicacion(p, hoy)}`,
     `  ${documentos}`,
     `  ${resultadoEvaluacion(p)}`,
   ].join("\n");
@@ -84,7 +104,7 @@ export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()):
   const resumen =
     visibles.length === 0
       ? "[Todavía no hay proyectos registrados.]"
-      : `Proyectos (${visibles.length}), el actualizado más recientemente primero:\n${visibles.map(lineaDeProyecto).join("\n")}${recorte}`;
+      : `Proyectos (${visibles.length}), el actualizado más recientemente primero:\n${visibles.map((p) => lineaDeProyecto(p, hoy)).join("\n")}${recorte}`;
 
   return {
     role: "user",
@@ -113,12 +133,22 @@ export function herramientasCartera() {
         "Trae el detalle de un proyecto de la cartera: la lista completa de documentos y la misma evaluación del resumen (la última con dictamen vigente) con el veredicto, la justificación y la acción requerida de cada requisito, más el resumen y los riesgos. " +
         "No trae el contenido de los documentos. Úsala cuando la pregunta baje a requisitos, faltantes o riesgos de un proyecto.",
       inputSchema: z.object({
-        proyectoId: z.string().describe("El id del proyecto, tal como sale en el resumen de la cartera ([id ...])."),
+        proyecto: z.string().describe("El código BPIN del proyecto o su nombre exacto, tal como salen en el resumen de la cartera."),
       }),
-      execute: async ({ proyectoId }) => {
-        const id = z.uuid().safeParse(proyectoId.trim());
-        const proyecto = id.success ? await obtenerDetalleCartera(id.data) : undefined;
-        if (!proyecto) return { encontrado: false, aviso: "No hay un proyecto con ese id. Usa un id del resumen de la cartera." };
+      execute: async ({ proyecto: referencia }) => {
+        const candidatos = await buscarProyectosPorReferencia(referencia);
+        if (candidatos.length === 0)
+          return { encontrado: false, aviso: "No hay un proyecto con ese BPIN o nombre. Usa el nombre exacto o el BPIN del resumen de la cartera." };
+        if (candidatos.length > 1)
+          return {
+            encontrado: false,
+            aviso: "Esa referencia coincide con varios proyectos. Pregunta a cuál se refiere o vuelve a llamar con el nombre exacto o el BPIN.",
+            candidatos: candidatos.map((c) => ({ nombre: c.nombre, bpin: c.bpin, entidad: c.entidad })),
+          };
+
+        const [unico] = candidatos;
+        const proyecto = unico ? await obtenerDetalleCartera(unico.id) : undefined;
+        if (!proyecto) return { encontrado: false, aviso: "El proyecto ya no existe." };
 
         const evaluacion = proyecto.evaluaciones[0];
         return {

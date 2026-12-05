@@ -45,6 +45,10 @@ se crea con su primer documento.
 
 - [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
 
+### Producto
+
+- [Proyectos: ficha, cobertura y plazos de revisión](producto/proyectos.md)
+
 ### Operaciones
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)

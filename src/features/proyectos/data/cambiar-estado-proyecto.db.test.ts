@@ -36,4 +36,15 @@ describe("cambiarEstadoProyecto contra Postgres", () => {
     const [guardado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
     expect(["en_evaluacion", "rechazado"]).toContain(guardado.estado);
   });
+
+  it("guarda la fecha de radicación cuando se la pasan y la deja si no", async () => {
+    const proyecto = await crearProyecto({ estado: "listo" });
+    const radicado = new Date("2026-12-04T15:00:00Z");
+
+    await cambiarEstadoProyecto(proyecto.id, "listo", "radicado", radicado);
+    await cambiarEstadoProyecto(proyecto.id, "radicado", "aprobado");
+
+    const [guardado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
+    expect(guardado.radicadoEn).toEqual(radicado);
+  });
 });

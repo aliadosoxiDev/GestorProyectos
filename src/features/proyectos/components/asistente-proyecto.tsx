@@ -16,8 +16,9 @@ import type { DocumentoVisor } from "../types";
 import { IconoDocumento } from "./icono-documento";
 import { QuitarDocumento } from "./quitar-documento";
 import { SubirDocumentos } from "./subir-documentos";
+import { SelectorMunicipios } from "./selector-municipios";
 import { VisorDocumentoModal } from "./visor-documento-modal";
-import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
+import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS, textoMunicipios } from "../divipola";
 import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
 import { avisoFase, FASES, FASES_PROYECTO } from "../fases";
 import { entidadNacionalCompetente, lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
@@ -38,7 +39,8 @@ import { formatoTamano } from "@/lib/formato";
  */
 
 /** Modalidad, opción, fase, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
-type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion"> & {
+type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "municipios"> & {
+  municipios: string[];
   modalidad: Modalidad | "";
   opcion: OpcionVinculacion | "";
   fase: FaseProyecto | "";
@@ -59,7 +61,7 @@ const PASO_DATOS = camposProyectoSchema.pick({
   descripcion: true,
 });
 /** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
-const CAMPOS_OBLIGATORIOS: Campo[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
+const CAMPOS_OBLIGATORIOS: Exclude<Campo, "municipios">[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
@@ -69,8 +71,9 @@ const VACIO: Datos = {
   nombre: "",
   bpin: "",
   entidad: "",
+  contribuyente: "",
   departamento: "",
-  municipio: "",
+  municipios: [],
   descripcion: "",
   modalidad: "",
   opcion: "",
@@ -104,7 +107,8 @@ export function AsistenteProyecto({
   const [otraEntidad, setOtraEntidad] = useState(false);
 
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
-  const tieneBorradorLocal = !proyectoId && Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0);
+  const tieneBorradorLocal =
+    !proyectoId && (datos.municipios.length > 0 || Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0));
   const entidadNacional =
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
 
@@ -139,12 +143,12 @@ export function AsistenteProyecto({
   }
 
   /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
-  function cambiarUbicacion(cambio: Pick<Datos, "departamento" | "municipio">) {
+  function cambiarUbicacion(cambio: Pick<Datos, "departamento" | "municipios">) {
     const nuevo = { ...datos, ...cambio };
-    const vigente = !datos.entidad || otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipio).includes(datos.entidad);
+    const vigente = !datos.entidad || otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipios).includes(datos.entidad);
     setDatos(vigente ? nuevo : { ...nuevo, entidad: "" });
     setAvisoEntidad(vigente ? null : "Se limpió la entidad anterior porque no corresponde a la nueva ubicación.");
-    limpiarErrores("departamento", "municipio");
+    limpiarErrores("departamento", "municipios");
   }
 
   function elegirEntidad(valor: string) {
@@ -359,8 +363,9 @@ export function AsistenteProyecto({
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
                   <CampoTexto
                     id="nombre"
-                    etiqueta="Nombre del proyecto"
+                    etiqueta="Nombre tentativo del proyecto"
                     placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
+                    ayuda="La MGA asigna el nombre definitivo al registrar los objetivos. Lo actualizas con el BPIN en Datos de registro."
                     valor={datos.nombre}
                     onCambio={cambiar("nombre")}
                     errores={errores.nombre}
@@ -403,9 +408,9 @@ export function AsistenteProyecto({
           <Step title="Ubicación">
             <div className="space-y-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Territorio y entidad proponente</h2>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Territorio y beneficiario</h2>
                 <p className="text-xs text-muted-foreground">
-                  Si el proyecto corresponde a un departamento y municipio, elígelos para filtrar las entidades territoriales.
+                  El proyecto lo presenta el contribuyente con Aliados Oxi. Aquí va el territorio que cubre y la entidad territorial que se beneficia.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -415,31 +420,38 @@ export function AsistenteProyecto({
                   placeholder="Elige un departamento"
                   opciones={NOMBRES_DEPARTAMENTOS}
                   valor={datos.departamento}
-                  // El municipio depende del departamento: al cambiarlo se limpia.
-                  onCambio={(v) => v !== datos.departamento && cambiarUbicacion({ departamento: v, municipio: "" })}
+                  // Los municipios dependen del departamento: al cambiarlo se limpian.
+                  onCambio={(v) => v !== datos.departamento && cambiarUbicacion({ departamento: v, municipios: [] })}
                   errores={errores.departamento}
                 />
-                <CampoSeleccion
-                  id="municipio"
-                  etiqueta="Municipio (opcional)"
-                  placeholder={datos.departamento ? "Elige un municipio" : "Elige primero el departamento"}
-                  opciones={municipiosDe(datos.departamento)}
-                  valor={datos.municipio}
-                  onCambio={(v) => cambiarUbicacion({ departamento: datos.departamento, municipio: v })}
-                  errores={errores.municipio}
-                  deshabilitado={!datos.departamento}
-                />
+                <div className="space-y-1">
+                  <label htmlFor="municipios" className="text-sm font-medium">
+                    Municipios (opcional)
+                  </label>
+                  <SelectorMunicipios
+                    id="municipios"
+                    placeholder={datos.departamento ? "Elige uno o varios" : "Elige primero el departamento"}
+                    opciones={municipiosDe(datos.departamento)}
+                    valor={datos.municipios}
+                    onCambio={(municipios) => cambiarUbicacion({ departamento: datos.departamento, municipios })}
+                    errores={errores.municipios}
+                    deshabilitado={!datos.departamento}
+                  />
+                </div>
               </div>
               <div className="space-y-2">
                 <CampoSeleccion
                   id="entidad"
-                  etiqueta="Entidad territorial"
+                  etiqueta="Entidad territorial beneficiaria"
                   placeholder={datos.departamento ? "Elige la entidad" : "Elige primero el departamento o elige Otra entidad"}
-                  opciones={[...entidadesDe(datos.departamento, datos.municipio), OTRA_ENTIDAD]}
+                  opciones={[...entidadesDe(datos.departamento, datos.municipios), OTRA_ENTIDAD]}
                   valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}
                   onCambio={elegirEntidad}
                   errores={otraEntidad ? undefined : errores.entidad}
                 />
+                {datos.municipios.length > 1 && !otraEntidad && (
+                  <p className="text-xs text-muted-foreground">Con varios municipios la beneficiaria suele ser la gobernación.</p>
+                )}
                 {avisoEntidad && (
                   <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
                     <Info size={13} className="shrink-0" />
@@ -457,6 +469,16 @@ export function AsistenteProyecto({
                   errores={errores.entidad}
                 />
               )}
+              <CampoTexto
+                id="contribuyente"
+                etiqueta="Contribuyente (opcional)"
+                placeholder="Ej. Empresa S.A.S."
+                ayuda="Quien financia y presenta el proyecto con Aliados Oxi. Si aún no lo tienen, lo agregas después en Datos de registro."
+                maxLength={200}
+                valor={datos.contribuyente ?? ""}
+                onCambio={cambiar("contribuyente")}
+                errores={errores.contribuyente}
+              />
             </div>
           </Step>
 
@@ -500,7 +522,7 @@ export function AsistenteProyecto({
                   <p className="text-base font-semibold text-slate-900 dark:text-slate-100">{datos.nombre}</p>
                   <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                     <span>{datos.entidad}</span>
-                    {datos.municipio && <span>{datos.municipio}</span>}
+                    {textoMunicipios(datos.departamento, datos.municipios) && <span>{textoMunicipios(datos.departamento, datos.municipios)}</span>}
                     {datos.departamento && <span>{datos.departamento}</span>}
                     {datos.bpin?.trim() && <span>BPIN {datos.bpin.trim()}</span>}
                   </p>
@@ -615,7 +637,7 @@ function Resumen({
   paso: number;
   onEditarDatos: () => void;
 }) {
-  const ubicacion = [datos.municipio, datos.departamento].filter(Boolean).join(", ");
+  const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
   const entidadNacional =
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
   const completados = CAMPOS_OBLIGATORIOS.filter((c) => Boolean(datos[c]?.trim())).length;
@@ -628,7 +650,8 @@ function Resumen({
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
     ["Nombre", datos.nombre],
     ["BPIN", datos.bpin],
-    ["Entidad territorial", datos.entidad],
+    ["Beneficiaria", datos.entidad],
+    ["Contribuyente", datos.contribuyente ?? undefined],
     ["Entidad nacional", entidadNacional],
     ["Ubicación", ubicacion],
     ["Documentos", documentos > 0 ? String(documentos) : undefined],
@@ -797,6 +820,7 @@ function CampoTexto({
   onCambio,
   errores,
   placeholder,
+  ayuda,
   inputMode,
   maxLength,
 }: {
@@ -806,6 +830,7 @@ function CampoTexto({
   onCambio: (valor: string) => void;
   errores?: string[];
   placeholder?: string;
+  ayuda?: string;
   inputMode?: "numeric";
   maxLength?: number;
 }) {
@@ -827,6 +852,7 @@ function CampoTexto({
           onCambio(maxLength ? limpio.slice(0, maxLength) : limpio);
         }}
       />
+      {ayuda && <p className="text-xs text-muted-foreground">{ayuda}</p>}
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}

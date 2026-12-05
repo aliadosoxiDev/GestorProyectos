@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 
 import "./glide-select.css";
 
@@ -23,7 +23,8 @@ import "./glide-select.css";
  * El menú se monta en un portal con posición fija para que no lo recorten
  * contenedores con `overflow: hidden`, como el Stepper. Con listas largas el
  * menú hace scroll y el teclado admite búsqueda por tecleo (sin tildes).
- * Con `searchable` el disparador es un campo de texto que filtra la lista.
+ * Con `searchable` en selección única el disparador es un campo de texto;
+ * con `multiple` muestra checkboxes, buscador interno y botones Todos/Ninguno.
  */
 
 const SIZES = {
@@ -31,10 +32,10 @@ const SIZES = {
   md: { chip: 32, row: 30, font: 13 },
   lg: { chip: 44, row: 40, font: 14 },
 } as const;
-const PAD = 4;
 const GAP = 1;
 const MENU_GAP = 6;
 const MENU_MAX = 288;
+const MENU_MAX_CABECERA = 340;
 const MARGEN = 8;
 const TECLEO_MS = 600;
 /** Reloj del tecleo, fuera del componente: solo se lee en manejadores de eventos. */
@@ -73,11 +74,8 @@ const typeaheadIndex = (items: Item[], from: number, texto: string, incluir: boo
   return from;
 };
 
-export type GlideSelectProps = {
+type GlideSelectBaseProps = {
   options: readonly GlideSelectOption[];
-  value?: string;
-  defaultValue?: string;
-  onChange?: (value: string, item: Item) => void;
   placeholder?: string;
   showTags?: boolean;
   size?: keyof typeof SIZES;
@@ -92,8 +90,10 @@ export type GlideSelectProps = {
   disabled?: boolean;
   /** Ocupa todo el ancho disponible, como un campo de formulario. */
   fullWidth?: boolean;
-  /** El disparador es un campo de texto que filtra las opciones al escribir. */
+  /** En selección única el disparador filtra al escribir; en múltiple abre un buscador dentro del menú. */
   searchable?: boolean;
+  /** Placeholder del buscador dentro del menú en modo múltiple. */
+  searchPlaceholder?: string;
   /** Texto cuando el filtro no deja opciones. */
   emptyText?: string;
   /** Id del disparador, para enlazarlo con un `<label htmlFor>`. */
@@ -103,45 +103,82 @@ export type GlideSelectProps = {
   className?: string;
 };
 
-export function GlideSelect({
-  options,
-  value,
-  defaultValue,
-  onChange,
-  placeholder = "Elige una opción",
-  showTags = true,
-  size = "md",
-  radius = 10,
-  menuWidth = 176,
-  placement = "bottom",
-  align = "left",
-  popDuration = 180,
-  glideDuration = 220,
-  rememberPosition = true,
-  disabled = false,
-  fullWidth = false,
-  searchable = false,
-  emptyText = "Sin resultados",
-  id: idProp,
-  ariaLabel,
-  ariaInvalid,
-  className = "",
-}: GlideSelectProps) {
+export type GlideSelectProps =
+  | (GlideSelectBaseProps & {
+      multiple?: false;
+      value?: string;
+      defaultValue?: string;
+      onChange?: (value: string, item: Item) => void;
+    })
+  | (GlideSelectBaseProps & {
+      multiple: true;
+      value?: readonly string[];
+      defaultValue?: readonly string[];
+      onChange?: (values: string[], items: Item[]) => void;
+      /** Texto del disparador cuando hay opciones marcadas. */
+      formatSummary?: (selected: readonly Item[], total: number) => ReactNode;
+      /** Muestra el contador y los botones Todos y Ninguno en el menú. */
+      showBulkActions?: boolean;
+      allLabel?: string;
+      clearLabel?: string;
+    });
+
+export function GlideSelect(props: GlideSelectProps) {
+  const {
+    options,
+    placeholder = "Elige una opción",
+    showTags = true,
+    size = "md",
+    radius = 10,
+    menuWidth = 176,
+    placement = "bottom",
+    align = "left",
+    popDuration = 180,
+    glideDuration = 220,
+    rememberPosition = true,
+    disabled = false,
+    fullWidth = false,
+    searchable = false,
+    searchPlaceholder = "Buscar",
+    emptyText = "Sin resultados",
+    id: idProp,
+    ariaLabel,
+    ariaInvalid,
+    className = "",
+  } = props;
+
+  const multiple = props.multiple === true;
+  const showBulkActions = props.multiple === true ? (props.showBulkActions ?? true) : false;
+  const allLabel = props.multiple === true ? (props.allLabel ?? "Todos") : "Todos";
+  const clearLabel = props.multiple === true ? (props.clearLabel ?? "Ninguno") : "Ninguno";
+  const formatSummary = props.multiple === true ? props.formatSummary : undefined;
+
   const todas = options.map(norm);
-  const [inner, setInner] = useState(defaultValue ?? "");
-  const current = value ?? inner;
-  const elegida = todas.find((it) => it.value === current);
+  const [innerSingle, setInnerSingle] = useState(!props.multiple ? (props.defaultValue ?? "") : "");
+  const [innerMany, setInnerMany] = useState<string[]>(() =>
+    props.multiple && props.defaultValue ? [...props.defaultValue] : [],
+  );
+
+  const currentSingle = !props.multiple ? (props.value ?? innerSingle) : "";
+  const currentMany = props.multiple ? (props.value ?? innerMany) : [];
+  const selectedSet = new Set(currentMany);
+  const elegida = !multiple ? todas.find((it) => it.value === currentSingle) : undefined;
+  const elegidas = multiple ? todas.filter((it) => selectedSet.has(it.value)) : [];
+
   const [phase, setPhase] = useState<Fase>("closed");
   const [consulta, setConsulta] = useState("");
   // Con búsqueda, el menú y los índices se refieren a la lista filtrada.
-  const items = searchable && phase === "open" ? filtrar(todas, consulta) : todas;
-  const selected = items.findIndex((it) => it.value === current);
+  const items = searchable && phase !== "closed" ? filtrar(todas, consulta) : todas;
+  const selected = !multiple ? items.findIndex((it) => it.value === currentSingle) : -1;
   const [active, setActive] = useState<number | null>(null);
+
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement & HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const instant = useRef(false);
   const porTeclado = useRef(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -152,6 +189,8 @@ export function GlideSelect({
   const id = idProp ?? autoId;
   const S = SIZES[size] ?? SIZES.md;
   const step = S.row + GAP;
+  const hasHeader = multiple && (searchable || showBulkActions);
+  const singleSearch = searchable && !multiple;
 
   // Si se deshabilita con el menú abierto, se cierra en el mismo render.
   if (disabled && phase !== "closed") {
@@ -178,14 +217,16 @@ export function GlideSelect({
     const trigger = triggerRef.current;
     if (!el || !trigger) return;
     const r = trigger.getBoundingClientRect();
-    const alto = Math.min(el.scrollHeight, MENU_MAX);
+    el.style.maxHeight = "";
+    const limite = hasHeader ? MENU_MAX_CABECERA : MENU_MAX;
+    const alto = Math.min(el.scrollHeight, limite);
     const abajo = window.innerHeight - r.bottom - MENU_GAP - MARGEN;
     const arriba = r.top - MENU_GAP - MARGEN;
     const lado =
       placement === "bottom" ? (alto > abajo && arriba > abajo ? "top" : "bottom") : alto > arriba && abajo > arriba ? "bottom" : "top";
     const ancho = Math.max(menuWidth, r.width);
     el.style.width = `${ancho}px`;
-    el.style.maxHeight = `${Math.max(S.row * 3, Math.min(MENU_MAX, lado === "bottom" ? abajo : arriba))}px`;
+    el.style.maxHeight = `${Math.max(S.row * 3, Math.min(limite, lado === "bottom" ? abajo : arriba))}px`;
     el.style.left = `${align === "left" ? r.left : r.right - ancho}px`;
     el.style.top = lado === "bottom" ? `${r.bottom + MENU_GAP}px` : "";
     el.style.bottom = lado === "top" ? `${window.innerHeight - r.top + MENU_GAP}px` : "";
@@ -194,7 +235,7 @@ export function GlideSelect({
   };
 
   const verActiva = (i: number) => {
-    menuRef.current?.querySelector(`[data-index="${i}"]`)?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector(`[data-index="${i}"]`)?.scrollIntoView({ block: "nearest" });
   };
 
   useLayoutEffect(() => {
@@ -202,7 +243,7 @@ export function GlideSelect({
     const el = menuRef.current;
     if (!el) return;
     posicionar();
-    if (selected >= 0) verActiva(selected);
+    if (!multiple && selected >= 0) verActiva(selected);
     el.style.transitionDuration = instant.current ? "0ms" : "";
     el.dataset.state = "closed";
     void el.offsetHeight;
@@ -210,10 +251,13 @@ export function GlideSelect({
     const p = pillRef.current;
     if (p) {
       p.style.transition = "none";
-      p.style.transform = `translateY(${Math.max(0, selected) * step}px)`;
+      p.style.transform = `translateY(${Math.max(0, !multiple ? selected : 0) * step}px)`;
       p.style.opacity = "0";
       void p.offsetHeight;
       p.style.transition = "";
+    }
+    if (multiple && searchable) {
+      searchRef.current?.focus({ preventScroll: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -222,7 +266,7 @@ export function GlideSelect({
   useLayoutEffect(() => {
     if (phase !== "open" || !searchable) return;
     posicionar();
-    if (menuRef.current) menuRef.current.scrollTop = 0;
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consulta]);
 
@@ -247,37 +291,66 @@ export function GlideSelect({
     clearTimeout(closeTimer.current);
     instant.current = true;
     porTeclado.current = viaKey;
-    setActive(selected >= 0 ? selected : viaKey ? 0 : null);
+    setActive(!multiple && selected >= 0 ? selected : viaKey ? 0 : null);
     setPhase("open");
   };
+
   const close = (mode: "instant" | "pop") => {
     setActive(null);
-    setConsulta("");
     scrub.current = null;
     clearTimeout(closeTimer.current);
     const el = menuRef.current;
     if (mode === "instant" || !el) {
+      setConsulta("");
       setPhase("closed");
       return;
     }
     el.style.transitionDuration = "";
     el.dataset.state = "closed";
     setPhase("closing");
-    closeTimer.current = setTimeout(() => setPhase("closed"), popOut + 20);
+    closeTimer.current = setTimeout(() => {
+      setConsulta("");
+      setPhase("closed");
+    }, popOut + 20);
   };
+
   const pick = (i: number, viaKey: boolean) => {
     const it = items[i];
     if (!it) {
-      close("instant");
+      if (!multiple) close("instant");
       return;
     }
-    if (it.value !== current) {
-      if (value === undefined) setInner(it.value);
-      onChange?.(it.value, it);
+    if (props.multiple) {
+      const siguiente = new Set(currentMany);
+      if (siguiente.has(it.value)) siguiente.delete(it.value);
+      else siguiente.add(it.value);
+      // Conserva el orden original de `options` aunque se marquen en otro orden.
+      const nextItems = todas.filter((op) => siguiente.has(op.value));
+      const nextValues = nextItems.map((op) => op.value);
+      if (props.value === undefined) setInnerMany(nextValues);
+      props.onChange?.(nextValues, nextItems);
+      return;
+    }
+    if (it.value !== currentSingle) {
+      if (props.value === undefined) setInnerSingle(it.value);
+      props.onChange?.(it.value, it);
       if (!viaKey && rootRef.current) rootRef.current.dataset.swap = "";
     }
     close("instant");
     triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const selectAll = () => {
+    if (!props.multiple || elegidas.length === todas.length) return;
+    const nextValues = todas.map((op) => op.value);
+    if (props.value === undefined) setInnerMany(nextValues);
+    props.onChange?.(nextValues, todas);
+  };
+
+  const clearAll = () => {
+    if (!props.multiple || elegidas.length === 0) return;
+    if (props.value === undefined) setInnerMany([]);
+    props.onChange?.([], []);
   };
 
   const buscar = (texto: string) => {
@@ -290,12 +363,20 @@ export function GlideSelect({
     }
   };
 
+  const moverActiva = (destino: number) => {
+    const n = items.length;
+    if (n === 0) return;
+    instant.current = true;
+    porTeclado.current = true;
+    setActive(Math.min(n - 1, Math.max(0, destino)));
+  };
+
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement | HTMLInputElement>) => {
     const k = e.key;
     const n = items.length;
     const cur = active ?? Math.max(0, selected);
     if (phase !== "open") {
-      if (k === "Enter" || (k === " " && !searchable) || k === "ArrowDown" || k === "ArrowUp") {
+      if (k === "Enter" || (k === " " && !singleSearch) || k === "ArrowDown" || k === "ArrowUp") {
         e.preventDefault();
         open(true);
       }
@@ -303,25 +384,40 @@ export function GlideSelect({
     }
     const go = (i: number) => {
       e.preventDefault();
-      instant.current = true;
-      porTeclado.current = true;
-      setActive(Math.min(n - 1, Math.max(0, i)));
+      moverActiva(i);
     };
     const tecleando = ahora() < tecleo.current.hasta;
     if (k === "ArrowDown" || k === "ArrowUp") {
       if (n > 0) go(active === null ? cur : cur + (k === "ArrowDown" ? 1 : -1));
       else e.preventDefault();
-    } else if (!searchable && (k === "Home" || k === "End")) go(k === "Home" ? 0 : n - 1);
-    else if (k === "Enter" || (k === " " && !tecleando && !searchable)) {
+    } else if (!singleSearch && (k === "Home" || k === "End")) go(k === "Home" ? 0 : n - 1);
+    else if (k === "Enter" || (k === " " && !tecleando && !singleSearch)) {
       e.preventDefault();
       if (n > 0) pick(cur, true);
     } else if (k === "Escape" || k === "Tab") {
       if (k === "Escape") e.preventDefault();
       close("instant");
-    } else if (!searchable && k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    } else if (!singleSearch && k.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const texto = (tecleando ? tecleo.current.texto : "") + sinTildes(k);
       tecleo.current = { texto, hasta: ahora() + TECLEO_MS };
       go(typeaheadIndex(items, cur, texto, texto.length > 1));
+    }
+  };
+
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    const k = e.key;
+    const n = items.length;
+    const cur = active ?? 0;
+    if (k === "ArrowDown" || k === "ArrowUp") {
+      e.preventDefault();
+      if (n > 0) moverActiva(active === null ? 0 : cur + (k === "ArrowDown" ? 1 : -1));
+    } else if (k === "Enter") {
+      e.preventDefault();
+      if (n > 0 && active !== null) pick(active, true);
+    } else if (k === "Escape") {
+      e.preventDefault();
+      close("pop");
+      triggerRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -351,7 +447,7 @@ export function GlideSelect({
   const rowAt = (y: number) => {
     const list = listRef.current;
     if (!list) return null;
-    const i = Math.floor((y - list.getBoundingClientRect().top - PAD) / step);
+    const i = Math.floor((y - list.getBoundingClientRect().top) / step);
     return i >= 0 && i < items.length ? i : null;
   };
   const onListDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -385,6 +481,21 @@ export function GlideSelect({
     if (i !== active) setActive(i);
   };
 
+  const hasSelection = multiple ? elegidas.length > 0 : Boolean(elegida);
+  const triggerLabel = multiple
+    ? formatSummary
+      ? formatSummary(elegidas, todas.length)
+      : elegidas.length === 0
+        ? placeholder
+        : elegidas.length === 1
+          ? elegidas[0].label
+          : elegidas.length === todas.length
+            ? `Todos (${elegidas.length})`
+            : `${elegidas.length} seleccionados`
+    : elegida
+      ? elegida.label
+      : placeholder;
+
   return (
     <div
       ref={rootRef}
@@ -397,7 +508,7 @@ export function GlideSelect({
         if (e.animationName === "gs-swap" && rootRef.current) delete rootRef.current.dataset.swap;
       }}
     >
-      {searchable ? (
+      {singleSearch ? (
         <>
           <input
             ref={triggerRef}
@@ -436,14 +547,18 @@ export function GlideSelect({
           aria-haspopup="listbox"
           aria-expanded={phase === "open"}
           aria-controls={`${id}-list`}
-          aria-activedescendant={active !== null ? `${id}-${active}` : undefined}
+          aria-activedescendant={!multiple && active !== null ? `${id}-${active}` : undefined}
           aria-label={ariaLabel}
           aria-invalid={ariaInvalid || undefined}
           disabled={disabled}
           className="glide-select__trigger"
+          onMouseDown={(e) => {
+            // Evita que mousedown robe el foco al buscador recién montado en el portal.
+            if (multiple && searchable && e.button === 0) e.preventDefault();
+          }}
           onPointerDown={(e) => {
             if (e.button !== 0 || disabled) return;
-            e.currentTarget.focus({ preventScroll: true });
+            if (!(multiple && searchable)) e.currentTarget.focus({ preventScroll: true });
             if (phase === "open") close("pop");
             else open(false);
           }}
@@ -453,8 +568,8 @@ export function GlideSelect({
           }}
           onKeyDown={onTriggerKey}
         >
-          <span className="glide-select__label" key={current} data-empty={elegida ? undefined : ""}>
-            {elegida ? elegida.label : placeholder}
+          <span className="glide-select__label" key={multiple ? undefined : currentSingle} data-empty={hasSelection ? undefined : ""}>
+            {triggerLabel}
           </span>
           <span className="glide-select__chevron" aria-hidden="true">
             <ChevronDown size={14} strokeWidth={2.5} />
@@ -468,47 +583,106 @@ export function GlideSelect({
               className="glide-select__menu"
               data-state="open"
               style={vars}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  close("pop");
+                  triggerRef.current?.focus({ preventScroll: true });
+                }
+              }}
             >
-              <div
-                ref={listRef}
-                id={`${id}-list`}
-                role="listbox"
-                aria-label={ariaLabel}
-                className="glide-select__list"
-                data-live={active !== null ? "" : undefined}
-                onPointerOver={onListOver}
-                onPointerLeave={() => {
-                  if (!scrub.current && !rememberPosition) setActive(null);
-                }}
-                onPointerDown={onListDown}
-                onPointerMove={onListMove}
-                onPointerUp={onListUp}
-                onPointerCancel={onListUp}
-                onLostPointerCapture={onListUp}
-                onClick={(e) => {
-                  if (ultimoPuntero.current !== "touch") return;
-                  const row = (e.target as HTMLElement).closest<HTMLElement>("[data-index]");
-                  if (row) pick(Number(row.dataset.index), false);
-                }}
-              >
-                <span ref={pillRef} className="glide-select__pill" aria-hidden="true" />
-                {items.length === 0 ? <div className="glide-select__empty">{emptyText}</div> : null}
-                {items.map((it, i) => (
-                  <div
-                    key={it.value}
-                    id={`${id}-${i}`}
-                    role="option"
-                    aria-selected={i === selected}
-                    data-index={i}
-                    className="glide-select__option"
-                  >
-                    <span className="glide-select__name">{it.label}</span>
-                    {showTags && it.tag ? <span className="glide-select__tag">{it.tag}</span> : null}
-                    <span className="glide-select__check" data-on={i === selected ? "" : undefined} aria-hidden="true">
-                      <Check size={13} strokeWidth={2.5} />
-                    </span>
-                  </div>
-                ))}
+              {hasHeader ? (
+                <div className="glide-select__header">
+                  {searchable ? (
+                    <div className="glide-select__search">
+                      <Search size={14} className="glide-select__search-icon" aria-hidden="true" />
+                      <input
+                        ref={searchRef}
+                        type="text"
+                        value={consulta}
+                        onChange={(e) => buscar(e.target.value)}
+                        onKeyDown={onSearchKey}
+                        placeholder={searchPlaceholder}
+                        aria-label={searchPlaceholder}
+                        aria-controls={`${id}-list`}
+                        aria-activedescendant={active !== null ? `${id}-${active}` : undefined}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="glide-select__search-input"
+                      />
+                    </div>
+                  ) : null}
+                  {showBulkActions ? (
+                    <div className="glide-select__toolbar">
+                      <span className="glide-select__count">
+                        {elegidas.length} de {todas.length}
+                      </span>
+                      <span className="glide-select__bulk">
+                        <button type="button" onClick={selectAll} className="glide-select__bulk-btn" data-tone="primary">
+                          {allLabel}
+                        </button>
+                        <button type="button" onClick={clearAll} className="glide-select__bulk-btn" data-tone="muted">
+                          {clearLabel}
+                        </button>
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              <div ref={scrollRef} className="glide-select__scroll scroll-sutil">
+                <div
+                  ref={listRef}
+                  id={`${id}-list`}
+                  role="listbox"
+                  aria-multiselectable={multiple || undefined}
+                  aria-label={ariaLabel}
+                  className="glide-select__list"
+                  data-multiple={multiple ? "" : undefined}
+                  data-live={active !== null ? "" : undefined}
+                  onPointerOver={onListOver}
+                  onPointerLeave={() => {
+                    if (!scrub.current && !rememberPosition) setActive(null);
+                  }}
+                  onPointerDown={onListDown}
+                  onPointerMove={onListMove}
+                  onPointerUp={onListUp}
+                  onPointerCancel={onListUp}
+                  onLostPointerCapture={onListUp}
+                  onClick={(e) => {
+                    if (ultimoPuntero.current !== "touch") return;
+                    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-index]");
+                    if (row) pick(Number(row.dataset.index), false);
+                  }}
+                >
+                  <span ref={pillRef} className="glide-select__pill" aria-hidden="true" />
+                  {items.length === 0 ? <div className="glide-select__empty">{emptyText}</div> : null}
+                  {items.map((it, i) => {
+                    const isSelected = multiple ? selectedSet.has(it.value) : i === selected;
+                    return (
+                      <div
+                        key={it.value}
+                        id={`${id}-${i}`}
+                        role="option"
+                        aria-selected={isSelected}
+                        data-index={i}
+                        className="glide-select__option"
+                      >
+                        {multiple ? (
+                          <span className="glide-select__checkbox" data-checked={isSelected ? "" : undefined} aria-hidden="true">
+                            {isSelected ? <Check size={12} strokeWidth={2.75} /> : null}
+                          </span>
+                        ) : null}
+                        <span className="glide-select__name">{it.label}</span>
+                        {showTags && it.tag ? <span className="glide-select__tag">{it.tag}</span> : null}
+                        {!multiple ? (
+                          <span className="glide-select__check" data-on={isSelected ? "" : undefined} aria-hidden="true">
+                            <Check size={13} strokeWidth={2.5} />
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>,
             document.body,

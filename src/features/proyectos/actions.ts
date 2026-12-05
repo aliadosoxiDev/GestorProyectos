@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { documentoRegistrado } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
+import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
@@ -16,8 +17,8 @@ import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
 import { proyectoExiste } from "./data/proyecto-existe";
-import { puedeMover } from "./estados";
-import { archivoSchema, crearProyectoSchema, registrarDocumentoSchema } from "./schemas";
+import { puedeMover, radicacionAlMover } from "./estados";
+import { archivoSchema, crearProyectoSchema, datosRegistroSchema, registrarDocumentoSchema } from "./schemas";
 
 /**
  * Cada acción vuelve a validar la sesión y la entrada: una Server Action es
@@ -50,6 +51,27 @@ export async function actualizarProyecto(
   const proyecto = await guardarProyecto(id, parsed.data);
   if (!proyecto) throw new Error("Proyecto no encontrado o ya no está en borrador");
   return { id: proyecto.id };
+}
+
+/**
+ * Nombre definitivo, BPIN, contribuyente y fecha de radicación, en cualquier
+ * estado del proyecto. La fecha llega como día (AAAA-MM-DD) y se guarda al
+ * mediodía de Colombia para que no cambie de día con la zona horaria.
+ */
+export async function actualizarDatosRegistro(
+  proyectoId: string,
+  input: z.input<typeof datosRegistroSchema>,
+): Promise<{ errores: Record<string, string[] | undefined> } | null> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  const parsed = datosRegistroSchema.safeParse(input);
+  if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
+
+  const { radicadoEn, ...datos } = parsed.data;
+  const proyecto = await guardarDatosRegistro(id, { ...datos, radicadoEn: radicadoEn ? new Date(`${radicadoEn}T17:00:00Z`) : null });
+  if (!proyecto) throw new Error("Proyecto no encontrado");
+  refresh();
+  return null;
 }
 
 /**
@@ -122,7 +144,7 @@ export async function moverProyecto(input: z.input<typeof moverProyectoSchema>):
   const { id, origen, destino } = moverProyectoSchema.parse(input);
   if (!puedeMover(origen, destino)) return { error: "Ese cambio de estado no se puede hacer a mano." };
 
-  const movido = await cambiarEstadoProyecto(id, origen, destino);
+  const movido = await cambiarEstadoProyecto(id, origen, destino, radicacionAlMover(origen, destino));
   refresh();
   return movido ? null : { error: "El proyecto cambió de estado mientras tanto. El tablero ya se actualizó." };
 }

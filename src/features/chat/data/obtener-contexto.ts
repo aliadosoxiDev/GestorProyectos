@@ -11,7 +11,7 @@ import { proyectos } from "@/db/schema";
 export async function obtenerContexto(proyectoId: string) {
   const proyecto = await db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
-    columns: { id: true, nombre: true, entidad: true, municipio: true, departamento: true, estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, tipoIntervencion: true, bpin: true },
+    columns: { id: true, nombre: true, entidad: true, contribuyente: true, municipios: true, departamento: true, estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, tipoIntervencion: true, bpin: true },
     with: {
       documentos: {
         orderBy: (d, { asc }) => [asc(d.createdAt)],

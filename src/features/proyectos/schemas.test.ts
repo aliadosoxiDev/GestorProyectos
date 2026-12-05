@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archivoSchema, crearProyectoSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema } from "./schemas";
+import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema } from "./schemas";
 
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
 
@@ -18,8 +18,9 @@ describe("crearProyectoSchema", () => {
     const datos = crearProyectoSchema.parse({
       nombre: "  Puente vereda El Retiro ",
       entidad: "Gobernación de Risaralda",
+      contribuyente: "  ",
       departamento: "Risaralda",
-      municipio: "Pereira",
+      municipios: ["Apía", "Balboa", "Apía"],
       descripcion: "  ",
       modalidad: "oxi_tradicional",
       opcion: "convenio",
@@ -31,8 +32,9 @@ describe("crearProyectoSchema", () => {
     expect(datos).toEqual({
       nombre: "Puente vereda El Retiro",
       entidad: "Gobernación de Risaralda",
+      contribuyente: null,
       departamento: "Risaralda",
-      municipio: "Pereira",
+      municipios: ["Apía", "Balboa"],
       descripcion: null,
       modalidad: "oxi_tradicional",
       opcion: "convenio",
@@ -95,9 +97,13 @@ describe("crearProyectoSchema", () => {
     expect(r.success).toBe(false);
   });
 
-  it("acepta departamento y municipio del catálogo", () => {
-    const r = crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipio: "Pereira" });
-    expect(r.success).toBe(true);
+  it("acepta departamento y municipios del catálogo", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipios: ["Pereira"] }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipios: ["Apía", "Quinchía"] }).success).toBe(true);
+  });
+
+  it("sin municipios queda una lista vacía", () => {
+    expect(crearProyectoSchema.parse(BASE).municipios).toEqual([]);
   });
 
   it("rechaza un departamento fuera del catálogo", () => {
@@ -106,8 +112,23 @@ describe("crearProyectoSchema", () => {
   });
 
   it("rechaza un municipio de otro departamento o sin departamento", () => {
-    expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Caldas", municipio: "Pereira" }).success).toBe(false);
-    expect(crearProyectoSchema.safeParse({ ...BASE, municipio: "Pereira" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Caldas", municipios: ["Pereira"] }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipios: ["Apía", "Manizales"] }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, municipios: ["Pereira"] }).success).toBe(false);
+  });
+});
+
+describe("datosRegistroSchema", () => {
+  it("acepta nombre, BPIN, contribuyente y fecha de radicación", () => {
+    expect(
+      datosRegistroSchema.parse({ nombre: " Nombre MGA ", bpin: "2025000040013", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" }),
+    ).toEqual({ nombre: "Nombre MGA", bpin: "2025000040013", contribuyente: "Empresa S.A.", radicadoEn: "2026-12-01" });
+  });
+
+  it("deja la radicación vacía en null y rechaza fechas inválidas o futuras", () => {
+    expect(datosRegistroSchema.parse({ nombre: "Nombre MGA", radicadoEn: "" }).radicadoEn).toBeNull();
+    expect(datosRegistroSchema.safeParse({ nombre: "Nombre MGA", radicadoEn: "2026-13-40" }).success).toBe(false);
+    expect(datosRegistroSchema.safeParse({ nombre: "Nombre MGA", radicadoEn: "2999-01-01" }).success).toBe(false);
   });
 });
 

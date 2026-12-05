@@ -14,6 +14,7 @@ import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { INDICE } from "@/features/referencia/server/referencia";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { lineasIdentidad } from "@/features/proyectos/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
@@ -63,16 +64,12 @@ Escribe en español de Colombia.`;
 
 function descripcionProyecto(p: ContextoProyecto): string {
   return [
-    `Proyecto: ${p.nombre}`,
+    ...lineasIdentidad(p),
     `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
     `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
     `Fase: ${FASES_PROYECTO[p.fase].nombre}`,
     p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
     p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
-    p.bpin && `Código BPIN: ${p.bpin}`,
-    `Entidad: ${p.entidad}`,
-    p.municipio && `Municipio: ${p.municipio}`,
-    p.departamento && `Departamento: ${p.departamento}`,
     `Estado: ${p.estado}`,
     `Documentos en el expediente: ${p.documentos.length}`,
   ]

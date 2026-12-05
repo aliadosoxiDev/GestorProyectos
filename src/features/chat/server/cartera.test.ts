@@ -4,6 +4,7 @@ import type { ProyectoCartera } from "../data/obtener-cartera";
 // Sin entorno ni base: solo se prueba cómo se arma el resumen.
 vi.mock("@/lib/ai/models", () => ({ CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } } }));
 vi.mock("../data/obtener-detalle-cartera", () => ({ obtenerDetalleCartera: vi.fn() }));
+vi.mock("../data/buscar-proyectos-por-referencia", () => ({ buscarProyectosPorReferencia: vi.fn() }));
 vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
 
 const { MAX_DOCUMENTOS_RESUMEN, prepararCartera } = await import("./cartera");
@@ -15,7 +16,8 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     id: "6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f",
     nombre: "IA local para Colegios",
     entidad: "Gobernación de Risaralda",
-    municipio: "Dosquebradas",
+    contribuyente: null,
+    municipios: ["Dosquebradas"],
     departamento: "Risaralda",
     estado: "en_revision",
     modalidad: "oxi_tradicional",
@@ -23,6 +25,7 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     fase: "factibilidad",
     lineaInversion: null,
     bpin: null,
+    radicadoEn: null,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-03T00:00:00Z"),
     documentos: [{ nombre: "Certificado CDP.pdf" }],
@@ -39,7 +42,8 @@ describe("prepararCartera", () => {
   it("resume cada proyecto con su estado del tablero, documentos y fecha de hoy", () => {
     const texto = textoDe([proyecto()]);
     expect(texto).toContain("Fecha de hoy: 2026-12-03");
-    expect(texto).toContain("IA local para Colegios [id 6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f]");
+    expect(texto).toContain("IA local para Colegios (sin BPIN, nombre tentativo)");
+    expect(texto).not.toContain("6a0c3d1e");
     expect(texto).toContain("Estado: Revisión humana");
     expect(texto).toContain("Documentos (1, el más reciente primero): Certificado CDP.pdf.");
     expect(texto).toContain("Sin evaluación vigente.");
@@ -72,5 +76,18 @@ describe("prepararCartera", () => {
     expect(cartera?.text).toContain("CARTERA DE PROYECTOS");
     expect(indice?.providerOptions).toBeTruthy();
     expect(cartera?.providerOptions).toBeTruthy();
+  });
+
+  it("identifica por BPIN, beneficiaria, contribuyente y municipios", () => {
+    const texto = textoDe([proyecto({ bpin: "2025000040013", contribuyente: "Empresa S.A.", municipios: ["Apía", "Balboa"] })]);
+    expect(texto).toContain("IA local para Colegios (BPIN 2025000040013)");
+    expect(texto).toContain("Beneficiaria: Gobernación de Risaralda. Municipios (2): Apía, Balboa. Departamento: Risaralda. Contribuyente: Empresa S.A.");
+  });
+
+  it("da el vencimiento del plazo de revisión de un proyecto radicado", () => {
+    const texto = textoDe([
+      proyecto({ estado: "radicado", modalidad: "oxi_reconstruccion", radicadoEn: new Date("2026-12-01T17:00:00Z") }),
+    ]);
+    expect(texto).toContain("Radicado 2026-12-01. Plazo máximo de revisión (15 días hábiles según el manual)");
   });
 });
