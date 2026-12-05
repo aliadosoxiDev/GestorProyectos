@@ -10,7 +10,7 @@ import {
   Loader2,
   XIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RubberSegment } from "@/components/ui/rubber-segment";
@@ -47,6 +47,7 @@ function esPrevisualizable(doc: DocumentoVisor) {
 type EstadoTextoCache =
   | { estado: "cargando" }
   | { estado: "error" }
+  | { estado: "sesion_vencida" }
   | { estado: "listo"; datos: TextoVisorDocumento };
 
 /**
@@ -68,24 +69,38 @@ export function VisorDocumentoModal({
 }) {
   const [modo, setModo] = useState<"original" | "texto">("original");
   const [textos, setTextos] = useState<Record<string, EstadoTextoCache>>({});
+  const textosRef = useRef(textos);
+
+  useEffect(() => {
+    textosRef.current = textos;
+  }, [textos]);
 
   const abierto = indice !== null && indice >= 0 && indice < documentos.length;
   const doc = abierto ? documentos[indice] : null;
 
   const cargarTexto = useCallback(
     async (documentoId: string, forzar = false) => {
-      if (!forzar && textos[documentoId]) return;
+      const actual = textosRef.current[documentoId];
+      if (!forzar && actual && actual.estado !== "error" && actual.estado !== "sesion_vencida") return;
       setTextos((prev) => ({ ...prev, [documentoId]: { estado: "cargando" } }));
       try {
         const res = await fetch(`/api/proyectos/${proyectoId}/documentos/${documentoId}/texto`);
+        if (res.status === 401 || (res.redirected && new URL(res.url).pathname.startsWith("/login"))) {
+          setTextos((prev) => ({ ...prev, [documentoId]: { estado: "sesion_vencida" } }));
+          return;
+        }
         if (!res.ok) throw new Error("Error al leer el texto");
+        const contentType = res.headers.get("content-type") ?? "";
+        if (!contentType.includes("application/json")) {
+          throw new Error("Respuesta inesperada al leer el texto");
+        }
         const datos = (await res.json()) as TextoVisorDocumento;
         setTextos((prev) => ({ ...prev, [documentoId]: { estado: "listo", datos } }));
       } catch {
         setTextos((prev) => ({ ...prev, [documentoId]: { estado: "error" } }));
       }
     },
-    [proyectoId, textos],
+    [proyectoId],
   );
 
   const irA = useCallback(
@@ -342,6 +357,21 @@ function VistaOriginal({
 function VistaTexto({ estado, onReintentar }: { estado: EstadoTextoCache; onReintentar: () => void }) {
   if (estado.estado === "cargando") {
     return <IndicadorCarga etiqueta="Extrayendo texto…" />;
+  }
+
+  if (estado.estado === "sesion_vencida") {
+    return (
+      <div className="grid h-full place-items-center p-6 text-center">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Tu sesión venció. Inicia sesión de nuevo para ver el texto extraído.
+          </p>
+          <Button variant="outline" size="sm" render={<a href="/login" />} nativeButton={false}>
+            Iniciar sesión
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   if (estado.estado === "error") {

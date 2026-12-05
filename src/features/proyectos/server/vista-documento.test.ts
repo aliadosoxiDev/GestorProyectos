@@ -84,6 +84,28 @@ describe("vistaDocumentoExpediente", () => {
     expect(html).toContain("&#60;script&#62;alert(1)&#60;/script&#62;");
   });
 
+  it("conserva tildes y eñes en CSV codificados en Windows-1252", async () => {
+    // "Ítem,Año\nDotación,2026" en Windows-1252 (0xCD = Í, 0xF1 = ñ, 0xF3 = ó)
+    const bytes = new Uint8Array([
+      0xcd, 0x74, 0x65, 0x6d, 0x2c, 0x41, 0xf1, 0x6f, 0x0a, 0x44, 0x6f, 0x74, 0x61, 0x63, 0x69, 0xf3, 0x6e, 0x2c, 0x32,
+      0x30, 0x32, 0x36,
+    ]);
+    mocks.descargarDocumento.mockResolvedValueOnce(bytes);
+
+    const vista = await vistaDocumentoExpediente({
+      storagePath: "p1/presupuesto.csv",
+      nombre: "presupuesto.csv",
+      mimeType: "text/csv",
+    });
+
+    expect("respuesta" in vista).toBe(true);
+    if (!("respuesta" in vista)) return;
+    const html = await vista.respuesta.text();
+    expect(html).toContain("Ítem");
+    expect(html).toContain("Año");
+    expect(html).toContain("Dotación");
+  });
+
   it("responde 415 para formatos sin vista previa y 500 si Storage falla", async () => {
     const noSoportado = await vistaDocumentoExpediente({
       storagePath: "p1/archivo.zip",

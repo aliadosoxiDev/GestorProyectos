@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import type { EstadoTexto } from "@/db/schema";
+import { decodificarTexto } from "@/lib/texto";
 import { resumirCsv } from "./partes-documento";
 import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
 import { leerPdf } from "./texto-pdf";
@@ -49,9 +50,9 @@ export async function extraerTexto(doc: { nombre: string; mimeType: string; cont
       const { paginas, texto } = await leerPdf(contenido);
       return texto ? { estado: "texto", paginas, texto: sinNulos(texto) } : { estado: "sin_texto", paginas, texto: null };
     }
-    if (esCsv(nombre, mimeType)) return conTexto(resumirCsv(new TextDecoder().decode(contenido)));
+    if (esCsv(nombre, mimeType)) return conTexto(resumirCsv(decodificarTexto(contenido)));
     if (mimeType.startsWith("text/") || mimeType === "application/json") {
-      return conTexto(new TextDecoder().decode(contenido));
+      return conTexto(decodificarTexto(contenido));
     }
     if (mimeType === MIME_WORD) return conTexto(await textoDeWord(contenido));
     if (mimeType === MIME_EXCEL) return conTexto(textoDeExcel(contenido));

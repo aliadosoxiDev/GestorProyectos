@@ -3,6 +3,7 @@ import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import { MIME_EXCEL, MIME_WORD } from "@/lib/ai/texto-office";
 import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
+import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
 import type { DocumentoReferencia } from "./referencia";
 
@@ -64,7 +65,7 @@ export async function vistaArchivoStorage({
     return { respuesta: respuestaHtml(paginaHtml(titulo, htmlDeCsv(bytes), true), 200) };
   }
   if (esTexto) {
-    const texto = new TextDecoder("utf-8").decode(bytes);
+    const texto = decodificarTexto(bytes);
     return { respuesta: respuestaHtml(paginaHtml(titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, false), 200) };
   }
 
@@ -129,7 +130,7 @@ function htmlDeExcel(bytes: Uint8Array) {
 }
 
 function htmlDeCsv(bytes: Uint8Array) {
-  const texto = new TextDecoder("utf-8").decode(bytes);
+  const texto = decodificarTexto(bytes);
   const libro = XLSX.read(texto, { type: "string", sheetRows: MAX_FILAS });
   const nombre = libro.SheetNames[0];
   if (!nombre) return "<p>Archivo vacío.</p>";
