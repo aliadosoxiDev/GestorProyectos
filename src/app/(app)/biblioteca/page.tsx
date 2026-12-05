@@ -17,7 +17,7 @@ function tituloFiltro({ modalidad, opcion, fase }: FiltroBiblioteca) {
     opcion && OPCIONES_VINCULACION[opcion].nombre,
     fase && FASES_PROYECTO[fase].nombre,
   ].filter(Boolean);
-  return partes.length > 0 ? partes.join(", ") : "Todos los archivos de la ART";
+  return partes.length > 0 ? partes.join(", ") : "Todos los archivos";
 }
 
 async function Contenido({ searchParams }: { searchParams: PageProps<"/biblioteca">["searchParams"] }) {
@@ -60,7 +60,7 @@ export default function BibliotecaPage({ searchParams }: PageProps<"/biblioteca"
           <FoldText text="Biblioteca" hoverRefold refoldRadius={60} />
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Los archivos originales de la ART que usa la plataforma: normativa, listas de verificación, plantillas y modelos. Filtra por
+          Los archivos originales de la Agencia de Renovación del Territorio (ART) que usa la plataforma: normativa, listas de verificación, plantillas y modelos. Filtra por
           modalidad, opción y fase para ver los que aplican a un proyecto. Elige uno para leerlo o descárgalo tal como lo publicó la ART.
         </p>
       </div>
