@@ -35,6 +35,8 @@
     "langfuse:env:off": "tsx scripts/langfuse-local.ts unsync-env",
     "docs:check": "tsx scripts/revisar-docs.ts",
     "referencia:extraer": "tsx --conditions=react-server scripts/referencia-extraer.ts",
+    "referencia:subir": "tsx scripts/con-entorno.ts .env.local no-produccion tsx scripts/referencia-subir.ts",
+    "referencia:subir:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx scripts/referencia-subir.ts",
     "test:db": "vitest run --config vitest.db.config.mts"
   },
   "dependencies": {

@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     "/api/inngest": ["./data/referencia/textos/**/*.md"],
     "/api/proyectos/*/chat": ["./data/referencia/textos/**/*.md"],
     "/api/chat": ["./data/referencia/textos/**/*.md"],
+    // El visor de la pantalla de requisitos muestra la lista y la normativa de donde salen.
+    "/requisitos": ["./data/referencia/textos/**/*.md"],
   },
   partialPrefetching: true,
   turbopack: {

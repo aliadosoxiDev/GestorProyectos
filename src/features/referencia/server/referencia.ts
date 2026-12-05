@@ -30,6 +30,8 @@ export type DocumentoReferencia = {
   opciones?: OpcionVinculacion[];
   fases?: FaseProyecto[];
   descripcion: string;
+  /** Nombre del archivo original en la carpeta de la ART. */
+  archivo: string;
   /** SHA-256 del archivo original, para reconocerlo si alguien lo sube al expediente. */
   sha256: string;
   tokens: number;
@@ -71,6 +73,36 @@ const POR_HUELLA = new Map(INDICE.documentos.map((d) => [d.sha256, d]));
  */
 export function documentoDeReferencia(sha256: string | null | undefined): DocumentoReferencia | null {
   return (sha256 && POR_HUELLA.get(sha256)) || null;
+}
+
+export function documentoPorId(id: string): DocumentoReferencia | null {
+  return INDICE.documentos.find((d) => d.id === id) ?? null;
+}
+
+/**
+ * De dónde salen los requisitos de una lista: la lista de verificación de la
+ * ART de esa modalidad, opción y fase, y la normativa propia de la modalidad
+ * (el Manual y, en OXI-R, el Decreto 1389). Quedan fuera la normativa común,
+ * como el Anexo 1, que se parte por línea de inversión.
+ */
+export function fuentesDeCatalogo({
+  modalidad,
+  opcion,
+  fase,
+}: {
+  modalidad: Modalidad;
+  opcion: OpcionVinculacion;
+  fase: FaseProyecto;
+}): { lista: DocumentoReferencia | null; normativa: DocumentoReferencia[] } {
+  const aplica = (d: DocumentoReferencia) =>
+    (!d.modalidades || d.modalidades.includes(modalidad)) &&
+    (!d.opciones || d.opciones.includes(opcion)) &&
+    (!d.fases || d.fases.includes(fase));
+  return {
+    // Solo las listas de una fase: las demás (checklist MGA, tabla de formatos) no son de requisitos habilitantes.
+    lista: INDICE.documentos.find((d) => d.tipo === "lista" && d.fases && aplica(d)) ?? null,
+    normativa: INDICE.documentos.filter((d) => d.tipo === "normativa" && d.modalidades && aplica(d) && d.ruta),
+  };
 }
 
 /** Cómo se nombra un documento de la biblioteca ante el modelo y en la interfaz. */

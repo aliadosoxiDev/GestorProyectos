@@ -8,6 +8,7 @@ import type { Catalogo } from "@/features/proyectos/catalogo";
 import { cambiarActivo, moverRequisito } from "../actions";
 import { DOCUMENTOS, DOCUMENTOS_REQUISITO, plantillasDe } from "../documentos";
 import type { RequisitoCatalogo } from "../types";
+import { useFuente } from "./espacio-requisitos";
 import { FormularioRequisito } from "./formulario-requisito";
 
 type Edicion = { requisito: RequisitoCatalogo | null; documento?: DocumentoRequisito; clave: number };
@@ -16,6 +17,7 @@ type Edicion = { requisito: RequisitoCatalogo | null; documento?: DocumentoRequi
  * La lista de verificación elegida, agrupada por el documento del expediente en
  * que se verifica cada requisito. Dentro de cada documento, los activos van en
  * el orden de la matriz. Los inactivos van aparte. Quien administra la edita; los demás solo la consultan.
+ * Elegir un requisito lleva el visor al numeral de la lista de la ART de donde sale.
  */
 export function CatalogoRequisitos({
   catalogo,
@@ -178,6 +180,9 @@ function Fila({
   onEditar: () => void;
 }) {
   const [pendiente, iniciar] = useTransition();
+  const fuente = useFuente();
+  const elegido = fuente?.seleccion?.codigo === r.codigo;
+  const numeral = fuente ? (fuente.numerales[r.codigo] ?? null) : undefined;
 
   const ejecutar = (accion: () => Promise<void>, error: string) =>
     iniciar(async () => {
@@ -190,29 +195,44 @@ function Fila({
 
   return (
     <li
-      className={`grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 px-4 py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] ${
+      id={`requisito-${r.codigo}`}
+      className={`grid scroll-my-4 grid-cols-[5.5rem_minmax(0,1fr)] gap-x-3 px-4 py-3 transition-colors sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] ${
         r.activo ? "" : "opacity-60"
-      } ${pendiente ? "animate-pulse" : ""}`}
+      } ${pendiente ? "animate-pulse" : ""} ${elegido ? "bg-blue-50 dark:bg-blue-500/10" : ""}`}
     >
-      <span className="whitespace-nowrap pt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">{r.codigo}</span>
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-sm font-medium leading-snug text-slate-900 dark:text-slate-100">{r.nombre}</p>
-          {!r.obligatorio && (
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
-              Opcional
-            </span>
-          )}
+      <button
+        type="button"
+        disabled={!fuente}
+        aria-pressed={fuente ? elegido : undefined}
+        title={numeral ? `Ver el numeral ${numeral} en la lista de la ART` : undefined}
+        onClick={() => fuente?.seleccionar({ codigo: r.codigo, origen: "lista" })}
+        className="col-span-2 grid cursor-pointer grid-cols-subgrid text-left disabled:cursor-default"
+      >
+        <span className="whitespace-nowrap pt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">{r.codigo}</span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-sm font-medium leading-snug text-slate-900 dark:text-slate-100">{r.nombre}</p>
+            {!r.obligatorio && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                Opcional
+              </span>
+            )}
+          </div>
+          <p
+            className={`mt-1 text-xs leading-snug text-slate-600 dark:text-slate-300 ${elegido ? "" : "line-clamp-2"}`}
+            title={r.descripcion}
+          >
+            {r.descripcion}
+          </p>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
+            {!r.activo && <span>{DOCUMENTOS_REQUISITO[r.documento].nombre}</span>}
+            <span>{r.categoria}</span>
+            {r.responsable && <span>Expide: {r.responsable}</span>}
+            {numeral && <span className="text-blue-700 dark:text-blue-300">Numeral {numeral} de la lista ART</span>}
+            {numeral === null && <span>Fuera de la lista ART, sale del Manual o el Decreto</span>}
+          </p>
         </div>
-        <p className="mt-1 line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300" title={r.descripcion}>
-          {r.descripcion}
-        </p>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
-          {!r.activo && <span>{DOCUMENTOS_REQUISITO[r.documento].nombre}</span>}
-          <span>{r.categoria}</span>
-          {r.responsable && <span>Expide: {r.responsable}</span>}
-        </p>
-      </div>
+      </button>
 
       {admin && (
         <div className="col-span-2 mt-2 flex items-start justify-end gap-0.5 sm:col-span-1 sm:mt-0">

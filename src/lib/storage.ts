@@ -21,6 +21,20 @@ export async function crearUrlDeSubida(storagePath: string) {
   return { bucket: env.SUPABASE_STORAGE_BUCKET, storagePath: data.path, token: data.token };
 }
 
+/** URL firmada y de corta vida para que el navegador descargue un archivo con su nombre original. */
+export async function crearUrlDeDescarga(storagePath: string, nombre: string) {
+  const { data, error } = await bucket().createSignedUrl(storagePath, 60, { download: nombre });
+  if (error) throw new Error(`No se pudo preparar la descarga de ${storagePath}: ${error.message}`);
+  return data.signedUrl;
+}
+
+/** URL firmada y de corta vida para que el navegador muestre un archivo (un PDF en su visor) sin descargarlo. */
+export async function crearUrlDeVista(storagePath: string) {
+  const { data, error } = await bucket().createSignedUrl(storagePath, 60);
+  if (error) throw new Error(`No se pudo preparar la vista de ${storagePath}: ${error.message}`);
+  return data.signedUrl;
+}
+
 export async function descargarDocumento(storagePath: string) {
   const { data, error } = await bucket().download(storagePath);
   if (error) throw new Error(`No se pudo descargar ${storagePath}: ${error.message}`);

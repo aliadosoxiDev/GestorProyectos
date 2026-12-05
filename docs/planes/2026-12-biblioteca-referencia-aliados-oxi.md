@@ -63,8 +63,9 @@ sus pruebas.
   66.000 tokens y las demás entre 2.000 y 34.000, frente a 239.000 del anexo completo.
 - El Manual (44.000 tokens) y el Decreto (16.000) van completos. Partir el Manual por numeral
   queda para cuando un agente necesite solo una parte.
-- Los originales no se versionan ni se suben a Storage todavía: el script los lee de una carpeta
-  local y el índice guarda su SHA-256 para saber de qué versión salió cada texto.
+- Los originales no se versionan: el script los lee de una carpeta local y el índice guarda su
+  SHA-256 para saber de qué versión salió cada texto. `pnpm referencia:subir "<carpeta>"` los sube
+  al bucket (ver abajo).
 - El Decreto 1389 es un PDF escaneado con OCR: algunas palabras salen con ruido.
 - Los tres ejemplos (documento técnico, cronograma y presupuesto) son de un proyecto real de
   dotación educativa en el Eje Cafetero. Entran completos por decisión del equipo (el repositorio
@@ -146,6 +147,25 @@ del chat marca `[LISTA DEL PROYECTO]` en las dos modalidades. Los catálogos de 
 rehicieron con la numeración de los anexos: ver
 [Catálogo de requisitos por modalidad, opción y fase](../decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md).
 
+**Visor en la pantalla de requisitos (dic. 2026).** `/requisitos` muestra en dos paneles la lista
+de requisitos y el documento de donde sale: la lista de verificación de la ART de esa modalidad,
+opción y fase, y la normativa de la modalidad (el Manual y, en OXI-R, el Decreto 1389). Quedan
+fuera el Anexo 1 y la normativa común.
+
+- El visor muestra el texto extraído, en bloques (`src/features/requisitos/fuente.ts`). Las filas
+  de la lista llevan los códigos de los requisitos que salen de ellas. El código da el numeral
+  (`ORD-02A` es el 2a). Si la lista no tiene el numeral con letra, la letra es un literal del
+  numeral (`OXIRP-10B` es el literal B del 10). Si tampoco, el requisito no figura en la lista y
+  la pantalla dice que sale del Manual o el Decreto.
+- El documento abierto va en la URL (`fuente=<id>`). Elegir un requisito abre la lista en su
+  numeral, y elegir un código en el visor lleva la lista al requisito.
+- El original se descarga por `/api/referencia/<id>`, que pide sesión y redirige a una URL
+  firmada de un minuto. `pnpm referencia:subir "<carpeta>"` (y `:prod`) sube los originales al
+  bucket de documentos en `referencia/<sha256>.<ext>`: una versión nueva queda junto a la anterior
+  y no se pisa nada. Falla si un archivo no tiene la huella del índice.
+- El instructivo de la PIIP (58 MB) pasa del límite del bucket (50 MB) y no se sube. El visor no
+  lo muestra, y su descarga responde que el original no está disponible.
+
 ## Pendientes
 
 - **Medir el caché de una hora del evaluador.** Un proyecto OXI-R de educación manda unos 141.000
@@ -166,6 +186,8 @@ rehicieron con la numeración de los anexos: ver
 - **Decreto 1389 con ruido de OCR:** conseguir una versión digital y regenerar con
   `pnpm referencia:extraer`.
 - **Formulador:** recibe plantilla y ejemplo del documento que redacta cuando exista.
+- **Subir los originales a producción** con `pnpm referencia:subir:prod "<carpeta>"`. Hasta
+  entonces, el botón de descarga del visor responde que el original no está disponible.
 
 ## Preguntas abiertas
 
