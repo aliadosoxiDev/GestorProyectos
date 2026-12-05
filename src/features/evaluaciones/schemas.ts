@@ -13,7 +13,18 @@ export const salidaEvaluadorSchema = z.object({
     .string()
     .describe("Resumen ejecutivo del estado del expediente, en 1 a 3 párrafos."),
   riesgos: z
-    .array(z.string())
+    .array(
+      z.object({
+        codigo: z
+          .string()
+          .nullable()
+          .describe("Código exacto del requisito del catálogo al que se ancla el riesgo. null solo si no toca ningún requisito."),
+        severidad: z
+          .enum(["alta", "media", "baja"])
+          .describe("alta: puede impedir la viabilidad. media: exige corregir antes de radicar. baja: conviene mejorarlo."),
+        descripcion: z.string().describe("El riesgo en una o dos frases, citando el documento o la norma."),
+      }),
+    )
     .describe("Riesgos o debilidades que pueden afectar la viabilidad del proyecto."),
   resultados: z.array(
     z.object({
@@ -40,3 +51,6 @@ export const salidaEvaluadorSchema = z.object({
 });
 
 export type SalidaEvaluador = z.infer<typeof salidaEvaluadorSchema>;
+
+export type RiesgoSalida = SalidaEvaluador["riesgos"][number];
+export type ResultadoSalida = SalidaEvaluador["resultados"][number];

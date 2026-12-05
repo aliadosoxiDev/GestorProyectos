@@ -18,20 +18,71 @@ export function BotonEvaluar({
   etiqueta?: string;
 }) {
   const [pendiente, iniciar] = useTransition();
-  return (
-    <button
-      type="button"
-      onClick={() => iniciar(() => solicitarEvaluacion(proyectoId))}
-      disabled={pendiente || deshabilitado}
-      className={
-        secundario
-          ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-          : "boton-marca inline-flex cursor-pointer items-center gap-1.5 px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+  // Fecha de la evaluación vigente cuando nada cambió desde ella.
+  const [sinCambios, setSinCambios] = useState<Date | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const evaluar = (forzar: boolean) => {
+    setError(null);
+    iniciar(async () => {
+      try {
+        const resultado = await solicitarEvaluacion(proyectoId, { forzar });
+        setSinCambios(resultado.estado === "sin_cambios" ? resultado.evaluadaEn : null);
+      } catch {
+        setError("No se pudo iniciar la evaluación. Intenta de nuevo.");
       }
-    >
-      {secundario ? <RotateCcw size={14} /> : <Sparkles size={14} />}
-      {pendiente ? "Enviando…" : etiqueta}
-    </button>
+    });
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <button
+        type="button"
+        onClick={() => evaluar(false)}
+        disabled={pendiente || deshabilitado}
+        className={
+          secundario
+            ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            : "boton-marca inline-flex cursor-pointer items-center gap-1.5 px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        }
+      >
+        {secundario ? <RotateCcw size={14} /> : <Sparkles size={14} />}
+        {pendiente ? "Enviando…" : etiqueta}
+      </button>
+      {sinCambios && (
+        <div
+          role="status"
+          className="max-w-xs space-y-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-sm dark:border-white/10 dark:bg-[#121824] dark:text-slate-300"
+        >
+          <p>
+            Nada cambió desde la evaluación del{" "}
+            {sinCambios.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}. El resultado
+            vigente ya es el de este expediente.
+          </p>
+          <p className="text-slate-500 dark:text-slate-400">
+            Repetirla solo daría otra muestra del mismo modelo, que puede diferir en los requisitos sin consenso.
+          </p>
+          <div className="flex gap-x-3 pt-0.5">
+            <button
+              type="button"
+              onClick={() => evaluar(true)}
+              disabled={pendiente}
+              className="cursor-pointer font-medium text-slate-900 underline-offset-2 hover:underline disabled:opacity-60 dark:text-slate-100"
+            >
+              Evaluar de todos modos
+            </button>
+            <button
+              type="button"
+              onClick={() => setSinCambios(null)}
+              className="cursor-pointer text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+      {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+    </div>
   );
 }
 

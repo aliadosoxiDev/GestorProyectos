@@ -1,4 +1,5 @@
 import { NonRetriableError } from "inngest";
+import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaciones/consolidar";
 import { guardarResultados } from "@/features/evaluaciones/data/guardar-resultados";
 import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";
@@ -6,13 +7,17 @@ import { obtenerInsumos } from "@/features/evaluaciones/data/obtener-insumos";
 import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
+import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetry";
 import { inngest } from "../client";
 import { evaluacionRevisada, evaluacionSolicitada } from "../events";
 
+const suma = <T>(items: readonly T[], valor: (item: T) => number) => items.reduce((total, item) => total + valor(item), 0);
+
 /**
  * Hito 1 del pipeline agéntico:
- *   expediente → agente evaluador → resultados por requisito → revisión humana.
+ *   expediente → agente evaluador (3 corridas, gana la mayoría) → resultados
+ *   por requisito → revisión humana.
  *
  * Cada `step.run` es durable: si algo falla, Inngest reintenta solo ese paso
  * y no vuelve a pagar las llamadas al modelo de los pasos ya completados.
@@ -41,34 +46,51 @@ export const evaluarCompletitudFn = inngest.createFunction(
 
     // Los binarios se descargan y se usan dentro del mismo paso: la salida de
     // un paso queda guardada en Inngest y debe ser pequeña.
-    const evaluacion = await step.run("evaluar-expediente", async () => {
-      const insumos = await obtenerInsumos(proyectoId);
-      if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
-      if (insumos.requisitos.length === 0) {
-        const { modalidad, opcion, fase } = insumos.proyecto;
-        throw new NonRetriableError(`No hay requisitos cargados para ${modalidad}, ${opcion}, ${fase}`);
-      }
-      if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
+    const corrida = (numero: number) =>
+      step.run(`evaluar-expediente-${numero}`, async () => {
+        const insumos = await obtenerInsumos(proyectoId);
+        if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
+        if (insumos.requisitos.length === 0) {
+          const { modalidad, opcion, fase } = insumos.proyecto;
+          throw new NonRetriableError(`No hay requisitos cargados para ${modalidad}, ${opcion}, ${fase}`);
+        }
+        if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
 
-      try {
-        return await evaluarExpediente(insumos);
-      } catch (err) {
-        if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
-        throw err;
-      } finally {
-        await flushTelemetria();
-      }
-    });
+        try {
+          const resultado = await evaluarExpediente({ ...insumos, corrida: numero });
+          // La huella sale de los mismos insumos que leyó la primera corrida.
+          return { ...resultado, huella: numero === 1 ? await huellaEvaluacion(insumos) : null };
+        } catch (err) {
+          if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
+          throw err;
+        } finally {
+          await flushTelemetria();
+        }
+      });
+
+    // Varias corridas y gana la mayoría por requisito (ver `consolidarCorridas`).
+    // La primera escribe el caché de prompts y las demás lo leen en paralelo.
+    const primera = await corrida(1);
+    const resto = await Promise.all(
+      Array.from({ length: CORRIDAS_POR_EVALUACION - 1 }, (_, i) => corrida(i + 2)),
+    );
+    const corridas = [primera, ...resto];
 
     await step.run("guardar-resultados", () =>
       guardarResultados({
         evaluacionId,
         proyectoId,
-        salida: evaluacion.salida,
-        modelo: evaluacion.modelo,
-        omitidos: evaluacion.omitidos,
-        referenciaOmitida: evaluacion.referenciaOmitida,
-        usage: evaluacion.usage,
+        salida: consolidarCorridas(corridas.map((c) => c.salida)),
+        modelo: primera.modelo,
+        huella: primera.huella,
+        omitidos: primera.omitidos,
+        referenciaOmitida: primera.referenciaOmitida,
+        usage: {
+          entrada: suma(corridas, (c) => c.usage.entrada),
+          salida: suma(corridas, (c) => c.usage.salida),
+          cacheLectura: suma(corridas, (c) => c.usage.cacheLectura),
+          cacheEscritura: suma(corridas, (c) => c.usage.cacheEscritura),
+        },
       }),
     );
 

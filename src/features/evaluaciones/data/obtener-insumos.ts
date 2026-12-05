@@ -24,7 +24,8 @@ export async function obtenerInsumos(proyectoId: string) {
     }),
     db.query.documentos.findMany({
       where: eq(documentos.proyectoId, proyectoId),
-      orderBy: [asc(documentos.createdAt)],
+      // El id desempata: el orden fija lo que lee el modelo y la huella de la evaluación.
+      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
       with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
     }),
   ]);

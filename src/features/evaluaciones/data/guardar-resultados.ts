@@ -2,12 +2,12 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
-import type { SalidaEvaluador } from "../schemas";
+import type { SalidaConsolidada } from "../consolidar";
 
 type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
 
 /**
- * Guarda el veredicto por requisito y deja la evaluación esperando revisión.
+ * Guarda el veredicto consolidado por requisito (con los votos de cada corrida) y deja la evaluación esperando revisión.
  * Es idempotente: si el paso de Inngest se reintenta, reemplaza los resultados.
  */
 export async function guardarResultados({
@@ -18,16 +18,19 @@ export async function guardarResultados({
   omitidos,
   referenciaOmitida,
   usage,
+  huella,
 }: {
   evaluacionId: string;
   proyectoId: string;
-  salida: SalidaEvaluador;
+  salida: SalidaConsolidada;
   modelo: string;
   /** Documentos que no cupieron en la llamada y el agente no leyó. */
   omitidos: string[];
   /** Piezas de la biblioteca de referencia que no cupieron en el presupuesto del modelo. */
   referenciaOmitida: string[];
   usage: Consumo;
+  /** Huella de los insumos evaluados (`huellaEvaluacion`). */
+  huella: string | null;
 }) {
   const proyecto = await db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
@@ -62,6 +65,9 @@ export async function guardarResultados({
             justificacion: r.justificacion,
             documentosSoporte: r.documentosSoporte,
             accionRequerida: r.accionRequerida,
+            // Con una sola corrida no hay votación que mostrar.
+            votos: salida.corridas > 1 ? r.votos : null,
+            discrepancias: r.discrepancias,
           },
         ]
       : [];
@@ -76,7 +82,10 @@ export async function guardarResultados({
         estado: "esperando_revision",
         modelo,
         resumen: salida.resumen,
-        riesgos: salida.riesgos,
+        // Un código que no está en el catálogo se deja como riesgo general.
+        riesgos: salida.riesgos.map((r) => ({ ...r, codigo: r.codigo && porCodigo.has(r.codigo) ? r.codigo : null })),
+        corridas: salida.corridas,
+        huella,
         cartaSolicitud: salida.cartaSolicitud,
         documentosOmitidos: omitidos,
         referenciaOmitida,

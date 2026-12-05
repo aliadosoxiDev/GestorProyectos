@@ -14,7 +14,7 @@ export function corregirSalidaEvaluador(salida: SalidaEvaluador): SalidaEvaluado
   return {
     ...salida,
     resumen: corregirSaltosLiterales(salida.resumen),
-    riesgos: salida.riesgos.map(corregirSaltosLiterales),
+    riesgos: salida.riesgos.map((r) => ({ ...r, descripcion: corregirSaltosLiterales(r.descripcion) })),
     resultados: salida.resultados.map((r) => ({
       ...r,
       justificacion: corregirSaltosLiterales(r.justificacion),

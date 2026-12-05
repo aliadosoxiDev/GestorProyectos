@@ -2,7 +2,15 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, Requisito, TipoIntervencion } from "@/db/schema";
-import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import {
+  CACHE,
+  CACHE_1H,
+  modelo,
+  muestreoDeterminista,
+  nombreModelo,
+  opcionesAnthropic,
+  presupuestoExpediente,
+} from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { lineasIdentidad } from "@/features/proyectos/identidad";
@@ -37,7 +45,7 @@ export type EntradaEvaluador = {
   documentos: DocumentoEntrada[];
 };
 
-const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
+export const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
 
 Tu trabajo es revisar el expediente de un proyecto y determinar, requisito por requisito, si los soportes están completos para presentarlo por el mecanismo de Obras por Impuestos. El proyecto lo presenta el contribuyente con Aliados Oxi, no la entidad territorial: la entidad es la beneficiaria, y es quien expide certificaciones como la de sostenibilidad o la de afectación.
 
@@ -48,21 +56,27 @@ Cómo trabajar:
 - Cita los documentos del expediente por su nombre exacto.
 - Antes del expediente va la biblioteca de referencia de Aliados Oxi: la normativa de la modalidad, la sección del Anexo 1 de la línea de inversión del proyecto, las listas de verificación y los modelos de certificados y formatos. Úsala para saber qué exige cada requisito y cómo debe verse cada soporte, en especial los requisitos sectoriales. Cuando un soporte no cumple lo que pide la norma, di qué norma y en qué página (por ejemplo "Anexo 1, línea de educación pública, pág. 52").
 - El tipo de intervención dice qué parte de los requisitos sectoriales de la línea aplica. Como regla general, en una dotación no exijas los soportes propios de obra (POT, planos, estudio de suelos, licencia de construcción, predios) y en una obra no exijas los propios de dotación (cotizaciones por equipo, fichas técnicas, relación de sedes). En obra con dotación aplican ambos. Si el tipo no viene, dedúcelo del expediente.
-- Esa regla general cede ante el Anexo 1: si la sección de la línea del proyecto exige un soporte para su tipo de intervención, exígelo aunque parezca de obra (por ejemplo, la línea TIC pide para dotación en sedes educativas estudios y diseños firmados y la titularidad del inmueble). Usa solo la sección de la línea del proyecto: no traslades exigencias de otra línea (cotizaciones, Acuerdo Marco o certificados de sede de la línea de educación pública no aplican a un proyecto TIC si su sección no los pide). Cuando marques un requisito como "no aplica", cita la parte del Anexo 1 que lo justifica.
+- Esa regla general cede ante el Anexo 1: si la sección de la línea del proyecto exige un soporte para su tipo de intervención, exígelo aunque parezca de obra (por ejemplo, la línea TIC pide para dotación en sedes educativas estudios y diseños firmados y la titularidad del inmueble). Usa solo la sección de la línea del proyecto: no traslades exigencias de otra línea. Dentro de una línea, el Anexo 1 separa por tipología (en educación pública: infraestructura escolar, dotación de mobiliario y menaje, material pedagógico, equipos de cómputo y TIC) y cada tipología trae sus propios requisitos por fase: aplica solo los de la tipología del proyecto. Por ejemplo, el listado oficial de precios unitarios de obra pública es de infraestructura escolar, el Acuerdo Marco de Precios es de mobiliario y el aval del operador de servicio es de material pedagógico: no se exigen a un proyecto TIC si su sección no los pide. Cuando marques un requisito como "no aplica", cita la parte del Anexo 1 que lo justifica.
+- Las secciones "OPCIÓN CONVENIO" del Anexo 1 y de los manuales solo aplican a proyectos por Convenio. En un proyecto por Fiducia no exijas sus requisitos adicionales (por ejemplo, que el certificado de sostenibilidad incluya el compromiso de suscribir el convenio), ni los marques como parciales "por seguridad".
 - El catálogo es la lista de verificación de la modalidad, la opción de vinculación (Fiducia o Convenio) y la fase (prefactibilidad o factibilidad) registradas en el proyecto.
 - La lista de verificación de la ART que recibes en la biblioteca es la de la modalidad, la opción y la fase del proyecto (en OXI-R, los Anexos 5 y 6 del Manual OXI-R. En la modalidad ordinaria, los Anexos 7, 10, 20 y 21). Los requisitos del catálogo que no están en ella vienen del Manual Operativo o del Decreto 1389 de la modalidad, y se evalúan igual.
 - En OXI-R la carta de presentación es la de los Anexos 9 (prefactibilidad) y 10 (factibilidad) del Manual OXI-R, no las del régimen ordinario (Anexos 6, 11, 19 y 22 de la ART). Si la carta usa un formato del régimen ordinario, márcalo en el requisito de la carta.
 - Si un documento indica otra opción u otra fase (por ejemplo, una carta de prefactibilidad en un proyecto en factibilidad, o el formato de carta de Fiducia en uno por Convenio), márcalo en el requisito de la carta y señálalo como riesgo.
+- Si el expediente en conjunto corresponde a otra fase u otra opción que la registrada (por ejemplo, el proyecto está registrado en prefactibilidad pero la carta, el DTS y el presupuesto son de factibilidad), aplica siempre la misma regla: evalúa cada requisito tal como lo pide el catálogo de la fase y la opción registradas. Un soporte hecho para la otra fase u opción es "parcial", nunca "cumple" ni "no_aplica", y su acción requerida es corregir la fase u opción registrada en el proyecto o rehacer el soporte. Pon este desfase como el primer riesgo y menciónalo al inicio del resumen.
 - Usa los requisitos sectoriales del Anexo 1 de la fase del proyecto: el anexo los separa para prefactibilidad y factibilidad.
 - Si viene el código BPIN, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
 - La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte. Tampoco la copia de un documento de la biblioteca que alguien subió al expediente (viene marcada así).
 - Un documento marcado como no leído existe en el expediente pero no cupo en la llamada: no lo des por cumplido ni por faltante. Di en los requisitos que dependan de él que no se pudo verificar.
-- Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos.
+- Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos. Ancla cada riesgo al código del requisito del catálogo que afecta, y deja el código en null solo si no toca ninguno. Un riesgo no puede contradecir el veredicto de su requisito: si dices que algo falta, ese requisito no es "cumple". Pon severidad "alta" solo si puede impedir la viabilidad del proyecto.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
 
 Escribe en español formal de Colombia.`;
 
-export async function evaluarCompletitud(entrada: EntradaEvaluador) {
+/**
+ * Una corrida del agente. `corrida` numera las corridas de una misma
+ * evaluación (ver `consolidarCorridas`) y queda como etiqueta en la traza.
+ */
+export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1 }: { corrida?: number } = {}) {
   const { proyecto, requisitos, documentos } = entrada;
 
   const catalogo = requisitos
@@ -101,7 +115,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
   const idModelo = await nombreModelo("evaluador");
 
   return propagateAttributes(
-    { traceName: "evaluar-completitud", sessionId: proyecto.id, tags: ["evaluador"] },
+    { traceName: "evaluar-completitud", sessionId: proyecto.id, tags: ["evaluador", `corrida-${corrida}`] },
     async () => {
       const resultado = await generateText({
         model: await modelo("evaluador"),
@@ -136,6 +150,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador) {
         ],
         output: Output.object({ schema: salidaEvaluadorSchema }),
         maxOutputTokens: 32_000,
+        ...muestreoDeterminista(),
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-evaluador" },
       }).catch((err: unknown) => {

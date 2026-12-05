@@ -15,8 +15,10 @@ import {
 } from "lucide-react";
 import { EstadoBadge } from "@/components/estado-badge";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
+import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
+import { CORRIDAS_POR_EVALUACION } from "../consolidar";
 import { cumplimientoDe } from "../pasos";
 import { textoPlano } from "../texto-plano";
 import { FormularioRevision } from "./acciones-evaluacion";
@@ -77,9 +79,16 @@ function Encabezado({ icono, titulo, extra }: { icono: ReactNode; titulo: string
   );
 }
 
-function RiesgoItem({ texto: original }: { texto: string }) {
+const SEVERIDAD: Record<SeveridadRiesgo, { etiqueta: string; punto: string; texto: string }> = {
+  alta: { etiqueta: "Alta", punto: "bg-rose-500", texto: "text-rose-700 dark:text-rose-300" },
+  media: { etiqueta: "Media", punto: "bg-amber-500", texto: "text-amber-800 dark:text-amber-300" },
+  baja: { etiqueta: "Baja", punto: "bg-slate-400", texto: "text-slate-500 dark:text-slate-400" },
+};
+
+function RiesgoItem({ riesgo, corridas }: { riesgo: RiesgoEvaluacion; corridas: number }) {
   // El título se detecta sobre el texto sin marcas: el modelo suele ponerlo en negrita.
-  const texto = textoPlano(original);
+  const texto = textoPlano(riesgo.descripcion);
+  const severidad = riesgo.severidad ? SEVERIDAD[riesgo.severidad] : null;
   const corte = texto.indexOf(":");
   const tieneTitulo = corte > 0 && corte <= 60 && !texto.slice(0, corte).includes("\n");
   const titulo = tieneTitulo ? texto.slice(0, corte + 1) : null;
@@ -87,10 +96,21 @@ function RiesgoItem({ texto: original }: { texto: string }) {
 
   return (
     <li className="flex items-start gap-2.5">
-      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+      <span className={`mt-2 size-1.5 shrink-0 rounded-full ${severidad?.punto ?? "bg-amber-500"}`} aria-hidden="true" />
       <span className="min-w-0">
         {titulo && <span className="font-semibold text-slate-900 dark:text-slate-100">{titulo} </span>}
         <span className="text-slate-700 dark:text-slate-300">{detalle}</span>
+        {(severidad || riesgo.codigo || (riesgo.corridas !== null && corridas > 1)) && (
+          <span className="mt-1 flex flex-wrap gap-x-3 text-xs">
+            {severidad && <span className={`font-medium ${severidad.texto}`}>Severidad {severidad.etiqueta.toLowerCase()}</span>}
+            {riesgo.codigo && <span className="font-mono text-slate-500 dark:text-slate-400">{riesgo.codigo}</span>}
+            {riesgo.corridas !== null && corridas > 1 && (
+              <span className="text-slate-500 dark:text-slate-400">
+                En {riesgo.corridas} de {corridas} corridas
+              </span>
+            )}
+          </span>
+        )}
       </span>
     </li>
   );
@@ -160,7 +180,7 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
           />
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {enCurso
-              ? "El agente está contrastando los documentos con el catálogo de requisitos. Puede tardar unos minutos según el tamaño de los soportes."
+              ? `El agente está contrastando los documentos con el catálogo de requisitos. Lo hace ${CORRIDAS_POR_EVALUACION} veces y cada requisito queda con el veredicto en que coincide la mayoría. Puede tardar unos minutos según el tamaño de los soportes.`
               : "La evaluación espera turno en la cola de ejecución."}{" "}
             La vista se actualiza sola al terminar.
           </p>
@@ -221,6 +241,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
   const resultados = [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden);
   const { cumplen, parciales, faltan, noAplica, evaluables, porcentaje } = cumplimientoDe(resultados);
   const ancho = (n: number) => `${(n / evaluables) * 100}%`;
+  const sinConsenso = resultados.filter((r) => r.discrepancias.length > 0).length;
 
   const tonoCumplimiento: Tono =
     evaluables === 0 ? "neutro" : faltan === 0 && parciales === 0 ? "esmeralda" : cumplen > 0 || parciales > 0 ? "ambar" : "rosa";
@@ -269,6 +290,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
               />
             )}
           </ul>
+          {sinConsenso > 0 && <AvisoSinConsenso cantidad={sinConsenso} corridas={evaluacion.corridas} />}
         </div>
       ),
     },
@@ -311,7 +333,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
           <ul className="space-y-2.5 text-sm leading-relaxed">
             {evaluacion.riesgos.map((riesgo, indice) => (
               // Los riesgos son texto libre del modelo y pueden repetirse.
-              <RiesgoItem key={indice} texto={riesgo} />
+              <RiesgoItem key={indice} riesgo={riesgo} corridas={evaluacion.corridas} />
             ))}
           </ul>
           {enlaceCarta}
@@ -355,6 +377,7 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
   if (evaluacion?.estado === "esperando_revision") {
     const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
     const riesgos = evaluacion.riesgos.length;
+    const sinConsenso = evaluacion.resultados.filter((r) => r.discrepancias.length > 0).length;
     return (
       <div className="space-y-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-500/30 dark:bg-[#121824]">
         <div className="space-y-1.5">
@@ -362,6 +385,13 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
             El agente marcó {cumplen} de {evaluables} requisitos como cumplidos
             {riesgos > 0 ? ` y detectó ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}.` : "."}
           </p>
+          {sinConsenso > 0 && (
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              {sinConsenso === 1
+                ? "En un requisito las corridas no coincidieron. Revísalo antes de decidir."
+                : `En ${sinConsenso} requisitos las corridas no coincidieron. Revísalos antes de decidir.`}
+            </p>
+          )}
           <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
             <li className="flex items-start gap-2">
               <Check size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -409,6 +439,19 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
   return (
     <p className="rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
       Cuando el agente termine, aquí apruebas o rechazas su evaluación.
+    </p>
+  );
+}
+
+/** Requisitos en que las corridas del agente no dieron el mismo veredicto. */
+function AvisoSinConsenso({ cantidad, corridas }: { cantidad: number; corridas: number }) {
+  return (
+    <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+      <AlertCircle size={13} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+      <span>
+        {cantidad === 1 ? "Un requisito quedó" : `${cantidad} requisitos quedaron`} sin consenso entre las {corridas} corridas del
+        agente. Su veredicto es el de la mayoría y conviene revisarlo a mano. Están marcados en el detalle por requisito.
+      </span>
     </p>
   );
 }

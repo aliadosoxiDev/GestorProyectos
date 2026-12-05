@@ -4,14 +4,15 @@ import { db } from "@/db";
 import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
 import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import type { SalidaEvaluador } from "../schemas";
+import { consolidarCorridas } from "../consolidar";
 import { guardarResultados } from "./guardar-resultados";
 
 const usage = { entrada: 1_000, salida: 200, cacheLectura: 50, cacheEscritura: 10 };
 
-function salida(resultados: Partial<SalidaEvaluador["resultados"][number]>[]): SalidaEvaluador {
+function corrida(resultados: Partial<SalidaEvaluador["resultados"][number]>[]): SalidaEvaluador {
   return {
     resumen: "Faltan soportes.",
-    riesgos: ["Sin estudio de suelos"],
+    riesgos: [{ codigo: "R01", severidad: "media", descripcion: "Sin estudio de suelos" }],
     cartaSolicitud: null,
     resultados: resultados.map((r) => ({
       codigo: "R01",
@@ -21,8 +22,11 @@ function salida(resultados: Partial<SalidaEvaluador["resultados"][number]>[]): S
       accionRequerida: null,
       ...r,
     })),
-  } as SalidaEvaluador;
+  };
 }
+
+/** Una evaluación de una sola corrida. */
+const salida = (resultados: Partial<SalidaEvaluador["resultados"][number]>[]) => consolidarCorridas([corrida(resultados)]);
 
 async function preparar() {
   const proyecto = await crearProyecto({ estado: "en_evaluacion" });
@@ -48,6 +52,7 @@ describe("guardarResultados contra Postgres", () => {
       omitidos: ["manual.pdf"],
       referenciaOmitida: ["Manual Operativo OXI-R"],
       usage,
+      huella: null,
     });
 
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -86,6 +91,7 @@ describe("guardarResultados contra Postgres", () => {
       omitidos: [],
       referenciaOmitida: [],
       usage,
+      huella: null,
     });
 
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -103,6 +109,7 @@ describe("guardarResultados contra Postgres", () => {
       omitidos: [],
       referenciaOmitida: [],
       usage,
+      huella: null,
     });
     await db.update(requisitos).set({ nombre: "Nombre nuevo", obligatorio: false }).where(eq(requisitos.id, idPorCodigo.get("R01")!));
 
@@ -112,7 +119,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null };
 
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) });
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01", veredicto: "parcial" }]) });
@@ -123,7 +130,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("dos guardados simultáneos dejan un único juego de resultados", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null };
 
     await Promise.allSettled([
       guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) }),
@@ -132,5 +139,49 @@ describe("guardarResultados contra Postgres", () => {
 
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
     expect(filas).toHaveLength(2);
+  });
+
+  it("guarda los votos y las discrepancias de varias corridas", async () => {
+    const { proyecto, evaluacion, idPorCodigo } = await preparar();
+    const discrepante = corrida([{ codigo: "R01", veredicto: "parcial", justificacion: "Falta la firma." }]);
+    discrepante.riesgos = [];
+
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: consolidarCorridas([corrida([{ codigo: "R01" }]), discrepante, corrida([{ codigo: "R01" }])]),
+      modelo: "claude-sonnet-5-5",
+      omitidos: [],
+      referenciaOmitida: [],
+      usage,
+      huella: null,
+    });
+
+    const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(fila).toMatchObject({
+      requisitoId: idPorCodigo.get("R01"),
+      veredicto: "cumple",
+      votos: { cumple: 2, parcial: 1, no_cumple: 0, no_aplica: 0 },
+      discrepancias: [{ veredicto: "parcial", justificacion: "Falta la firma.", corridas: 1 }],
+    });
+    const [guardada] = await db.select().from(evaluaciones).where(eq(evaluaciones.id, evaluacion.id));
+    expect(guardada.corridas).toBe(3);
+    expect(guardada.riesgos).toEqual([{ codigo: "R01", severidad: "media", descripcion: "Sin estudio de suelos", corridas: 2 }]);
+  });
+
+  it("una sola corrida no guarda votos", async () => {
+    const { proyecto, evaluacion } = await preparar();
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: salida([{ codigo: "R01" }]),
+      modelo: "claude-sonnet-5-5",
+      omitidos: [],
+      referenciaOmitida: [],
+      usage,
+      huella: null,
+    });
+    const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(fila).toMatchObject({ votos: null, discrepancias: [] });
   });
 });

@@ -176,7 +176,7 @@
     {
       "codigo": "OXIR-12E",
       "nombre": "Certificado de sostenibilidad",
-      "descripcion": "Cuando aplique. Certificado del representante legal de la entidad que operará los bienes en el que se compromete a asumir la operación y el funcionamiento con ingresos de naturaleza permanente. Si el proyecto va por Convenio, la entidad territorial se compromete además a suscribir el convenio de Obras por Impuestos con la entidad nacional competente y el contribuyente. En infraestructura educativa lo firma el representante legal de la entidad territorial certificada por el Ministerio de Educación. Se verifica en: certificado firmado.",
+      "descripcion": "Cuando aplique. Certificado del representante legal de la entidad que operará los bienes en el que se compromete a asumir la operación y el funcionamiento con ingresos de naturaleza permanente. Solo en la opción Convenio, la entidad territorial se compromete además a suscribir el convenio de Obras por Impuestos con la entidad nacional competente y el contribuyente. En Fiducia ese compromiso no se exige. En infraestructura educativa lo firma el representante legal de la entidad territorial certificada por el Ministerio de Educación. Se verifica en: certificado firmado.",
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad que opera",

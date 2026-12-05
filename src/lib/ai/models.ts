@@ -147,6 +147,17 @@ export function opcionesAnthropic({
 }
 
 /**
+ * Muestreo sin azar para los agentes que dan veredictos: el mismo expediente
+ * debe dar el mismo resultado. Solo con el worker local: los modelos de Claude
+ * con `effort` pueden rechazar los parámetros de muestreo. Sin esto, el worker
+ * usa su temperatura por defecto y el cumplimiento de un mismo proyecto varió
+ * entre 67 % y 86 % de una evaluación a otra.
+ */
+export function muestreoDeterminista(): { temperature?: number; seed?: number } {
+  return env.IA_PROVEEDOR === "local" ? { temperature: 0, seed: 42 } : {};
+}
+
+/**
  * Cuánto expediente cabe en una petición al proveedor activo.
  *
  * Claude: ventana de 1M tokens. Se dejan 500K para documentos (el resto es

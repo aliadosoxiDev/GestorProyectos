@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import type { Veredicto } from "@/db/schema";
+import { consolidarCorridas, veredictoMayoritario } from "./consolidar";
+import type { RiesgoSalida, SalidaEvaluador } from "./schemas";
+
+/** Una corrida con un veredicto por código y los riesgos dados. */
+function corrida(id: string, veredictos: Record<string, Veredicto>, riesgos: RiesgoSalida[] = []): SalidaEvaluador {
+  return {
+    resumen: `resumen ${id}`,
+    cartaSolicitud: `carta ${id}`,
+    riesgos,
+    resultados: Object.entries(veredictos).map(([codigo, veredicto]) => ({
+      codigo,
+      veredicto,
+      justificacion: `${codigo} ${veredicto} en ${id}`,
+      documentosSoporte: [],
+      accionRequerida: null,
+    })),
+  };
+}
+
+const riesgo = (codigo: string | null, descripcion: string, severidad: RiesgoSalida["severidad"] = "media"): RiesgoSalida => ({
+  codigo,
+  severidad,
+  descripcion,
+});
+
+describe("veredictoMayoritario", () => {
+  it("gana el de más votos", () => {
+    expect(veredictoMayoritario({ cumple: 2, parcial: 1, no_cumple: 0, no_aplica: 0 })).toBe("cumple");
+  });
+
+  it("en un empate gana el más exigente", () => {
+    expect(veredictoMayoritario({ cumple: 1, parcial: 1, no_cumple: 1, no_aplica: 0 })).toBe("no_cumple");
+    expect(veredictoMayoritario({ cumple: 1, parcial: 0, no_cumple: 0, no_aplica: 1 })).toBe("cumple");
+  });
+});
+
+describe("consolidarCorridas", () => {
+  it("una sola corrida queda igual y sin discrepancias", () => {
+    const salida = consolidarCorridas([corrida("a", { R1: "cumple", R2: "parcial" }, [riesgo("R2", "x")])]);
+    expect(salida.corridas).toBe(1);
+    expect(salida.resultados.map((r) => [r.codigo, r.veredicto, r.discrepancias.length])).toEqual([
+      ["R1", "cumple", 0],
+      ["R2", "parcial", 0],
+    ]);
+    expect(salida.riesgos).toEqual([{ ...riesgo("R2", "x"), corridas: 1 }]);
+  });
+
+  it("cada requisito queda con la mayoría y guarda la discrepancia", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "cumple", R2: "cumple" }),
+      corrida("b", { R1: "parcial", R2: "cumple" }),
+      corrida("c", { R1: "cumple", R2: "cumple" }),
+    ]);
+    const [r1, r2] = salida.resultados;
+    expect(r1).toMatchObject({
+      veredicto: "cumple",
+      justificacion: "R1 cumple en a",
+      votos: { cumple: 2, parcial: 1, no_cumple: 0, no_aplica: 0 },
+      discrepancias: [{ veredicto: "parcial", justificacion: "R1 parcial en b", corridas: 1 }],
+    });
+    expect(r2.discrepancias).toEqual([]);
+  });
+
+  it("el resumen y la carta salen de la corrida que más coincide", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "parcial", R2: "no_cumple" }),
+      corrida("b", { R1: "cumple", R2: "cumple" }),
+      corrida("c", { R1: "cumple", R2: "cumple" }),
+    ]);
+    expect(salida.resumen).toBe("resumen b");
+    expect(salida.cartaSolicitud).toBe("carta b");
+  });
+
+  it("un requisito que una corrida no evaluó queda marcado", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "cumple" }),
+      corrida("b", { R1: "cumple" }),
+      corrida("c", {}),
+    ]);
+    expect(salida.resultados[0].veredicto).toBe("cumple");
+    expect(salida.resultados[0].discrepancias).toEqual([
+      { veredicto: "cumple", justificacion: "Una corrida no evaluó este requisito.", corridas: 0 },
+    ]);
+  });
+
+  it("conserva solo los riesgos que señaló la mayoría, ordenados por severidad", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "parcial", R2: "parcial", R3: "cumple" }, [riesgo("R1", "r1 en a"), riesgo("R3", "solo en a")]),
+      corrida("b", { R1: "parcial", R2: "parcial", R3: "cumple" }, [
+        riesgo("R2", "r2 en b", "alta"),
+        riesgo("R1", "r1 en b"),
+      ]),
+      corrida("c", { R1: "parcial", R2: "parcial", R3: "cumple" }, [riesgo("R2", "r2 en c", "alta")]),
+    ]);
+    expect(salida.riesgos).toEqual([
+      { codigo: "R2", severidad: "alta", descripcion: "r2 en b", corridas: 2 },
+      { codigo: "R1", severidad: "media", descripcion: "r1 en a", corridas: 2 },
+    ]);
+  });
+
+  it("descarta riesgos de un requisito que no aplica", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "no_aplica" }, [riesgo("R1", "x")]),
+      corrida("b", { R1: "no_aplica" }, [riesgo("R1", "y")]),
+    ]);
+    expect(salida.riesgos).toEqual([]);
+  });
+
+  it("agrupa los riesgos generales entre sí", () => {
+    const salida = consolidarCorridas([
+      corrida("a", { R1: "cumple" }, [riesgo(null, "general a")]),
+      corrida("b", { R1: "cumple" }, [riesgo(null, "general b")]),
+      corrida("c", { R1: "cumple" }),
+    ]);
+    expect(salida.riesgos).toEqual([{ codigo: null, severidad: "media", descripcion: "general a", corridas: 2 }]);
+  });
+});

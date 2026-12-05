@@ -15,13 +15,13 @@ describe("corregirSaltosLiterales", () => {
   it("corrige la carta, el resumen, los riesgos y los resultados", () => {
     const salida = corregirSalidaEvaluador({
       resumen: "a\\nb",
-      riesgos: ["c\\nd"],
+      riesgos: [{ codigo: "R01", severidad: "media", descripcion: "c\\nd" }],
       resultados: [{ codigo: "R01", veredicto: "parcial", justificacion: "e\\nf", documentosSoporte: [], accionRequerida: "g\\nh" }],
       cartaSolicitud: "i\\nj",
     });
     expect(salida).toEqual({
       resumen: "a\nb",
-      riesgos: ["c\nd"],
+      riesgos: [{ codigo: "R01", severidad: "media", descripcion: "c\nd" }],
       resultados: [{ codigo: "R01", veredicto: "parcial", justificacion: "e\nf", documentosSoporte: [], accionRequerida: "g\nh" }],
       cartaSolicitud: "i\nj",
     });

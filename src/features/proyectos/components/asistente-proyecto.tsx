@@ -88,7 +88,7 @@ export function AsistenteProyecto({
   evaluarProyecto,
 }: {
   requisitos: Record<ClaveCatalogo, ReactNode>;
-  evaluarProyecto: (proyectoId: string) => Promise<void>;
+  evaluarProyecto: (proyectoId: string) => Promise<unknown>;
 }) {
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);

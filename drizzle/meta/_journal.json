@@ -134,6 +134,27 @@
       "when": 1796483012328,
       "tag": "0018_quitar-municipio",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796489808411,
+      "tag": "0019_votacion-evaluador",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796489808731,
+      "tag": "0020_riesgos-estructurados",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796492229087,
+      "tag": "0021_huella-evaluacion",
+      "breakpoints": true
     }
   ]
 }

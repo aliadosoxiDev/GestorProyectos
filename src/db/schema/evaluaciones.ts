@@ -1,9 +1,31 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { estadoEvaluacion, veredicto } from "./enums";
+import { estadoEvaluacion, veredicto, type Veredicto } from "./enums";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
+
+/** Severidad de un riesgo detectado por el agente. */
+export type SeveridadRiesgo = "alta" | "media" | "baja";
+
+/**
+ * Un riesgo detectado. Las evaluaciones anteriores a la votación guardaban
+ * texto libre: quedaron sin requisito, sin severidad y sin conteo de corridas.
+ */
+export type RiesgoEvaluacion = {
+  /** Código del requisito al que se ancla, o null si es general. */
+  codigo: string | null;
+  severidad: SeveridadRiesgo | null;
+  descripcion: string;
+  /** En cuántas corridas del agente apareció un riesgo sobre ese requisito. */
+  corridas: number | null;
+};
+
+/** Cuántas corridas del agente dieron cada veredicto a un requisito. */
+export type VotosVeredicto = Record<Veredicto, number>;
+
+/** Un veredicto distinto al elegido por mayoría, con su justificación. */
+export type DiscrepanciaVeredicto = { veredicto: Veredicto; justificacion: string; corridas: number };
 
 /** Una corrida del agente evaluador de completitud sobre un proyecto. */
 export const evaluaciones = pgTable(
@@ -18,7 +40,18 @@ export const evaluaciones = pgTable(
     /** Resumen ejecutivo generado por el agente. */
     resumen: text("resumen"),
     /** Riesgos detectados (p. ej. debilidades en la justificación por sismo). */
-    riesgos: jsonb("riesgos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    riesgos: jsonb("riesgos").$type<RiesgoEvaluacion[]>().notNull().default(sql`'[]'::jsonb`),
+    /**
+     * Veces que el agente evaluó el expediente. Cada requisito queda con el
+     * veredicto de la mayoría. Las evaluaciones anteriores tuvieron una sola.
+     */
+    corridas: integer("corridas").notNull().default(1),
+    /**
+     * Huella de todo lo que entró a la evaluación (modelo, prompt, catálogo,
+     * proyecto y documentos). Si no cambió, volver a evaluar no se repite.
+     * Null en las evaluaciones anteriores.
+     */
+    huella: text("huella"),
     /** Borrador de carta a la entidad solicitando los soportes faltantes. */
     cartaSolicitud: text("carta_solicitud"),
     error: text("error"),
@@ -68,6 +101,10 @@ export const resultadosRequisito = pgTable(
     /** Nombres de los documentos del expediente que soportan el veredicto. */
     documentosSoporte: jsonb("documentos_soporte").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     accionRequerida: text("accion_requerida"),
+    /** Votos de las corridas por veredicto. null en las evaluaciones de una sola corrida. */
+    votos: jsonb("votos").$type<VotosVeredicto>(),
+    /** Veredictos de las corridas que no coincidieron con la mayoría. Vacío si fue unánime. */
+    discrepancias: jsonb("discrepancias").$type<DiscrepanciaVeredicto[]>().notNull().default(sql`'[]'::jsonb`),
     ...timestamps,
   },
   (t) => [uniqueIndex("resultados_evaluacion_requisito_uq").on(t.evaluacionId, t.requisitoId)],
