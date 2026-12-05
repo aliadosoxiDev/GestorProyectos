@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AlertTriangle, BookOpen, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import { AlertTriangle, Building2, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { AnimatedList } from "@/components/ui/animated-list";
 import { EstadoBadge } from "@/components/estado-badge";
 import { ChatOxia } from "@/features/chat/components/chat-oxia";
 import { obtenerConversacionReciente } from "@/features/chat/data/obtener-conversacion-reciente";
@@ -14,21 +13,19 @@ import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto } from "@/features/evaluaciones/pasos";
 import { AccionesProyecto } from "@/features/proyectos/components/acciones-proyecto";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { ListaExpediente } from "@/features/proyectos/components/lista-expediente";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
-import { QuitarDocumento } from "@/features/proyectos/components/quitar-documento";
 import { SelectorColor } from "@/features/proyectos/components/selector-color";
 import { colorDe } from "@/features/proyectos/colores";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { requireUser } from "@/lib/auth";
-import { formatoTamano } from "@/lib/formato";
 import { FoldText } from "@/components/ui/fold-text";
 
 async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]">["params"] }) {
@@ -113,20 +110,14 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           >
             <div className="space-y-3">
               {hayDocumentos && (
-                <AnimatedList
-                  aria-label="Documentos del expediente"
-                  items={proyecto.documentos.map((d) => ({
+                <ListaExpediente
+                  proyectoId={proyecto.id}
+                  documentos={proyecto.documentos.map((d) => ({
                     id: d.id,
-                    icono: <IconoDocumento nombre={d.nombre} />,
-                    titulo: d.nombre,
-                    descripcion: documentoDeReferencia(d.texto?.sha256) && (
-                      <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
-                        <BookOpen size={12} className="shrink-0" />
-                        Documento de la biblioteca de referencia. El agente ya lo conoce y no lo cuenta como soporte, puedes quitarlo.
-                      </span>
-                    ),
-                    meta: formatoTamano(d.tamanoBytes),
-                    accion: <QuitarDocumento documentoId={d.id} nombre={d.nombre} />,
+                    nombre: d.nombre,
+                    mimeType: d.mimeType,
+                    tamanoBytes: d.tamanoBytes,
+                    esReferencia: Boolean(documentoDeReferencia(d.texto?.sha256)),
                   }))}
                 />
               )}

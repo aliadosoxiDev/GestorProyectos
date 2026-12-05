@@ -3,17 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import { AlertTriangle, Building2, Check, FileCheck2, Info, Sparkles } from "lucide-react";
+import { AlertTriangle, Building2, Check, EyeIcon, FileCheck2, Info, Sparkles } from "lucide-react";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
+import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { actualizarProyecto, crearProyecto } from "../actions";
+import type { DocumentoVisor } from "../types";
 import { IconoDocumento } from "./icono-documento";
 import { QuitarDocumento } from "./quitar-documento";
 import { SubirDocumentos } from "./subir-documentos";
+import { VisorDocumentoModal } from "./visor-documento-modal";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../divipola";
 import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
 import { avisoFase, FASES, FASES_PROYECTO } from "../fases";
@@ -44,7 +47,6 @@ type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | 
 };
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
-type DocumentoAsistente = { id: string; nombre: string; tamanoBytes: number };
 
 const PASO_DATOS = camposProyectoSchema.pick({
   nombre: true,
@@ -96,7 +98,7 @@ export function AsistenteProyecto({
   const [proyectoId, setProyectoId] = useState<string | null>(null);
   /** Datos tal como quedaron en la BD, para no guardar si nada cambió. */
   const [guardados, setGuardados] = useState<Datos | null>(null);
-  const [documentos, setDocumentos] = useState<DocumentoAsistente[]>([]);
+  const [documentos, setDocumentos] = useState<DocumentoVisor[]>([]);
   const [pendiente, iniciar] = useTransition();
   /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
   const [otraEntidad, setOtraEntidad] = useState(false);
@@ -478,6 +480,7 @@ export function AsistenteProyecto({
                   onSubido={(d) => setDocumentos((lista) => [...lista, d])}
                 />
                 <ListaDocumentos
+                  proyectoId={proyectoId}
                   documentos={documentos}
                   onQuitado={(id) => setDocumentos((lista) => lista.filter((item) => item.id !== id))}
                 />
@@ -558,7 +561,7 @@ export function AsistenteProyecto({
                     Gestionar documentos
                   </button>
                 </div>
-                <ListaDocumentos documentos={documentos} />
+                {proyectoId && <ListaDocumentos proyectoId={proyectoId} documentos={documentos} />}
               </div>
 
               <div
@@ -875,23 +878,50 @@ function CampoSeleccion({
 }
 
 function ListaDocumentos({
+  proyectoId,
   documentos,
   onQuitado,
 }: {
-  documentos: DocumentoAsistente[];
+  proyectoId: string;
+  documentos: DocumentoVisor[];
   onQuitado?: (id: string) => void;
 }) {
+  const [indiceAbierto, setIndiceAbierto] = useState<number | null>(null);
   if (documentos.length === 0) return null;
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border text-sm">
-      {documentos.map((d) => (
-        <li key={d.id} className="flex items-center gap-x-3 px-3 py-2">
-          <IconoDocumento nombre={d.nombre} />
-          <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
-          {onQuitado && <QuitarDocumento documentoId={d.id} nombre={d.nombre} onQuitado={() => onQuitado(d.id)} />}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+        {documentos.map((d, index) => (
+          <li key={d.id} className="flex items-center gap-x-2 px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setIndiceAbierto(index)}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-x-3 text-left hover:text-azul-marca dark:hover:text-azul-claro-marca"
+            >
+              <IconoDocumento nombre={d.nombre} />
+              <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
+            </button>
+            <span className="shrink-0 text-xs text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Ver ${d.nombre}`}
+              title="Ver documento"
+              onClick={() => setIndiceAbierto(index)}
+              className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
+            >
+              <EyeIcon />
+            </Button>
+            {onQuitado && <QuitarDocumento documentoId={d.id} nombre={d.nombre} onQuitado={() => onQuitado(d.id)} />}
+          </li>
+        ))}
+      </ul>
+      <VisorDocumentoModal
+        proyectoId={proyectoId}
+        documentos={documentos}
+        indice={indiceAbierto}
+        onIndiceChange={setIndiceAbierto}
+      />
+    </>
   );
 }
