@@ -5,8 +5,8 @@ import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/referencia/server/indice";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
-import { bloquesDeTexto, type Bloque } from "@/features/requisitos/fuente";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/documentos";
+import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
 import {
   CATEGORIAS,
   ENTREGABLES_DE,

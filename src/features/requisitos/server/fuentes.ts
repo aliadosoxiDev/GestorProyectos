@@ -1,7 +1,8 @@
 import "server-only";
 import type { Catalogo } from "@/features/proyectos/catalogo";
 import { fuentesDeCatalogo, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
-import { bloquesDeTexto, numeralDeRequisito, type Bloque } from "../fuente";
+import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
+import { numeralDeRequisito } from "../fuente";
 
 /** Un documento que el visor ofrece, sin su texto. */
 export type FuenteVisor = {

@@ -152,7 +152,7 @@ de requisitos y el documento de donde sale: la lista de verificación de la ART 
 opción y fase, y la normativa de la modalidad (el Manual y, en OXI-R, el Decreto 1389). Quedan
 fuera el Anexo 1 y la normativa común.
 
-- El visor muestra el texto extraído, en bloques (`src/features/requisitos/fuente.ts`). Las filas
+- El visor muestra el texto extraído, en bloques (`src/lib/bloques-de-texto.ts`). Las filas
   de la lista llevan los códigos de los requisitos que salen de ellas. El código da el numeral
   (`ORD-02A` es el 2a). Si la lista no tiene el numeral con letra, la letra es un literal del
   numeral (`OXIRP-10B` es el literal B del 10). Si tampoco, el requisito no figura en la lista y

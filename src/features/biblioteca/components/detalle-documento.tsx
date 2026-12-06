@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { EstadoTexto } from "@/db/schema";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
-import type { Bloque } from "@/features/requisitos/fuente";
+import type { Bloque } from "@/lib/bloques-de-texto";
 import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { AccionesDocumento, RefrescarMientrasProcesa } from "./acciones-biblioteca";

@@ -1,34 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { bloquesDeTexto, numeralDeRequisito } from "./fuente";
+import { bloquesDeTexto } from "@/lib/bloques-de-texto";
+import { numeralDeRequisito } from "./fuente";
 
 const RAIZ = path.resolve(import.meta.dirname, "../../..");
 const texto = (id: string) => readFileSync(path.join(RAIZ, `data/referencia/textos/${id}.md`), "utf8");
-
-describe("bloquesDeTexto", () => {
-  it("separa títulos, páginas, párrafos y filas, y quita las celdas vacías", () => {
-    const bloques = bloquesDeTexto(
-      [
-        "## Hoja: Lista",
-        "[■ = celda vacía con color de relleno.]",
-        " | 2a. Justificación | ■ |  | MGA | ■ ■",
-        "[Página 3]",
-        "Primera línea",
-        "segunda línea",
-        "",
-        "Otro párrafo",
-      ].join("\n"),
-    );
-    expect(bloques).toEqual([
-      { tipo: "titulo", texto: "Lista" },
-      { tipo: "fila", celdas: ["2a. Justificación", "MGA"], numeral: "2a" },
-      { tipo: "pagina", texto: "Página 3" },
-      { tipo: "parrafo", texto: "Primera línea\nsegunda línea" },
-      { tipo: "parrafo", texto: "Otro párrafo" },
-    ]);
-  });
-});
 
 describe("numeralDeRequisito", () => {
   const anexo5 = bloquesDeTexto(texto("anexo-5-oxi-r-lista-habilitantes-prefactibilidad"));

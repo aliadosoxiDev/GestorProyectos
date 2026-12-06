@@ -2,10 +2,10 @@
 
 import { EyeIcon, Loader2Icon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { BloqueDocumento } from "@/components/bloque-documento";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { RubberSegment } from "@/components/ui/rubber-segment";
-import { BloqueFuente } from "@/features/requisitos/components/visor-fuente";
-import type { Bloque } from "@/features/requisitos/fuente";
+import type { Bloque } from "@/lib/bloques-de-texto";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 
 /**
@@ -108,7 +108,7 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
               const pagina = b.tipo === "pagina" ? /\d+/.exec(b.texto)?.[0] : undefined;
               return (
                 <div key={i} data-pagina={pagina}>
-                  <BloqueFuente bloque={b} codigos={[]} resaltado={false} elegido={null} onCodigo={() => {}} />
+                  <BloqueDocumento bloque={b} />
                 </div>
               );
             })
