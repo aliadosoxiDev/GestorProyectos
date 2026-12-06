@@ -9,7 +9,7 @@ describe("cambiarEstadoProyecto contra Postgres", () => {
   it("cambia el estado si sigue en el de origen", async () => {
     const proyecto = await crearProyecto();
 
-    expect(await cambiarEstadoProyecto(proyecto.id, "borrador", "en_evaluacion")).toEqual({ id: proyecto.id });
+    expect(await cambiarEstadoProyecto(proyecto.id, "expediente", "en_evaluacion")).toEqual({ id: proyecto.id });
 
     const [guardado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
     expect(guardado.estado).toBe("en_evaluacion");
@@ -18,7 +18,7 @@ describe("cambiarEstadoProyecto contra Postgres", () => {
   it("no pisa un estado que otro movió entretanto", async () => {
     const proyecto = await crearProyecto({ estado: "en_revision" });
 
-    expect(await cambiarEstadoProyecto(proyecto.id, "borrador", "listo")).toBeNull();
+    expect(await cambiarEstadoProyecto(proyecto.id, "expediente", "listo")).toBeNull();
 
     const [guardado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
     expect(guardado.estado).toBe("en_revision");
@@ -28,8 +28,8 @@ describe("cambiarEstadoProyecto contra Postgres", () => {
     const proyecto = await crearProyecto();
 
     const resultados = await Promise.all([
-      cambiarEstadoProyecto(proyecto.id, "borrador", "en_evaluacion"),
-      cambiarEstadoProyecto(proyecto.id, "borrador", "rechazado"),
+      cambiarEstadoProyecto(proyecto.id, "expediente", "en_evaluacion"),
+      cambiarEstadoProyecto(proyecto.id, "expediente", "rechazado"),
     ]);
 
     expect(resultados.filter(Boolean)).toHaveLength(1);

@@ -75,8 +75,14 @@ export const colorProyecto = pgEnum("color_proyecto", [
   "pizarra",
 ]);
 
+/**
+ * Estado del proyecto en su ciclo de vida. El tablero los agrupa por etapa
+ * (ver `features/proyectos/estados.ts`): ideación; estructuración (expediente,
+ * evaluación del agente y revisión humana); formulación; y radicación.
+ */
 export const estadoProyecto = pgEnum("estado_proyecto", [
-  "borrador",
+  "ideacion",
+  "expediente",
   "en_evaluacion",
   "en_formulacion",
   "en_revision",
@@ -85,6 +91,9 @@ export const estadoProyecto = pgEnum("estado_proyecto", [
   "aprobado",
   "rechazado",
 ]);
+
+/** Si el proyecto lo idea Aliados Oxi o llega ya formulado por un tercero (gobernación, alcaldía...). */
+export const origenProyecto = pgEnum("origen_proyecto", ["propio", "externo"]);
 
 export const estadoEvaluacion = pgEnum("estado_evaluacion", [
   "pendiente",
@@ -131,6 +140,7 @@ export type FaseProyecto = (typeof faseProyecto.enumValues)[number];
 export type DocumentoRequisito = (typeof documentoRequisito.enumValues)[number];
 export type ColorProyecto = (typeof colorProyecto.enumValues)[number];
 export type EstadoProyecto = (typeof estadoProyecto.enumValues)[number];
+export type OrigenProyecto = (typeof origenProyecto.enumValues)[number];
 export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 
 /**

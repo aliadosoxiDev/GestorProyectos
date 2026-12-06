@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { colorProyecto, estadoProyecto, faseProyecto, lineaInversion, modalidad, opcionVinculacion, tipoIntervencion } from "./enums";
+import { colorProyecto, estadoProyecto, faseProyecto, lineaInversion, modalidad, opcionVinculacion, origenProyecto, tipoIntervencion } from "./enums";
 
 export const proyectos = pgTable(
   "proyectos",
@@ -41,7 +41,11 @@ export const proyectos = pgTable(
     radicadoEn: timestamp("radicado_en", { withTimezone: true }),
     /** Null mientras nadie lo elija: se usa uno derivado del id (ver `colorDe`). */
     color: colorProyecto("color"),
-    estado: estadoProyecto("estado").notNull().default("borrador"),
+    estado: estadoProyecto("estado").notNull().default("expediente"),
+    /** Null en proyectos creados antes de pedirlo. */
+    origen: origenProyecto("origen"),
+    /** Quién formuló el proyecto cuando llega de un tercero, p. ej. la secretaría de planeación. */
+    formuladoPor: text("formulado_por"),
     descripcion: text("descripcion"),
     creadoPor: usuario("creado_por"),
     ...timestamps,

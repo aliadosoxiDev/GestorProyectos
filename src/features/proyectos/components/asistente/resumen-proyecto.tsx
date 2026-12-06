@@ -1,14 +1,16 @@
 import { textoMunicipios } from "../../divipola";
+import { ETAPAS_INICIALES } from "../../estados";
 import { FASES_PROYECTO } from "../../fases";
 import { NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
 import { MODALIDADES_PROYECTO } from "../../modalidades";
 import { OPCIONES_VINCULACION } from "../../opciones-vinculacion";
+import { ORIGENES_PROYECTO } from "../../origenes";
 import { TIPOLOGIAS } from "../../tipologias";
 import { TIPOS_INTERVENCION } from "../../tipos-intervencion";
 import type { CampoAsistente, DatosAsistente } from "./formulario";
 
 /** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
-const CAMPOS_OBLIGATORIOS: Exclude<CampoAsistente, "municipios">[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
+const CAMPOS_OBLIGATORIOS: Exclude<CampoAsistente, "municipios">[] = ["estado", "origen", "modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
 
 /** Resumen progresivo de lo diligenciado, evitando filas vacías al comenzar. */
 export function ResumenProyecto({
@@ -28,9 +30,12 @@ export function ResumenProyecto({
   const completados = CAMPOS_OBLIGATORIOS.filter((c) => Boolean(datos[c]?.trim())).length;
 
   const filas: [string, string | undefined][] = [
+    ["Etapa", datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : undefined],
+    ["Origen", datos.origen ? ORIGENES_PROYECTO[datos.origen].nombre : undefined],
+    ["Formuló", datos.origen === "externo" ? (datos.formuladoPor ?? undefined) : undefined],
     ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
     ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined],
-    ["Fase", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
+    ["Fase de presentación", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
     ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined],

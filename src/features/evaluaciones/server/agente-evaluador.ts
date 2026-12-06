@@ -157,7 +157,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
                 text:
                   `${lineasIdentidad(proyecto).join("\n")}\nModalidad: ${MODALIDADES_PROYECTO[proyecto.modalidad].nombre}` +
                   `\nOpción de vinculación: ${OPCIONES_VINCULACION[proyecto.opcion].nombre}` +
-                  `\nFase: ${FASES_PROYECTO[proyecto.fase].nombre}` +
+                  `\nFase de presentación: ${FASES_PROYECTO[proyecto.fase].nombre}` +
                   `${proyecto.lineaInversion ? `\nLínea de inversión: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}` : ""}` +
                   `${proyecto.tipoIntervencion ? `\nTipo de intervención: ${TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}` : ""}` +
                   `${nombreTipologia(proyecto.tipologia) ? `\nTipología del Anexo 1: ${nombreTipologia(proyecto.tipologia)} (${TIPOLOGIAS[proyecto.tipologia as Tipologia].descripcion}). Aplica solo los requisitos sectoriales de esta tipología.` : ""}` +

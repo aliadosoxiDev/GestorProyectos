@@ -1,12 +1,18 @@
 import type { z } from "zod";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, TipoIntervencion } from "@/db/schema";
+import type { EstadoInicial } from "../../estados";
 import type { CampoLectura } from "../../lectura-expediente";
 import { camposProyectoSchema, tipologiaValida, type crearProyectoSchema } from "../../schemas";
 import type { Tipologia } from "../../tipologias";
 
-/** Modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
-export type DatosAsistente = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios"> & {
+/** Etapa, origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
+export type DatosAsistente = Omit<
+  z.input<typeof crearProyectoSchema>,
+  "estado" | "origen" | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios"
+> & {
   municipios: string[];
+  estado: EstadoInicial | "";
+  origen: OrigenProyecto | "";
   modalidad: Modalidad | "";
   opcion: OpcionVinculacion | "";
   fase: FaseProyecto | "";
@@ -27,6 +33,9 @@ export type CamposAsistente = {
 
 export const PASO_DATOS = camposProyectoSchema
   .pick({
+    estado: true,
+    origen: true,
+    formuladoPor: true,
     nombre: true,
     bpin: true,
     modalidad: true,
@@ -43,6 +52,9 @@ export const PASO_DATOS = camposProyectoSchema
 export const OTRA_ENTIDAD = "Otra entidad";
 
 export const DATOS_VACIOS: DatosAsistente = {
+  estado: "",
+  origen: "",
+  formuladoPor: "",
   nombre: "",
   bpin: "",
   entidad: "",

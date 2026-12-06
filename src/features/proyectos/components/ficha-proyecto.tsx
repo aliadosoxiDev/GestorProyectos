@@ -1,16 +1,17 @@
-import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import { EstadoBadge } from "@/components/estado-badge";
 import { FoldText } from "@/components/ui/fold-text";
 import { formatoFechaCorta } from "@/lib/formato";
 import { colorDe } from "../colores";
 import { textoMunicipios } from "../divipola";
-import { tituloDe } from "../estados";
+import { estadoConEtapa } from "../estados";
 import { FASES_PROYECTO } from "../fases";
 import { nombreTentativo } from "../identidad";
 import { NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
 import { MODALIDADES_PROYECTO } from "../modalidades";
 import { OPCIONES_VINCULACION } from "../opciones-vinculacion";
+import { ORIGENES_PROYECTO } from "../origenes";
 import { TIPOS_INTERVENCION } from "../tipos-intervencion";
 import { tipologiasDe } from "../tipologias";
 import type { ProyectoDetalle } from "../types";
@@ -26,10 +27,19 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
   const datos: { icono: ReactNode; etiqueta: string; valor: ReactNode; detalle?: string }[] = [
     { icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad },
     ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
+    ...(proyecto.origen
+      ? [
+          {
+            icono: <Route size={13} />,
+            etiqueta: "Origen",
+            valor: proyecto.formuladoPor ? `${ORIGENES_PROYECTO[proyecto.origen].nombre}, lo formuló ${proyecto.formuladoPor}` : ORIGENES_PROYECTO[proyecto.origen].nombre,
+          },
+        ]
+      : []),
     ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion, detalle: detalleUbicacion }] : []),
     { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
     { icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre },
-    { icono: <Milestone size={13} />, etiqueta: "Fase", valor: FASES_PROYECTO[proyecto.fase].nombre },
+    { icono: <Milestone size={13} />, etiqueta: "Fase de presentación", valor: FASES_PROYECTO[proyecto.fase].nombre },
     ...(proyecto.lineaInversion
       ? [{ icono: <Layers size={13} />, etiqueta: "Línea de inversión", valor: NOMBRES_LINEA_INVERSION[proyecto.lineaInversion] }]
       : []),
@@ -88,7 +98,7 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
               radicadoEn={proyecto.radicadoEn}
               mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
             />
-            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+            <EstadoBadge estado={proyecto.estado} etiqueta={estadoConEtapa(proyecto.estado)} />
             <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
           </div>
         </div>

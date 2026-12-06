@@ -48,7 +48,7 @@ const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
   contribuyente: "Contribuyente",
   modalidad: "Modalidad",
   opcion: "Opción de vinculación",
-  fase: "Fase",
+  fase: "Fase de presentación",
   lineaInversion: "Línea de inversión",
   tipoIntervencion: "Tipo de intervención",
   tipologia: "Tipología",
@@ -187,6 +187,8 @@ export function AsistenteProyecto({
     marcasRef.current = marcas;
   }, [datos, otraEntidad, marcas]);
 
+  /** Solo en estructuración el agente evalúa el expediente al terminar. En ideación aún no hay qué evaluar y en formulación ya se cumplió. */
+  const evaluaAlTerminar = datos.estado === "expediente" && documentos.length > 0;
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
   const tieneBorradorLocal =
     !proyectoId && (archivosHugo.length > 0 || datos.municipios.length > 0 || Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0));
@@ -359,7 +361,7 @@ export function AsistenteProyecto({
       olvidarRutaActual("/proyectos/nuevo");
       router.replace(`/proyectos/${proyectoId}`);
     };
-    if (documentos.length === 0) {
+    if (!evaluaAlTerminar) {
       irAlProyecto();
       return;
     }
@@ -390,7 +392,7 @@ export function AsistenteProyecto({
     ? pendiente ? "Guardando…" : "Guardar cambios"
     : pendiente ? "Creando…" : "Crear proyecto";
   const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
-  const textoFinal = pendiente ? "Enviando…" : documentos.length > 0 ? "Evaluar completitud" : "Ir al proyecto";
+  const textoFinal = pendiente ? "Enviando…" : evaluaAlTerminar ? "Evaluar completitud" : "Ir al proyecto";
 
   return (
     <div ref={contenedorRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -472,8 +474,9 @@ export function AsistenteProyecto({
             )}
           </Step>
 
-          <Step title="Evaluar">
+          <Step title={datos.estado === "expediente" ? "Evaluar" : "Confirmar"}>
             <PasoEvaluar
+              evaluaAlTerminar={evaluaAlTerminar}
               datos={datos}
               proyectoId={proyectoId}
               documentos={documentos}

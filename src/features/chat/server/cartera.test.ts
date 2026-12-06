@@ -19,6 +19,8 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     nombre: "IA local para Colegios",
     entidad: "Gobernación de Risaralda",
     contribuyente: null,
+    origen: null,
+    formuladoPor: null,
     municipios: ["Dosquebradas"],
     departamento: "Risaralda",
     estado: "en_revision",
@@ -46,7 +48,7 @@ describe("prepararCartera", () => {
     expect(texto).toContain("Fecha de hoy: 2026-12-03");
     expect(texto).toContain("IA local para Colegios (sin BPIN, nombre tentativo)");
     expect(texto).not.toContain("6a0c3d1e");
-    expect(texto).toContain("Estado: Revisión humana");
+    expect(texto).toContain("Estado: Estructuración, revisión humana");
     expect(texto).toContain("Documentos (1, el más reciente primero): Certificado CDP.pdf.");
     expect(texto).toContain("Sin evaluación vigente.");
     expect(texto).toContain("BIBLIOTECA DE REFERENCIA");

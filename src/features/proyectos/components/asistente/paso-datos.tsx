@@ -1,9 +1,11 @@
 import { AlertTriangle, Building2, Info } from "lucide-react";
 import type { Modalidad, OpcionVinculacion } from "@/db/schema";
+import { ESTADOS_INICIALES, ETAPAS_INICIALES } from "../../estados";
 import { avisoFase, FASES, FASES_PROYECTO } from "../../fases";
 import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "../../modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "../../opciones-vinculacion";
+import { ORIGENES, ORIGENES_PROYECTO } from "../../origenes";
 import { TIPOLOGIAS, tipologiaPorNombre, tipologiasDe } from "../../tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "../../tipos-intervencion";
 import { CampoSeleccion, CampoTarjetas, CampoTexto, MarcaHugo } from "./campos";
@@ -30,7 +32,46 @@ export function PasoDatos({
     <div className="space-y-6">
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">1. Clasificación normativa</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">1. Punto de partida</h2>
+          <p className="text-xs text-muted-foreground">En qué etapa va el proyecto y de dónde viene. Define dónde aparece en el tablero.</p>
+        </div>
+
+        <CampoTarjetas
+          nombre="estado"
+          etiqueta="Etapa"
+          opciones={ESTADOS_INICIALES.map((e) => ({ valor: e, ...ETAPAS_INICIALES[e] }))}
+          valor={datos.estado}
+          onCambio={cambiar("estado")}
+          errores={errores.estado}
+          className="sm:grid-cols-3"
+        />
+
+        <CampoTarjetas
+          nombre="origen"
+          etiqueta="Origen"
+          opciones={ORIGENES.map((o) => ({ valor: o, ...ORIGENES_PROYECTO[o] }))}
+          valor={datos.origen}
+          onCambio={cambiar("origen")}
+          errores={errores.origen}
+          className="sm:grid-cols-2"
+        />
+
+        {datos.origen === "externo" && (
+          <CampoTexto
+            id="formuladoPor"
+            etiqueta="Quién lo formuló (opcional)"
+            placeholder="Ej. Secretaría de Planeación de Risaralda"
+            maxLength={200}
+            valor={datos.formuladoPor}
+            onCambio={cambiar("formuladoPor")}
+            errores={errores.formuladoPor}
+          />
+        )}
+      </section>
+
+      <section className="space-y-4 border-t border-border/70 pt-5">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Clasificación normativa</h2>
           <p className="text-xs text-muted-foreground">Define los requisitos del expediente y la normativa con la que se evalúa.</p>
         </div>
 
@@ -58,7 +99,7 @@ export function PasoDatos({
 
         <CampoTarjetas
           nombre="fase"
-          etiqueta="Fase"
+          etiqueta="Fase de presentación"
           opciones={FASES.map((f) => ({ valor: f, ...FASES_PROYECTO[f] }))}
           valor={datos.fase}
           onCambio={cambiar("fase")}
@@ -131,7 +172,7 @@ export function PasoDatos({
 
       <section className="space-y-4 border-t border-border/70 pt-5">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Identificación del proyecto</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">3. Identificación del proyecto</h2>
           <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
         </div>
 

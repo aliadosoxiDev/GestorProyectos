@@ -59,7 +59,7 @@ export async function actualizarProyecto(
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
 
   const proyecto = await guardarProyecto(id, parsed.data);
-  if (!proyecto) throw new Error("Proyecto no encontrado o ya no está en borrador");
+  if (!proyecto) throw new Error("Proyecto no encontrado o ya no se puede corregir desde el asistente");
   return { id: proyecto.id };
 }
 

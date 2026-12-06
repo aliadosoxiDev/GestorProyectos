@@ -22,18 +22,22 @@ import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
 import { COLORES_PROYECTO, colorDe } from "../colores";
 import { textoMunicipios } from "../divipola";
-import { COLUMNAS, destinosManuales, esColumnaAutomatica, puedeMover, radicacionAlMover, tituloDe } from "../estados";
+import { EstadoBadge } from "@/components/estado-badge";
+import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import type { ProyectoResumen } from "../types";
+
+const columnaPorId = (id: string | number | undefined) => COLUMNAS.find((c) => c.id === id);
+const tituloColumna = (id: string | number) => columnaPorId(id)?.titulo ?? String(id);
 
 /** Mensajes en español para lectores de pantalla durante el arrastre con teclado. */
 function anuncios(nombreDe: (id: string | number) => string): Announcements {
   return {
     onDragStart: ({ active }) => `Tomaste ${nombreDe(active.id)}.`,
     onDragOver: ({ active, over }) =>
-      over ? `${nombreDe(active.id)} está sobre ${tituloDe(over.id as EstadoProyecto)}.` : `${nombreDe(active.id)} no está sobre ninguna columna.`,
+      over ? `${nombreDe(active.id)} está sobre ${tituloColumna(over.id)}.` : `${nombreDe(active.id)} no está sobre ninguna columna.`,
     onDragEnd: ({ active, over }) =>
-      over ? `${nombreDe(active.id)} quedó en ${tituloDe(over.id as EstadoProyecto)}.` : `${nombreDe(active.id)} volvió a su columna.`,
+      over ? `${nombreDe(active.id)} quedó en ${tituloColumna(over.id)}.` : `${nombreDe(active.id)} volvió a su columna.`,
     onDragCancel: ({ active }) => `Se canceló el movimiento de ${nombreDe(active.id)}.`,
   };
 }
@@ -74,10 +78,11 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
     setActivo(null);
     setTimeout(() => (recienArrastrado.current = false), 0);
     const proyecto = optimistas.find((p) => p.id === active.id);
-    const destino = over?.id as EstadoProyecto | undefined;
-    if (!proyecto || !destino || destino === proyecto.estado) return;
-    if (!puedeMover(proyecto.estado, destino)) {
-      setError(`No se puede pasar de ${tituloDe(proyecto.estado)} a ${tituloDe(destino)} a mano.`);
+    const columna = columnaPorId(over?.id);
+    if (!proyecto || !columna || columna.estados.includes(proyecto.estado)) return;
+    const destino = destinoEnColumna(proyecto.estado, columna);
+    if (!destino) {
+      setError(`No se puede pasar de ${tituloDe(proyecto.estado)} a ${columna.titulo} a mano.`);
       return;
     }
 
@@ -92,13 +97,12 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
     });
   }
 
-  const destinosActivos = activo ? destinosManuales(activo.estado) : [];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <Lock className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
-        Columnas que mueve el flujo de evaluación. Sus proyectos no se arrastran a mano.
+        La evaluación y la revisión humana las mueve el flujo de evaluación. Esos proyectos no se arrastran a mano.
       </p>
       {error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
@@ -125,49 +129,49 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
         {/* Las columnas se reparten el ancho. Si no caben, el carril muestra flechas en vez de barra. */}
         <CarrilHorizontal etiqueta="Tablero de proyectos" className="min-h-72 flex-1">
           <div className="flex min-w-full flex-1 gap-2">
-            {COLUMNAS.map(({ estado, titulo, plegable }) => (
+            {COLUMNAS.map((columna) => (
               <Columna
-                key={estado}
-                estado={estado}
-                titulo={titulo}
-                plegable={plegable}
-                proyectos={optimistas.filter((p) => p.estado === estado)}
+                key={columna.id}
+                columna={columna}
+                proyectos={optimistas
+                  .filter((p) => columna.estados.includes(p.estado))
+                  // Dentro de la etapa, primero lo que va más adelante: la revisión humana arriba.
+                  .sort((a, b) => columna.estados.indexOf(b.estado) - columna.estados.indexOf(a.estado))}
                 arrastrando={activo !== null}
-                aceptaActivo={destinosActivos.includes(estado)}
-                esOrigen={activo?.estado === estado}
+                aceptaActivo={activo !== null && destinoEnColumna(activo.estado, columna) !== undefined}
+                esOrigen={activo !== null && columnaDe(activo.estado).id === columna.id}
                 recienArrastrado={recienArrastrado}
               />
             ))}
           </div>
         </CarrilHorizontal>
-        <DragOverlay dropAnimation={null}>{activo && <Tarjeta proyecto={activo} levantada />}</DragOverlay>
+        <DragOverlay dropAnimation={null}>{activo && <Tarjeta proyecto={activo} levantada subestado={columnaDe(activo.estado).estados.length > 1} />}</DragOverlay>
       </DndContext>
     </div>
   );
 }
 
 function Columna({
-  estado,
-  titulo,
-  plegable = false,
+  columna,
   proyectos,
   arrastrando,
   aceptaActivo,
   esOrigen,
   recienArrastrado,
 }: {
-  estado: EstadoProyecto;
-  titulo: string;
-  plegable?: boolean;
+  columna: ColumnaTablero;
   proyectos: ProyectoResumen[];
   arrastrando: boolean;
   aceptaActivo: boolean;
   esOrigen: boolean;
   recienArrastrado: React.RefObject<boolean>;
 }) {
-  const automatica = esColumnaAutomatica(estado);
-  const { setNodeRef, isOver } = useDroppable({ id: estado, disabled: automatica });
+  const { id, titulo, plegable = false } = columna;
+  // Solo es zona de destino si algún proyecto de otra columna puede llegar a mano.
+  const recibe = COLUMNAS.some((c) => c.id !== id && c.estados.some((o) => destinoEnColumna(o, columna) !== undefined));
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: !recibe });
   const [plegada, setPlegada] = useState(plegable);
+  const agrupa = columna.estados.length > 1;
 
   const resaltado = arrastrando
     ? aceptaActivo
@@ -213,12 +217,6 @@ function Columna({
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
         <h2 className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
           {titulo}
-          {automatica && (
-            <span title="Lo mueve el flujo de evaluación">
-              <Lock className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
-              <span className="sr-only">Lo mueve el flujo de evaluación</span>
-            </span>
-          )}
         </h2>
         <span className="flex items-center gap-1">
           {contador}
@@ -239,7 +237,7 @@ function Columna({
       <ul className="scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {proyectos.map((p) => (
           <li key={p.id}>
-            <TarjetaArrastrable proyecto={p} recienArrastrado={recienArrastrado} />
+            <TarjetaArrastrable proyecto={p} subestado={agrupa} recienArrastrado={recienArrastrado} />
           </li>
         ))}
       </ul>
@@ -249,9 +247,11 @@ function Columna({
 
 function TarjetaArrastrable({
   proyecto,
+  subestado,
   recienArrastrado,
 }: {
   proyecto: ProyectoResumen;
+  subestado: boolean;
   recienArrastrado: React.RefObject<boolean>;
 }) {
   const movible = destinosManuales(proyecto.estado).length > 0;
@@ -269,12 +269,23 @@ function TarjetaArrastrable({
       }}
       className={`block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "opacity-30" : ""}`}
     >
-      <Tarjeta proyecto={proyecto} movible={movible} />
+      <Tarjeta proyecto={proyecto} movible={movible} subestado={subestado} />
     </Link>
   );
 }
 
-function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; movible?: boolean; levantada?: boolean }) {
+function Tarjeta({
+  proyecto,
+  movible,
+  levantada,
+  subestado,
+}: {
+  proyecto: ProyectoResumen;
+  movible?: boolean;
+  levantada?: boolean;
+  /** Muestra en qué parte de la etapa va, en columnas que agrupan varios estados. */
+  subestado?: boolean;
+}) {
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
   const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
   return (
@@ -284,6 +295,17 @@ function Tarjeta({ proyecto, movible, levantada }: { proyecto: ProyectoResumen; 
       }`}
     >
       {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
+      {subestado && (
+        <p className="mb-2 flex items-center gap-x-1.5">
+          <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+          {!movible && !levantada && (
+            <span title="Lo mueve el flujo de evaluación">
+              <Lock className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
+              <span className="sr-only">Lo mueve el flujo de evaluación</span>
+            </span>
+          )}
+        </p>
+      )}
       <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">
         <Hash className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
         {proyecto.bpin ? (

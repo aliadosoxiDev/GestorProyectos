@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
+import { ESTADOS_INICIALES } from "./estados";
 import { FASES } from "./fases";
 import { LINEAS_INVERSION, lineasAdmitidas } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
 import { OPCIONES } from "./opciones-vinculacion";
+import { ORIGENES } from "./origenes";
 import { TIPOLOGIAS_IDS, tipologiasDe } from "./tipologias";
 import { TIPOS } from "./tipos-intervencion";
 
@@ -26,11 +28,17 @@ const opcional = (max: number) => z.string().trim().max(max).optional().transfor
 /** Campos del proyecto sin la regla que cruza departamento y municipio, para poder hacer `.pick()`. */
 export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
+  /** Etapa en que ya va el proyecto al crearlo: ideación, estructuración o formulación. */
+  estado: z.enum(ESTADOS_INICIALES, { error: "Elige en qué etapa va el proyecto" }),
+  /** Si lo idea Aliados Oxi o llega formulado por un tercero. Le da contexto a Hugo. */
+  origen: z.enum(ORIGENES, { error: "Elige de dónde viene el proyecto" }),
+  /** Quién lo formuló, si viene de un tercero. Se ignora en un proyecto propio. */
+  formuladoPor: opcional(200),
   /** Define el catálogo de requisitos y la normativa con que se evalúa. */
   modalidad: z.enum(MODALIDADES, { error: "Elige la modalidad" }),
   /** Con modalidad y fase elige el catálogo de requisitos. En la ordinaria cambia las líneas admitidas. */
   opcion: z.enum(OPCIONES, { error: "Elige la opción de vinculación" }),
-  /** Fase en que se presenta: cambia la carta, la lista de verificación y los requisitos sectoriales. */
+  /** Fase de presentación: cambia la carta, la lista de verificación y los requisitos sectoriales. */
   fase: z.enum(FASES, { error: "Elige la fase" }),
   /** Entidad territorial beneficiaria. Quien presenta es el contribuyente con Aliados Oxi. */
   entidad: z.string().trim().min(1, "Elige la entidad beneficiaria").min(3, "Mínimo 3 caracteres").max(200),
@@ -94,7 +102,8 @@ export const crearProyectoSchema = camposProyectoSchema
   .refine((d) => tipologiaValida(d.lineaInversion, d.tipologia), {
     path: ["tipologia"],
     message: "Elige la tipología de la línea",
-  });
+  })
+  .transform((d) => ({ ...d, formuladoPor: d.origen === "externo" ? d.formuladoPor : null }));
 
 /**
  * Una línea con tipologías exige una de las suyas. Una sin tipologías no

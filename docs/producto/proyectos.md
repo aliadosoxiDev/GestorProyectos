@@ -1,5 +1,29 @@
 # Proyectos: ficha, cobertura y plazos de revisión
 
+## Etapas del tablero
+
+El tablero sigue el ciclo de vida acordado con Aliados Oxi (reunión del 5 de diciembre de 2026).
+Cada columna es una etapa y puede agrupar varios estados. La tarjeta muestra en qué parte de la
+etapa va (`features/proyectos/estados.ts`).
+
+| Columna | Estados | Quién los mueve |
+|---|---|---|
+| Ideación | `ideacion` | A mano, hacia Estructuración y de vuelta |
+| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | El expediente a mano. Evaluación y revisión humana, el flujo de evaluación |
+| Formulación | `en_formulacion` | Llega al aprobar la revisión humana. A mano hacia Listo para radicar |
+| Listo para radicar, Radicado, Aprobado, Rechazado | uno cada una | A mano |
+
+Al crear el proyecto se elige la etapa en que ya va: **Ideación** (se parte de cero),
+**Estructuración** (hay documentos y Hugo los evalúa al terminar el asistente) o **Formulación**
+(los requisitos ya están cumplidos). También se marca el **origen**: propio de Aliados Oxi o
+externo, con quién lo formuló. Hugo recibe ambos datos.
+
+La **fase de presentación** (prefactibilidad o factibilidad) es otra cosa: el alcance con que se
+presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.
+
+Pendiente, sin estado propio hasta que exista el agente validador: la validación final antes de
+radicar y la espera de soportes que se piden a la entidad beneficiaria.
+
 ## Quién es quién en la ficha
 
 - **Entidad territorial beneficiaria** (`entidad`): la gobernación, alcaldía u otra entidad que
@@ -12,7 +36,8 @@
   que reciben los modelos (`features/proyectos/identidad.ts`).
 
 Nombre, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
-**Datos de registro** en el detalle del proyecto. El resto de la ficha solo se edita en borrador.
+**Datos de registro** en el detalle del proyecto. El resto de la ficha solo se corrige desde el
+asistente mientras se crea, antes de la primera evaluación.
 
 ## Cobertura
 

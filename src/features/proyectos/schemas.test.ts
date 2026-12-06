@@ -4,6 +4,8 @@ import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOC
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
 
 const BASE = {
+  estado: "expediente" as const,
+  origen: "propio" as const,
   nombre: "Puente vereda El Retiro",
   entidad: "Gobernación de Risaralda",
   modalidad: "oxi_reconstruccion" as const,
@@ -14,8 +16,20 @@ const BASE = {
 };
 
 describe("crearProyectoSchema", () => {
+  it("guarda quién formuló el proyecto solo si es externo", () => {
+    expect(crearProyectoSchema.parse({ ...BASE, origen: "externo", formuladoPor: " Alcaldía de Apía " }).formuladoPor).toBe("Alcaldía de Apía");
+    expect(crearProyectoSchema.parse({ ...BASE, origen: "propio", formuladoPor: "Alcaldía de Apía" }).formuladoPor).toBeNull();
+  });
+
+  it("solo admite crear el proyecto en una etapa de inicio", () => {
+    expect(crearProyectoSchema.safeParse({ ...BASE, estado: "ideacion" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, estado: "radicado" }).success).toBe(false);
+  });
+
   it("recorta espacios y convierte opcionales vacíos en null", () => {
     const datos = crearProyectoSchema.parse({
+      estado: "expediente",
+      origen: "propio",
       nombre: "  Puente vereda El Retiro ",
       entidad: "Gobernación de Risaralda",
       contribuyente: "  ",
@@ -30,6 +44,9 @@ describe("crearProyectoSchema", () => {
       bpin: " 2025000040013 ",
     });
     expect(datos).toEqual({
+      estado: "expediente",
+      origen: "propio",
+      formuladoPor: null,
       nombre: "Puente vereda El Retiro",
       entidad: "Gobernación de Risaralda",
       contribuyente: null,

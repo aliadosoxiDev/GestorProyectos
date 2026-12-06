@@ -190,6 +190,20 @@
       "when": 1796571631954,
       "tag": "0026_comprobaciones-oxir-factibilidad",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796577336526,
+      "tag": "0027_estado-expediente",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796577347156,
+      "tag": "0028_etapas-del-tablero",
+      "breakpoints": true
     }
   ]
 }

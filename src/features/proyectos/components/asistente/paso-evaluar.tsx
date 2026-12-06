@@ -1,9 +1,11 @@
 import { FileCheck2, Sparkles } from "lucide-react";
 import { textoMunicipios } from "../../divipola";
+import { ETAPAS_INICIALES } from "../../estados";
 import { FASES_PROYECTO } from "../../fases";
 import { NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
 import { MODALIDADES_PROYECTO } from "../../modalidades";
 import { OPCIONES_VINCULACION } from "../../opciones-vinculacion";
+import { ORIGENES_PROYECTO } from "../../origenes";
 import { TIPOLOGIAS } from "../../tipologias";
 import { TIPOS_INTERVENCION } from "../../tipos-intervencion";
 import type { DocumentoVisor } from "../../types";
@@ -11,12 +13,14 @@ import type { DatosAsistente } from "./formulario";
 import { ListaDocumentos } from "./lista-documentos";
 
 export function PasoEvaluar({
+  evaluaAlTerminar,
   datos,
   proyectoId,
   documentos,
   entidadNacional,
   onGestionarDocumentos,
 }: {
+  evaluaAlTerminar: boolean;
   datos: DatosAsistente;
   proyectoId: string | null;
   documentos: DocumentoVisor[];
@@ -43,13 +47,24 @@ export function PasoEvaluar({
 
         <div className="grid gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-xs sm:grid-cols-2">
           <div>
+            <span className="text-muted-foreground">Etapa: </span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">{datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : ""}</span>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Origen: </span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">
+              {datos.origen ? ORIGENES_PROYECTO[datos.origen].nombre : ""}
+              {datos.origen === "externo" && datos.formuladoPor?.trim() ? `, ${datos.formuladoPor.trim()}` : ""}
+            </span>
+          </div>
+          <div>
             <span className="text-muted-foreground">Modalidad: </span>
             <span className="font-medium text-slate-900 dark:text-slate-100">
               {datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : ""}
             </span>
           </div>
           <div>
-            <span className="text-muted-foreground">Opción y fase: </span>
+            <span className="text-muted-foreground">Opción y fase de presentación: </span>
             <span className="font-medium text-slate-900 dark:text-slate-100">
               {datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : ""},{" "}
               {datos.fase ? FASES_PROYECTO[datos.fase].nombre : ""}
@@ -107,16 +122,20 @@ export function PasoEvaluar({
 
       <div
         className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
-          documentos.length > 0
+          evaluaAlTerminar
             ? "border-azul-marca/25 bg-azul-marca/5 text-slate-700 dark:border-azul-claro-marca/30 dark:bg-azul-claro-marca/10 dark:text-slate-200"
             : "border-border bg-slate-50 text-muted-foreground dark:bg-white/[0.03]"
         }`}
       >
         <Sparkles size={15} className="mt-0.5 shrink-0 text-azul-marca dark:text-azul-claro-marca" />
         <p>
-          {documentos.length > 0
+          {evaluaAlTerminar
             ? "Al pulsar Evaluar completitud, la IA contrasta los documentos cargados contra los requisitos normativos en segundo plano y abre la vista del proyecto."
-            : "Aún no hay documentos en el expediente. Puedes abrir el proyecto ahora y subirlos cuando los tengas listos."}
+            : datos.estado === "ideacion"
+              ? "El proyecto queda en Ideación. Cuando tengas los soportes, pásalo a Estructuración desde el tablero para que Hugo los evalúe."
+              : datos.estado === "en_formulacion"
+                ? "El proyecto queda en Formulación, sin pasar por la evaluación de requisitos. Puedes evaluarlo desde el proyecto si quieres una revisión."
+                : "Aún no hay documentos en el expediente. Puedes abrir el proyecto ahora y subirlos cuando los tengas listos."}
         </p>
       </div>
     </div>

@@ -1,5 +1,6 @@
 const ESTILOS: Record<string, string> = {
-  borrador: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  ideacion: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+  expediente: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   pendiente: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   en_evaluacion: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
   en_curso: "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
@@ -22,7 +23,7 @@ const ESTILOS: Record<string, string> = {
 /** `etiqueta` reemplaza el nombre interno del estado cuando la feature tiene uno para mostrar. */
 export function EstadoBadge({ estado, etiqueta }: { estado: string; etiqueta?: string }) {
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ESTILOS[estado] ?? ESTILOS.borrador}`}>
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ESTILOS[estado] ?? ESTILOS.pendiente}`}>
       {etiqueta ?? estado.replaceAll("_", " ")}
     </span>
   );
