@@ -6,6 +6,7 @@ import type {
   Veredicto,
   VotosVeredicto,
 } from "@/db/schema";
+import { veredictoPorComprobaciones } from "./comprobaciones";
 import type { ResultadoSalida, SalidaEvaluador } from "./schemas";
 
 /**
@@ -19,6 +20,29 @@ export const CORRIDAS_POR_EVALUACION = 3;
 /** De más a menos exigente: en un empate gana el que pide más revisión. */
 const RIGOR: readonly Veredicto[] = ["no_cumple", "parcial", "cumple", "no_aplica"];
 
+/** De más a menos exigente: en un empate gana la respuesta que pide más revisión. */
+const RIGOR_RESPUESTA: readonly RespuestaComprobacion[] = ["no", "si", "no_aplica"];
+
+type ComprobacionVotada = { id: string; respuesta: RespuestaComprobacion; votos: Record<RespuestaComprobacion, number> };
+
+/**
+ * Vota cada comprobación por separado. Null si ninguna corrida trajo
+ * comprobaciones para el requisito.
+ */
+function votarComprobaciones(porCorrida: readonly ResultadoSalida["comprobaciones"][]): ComprobacionVotada[] | null {
+  const ids = [...new Set(porCorrida.flatMap((lista) => lista.map((c) => c.id)))];
+  if (ids.length === 0) return null;
+  return ids.map((id) => {
+    const votos: Record<RespuestaComprobacion, number> = { si: 0, no: 0, no_aplica: 0 };
+    for (const lista of porCorrida) {
+      const r = lista.find((c) => c.id === id);
+      if (r) votos[r.respuesta]++;
+    }
+    const respuesta = RIGOR_RESPUESTA.reduce((mejor, r) => (votos[r] > votos[mejor] ? r : mejor), RIGOR_RESPUESTA[0]);
+    return { id, respuesta, votos };
+  });
+}
+
 const PESO_SEVERIDAD: Record<SeveridadRiesgo, number> = { alta: 0, media: 1, baja: 2 };
 
 export type ComprobacionConsolidada = ResultadoSalida["comprobaciones"][number] & {
@@ -27,12 +51,13 @@ export type ComprobacionConsolidada = ResultadoSalida["comprobaciones"][number] 
 };
 
 export type ResultadoConsolidado = Omit<ResultadoSalida, "comprobaciones"> & {
-  votos: VotosVeredicto;
-  discrepancias: DiscrepanciaVeredicto[];
   /**
-   * Las respuestas de la corrida de la que sale la justificación (así
-   * coinciden con el veredicto) y los votos de todas las corridas.
+   * Veredicto de cada corrida. Null en un requisito con comprobaciones: ahí
+   * se vota cada pregunta, y el consenso está en los votos de cada una.
    */
+  votos: VotosVeredicto | null;
+  discrepancias: DiscrepanciaVeredicto[];
+  /** Cada comprobación con la respuesta de la mayoría y los votos de todas las corridas. */
   comprobaciones: ComprobacionConsolidada[];
 };
 
@@ -70,8 +95,10 @@ export function veredictoMayoritario(votos: VotosVeredicto): Veredicto {
  *   resultado consolidado.
  * - Un riesgo se conserva si la mayoría de corridas señaló un riesgo sobre
  *   el mismo requisito (o un riesgo general, si no tiene requisito).
- * - En un requisito con comprobaciones, la lista es la de la corrida elegida
- *   (su veredicto sale de ella) con los votos de cada respuesta.
+ * - En un requisito con comprobaciones se vota cada pregunta y el veredicto
+ *   sale de las respuestas ganadoras, no de la mayoría de veredictos: con
+ *   diez preguntas, tres corridas pueden fallar cada una en una distinta y
+ *   quedar "parcial" las tres aunque todas las preguntas tengan mayoría de sí.
  */
 export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaConsolidada {
   if (salidas.length === 0) throw new Error("No hay corridas que consolidar");
@@ -83,6 +110,7 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
 
   const elegidos = new Map<string, Veredicto>();
   const conteos = new Map<string, VotosVeredicto>();
+  const votadas = new Map<string, ComprobacionVotada[]>();
   for (const codigo of codigos) {
     const votos = votosVacios();
     for (const m of mapas) {
@@ -90,7 +118,9 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
       if (r) votos[r.veredicto]++;
     }
     conteos.set(codigo, votos);
-    elegidos.set(codigo, veredictoMayoritario(votos));
+    const lista = votarComprobaciones(mapas.map((m) => m.get(codigo)?.comprobaciones ?? []));
+    if (lista) votadas.set(codigo, lista);
+    elegidos.set(codigo, lista ? veredictoPorComprobaciones(lista) : veredictoMayoritario(votos));
   }
 
   // La corrida representativa: la que más veredictos comparte con el consolidado.
@@ -100,6 +130,9 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
   const orden = [representativa, ...mapas.keys()].filter((i, pos, arr) => arr.indexOf(i) === pos);
 
   const resultados = codigos.map((codigo): ResultadoConsolidado => {
+    const lista = votadas.get(codigo);
+    if (lista) return consolidarConComprobaciones(codigo, lista, elegidos.get(codigo)!, orden.map((i) => mapas[i].get(codigo)), n);
+
     const votos = conteos.get(codigo)!;
     const veredicto = elegidos.get(codigo)!;
     const base = orden.map((i) => mapas[i].get(codigo)).find((r) => r?.veredicto === veredicto)!;
@@ -118,16 +151,7 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
       });
     }
 
-    const comprobaciones = base.comprobaciones.map((c): ComprobacionConsolidada => {
-      const votosRespuesta: Record<RespuestaComprobacion, number> = { si: 0, no: 0, no_aplica: 0 };
-      for (const m of mapas) {
-        const r = m.get(codigo)?.comprobaciones.find((x) => x.id === c.id);
-        if (r) votosRespuesta[r.respuesta]++;
-      }
-      return { ...c, votos: votosRespuesta };
-    });
-
-    return { ...base, votos, discrepancias, comprobaciones };
+    return { ...base, votos, discrepancias, comprobaciones: [] };
   });
 
   return {
@@ -137,6 +161,54 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
     resultados,
     corridas: n,
   };
+}
+
+/**
+ * Un requisito con comprobaciones: las respuestas votadas, con la evidencia de
+ * una corrida que dio esa respuesta. La justificación sale de la corrida que
+ * más coincide con las respuestas votadas, entre las que dieron el mismo
+ * veredicto si hay alguna.
+ */
+function consolidarConComprobaciones(
+  codigo: string,
+  lista: readonly ComprobacionVotada[],
+  veredicto: Veredicto,
+  enOrden: readonly (ResultadoSalida | undefined)[],
+  n: number,
+): ResultadoConsolidado {
+  const corridas = enOrden.filter((r): r is ResultadoSalida => r !== undefined);
+  const coincidencias = (r: ResultadoSalida) =>
+    lista.filter((c) => r.comprobaciones.find((x) => x.id === c.id)?.respuesta === c.respuesta).length;
+  const mejor = (candidatas: ResultadoSalida[]) =>
+    candidatas.reduce<ResultadoSalida | undefined>((m, r) => (!m || coincidencias(r) > coincidencias(m) ? r : m), undefined);
+  const base = mejor(corridas.filter((r) => r.veredicto === veredicto)) ?? mejor(corridas)!;
+
+  const comprobaciones = lista.map((c): ComprobacionConsolidada => {
+    const fuente = [base, ...corridas].map((r) => r.comprobaciones.find((x) => x.id === c.id)).find((x) => x?.respuesta === c.respuesta)!;
+    return { id: c.id, respuesta: c.respuesta, evidencia: fuente.evidencia, votos: c.votos };
+  });
+
+  const faltan = lista.filter((c) => c.respuesta === "no").map((c) => c.id);
+  const accionRequerida =
+    veredicto === "cumple" || veredicto === "no_aplica"
+      ? null
+      : base.veredicto === veredicto && base.accionRequerida
+        ? base.accionRequerida
+        : `Completar lo que piden las comprobaciones en no: ${faltan.join(", ")}.`;
+
+  const faltantes = n - corridas.length;
+  const discrepancias: DiscrepanciaVeredicto[] =
+    faltantes > 0
+      ? [
+          {
+            veredicto,
+            justificacion: `${faltantes === 1 ? "Una corrida no evaluó" : `${faltantes} corridas no evaluaron`} este requisito.`,
+            corridas: 0,
+          },
+        ]
+      : [];
+
+  return { ...base, codigo, veredicto, accionRequerida, votos: null, discrepancias, comprobaciones };
 }
 
 /** Clave de agrupación de un riesgo: su requisito, o "general". */

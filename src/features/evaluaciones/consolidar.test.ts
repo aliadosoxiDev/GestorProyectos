@@ -137,4 +137,42 @@ describe("consolidarCorridas", () => {
     // La evidencia es la de la misma corrida que la justificación.
     expect(x.comprobaciones[1].evidencia).toBe(x.justificacion.replace("X parcial", "X.2"));
   });
+
+  it("con comprobaciones vota cada pregunta: tres corridas que fallan cada una en una distinta cumplen", () => {
+    const fallaEn = (id: string, falla: string): SalidaEvaluador => {
+      const salida = corrida(id, { X: "parcial" });
+      salida.resultados[0].comprobaciones = ["X.1", "X.2", "X.3"].map((c) => ({
+        id: c,
+        respuesta: c === falla ? "no" : "si",
+        evidencia: `${c} en ${id}`,
+      }));
+      return salida;
+    };
+    const { resultados, riesgos } = consolidarCorridas([fallaEn("a", "X.1"), fallaEn("b", "X.2"), fallaEn("c", "X.3")]);
+    const [x] = resultados;
+
+    expect(x.veredicto).toBe("cumple");
+    expect(x.accionRequerida).toBeNull();
+    expect(x.votos).toBeNull();
+    expect(x.comprobaciones.map((c) => [c.id, c.respuesta, c.votos.si, c.votos.no])).toEqual([
+      ["X.1", "si", 2, 1],
+      ["X.2", "si", 2, 1],
+      ["X.3", "si", 2, 1],
+    ]);
+    // La evidencia es de una corrida que dio la respuesta ganadora.
+    expect(x.comprobaciones[0].evidencia).not.toBe("X.1 en a");
+    expect(riesgos).toEqual([]);
+  });
+
+  it("con comprobaciones, un empate se resuelve hacia el no", () => {
+    const con = (id: string, respuesta: "si" | "no" | "no_aplica"): SalidaEvaluador => {
+      const salida = corrida(id, { X: "cumple" });
+      salida.resultados[0].comprobaciones = [{ id: "X.1", respuesta, evidencia: id }];
+      return salida;
+    };
+    const [x] = consolidarCorridas([con("a", "si"), con("b", "no"), con("c", "no_aplica")]).resultados;
+    expect(x.comprobaciones[0].respuesta).toBe("no");
+    expect(x.veredicto).toBe("no_cumple");
+    expect(x.accionRequerida).toBe("Completar lo que piden las comprobaciones en no: X.1.");
+  });
 });

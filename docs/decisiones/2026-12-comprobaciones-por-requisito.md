@@ -33,9 +33,14 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
   `src/features/proyectos/tipologias.ts`). Dentro de una línea, el Anexo 1 separa los requisitos
   por tipología. Se pide al crear el proyecto (Hugo la deduce) y se corrige desde la ficha. Por
   ahora solo educación pública tiene tipologías.
+- **Se vota cada pregunta, no el veredicto.** Con las tres corridas, cada comprobación queda con la
+  respuesta de la mayoría (en un empate, "no") y el veredicto sale de esas respuestas. Votar el
+  veredicto amplifica el ruido: en la primera evaluación real cada corrida falló en una pregunta
+  distinta de las diez de OXIR-07, las tres dieron "parcial" y ganó "parcial", aunque todas las
+  preguntas tenían mayoría de sí. La evidencia de cada respuesta sale de una corrida que la dio.
 - **Se guardan las respuestas** en `resultados_requisito.comprobaciones`, con la pregunta como era
-  al evaluar y los votos de las tres corridas. La lista que se muestra es la de la corrida de la
-  que sale la justificación, así coincide con el veredicto.
+  al evaluar y los votos de cada una. En esos requisitos `votos` queda en null: el consenso está
+  en las preguntas, y la tabla marca "sin consenso" las que las corridas no respondieron igual.
 - **Los requisitos sin comprobaciones siguen como antes:** el modelo da el veredicto de conjunto.
   Las listas se agregan requisito por requisito, empezando por los que reúnen más exigencias.
 

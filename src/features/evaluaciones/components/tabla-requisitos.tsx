@@ -28,8 +28,12 @@ const ETIQUETA_VEREDICTO: Record<Veredicto, string> = {
   no_aplica: "no aplica",
 };
 
+/** Las corridas no coincidieron en el veredicto o, si tiene comprobaciones, en alguna respuesta. */
+const sinConsenso = (r: Resultado) =>
+  r.discrepancias.length > 0 || r.comprobaciones.some((c) => c.votos !== null && c.votos[c.respuesta] < Object.values(c.votos).reduce((a, b) => a + b, 0));
+
 const pasaFiltro = (r: Resultado, filtro: Filtro) =>
-  filtro === "todos" ? true : filtro === "sin_consenso" ? r.discrepancias.length > 0 : r.veredicto === filtro;
+  filtro === "todos" ? true : filtro === "sin_consenso" ? sinConsenso(r) : r.veredicto === filtro;
 
 /** Votos del veredicto elegido sobre el total de corridas, con aviso si no fue unánime. */
 function Consenso({ resultado }: { resultado: Resultado }) {
