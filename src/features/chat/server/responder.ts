@@ -30,6 +30,7 @@ import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import { herramientasReferencia } from "./herramientas-referencia";
 import { modeloChat } from "./modelos-chat";
+import { pasoFinal } from "./paso-final";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;
@@ -173,9 +174,7 @@ export async function responder({
         // El último paso va sin herramientas: si el modelo se gastó los demás
         // buscando en la biblioteca, igual responde con lo que leyó en vez de
         // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
-        // Con `toolChoice` y no `activeTools`: Anthropic rechaza un historial
-        // con llamadas a herramientas si no van definidas.
-        prepareStep: ({ stepNumber }) => (stepNumber === MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
+        prepareStep: ({ stepNumber }) => (stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones) : {}),
         maxOutputTokens: 8_000,
         // `reasoning` llega al worker local como `reasoning_effort`. En Claude
         // manda el `effort` de providerOptions, que tiene el mismo valor.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/markdown-ia";
@@ -103,7 +103,17 @@ const FONDO_HALO_COMPLETO = [
   "radial-gradient(ellipse 46% 42% at 50% 52%, rgb(106 74 176 / 0.22) 0%, rgb(106 74 176 / 0.08) 45%, transparent 78%)",
 ].join(", ");
 
-const textoDe = (m: UIMessage) => m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("");
+/** Hay texto después de la última llamada a una herramienta. */
+function respondeDespuesDeConsultar(m: UIMessage) {
+  const ultimaConsulta = m.parts.findLastIndex(isToolUIPart);
+  return m.parts.slice(ultimaConsulta + 1).some((p) => p.type === "text" && p.text.trim());
+}
+
+/** Texto de la respuesta. Los tramos entre consultas van en párrafos aparte. */
+const textoDe = (m: UIMessage) =>
+  m.parts
+    .flatMap((p) => (p.type === "text" && p.text.trim() ? [p.text.trim()] : []))
+    .join("\n\n");
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
 function textoDeError(error: Error): string {
@@ -355,8 +365,10 @@ function Conversacion({
 
   const ocupado = status === "submitted" || status === "streaming";
   const ultimo = messages.at(-1);
-  // Pensando hasta que llega el primer texto de la respuesta.
-  const pensando = status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !textoDe(ultimo));
+  // Pensando hasta que llega texto después de la última consulta: un "Voy a
+  // revisar el decreto" seguido de búsquedas no es todavía la respuesta.
+  const pensando =
+    status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !respondeDespuesDeConsultar(ultimo));
   const ultimaPreguntaId = messages.findLast((m) => m.role === "user")?.id;
   // Lo que va haciendo en la biblioteca o la cartera antes de escribir.
   const pasos = ultimo?.role === "assistant" ? pasosDe(ultimo) : [];
