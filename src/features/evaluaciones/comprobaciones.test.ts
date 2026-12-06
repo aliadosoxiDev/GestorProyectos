@@ -101,12 +101,53 @@ describe("aplicarComprobaciones", () => {
     expect(detalle).toEqual([expect.objectContaining({ codigo: "X", veredictoModelo: "parcial", veredicto: "cumple" })]);
   });
 
-  it("si falta algo y el modelo no dijo qué aportar, lo arma con las preguntas en no", () => {
+  it("la acción requerida sale de las preguntas en no, no del texto del modelo", () => {
     const { salida: final } = aplicarComprobaciones(
-      salida([resultado("X", { comprobaciones: [r("X.1", "si"), r("X.2", "no"), r("X.3", "no_aplica")] })]),
+      salida([
+        resultado("X", {
+          comprobaciones: [r("X.1", "si"), r("X.2", "no"), r("X.3", "no_aplica")],
+          veredicto: "parcial",
+          accionRequerida: "Aportar el registro fotográfico del mobiliario",
+        }),
+      ]),
       new Map([["X", lista]]),
     );
     expect(final.resultados[0]).toMatchObject({ veredicto: "parcial", accionRequerida: "Aportar o completar: ¿X.2?" });
+  });
+
+  it("conserva la justificación del modelo si su veredicto coincide y la rehace si no", () => {
+    const respuestas = [{ ...r("X.1", "si") }, { id: "X.2", respuesta: "no" as const, evidencia: "No está el certificado" }];
+    const { salida: final } = aplicarComprobaciones(
+      salida([
+        resultado("X", { comprobaciones: respuestas, veredicto: "parcial", justificacion: "del modelo" }),
+        resultado("Y", { comprobaciones: respuestas, veredicto: "cumple", justificacion: "del modelo" }),
+      ]),
+      new Map([
+        ["X", lista.slice(0, 2)],
+        ["Y", [comprobacion("X.1"), comprobacion("X.2")]],
+      ]),
+    );
+    expect(final.resultados[0].justificacion).toBe("del modelo");
+    expect(final.resultados[1].justificacion).toBe("Cumple 1 de 2 comprobaciones.\nX.2: No está el certificado.");
+  });
+
+  it("un requisito con comprobaciones que cumple queda sin riesgos", () => {
+    const riesgo = (codigo: string | null) => ({ codigo, descripcion: "x", severidad: "media" as const });
+    const { salida: final } = aplicarComprobaciones(
+      {
+        ...salida([
+          resultado("X", { comprobaciones: [r("X.1", "si"), r("X.2", "si")], veredicto: "parcial" }),
+          resultado("Z", { comprobaciones: [r("X.1", "no"), r("X.2", "si")] }),
+          resultado("Y", { veredicto: "cumple" }),
+        ]),
+        riesgos: [riesgo("X"), riesgo("Z"), riesgo("Y"), riesgo(null)],
+      },
+      new Map([
+        ["X", lista.slice(0, 2)],
+        ["Z", lista.slice(0, 2)],
+      ]),
+    );
+    expect(final.riesgos.map((x) => x.codigo)).toEqual(["Z", "Y", null]);
   });
 
   it("un requisito sin lista conserva el veredicto del modelo y queda sin respuestas", () => {

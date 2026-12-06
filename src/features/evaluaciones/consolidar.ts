@@ -6,7 +6,7 @@ import type {
   Veredicto,
   VotosVeredicto,
 } from "@/db/schema";
-import { veredictoPorComprobaciones } from "./comprobaciones";
+import { justificacionPorComprobaciones, veredictoPorComprobaciones } from "./comprobaciones";
 import type { ResultadoSalida, SalidaEvaluador } from "./schemas";
 
 /**
@@ -157,7 +157,7 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
   return {
     resumen: salidas[representativa].resumen,
     cartaSolicitud: salidas[representativa].cartaSolicitud,
-    riesgos: consolidarRiesgos(salidas, orden, elegidos),
+    riesgos: consolidarRiesgos(salidas, orden, elegidos, new Set(votadas.keys())),
     resultados,
     corridas: n,
   };
@@ -165,9 +165,11 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
 
 /**
  * Un requisito con comprobaciones: las respuestas votadas, con la evidencia de
- * una corrida que dio esa respuesta. La justificación sale de la corrida que
- * más coincide con las respuestas votadas, entre las que dieron el mismo
- * veredicto si hay alguna.
+ * una corrida que dio esa respuesta. La base es la corrida que más coincide
+ * con las respuestas votadas, entre las que dieron el mismo veredicto si hay
+ * alguna. Su justificación y su acción requerida solo se usan si respondió
+ * todo igual que la votación: si no, describen otras respuestas y la
+ * justificación se arma con las votadas.
  */
 function consolidarConComprobaciones(
   codigo: string,
@@ -188,13 +190,16 @@ function consolidarConComprobaciones(
     return { id: c.id, respuesta: c.respuesta, evidencia: fuente.evidencia, votos: c.votos };
   });
 
+  // Cada corrida arma su acción con las preguntas en "no" (`aplicarComprobaciones`):
+  // la de cualquier corrida que respondió igual a la votación es la que corresponde.
+  const iguales = corridas.filter((r) => coincidencias(r) === lista.length);
+  const baseIgual = iguales.includes(base);
+  const justificacion = baseIgual ? base.justificacion : justificacionPorComprobaciones(comprobaciones);
   const faltan = lista.filter((c) => c.respuesta === "no").map((c) => c.id);
   const accionRequerida =
-    veredicto === "cumple" || veredicto === "no_aplica"
+    faltan.length === 0
       ? null
-      : base.veredicto === veredicto && base.accionRequerida
-        ? base.accionRequerida
-        : `Completar lo que piden las comprobaciones en no: ${faltan.join(", ")}.`;
+      : (iguales[0]?.accionRequerida ?? `Completar lo que piden las comprobaciones en no: ${faltan.join(", ")}.`);
 
   const faltantes = n - corridas.length;
   const discrepancias: DiscrepanciaVeredicto[] =
@@ -208,7 +213,7 @@ function consolidarConComprobaciones(
         ]
       : [];
 
-  return { ...base, codigo, veredicto, accionRequerida, votos: null, discrepancias, comprobaciones };
+  return { ...base, codigo, veredicto, justificacion, accionRequerida, votos: null, discrepancias, comprobaciones };
 }
 
 /** Clave de agrupación de un riesgo: su requisito, o "general". */
@@ -218,6 +223,7 @@ function consolidarRiesgos(
   salidas: readonly SalidaEvaluador[],
   orden: readonly number[],
   elegidos: ReadonlyMap<string, Veredicto>,
+  conComprobaciones: ReadonlySet<string>,
 ): RiesgoEvaluacion[] {
   const n = salidas.length;
   const corridasPorClave = new Map<string, number>();
@@ -232,6 +238,9 @@ function consolidarRiesgos(
     if (corridas < mayoria(n)) continue;
     // Un requisito que no aplica no tiene riesgos que mostrar.
     if (clave && elegidos.get(clave) === "no_aplica") continue;
+    // Uno con comprobaciones que cumple tampoco: la lista es cerrada y un
+    // riesgo ahí es una exigencia que no está en ella.
+    if (clave && conComprobaciones.has(clave) && elegidos.get(clave) === "cumple") continue;
     // El texto sale de la primera corrida (en el orden de representatividad) que lo señaló.
     const fuente = orden.map((i) => salidas[i]).find((s) => s.riesgos.some((r) => claveRiesgo(r.codigo) === clave))!;
     for (const r of fuente.riesgos) {

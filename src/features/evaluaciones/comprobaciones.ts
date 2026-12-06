@@ -85,6 +85,35 @@ export function veredictoPorComprobaciones(respuestas: readonly { respuesta: Res
   return "parcial";
 }
 
+/** La frase termina en punto. */
+const conPunto = (texto: string) => (/[.?!]$/.test(texto.trim()) ? texto.trim() : `${texto.trim()}.`);
+
+/**
+ * Justificación armada con las respuestas, para cuando la del modelo no
+ * corresponde a ellas (el modelo dio otro veredicto, o la votación dejó otras
+ * respuestas que las de la corrida). Cita la evidencia de cada "no".
+ */
+export function justificacionPorComprobaciones(respuestas: readonly Respuesta[]): string {
+  const aplicables = respuestas.filter((r) => r.respuesta !== "no_aplica");
+  if (aplicables.length === 0) return "Ninguna comprobación aplica a este proyecto.";
+  const si = aplicables.filter((r) => r.respuesta === "si").length;
+  const encabezado =
+    si === aplicables.length
+      ? `Cumple ${aplicables.length === 1 ? "la comprobación" : `las ${aplicables.length} comprobaciones`}.`
+      : `Cumple ${si} de ${aplicables.length} comprobaciones.`;
+  const faltan = aplicables.filter((r) => r.respuesta === "no").map((r) => `${r.id}: ${conPunto(r.evidencia)}`);
+  return [encabezado, ...faltan].join("\n");
+}
+
+/**
+ * Lo que debe aportar la entidad, armado con las preguntas en "no". Null si
+ * no falta ninguna. No se usa el texto del modelo: podría pedir algo que no
+ * está en la lista.
+ */
+export function accionPorComprobaciones(faltan: readonly Pick<ComprobacionRequisito, "pregunta">[]): string | null {
+  return faltan.length === 0 ? null : `Aportar o completar: ${faltan.map((c) => c.pregunta).join(" ")}`;
+}
+
 /** Lo que pasó en un requisito con comprobaciones, para medir el evaluador. */
 export type DetalleComprobaciones = {
   codigo: string;
@@ -99,6 +128,11 @@ export type DetalleComprobaciones = {
  * Deja cada requisito con comprobaciones con sus respuestas efectivas y el
  * veredicto que sale de ellas. Los demás quedan sin comprobaciones, aunque el
  * modelo haya respondido alguna. Devuelve también el detalle de los cambios.
+ *
+ * Lo que escribió el modelo no puede contradecir el veredicto calculado: la
+ * acción requerida sale de las preguntas en "no", la justificación se rehace
+ * si el modelo dio otro veredicto, y un requisito que cumple queda sin riesgos
+ * (la lista es cerrada: un riesgo ahí es una exigencia que no está en ella).
  */
 export function aplicarComprobaciones(
   salida: SalidaEvaluador,
@@ -111,12 +145,15 @@ export function aplicarComprobaciones(
     const respuestas = respuestasEfectivas(lista, r.comprobaciones);
     const veredicto = veredictoPorComprobaciones(respuestas);
     detalle.push({ codigo: r.codigo, veredictoModelo: r.veredicto, veredicto, respuestas });
-    const faltan = lista.filter((_, i) => respuestas[i].respuesta === "no");
-    const accionRequerida =
-      veredicto === "cumple" || veredicto === "no_aplica"
-        ? null
-        : (r.accionRequerida ?? `Aportar o completar: ${faltan.map((c) => c.pregunta).join(" ")}`);
-    return { ...r, comprobaciones: respuestas, veredicto, accionRequerida };
+    return {
+      ...r,
+      comprobaciones: respuestas,
+      veredicto,
+      justificacion: r.veredicto === veredicto ? r.justificacion : justificacionPorComprobaciones(respuestas),
+      accionRequerida: accionPorComprobaciones(lista.filter((_, i) => respuestas[i].respuesta === "no")),
+    };
   });
-  return { salida: { ...salida, resultados }, detalle };
+  const cumplen = new Set(detalle.filter((d) => d.veredicto === "cumple").map((d) => d.codigo));
+  const riesgos = salida.riesgos.filter((r) => r.codigo === null || !cumplen.has(r.codigo));
+  return { salida: { ...salida, riesgos, resultados }, detalle };
 }

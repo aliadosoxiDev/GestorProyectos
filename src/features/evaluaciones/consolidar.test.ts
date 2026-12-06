@@ -161,7 +161,20 @@ describe("consolidarCorridas", () => {
     ]);
     // La evidencia es de una corrida que dio la respuesta ganadora.
     expect(x.comprobaciones[0].evidencia).not.toBe("X.1 en a");
+    // Ninguna corrida respondió como la votación: su justificación hablaría de un faltante.
+    expect(x.justificacion).toBe("Cumple las 3 comprobaciones.");
     expect(riesgos).toEqual([]);
+  });
+
+  it("con comprobaciones, un requisito que cumple por votación queda sin riesgos aunque la mayoría los señalara", () => {
+    const con = (id: string, respuesta: "si" | "no"): SalidaEvaluador => {
+      const salida = corrida(id, { X: respuesta === "si" ? "cumple" : "parcial", R: "parcial" }, [riesgo("X", `x en ${id}`), riesgo("R", `r en ${id}`)]);
+      salida.resultados[0].comprobaciones = [{ id: "X.1", respuesta, evidencia: id }];
+      return salida;
+    };
+    const salida = consolidarCorridas([con("a", "no"), con("b", "si"), con("c", "si")]);
+    expect(salida.resultados[0].veredicto).toBe("cumple");
+    expect(salida.riesgos.map((r) => r.codigo)).toEqual(["R"]);
   });
 
   it("con comprobaciones, un empate se resuelve hacia el no", () => {

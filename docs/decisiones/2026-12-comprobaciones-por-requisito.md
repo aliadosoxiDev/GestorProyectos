@@ -41,6 +41,12 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
 - **Se guardan las respuestas** en `resultados_requisito.comprobaciones`, con la pregunta como era
   al evaluar y los votos de cada una. En esos requisitos `votos` queda en null: el consenso está
   en las preguntas, y la tabla marca "sin consenso" las que las corridas no respondieron igual.
+- **El texto del modelo no contradice el veredicto calculado.** En un requisito con comprobaciones,
+  la acción requerida se arma con las preguntas en "no" y no con el texto del modelo, que podía
+  pedir exigencias fuera de la lista. La justificación del modelo se conserva solo si su veredicto
+  coincide con el calculado, y en la consolidación solo si la corrida respondió todo igual que la
+  votación. Si no, se arma con las respuestas y la evidencia de cada "no". Un requisito con
+  comprobaciones que cumple queda sin riesgos: la lista es cerrada.
 - **Los requisitos sin comprobaciones siguen como antes:** el modelo da el veredicto de conjunto.
   Las listas se agregan requisito por requisito, empezando por los que reúnen más exigencias.
 
