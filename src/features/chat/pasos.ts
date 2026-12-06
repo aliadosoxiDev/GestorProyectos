@@ -9,6 +9,18 @@ function campo(objeto: unknown, clave: string): unknown {
   return objeto && typeof objeto === "object" ? (objeto as Record<string, unknown>)[clave] : undefined;
 }
 
+const HERRAMIENTAS_BIBLIOTECA = new Set(["buscarEnReferencia", "leerReferencia"]);
+
+/**
+ * Hugo solo consultó la biblioteca en este turno, sin tocar la cartera ni el
+ * expediente. Así el resumen dice dónde buscó de verdad.
+ */
+export function soloConsultoBiblioteca(mensaje: UIMessage | undefined): boolean {
+  if (!mensaje || mensaje.role !== "assistant") return false;
+  const herramientas = mensaje.parts.filter(isToolUIPart).map((parte) => getToolName(parte));
+  return herramientas.length > 0 && herramientas.every((nombre) => HERRAMIENTAS_BIBLIOTECA.has(nombre));
+}
+
 /**
  * Qué está haciendo Hugo en cada llamada a una herramienta, para mostrarlo
  * mientras responde. Sin esto, una búsqueda larga en la biblioteca parece

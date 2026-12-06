@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
-import { MENSAJE_FALLIDO, pasosDe } from "../pasos";
+import { MENSAJE_FALLIDO, pasosDe, soloConsultoBiblioteca } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
@@ -75,13 +75,17 @@ function textosDe(proyectoId: string | null) {
         sugerencias: SUGERENCIAS_PROYECTO,
         leyendo: "Leyendo el expediente…",
         leyo: "Leyó el expediente en",
+        // El expediente va en el contexto: lo leyó aunque no consultara nada más.
+        sinConsultas: "Leyó el expediente en",
         ariaPregunta: "Pregunta sobre el expediente",
       }
     : {
         api: "/api/chat",
         sugerencias: SUGERENCIAS_CARTERA,
-        leyendo: "Revisando la cartera…",
-        leyo: "Revisó la cartera en",
+        // Al empezar todavía no se sabe qué va a consultar.
+        leyendo: "Pensando…",
+        leyo: "Consultó la biblioteca en",
+        sinConsultas: "Pensó durante",
         ariaPregunta: "Pregunta sobre los proyectos",
       };
 }
@@ -372,6 +376,7 @@ function Conversacion({
   const ultimaPreguntaId = messages.findLast((m) => m.role === "user")?.id;
   // Lo que va haciendo en la biblioteca o la cartera antes de escribir.
   const pasos = ultimo?.role === "assistant" ? pasosDe(ultimo) : [];
+  const leyo = pasos.length === 0 ? textos.sinConsultas : soloConsultoBiblioteca(ultimo) ? "Consultó la biblioteca en" : textos.leyo;
 
   useEffect(() => {
     onTieneMensajes(messages.length > 0);
@@ -431,7 +436,7 @@ function Conversacion({
                     <ThoughtLine
                       label={pensando && pasos.length > 0 ? `${pasos.at(-1)}…` : textos.leyendo}
                       steps={pasos}
-                      doneLabel={textos.leyo}
+                      doneLabel={leyo}
                       working={pensando}
                       fontSize={14}
                       className="text-slate-500 dark:text-slate-400"

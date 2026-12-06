@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
-import { pasosDe } from "./pasos";
+import { pasosDe, soloConsultoBiblioteca } from "./pasos";
 
 const mensaje = (parts: unknown[]): UIMessage => ({ id: "1", role: "assistant", parts }) as UIMessage;
 
@@ -31,5 +31,19 @@ describe("pasosDe", () => {
 
   it("no mira mensajes del usuario", () => {
     expect(pasosDe({ id: "1", role: "user", parts: [{ type: "text", text: "hola" }] })).toEqual([]);
+  });
+});
+
+describe("soloConsultoBiblioteca", () => {
+  const buscar = { type: "tool-buscarEnReferencia", toolCallId: "a", state: "output-available", input: {}, output: {} };
+  const proyecto = { type: "tool-consultarProyecto", toolCallId: "b", state: "output-available", input: {}, output: {} };
+
+  it("es cierto si todas las consultas fueron a la biblioteca", () => {
+    expect(soloConsultoBiblioteca(mensaje([buscar, { type: "text", text: "Listo" }]))).toBe(true);
+  });
+
+  it("es falso si también consultó un proyecto o no consultó nada", () => {
+    expect(soloConsultoBiblioteca(mensaje([buscar, proyecto]))).toBe(false);
+    expect(soloConsultoBiblioteca(mensaje([{ type: "text", text: "Hola" }]))).toBe(false);
   });
 });

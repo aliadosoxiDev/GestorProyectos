@@ -34,8 +34,10 @@
   background: none;
   color: inherit;
   font: inherit;
+  /* Sin nowrap: un paso largo ("Leyendo Manual Operativo de…") baja de
+     línea dentro del panel en vez de desbordarlo. */
+  max-width: 100%;
   text-align: left;
-  white-space: nowrap;
   outline: none;
   cursor: default;
 }
@@ -70,11 +72,14 @@
 
 .thought-line__label {
   display: inline-grid;
+  min-width: 0;
 }
 
 .thought-line__text {
   grid-area: 1 / 1;
-  width: max-content;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   opacity: 0;
   filter: blur(var(--tl-blur));
   transition:
@@ -120,6 +125,7 @@
 }
 
 .thought-line__timer {
+  flex: none;
   font-variant-numeric: tabular-nums;
   opacity: var(--tl-timer);
   transition:
@@ -133,6 +139,7 @@
 
 .thought-line__chevron {
   display: inline-flex;
+  flex: none;
   margin-left: 0.1em;
   opacity: 0;
   transition:
