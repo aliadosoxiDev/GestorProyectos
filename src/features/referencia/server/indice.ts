@@ -33,7 +33,7 @@ const PREFIJO_APP = "app/";
 const MAX_LEYENDO_MS = 10 * 60 * 1000;
 
 /** El estado que se muestra: null solo mientras está dentro del plazo de lectura. */
-function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "createdAt">, ahora: number) {
+export function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "createdAt">, ahora = Date.now()) {
   if (fila.estado !== null) return fila.estado;
   return ahora - fila.createdAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
 }

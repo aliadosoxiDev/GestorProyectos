@@ -33,7 +33,7 @@ describe("clasificar documentos de la biblioteca", () => {
     );
 
     expect(resultado).toEqual({
-      titulo: "Concepto tributario , autorretención, OXI-R",
+      titulo: "Concepto tributario, autorretención, OXI-R",
       descripcion: "Concepto del tributarista sobre anticipo, autorretención y retención en la fuente.",
       categoria: "conceptos",
       version: "dic. 2026",

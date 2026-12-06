@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { documentoBibliotecaRegistrado } from "@/inngest/events";
+import { estadoVisible } from "@/features/referencia/server/indice";
 import { documentoDeReferencia, INDICE } from "@/features/referencia/server/referencia";
 import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
@@ -46,7 +47,8 @@ async function buscarDuplicado(sha256: string | undefined): Promise<DuplicadoBib
   if (!sha256) return null;
   const delRepo = documentoDeReferencia(sha256);
   if (delRepo) return { id: delRepo.id, titulo: delRepo.titulo };
-  const subido = await buscarPorHuella(sha256);
+  // Un archivo dañado (o que Inngest nunca procesó) pide subirlo otra vez: no cuenta como duplicado.
+  const subido = (await buscarPorHuella(sha256)).find((d) => estadoVisible(d) !== "danado");
   return subido ? { id: subido.slug, titulo: subido.titulo } : null;
 }
 
@@ -128,7 +130,7 @@ export async function actualizarDocumentoBiblioteca(
   const parsed = metadatosBibliotecaSchema.safeParse(metadatos);
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
 
-  if (!(await guardarMetadatos(slug, parsed.data))) throw new Error("Documento no encontrado");
+  if (!(await guardarMetadatos(slug, parsed.data))) throw new Error("Documento no encontrado o todavía en lectura");
   refresh();
   return { slug };
 }

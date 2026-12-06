@@ -66,7 +66,8 @@ describe("documentos de la biblioteca contra Postgres", () => {
   });
 
   it("actualiza los metadatos y guarda el alcance como arreglo", async () => {
-    const { slug } = await nuevo("concepto");
+    const { id, slug } = await nuevo("concepto");
+    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
 
     const ok = await actualizarDocumentoBiblioteca(slug, {
       titulo: "Concepto tributario OXI-R",
@@ -153,6 +154,29 @@ describe("documentos de la biblioteca contra Postgres", () => {
     });
   });
 
+  it("no deja editar mientras Hugo lo ubica ni deja que la clasificación pise lo ya publicado", async () => {
+    const { id, slug } = await nuevo("en-lectura");
+    const metadatos = {
+      titulo: "Editado a mano",
+      descripcion: "Descripción escrita por el equipo.",
+      categoria: "normativa" as const,
+      version: null,
+      modalidades: null,
+      opciones: null,
+      fases: null,
+    };
+
+    // Sin estado: Hugo todavía lo está ubicando.
+    expect(await actualizarDocumentoBiblioteca(slug, metadatos)).toBe(false);
+
+    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
+    expect(await actualizarDocumentoBiblioteca(slug, metadatos)).toBe(true);
+
+    // Un reintento tardío de la clasificación no pisa lo editado.
+    expect(await guardarClasificacionBiblioteca(id, { ...metadatos, titulo: "Lo que propuso Hugo" })).toBe(false);
+    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({ titulo: "Editado a mano" });
+  });
+
   it("publica el texto extraído si falla la clasificación posterior sin marcarlo dañado", async () => {
     const conTexto = await nuevo("con-texto");
     const sinTexto = await nuevo("sin-texto");
@@ -185,7 +209,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       sha256: huella,
     });
 
-    expect(await buscarPorHuella(huella)).toMatchObject({ id, slug, titulo: "Concepto tributario" });
-    expect(await buscarPorHuella("b".repeat(64))).toBeNull();
+    expect(await buscarPorHuella(huella)).toMatchObject([{ id, slug, titulo: "Concepto tributario", estado: "texto" }]);
+    expect(await buscarPorHuella("b".repeat(64))).toEqual([]);
   });
 });

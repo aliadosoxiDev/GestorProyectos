@@ -39,12 +39,16 @@ export function AccionesDocumento({ archivo, filtro }: { archivo: ArchivoBibliot
   const [abierto, setAbierto] = useState(false);
   const [vez, setVez] = useState(0);
   const [pendiente, iniciar] = useTransition();
+  // Mientras Hugo lo ubica, su clasificación pisaría lo editado. Uno dañado se retira y se sube otra vez.
+  const sinEditar = archivo.subido?.estado === null || archivo.subido?.estado === "danado";
 
   return (
     <>
       <Button
         variant="outline"
         size="sm"
+        disabled={sinEditar}
+        title={archivo.subido?.estado === null ? "Hugo todavía lo está ubicando" : undefined}
         onClick={() => {
           setVez((v) => v + 1);
           setAbierto(true);

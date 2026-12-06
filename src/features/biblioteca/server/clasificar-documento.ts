@@ -84,7 +84,7 @@ function normalizarAlcance<T extends string>(valores: readonly T[], posibles: re
 
 function limpiarTextoVisible(texto: string): string {
   return texto
-    .replace(/[—–;·]/g, ",")
+    .replace(/\s*[—–;·]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
 }
