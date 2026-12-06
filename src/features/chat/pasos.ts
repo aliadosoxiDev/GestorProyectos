@@ -3,6 +3,16 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 /** Lo que se guarda y se muestra cuando la respuesta termina sin haber escrito nada. */
 export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
 
+/**
+ * El texto sin llamadas a herramientas escritas a mano. El modelo local, sin
+ * herramientas disponibles, a veces escribe `<tool_call>…` en vez de
+ * responder: eso no es respuesta y no se muestra. Quita también una llamada
+ * sin cerrar, la que está llegando.
+ */
+export function sinLlamadasEscritas(texto: string): string {
+  return texto.replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/g, "").trim();
+}
+
 const texto = (valor: unknown) => (typeof valor === "string" && valor.trim() ? valor.trim() : null);
 
 function campo(objeto: unknown, clave: string): unknown {

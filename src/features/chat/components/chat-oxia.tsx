@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
-import { MENSAJE_FALLIDO, pasosDe, soloConsultoBiblioteca } from "../pasos";
+import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
@@ -110,13 +110,16 @@ const FONDO_HALO_COMPLETO = [
 /** Hay texto después de la última llamada a una herramienta. */
 function respondeDespuesDeConsultar(m: UIMessage) {
   const ultimaConsulta = m.parts.findLastIndex(isToolUIPart);
-  return m.parts.slice(ultimaConsulta + 1).some((p) => p.type === "text" && p.text.trim());
+  return m.parts.slice(ultimaConsulta + 1).some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
 }
 
 /** Texto de la respuesta. Los tramos entre consultas van en párrafos aparte. */
 const textoDe = (m: UIMessage) =>
   m.parts
-    .flatMap((p) => (p.type === "text" && p.text.trim() ? [p.text.trim()] : []))
+    .flatMap((p) => {
+      const texto = p.type === "text" ? sinLlamadasEscritas(p.text) : "";
+      return texto ? [texto] : [];
+    })
     .join("\n\n");
 
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */

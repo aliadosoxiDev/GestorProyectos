@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
-import { pasosDe, soloConsultoBiblioteca } from "./pasos";
+import { pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "./pasos";
 
 const mensaje = (parts: unknown[]): UIMessage => ({ id: "1", role: "assistant", parts }) as UIMessage;
 
@@ -45,5 +45,14 @@ describe("soloConsultoBiblioteca", () => {
   it("es falso si también consultó un proyecto o no consultó nada", () => {
     expect(soloConsultoBiblioteca(mensaje([buscar, proyecto]))).toBe(false);
     expect(soloConsultoBiblioteca(mensaje([{ type: "text", text: "Hola" }]))).toBe(false);
+  });
+});
+
+describe("sinLlamadasEscritas", () => {
+  it("quita las llamadas escritas como texto, también la que está llegando", () => {
+    const texto = "<tool_call> <function=buscarEnReferencia> <parameter=consulta> anticipo </tool_call>\nRespuesta.";
+    expect(sinLlamadasEscritas(texto)).toBe("Respuesta.");
+    expect(sinLlamadasEscritas("<tool_call> <function=leerRef")).toBe("");
+    expect(sinLlamadasEscritas("Sin llamadas.")).toBe("Sin llamadas.");
   });
 });

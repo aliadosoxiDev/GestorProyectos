@@ -23,7 +23,7 @@ import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion"
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
-import { MENSAJE_FALLIDO } from "../pasos";
+import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
@@ -174,7 +174,8 @@ export async function responder({
         // El último paso va sin herramientas: si el modelo se gastó los demás
         // buscando en la biblioteca, igual responde con lo que leyó en vez de
         // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
-        prepareStep: ({ stepNumber }) => (stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones) : {}),
+        prepareStep: ({ stepNumber, messages }) =>
+          stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones, messages) : {},
         maxOutputTokens: 8_000,
         // `reasoning` llega al worker local como `reasoning_effort`. En Claude
         // manda el `effort` de providerOptions, que tiene el mismo valor.
@@ -208,7 +209,7 @@ export async function responder({
     },
     onEnd: async ({ responseMessage }) => {
       try {
-        const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && p.text.trim());
+        const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
         const mensaje: UIMessage = tieneTexto
           ? responseMessage
           : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: mensajeError }] };
