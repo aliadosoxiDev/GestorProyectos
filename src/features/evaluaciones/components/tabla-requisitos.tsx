@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, ClipboardList } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, ClipboardList, Minus, X } from "lucide-react";
 import { EstadoBadge } from "@/components/estado-badge";
 import { AnimatedList } from "@/components/ui/animated-list";
-import type { Veredicto } from "@/db/schema";
+import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
 import type { EvaluacionDetalle } from "../types";
 import { TextoIA } from "./texto-ia";
 
@@ -66,6 +66,59 @@ function Discrepancias({ resultado }: { resultado: Resultado }) {
         </div>
       ))}
     </div>
+  );
+}
+
+const RESPUESTA: Record<RespuestaComprobacion, { icono: typeof Check; clase: string; etiqueta: string }> = {
+  si: { icono: Check, clase: "text-emerald-600 dark:text-emerald-400", etiqueta: "Sí" },
+  no: { icono: X, clase: "text-rose-600 dark:text-rose-400", etiqueta: "No" },
+  no_aplica: { icono: Minus, clase: "text-slate-400 dark:text-slate-500", etiqueta: "No aplica" },
+};
+
+/**
+ * Las comprobaciones del requisito con la respuesta en que se basó el
+ * veredicto. Se abre sola si falta algo.
+ */
+function Comprobaciones({ resultado }: { resultado: Resultado }) {
+  const lista = resultado.comprobaciones;
+  if (lista.length === 0) return null;
+  const aplicables = lista.filter((c) => c.respuesta !== "no_aplica");
+  const cumplen = aplicables.filter((c) => c.respuesta === "si").length;
+  return (
+    <details open={cumplen < aplicables.length} className="group mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-white/5">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden">
+        <ChevronRight size={13} className="shrink-0 transition-transform group-open:rotate-90" />
+        Comprobaciones
+        <span className="tabular-nums text-slate-400 dark:text-slate-500">
+          {cumplen} de {aplicables.length}
+        </span>
+      </summary>
+      <ul className="mt-2 space-y-2">
+        {lista.map((c) => {
+          const { icono: Icono, clase, etiqueta } = RESPUESTA[c.respuesta];
+          const total = c.votos ? Object.values(c.votos).reduce((a, b) => a + b, 0) : 0;
+          const dividida = c.votos !== null && c.votos[c.respuesta] < total;
+          return (
+            <li key={c.id} className="flex gap-2">
+              <Icono size={14} className={`mt-0.5 shrink-0 ${clase}`} aria-label={etiqueta} />
+              <div className="min-w-0 space-y-0.5">
+                <p className="leading-snug text-slate-800 dark:text-slate-200">{c.pregunta}</p>
+                <TextoIA texto={c.evidencia} className="leading-relaxed text-slate-500 dark:text-slate-400" />
+                <p className="flex flex-wrap gap-x-3 text-[11px] text-slate-400 dark:text-slate-500">
+                  <span>{c.fuente}</span>
+                  {dividida && c.votos && (
+                    <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-300">
+                      <AlertCircle size={11} />
+                      {c.votos[c.respuesta]} de {total} corridas
+                    </span>
+                  )}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -163,6 +216,7 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
 
                   <div className="min-w-0 leading-relaxed text-slate-700 dark:text-slate-300">
                     <TextoIA texto={r.justificacion} />
+                    <Comprobaciones resultado={r} />
                     <Discrepancias resultado={r} />
                     {r.documentosSoporte.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
