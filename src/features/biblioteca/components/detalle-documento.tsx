@@ -11,10 +11,12 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import type { EstadoTexto } from "@/db/schema";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import type { Bloque } from "@/features/requisitos/fuente";
 import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
+import { AccionesDocumento, RefrescarMientrasProcesa } from "./acciones-biblioteca";
 import { VisorDocumento } from "./visor-documento";
 
 /**
@@ -25,13 +27,18 @@ export function DetalleDocumento({
   archivo,
   bloques,
   filtro,
+  admin,
 }: {
   archivo: ArchivoBiblioteca;
   bloques: Bloque[];
   filtro: FiltroBiblioteca;
+  /** Puede editar y retirar los archivos subidos desde la app. */
+  admin: boolean;
 }) {
+  const aviso = archivo.subido ? AVISO_ESTADO[archivo.subido.estado ?? "pendiente"] : null;
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5">
+      <RefrescarMientrasProcesa pendientes={archivo.subido && archivo.subido.estado === null ? 1 : 0} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={hrefBiblioteca(filtro)}
@@ -71,6 +78,7 @@ export function DetalleDocumento({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {admin && archivo.subido && <AccionesDocumento archivo={archivo} filtro={filtro} />}
             <Button
               variant="outline"
               size="sm"
@@ -142,10 +150,25 @@ export function DetalleDocumento({
         </div>
       </section>
 
+      {aviso && (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
+          {aviso}
+        </p>
+      )}
+
       <VisorDocumento key={archivo.id} archivo={archivo} bloques={bloques} />
     </div>
   );
 }
+
+/** Qué pasa con un archivo subido cuyo texto Hugo no tiene. Con texto no hay aviso. */
+const AVISO_ESTADO: Record<EstadoTexto | "pendiente", string | null> = {
+  texto: null,
+  pendiente: "Hugo está leyendo el archivo. En unos segundos lo podrá consultar.",
+  sin_texto: "El archivo no trae texto (parece escaneado), así que Hugo no lo puede consultar. Súbelo en una versión digital.",
+  no_legible: "Hugo no lee este formato. Súbelo como PDF, Word, Excel o texto.",
+  danado: "El archivo no se pudo abrir. Revisa que no esté dañado o protegido con contraseña y vuelve a subirlo.",
+};
 
 function DatoAplicacion({ icono, etiqueta, valor }: { icono: ReactNode; etiqueta: string; valor: ReactNode }) {
   return (

@@ -2,7 +2,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TextPart } from "ai";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { CategoriaBiblioteca, EstadoTexto, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
 import indiceJson from "../../../../data/referencia/indice.json";
 
 /**
@@ -22,7 +22,8 @@ type Seccion = { id: string; titulo: string; paginas: [number, number]; tokens: 
 export type DocumentoReferencia = {
   id: string;
   titulo: string;
-  tipo: "normativa" | "lista" | "plantilla" | "ejemplo";
+  /** `concepto`: conceptos de asesores y notas del equipo, que solo se suben desde la app. */
+  tipo: "normativa" | "lista" | "plantilla" | "ejemplo" | "concepto";
   version: string | null;
   usos: UsoReferencia[];
   modalidades?: Modalidad[];
@@ -37,6 +38,10 @@ export type DocumentoReferencia = {
   tokens: number;
   ruta?: string;
   secciones?: Seccion[];
+  /** Categoría de la biblioteca elegida al subirlo. Los del repositorio la deducen de su id y su tipo. */
+  categoria?: CategoriaBiblioteca;
+  /** Solo en los archivos subidos desde la app: dónde está el original y si ya se extrajo su texto (null: todavía no). */
+  subido?: { storagePath: string; mimeType: string; estado: EstadoTexto | null };
 };
 
 export type IndiceReferencia = { documentos: DocumentoReferencia[] };
@@ -118,7 +123,7 @@ export type PiezaReferencia = {
   version: string | null;
   paginas: [number, number] | null;
   tokens: number;
-  /** Relativa a `data/referencia`. */
+  /** Relativa a `data/referencia`, o `app/<id>` en un archivo subido desde la app (ver `leerTexto` en `indice.ts`). */
   ruta: string;
 };
 
@@ -135,7 +140,7 @@ export type SeleccionReferencia = {
   seccionSectorial: "incluida" | "sin_linea" | "no_cupo";
 };
 
-const ORDEN_TIPO: Record<DocumentoReferencia["tipo"], number> = { normativa: 0, lista: 1, plantilla: 2, ejemplo: 3 };
+const ORDEN_TIPO: Record<DocumentoReferencia["tipo"], number> = { normativa: 0, lista: 1, plantilla: 2, ejemplo: 3, concepto: 4 };
 
 /**
  * Lo que recibe un agente para un proyecto: los documentos marcados para su

@@ -1,0 +1,89 @@
+"use client";
+
+import { PencilLineIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { eliminarDocumentoBiblioteca } from "../actions";
+import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
+import type { ArchivoBiblioteca } from "../server/biblioteca";
+import { FormularioDocumento } from "./formulario-documento";
+
+/** Botón para subir un archivo nuevo. Solo lo ven quienes administran la biblioteca. */
+export function SubirDocumentoBiblioteca() {
+  const [abierto, setAbierto] = useState(false);
+  // Una apertura nueva arranca con el formulario vacío.
+  const [vez, setVez] = useState(0);
+
+  return (
+    <>
+      <Button
+        size="sm"
+        onClick={() => {
+          setVez((v) => v + 1);
+          setAbierto(true);
+        }}
+      >
+        <UploadIcon />
+        Subir documento
+      </Button>
+      <FormularioDocumento key={vez} abierto={abierto} onAbierto={setAbierto} />
+    </>
+  );
+}
+
+/** Editar los datos o retirar un archivo subido desde la app. */
+export function AccionesDocumento({ archivo, filtro }: { archivo: ArchivoBiblioteca; filtro: FiltroBiblioteca }) {
+  const router = useRouter();
+  const [abierto, setAbierto] = useState(false);
+  const [vez, setVez] = useState(0);
+  const [pendiente, iniciar] = useTransition();
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setVez((v) => v + 1);
+          setAbierto(true);
+        }}
+      >
+        <PencilLineIcon />
+        Editar
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={pendiente}
+        className="text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400"
+        onClick={() => {
+          if (!window.confirm(`¿Retirar "${archivo.titulo}" de la biblioteca? Hugo dejará de consultarlo.`)) return;
+          iniciar(async () => {
+            try {
+              await eliminarDocumentoBiblioteca(archivo.id);
+              router.replace(hrefBiblioteca(filtro));
+            } catch {
+              window.alert(`No se pudo retirar "${archivo.titulo}". Inténtalo de nuevo.`);
+            }
+          });
+        }}
+      >
+        <Trash2Icon />
+        Retirar
+      </Button>
+      <FormularioDocumento key={vez} abierto={abierto} onAbierto={setAbierto} documento={archivo} />
+    </>
+  );
+}
+
+/** Mientras haya archivos cuyo texto se está extrayendo, vuelve a pedir la página para ver cuándo terminan. */
+export function RefrescarMientrasProcesa({ pendientes }: { pendientes: number }) {
+  const router = useRouter();
+  useEffect(() => {
+    if (pendientes === 0) return;
+    const intervalo = window.setInterval(() => router.refresh(), 4_000);
+    return () => window.clearInterval(intervalo);
+  }, [pendientes, router]);
+  return null;
+}

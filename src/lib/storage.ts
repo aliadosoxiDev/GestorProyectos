@@ -14,6 +14,18 @@ export function rutaDocumento(proyectoId: string, nombre: string) {
   return `${proyectoId}/${crypto.randomUUID()}-${limpio}`;
 }
 
+/**
+ * Ruta de un archivo subido a la biblioteca desde la app:
+ * `referencia/app/<uuid>-<nombre saneado>`. Junto a los originales del
+ * repositorio (`referencia/<sha256>.<ext>`), sin pisarlos.
+ */
+export function rutaBiblioteca(nombre: string) {
+  const limpio = nombre.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+  return `${PREFIJO_BIBLIOTECA}${crypto.randomUUID()}-${limpio}`;
+}
+
+export const PREFIJO_BIBLIOTECA = "referencia/app/";
+
 /** URL firmada para que el navegador suba el archivo directo a Storage. */
 export async function crearUrlDeSubida(storagePath: string) {
   const { data, error } = await bucket().createSignedUploadUrl(storagePath);

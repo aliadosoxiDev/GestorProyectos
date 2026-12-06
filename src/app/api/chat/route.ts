@@ -5,6 +5,7 @@ import { listarMensajes } from "@/features/chat/data/listar-mensajes";
 import { obtenerCartera } from "@/features/chat/data/obtener-cartera";
 import { prepararCartera } from "@/features/chat/server/cartera";
 import { leerTurnoChat } from "@/features/chat/server/leer-turno";
+import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_HISTORIAL, responder } from "@/features/chat/server/responder";
 import { requireUser } from "@/lib/auth";
 import { flushTelemetria } from "@/lib/telemetry";
@@ -26,7 +27,8 @@ export async function POST(req: Request) {
   // si falla, no queda una pregunta sin respuesta en el historial.
   let contexto: ReturnType<typeof prepararCartera>;
   try {
-    contexto = prepararCartera(await obtenerCartera());
+    const [cartera, indice] = await Promise.all([obtenerCartera(), obtenerIndice()]);
+    contexto = prepararCartera(cartera, indice);
   } catch (e) {
     console.error("chat-cartera: no se pudo leer la cartera:", e);
     return error(500, "No se pudo leer la cartera de proyectos. Intenta de nuevo.");

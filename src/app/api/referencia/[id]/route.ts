@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { urlOriginal } from "@/features/referencia/server/descarga-original";
-import { documentoPorId } from "@/features/referencia/server/referencia";
+import { buscarDocumento } from "@/features/referencia/server/indice";
 import { requireUser } from "@/lib/auth";
 
 /** Descarga el archivo original de un documento de la biblioteca de referencia. */
 export async function GET(_req: Request, ctx: RouteContext<"/api/referencia/[id]">) {
   await requireUser();
   const { id } = await ctx.params;
-  const doc = documentoPorId(id);
+  const doc = await buscarDocumento(id);
   if (!doc) return new Response("Documento no encontrado.", { status: 404 });
 
   let url: string;

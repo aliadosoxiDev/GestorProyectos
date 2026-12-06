@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FoldText } from "@/components/ui/fold-text";
 import { Skeleton } from "@/components/ui/skeleton";
+import { RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { SelectorBiblioteca } from "@/features/biblioteca/components/selector-biblioteca";
 import { filtroBibliotecaSchema, hrefDocumentoBiblioteca, type FiltroBiblioteca } from "@/features/biblioteca/schemas";
@@ -21,17 +22,22 @@ function tituloFiltro({ modalidad, opcion, fase }: FiltroBiblioteca) {
 }
 
 async function Contenido({ searchParams }: { searchParams: PageProps<"/biblioteca">["searchParams"] }) {
-  await requireUser();
+  const usuario = await requireUser();
   const crudos = await searchParams;
   const filtro = filtroBibliotecaSchema.parse(crudos);
   if (typeof crudos.doc === "string" && crudos.doc) {
     redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
   }
-  const { grupos, total } = prepararBiblioteca(filtro);
+  const { grupos, total } = await prepararBiblioteca(filtro);
+  const pendientes = grupos.flatMap((g) => g.archivos).filter((a) => a.subido && a.subido.estado === null).length;
 
   return (
     <>
-      <SelectorBiblioteca actual={filtro} />
+      <RefrescarMientrasProcesa pendientes={pendientes} />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <SelectorBiblioteca actual={filtro} />
+        {usuario.admin && <SubirDocumentoBiblioteca />}
+      </div>
       <ListaBiblioteca grupos={grupos} total={total} filtro={filtro} titulo={tituloFiltro(filtro)} />
     </>
   );

@@ -25,3 +25,10 @@ export const documentoRegistrado = eventType("documento/registrado", {
     documentoId: z.uuid(),
   }),
 });
+
+/** Se subió un archivo a la biblioteca desde la app: hay que extraer su texto para que Hugo lo lea. */
+export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-registrado", {
+  schema: z.object({
+    documentoId: z.uuid(),
+  }),
+});

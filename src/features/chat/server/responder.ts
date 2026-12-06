@@ -12,7 +12,7 @@ import {
 } from "ai";
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
-import { INDICE } from "@/features/referencia/server/referencia";
+import { obtenerIndice } from "@/features/referencia/server/indice";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { lineasIdentidad } from "@/features/proyectos/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
@@ -28,7 +28,7 @@ import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
-import { herramientasReferencia } from "./herramientas-referencia";
+import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "./herramientas-referencia";
 import { modeloChat } from "./modelos-chat";
 import { pasoFinal } from "./paso-final";
 
@@ -46,7 +46,7 @@ const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi, firma que estruct
 Respondes preguntas del equipo sobre el expediente de UN proyecto. El expediente completo va al inicio de la conversación.
 
 Cómo responder:
-- Básate solo en los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
+- Para los datos del proyecto, básate solo en los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
 - Cita el documento de donde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
 - Antes de decir que algo no está, revisa todos los documentos. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
 - Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
@@ -54,10 +54,12 @@ Cómo responder:
 - Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
 
 Biblioteca de referencia:
-- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo de la modalidad del proyecto, en reconstrucción también el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas (cartas de presentación y modelos de costos por opción y fase), modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
+- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo de la modalidad del proyecto, en reconstrucción también el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas (cartas de presentación y modelos de costos por opción y fase), modelos de certificados, ejemplos diligenciados y los conceptos y notas que el equipo sube (por ejemplo, conceptos del tributarista). Solo ves el índice: el texto se lee con las herramientas.
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo. Para requisitos sectoriales empieza por la sección del Anexo 1 marcada como línea del proyecto.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
 - La biblioteca no es parte del expediente: nunca digas que un soporte está entregado porque aparece en una plantilla o un ejemplo.
+
+${REGLAS_FUERA_DE_LA_BIBLIOTECA}
 
 Escribe en español de Colombia.`;
 
@@ -88,7 +90,7 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
     { type: "text" as const, text: descripcionProyecto(proyecto) },
     {
       type: "text" as const,
-      text: indiceParaPrompt(INDICE, {
+      text: indiceParaPrompt(await obtenerIndice(), {
         uso: "chat",
         modalidad: proyecto.modalidad,
         catalogo: { opcion: proyecto.opcion, fase: proyecto.fase },

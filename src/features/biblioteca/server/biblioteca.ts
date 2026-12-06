@@ -1,8 +1,10 @@
 import "server-only";
+import type { EstadoTexto, FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
-import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
+import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/referencia/server/indice";
+import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { bloquesDeTexto, type Bloque } from "@/features/requisitos/fuente";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/documentos";
 import {
@@ -50,6 +52,18 @@ export type ArchivoBiblioteca = {
   lectores: string[];
   /** Secciones navegables cuando el documento está partido por líneas o capítulos. */
   secciones: SeccionBiblioteca[];
+  /**
+   * Solo en los subidos desde la app, que se pueden editar y retirar: si ya se
+   * extrajo el texto (null: todavía no) y los valores con que se subió.
+   */
+  subido: {
+    estado: EstadoTexto | null;
+    categoria: CategoriaBiblioteca;
+    version: string;
+    modalidades: Modalidad[];
+    opciones: OpcionVinculacion[];
+    fases: FaseProyecto[];
+  } | null;
 };
 
 export type GrupoBiblioteca = {
@@ -101,20 +115,31 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     entregables: (ENTREGABLES_DE[doc.id] ?? []).map((e) => DOCUMENTOS_REQUISITO[e].nombre),
     lectores: doc.usos.map((u) => LECTORES[u]),
     secciones: (doc.secciones ?? []).map((s) => ({ id: s.id, titulo: s.titulo, paginas: s.paginas })),
+    subido: doc.subido
+      ? {
+          estado: doc.subido.estado,
+          categoria,
+          version: doc.version ?? "",
+          modalidades: doc.modalidades ?? [],
+          opciones: doc.opciones ?? [],
+          fases: doc.fases ?? [],
+        }
+      : null,
   };
 }
 
 /** El texto extraído entero: los documentos partidos (el Anexo 1) se leen sección por sección. */
 async function textoCompleto(doc: DocumentoReferencia) {
-  if (doc.ruta) return leerTextoReferencia(doc.ruta);
+  if (doc.ruta) return leerTexto(doc.ruta);
   if (!doc.secciones) return "";
-  const partes = await Promise.all(doc.secciones.map((s) => leerTextoReferencia(s.ruta)));
+  const partes = await Promise.all(doc.secciones.map((s) => leerTexto(s.ruta)));
   return partes.join("\n\n");
 }
 
 /** Los archivos que aplican al filtro, agrupados por su uso (las categorías ya vienen ordenadas por origen). */
-export function prepararBiblioteca(filtro: FiltroBiblioteca): Biblioteca {
-  const visibles = INDICE.documentos.filter((d) => aplica(d, filtro));
+export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Biblioteca> {
+  const { documentos } = await obtenerIndiceCompleto();
+  const visibles = documentos.filter((d) => aplica(d, filtro));
   const grupos = ORDEN_CATEGORIAS.map((categoria) => ({
     categoria,
     ...CATEGORIAS[categoria],
@@ -129,7 +154,7 @@ export function prepararBiblioteca(filtro: FiltroBiblioteca): Biblioteca {
 
 /** Detalle completo y texto extraído de un documento de la biblioteca. */
 export async function obtenerDocumentoBiblioteca(id: string): Promise<DetalleDocumentoBiblioteca | null> {
-  const doc = documentoPorId(id);
+  const doc = await buscarDocumento(id);
   if (!doc) return null;
   return {
     archivo: aArchivo(doc),

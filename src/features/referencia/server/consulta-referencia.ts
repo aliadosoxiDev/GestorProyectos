@@ -84,6 +84,7 @@ const ETIQUETA_TIPO: Record<DocumentoReferencia["tipo"], string> = {
   lista: "Listas de verificación",
   plantilla: "Plantillas y modelos",
   ejemplo: "Ejemplos diligenciados",
+  concepto: "Conceptos y notas de Aliados Oxi (conceptos de asesores, como el tributarista, y notas del equipo)",
 };
 
 const NOMBRE_MODALIDAD: Record<Modalidad, string> = {

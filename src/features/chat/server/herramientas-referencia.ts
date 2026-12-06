@@ -3,14 +3,31 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { Modalidad } from "@/db/schema";
 import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "@/features/referencia/server/consulta-referencia";
-import { INDICE, leerTextoReferencia } from "@/features/referencia/server/referencia";
+import { leerTexto, obtenerIndice } from "@/features/referencia/server/indice";
 
 /**
  * Herramientas para que el chat lea la biblioteca de referencia bajo demanda,
  * en vez de cargar la normativa en cada turno. El índice va en el prompt
  * (`indiceParaPrompt`) y el modelo pide lo que necesita. Con `modalidad` null
  * (chat de cartera) se consultan los documentos de todas las modalidades.
+ *
+ * El índice se lee en cada llamada: un archivo subido a la biblioteca a mitad
+ * de la conversación ya se puede leer.
  */
+/**
+ * Cómo responder cuando la biblioteca no trae el tema. Sale de una prueba con
+ * Paula (2026-12-05): preguntó si en OXI-R se puede anticipar el impuesto y no
+ * pagar la autorretención. "Autorretención" no aparece en ningún documento, y
+ * Hugo explicó los aportes anticipados sin contestar lo que se le preguntó.
+ * Va en las instrucciones del chat del proyecto y del de cartera.
+ */
+export const REGLAS_FUERA_DE_LA_BIBLIOTECA = `Cuando la biblioteca no trae el tema:
+- Contesta la pregunta exacta que te hicieron, no una parecida. Empieza con sí, no, depende o no lo sé, y después el detalle.
+- Antes de concluir que algo no está, busca también con los términos que usaría la norma (por ejemplo, para "autorretención" prueba "retención", "anticipo" y "aporte anticipado").
+- Si después de buscar el tema no aparece, dilo en la primera línea: "La biblioteca de Aliados Oxi no trata la autorretención".
+- Luego separa dos partes con su título. "Lo que dice la biblioteca": lo relacionado que sí encontraste, con su cita, y por qué no responde del todo. "Lo que sé por fuera de la biblioteca": tu conocimiento general (por ejemplo, del Estatuto Tributario), aclarando que no está en las fuentes de la firma y que hay que confirmarlo con el asesor (tributario o jurídico, según el tema). Si tampoco lo sabes, dilo en vez de rellenar con temas cercanos.
+- Cierra sugiriendo subir a la Biblioteca la fuente que lo resuelva (un concepto del asesor, una norma o una circular), para que la próxima respuesta se base en ella.`;
+
 export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | null }) {
   const opciones = { uso: "chat" as const, modalidad };
 
@@ -27,14 +44,14 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
         desdeTexto: z.string().optional().describe("Numeral o título donde empezar a leer. Úsalo en vez de paginar desde el inicio."),
       }),
       execute: async ({ documento, desde, desdeTexto }) => {
-        const pieza = resolverPieza(INDICE, { ...opciones, id: documento });
+        const pieza = resolverPieza(await obtenerIndice(), { ...opciones, id: documento });
         if (!pieza) {
           return {
             encontrado: false,
             aviso: "Ese id no está en el índice de la biblioteca para la modalidad del proyecto. Usa un id exacto del índice.",
           };
         }
-        const lectura = leerTramo(await leerTextoReferencia(pieza.ruta), { desde, desdeTexto });
+        const lectura = leerTramo(await leerTexto(pieza.ruta), { desde, desdeTexto });
         return { encontrado: true, documento: pieza.id, titulo: pieza.titulo, version: pieza.version, ...lectura };
       },
     }),
@@ -49,18 +66,19 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
         documento: z.string().optional().describe("Id de un documento o sección del índice para buscar solo ahí."),
       }),
       execute: async ({ consulta, documento }) => {
+        const indice = await obtenerIndice();
         const piezas = documento
-          ? [resolverPieza(INDICE, { ...opciones, id: documento })].filter((p) => p !== null)
-          : piezasConsultables(INDICE, opciones.uso, modalidad);
+          ? [resolverPieza(indice, { ...opciones, id: documento })].filter((p) => p !== null)
+          : piezasConsultables(indice, opciones.uso, modalidad);
         // Un id de documento partido (el Anexo 1 sin sección) busca en todas sus secciones.
         const objetivo =
           documento && piezas.length === 0
-            ? piezasConsultables(INDICE, opciones.uso, modalidad).filter((p) => p.id.startsWith(`${documento.trim()}/`))
+            ? piezasConsultables(indice, opciones.uso, modalidad).filter((p) => p.id.startsWith(`${documento.trim()}/`))
             : piezas;
         if (objetivo.length === 0) {
           return { encontrados: 0, resultados: [], aviso: "Ese id no está en el índice de la biblioteca para la modalidad del proyecto." };
         }
-        const textos = await Promise.all(objetivo.map(async (pieza) => ({ pieza, texto: await leerTextoReferencia(pieza.ruta) })));
+        const textos = await Promise.all(objetivo.map(async (pieza) => ({ pieza, texto: await leerTexto(pieza.ruta) })));
         const resultados = buscarEnTextos(textos, consulta);
         return {
           encontrados: resultados.length,

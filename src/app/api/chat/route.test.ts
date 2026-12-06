@@ -17,6 +17,7 @@ vi.mock("@/features/chat/data/guardar-mensaje", () => ({ guardarMensaje: m.guard
 vi.mock("@/features/chat/data/listar-mensajes", () => ({ listarMensajes: m.listarMensajes }));
 vi.mock("@/features/chat/data/obtener-cartera", () => ({ obtenerCartera: m.obtenerCartera }));
 vi.mock("@/features/chat/server/cartera", () => ({ prepararCartera: m.prepararCartera }));
+vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice: async () => ({ documentos: [] }) }));
 vi.mock("@/features/chat/server/responder", () => ({ MAX_HISTORIAL: 20, responder: m.responder }));
 
 const { POST } = await import("./route");

@@ -80,9 +80,10 @@ export async function vistaArchivoStorage({
 export async function vistaOriginal(doc: DocumentoReferencia): Promise<ResultadoVista> {
   try {
     return await vistaArchivoStorage({
-      storagePath: rutaOriginal(doc),
+      storagePath: doc.subido?.storagePath ?? rutaOriginal(doc),
       titulo: doc.titulo,
       nombre: doc.archivo,
+      mimeType: doc.subido?.mimeType,
     });
   } catch (e) {
     console.error("referencia: no se pudo preparar la vista del original:", e);

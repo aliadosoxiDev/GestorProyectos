@@ -3,6 +3,7 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES } from "@/features/proyectos/fases";
 import { MODALIDADES } from "@/features/proyectos/modalidades";
 import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
+import { ORDEN_CATEGORIAS } from "./categorias";
 
 /** Qué archivos se ven: sin un campo, no se filtra por él. */
 export type FiltroBiblioteca = { modalidad?: Modalidad; opcion?: OpcionVinculacion; fase?: FaseProyecto };
@@ -30,3 +31,55 @@ export function hrefDocumentoBiblioteca(id: string, filtro: FiltroBiblioteca = {
   const base = `/biblioteca/${encodeURIComponent(id)}`;
   return query ? `${base}?${query}` : base;
 }
+
+/** Lo que el texto puede leer: no van imágenes, porque sin OCR Hugo no tendría nada que consultar. */
+export const TIPOS_BIBLIOTECA = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
+  "text/markdown",
+] as const;
+
+/** Lo que admite el selector de archivos. */
+export const ACEPTA_BIBLIOTECA = ".pdf,.docx,.xlsx,.txt,.md";
+
+/** El mismo límite del bucket que el expediente. */
+export const MAX_TAMANO_BIBLIOTECA = 50 * 1024 * 1024;
+
+export const archivoBibliotecaSchema = z.object({
+  nombre: z.string().trim().min(1).max(255),
+  mimeType: z.enum(TIPOS_BIBLIOTECA, { error: "Sube un PDF, Word, Excel o texto" }),
+  tamanoBytes: z.number().int().positive().max(MAX_TAMANO_BIBLIOTECA, "Máximo 50 MB por archivo"),
+});
+
+/** Sin marcar ninguna, aplica a todas: se guarda null. */
+const alcance = <T extends string>(valores: readonly [T, ...T[]]) =>
+  z
+    .array(z.enum(valores))
+    .default([])
+    .transform((v) => (v.length > 0 ? [...new Set(v)] : null));
+
+export const metadatosBibliotecaSchema = z.object({
+  titulo: z.string().trim().min(3, "Escribe un título").max(200),
+  descripcion: z
+    .string()
+    .trim()
+    .min(15, "Cuenta en una frase para qué sirve: Hugo lo lee para decidir cuándo consultarlo")
+    .max(600),
+  categoria: z.enum(ORDEN_CATEGORIAS, { error: "Elige una categoría" }),
+  version: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((v) => v || null),
+  modalidades: alcance(MODALIDADES),
+  opciones: alcance(OPCIONES),
+  fases: alcance(FASES),
+});
+
+export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
+export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;
+
+export const registrarBibliotecaSchema = archivoBibliotecaSchema.extend({ storagePath: z.string().min(1) });

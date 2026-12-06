@@ -6,9 +6,15 @@ type Doc = { id: string; tipo: "normativa" | "lista" | "plantilla" | "ejemplo"; 
 const documentos = indice.documentos as Doc[];
 
 describe("categorías de la biblioteca", () => {
-  it("cada categoría tiene al menos un archivo del índice", () => {
+  it("cada categoría tiene al menos un archivo del índice, salvo los conceptos, que solo se suben desde la app", () => {
     const usadas = new Set(documentos.map(categoriaDe));
-    expect([...usadas].sort()).toEqual([...ORDEN_CATEGORIAS].sort());
+    expect([...usadas].sort()).toEqual(ORDEN_CATEGORIAS.filter((c) => c !== "conceptos").sort());
+  });
+
+  it("un archivo subido desde la app conserva la categoría que se eligió", () => {
+    expect(categoriaDe({ id: "concepto-tributario", tipo: "concepto", categoria: "conceptos" })).toBe("conceptos");
+    expect(categoriaDe({ id: "formato-nuevo", tipo: "plantilla", categoria: "certificados" })).toBe("certificados");
+    expect(CATEGORIAS.conceptos.origen).toBe("propia");
   });
 
   it("separa certificados y diagnósticos de las plantillas", () => {

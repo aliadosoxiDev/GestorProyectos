@@ -1,0 +1,43 @@
+import { bigint, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { timestamps, usuario } from "./columnas";
+import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVinculacion } from "./enums";
+
+/**
+ * Archivos que el equipo sube a la biblioteca desde la app (un concepto del
+ * tributarista, un formato nuevo de la ART). Se suman a los del índice del
+ * repositorio (`data/referencia/indice.json`) y Hugo los consulta igual. El
+ * texto lo extrae la función de Inngest `extraer-texto-biblioteca`.
+ */
+export const documentosBiblioteca = pgTable("documentos_biblioteca", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Id con que lo ven el modelo y la URL, sacado del título. No cambia al renombrar. */
+  slug: text("slug").notNull().unique(),
+  titulo: text("titulo").notNull(),
+  /** Para qué sirve. Hugo lo lee en el índice para decidir cuándo consultarlo. */
+  descripcion: text("descripcion").notNull(),
+  categoria: categoriaBiblioteca("categoria").notNull(),
+  version: text("version"),
+  /** Null: aplica a todas. */
+  modalidades: modalidad("modalidades").array(),
+  opciones: opcionVinculacion("opciones").array(),
+  fases: faseProyecto("fases").array(),
+  /** Nombre del archivo original. */
+  archivo: text("archivo").notNull(),
+  /** Ruta en Storage: `referencia/app/<uuid>-<nombre>`. */
+  storagePath: text("storage_path").notNull().unique(),
+  mimeType: text("mime_type").notNull(),
+  tamanoBytes: bigint("tamano_bytes", { mode: "number" }).notNull(),
+  /** Null mientras no se ha extraído el texto. */
+  estado: estadoTexto("estado"),
+  /** Versión del extractor que lo produjo (`VERSION_EXTRACCION`). */
+  versionExtraccion: integer("version_extraccion"),
+  paginas: integer("paginas").notNull().default(0),
+  texto: text("texto"),
+  /** Estimados con 3 caracteres por token, como el índice del repositorio. */
+  tokens: integer("tokens").notNull().default(0),
+  sha256: text("sha256"),
+  subidoPor: usuario("subido_por"),
+  ...timestamps,
+}).enableRLS();
+
+export type DocumentoBiblioteca = typeof documentosBiblioteca.$inferSelect;

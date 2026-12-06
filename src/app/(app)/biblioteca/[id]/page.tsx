@@ -13,13 +13,13 @@ async function Contenido({
   params: PageProps<"/biblioteca/[id]">["params"];
   searchParams: PageProps<"/biblioteca/[id]">["searchParams"];
 }) {
-  await requireUser();
+  const usuario = await requireUser();
   const { id } = await params;
   const filtro = filtroBibliotecaSchema.parse(await searchParams);
   const detalle = await obtenerDocumentoBiblioteca(id);
   if (!detalle) notFound();
 
-  return <DetalleDocumento archivo={detalle.archivo} bloques={detalle.bloques} filtro={filtro} />;
+  return <DetalleDocumento archivo={detalle.archivo} bloques={detalle.bloques} filtro={filtro} admin={usuario.admin} />;
 }
 
 function Cargando() {

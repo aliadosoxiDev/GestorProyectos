@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Veredicto } from "@/db/schema";
 import { CACHE } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
-import { INDICE } from "@/features/referencia/server/referencia";
+import type { IndiceReferencia } from "@/features/referencia/server/referencia";
 import { tituloDe } from "@/features/proyectos/estados";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
@@ -14,7 +14,7 @@ import { seguimientoRevision } from "@/features/proyectos/plazos";
 import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-cartera";
 import { buscarProyectosPorReferencia } from "../data/buscar-proyectos-por-referencia";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
-import { herramientasReferencia } from "./herramientas-referencia";
+import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "./herramientas-referencia";
 
 /**
  * Nombres de documentos por proyecto en el resumen, los más recientes (así los
@@ -28,7 +28,7 @@ export const INSTRUCCIONES_CARTERA = `Eres Hugo, el asistente de Aliados Oxi, fi
 Estás en la página de inicio: respondes preguntas del equipo sobre la cartera de proyectos completa y sobre la normativa. Al inicio de la conversación va un resumen de cada proyecto: datos básicos, estado en el tablero, nombres de sus documentos y el resultado de su última evaluación.
 
 Cómo responder:
-- Básate solo en el resumen de la cartera, en lo que devuelvan las herramientas y en la biblioteca. No inventes proyectos, cifras, fechas ni datos de las entidades.
+- Básate solo en el resumen de la cartera, en lo que devuelvan las herramientas y en la biblioteca. No inventes proyectos, cifras, fechas ni datos de las entidades. Tu conocimiento general solo entra separado y marcado, como dicen las reglas de abajo para lo que la biblioteca no trae.
 - Nombra los proyectos por su nombre exacto y, si lo tienen, su código BPIN: es como el equipo los identifica. Cuando compares o listes varios, usa una tabla.
 - Un proyecto sin BPIN tiene nombre tentativo: la MGA le asigna el definitivo al registrarlo. Si importa, dilo.
 - La entidad territorial de cada proyecto es la beneficiaria. Los proyectos los presenta el contribuyente con Aliados Oxi, no la entidad.
@@ -38,10 +38,12 @@ Cómo responder:
 - Sé directo: responde primero y luego da el detalle.
 
 Biblioteca de referencia:
-- Antes del resumen va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo ordinario, el de OXI-R y el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas, modelos de certificados y ejemplos diligenciados. Solo ves el índice: el texto se lee con las herramientas.
+- Antes del resumen va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo ordinario, el de OXI-R y el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas, modelos de certificados, ejemplos diligenciados y los conceptos y notas que el equipo sube (por ejemplo, conceptos del tributarista). Solo ves el índice: el texto se lee con las herramientas.
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo.
 - Algunos documentos solo aplican a una modalidad: tenlo en cuenta según el proyecto del que se hable.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
+
+${REGLAS_FUERA_DE_LA_BIBLIOTECA}
 
 Escribe en español de Colombia.`;
 
@@ -95,7 +97,7 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
  * primero porque no cambia: sigue en caché aunque cambie algún proyecto, que
  * solo invalida el resumen.
  */
-export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()): ModelMessage {
+export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceReferencia, hoy = new Date()): ModelMessage {
   const visibles = proyectos.slice(0, MAX_PROYECTOS_CARTERA);
   const recorte =
     proyectos.length > MAX_PROYECTOS_CARTERA
@@ -111,7 +113,7 @@ export function prepararCartera(proyectos: ProyectoCartera[], hoy = new Date()):
     content: [
       {
         type: "text",
-        text: indiceParaPrompt(INDICE, { uso: "chat", modalidad: null, catalogo: null, linea: null }),
+        text: indiceParaPrompt(indice, { uso: "chat", modalidad: null, catalogo: null, linea: null }),
         providerOptions: CACHE,
       },
       {

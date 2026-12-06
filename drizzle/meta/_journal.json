@@ -155,6 +155,13 @@
       "when": 1796492229087,
       "tag": "0021_huella-evaluacion",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796521183516,
+      "tag": "0022_biblioteca-desde-la-app",
+      "breakpoints": true
     }
   ]
 }

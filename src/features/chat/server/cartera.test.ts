@@ -6,8 +6,10 @@ vi.mock("@/lib/ai/models", () => ({ CACHE: { anthropic: { cacheControl: { type: 
 vi.mock("../data/obtener-detalle-cartera", () => ({ obtenerDetalleCartera: vi.fn() }));
 vi.mock("../data/buscar-proyectos-por-referencia", () => ({ buscarProyectosPorReferencia: vi.fn() }));
 vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
+vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice: vi.fn(), leerTexto: vi.fn() }));
 
 const { MAX_DOCUMENTOS_RESUMEN, prepararCartera } = await import("./cartera");
+const { INDICE } = await import("@/features/referencia/server/referencia");
 
 const HOY = new Date("2026-12-03T12:00:00Z");
 
@@ -35,7 +37,7 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
 }
 
 /** Las partes del mensaje: siempre son de texto. */
-const partes = (p: ProyectoCartera[]) => prepararCartera(p, HOY).content as { text: string; providerOptions?: unknown }[];
+const partes = (p: ProyectoCartera[]) => prepararCartera(p, INDICE, HOY).content as { text: string; providerOptions?: unknown }[];
 const textoDe = (p: ProyectoCartera[]) => partes(p).map((c) => c.text).join("\n");
 
 describe("prepararCartera", () => {

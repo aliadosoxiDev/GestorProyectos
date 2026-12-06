@@ -210,8 +210,13 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
   return (
     <article className="group relative flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20">
       <Link href={href} title={a.titulo} className="flex min-h-36 flex-1 flex-col justify-between p-4">
-        <div className="pr-6">
+        <div className="flex items-start gap-x-2 pr-6">
           <IconoDocumento nombre={a.archivo} className="size-8" />
+          {a.subido && a.subido.estado !== "texto" && (
+            <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
+              {a.subido.estado === null ? "Leyendo" : "Hugo no lo lee"}
+            </span>
+          )}
         </div>
         <p className="mt-4 line-clamp-3 text-[13px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
       </Link>

@@ -109,6 +109,20 @@ export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
  */
 export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_legible", "danado"]);
 
+/**
+ * Cómo se agrupa un archivo en la biblioteca. Las tres primeras son de la ART y
+ * los ministerios; las demás, conocimiento propio de Aliados Oxi (ver
+ * `src/features/biblioteca/categorias.ts`).
+ */
+export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
+  "normativa",
+  "listas",
+  "plantillas",
+  "certificados",
+  "diagnosticos",
+  "conceptos",
+]);
+
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
@@ -128,3 +142,4 @@ export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as 
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];
+export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number];

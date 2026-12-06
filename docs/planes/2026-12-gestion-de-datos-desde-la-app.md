@@ -51,13 +51,44 @@ Pasa la biblioteca del repositorio a la base y a Storage:
 
 Lo que hoy da el diff de Git (ver qué cambió entre versiones) lo darían las versiones guardadas.
 
+### Fase 2a. Subir archivos nuevos desde la app (dic. 2026)
+
+Primer paso de la fase 2, pedido por Paula para que Hugo lea un concepto del tributarista: el
+equipo suma archivos a la biblioteca sin tocar los 38 del repositorio.
+
+- **Tabla `documentos_biblioteca`** (`src/db/schema/biblioteca.ts`): título, descripción,
+  categoría, versión, modalidades, opciones y fases (null es "todas"), el original en Storage
+  (`referencia/app/<uuid>-<nombre>`) y el texto extraído con su huella y sus tokens.
+- **Subir.** Quien administra lo sube desde `/biblioteca` (botón "Subir documento"). El navegador
+  sube el original directo a Storage y `registrarDocumentoBiblioteca` lo registra con un slug
+  sacado del título, que no choca con los ids del repositorio. La función de Inngest
+  `extraer-texto-biblioteca` extrae el texto con el extractor del expediente. Mientras tanto la
+  tarjeta dice "Leyendo" y la página se refresca sola. Un PDF escaneado queda sin texto y la
+  pantalla lo avisa.
+- **Categoría nueva "Conceptos y notas"** (conocimiento propio), con tipo `concepto` en el índice.
+- **Índice unido.** `obtenerIndice()` (`src/features/referencia/server/indice.ts`) suma al
+  `INDICE` del repositorio los subidos con texto. Lo usan el índice del prompt del chat y sus
+  herramientas, que lo leen en cada llamada: un archivo subido a mitad de la conversación ya se
+  puede consultar. `leerTexto` lee del disco o de la base según la ruta (`app/<id>`).
+- **Solo Hugo.** Los subidos llevan `usos: ["chat"]`. El evaluador, su huella y los catálogos de
+  requisitos siguen con el índice del repositorio: un archivo grande entraría completo en cada
+  evaluación y movería su huella.
+- **Editar y retirar.** Desde el detalle del documento. Retirar borra la fila y el original. Los
+  del repositorio no se editan desde la app.
+
+Para probarlo en local hace falta aplicar la migración (`pnpm db:migrate`) y tener corriendo
+Inngest (`pnpm inngest:dev`).
+
 ## Estado
 
-Fase 1 implementada (dic. 2026). La fase 2 sigue abierta.
+Fase 1 implementada (dic. 2026). De la fase 2 está la 2a: subir archivos nuevos desde la app.
 
 ## Pendientes
 
 - Aplicar un cambio a la vez en las listas OXI-R de Fiducia y Convenio.
-- Fase 2 completa.
+- Fase 2 completa: pasar los 38 archivos del repositorio a la base, versiones con borrador y
+  publicación, y que cada evaluación guarde qué versión recibió.
+- Reemplazar el original de un archivo subido (hoy se retira y se vuelve a subir).
+- Decidir si un archivo subido puede ir también al evaluador, con un tope de tokens.
 - ¿Las líneas de inversión admitidas por opción (`lineasAdmitidas` en
   `src/features/proyectos/lineas-inversion.ts`) también se editan en la app?

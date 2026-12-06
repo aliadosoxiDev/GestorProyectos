@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-documentos-biblioteca";
+import { obtenerDocumentoBiblioteca } from "@/features/referencia/data/obtener-documento-biblioteca";
+import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
+import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
+import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
+import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
+import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
+import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
+import { slugsOcupados } from "./slugs-ocupados";
+
+function nuevo(slug: string) {
+  return crearDocumentoBiblioteca({
+    slug,
+    titulo: "Concepto tributario",
+    descripcion: "Concepto del tributarista sobre autorretención en OXI-R.",
+    categoria: "conceptos",
+    archivo: "concepto.pdf",
+    storagePath: `referencia/app/${crypto.randomUUID()}-concepto.pdf`,
+    mimeType: "application/pdf",
+    tamanoBytes: 1_000,
+  });
+}
+
+describe("documentos de la biblioteca contra Postgres", () => {
+  it("se crea sin texto y lo recibe al extraerlo", async () => {
+    const { id, slug } = await nuevo("concepto-tributario");
+
+    const antes = await obtenerDocumentoBiblioteca(slug);
+    expect(antes).toMatchObject({ estado: null, tokens: 0, modalidades: null });
+    expect(antes).not.toHaveProperty("texto");
+    expect(await obtenerArchivoBiblioteca(id)).toMatchObject({ archivo: "concepto.pdf", mimeType: "application/pdf" });
+
+    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 3, texto: "La autorretención...", tokens: 7, sha256: "abc" });
+
+    expect(await obtenerTextoBiblioteca(id)).toBe("La autorretención...");
+    const [fila] = await listarDocumentosBiblioteca();
+    expect(fila).toMatchObject({ slug, estado: "texto", paginas: 3, tokens: 7, sha256: "abc" });
+    expect(fila).not.toHaveProperty("texto");
+  });
+
+  it("encuentra los slugs ocupados con su número, sin confundir los que solo empiezan igual", async () => {
+    await nuevo("concepto");
+    await nuevo("concepto-2");
+    await nuevo("conceptos-varios");
+
+    expect((await slugsOcupados("concepto")).sort()).toEqual(["concepto", "concepto-2"]);
+  });
+
+  it("actualiza los metadatos y guarda el alcance como arreglo", async () => {
+    const { slug } = await nuevo("concepto");
+
+    const ok = await actualizarDocumentoBiblioteca(slug, {
+      titulo: "Concepto tributario OXI-R",
+      descripcion: "Anticipo del impuesto y autorretención en OXI-R.",
+      categoria: "conceptos",
+      version: "dic. 2026",
+      modalidades: ["oxi_reconstruccion"],
+      opciones: null,
+      fases: null,
+    });
+
+    expect(ok).toBe(true);
+    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({
+      titulo: "Concepto tributario OXI-R",
+      version: "dic. 2026",
+      modalidades: ["oxi_reconstruccion"],
+      opciones: null,
+    });
+    expect(
+      await actualizarDocumentoBiblioteca("no-existe", {
+        titulo: "x",
+        descripcion: "x",
+        categoria: "conceptos",
+        version: null,
+        modalidades: null,
+        opciones: null,
+        fases: null,
+      }),
+    ).toBe(false);
+  });
+
+  it("al retirarlo devuelve la ruta del original para borrarlo de Storage", async () => {
+    const { slug } = await nuevo("concepto");
+    const fila = await obtenerDocumentoBiblioteca(slug);
+
+    expect(await eliminarDocumentoBiblioteca(slug)).toBe(fila!.storagePath);
+    expect(await obtenerDocumentoBiblioteca(slug)).toBeNull();
+    expect(await eliminarDocumentoBiblioteca(slug)).toBeNull();
+  });
+});

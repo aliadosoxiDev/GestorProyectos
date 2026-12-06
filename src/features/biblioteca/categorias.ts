@@ -1,4 +1,4 @@
-import type { DocumentoRequisito } from "@/db/schema";
+import type { CategoriaBiblioteca, DocumentoRequisito } from "@/db/schema";
 import type { DocumentoReferencia, UsoReferencia } from "@/features/referencia/server/referencia";
 
 /**
@@ -26,16 +26,18 @@ export const CATEGORIAS = {
   plantillas: { origen: "externa", nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
   certificados: { origen: "propia", nombre: "Modelos de certificado", descripcion: "Certificados que se preparan para firma de la entidad territorial" },
   diagnosticos: { origen: "propia", nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
-} as const satisfies Record<string, { origen: OrigenBiblioteca; nombre: string; descripcion: string }>;
+  conceptos: { origen: "propia", nombre: "Conceptos y notas", descripcion: "Conceptos de asesores, como el tributarista, y notas del equipo" },
+} as const satisfies Record<CategoriaBiblioteca, { origen: OrigenBiblioteca; nombre: string; descripcion: string }>;
 
-export type CategoriaBiblioteca = keyof typeof CATEGORIAS;
+export type { CategoriaBiblioteca };
 
 /** Las categorías en el orden en que se muestran: primero las externas. */
-export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as CategoriaBiblioteca[];
+export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as [CategoriaBiblioteca, ...CategoriaBiblioteca[]];
 
 const DIAGNOSTICOS = new Set(["encuesta-diagnostico-dotacion-ie", "encuesta-diagnostica-tic", "cuadros-diagnostico-educacion"]);
 
-export function categoriaDe(doc: Pick<DocumentoReferencia, "id" | "tipo">): CategoriaBiblioteca {
+export function categoriaDe(doc: Pick<DocumentoReferencia, "id" | "tipo" | "categoria">): CategoriaBiblioteca {
+  if (doc.categoria) return doc.categoria;
   if (doc.id.startsWith("certificado-")) return "certificados";
   if (doc.tipo === "ejemplo" || DIAGNOSTICOS.has(doc.id)) return "diagnosticos";
   if (doc.tipo === "lista") return "listas";
@@ -83,7 +85,7 @@ export const LECTORES: Record<UsoReferencia, string> = {
   chat: "Hugo",
 };
 
-const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".docx": "Word" };
+const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".docx": "Word", ".txt": "Texto", ".md": "Texto" };
 
 export function formatoDe(archivo: string) {
   const extension = archivo.slice(archivo.lastIndexOf(".")).toLowerCase();
