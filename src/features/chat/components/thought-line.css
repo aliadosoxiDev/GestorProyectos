@@ -10,9 +10,12 @@
   --tl-done: 0.75;
   --tl-timer: 0.55;
 
-  display: inline-flex;
+  /* Bloque y no en línea: ocupa el ancho disponible para que los pasos
+     largos bajen de línea en vez de desbordar el panel. */
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
+  max-width: 100%;
   color: var(--tl-color);
   font-family: inherit;
   font-size: var(--tl-font);
@@ -157,8 +160,7 @@
 .thought-line__trace {
   display: grid;
   grid-template-rows: 0fr;
-  width: 0;
-  min-width: 100%;
+  width: 100%;
   transition: grid-template-rows var(--tl-settle) var(--tl-ease-out);
 }
 
@@ -168,24 +170,23 @@
 
 .thought-line__fold {
   min-height: 0;
-  overflow-x: visible;
-  overflow-y: clip;
+  overflow: clip;
 }
 
 .thought-line__steps {
   display: flex;
   flex-direction: column;
   gap: 0.45em;
-  width: max-content;
+  min-width: 0;
   padding: 0.6em 0 0.2em 1.6em;
   font-size: 0.875em;
   font-weight: 400;
-  white-space: nowrap;
+  line-height: 1.35;
 }
 
 .thought-line__step {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5em;
   opacity: 1;
   transform: translateY(0);
@@ -206,7 +207,7 @@
   flex: none;
   place-items: center;
   width: 1em;
-  height: 1em;
+  height: 1.35em;
   opacity: 0.55;
 }
 
@@ -231,6 +232,8 @@
 }
 
 .thought-line__step-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   transition: opacity var(--tl-settle) ease;
 }
 
