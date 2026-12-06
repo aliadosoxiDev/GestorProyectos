@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { Info } from "lucide-react";
 import { olvidarRutaActual } from "@/components/layout/volver";
@@ -146,6 +146,42 @@ export type ProyectoRetomado = {
   documentos: DocumentoVisor[];
 };
 
+type PropsAsistente = {
+  requisitos: Record<ClaveCatalogo, ReactNode>;
+  evaluarProyecto: (proyectoId: string) => Promise<unknown>;
+  retomado?: ProyectoRetomado;
+};
+
+/**
+ * Con Cache Components la página no se desmonta al navegar: queda oculta con
+ * `<Activity>` y conserva su estado. Si el asistente ya guardó el proyecto, al
+ * ocultarse se monta de nuevo para que la próxima visita empiece de cero y no
+ * muestre el proyecto anterior. Un borrador sin guardar se conserva.
+ */
+export function AsistenteProyecto(props: PropsAsistente) {
+  const [ronda, setRonda] = useState(0);
+  const guardo = useRef(false);
+
+  useLayoutEffect(
+    () => () => {
+      if (!guardo.current) return;
+      guardo.current = false;
+      setRonda((r) => r + 1);
+    },
+    [],
+  );
+
+  return (
+    <Asistente
+      key={ronda}
+      {...props}
+      onGuardado={() => {
+        guardo.current = true;
+      }}
+    />
+  );
+}
+
 /**
  * El proyecto se crea al cerrar el paso 2 para poder subir archivos. Si la
  * persona vuelve atrás, ese paso guarda los cambios sobre el mismo proyecto.
@@ -158,15 +194,12 @@ export type ProyectoRetomado = {
  *
  * La página aporta el panel de requisitos por catálogo y la acción de evaluar.
  */
-export function AsistenteProyecto({
+function Asistente({
   requisitos,
   evaluarProyecto,
   retomado,
-}: {
-  requisitos: Record<ClaveCatalogo, ReactNode>;
-  evaluarProyecto: (proyectoId: string) => Promise<unknown>;
-  retomado?: ProyectoRetomado;
-}) {
+  onGuardado,
+}: PropsAsistente & { onGuardado: () => void }) {
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
@@ -356,6 +389,7 @@ export function AsistenteProyecto({
           }
           setProyectoId(r.id);
           setGuardados(datos);
+          onGuardado();
           if (archivosHugo.length > 0) await pasarAlExpediente(r.id);
           setPaso(PASO_EXPEDIENTE);
         } catch {
