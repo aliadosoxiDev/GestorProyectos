@@ -1,0 +1,155 @@
+import {
+  ArrowLeftIcon,
+  BotIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FolderCheckIcon,
+  HandshakeIcon,
+  LayersIcon,
+  MilestoneIcon,
+} from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import type { Bloque } from "@/features/requisitos/fuente";
+import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
+import type { ArchivoBiblioteca } from "../server/biblioteca";
+import { VisorDocumento } from "./visor-documento";
+
+/**
+ * Página de detalle de un documento de la ART: muestra dónde aplica
+ * (modalidad, opción, fase y entregables), quién lo lee, descarga y visor.
+ */
+export function DetalleDocumento({
+  archivo,
+  bloques,
+  filtro,
+}: {
+  archivo: ArchivoBiblioteca;
+  bloques: Bloque[];
+  filtro: FiltroBiblioteca;
+}) {
+  return (
+    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={hrefBiblioteca(filtro)}
+          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+        >
+          <ArrowLeftIcon size={15} />
+          <span>Volver a la biblioteca</span>
+        </Link>
+
+        <span className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
+          {archivo.categoriaNombre}
+        </span>
+      </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#121824]">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-slate-50 ring-1 ring-slate-200/80 dark:bg-white/5 dark:ring-white/10">
+              <IconoDocumento nombre={archivo.archivo} className="size-9" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-semibold leading-snug text-slate-900 dark:text-slate-100">{archivo.titulo}</h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{archivo.descripcion}</p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-medium text-slate-700 dark:text-slate-200">{archivo.formato}</span>
+                {archivo.version && <span>Versión {archivo.version}</span>}
+                <span className="truncate" title={archivo.archivo}>
+                  {archivo.archivo}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              render={<a href={`/api/referencia/${archivo.id}/vista`} target="_blank" rel="noreferrer" />}
+              nativeButton={false}
+            >
+              <ExternalLinkIcon />
+              Abrir aparte
+            </Button>
+            <Button size="sm" render={<a href={`/api/referencia/${archivo.id}`} />} nativeButton={false}>
+              <DownloadIcon />
+              Descargar {archivo.extension}
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-5 dark:border-white/10">
+          <DatoAplicacion
+            icono={<LayersIcon size={13} />}
+            etiqueta="Modalidades"
+            valor={archivo.modalidades.length > 0 ? archivo.modalidades.join(", ") : "Todas las modalidades"}
+          />
+          <DatoAplicacion
+            icono={<HandshakeIcon size={13} />}
+            etiqueta="Opciones de vinculación"
+            valor={archivo.opciones.length > 0 ? archivo.opciones.join(", ") : "Fiducia y Convenio"}
+          />
+          <DatoAplicacion
+            icono={<MilestoneIcon size={13} />}
+            etiqueta="Fases"
+            valor={archivo.fases.length > 0 ? archivo.fases.join(", ") : "Prefactibilidad y Factibilidad"}
+          />
+          <DatoAplicacion
+            icono={<FolderCheckIcon size={13} />}
+            etiqueta="Se usa en el expediente"
+            valor={
+              archivo.entregables.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {archivo.entregables.map((e) => (
+                    <span
+                      key={e}
+                      className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-blue-200/70 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/20"
+                    >
+                      {e}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                "Consulta general"
+              )
+            }
+          />
+          <DatoAplicacion
+            icono={<BotIcon size={13} />}
+            etiqueta="Lo leen en la plataforma"
+            valor={
+              <div className="flex flex-wrap gap-1">
+                {archivo.lectores.map((l) => (
+                  <span
+                    key={l}
+                    className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                  >
+                    {l}
+                  </span>
+                ))}
+              </div>
+            }
+          />
+        </div>
+      </section>
+
+      <VisorDocumento key={archivo.id} archivo={archivo} bloques={bloques} />
+    </div>
+  );
+}
+
+function DatoAplicacion({ icono, etiqueta, valor }: { icono: ReactNode; etiqueta: string; valor: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        {icono}
+        <span>{etiqueta}</span>
+      </div>
+      <div className="text-xs font-medium text-slate-800 dark:text-slate-100">{valor}</div>
+    </div>
+  );
+}

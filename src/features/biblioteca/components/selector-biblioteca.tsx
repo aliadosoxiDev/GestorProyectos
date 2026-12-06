@@ -1,7 +1,9 @@
 "use client";
 
+import { RotateCcwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
+import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
@@ -22,7 +24,7 @@ const FASE_ITEMS = [{ value: TODAS, label: "Todas" }, ...FASES.map((f) => ({ val
  * Filtra los archivos por modalidad, opción de vinculación y fase. "Todas" no
  * filtra. Cambiar el filtro conserva el documento abierto si sigue aplicando.
  */
-export function SelectorBiblioteca({ actual, doc }: { actual: FiltroBiblioteca; doc: string | null }) {
+export function SelectorBiblioteca({ actual }: { actual: FiltroBiblioteca }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Mientras llega la página nueva, los controles se quedan en lo elegido.
@@ -35,8 +37,10 @@ export function SelectorBiblioteca({ actual, doc }: { actual: FiltroBiblioteca; 
         Object.assign(nuevo, { [clave]: valor === TODAS ? undefined : valor });
       }
       setFiltro(nuevo);
-      router.push(hrefBiblioteca(nuevo, doc), { scroll: false });
+      router.push(hrefBiblioteca(nuevo), { scroll: false });
     });
+
+  const hayFiltro = Boolean(filtro.modalidad || filtro.opcion || filtro.fase);
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -55,6 +59,18 @@ export function SelectorBiblioteca({ actual, doc }: { actual: FiltroBiblioteca; 
         onChange={(opcion) => ir({ opcion })}
       />
       <RubberSegment aria-label="Fase" items={FASE_ITEMS} value={filtro.fase ?? TODAS} onChange={(fase) => ir({ fase })} />
+      {hayFiltro && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => ir({ modalidad: TODAS, opcion: TODAS, fase: TODAS })}
+          className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100"
+        >
+          <RotateCcwIcon className="size-3.5" />
+          Limpiar filtros
+        </Button>
+      )}
     </div>
   );
 }

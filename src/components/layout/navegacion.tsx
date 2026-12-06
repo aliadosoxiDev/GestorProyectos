@@ -21,7 +21,7 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
   const enNuevo = ruta === "/proyectos/nuevo";
   const enProyectos = ruta === "/" || (Boolean(ruta?.startsWith("/proyectos/")) && !enNuevo);
   const enRequisitos = ruta === "/requisitos";
-  const enBiblioteca = ruta === "/biblioteca";
+  const enBiblioteca = ruta === "/biblioteca" || Boolean(ruta?.startsWith("/biblioteca/"));
 
   const cerrarEnMovil = () => {
     if (isMobile) setOpenMobile(false);

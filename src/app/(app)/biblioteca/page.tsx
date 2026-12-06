@@ -1,10 +1,10 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FoldText } from "@/components/ui/fold-text";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { SelectorBiblioteca } from "@/features/biblioteca/components/selector-biblioteca";
-import { VisorDocumento } from "@/features/biblioteca/components/visor-documento";
-import { filtroBibliotecaSchema, type FiltroBiblioteca } from "@/features/biblioteca/schemas";
+import { filtroBibliotecaSchema, hrefDocumentoBiblioteca, type FiltroBiblioteca } from "@/features/biblioteca/schemas";
 import { prepararBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
@@ -22,33 +22,31 @@ function tituloFiltro({ modalidad, opcion, fase }: FiltroBiblioteca) {
 
 async function Contenido({ searchParams }: { searchParams: PageProps<"/biblioteca">["searchParams"] }) {
   await requireUser();
-  const { doc, ...filtro } = filtroBibliotecaSchema.parse(await searchParams);
-  const { grupos, total, abierto, bloques } = await prepararBiblioteca(filtro, doc);
+  const crudos = await searchParams;
+  const filtro = filtroBibliotecaSchema.parse(crudos);
+  if (typeof crudos.doc === "string" && crudos.doc) {
+    redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
+  }
+  const { grupos, total } = prepararBiblioteca(filtro);
 
   return (
     <>
-      <SelectorBiblioteca actual={filtro} doc={abierto?.id ?? null} />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <ListaBiblioteca grupos={grupos} total={total} filtro={filtro} abierto={abierto?.id ?? null} titulo={tituloFiltro(filtro)} />
-        </div>
-        <div className="min-w-0 lg:sticky lg:top-0">
-          <VisorDocumento key={abierto?.id} archivo={abierto} bloques={bloques} />
-        </div>
-      </div>
+      <SelectorBiblioteca actual={filtro} />
+      <ListaBiblioteca grupos={grupos} total={total} filtro={filtro} titulo={tituloFiltro(filtro)} />
     </>
   );
 }
 
 function Cargando() {
   return (
-    <>
+    <div className="space-y-6">
       <Skeleton className="h-9 w-full max-w-2xl rounded-lg" />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Skeleton className="h-96 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <Skeleton key={i} className="h-36 rounded-2xl" />
+        ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -60,8 +58,7 @@ export default function BibliotecaPage({ searchParams }: PageProps<"/biblioteca"
           <FoldText text="Biblioteca" hoverRefold refoldRadius={60} />
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Los archivos originales de la Agencia de Renovación del Territorio (ART) que usa la plataforma: normativa, listas de verificación, plantillas y modelos. Filtra por
-          modalidad, opción y fase para ver los que aplican a un proyecto. Elige uno para leerlo o descárgalo tal como lo publicó la ART.
+          Archivos originales de la Agencia de Renovación del Territorio (ART): normativa, listas de verificación, plantillas y modelos. Elige uno para ver dónde aplica, leerlo o descargarlo.
         </p>
       </div>
       <Suspense fallback={<Cargando />}>
