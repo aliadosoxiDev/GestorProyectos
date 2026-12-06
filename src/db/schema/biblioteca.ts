@@ -1,4 +1,4 @@
-import { bigint, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVinculacion } from "./enums";
 
@@ -17,6 +17,13 @@ export const documentosBiblioteca = pgTable("documentos_biblioteca", {
   descripcion: text("descripcion").notNull(),
   categoria: categoriaBiblioteca("categoria").notNull(),
   version: text("version"),
+  /**
+   * True mientras nadie ha confirmado la categoría, el título y el alcance: el
+   * archivo nace así y queda así si Hugo no lo pudo clasificar (escaneado,
+   * formato que no lee, clasificación fallida). Lo apagan Hugo al ubicarlo o
+   * el equipo al editarlo.
+   */
+  ubicacionPendiente: boolean("ubicacion_pendiente").notNull().default(false),
   /** Null: aplica a todas. */
   modalidades: modalidad("modalidades").array(),
   opciones: opcionVinculacion("opciones").array(),

@@ -36,6 +36,9 @@ export function DetalleDocumento({
   admin: boolean;
 }) {
   const aviso = archivo.subido ? AVISO_ESTADO[archivo.subido.estado ?? "pendiente"] : null;
+  // Uno dañado se retira y se sube otra vez: no vale la pena revisar su ubicación.
+  const ubicacionProvisional =
+    archivo.subido?.ubicacionPendiente && archivo.subido.estado !== null && archivo.subido.estado !== "danado";
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5">
       <RefrescarMientrasProcesa pendientes={archivo.subido && archivo.subido.estado === null ? 1 : 0} />
@@ -150,10 +153,16 @@ export function DetalleDocumento({
         </div>
       </section>
 
-      {aviso && (
-        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
-          {aviso}
-        </p>
+      {(aviso || ubicacionProvisional) && (
+        <div className="space-y-1.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
+          {aviso && <p>{aviso}</p>}
+          {ubicacionProvisional && (
+            <p>
+              Hugo no alcanzó a ubicarlo, así que el título, la categoría y dónde aplica son provisionales.{" "}
+              {admin ? "Revísalos con Editar." : "Pídele a quien administra la biblioteca que los revise."}
+            </p>
+          )}
+        </div>
       )}
 
       <VisorDocumento key={archivo.id} archivo={archivo} bloques={bloques} />

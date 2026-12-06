@@ -21,13 +21,13 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
   if (typeof crudos.doc === "string" && crudos.doc) {
     redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
   }
-  const { grupos, total } = await prepararBiblioteca(filtro);
+  const { grupos } = await prepararBiblioteca(filtro);
   const pendientes = grupos.flatMap((g) => g.archivos).filter((a) => a.subido && a.subido.estado === null).length;
 
   return (
     <>
       <RefrescarMientrasProcesa pendientes={pendientes} />
-      <ListaBiblioteca grupos={grupos} total={total} filtro={filtro} />
+      <ListaBiblioteca grupos={grupos} filtro={filtro} />
     </>
   );
 }

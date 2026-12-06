@@ -1,0 +1,1 @@
+ALTER TABLE "documentos_biblioteca" ADD COLUMN "ubicacion_pendiente" boolean DEFAULT false NOT NULL;

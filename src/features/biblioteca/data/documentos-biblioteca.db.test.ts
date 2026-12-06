@@ -197,6 +197,48 @@ describe("documentos de la biblioteca contra Postgres", () => {
     });
   });
 
+  it("la ubicación queda pendiente hasta que Hugo la elige o el equipo la edita", async () => {
+    const metadatos = {
+      titulo: "Resolución ART",
+      descripcion: "Resolución de la ART sobre requisitos habilitantes.",
+      categoria: "normativa" as const,
+      version: null,
+      modalidades: null,
+      opciones: null,
+      fases: null,
+    };
+    const texto = { versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" };
+    const [porHugo, sinClasificar, escaneado] = await Promise.all(
+      ["por-hugo", "sin-clasificar", "escaneado"].map(async (slug) => {
+        const fila = await crearDocumentoBiblioteca({
+          slug,
+          titulo: slug,
+          descripcion: "Hugo está leyendo el archivo para ubicarlo en la biblioteca.",
+          categoria: "conceptos",
+          archivo: `${slug}.pdf`,
+          storagePath: `referencia/app/${crypto.randomUUID()}-${slug}.pdf`,
+          mimeType: "application/pdf",
+          tamanoBytes: 1_000,
+          ubicacionPendiente: true,
+        });
+        return fila!;
+      }),
+    );
+
+    await guardarTextoBiblioteca(porHugo.id, { ...texto, estado: null });
+    await guardarClasificacionBiblioteca(porHugo.id, metadatos);
+    await guardarTextoBiblioteca(sinClasificar.id, { ...texto, estado: null });
+    await publicarTextoSinClasificar(sinClasificar.id, "Documento subido a la biblioteca.");
+    await guardarTextoBiblioteca(escaneado.id, { ...texto, estado: "sin_texto", texto: null });
+
+    expect(await obtenerDocumentoBiblioteca("por-hugo")).toMatchObject({ ubicacionPendiente: false });
+    expect(await obtenerDocumentoBiblioteca("sin-clasificar")).toMatchObject({ ubicacionPendiente: true });
+    expect(await obtenerDocumentoBiblioteca("escaneado")).toMatchObject({ ubicacionPendiente: true });
+
+    expect(await actualizarDocumentoBiblioteca("escaneado", metadatos)).toBe(true);
+    expect(await obtenerDocumentoBiblioteca("escaneado")).toMatchObject({ ubicacionPendiente: false, categoria: "normativa" });
+  });
+
   it("encuentra un archivo ya subido por su huella SHA-256", async () => {
     const huella = "a".repeat(64);
     const { id, slug } = await nuevo("concepto-repetido");

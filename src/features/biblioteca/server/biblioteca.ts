@@ -58,6 +58,8 @@ export type ArchivoBiblioteca = {
    */
   subido: {
     estado: EstadoTexto | null;
+    /** Categoría, título y alcance provisionales: conviene revisarlos. */
+    ubicacionPendiente: boolean;
     categoria: CategoriaBiblioteca;
     version: string;
     modalidades: Modalidad[];
@@ -118,6 +120,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     subido: doc.subido
       ? {
           estado: doc.subido.estado,
+          ubicacionPendiente: doc.subido.ubicacionPendiente,
           categoria,
           version: doc.version ?? "",
           modalidades: doc.modalidades ?? [],

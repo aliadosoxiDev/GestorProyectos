@@ -99,6 +99,7 @@ export async function registrarDocumentoBiblioteca(
       modalidades: null,
       opciones: null,
       fases: null,
+      ubicacionPendiente: true,
       slug: slugLibre(base, [...INDICE.documentos.map((d) => d.id), ...(await slugsOcupados(base))]),
       archivo: datosArchivo.nombre,
       storagePath: datosArchivo.storagePath,

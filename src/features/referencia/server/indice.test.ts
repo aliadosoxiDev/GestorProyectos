@@ -23,6 +23,7 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
     descripcion: "Anticipo del impuesto y autorretención en OXI-R.",
     categoria: "conceptos",
     version: "dic. 2026",
+    ubicacionPendiente: false,
     modalidades: null,
     opciones: null,
     fases: null,
@@ -58,7 +59,12 @@ describe("índice unido de la biblioteca", () => {
       categoria: "conceptos",
       usos: ["chat"],
       ruta: "app/6f0e3c2d-1a00-4d7b-9a51-2b1c1f0e8a4d",
-      subido: { storagePath: "referencia/app/x-concepto.pdf", mimeType: "application/pdf", estado: "texto" },
+      subido: {
+        storagePath: "referencia/app/x-concepto.pdf",
+        mimeType: "application/pdf",
+        estado: "texto",
+        ubicacionPendiente: false,
+      },
     });
     expect(subido).not.toHaveProperty("modalidades");
   });

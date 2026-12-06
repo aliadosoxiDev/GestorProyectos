@@ -3,16 +3,28 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES } from "@/features/proyectos/fases";
 import { MODALIDADES } from "@/features/proyectos/modalidades";
 import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
-import { ORDEN_CATEGORIAS } from "./categorias";
+import { ORDEN_CATEGORIAS, ORIGENES, type OrigenBiblioteca } from "./categorias";
 
-/** Qué archivos se ven: sin un campo, no se filtra por él. */
-export type FiltroBiblioteca = { modalidad?: Modalidad; opcion?: OpcionVinculacion; fase?: FaseProyecto };
+/**
+ * Qué archivos se ven: sin un campo, no se filtra por él. El origen solo
+ * elige la pestaña de la lista; va en la URL para que volver del detalle
+ * deje la misma pestaña.
+ */
+export type FiltroBiblioteca = {
+  modalidad?: Modalidad;
+  opcion?: OpcionVinculacion;
+  fase?: FaseProyecto;
+  origen?: OrigenBiblioteca;
+};
+
+const CLAVES_ORIGEN = Object.keys(ORIGENES) as [OrigenBiblioteca, ...OrigenBiblioteca[]];
 
 /** Los filtros desde la URL. Un valor que no se reconoce se ignora. */
 export const filtroBibliotecaSchema = z.object({
   modalidad: z.enum(MODALIDADES).optional().catch(undefined),
   opcion: z.enum(OPCIONES).optional().catch(undefined),
   fase: z.enum(FASES).optional().catch(undefined),
+  origen: z.enum(CLAVES_ORIGEN).optional().catch(undefined),
 });
 
 function queryDeFiltro(filtro: FiltroBiblioteca = {}) {

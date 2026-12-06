@@ -41,7 +41,13 @@ export type DocumentoReferencia = {
   /** Categoría de la biblioteca elegida al subirlo. Los del repositorio la deducen de su id y su tipo. */
   categoria?: CategoriaBiblioteca;
   /** Solo en los archivos subidos desde la app: dónde está el original y si ya se extrajo su texto (null: todavía no). */
-  subido?: { storagePath: string; mimeType: string; estado: EstadoTexto | null };
+  subido?: {
+    storagePath: string;
+    mimeType: string;
+    estado: EstadoTexto | null;
+    /** Categoría, título y alcance provisionales: Hugo no lo ubicó y nadie lo ha revisado. */
+    ubicacionPendiente: boolean;
+  };
 };
 
 export type IndiceReferencia = { documentos: DocumentoReferencia[] };

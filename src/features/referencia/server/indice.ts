@@ -55,7 +55,12 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): Docum
     sha256: fila.sha256 ?? "",
     tokens: fila.tokens,
     ...(fila.estado === "texto" ? { ruta: `${PREFIJO_APP}${fila.id}` } : {}),
-    subido: { storagePath: fila.storagePath, mimeType: fila.mimeType, estado: estadoVisible(fila, ahora) },
+    subido: {
+      storagePath: fila.storagePath,
+      mimeType: fila.mimeType,
+      estado: estadoVisible(fila, ahora),
+      ubicacionPendiente: fila.ubicacionPendiente,
+    },
   };
 }
 

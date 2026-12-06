@@ -13,7 +13,7 @@ import type { MetadatosBiblioteca } from "../schemas";
 export async function guardarClasificacionBiblioteca(id: string, datos: MetadatosBiblioteca) {
   const filas = await db
     .update(documentosBiblioteca)
-    .set({ ...datos, estado: "texto" })
+    .set({ ...datos, estado: "texto", ubicacionPendiente: false })
     .where(and(eq(documentosBiblioteca.id, id), isNull(documentosBiblioteca.estado)))
     .returning({ id: documentosBiblioteca.id });
   return filas.length > 0;

@@ -54,18 +54,16 @@ function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
  */
 export function ListaBiblioteca({
   grupos,
-  total,
   filtro: filtroInicial,
 }: {
   grupos: GrupoBiblioteca[];
-  total: number;
   filtro: FiltroBiblioteca;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // Mientras llega la página nueva, los controles reflejan de inmediato el filtro elegido.
   const [filtro, setFiltro] = useOptimistic(filtroInicial);
-  const [origen, setOrigen] = useState<TabOrigen>("todos");
+  const origen: TabOrigen = filtro.origen ?? "todos";
   const [busqueda, setBusqueda] = useState("");
   const [formato, setFormato] = useState<string>("todos");
 
@@ -149,8 +147,10 @@ export function ListaBiblioteca({
 
   const restablecerTodo = () => {
     setBusqueda("");
-    setOrigen("todos");
-    limpiarFiltros();
+    setFormato("todos");
+    if (filtro.modalidad || filtro.opcion || filtro.fase || filtro.origen) {
+      cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS, origen: TODAS });
+    }
   };
 
   return (
@@ -161,7 +161,7 @@ export function ListaBiblioteca({
             aria-label="Origen de los documentos"
             items={TABS_ORIGEN}
             value={origen}
-            onChange={(nuevo) => setOrigen(nuevo)}
+            onChange={(nuevo) => cambiarFiltro({ origen: nuevo === "todos" ? TODAS : nuevo })}
             size="md"
           />
 
@@ -237,12 +237,10 @@ export function ListaBiblioteca({
         </div>
       ) : gruposFiltrados.length === 0 ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {total > 0 ? "No hay archivos que coincidan con tu búsqueda en esta vista." : "Ningún archivo aplica a este filtro."}
-          </p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">No hay archivos que coincidan con tu búsqueda en esta vista.</p>
           <div className="flex flex-wrap justify-center gap-2">
             {origen !== "todos" && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setOrigen("todos")}>
+              <Button type="button" variant="outline" size="sm" onClick={() => cambiarFiltro({ origen: TODAS })}>
                 Ver en toda la biblioteca
               </Button>
             )}
@@ -305,8 +303,17 @@ function SeccionCategoria({ grupo, filtro }: { grupo: GrupoBiblioteca; filtro: F
   );
 }
 
+/** La etiqueta de un archivo subido que todavía no está listo o cuya ubicación es provisional. */
+function avisoTarjeta(a: ArchivoBiblioteca) {
+  if (!a.subido) return null;
+  if (a.subido.estado === null) return "Hugo lo está ubicando";
+  if (a.subido.estado !== "texto") return "Hugo no lo lee";
+  return a.subido.ubicacionPendiente ? "Ubicación por revisar" : null;
+}
+
 function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href: string }) {
   const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
+  const aviso = avisoTarjeta(a);
 
   return (
     <article className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white transition-all hover:border-slate-300 hover:shadow-sm dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20">
@@ -318,9 +325,9 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[13.5px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
-            {a.subido && a.subido.estado !== "texto" && (
+            {aviso && (
               <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
-                {a.subido.estado === null ? "Hugo lo está ubicando" : "Hugo no lo lee"}
+                {aviso}
               </span>
             )}
           </div>
