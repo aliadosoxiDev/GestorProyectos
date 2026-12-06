@@ -14,7 +14,7 @@ import { Check, ChevronDown, Sparkles } from "lucide-react";
 import "./thought-line.css";
 
 /**
- * Indicador de "pensando" para todos los chatbots de la app. Mientras
+ * Indicador de "pensando" para todos los flujos de Hugo en la app. Mientras
  * `working` está activo la etiqueta brilla y corre un cronómetro; al terminar
  * se asienta en `doneLabel` con el tiempo final. Si recibe `steps`, muestra
  * la traza de pasos plegable bajo la etiqueta.

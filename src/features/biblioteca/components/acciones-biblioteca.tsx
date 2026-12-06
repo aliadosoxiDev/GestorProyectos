@@ -1,8 +1,9 @@
 "use client";
 
-import { PencilLineIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { PencilLineIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
 import { eliminarDocumentoBiblioteca } from "../actions";
 import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
@@ -18,16 +19,17 @@ export function SubirDocumentoBiblioteca() {
 
   return (
     <>
-      <Button
-        size="sm"
+      <button
+        type="button"
         onClick={() => {
           setVez((v) => v + 1);
           setAbierto(true);
         }}
+        className="inline-flex cursor-pointer items-center gap-x-2 rounded-full border border-slate-200 bg-white py-1.5 pr-4 pl-2 text-sm font-medium text-slate-900 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:hover:bg-[#1e2432]"
       >
-        <UploadIcon />
-        Subir documento
-      </Button>
+        <OrbeOxia className="size-6" />
+        <span>Subir documento</span>
+      </button>
       <SubirDocumento key={vez} abierto={abierto} onAbierto={setAbierto} />
     </>
   );

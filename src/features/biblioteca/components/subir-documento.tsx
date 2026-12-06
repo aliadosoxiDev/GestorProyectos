@@ -1,11 +1,13 @@
 "use client";
 
-import { FileUpIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, FileUpIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
+import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -161,24 +163,33 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
 
   return (
     <Sheet open={abierto} onOpenChange={onAbierto}>
-      <SheetContent className="w-full gap-0 sm:max-w-md">
-        <SheetHeader className="border-b border-slate-100 dark:border-white/10">
-          <SheetTitle>Subir a la biblioteca</SheetTitle>
-          <SheetDescription>
-            Elige el archivo y Hugo se encarga de leerlo, clasificarlo y ubicarlo donde aplica.
+      <SheetContent className="isolate gap-0 overflow-hidden bg-white text-slate-900 data-[side=right]:w-full data-[side=right]:sm:max-w-md dark:bg-[#0d0e12] dark:text-slate-100">
+        <HaloHugo />
+        <SheetHeader className="gap-2 border-b border-slate-200/70 px-4 pt-3.5 pb-4 dark:border-white/10">
+          <div className="flex items-center gap-2 pr-8">
+            <MarcaHugo />
+            <span className="rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/8 dark:text-slate-300">
+              Biblioteca
+            </span>
+          </div>
+          <SheetTitle className="mt-1 text-base font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Subir a la biblioteca
+          </SheetTitle>
+          <SheetDescription className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            Elige los archivos y Hugo se encarga de leerlos, clasificarlos y ubicarlos donde aplican.
           </SheetDescription>
         </SheetHeader>
 
         <form
           id="formulario-subir-biblioteca"
-          className="scroll-sutil flex-1 space-y-4 overflow-y-auto p-4"
+          className="scroll-sutil min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto p-4"
           onSubmit={(e) => {
             e.preventDefault();
             subir();
           }}
         >
           <div className="space-y-2">
-            <label htmlFor={idArchivo} className="text-sm font-medium">
+            <label htmlFor={idArchivo} className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Archivo
             </label>
             <button
@@ -196,15 +207,16 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
                 if (!pendiente && e.dataTransfer.files.length > 0) agregarArchivos(e.dataTransfer.files);
               }}
               className={cn(
-                "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white px-4 py-6 text-center transition-colors hover:border-slate-400 dark:border-white/15 dark:bg-[#121824] dark:hover:border-white/30",
-                arrastrando && "border-blue-400 bg-blue-50/50 dark:border-blue-500 dark:bg-blue-950/30",
+                "flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-[22px] border border-dashed border-slate-300/90 bg-white/85 px-4 py-7 text-center shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] backdrop-blur-xs transition-all hover:border-blue-400/70 hover:bg-white disabled:cursor-default disabled:opacity-70 dark:border-white/15 dark:bg-[#1e2027]/85 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_14px_36px_rgb(0_0_0/0.35)] dark:hover:border-blue-400/50 dark:hover:bg-[#1e2027]",
+                arrastrando &&
+                  "border-blue-500 bg-blue-50/70 shadow-[0_0_0_1px_rgb(37_99_235/0.25),0_12px_32px_rgb(29_78_216/0.12)] dark:border-blue-400 dark:bg-blue-950/35",
               )}
             >
-              <span className="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                <FileUpIcon size={17} />
+              <span className="grid size-10 place-items-center rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-200 dark:ring-white/10">
+                <FileUpIcon size={18} />
               </span>
               <span>
-                <span className="block text-sm font-medium">Elige o arrastra los archivos</span>
+                <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">Elige o arrastra los archivos</span>
                 <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
                   PDF, Word, Excel o texto. Máximo 50 MB
                 </span>
@@ -224,17 +236,17 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
             />
 
             {elementos.length > 0 && (
-              <ul className="space-y-1.5">
+              <ul className="space-y-2 pt-1">
                 {elementos.map((item) => (
                   <li
                     key={item.clave}
                     className={cn(
-                      "rounded-lg border px-3 py-2 text-sm",
+                      "rounded-2xl border px-3.5 py-2.5 text-sm",
                       item.error
                         ? "border-destructive/40 bg-destructive/5"
                         : item.duplicado
                           ? "border-amber-300/80 bg-amber-50/70 dark:border-amber-400/25 dark:bg-amber-500/10"
-                          : "border-slate-200 bg-slate-50/60 dark:border-white/10 dark:bg-white/5",
+                          : "border-slate-200/80 bg-slate-100/90 dark:border-white/10 dark:bg-white/10",
                     )}
                   >
                     <div className="flex items-center gap-2.5">
@@ -248,7 +260,7 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
                         disabled={pendiente}
                         onClick={() => quitar(item.clave)}
                         aria-label={`Quitar ${item.archivo.name}`}
-                        className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                        className="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
                       >
                         <XIcon size={14} />
                       </button>
@@ -273,38 +285,72 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
             )}
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-baseline justify-between">
-              <label htmlFor={idNota} className="text-sm font-medium">
-                Nota para Hugo
+          <div
+            className={cn(
+              CLASE_COMPOSITOR_HUGO,
+              "space-y-2 p-3.5 transition-shadow focus-within:shadow-[0_0_0_1px_rgb(37_99_235/0.45),0_12px_32px_rgb(29_78_216/0.12)] dark:focus-within:shadow-[0_0_0_1px_rgb(96_165_250/0.45),0_16px_40px_rgb(0_0_0/0.5)]",
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={idNota} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                <OrbeOxia animado={false} className="size-4" />
+                <span>Nota para Hugo</span>
               </label>
-              <span className="text-xs text-slate-400 dark:text-slate-500">Opcional</span>
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">Opcional</span>
             </div>
-            <Input
+            <textarea
               id={idNota}
+              rows={3}
               value={nota}
               maxLength={600}
               disabled={pendiente}
-              placeholder="Ej. Concepto del tributarista sobre autorretención, dic. 2026"
+              placeholder="Cuéntale en una línea qué es o en qué proyectos aplica. Ej. Concepto del tributarista sobre autorretención, dic. 2026"
               onChange={(e) => setNota(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && porSubir.length > 0 && !hayErroresArchivo && !pendiente) {
+                  e.preventDefault();
+                  subir();
+                }
+              }}
+              className="block w-full resize-none bg-transparent text-sm leading-relaxed text-slate-900 outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Si quieres, cuéntale en una línea qué es o en qué proyectos aplica.
-            </p>
+            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+              <span>Hugo usa esta pista para clasificar y ubicar el archivo.</span>
+              {nota.length > 0 && <span className="shrink-0 tabular-nums">{nota.length} / 600</span>}
+            </div>
           </div>
+
+          {pendiente && (
+            <div className="px-1">
+              <ThoughtLine
+                label={progreso ? `${progreso} para Hugo…` : "Entregando a Hugo…"}
+                working
+                fontSize={13}
+                showTimer
+                collapsible={false}
+                className="text-slate-600 dark:text-slate-300"
+              />
+            </div>
+          )}
         </form>
 
-        <SheetFooter className="flex-row items-center justify-end border-t border-slate-100 dark:border-white/10">
+        <SheetFooter className="flex-row items-center justify-end border-t border-slate-200/70 bg-white/80 backdrop-blur-xs dark:border-white/10 dark:bg-[#0d0e12]/80">
           {errorGeneral && <p className="mr-auto text-sm text-destructive">{errorGeneral}</p>}
-          <Button variant="ghost" onClick={() => onAbierto(false)} disabled={pendiente}>
+          <Button variant="ghost" className="rounded-full" onClick={() => onAbierto(false)} disabled={pendiente}>
             Cancelar
           </Button>
           <Button
             type="submit"
             form="formulario-subir-biblioteca"
             disabled={pendiente || porSubir.length === 0 || hayErroresArchivo}
+            className="rounded-full bg-slate-900 px-4 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
           >
-            {pendiente ? (progreso ?? "Subiendo") : porSubir.length > 1 ? `Subir ${porSubir.length} archivos` : "Subir"}
+            <ArrowUpIcon className="size-4" />
+            {pendiente
+              ? (progreso ?? "Enviando")
+              : porSubir.length > 1
+                ? `Enviar ${porSubir.length} a Hugo`
+                : "Enviar a Hugo"}
           </Button>
         </SheetFooter>
       </SheetContent>

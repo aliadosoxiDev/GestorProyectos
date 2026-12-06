@@ -4,9 +4,11 @@ import { DownloadIcon, SearchIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
@@ -329,20 +331,26 @@ function SeccionCategoria({ grupo, filtro }: { grupo: GrupoBiblioteca; filtro: F
   );
 }
 
-/** La etiqueta de un archivo subido que todavía no está listo o cuya ubicación es provisional. */
-function avisoTarjeta(a: ArchivoBiblioteca) {
+/** Estado especial de un archivo subido mientras Hugo lo ubica o cuando requiere revisión. */
+function estadoTarjeta(a: ArchivoBiblioteca): "ubicando" | "no_lee" | "revisar" | null {
   if (!a.subido) return null;
-  if (a.subido.estado === null) return "Hugo lo está ubicando";
-  if (a.subido.estado !== "texto") return "Hugo no lo lee";
-  return a.subido.ubicacionPendiente ? "Ubicación por revisar" : null;
+  if (a.subido.estado === null) return "ubicando";
+  if (a.subido.estado !== "texto") return "no_lee";
+  return a.subido.ubicacionPendiente ? "revisar" : null;
 }
 
 function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href: string }) {
   const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
-  const aviso = avisoTarjeta(a);
+  const estado = estadoTarjeta(a);
 
   return (
-    <article className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white transition-all hover:border-slate-300 hover:shadow-sm dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20">
+    <article
+      className={`group flex items-center justify-between gap-2 rounded-xl border bg-white transition-all hover:shadow-sm dark:bg-[#121824] ${
+        estado === "ubicando"
+          ? "border-blue-200/80 ring-1 ring-blue-500/10 hover:border-blue-300 dark:border-blue-400/25 dark:ring-blue-400/10 dark:hover:border-blue-400/40"
+          : "border-slate-200/80 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
+      }`}
+    >
       <Link href={href} className="flex min-w-0 flex-1 items-start gap-3.5 py-3.5 pl-4">
         <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-200/70 dark:bg-white/5 dark:ring-white/10">
           <IconoDocumento nombre={a.archivo} className="size-5" />
@@ -351,9 +359,29 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[13.5px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
-            {aviso && (
+            {estado === "ubicando" && (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-2 py-0.5 shadow-2xs dark:border-white/15 dark:bg-[#1e2027]">
+                <OrbeOxia animado={false} className="size-3.5" />
+                <ThoughtLine
+                  label="Hugo lo está ubicando…"
+                  working
+                  glyph="none"
+                  showTimer={false}
+                  collapsible={false}
+                  fontSize={11}
+                  className="text-slate-700 dark:text-slate-200"
+                />
+              </span>
+            )}
+            {estado === "no_lee" && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
+                <OrbeOxia animado={false} className="size-3.5" />
+                <span>Hugo no lo lee</span>
+              </span>
+            )}
+            {estado === "revisar" && (
               <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
-                {aviso}
+                Ubicación por revisar
               </span>
             )}
           </div>

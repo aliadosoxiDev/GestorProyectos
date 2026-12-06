@@ -4,18 +4,17 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
-import { StrokeText } from "@/components/ui/stroke-text";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
-import { OrbeOxia } from "./orbe-oxia";
 import { PromptBar, type PromptBarComando } from "./prompt-bar";
-import { ThoughtLine } from "./thought-line";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
 const SUGERENCIAS_PROYECTO = [
@@ -94,18 +93,6 @@ type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
 const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
 const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
 const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
-
-const FONDO_HALO_PANEL = [
-  "radial-gradient(ellipse 62% 32% at 26% 52%, rgb(229 67 58 / 0.36) 0%, rgb(229 67 58 / 0.18) 34%, rgb(229 67 58 / 0.05) 62%, transparent 84%)",
-  "radial-gradient(ellipse 64% 34% at 74% 52%, rgb(29 78 216 / 0.42) 0%, rgb(29 78 216 / 0.2) 36%, rgb(29 78 216 / 0.06) 64%, transparent 86%)",
-  "radial-gradient(ellipse 68% 36% at 50% 52%, rgb(106 74 176 / 0.22) 0%, rgb(106 74 176 / 0.08) 45%, transparent 78%)",
-].join(", ");
-
-const FONDO_HALO_COMPLETO = [
-  "radial-gradient(ellipse 36% 38% at 38% 52%, rgb(229 67 58 / 0.36) 0%, rgb(229 67 58 / 0.18) 34%, rgb(229 67 58 / 0.05) 62%, transparent 84%)",
-  "radial-gradient(ellipse 38% 40% at 62% 52%, rgb(29 78 216 / 0.42) 0%, rgb(29 78 216 / 0.2) 36%, rgb(29 78 216 / 0.06) 64%, transparent 86%)",
-  "radial-gradient(ellipse 46% 42% at 50% 52%, rgb(106 74 176 / 0.22) 0%, rgb(106 74 176 / 0.08) 45%, transparent 78%)",
-].join(", ");
 
 /** Hay texto después de la última llamada a una herramienta. */
 function respondeDespuesDeConsultar(m: UIMessage) {
@@ -236,28 +223,10 @@ export function ChatOxia({
       )}
       aria-label="Hugo"
     >
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-0 -z-10 transition-opacity duration-500",
-          mostrarHalo ? "opacity-45 dark:opacity-100" : "opacity-0",
-        )}
-        style={{ backgroundImage: pantallaCompleta ? FONDO_HALO_COMPLETO : FONDO_HALO_PANEL }}
-      />
+      <HaloHugo completo={pantallaCompleta} visible={mostrarHalo} />
       <div className="flex h-12 shrink-0 items-center justify-between gap-4 px-4">
-        <h2 className="flex items-center gap-2">
-          <OrbeOxia className="size-6" />
-          <StrokeText
-            text="Hugo"
-            fontSize={16}
-            fontWeight={600}
-            letterSpacing={0}
-            strokeWidth={0.6}
-            drawDuration={1.2}
-            strokeColor="currentColor"
-            hoverRedraw
-            style={{ width: "var(--stroke-text-width)" }}
-          />
+        <h2>
+          <MarcaHugo />
         </h2>
         <div className="flex items-center gap-1.5">
           {tieneDocumentos && (

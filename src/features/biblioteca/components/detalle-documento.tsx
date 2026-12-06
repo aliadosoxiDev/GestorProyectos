@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HaloHugo } from "@/components/hugo-identidad";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import type { EstadoTexto } from "@/db/schema";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
 import type { Bloque } from "@/features/requisitos/fuente";
@@ -35,7 +38,8 @@ export function DetalleDocumento({
   /** Puede editar y retirar los archivos subidos desde la app. */
   admin: boolean;
 }) {
-  const aviso = archivo.subido ? AVISO_ESTADO[archivo.subido.estado ?? "pendiente"] : null;
+  const procesandoHugo = archivo.subido?.estado === null;
+  const aviso = archivo.subido && archivo.subido.estado !== null ? AVISO_ESTADO[archivo.subido.estado] : null;
   // Uno dañado se retira y se sube otra vez: no vale la pena revisar su ubicación.
   const ubicacionProvisional =
     archivo.subido?.ubicacionPendiente && archivo.subido.estado !== null && archivo.subido.estado !== "danado";
@@ -138,30 +142,66 @@ export function DetalleDocumento({
             icono={<BotIcon size={13} />}
             etiqueta="Lo leen en la plataforma"
             valor={
-              <div className="flex flex-wrap gap-1">
-                {archivo.lectores.map((l) => (
-                  <span
-                    key={l}
-                    className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200"
-                  >
-                    {l}
-                  </span>
-                ))}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {archivo.lectores.map((l) =>
+                  l === "Hugo" ? (
+                    <span
+                      key={l}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs dark:border-white/15 dark:bg-[#151923] dark:text-slate-100"
+                    >
+                      <OrbeOxia animado={false} className="size-3.5" />
+                      <span>{l}</span>
+                    </span>
+                  ) : (
+                    <span
+                      key={l}
+                      className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                    >
+                      {l}
+                    </span>
+                  ),
+                )}
               </div>
             }
           />
         </div>
       </section>
 
+      {procesandoHugo && (
+        <div className="relative isolate overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#0d0e12]">
+          <HaloHugo className="opacity-35 dark:opacity-75" />
+          <div className="flex items-start gap-3">
+            <OrbeOxia className="mt-0.5 size-6" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <ThoughtLine
+                label="Hugo está leyendo el archivo para ubicarlo en la biblioteca…"
+                working
+                glyph="none"
+                showTimer={false}
+                collapsible={false}
+                fontSize={14}
+                className="text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                En unos segundos quedará listo con título, categoría y alcance.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {(aviso || ubicacionProvisional) && (
-        <div className="space-y-1.5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
-          {aviso && <p>{aviso}</p>}
-          {ubicacionProvisional && (
-            <p>
-              Hugo no alcanzó a ubicarlo, así que el título, la categoría y dónde aplica son provisionales.{" "}
-              {admin ? "Revísalos con Editar." : "Pídele a quien administra la biblioteca que los revise."}
-            </p>
-          )}
+        <div className="flex items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
+          <OrbeOxia animado={false} className="mt-0.5 size-5" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            {aviso && <p>{aviso}</p>}
+            {ubicacionProvisional && (
+              <p>
+                Hugo no alcanzó a ubicarlo, así que el título, la categoría y dónde aplica son provisionales.{" "}
+                {admin ? "Revísalos con Editar." : "Pídele a quien administra la biblioteca que los revise."}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
@@ -171,9 +211,8 @@ export function DetalleDocumento({
 }
 
 /** Qué pasa con un archivo subido cuyo texto Hugo no tiene. Con texto no hay aviso. */
-const AVISO_ESTADO: Record<EstadoTexto | "pendiente", string | null> = {
+const AVISO_ESTADO: Record<EstadoTexto, string | null> = {
   texto: null,
-  pendiente: "Hugo está leyendo el archivo para ubicarlo en la biblioteca. En unos segundos quedará listo.",
   sin_texto: "El archivo no trae texto (parece escaneado), así que Hugo no lo puede consultar. Súbelo en una versión digital.",
   no_legible: "Hugo no lee este formato. Súbelo como PDF, Word, Excel o texto.",
   danado: "El archivo no se pudo abrir. Revisa que no esté dañado o protegido con contraseña y vuelve a subirlo.",
