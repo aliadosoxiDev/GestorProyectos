@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
+import { MENSAJE_FALLIDO, pasosDe } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
@@ -357,6 +358,8 @@ function Conversacion({
   // Pensando hasta que llega el primer texto de la respuesta.
   const pensando = status === "submitted" || (status === "streaming" && ultimo?.role === "assistant" && !textoDe(ultimo));
   const ultimaPreguntaId = messages.findLast((m) => m.role === "user")?.id;
+  // Lo que va haciendo en la biblioteca o la cartera antes de escribir.
+  const pasos = ultimo?.role === "assistant" ? pasosDe(ultimo) : [];
 
   useEffect(() => {
     onTieneMensajes(messages.length > 0);
@@ -414,7 +417,8 @@ function Conversacion({
                   </div>
                   {preguntoAqui && m.id === ultimaPreguntaId && (
                     <ThoughtLine
-                      label={textos.leyendo}
+                      label={pensando && pasos.length > 0 ? `${pasos.at(-1)}…` : textos.leyendo}
+                      steps={pasos}
                       doneLabel={textos.leyo}
                       working={pensando}
                       fontSize={14}
@@ -424,7 +428,17 @@ function Conversacion({
                 </div>
               );
             }
-            if (!texto) return null;
+            // Terminó sin escribir (por ejemplo, se cortó en medio de una búsqueda):
+            // se dice en vez de dejar el turno en blanco, como queda guardado.
+            if (!texto) {
+              // El turno en curso, o uno que falló y ya muestra su error abajo.
+              if ((ocupado || error) && i === messages.length - 1) return null;
+              return (
+                <p key={m.id} className="text-sm text-slate-500 dark:text-slate-400">
+                  {MENSAJE_FALLIDO}
+                </p>
+              );
+            }
             const escribiendo = status === "streaming" && i === messages.length - 1;
             return (
               <div key={m.id} className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">

@@ -23,6 +23,7 @@ import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion"
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
+import { MENSAJE_FALLIDO } from "../pasos";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
@@ -38,9 +39,6 @@ export const MAX_HISTORIAL = 20;
  * buscar, leer dos o tres tramos y responder.
  */
 export const MAX_PASOS = 6;
-
-/** Lo que se guarda y se muestra cuando la respuesta falla sin haber escrito nada. */
-export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
 
 const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
@@ -172,6 +170,12 @@ export async function responder({
         messages: [contexto, ...historial],
         tools: herramientas,
         stopWhen: isStepCount(MAX_PASOS),
+        // El último paso va sin herramientas: si el modelo se gastó los demás
+        // buscando en la biblioteca, igual responde con lo que leyó en vez de
+        // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
+        // Con `toolChoice` y no `activeTools`: Anthropic rechaza un historial
+        // con llamadas a herramientas si no van definidas.
+        prepareStep: ({ stepNumber }) => (stepNumber === MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
         maxOutputTokens: 8_000,
         // `reasoning` llega al worker local como `reasoning_effort`. En Claude
         // manda el `effort` de providerOptions, que tiene el mismo valor.
