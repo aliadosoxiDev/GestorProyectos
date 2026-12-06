@@ -6,6 +6,7 @@ import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca
 import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
 import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
+import { marcarExtraccionFallida } from "./marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
 import { slugsOcupados } from "./slugs-ocupados";
 
@@ -87,5 +88,17 @@ describe("documentos de la biblioteca contra Postgres", () => {
     expect(await eliminarDocumentoBiblioteca(slug)).toBe(fila!.storagePath);
     expect(await obtenerDocumentoBiblioteca(slug)).toBeNull();
     expect(await eliminarDocumentoBiblioteca(slug)).toBeNull();
+  });
+
+  it("si la extracción falla queda dañado, sin pisar un texto ya guardado", async () => {
+    const pendiente = await nuevo("pendiente");
+    const leido = await nuevo("leido");
+    await guardarTextoBiblioteca(leido.id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Hola", tokens: 2, sha256: "abc" });
+
+    await marcarExtraccionFallida(pendiente.id);
+    await marcarExtraccionFallida(leido.id);
+
+    expect(await obtenerDocumentoBiblioteca("pendiente")).toMatchObject({ estado: "danado" });
+    expect(await obtenerDocumentoBiblioteca("leido")).toMatchObject({ estado: "texto" });
   });
 });

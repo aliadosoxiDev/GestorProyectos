@@ -1,3 +1,4 @@
+import { marcarExtraccionFallida } from "@/features/biblioteca/data/marcar-extraccion-fallida";
 import { extraerDocumentoBiblioteca } from "@/features/biblioteca/server/extraer-documento";
 import { inngest } from "../client";
 import { documentoBibliotecaRegistrado } from "../events";
@@ -9,6 +10,11 @@ export const extraerTextoBibliotecaFn = inngest.createFunction(
     triggers: [documentoBibliotecaRegistrado],
     retries: 2,
     concurrency: { limit: 2 },
+    // Sin esto, el archivo quedaría "leyendo" para siempre y la pantalla refrescándose.
+    onFailure: async ({ event }) => {
+      const { documentoId } = event.data.event.data as { documentoId: string };
+      await marcarExtraccionFallida(documentoId);
+    },
   },
   async ({ event, step }) =>
     // El binario se descarga y se usa dentro del paso: su salida queda guardada en Inngest y debe ser pequeña.

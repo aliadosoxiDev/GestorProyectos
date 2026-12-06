@@ -10,6 +10,7 @@ import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca 
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
 import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
+import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
 import {
   archivoBibliotecaSchema,
@@ -65,10 +66,11 @@ export async function registrarDocumentoBiblioteca(
     tamanoBytes: datosArchivo.tamanoBytes,
     subidoPor: usuario.id,
   });
-  // Si el evento no sale, el archivo queda "procesando" y se ve en la pantalla: se vuelve a subir.
-  await inngest
-    .send(documentoBibliotecaRegistrado.create({ documentoId: id }))
-    .catch((err: unknown) => console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err));
+  // Si el evento no sale, el archivo queda marcado como no leído y la pantalla pide subirlo otra vez.
+  await inngest.send(documentoBibliotecaRegistrado.create({ documentoId: id })).catch(async (err: unknown) => {
+    console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err);
+    await marcarExtraccionFallida(id);
+  });
   refresh();
   return { slug };
 }

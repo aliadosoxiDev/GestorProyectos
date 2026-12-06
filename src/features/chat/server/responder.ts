@@ -54,7 +54,7 @@ Cómo responder:
 - Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
 
 Biblioteca de referencia:
-- Después de los datos del proyecto va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo de la modalidad del proyecto, en reconstrucción también el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas (cartas de presentación y modelos de costos por opción y fase), modelos de certificados, ejemplos diligenciados y los conceptos y notas que el equipo sube (por ejemplo, conceptos del tributarista). Solo ves el índice: el texto se lee con las herramientas.
+- Después del expediente va el índice de la biblioteca de Aliados Oxi: normativa (Anexo 1 de requisitos por línea de inversión, el Manual Operativo de la modalidad del proyecto, en reconstrucción también el Decreto de OXI-R, y el instructivo de la PIIP), listas de verificación, plantillas (cartas de presentación y modelos de costos por opción y fase), modelos de certificados, ejemplos diligenciados y los conceptos y notas que el equipo sube (por ejemplo, conceptos del tributarista). Solo ves el índice: el texto se lee con las herramientas.
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo. Para requisitos sectoriales empieza por la sección del Anexo 1 marcada como línea del proyecto.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
 - La biblioteca no es parte del expediente: nunca digas que un soporte está entregado porque aparece en una plantilla o un ejemplo.
@@ -80,32 +80,42 @@ function descripcionProyecto(p: ContextoProyecto): string {
 
 /**
  * Arma el expediente como primer mensaje con el texto guardado de cada
- * documento (solo descarga los PDF e imágenes que van como archivo), con punto de caché al
- * final. Lanza `ExpedienteDemasiadoGrandeError` si no cabe: la ruta lo llama
- * antes de guardar la pregunta para no dejarla sin respuesta.
+ * documento (solo descarga los PDF e imágenes que van como archivo) y, al
+ * final, el índice de la biblioteca. Lanza `ExpedienteDemasiadoGrandeError` si
+ * no cabe: la ruta lo llama antes de guardar la pregunta para no dejarla sin
+ * respuesta.
+ *
+ * El índice va después del expediente, cada uno con su punto de caché: el
+ * índice cambia cuando alguien sube, edita o retira un archivo de la
+ * biblioteca, y si fuera antes invalidaría el expediente de todas las
+ * conversaciones de proyecto, que es lo más caro del prompt.
  */
 export async function prepararExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
-  const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
+  const [documentos, indice] = await Promise.all([
+    entradasExpediente(proyecto.documentos, descargarConCache),
+    obtenerIndice(),
+  ]);
   const partes = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
-    {
-      type: "text" as const,
-      text: indiceParaPrompt(await obtenerIndice(), {
-        uso: "chat",
-        modalidad: proyecto.modalidad,
-        catalogo: { opcion: proyecto.opcion, fase: proyecto.fase },
-        linea: proyecto.lineaInversion,
-      }),
-    },
     { type: "text" as const, text: "=== EXPEDIENTE DEL PROYECTO ===" },
     ...(await partesDeExpediente(documentos, await presupuestoExpediente(), "el chat")).partes,
   ];
-  if (partes.length === 3) {
+  if (partes.length === 2) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });
   }
   // Mismos documentos en cada turno: desde la segunda pregunta se releen del
   // caché a una fracción del costo.
   partes.at(-1)!.providerOptions = CACHE;
+  partes.push({
+    type: "text",
+    text: indiceParaPrompt(indice, {
+      uso: "chat",
+      modalidad: proyecto.modalidad,
+      catalogo: { opcion: proyecto.opcion, fase: proyecto.fase },
+      linea: proyecto.lineaInversion,
+    }),
+    providerOptions: CACHE,
+  });
 
   return { role: "user", content: partes };
 }
