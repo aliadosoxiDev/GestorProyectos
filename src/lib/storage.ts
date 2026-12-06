@@ -26,6 +26,19 @@ export function rutaBiblioteca(nombre: string) {
 
 export const PREFIJO_BIBLIOTECA = "referencia/app/";
 
+/**
+ * Carpeta de los archivos que se suben para que Hugo llene un proyecto que
+ * aún no existe. Va por usuario para que nadie lea los de otro. Al crear el
+ * proyecto se mueven a su carpeta (ver `moverArchivo`).
+ */
+export const prefijoBorrador = (usuarioId: string) => `borradores/${usuarioId}/`;
+
+/** Ruta única de un archivo de borrador: `borradores/<usuarioId>/<borradorId>/<uuid>-<nombre saneado>`. */
+export function rutaBorrador(usuarioId: string, borradorId: string, nombre: string) {
+  const limpio = nombre.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+  return `${prefijoBorrador(usuarioId)}${borradorId}/${crypto.randomUUID()}-${limpio}`;
+}
+
 /** URL firmada para que el navegador suba el archivo directo a Storage. */
 export async function crearUrlDeSubida(storagePath: string) {
   const { data, error } = await bucket().createSignedUploadUrl(storagePath);
@@ -51,6 +64,11 @@ export async function descargarDocumento(storagePath: string) {
   const { data, error } = await bucket().download(storagePath);
   if (error) throw new Error(`No se pudo descargar ${storagePath}: ${error.message}`);
   return new Uint8Array(await data.arrayBuffer());
+}
+
+export async function moverArchivo(origen: string, destino: string) {
+  const { error } = await bucket().move(origen, destino);
+  if (error) throw new Error(`No se pudo mover ${origen}: ${error.message}`);
 }
 
 export async function eliminarArchivos(storagePaths: string[]) {

@@ -7,7 +7,7 @@ import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { documentoRegistrado } from "@/inngest/events";
-import { crearUrlDeSubida, eliminarArchivos, rutaDocumento } from "@/lib/storage";
+import { crearUrlDeSubida, eliminarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
@@ -18,7 +18,15 @@ import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento"
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
 import { proyectoExiste } from "./data/proyecto-existe";
 import { puedeMover, radicacionAlMover } from "./estados";
-import { archivoSchema, crearProyectoSchema, datosRegistroSchema, registrarDocumentoSchema } from "./schemas";
+import {
+  archivoBorradorSchema,
+  archivoLeidoSchema,
+  archivoSchema,
+  crearProyectoSchema,
+  datosRegistroSchema,
+  registrarDocumentoSchema,
+} from "./schemas";
+import type { DocumentoVisor } from "./types";
 
 /**
  * Cada acción vuelve a validar la sesión y la entrada: una Server Action es
@@ -99,6 +107,60 @@ export async function registrarDocumento(input: z.input<typeof registrarDocument
     .catch((err: unknown) => console.error("registrarDocumento: no se pudo pedir la extracción del texto:", err));
   refresh();
   return { id };
+}
+
+/**
+ * Subida de un archivo para que Hugo llene el formulario antes de que exista
+ * el proyecto. Queda en la carpeta de borradores del usuario hasta que
+ * `adjuntarBorrador` lo pasa al expediente.
+ */
+export async function prepararSubidaBorrador(input: z.input<typeof archivoBorradorSchema>) {
+  const usuario = await requireUser();
+  const datos = archivoBorradorSchema.parse(input);
+  return crearUrlDeSubida(rutaBorrador(usuario.id, datos.borradorId, datos.nombre));
+}
+
+/** Quita un archivo del borrador antes de crear el proyecto. */
+export async function quitarArchivoBorrador(storagePath: string) {
+  const usuario = await requireUser();
+  const ruta = z.string().min(1).parse(storagePath);
+  if (!ruta.startsWith(prefijoBorrador(usuario.id))) throw new Error("Ruta de archivo inválida");
+  await eliminarArchivos([ruta]);
+}
+
+const adjuntarBorradorSchema = z.object({ proyectoId: z.uuid(), archivos: z.array(archivoLeidoSchema).max(60) });
+
+/**
+ * Pasa al expediente del proyecto recién creado los archivos que Hugo leyó:
+ * los mueve a su carpeta y los registra como si se hubieran subido ahí. Un
+ * archivo que falle no detiene a los demás: se devuelve su nombre.
+ */
+export async function adjuntarBorrador(
+  input: z.input<typeof adjuntarBorradorSchema>,
+): Promise<{ documentos: DocumentoVisor[]; fallidos: string[] }> {
+  const usuario = await requireUser();
+  const { proyectoId, archivos } = adjuntarBorradorSchema.parse(input);
+  await asegurarProyecto(proyectoId);
+
+  const documentos: DocumentoVisor[] = [];
+  const fallidos: string[] = [];
+  for (const archivo of archivos) {
+    try {
+      if (!archivo.storagePath.startsWith(prefijoBorrador(usuario.id))) throw new Error("Ruta de archivo inválida");
+      const storagePath = rutaDocumento(proyectoId, archivo.nombre);
+      await moverArchivo(archivo.storagePath, storagePath);
+      const { nombre, mimeType, tamanoBytes } = archivo;
+      const { id } = await crearDocumento({ proyectoId, nombre, mimeType, tamanoBytes, storagePath, subidoPor: usuario.id });
+      documentos.push({ id, nombre, mimeType, tamanoBytes });
+      await inngest
+        .send(documentoRegistrado.create({ documentoId: id }))
+        .catch((err: unknown) => console.error("adjuntarBorrador: no se pudo pedir la extracción del texto:", err));
+    } catch (err) {
+      console.error(`adjuntarBorrador: no se pudo adjuntar ${archivo.nombre}:`, err);
+      fallidos.push(archivo.nombre);
+    }
+  }
+  return { documentos, fallidos };
 }
 
 export async function eliminarDocumento(documentoId: string) {

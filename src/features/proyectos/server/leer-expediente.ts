@@ -1,0 +1,177 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { Output, streamText } from "ai";
+import { z } from "zod";
+import { extraerTexto } from "@/lib/ai/extraer-texto";
+import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
+import { recortarTexto } from "@/lib/ai/partes-documento";
+import { descargarDocumento } from "@/lib/storage";
+import { FASES, FASES_PROYECTO } from "../fases";
+import { camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
+import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
+import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
+
+/** Caracteres de expediente que se mandan en total. Los datos del formulario están en las primeras páginas. */
+const MAX_CARACTERES = 120_000;
+/** Lo mínimo que se lee de cada documento aunque sean muchos. */
+const MIN_CARACTERES_POR_DOCUMENTO = 6_000;
+
+const FUENTE = z
+  .string()
+  .nullable()
+  .describe("Documento y página o sección de donde sale, p. ej. 'Ficha MGA, pág. 2'. Null si el valor es null.");
+
+const conFuente = <T extends z.ZodType>(valor: T, descripcion: string) =>
+  z.object({ valor: valor.nullable().describe(descripcion), fuente: FUENTE });
+
+/** El orden de las claves es el de `CAMPOS_LECTURA`: así se sabe cuándo termina cada campo. */
+const lecturaSchema = z.object({
+  nombre: conFuente(z.string(), "Nombre del proyecto tal como aparece (en la MGA suele empezar por un verbo: Construcción, Dotación, Mejoramiento...)."),
+  bpin: conFuente(z.string(), "Código BPIN del Banco de Proyectos, solo dígitos."),
+  descripcion: conFuente(
+    z.string(),
+    "Resumen de 2 a 4 frases: qué se hace, dónde, para quién y qué problema atiende. Redáctalo con lo que dicen los documentos.",
+  ),
+  departamento: conFuente(z.string(), "Departamento de Colombia donde se ejecuta."),
+  municipios: conFuente(z.array(z.string()), "Municipios donde se ejecuta. Null si es todo el departamento o no se dice."),
+  entidad: conFuente(
+    z.string(),
+    "Entidad territorial beneficiaria, escrita como 'Gobernación de <departamento>' o 'Alcaldía de <municipio>' si es una de ellas.",
+  ),
+  contribuyente: conFuente(z.string(), "Empresa contribuyente que financia el proyecto con su impuesto de renta."),
+  modalidad: conFuente(z.enum(MODALIDADES), "Modalidad de Obras por Impuestos."),
+  opcion: conFuente(z.enum(OPCIONES), "Opción de vinculación."),
+  fase: conFuente(z.enum(FASES), "Fase en que se presenta."),
+  lineaInversion: conFuente(z.enum(LINEAS_INVERSION), "Línea de inversión."),
+  tipoIntervencion: conFuente(z.enum(TIPOS), "Tipo de intervención."),
+});
+
+type Lectura = z.infer<typeof lecturaSchema>;
+
+const lista = <T extends string>(valores: readonly T[], texto: (v: T) => string) => valores.map((v) => `- ${v}: ${texto(v)}`).join("\n");
+
+const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA).
+
+Vas a leer el expediente de un proyecto nuevo (ficha MGA, documento técnico, cartas, presupuestos, estudios) para llenar el formulario con que se registra en la aplicación. Una persona revisa después lo que llenes.
+
+Modalidades:
+${lista(MODALIDADES, (m) => `${MODALIDADES_PROYECTO[m].nombre}. ${MODALIDADES_PROYECTO[m].descripcion}`)}
+
+Opciones de vinculación:
+${lista(OPCIONES, (o) => `${OPCIONES_VINCULACION[o].nombre}. ${OPCIONES_VINCULACION[o].descripcion}`)}
+
+Fases:
+${lista(FASES, (f) => `${FASES_PROYECTO[f].nombre}. ${FASES_PROYECTO[f].descripcion}`)}
+
+Líneas de inversión:
+${lista(LINEAS_INVERSION, (l) => NOMBRES_LINEA_INVERSION[l])}
+
+Tipos de intervención:
+${lista(TIPOS, (t) => `${TIPOS_INTERVENCION[t].nombre}. ${TIPOS_INTERVENCION[t].descripcion}`)}
+
+Reglas:
+- Usa solo lo que dicen los documentos. Si un dato no aparece, deja valor y fuente en null. Es mejor un campo vacío que uno inventado.
+- Nombre, BPIN, departamento, municipios, entidad y contribuyente deben aparecer escritos en el expediente.
+- Línea de inversión y tipo de intervención puedes deducirlos del objeto del proyecto (qué se construye o se entrega).
+- Modalidad, opción y fase: llénalos solo si el expediente los menciona o hay una señal clara (p. ej. un convenio con la ART indica convenio, una fiducia indica fiducia, estudios y diseños de detalle indican factibilidad). Si dudas, null.
+- Fuente: nombre corto del documento y la página (los PDF traen marcas [Página N]). Una sola fuente por campo.
+- Escribe en español de Colombia. No uses rayas largas, semirrayas, punto y coma ni interpunto: usa puntos y comas.`;
+
+type TextoLeido = { nombre: string; texto: string };
+
+/** Reparte el presupuesto de caracteres entre los documentos, con un mínimo para cada uno. */
+function armarPrompt(textos: TextoLeido[]): string {
+  const porDocumento = Math.max(Math.floor(MAX_CARACTERES / textos.length), MIN_CARACTERES_POR_DOCUMENTO);
+  const cuerpo = textos.map((t) => `<documento nombre="${t.nombre}">\n${recortarTexto(t.texto, porDocumento)}\n</documento>`).join("\n\n");
+  return `Expediente del proyecto (${textos.length} documentos):\n\n${cuerpo}\n\nLlena el formulario con lo que encuentres.`;
+}
+
+type ArchivoParaLeer = { storagePath: string; nombre: string; mimeType: string };
+
+/**
+ * Lee los archivos de un borrador y entrega por `emitir` el avance y cada
+ * campo apenas el modelo lo termina, ya normalizado. Los archivos sin texto
+ * (escaneos, imágenes) se avisan y se saltan. No lanza: los fallos salen como
+ * evento `error`.
+ */
+export async function leerExpediente({
+  archivos,
+  usuarioId,
+  emitir,
+  signal,
+}: {
+  archivos: ArchivoParaLeer[];
+  usuarioId: string;
+  emitir: (evento: EventoLectura) => void;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const textos: TextoLeido[] = [];
+  for (const [i, archivo] of archivos.entries()) {
+    if (signal?.aborted) return;
+    emitir({ tipo: "leyendo", archivo: archivo.nombre, indice: i + 1, total: archivos.length });
+    try {
+      const contenido = await descargarDocumento(archivo.storagePath);
+      const { texto } = await extraerTexto({ nombre: archivo.nombre, mimeType: archivo.mimeType, contenido });
+      if (texto?.trim()) textos.push({ nombre: archivo.nombre, texto });
+      else emitir({ tipo: "sin-texto", archivo: archivo.nombre });
+    } catch (err) {
+      console.error(`leer-expediente: no se pudo leer ${archivo.nombre}:`, err);
+      emitir({ tipo: "sin-texto", archivo: archivo.nombre });
+    }
+  }
+  if (textos.length === 0) {
+    emitir({ tipo: "error", mensaje: "Hugo no encontró texto en estos archivos. Si son escaneos, llena el formulario a mano." });
+    return;
+  }
+
+  emitir({ tipo: "analizando" });
+  const entregados = new Set<CampoLectura>();
+  let departamento: string | null = null;
+  const entregar = (campo: CampoLectura, entrada: Partial<Lectura[CampoLectura]> | undefined) => {
+    entregados.add(campo);
+    const valor = normalizarCampo(campo, entrada?.valor, { departamento });
+    if (campo === "departamento") departamento = typeof valor === "string" ? valor : null;
+    if (valor === null) return;
+    const fuente = typeof entrada?.fuente === "string" && entrada.fuente.trim() ? entrada.fuente.trim().slice(0, 160) : null;
+    emitir({ tipo: "campo", campo, valor, fuente });
+  };
+
+  await propagateAttributes({ traceName: "leer-expediente-nuevo-proyecto", userId: usuarioId, tags: ["proyectos", "lector"] }, async () => {
+    let fallo: unknown = null;
+    const resultado = streamText({
+      model: await modelo("lector"),
+      instructions: INSTRUCCIONES,
+      prompt: armarPrompt(textos),
+      output: Output.object({ schema: lecturaSchema }),
+      maxOutputTokens: 3_000,
+      abortSignal: signal,
+      ...muestreoDeterminista(),
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "leer-expediente-nuevo-proyecto" },
+      onError: ({ error }) => {
+        fallo = error;
+      },
+    });
+    try {
+      for await (const parcial of resultado.partialOutputStream) {
+        const actual = parcial as Partial<Lectura>;
+        for (const campo of camposTerminados(actual, entregados)) entregar(campo, actual[campo]);
+      }
+      const final = await resultado.output;
+      for (const campo of CAMPOS_LECTURA) if (!entregados.has(campo)) entregar(campo, final[campo]);
+      emitir({ tipo: "fin" });
+    } catch (err) {
+      if (signal?.aborted) return;
+      console.error("leer-expediente: el modelo no terminó:", fallo ?? err);
+      emitir({
+        tipo: "error",
+        mensaje:
+          entregados.size > 0
+            ? "Hugo no alcanzó a leer todo. Revisa lo que llenó y completa el resto a mano."
+            : "Hugo no pudo leer el expediente. Intenta de nuevo o llena el formulario a mano.",
+      });
+    }
+  });
+}

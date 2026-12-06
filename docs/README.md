@@ -56,6 +56,7 @@ se crea con su primer documento.
 ### Decisiones
 
 - [2026-12 El chat del expediente corre en un route handler, no en Inngest](decisiones/2026-12-chat-en-route-handler.md)
+- [2026-12 Hugo llena el formulario de nuevo proyecto desde un route handler](decisiones/2026-12-lectura-expediente-en-route-handler.md)
 - [2026-12 Catálogo de requisitos por modalidad, opción y fase](decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md)
 - [2026-12 Evaluación por votación de tres corridas](decisiones/2026-12-evaluacion-por-votacion.md)
 

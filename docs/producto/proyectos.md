@@ -20,6 +20,15 @@ Un proyecto cubre un departamento y, opcionalmente, varios de sus municipios (`m
 lista). Por ejemplo, los 12 municipios no certificados de Risaralda. Con un solo municipio el
 asistente ofrece su alcaldía como beneficiaria. Con varios, solo la gobernación (o *Otra entidad*).
 
+## Llenar el formulario con el expediente
+
+En *Nuevo proyecto* se puede subir el expediente antes de llenar nada. Hugo lee los documentos y
+llena lo que encuentra: nombre, BPIN, descripción, ubicación, entidad, contribuyente y, si hay
+señales claras, la clasificación normativa. Cada campo que llena muestra de qué documento salió y
+deja de estar marcado al editarlo. Hugo no sobrescribe lo que escribió la persona: si encuentra
+otro valor lo propone en la tarjeta. Los archivos pasan al expediente al crear el proyecto. Detalle
+técnico en [la decisión](../decisiones/2026-12-lectura-expediente-en-route-handler.md).
+
 ## Plazos de revisión
 
 Al mover un proyecto de *Listo para radicar* a *Radicado* se guarda la fecha de radicación

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoBytes: number };
 
 /** Archivos de sistema que traen las carpetas (.DS_Store, bloqueos de Office): se omiten sin avisar. */
-function esDeSistema(nombre: string) {
+export function esDeSistema(nombre: string) {
   return nombre.startsWith(".") || nombre.startsWith("~$") || nombre === "Thumbs.db" || nombre === "desktop.ini";
 }
 
@@ -19,7 +19,7 @@ function esDeSistema(nombre: string) {
  * entradas se piden antes del primer `await`: el navegador vacía el
  * `DataTransfer` al terminar el evento.
  */
-async function archivosSoltados(datos: DataTransfer): Promise<File[]> {
+export async function archivosSoltados(datos: DataTransfer): Promise<File[]> {
   const entradas = Array.from(datos.items, (i) => i.webkitGetAsEntry()).filter((e) => e !== null);
   if (entradas.length === 0) return Array.from(datos.files);
   return (await Promise.all(entradas.map(leerEntrada))).flat();

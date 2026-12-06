@@ -93,3 +93,11 @@ export const archivoSchema = z.object({
 });
 
 export const registrarDocumentoSchema = archivoSchema.extend({ storagePath: z.string().min(1) });
+
+/** Un archivo que se sube para que Hugo llene el formulario antes de crear el proyecto. */
+export const archivoBorradorSchema = archivoSchema.omit({ proyectoId: true }).extend({ borradorId: z.uuid() });
+
+/** Un archivo de borrador ya subido: lo que Hugo lee y lo que pasa al expediente al crear el proyecto. */
+export const archivoLeidoSchema = archivoSchema.omit({ proyectoId: true }).extend({ storagePath: z.string().min(1).max(600) });
+
+export const leerExpedienteSchema = z.object({ archivos: z.array(archivoLeidoSchema).min(1).max(60) });

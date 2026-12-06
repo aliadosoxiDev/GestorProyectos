@@ -5,8 +5,8 @@
 ## Decisión
 
 El chat por proyecto (`POST /api/proyectos/[id]/chat`) llama al modelo desde un route handler con
-streaming, no desde una función de Inngest. Es la única excepción a la regla "trabajo con IA o
-largo → Inngest".
+streaming, no desde una función de Inngest. Es una excepción a la regla "trabajo con IA o largo →
+Inngest". La otra es [la lectura del expediente al crear un proyecto](2026-12-lectura-expediente-en-route-handler.md).
 
 El chat de cartera de la página de inicio (`POST /api/chat`) sigue la misma decisión: es el mismo
 asistente sin proyecto, sobre todos.

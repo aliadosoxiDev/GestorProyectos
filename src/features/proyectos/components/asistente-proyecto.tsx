@@ -11,14 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Step, Stepper } from "@/components/ui/stepper";
 import { olvidarRutaActual } from "@/components/layout/volver";
-import { actualizarProyecto, crearProyecto } from "../actions";
+import { actualizarProyecto, adjuntarBorrador, crearProyecto } from "../actions";
 import type { DocumentoVisor } from "../types";
 import { IconoDocumento } from "./icono-documento";
+import { LectorExpediente, type ArchivoLeido, type Propuesta } from "./lector-expediente";
 import { QuitarDocumento } from "./quitar-documento";
 import { SubirDocumentos } from "./subir-documentos";
 import { SelectorMunicipios } from "./selector-municipios";
 import { VisorDocumentoModal } from "./visor-documento-modal";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS, textoMunicipios } from "../divipola";
+import { buscarOpcion, claveComparacion, type CampoLectura, type ValorLectura } from "../lectura-expediente";
 import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
 import { avisoFase, FASES, FASES_PROYECTO } from "../fases";
 import { entidadNacionalCompetente, lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
@@ -36,6 +38,12 @@ import { formatoTamano } from "@/lib/formato";
  * El proyecto se crea al cerrar el paso 2: el expediente necesita su id para
  * subir archivos. Si después se vuelve atrás, el paso 2 guarda los cambios
  * sobre ese mismo proyecto en lugar de crear otro.
+ *
+ * Antes de crearlo se puede subir el expediente para que Hugo llene los
+ * campos (ver `LectorExpediente`). Hugo solo escribe en campos vacíos o que
+ * él mismo llenó; si encuentra otro valor para uno que llenó la persona, lo
+ * propone sin aplicarlo. Al crear el proyecto esos archivos pasan a su
+ * expediente.
  */
 
 /** Modalidad, opción, fase, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
@@ -66,6 +74,96 @@ const CAMPOS_OBLIGATORIOS: Exclude<Campo, "municipios">[] = ["modalidad", "opcio
 const OTRA_ENTIDAD = "Otra entidad";
 const PASO_EXPEDIENTE = 3;
 const MAX_DESCRIPCION = 5000;
+
+/** Cómo se nombra cada campo en las propuestas de Hugo. */
+const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
+  nombre: "Nombre",
+  bpin: "BPIN",
+  descripcion: "Descripción",
+  departamento: "Departamento",
+  municipios: "Municipios",
+  entidad: "Entidad beneficiaria",
+  contribuyente: "Contribuyente",
+  modalidad: "Modalidad",
+  opcion: "Opción de vinculación",
+  fase: "Fase",
+  lineaInversion: "Línea de inversión",
+  tipoIntervencion: "Tipo de intervención",
+};
+
+/** El valor de un campo como se lee en pantalla. */
+function textoValor(campo: CampoLectura, valor: ValorLectura): string {
+  if (Array.isArray(valor)) return valor.join(", ");
+  switch (campo) {
+    case "modalidad":
+      return MODALIDADES_PROYECTO[valor as Modalidad]?.nombre ?? valor;
+    case "opcion":
+      return OPCIONES_VINCULACION[valor as OpcionVinculacion]?.nombre ?? valor;
+    case "fase":
+      return FASES_PROYECTO[valor as FaseProyecto]?.nombre ?? valor;
+    case "lineaInversion":
+      return NOMBRES_LINEA_INVERSION[valor as LineaInversion] ?? valor;
+    case "tipoIntervencion":
+      return TIPOS_INTERVENCION[valor as TipoIntervencion]?.nombre ?? valor;
+    default:
+      return valor;
+  }
+}
+
+const estaVacio = (valor: string | string[] | null | undefined) => (Array.isArray(valor) ? valor.length === 0 : !valor?.trim());
+
+function mismoValor(actual: string | string[] | null | undefined, nuevo: ValorLectura) {
+  if (Array.isArray(actual) || Array.isArray(nuevo)) return JSON.stringify(actual) === JSON.stringify(nuevo);
+  return claveComparacion(actual ?? "") === claveComparacion(nuevo);
+}
+
+/**
+ * Pone en el formulario un valor que encontró Hugo con las mismas reglas que
+ * si lo eligiera la persona: la línea debe admitirla la modalidad y la opción,
+ * los municipios deben ser del departamento y la entidad se elige de la
+ * ubicación si coincide. Null si el valor no cabe en lo que ya hay.
+ */
+function conValorDeHugo(
+  d: Datos,
+  otraEntidad: boolean,
+  campo: CampoLectura,
+  valor: ValorLectura,
+): { datos: Datos; otraEntidad: boolean } | null {
+  const admitida = (n: Datos) =>
+    !n.lineaInversion || !n.modalidad || !n.opcion || lineasAdmitidas(n.modalidad, n.opcion).includes(n.lineaInversion);
+  const conEntidadVigente = (n: Datos) =>
+    otraEntidad || !n.entidad || entidadesDe(n.departamento, n.municipios).includes(n.entidad) ? n : { ...n, entidad: "" };
+
+  switch (campo) {
+    case "modalidad":
+    case "opcion": {
+      const nuevo = { ...d, [campo]: valor } as Datos;
+      return { datos: admitida(nuevo) ? nuevo : { ...nuevo, lineaInversion: "" }, otraEntidad };
+    }
+    case "lineaInversion": {
+      const nuevo = { ...d, lineaInversion: valor as LineaInversion };
+      return admitida(nuevo) ? { datos: nuevo, otraEntidad } : null;
+    }
+    case "departamento": {
+      if (typeof valor !== "string") return null;
+      const municipios = d.municipios.filter((m) => municipiosDe(valor).includes(m));
+      return { datos: conEntidadVigente({ ...d, departamento: valor, municipios }), otraEntidad };
+    }
+    case "municipios": {
+      if (!Array.isArray(valor)) return null;
+      const posibles = municipiosDe(d.departamento);
+      const municipios = valor.filter((m) => posibles.includes(m));
+      return municipios.length > 0 ? { datos: conEntidadVigente({ ...d, municipios }), otraEntidad } : null;
+    }
+    case "entidad": {
+      if (typeof valor !== "string") return null;
+      const deUbicacion = buscarOpcion(entidadesDe(d.departamento, d.municipios), valor);
+      return { datos: { ...d, entidad: deUbicacion ?? valor }, otraEntidad: !deUbicacion };
+    }
+    default:
+      return typeof valor === "string" ? { datos: { ...d, [campo]: valor }, otraEntidad } : null;
+  }
+}
 
 const VACIO: Datos = {
   nombre: "",
@@ -105,10 +203,26 @@ export function AsistenteProyecto({
   const [pendiente, iniciar] = useTransition();
   /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
   const [otraEntidad, setOtraEntidad] = useState(false);
+  /** Archivos que leyó Hugo y que pasan al expediente al crear el proyecto. */
+  const [archivosHugo, setArchivosHugo] = useState<ArchivoLeido[]>([]);
+  const [leyendoHugo, setLeyendoHugo] = useState(false);
+  /** Campos que llenó Hugo y que nadie ha tocado, con la fuente de donde los sacó. */
+  const [marcas, setMarcas] = useState<Partial<Record<CampoLectura, string>>>({});
+  const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
+  // Los campos de Hugo llegan varios entre dos renders: estas copias tienen
+  // siempre el último valor para decidir si se llena o se propone.
+  const datosRef = useRef(datos);
+  const otraEntidadRef = useRef(otraEntidad);
+  const marcasRef = useRef(marcas);
+  useEffect(() => {
+    datosRef.current = datos;
+    otraEntidadRef.current = otraEntidad;
+    marcasRef.current = marcas;
+  }, [datos, otraEntidad, marcas]);
 
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
   const tieneBorradorLocal =
-    !proyectoId && (datos.municipios.length > 0 || Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0));
+    !proyectoId && (archivosHugo.length > 0 || datos.municipios.length > 0 || Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0));
   const entidadNacional =
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
 
@@ -125,8 +239,51 @@ export function AsistenteProyecto({
   const limpiarErrores = (...campos: Campo[]) =>
     setErrores((e) => (campos.some((c) => e[c]) ? Object.fromEntries(Object.entries(e).filter(([k]) => !campos.includes(k as Campo))) : e));
 
+  /** Lo que toca la persona deja de ser de Hugo, y las marcas de campos que quedaron vacíos sobran. */
+  function quitarMarcas(campos: Campo[], datosNuevos?: Datos) {
+    setMarcas((actuales) => {
+      const quedan = Object.fromEntries(
+        Object.entries(actuales).filter(
+          ([c]) => !campos.includes(c as Campo) && !(datosNuevos && estaVacio(datosNuevos[c as CampoLectura])),
+        ),
+      );
+      return Object.keys(quedan).length === Object.keys(actuales).length ? actuales : quedan;
+    });
+  }
+
+  /** Aplica un valor de Hugo y lo marca con su fuente. */
+  function ponerDeHugo(campo: CampoLectura, valor: ValorLectura, fuente: string | null): boolean {
+    const r = conValorDeHugo(datosRef.current, otraEntidadRef.current, campo, valor);
+    if (!r) return false;
+    datosRef.current = r.datos;
+    otraEntidadRef.current = r.otraEntidad;
+    setDatos(r.datos);
+    setOtraEntidad(r.otraEntidad);
+    marcasRef.current = { ...marcasRef.current, [campo]: fuente ?? "" };
+    setMarcas(marcasRef.current);
+    quitarMarcas([], r.datos);
+    limpiarErrores(campo);
+    if (campo === "lineaInversion" || campo === "modalidad" || campo === "opcion") setAvisoLinea(null);
+    if (campo === "entidad" || campo === "departamento" || campo === "municipios") setAvisoEntidad(null);
+    return true;
+  }
+
+  /**
+   * Un campo que encontró Hugo: lo llena si está vacío o si lo había llenado
+   * él. Si la persona ya escribió otra cosa, queda como propuesta.
+   */
+  function recibirDeHugo(campo: CampoLectura, valor: ValorLectura, fuente: string | null): boolean {
+    const actual = datosRef.current[campo];
+    if (estaVacio(actual) || campo in marcasRef.current) return ponerDeHugo(campo, valor, fuente);
+    if (mismoValor(actual, valor) || !conValorDeHugo(datosRef.current, otraEntidadRef.current, campo, valor)) return false;
+    const propuesta = { campo, etiqueta: ETIQUETAS_LECTURA[campo], texto: textoValor(campo, valor), valor, fuente };
+    setPropuestas((lista) => [...lista.filter((p) => p.campo !== campo), propuesta]);
+    return false;
+  }
+
   const cambiar = (campo: Campo) => (valor: string) => {
     setDatos((d) => ({ ...d, [campo]: valor }));
+    quitarMarcas([campo]);
     limpiarErrores(campo);
     if (campo === "lineaInversion") setAvisoLinea(null);
     if (campo === "entidad") setAvisoEntidad(null);
@@ -139,6 +296,7 @@ export function AsistenteProyecto({
       !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
     setDatos(admitida ? nuevo : { ...nuevo, lineaInversion: "" });
     setAvisoLinea(admitida ? null : "Se limpió la línea anterior porque no aplica a esta modalidad y opción.");
+    quitarMarcas(Object.keys(cambio) as Campo[], admitida ? nuevo : { ...nuevo, lineaInversion: "" });
     limpiarErrores(...(Object.keys(cambio) as Campo[]));
   }
 
@@ -148,6 +306,7 @@ export function AsistenteProyecto({
     const vigente = !datos.entidad || otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipios).includes(datos.entidad);
     setDatos(vigente ? nuevo : { ...nuevo, entidad: "" });
     setAvisoEntidad(vigente ? null : "Se limpió la entidad anterior porque no corresponde a la nueva ubicación.");
+    quitarMarcas(["departamento", "municipios"], vigente ? nuevo : { ...nuevo, entidad: "" });
     limpiarErrores("departamento", "municipios");
   }
 
@@ -190,6 +349,10 @@ export function AsistenteProyecto({
       return;
     }
     if (paso === 2) {
+      if (!proyectoId && leyendoHugo) {
+        setErrorGeneral("Espera a que Hugo termine de leer el expediente para crear el proyecto.");
+        return;
+      }
       if (!validar(crearProyectoSchema)) return;
       if (!hayCambios) {
         setPaso(PASO_EXPEDIENTE);
@@ -208,6 +371,7 @@ export function AsistenteProyecto({
           }
           setProyectoId(r.id);
           setGuardados(datos);
+          if (archivosHugo.length > 0) await pasarAlExpediente(r.id);
           setPaso(PASO_EXPEDIENTE);
         } catch {
           setErrorGeneral("No se pudo guardar el proyecto. Intenta de nuevo.");
@@ -240,6 +404,19 @@ export function AsistenteProyecto({
     });
   }
 
+  /** Los archivos que leyó Hugo pasan al expediente del proyecto recién creado. */
+  async function pasarAlExpediente(id: string) {
+    const archivos = archivosHugo;
+    setArchivosHugo([]);
+    try {
+      const { documentos: adjuntos, fallidos } = await adjuntarBorrador({ proyectoId: id, archivos });
+      setDocumentos((lista) => [...lista, ...adjuntos]);
+      if (fallidos.length > 0) setErrorGeneral(`No se pudieron pasar al expediente: ${fallidos.join(", ")}. Súbelos de nuevo.`);
+    } catch {
+      setErrorGeneral("El proyecto se creó, pero los archivos que leyó Hugo no pasaron al expediente. Súbelos de nuevo.");
+    }
+  }
+
   const textoPaso2 = proyectoId
     ? pendiente ? "Guardando…" : "Guardar cambios"
     : pendiente ? "Creando…" : "Crear proyecto";
@@ -250,6 +427,21 @@ export function AsistenteProyecto({
   return (
     <div ref={contenedorRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-3">
+        {!proyectoId && (
+          <LectorExpediente
+            archivos={archivosHugo}
+            onArchivos={setArchivosHugo}
+            onLeyendo={setLeyendoHugo}
+            onInicio={() => setPropuestas([])}
+            onCampo={recibirDeHugo}
+            propuestas={propuestas}
+            onUsarPropuesta={(p) => {
+              ponerDeHugo(p.campo, p.valor, p.fuente);
+              setPropuestas((lista) => lista.filter((x) => x.campo !== p.campo));
+            }}
+            onDescartarPropuesta={(p) => setPropuestas((lista) => lista.filter((x) => x.campo !== p.campo))}
+          />
+        )}
         {proyectoId && hayCambios && paso < PASO_EXPEDIENTE && (
           <div
             role="status"
@@ -291,6 +483,7 @@ export function AsistenteProyecto({
                   valor={datos.modalidad}
                   onCambio={(modalidad) => cambiarAdmision({ modalidad })}
                   errores={errores.modalidad}
+                  marca={marcas.modalidad}
                   className="sm:grid-cols-2"
                 />
 
@@ -301,6 +494,7 @@ export function AsistenteProyecto({
                   valor={datos.opcion}
                   onCambio={(opcion) => cambiarAdmision({ opcion })}
                   errores={errores.opcion}
+                  marca={marcas.opcion}
                   className="sm:grid-cols-2"
                 />
 
@@ -311,6 +505,7 @@ export function AsistenteProyecto({
                   valor={datos.fase}
                   onCambio={cambiar("fase")}
                   errores={errores.fase}
+                  marca={marcas.fase}
                   className="sm:grid-cols-2"
                 />
 
@@ -323,6 +518,7 @@ export function AsistenteProyecto({
                     valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
                     onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
                     errores={errores.lineaInversion}
+                    marca={marcas.lineaInversion}
                     deshabilitado={!datos.modalidad || !datos.opcion}
                   />
                   {avisoLinea && (
@@ -348,6 +544,7 @@ export function AsistenteProyecto({
                   valor={datos.tipoIntervencion}
                   onCambio={cambiar("tipoIntervencion")}
                   errores={errores.tipoIntervencion}
+                  marca={marcas.tipoIntervencion}
                   className="sm:grid-cols-3"
                 />
 
@@ -369,6 +566,7 @@ export function AsistenteProyecto({
                     valor={datos.nombre}
                     onCambio={cambiar("nombre")}
                     errores={errores.nombre}
+                    marca={marcas.nombre}
                   />
                   <CampoTexto
                     id="bpin"
@@ -379,6 +577,7 @@ export function AsistenteProyecto({
                     valor={datos.bpin}
                     onCambio={cambiar("bpin")}
                     errores={errores.bpin}
+                    marca={marcas.bpin}
                   />
                 </div>
 
@@ -400,6 +599,7 @@ export function AsistenteProyecto({
                     onChange={(e) => cambiar("descripcion")(e.target.value)}
                     className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                   />
+                  <MarcaHugo fuente={marcas.descripcion} />
                 </div>
               </section>
             </div>
@@ -423,6 +623,7 @@ export function AsistenteProyecto({
                   // Los municipios dependen del departamento: al cambiarlo se limpian.
                   onCambio={(v) => v !== datos.departamento && cambiarUbicacion({ departamento: v, municipios: [] })}
                   errores={errores.departamento}
+                  marca={marcas.departamento}
                 />
                 <div className="space-y-1">
                   <label htmlFor="municipios" className="text-sm font-medium">
@@ -437,6 +638,7 @@ export function AsistenteProyecto({
                     errores={errores.municipios}
                     deshabilitado={!datos.departamento}
                   />
+                  <MarcaHugo fuente={marcas.municipios} />
                 </div>
               </div>
               <div className="space-y-2">
@@ -448,6 +650,7 @@ export function AsistenteProyecto({
                   valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}
                   onCambio={elegirEntidad}
                   errores={otraEntidad ? undefined : errores.entidad}
+                  marca={otraEntidad ? undefined : marcas.entidad}
                 />
                 {datos.municipios.length > 1 && !otraEntidad && (
                   <p className="text-xs text-muted-foreground">Con varios municipios la beneficiaria suele ser la gobernación.</p>
@@ -467,6 +670,7 @@ export function AsistenteProyecto({
                   valor={datos.entidad}
                   onCambio={cambiar("entidad")}
                   errores={errores.entidad}
+                  marca={marcas.entidad}
                 />
               )}
               <CampoTexto
@@ -478,6 +682,7 @@ export function AsistenteProyecto({
                 valor={datos.contribuyente ?? ""}
                 onCambio={cambiar("contribuyente")}
                 errores={errores.contribuyente}
+                marca={marcas.contribuyente}
               />
             </div>
           </Step>
@@ -722,6 +927,7 @@ function CampoTarjetas<T extends string>({
   valor,
   onCambio,
   errores,
+  marca,
   className,
 }: {
   nombre: string;
@@ -730,6 +936,8 @@ function CampoTarjetas<T extends string>({
   valor: T | "";
   onCambio: (valor: T) => void;
   errores?: string[];
+  /** Fuente con que lo llenó Hugo, si lo llenó él. */
+  marca?: string;
   /** Columnas de la cuadrícula. */
   className?: string;
 }) {
@@ -784,10 +992,22 @@ function CampoTarjetas<T extends string>({
           );
         })}
       </div>
+      <MarcaHugo fuente={marca} />
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
     </fieldset>
+  );
+}
+
+/** Indica que el campo lo llenó Hugo y de qué documento lo sacó. Desaparece al editarlo. */
+function MarcaHugo({ fuente }: { fuente: string | undefined }) {
+  if (fuente === undefined) return null;
+  return (
+    <p className="flex items-center gap-1 text-xs text-azul-marca dark:text-azul-claro-marca">
+      <Sparkles size={12} className="shrink-0" />
+      <span className="truncate">{fuente ? `Lo llenó Hugo. Fuente: ${fuente}` : "Lo llenó Hugo"}</span>
+    </p>
   );
 }
 
@@ -823,6 +1043,7 @@ function CampoTexto({
   ayuda,
   inputMode,
   maxLength,
+  marca,
 }: {
   id: string;
   etiqueta: string;
@@ -833,6 +1054,7 @@ function CampoTexto({
   ayuda?: string;
   inputMode?: "numeric";
   maxLength?: number;
+  marca?: string;
 }) {
   return (
     <div className="space-y-1">
@@ -855,6 +1077,7 @@ function CampoTexto({
           onCambio(maxLength ? limpio.slice(0, maxLength) : limpio);
         }}
       />
+      <MarcaHugo fuente={marca} />
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
@@ -872,6 +1095,7 @@ function CampoSeleccion({
   errores,
   placeholder,
   deshabilitado,
+  marca,
 }: {
   id: string;
   etiqueta: string;
@@ -881,6 +1105,7 @@ function CampoSeleccion({
   errores?: string[];
   placeholder?: string;
   deshabilitado?: boolean;
+  marca?: string;
 }) {
   return (
     <div className="space-y-1">
@@ -898,6 +1123,7 @@ function CampoSeleccion({
         ariaInvalid={Boolean(errores)}
         disabled={deshabilitado}
       />
+      <MarcaHugo fuente={marca} />
       {errores?.map((e) => (
         <p key={e} className="text-sm text-destructive">{e}</p>
       ))}
