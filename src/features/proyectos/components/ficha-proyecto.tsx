@@ -1,0 +1,98 @@
+import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import type { ReactNode } from "react";
+import { EstadoBadge } from "@/components/estado-badge";
+import { FoldText } from "@/components/ui/fold-text";
+import { formatoFechaCorta } from "@/lib/formato";
+import { colorDe } from "../colores";
+import { textoMunicipios } from "../divipola";
+import { tituloDe } from "../estados";
+import { FASES_PROYECTO } from "../fases";
+import { nombreTentativo } from "../identidad";
+import { NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
+import { MODALIDADES_PROYECTO } from "../modalidades";
+import { OPCIONES_VINCULACION } from "../opciones-vinculacion";
+import { TIPOS_INTERVENCION } from "../tipos-intervencion";
+import { tipologiasDe } from "../tipologias";
+import type { ProyectoDetalle } from "../types";
+import { AccionesProyecto } from "./acciones-proyecto";
+import { EditarDatosRegistro } from "./editar-datos-registro";
+import { SelectorColor } from "./selector-color";
+import { SelectorTipologia } from "./selector-tipologia";
+
+export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
+  const ubicacion = [textoMunicipios(proyecto.departamento, proyecto.municipios), proyecto.departamento].filter(Boolean).join(", ");
+  // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
+  const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
+  const datos: { icono: ReactNode; etiqueta: string; valor: ReactNode; detalle?: string }[] = [
+    { icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad },
+    ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
+    ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion, detalle: detalleUbicacion }] : []),
+    { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
+    { icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre },
+    { icono: <Milestone size={13} />, etiqueta: "Fase", valor: FASES_PROYECTO[proyecto.fase].nombre },
+    ...(proyecto.lineaInversion
+      ? [{ icono: <Layers size={13} />, etiqueta: "Línea de inversión", valor: NOMBRES_LINEA_INVERSION[proyecto.lineaInversion] }]
+      : []),
+    ...(proyecto.tipoIntervencion
+      ? [{ icono: <Hammer size={13} />, etiqueta: "Tipo de intervención", valor: TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre }]
+      : []),
+    ...(proyecto.lineaInversion && tipologiasDe(proyecto.lineaInversion).length > 0
+      ? [
+          {
+            icono: <Blocks size={13} />,
+            etiqueta: "Tipología del Anexo 1",
+            valor: <SelectorTipologia proyectoId={proyecto.id} linea={proyecto.lineaInversion} tipologia={proyecto.tipologia} />,
+          },
+        ]
+      : []),
+    ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
+    ...(proyecto.radicadoEn
+      ? [{ icono: <CalendarCheck size={13} />, etiqueta: "Radicado", valor: `Radicado el ${formatoFechaCorta(proyecto.radicadoEn)}` }]
+      : []),
+  ];
+
+  return (
+    <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0 dark:border-white/10 dark:bg-[#101622]">
+      <div className="mx-auto w-full max-w-5xl px-6 pt-6 pb-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-3">
+            <div className="flex items-center gap-x-3">
+              <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
+              <h1 className="text-2xl font-semibold">
+                <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
+              </h1>
+            </div>
+            {nombreTentativo(proyecto) && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.
+              </p>
+            )}
+            <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+              {datos.map((d) => (
+                <div key={d.etiqueta} title={d.detalle ?? d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
+                  <dt className="shrink-0 text-slate-400 dark:text-slate-500">
+                    {d.icono}
+                    <span className="sr-only">{d.etiqueta}</span>
+                  </dt>
+                  <dd className="truncate">{d.valor}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="flex shrink-0 items-center gap-x-2">
+            <EditarDatosRegistro
+              proyectoId={proyecto.id}
+              nombre={proyecto.nombre}
+              bpin={proyecto.bpin}
+              contribuyente={proyecto.contribuyente}
+              radicadoEn={proyecto.radicadoEn}
+              mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
+            />
+            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+            <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
