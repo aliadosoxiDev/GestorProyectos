@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { AlertTriangle, Building2, Check, EyeIcon, FileCheck2, Info, Sparkles } from "lucide-react";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
@@ -1004,8 +1005,8 @@ function CampoTarjetas<T extends string>({
 function MarcaHugo({ fuente }: { fuente: string | undefined }) {
   if (fuente === undefined) return null;
   return (
-    <p className="flex items-center gap-1 text-xs text-azul-marca dark:text-azul-claro-marca">
-      <Sparkles size={12} className="shrink-0" />
+    <p className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+      <OrbeOxia animado={false} className="size-3.5" />
       <span className="truncate">{fuente ? `Lo llenó Hugo. Fuente: ${fuente}` : "Lo llenó Hugo"}</span>
     </p>
   );

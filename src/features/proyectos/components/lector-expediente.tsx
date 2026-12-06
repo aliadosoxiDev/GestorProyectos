@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { AlertTriangle, Check, Loader2, Sparkles, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, FileUpIcon, X } from "lucide-react";
+import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBorrador, quitarArchivoBorrador } from "../actions";
@@ -178,14 +181,20 @@ export function LectorExpediente({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-azul-marca/20 bg-azul-marca/[0.04] p-4 dark:border-azul-claro-marca/25 dark:bg-azul-claro-marca/[0.06]">
-      <div className="flex items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-azul-marca/10 text-azul-marca dark:bg-azul-claro-marca/15 dark:text-azul-claro-marca">
-          <Sparkles size={16} />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">¿Ya tienes el expediente? Hugo llena el formulario</h2>
-          <p className="text-xs text-muted-foreground">
+    <section className="relative isolate space-y-3.5 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-4 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#0d0e12] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_rgb(0_0_0/0.4)]">
+      <HaloHugo className="opacity-35 dark:opacity-75" />
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <MarcaHugo />
+          <span className="rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/8 dark:text-slate-300">
+            Expediente
+          </span>
+        </div>
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            ¿Ya tienes el expediente? Hugo llena el formulario
+          </h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             Sube la ficha MGA, el documento técnico o las cartas. Hugo completa los campos que encuentre y tú los revisas. Los archivos
             pasan al expediente al crear el proyecto.
           </p>
@@ -208,17 +217,26 @@ export function LectorExpediente({
             .catch(() => setErroresSubida(["No se pudo leer la carpeta. Intenta elegir los archivos con el botón."]));
         }}
         className={cn(
-          "flex items-center gap-3 rounded-lg border-2 border-dashed border-slate-300 bg-white px-4 py-3 dark:border-white/15 dark:bg-[#121824]",
-          ocupado ? "cursor-wait opacity-80" : "cursor-pointer hover:border-slate-400 dark:hover:border-white/30",
-          arrastrando && "border-blue-400 bg-blue-50/50 dark:border-blue-500 dark:bg-blue-950/30",
+          "flex items-center gap-3 rounded-2xl border border-dashed border-slate-300/90 bg-white/85 px-4 py-3 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_8px_24px_rgb(15_23_42/0.05)] backdrop-blur-xs transition-all dark:border-white/15 dark:bg-[#1e2027]/85 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_12px_32px_rgb(0_0_0/0.35)]",
+          ocupado
+            ? "cursor-wait opacity-75"
+            : "cursor-pointer hover:border-blue-400/70 hover:bg-white dark:hover:border-blue-400/50 dark:hover:bg-[#1e2027]",
+          arrastrando &&
+            "border-blue-500 bg-blue-50/70 shadow-[0_0_0_1px_rgb(37_99_235/0.25),0_12px_32px_rgb(29_78_216/0.12)] dark:border-blue-400 dark:bg-blue-950/35",
         )}
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300">
-          {ocupado ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700 ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-200 dark:ring-white/10">
+          <FileUpIcon size={16} />
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">
-            {ocupado ? estado.texto : archivos.length > 0 ? "Agrega más documentos" : "Selecciona o arrastra los documentos o la carpeta del expediente"}
+          <span className="block truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+            {ocupado
+              ? estado.fase === "subiendo"
+                ? "Subiendo el expediente"
+                : "Hugo está revisando el expediente"
+              : archivos.length > 0
+                ? "Agrega más documentos"
+                : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
             {ocupado ? "Puedes revisar los campos mientras tanto" : "PDF, Word, Excel o texto. Máximo 50 MB por archivo"}
@@ -242,10 +260,10 @@ export function LectorExpediente({
           {archivos.map((a) => (
             <li
               key={a.storagePath}
-              className="flex max-w-full items-center gap-x-1.5 rounded-full border border-border bg-white py-0.5 pl-2.5 pr-1 text-xs dark:bg-[#121824]"
+              className="flex max-w-full items-center gap-x-1.5 rounded-full border border-slate-200/80 bg-white/90 py-0.5 pr-1 pl-2.5 text-xs shadow-2xs backdrop-blur-xs dark:border-white/10 dark:bg-[#1e2027]/90"
             >
               <IconoDocumento nombre={a.nombre} />
-              <span className="max-w-56 truncate">{a.nombre}</span>
+              <span className="max-w-56 truncate text-slate-800 dark:text-slate-100">{a.nombre}</span>
               <button
                 type="button"
                 disabled={ocupado}
@@ -260,12 +278,28 @@ export function LectorExpediente({
         </ul>
       )}
 
+      {ocupado && (
+        <div className="flex items-center gap-2 px-1">
+          <OrbeOxia animado={false} className="size-4" />
+          <ThoughtLine
+            label={estado.texto}
+            working
+            glyph="none"
+            showTimer
+            collapsible={false}
+            fontSize={13}
+            className="text-slate-700 dark:text-slate-200"
+          />
+        </div>
+      )}
       {estado.fase === "listo" && (
         <p className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200">
           <Check size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-          {estado.llenados > 0
-            ? `Hugo llenó ${estado.llenados} ${estado.llenados === 1 ? "campo" : "campos"}. Revísalos antes de crear el proyecto.`
-            : "Hugo no encontró datos nuevos para el formulario."}
+          <span>
+            {estado.llenados > 0
+              ? `Hugo llenó ${estado.llenados} ${estado.llenados === 1 ? "campo" : "campos"}. Revísalos antes de crear el proyecto.`
+              : "Hugo no encontró datos nuevos para el formulario."}
+          </span>
         </p>
       )}
       {estado.fase === "error" && (
@@ -282,8 +316,9 @@ export function LectorExpediente({
         </div>
       )}
       {sinTexto.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Sin texto para Hugo (escaneos o imágenes): {sinTexto.join(", ")}. Igual pasan al expediente.
+        <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <OrbeOxia animado={false} className="mt-0.5 size-3.5" />
+          <span>Sin texto para Hugo (escaneos o imágenes): {sinTexto.join(", ")}. Igual pasan al expediente.</span>
         </p>
       )}
       {erroresSubida.map((e) => (
@@ -293,21 +328,27 @@ export function LectorExpediente({
       ))}
 
       {propuestas.length > 0 && (
-        <div className="space-y-2 border-t border-azul-marca/15 pt-3 dark:border-azul-claro-marca/20">
-          <p className="text-xs font-medium text-slate-700 dark:text-slate-200">Hugo encontró otro valor en campos que ya llenaste</p>
+        <div className="space-y-2 border-t border-slate-200/70 pt-3 dark:border-white/10">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+            <OrbeOxia animado={false} className="size-3.5" />
+            <span>Hugo encontró otro valor en campos que ya llenaste</span>
+          </p>
           <ul className="space-y-1.5">
             {propuestas.map((p) => (
-              <li key={p.campo} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white px-3 py-2 text-xs dark:bg-[#121824]">
+              <li
+                key={p.campo}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs shadow-2xs dark:border-white/10 dark:bg-[#1e2027]/90"
+              >
                 <span className="min-w-0 flex-1">
                   <span className="text-muted-foreground">{p.etiqueta}: </span>
                   <span className="font-medium text-slate-900 dark:text-slate-100">{p.texto}</span>
                   {p.fuente && <span className="ml-2 text-muted-foreground">{p.fuente}</span>}
                 </span>
                 <span className="flex shrink-0 gap-1">
-                  <Button size="xs" variant="outline" onClick={() => onUsarPropuesta(p)}>
+                  <Button size="xs" variant="outline" className="rounded-full" onClick={() => onUsarPropuesta(p)}>
                     Usar
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={() => onDescartarPropuesta(p)}>
+                  <Button size="xs" variant="ghost" className="rounded-full" onClick={() => onDescartarPropuesta(p)}>
                     Descartar
                   </Button>
                 </span>
