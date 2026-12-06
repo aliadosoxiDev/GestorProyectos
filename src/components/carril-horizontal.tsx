@@ -52,7 +52,8 @@ export function CarrilHorizontal({ children, etiqueta, className = "" }: { child
         role="region"
         aria-label={etiqueta}
         style={estilo}
-        className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // `relative`: los descendientes absolutos se recortan aquí y no desbordan la página.
+        className="relative flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>

@@ -241,8 +241,8 @@ function Columna({
           )}
         </span>
       </header>
-      {/* Cada columna desplaza sus tarjetas por dentro. */}
-      <ul className="scroll-sutil flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
+      {/* Cada columna desplaza sus tarjetas por dentro. `relative` contiene los `sr-only` (absolutos) de las tarjetas: sin él escapan del recorte y alargan la página. */}
+      <ul className="scroll-sutil relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
         {proyectos.map((p) => (
           <li key={p.id}>
             <TarjetaArrastrable proyecto={p} subestado={agrupa} recienArrastrado={recienArrastrado} />
