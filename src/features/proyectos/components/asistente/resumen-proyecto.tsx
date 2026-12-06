@@ -1,0 +1,82 @@
+import { textoMunicipios } from "../../divipola";
+import { FASES_PROYECTO } from "../../fases";
+import { NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
+import { MODALIDADES_PROYECTO } from "../../modalidades";
+import { OPCIONES_VINCULACION } from "../../opciones-vinculacion";
+import { TIPOLOGIAS } from "../../tipologias";
+import { TIPOS_INTERVENCION } from "../../tipos-intervencion";
+import type { CampoAsistente, DatosAsistente } from "./formulario";
+
+/** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
+const CAMPOS_OBLIGATORIOS: Exclude<CampoAsistente, "municipios">[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
+
+/** Resumen progresivo de lo diligenciado, evitando filas vacías al comenzar. */
+export function ResumenProyecto({
+  datos,
+  documentos,
+  entidadNacional,
+  editable,
+  onEditarDatos,
+}: {
+  datos: DatosAsistente;
+  documentos: number;
+  entidadNacional: string | undefined;
+  editable: boolean;
+  onEditarDatos: () => void;
+}) {
+  const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
+  const completados = CAMPOS_OBLIGATORIOS.filter((c) => Boolean(datos[c]?.trim())).length;
+
+  const filas: [string, string | undefined][] = [
+    ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
+    ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined],
+    ["Fase", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
+    ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
+    ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
+    ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined],
+    ["Nombre", datos.nombre],
+    ["BPIN", datos.bpin],
+    ["Beneficiaria", datos.entidad],
+    ["Contribuyente", datos.contribuyente ?? undefined],
+    ["Entidad nacional", entidadNacional],
+    ["Ubicación", ubicacion],
+    ["Documentos", documentos > 0 ? String(documentos) : undefined],
+  ].filter(([, valor]) => Boolean(valor?.trim())) as [string, string][];
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#121824]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-medium text-slate-700 dark:text-slate-200">Resumen</h2>
+        <div className="flex items-center gap-2">
+          {editable && (
+            <button
+              type="button"
+              onClick={onEditarDatos}
+              className="text-[11px] font-medium text-azul-marca hover:underline dark:text-azul-claro-marca"
+            >
+              Editar
+            </button>
+          )}
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            {completados}/{CAMPOS_OBLIGATORIOS.length}
+          </span>
+        </div>
+      </div>
+
+      {filas.length === 0 ? (
+        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          Completa los primeros campos para ver aquí la ficha resumida del proyecto.
+        </p>
+      ) : (
+        <dl className="space-y-2 text-sm">
+          {filas.map(([etiqueta, valor]) => (
+            <div key={etiqueta} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3">
+              <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
+              <dd className="break-words text-xs font-medium text-slate-900 dark:text-slate-100">{valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
