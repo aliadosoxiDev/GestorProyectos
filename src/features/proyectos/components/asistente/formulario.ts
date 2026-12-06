@@ -1,8 +1,8 @@
 import type { z } from "zod";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, TipoIntervencion } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TipoIntervencion } from "@/db/schema";
 import type { EstadoInicial } from "../../estados";
 import type { CampoLectura } from "../../lectura-expediente";
-import { camposProyectoSchema, tipologiaValida, type crearProyectoSchema } from "../../schemas";
+import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, type crearProyectoSchema } from "../../schemas";
 import type { Tipologia } from "../../tipologias";
 
 /** Etapa, origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
@@ -46,6 +46,7 @@ export const PASO_DATOS = camposProyectoSchema
     tipologia: true,
     descripcion: true,
   })
+  .superRefine(exigirPorEtapa(["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "descripcion"]))
   .refine((d) => tipologiaValida(d.lineaInversion, d.tipologia), { path: ["tipologia"], message: "Elige la tipología de la línea" });
 
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
@@ -69,3 +70,35 @@ export const DATOS_VACIOS: DatosAsistente = {
   tipoIntervencion: "",
   tipologia: "",
 };
+
+/** Un proyecto en ideación, como lo guarda la BD. */
+export type ProyectoEnIdeacion = Pick<
+  Proyecto,
+  | "nombre" | "bpin" | "entidad" | "contribuyente" | "departamento" | "municipios" | "descripcion" | "origen" | "formuladoPor"
+  | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia"
+>;
+
+/**
+ * Los datos de un proyecto en ideación como los lleva el asistente para pasarlo
+ * a estructuración: la etapa ya marcada y los vacíos como texto vacío.
+ */
+export function datosParaEstructurar(p: ProyectoEnIdeacion): DatosAsistente {
+  return {
+    estado: "expediente",
+    origen: p.origen ?? "",
+    formuladoPor: p.formuladoPor ?? "",
+    nombre: p.nombre,
+    bpin: p.bpin ?? "",
+    entidad: p.entidad ?? "",
+    contribuyente: p.contribuyente ?? "",
+    departamento: p.departamento ?? "",
+    municipios: p.municipios,
+    descripcion: p.descripcion ?? "",
+    modalidad: p.modalidad ?? "",
+    opcion: p.opcion ?? "",
+    fase: p.fase ?? "",
+    lineaInversion: p.lineaInversion ?? "",
+    tipoIntervencion: p.tipoIntervencion ?? "",
+    tipologia: (p.tipologia ?? "") as Tipologia | "",
+  };
+}

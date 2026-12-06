@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowRight, Lightbulb } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { ChatOxia } from "@/features/chat/components/chat-oxia";
@@ -11,6 +13,7 @@ import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto } from "@/features/evaluaciones/pasos";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
@@ -33,7 +36,9 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   // Con un resultado vigente, volver a evaluar pasa a segundo plano.
   const resultadoVigente = Boolean(evaluacion) && !procesando && evaluacion?.estado !== "fallida" && !desactualizada;
 
-  const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn ? proyecto.radicadoEn : null;
+  const catalogo = catalogoDe(proyecto);
+  const enIdeacion = proyecto.estado === "ideacion";
+  const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo ? { ...catalogo, radicadoEn: proyecto.radicadoEn } : null;
 
   // En pantallas anchas Hugo ocupa un panel a la derecha con todo el alto y el
   // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
@@ -44,9 +49,10 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
         <FichaProyecto proyecto={proyecto} />
 
         <div className="mx-auto w-full max-w-5xl pt-8 lg:px-6 lg:pb-8">
+          {enIdeacion && <AvisoIdeacion proyectoId={proyecto.id} />}
           {radicado && (
             <div className="mb-8">
-              <PlazoRevision modalidad={proyecto.modalidad} fase={proyecto.fase} opcion={proyecto.opcion} radicadoEn={radicado} />
+              <PlazoRevision {...radicado} />
             </div>
           )}
           {/* Sin espacio entre pasos: la línea que los une debe ser continua. */}
@@ -71,7 +77,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
               paso={pasoEvaluacion}
               descripcion="El agente contrasta el expediente con el catálogo de requisitos de la modalidad."
               accion={
-                !procesando && (
+                !procesando && !enIdeacion && (
                   <BotonEvaluar
                     proyectoId={proyecto.id}
                     deshabilitado={!hayDocumentos}
@@ -111,6 +117,23 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
           modelos={modelos}
         />
       </aside>
+    </div>
+  );
+}
+
+/** En ideación no hay catálogo con qué evaluar: se invita a completar la clasificación para pasar a estructuración. */
+function AvisoIdeacion({ proyectoId }: { proyectoId: string }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-950/40 dark:text-violet-200">
+      <p className="flex items-start gap-2">
+        <Lightbulb size={16} className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-400" />
+        El proyecto está en Ideación. Puedes ir subiendo soportes. Para que Hugo evalúe el expediente, pásalo a Estructuración y elige su
+        clasificación normativa.
+      </p>
+      <Link href={`/proyectos/${proyectoId}/estructurar`} className={buttonVariants({ size: "sm" })}>
+        Pasar a estructuración
+        <ArrowRight />
+      </Link>
     </div>
   );
 }

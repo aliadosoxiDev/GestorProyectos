@@ -57,31 +57,35 @@ export function PasoEvaluar({
               {datos.origen === "externo" && datos.formuladoPor?.trim() ? `, ${datos.formuladoPor.trim()}` : ""}
             </span>
           </div>
-          <div>
-            <span className="text-muted-foreground">Modalidad: </span>
-            <span className="font-medium text-slate-900 dark:text-slate-100">
-              {datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : ""}
-            </span>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Opción y fase de presentación: </span>
-            <span className="font-medium text-slate-900 dark:text-slate-100">
-              {datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : ""},{" "}
-              {datos.fase ? FASES_PROYECTO[datos.fase].nombre : ""}
-            </span>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Línea: </span>
-            <span className="font-medium text-slate-900 dark:text-slate-100">
-              {datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
-            </span>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Intervención: </span>
-            <span className="font-medium text-slate-900 dark:text-slate-100">
-              {datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : ""}
-            </span>
-          </div>
+          {datos.estado !== "ideacion" && (
+            <>
+              <div>
+                <span className="text-muted-foreground">Modalidad: </span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  {datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : ""}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Opción y fase de presentación: </span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  {datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : ""},{" "}
+                  {datos.fase ? FASES_PROYECTO[datos.fase].nombre : ""}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Línea: </span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  {datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Intervención: </span>
+                <span className="font-medium text-slate-900 dark:text-slate-100">
+                  {datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : ""}
+                </span>
+              </div>
+            </>
+          )}
           {datos.tipologia && (
             <div>
               <span className="text-muted-foreground">Tipología: </span>
@@ -132,7 +136,7 @@ export function PasoEvaluar({
           {evaluaAlTerminar
             ? "Al pulsar Evaluar completitud, la IA contrasta los documentos cargados contra los requisitos normativos en segundo plano y abre la vista del proyecto."
             : datos.estado === "ideacion"
-              ? "El proyecto queda en Ideación. Cuando tengas los soportes, pásalo a Estructuración desde el tablero para que Hugo los evalúe."
+              ? "El proyecto queda en Ideación. Cuando tengas la idea y los soportes, pásalo a Estructuración desde el proyecto o el tablero. Ahí eliges la clasificación normativa y Hugo evalúa el expediente."
               : datos.estado === "en_formulacion"
                 ? "El proyecto queda en Formulación, sin pasar por la evaluación de requisitos. Puedes evaluarlo desde el proyecto si quieres una revisión."
                 : "Aún no hay documentos en el expediente. Puedes abrir el proyecto ahora y subirlos cuando los tengas listos."}

@@ -5,6 +5,7 @@ import type { Veredicto } from "@/db/schema";
 import { CACHE } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import type { IndiceReferencia } from "@/features/referencia/server/referencia";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
 import { estadoConEtapa } from "@/features/proyectos/estados";
 import { textoOrigen } from "@/features/proyectos/origenes";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
@@ -69,8 +70,9 @@ function ubicacion(p: ProyectoCartera): string {
 function radicacion(p: ProyectoCartera, hoy: Date): string {
   if (!p.radicadoEn) return "";
   const texto = ` Radicado ${fecha(p.radicadoEn)}.`;
-  if (p.estado !== "radicado") return texto;
-  const s = seguimientoRevision({ ...p, radicadoEn: p.radicadoEn }, hoy);
+  const catalogo = catalogoDe(p);
+  if (p.estado !== "radicado" || !catalogo) return texto;
+  const s = seguimientoRevision({ ...catalogo, radicadoEn: p.radicadoEn }, hoy);
   const estado = s.diasRestantes >= 0 ? `faltan ${s.diasRestantes} días hábiles` : `venció hace ${-s.diasRestantes} días hábiles`;
   return `${texto} Plazo máximo de revisión (${s.diasTotales} días hábiles según el manual): ${fecha(s.vence)}, ${estado}.`;
 }
@@ -84,8 +86,8 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
       : `Documentos (${p.documentos.length}, el más reciente primero): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
     `- ${p.nombre}${p.bpin ? ` (BPIN ${p.bpin})` : " (sin BPIN, nombre tentativo)"}`,
-    `  Beneficiaria: ${p.entidad}${ubicacion(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
-    `  Estado: ${estadoConEtapa(p.estado)}. Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}`,
+    `  Beneficiaria: ${p.entidad ?? "aún no definida"}${ubicacion(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
+    `  Estado: ${estadoConEtapa(p.estado)}. ${p.modalidad && p.opcion && p.fase ? `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.` : "Clasificación normativa aún sin definir."}${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}`,
     `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.${radicacion(p, hoy)}`,
     `  ${documentos}`,
     `  ${resultadoEvaluacion(p)}`,

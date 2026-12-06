@@ -15,15 +15,17 @@ import {
 } from "@dnd-kit/core";
 import { ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, Hash, ListChecks, Lock } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
 import { CarrilHorizontal } from "@/components/carril-horizontal";
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
+import { catalogoDe } from "../clasificacion";
 import { COLORES_PROYECTO, colorDe } from "../colores";
 import { textoMunicipios } from "../divipola";
 import { EstadoBadge } from "@/components/estado-badge";
-import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
+import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import type { ProyectoResumen } from "../types";
 
@@ -43,6 +45,7 @@ function anuncios(nombreDe: (id: string | number) => string): Announcements {
 }
 
 export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }) {
+  const router = useRouter();
   const [optimistas, mover] = useOptimistic(proyectos, (actuales, { id, destino }: { id: string; destino: EstadoProyecto }) =>
     actuales.map((p) => {
       if (p.id !== id) return p;
@@ -83,6 +86,11 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
     const destino = destinoEnColumna(proyecto.estado, columna);
     if (!destino) {
       setError(`No se puede pasar de ${tituloDe(proyecto.estado)} a ${columna.titulo} a mano.`);
+      return;
+    }
+
+    if (pasaPorAsistente(proyecto.estado, destino)) {
+      router.push(`/proyectos/${proyecto.id}/estructurar`);
       return;
     }
 
@@ -288,6 +296,7 @@ function Tarjeta({
 }) {
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
   const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
+  const catalogo = catalogoDe(proyecto);
   return (
     <article
       className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 ${
@@ -333,11 +342,11 @@ function Tarjeta({
         )}
       </div>
       <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-        <span>{proyecto.entidad}</span>
+        {proyecto.entidad && <span>{proyecto.entidad}</span>}
         {cobertura && <span>{cobertura}</span>}
       </p>
-      {proyecto.estado === "radicado" && proyecto.radicadoEn && (
-        <PlazoRevisionCorto modalidad={proyecto.modalidad} fase={proyecto.fase} opcion={proyecto.opcion} radicadoEn={new Date(proyecto.radicadoEn)} />
+      {proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo && (
+        <PlazoRevisionCorto {...catalogo} radicadoEn={new Date(proyecto.radicadoEn)} />
       )}
       <div className="mt-3 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
         {proyecto.requisitosEvaluables > 0 ? (

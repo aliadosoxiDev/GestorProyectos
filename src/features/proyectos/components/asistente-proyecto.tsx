@@ -139,9 +139,19 @@ function conTipologiaVigente(d: DatosAsistente): DatosAsistente {
   return d.tipologia && !tipologiasDe(d.lineaInversion || null).includes(d.tipologia) ? { ...d, tipologia: "" } : d;
 }
 
+/** Un proyecto en ideación que se retoma para pasarlo a estructuración. */
+export type ProyectoRetomado = {
+  id: string;
+  datos: DatosAsistente;
+  documentos: DocumentoVisor[];
+};
+
 /**
  * El proyecto se crea al cerrar el paso 2 para poder subir archivos. Si la
  * persona vuelve atrás, ese paso guarda los cambios sobre el mismo proyecto.
+ *
+ * Con `retomado`, el asistente abre un proyecto en ideación para completar la
+ * clasificación normativa: el paso 2 lo guarda ya en estructuración.
  *
  * Los archivos que Hugo lee antes de la creación pasan al expediente. Hugo
  * llena campos vacíos o que ya había llenado y propone los demás cambios.
@@ -151,25 +161,29 @@ function conTipologiaVigente(d: DatosAsistente): DatosAsistente {
 export function AsistenteProyecto({
   requisitos,
   evaluarProyecto,
+  retomado,
 }: {
   requisitos: Record<ClaveCatalogo, ReactNode>;
   evaluarProyecto: (proyectoId: string) => Promise<unknown>;
+  retomado?: ProyectoRetomado;
 }) {
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
-  const [datos, setDatos] = useState(DATOS_VACIOS);
+  const [datos, setDatos] = useState(retomado?.datos ?? DATOS_VACIOS);
   const [errores, setErrores] = useState<ErroresAsistente>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [avisoLinea, setAvisoLinea] = useState<string | null>(null);
   const [avisoEntidad, setAvisoEntidad] = useState<string | null>(null);
-  const [proyectoId, setProyectoId] = useState<string | null>(null);
+  const [proyectoId, setProyectoId] = useState<string | null>(retomado?.id ?? null);
   /** Datos tal como quedaron en la BD, para no guardar si nada cambió. */
   const [guardados, setGuardados] = useState<DatosAsistente | null>(null);
-  const [documentos, setDocumentos] = useState<DocumentoVisor[]>([]);
+  const [documentos, setDocumentos] = useState<DocumentoVisor[]>(retomado?.documentos ?? []);
   const [pendiente, iniciar] = useTransition();
   /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
-  const [otraEntidad, setOtraEntidad] = useState(false);
+  const [otraEntidad, setOtraEntidad] = useState(() =>
+    Boolean(retomado?.datos.entidad && !entidadesDe(retomado.datos.departamento, retomado.datos.municipios).includes(retomado.datos.entidad)),
+  );
   /** Archivos que leyó Hugo y que pasan al expediente al crear el proyecto. */
   const [archivosHugo, setArchivosHugo] = useState<ArchivoLeido[]>([]);
   const [leyendoHugo, setLeyendoHugo] = useState(false);
@@ -358,7 +372,7 @@ export function AsistenteProyecto({
     // Se reemplaza el formulario: al volver desde el proyecto ya creado se
     // llega al tablero y no a un asistente terminado.
     const irAlProyecto = () => {
-      olvidarRutaActual("/proyectos/nuevo");
+      olvidarRutaActual(retomado ? `/proyectos/${retomado.id}/estructurar` : "/proyectos/nuevo");
       router.replace(`/proyectos/${proyectoId}`);
     };
     if (!evaluaAlTerminar) {
@@ -498,6 +512,10 @@ export function AsistenteProyecto({
         />
         {datos.modalidad && datos.opcion && datos.fase ? (
           requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
+        ) : datos.estado === "ideacion" ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
+            En ideación el expediente aún no se evalúa. Los requisitos aparecen al elegir la clasificación normativa.
+          </p>
         ) : (
           <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
             Elige la modalidad, la opción de vinculación y la fase para ver qué pide el expediente.

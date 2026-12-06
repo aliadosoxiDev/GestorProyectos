@@ -58,7 +58,7 @@ export function PasoUbicacion({
       <div className="space-y-2">
         <CampoSeleccion
           id="entidad"
-          etiqueta="Entidad territorial beneficiaria"
+          etiqueta={datos.estado === "ideacion" ? "Entidad territorial beneficiaria (opcional)" : "Entidad territorial beneficiaria"}
           placeholder={datos.departamento ? "Elige la entidad" : "Elige primero el departamento o elige Otra entidad"}
           opciones={[...entidadesDe(datos.departamento, datos.municipios), OTRA_ENTIDAD]}
           valor={otraEntidad ? OTRA_ENTIDAD : datos.entidad}

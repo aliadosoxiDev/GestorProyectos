@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema } from "./schemas";
 
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
@@ -22,8 +23,38 @@ describe("crearProyectoSchema", () => {
   });
 
   it("solo admite crear el proyecto en una etapa de inicio", () => {
-    expect(crearProyectoSchema.safeParse({ ...BASE, estado: "ideacion" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, estado: "ideacion", descripcion: "Falta conectividad rural" }).success).toBe(true);
     expect(crearProyectoSchema.safeParse({ ...BASE, estado: "radicado" }).success).toBe(false);
+  });
+
+  it("en ideación basta con la necesidad: la clasificación normativa y la entidad quedan en null", () => {
+    const datos = crearProyectoSchema.parse({
+      estado: "ideacion",
+      origen: "propio",
+      nombre: "Dotación de computadores para sedes rurales",
+      descripcion: "Las sedes rurales de Mistrató no tienen computadores",
+      modalidad: "",
+      opcion: "",
+      fase: "",
+      lineaInversion: "",
+      tipoIntervencion: "",
+      entidad: "",
+    });
+    expect(datos).toMatchObject({ modalidad: null, opcion: null, fase: null, lineaInversion: null, tipoIntervencion: null, tipologia: null, entidad: null });
+  });
+
+  it("en ideación exige la necesidad que atiende", () => {
+    const r = crearProyectoSchema.safeParse({ estado: "ideacion", origen: "propio", nombre: "Dotación rural" });
+    expect(r.success).toBe(false);
+    expect(r.error && Object.keys(z.flattenError(r.error).fieldErrors)).toEqual(["descripcion"]);
+  });
+
+  it("fuera de ideación exige la clasificación normativa y la entidad", () => {
+    const r = crearProyectoSchema.safeParse({ estado: "expediente", origen: "propio", nombre: "Dotación rural" });
+    expect(r.success).toBe(false);
+    expect(r.error && Object.keys(z.flattenError(r.error).fieldErrors).sort()).toEqual(
+      ["entidad", "fase", "lineaInversion", "modalidad", "opcion", "tipoIntervencion"],
+    );
   });
 
   it("recorta espacios y convierte opcionales vacíos en null", () => {

@@ -25,7 +25,19 @@ export const TIPOS_PERMITIDOS = [
 
 const opcional = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
 
-/** Campos del proyecto sin la regla que cruza departamento y municipio, para poder hacer `.pick()`. */
+/** Un enum que puede llegar vacío: en ideación la clasificación normativa aún no se elige. */
+const enumOpcional = <const T extends readonly [string, ...string[]]>(valores: T, error: string) =>
+  z
+    .enum(valores, { error })
+    .or(z.literal(""))
+    .optional()
+    .transform((v) => (v || null) as T[number] | null);
+
+/**
+ * Campos del proyecto sin las reglas que cruzan campos, para poder hacer `.pick()`.
+ * La clasificación normativa y la entidad son opcionales aquí: cuáles se
+ * exigen depende de la etapa (ver `exigirPorEtapa`).
+ */
 export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
   /** Etapa en que ya va el proyecto al crearlo: ideación, estructuración o formulación. */
@@ -35,13 +47,13 @@ export const camposProyectoSchema = z.object({
   /** Quién lo formuló, si viene de un tercero. Se ignora en un proyecto propio. */
   formuladoPor: opcional(200),
   /** Define el catálogo de requisitos y la normativa con que se evalúa. */
-  modalidad: z.enum(MODALIDADES, { error: "Elige la modalidad" }),
+  modalidad: enumOpcional(MODALIDADES, "Elige la modalidad"),
   /** Con modalidad y fase elige el catálogo de requisitos. En la ordinaria cambia las líneas admitidas. */
-  opcion: z.enum(OPCIONES, { error: "Elige la opción de vinculación" }),
+  opcion: enumOpcional(OPCIONES, "Elige la opción de vinculación"),
   /** Fase de presentación: cambia la carta, la lista de verificación y los requisitos sectoriales. */
-  fase: z.enum(FASES, { error: "Elige la fase" }),
+  fase: enumOpcional(FASES, "Elige la fase de presentación"),
   /** Entidad territorial beneficiaria. Quien presenta es el contribuyente con Aliados Oxi. */
-  entidad: z.string().trim().min(1, "Elige la entidad beneficiaria").min(3, "Mínimo 3 caracteres").max(200),
+  entidad: opcional(200).refine((v) => v === null || v.length >= 3, "Mínimo 3 caracteres"),
   /** Contribuyente que financia y presenta el proyecto. Muchas veces aún no se conoce al estructurarlo. */
   contribuyente: opcional(200),
   departamento: opcional(100).refine((v) => v === null || NOMBRES_DEPARTAMENTOS.includes(v), "Elige un departamento de la lista"),
@@ -51,20 +63,53 @@ export const camposProyectoSchema = z.object({
     .max(200)
     .optional()
     .transform((v) => [...new Set(v ?? [])]),
+  /** En ideación es la necesidad o el problema que atiende, y se exige. */
   descripcion: opcional(5000),
   /** Define los requisitos sectoriales del Anexo 1 que se le exigen. */
-  lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
+  lineaInversion: enumOpcional(LINEAS_INVERSION, "Elige la línea de inversión"),
   /** Dentro de la línea, separa los requisitos sectoriales de obra de los de dotación. */
-  tipoIntervencion: z.enum(TIPOS, { error: "Elige el tipo de intervención" }),
+  tipoIntervencion: enumOpcional(TIPOS, "Elige el tipo de intervención"),
   /** Tipología del Anexo 1 dentro de la línea. Solo en las líneas que la distinguen (ver `tipologias.ts`). */
-  tipologia: z
-    .enum(TIPOLOGIAS_IDS, { error: "Elige la tipología" })
-    .or(z.literal(""))
-    .optional()
-    .transform((v) => v || null),
+  tipologia: enumOpcional(TIPOLOGIAS_IDS, "Elige la tipología"),
   /** Código del Banco de Proyectos, p. ej. 2025000040013. Opcional al crear. */
   bpin: opcional(20).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
 });
+
+type CamposProyecto = z.output<typeof camposProyectoSchema>;
+
+/** Lo que se exige fuera de ideación, con el mensaje para cada campo vacío. */
+const EXIGIDOS_AL_ESTRUCTURAR = {
+  modalidad: "Elige la modalidad",
+  opcion: "Elige la opción de vinculación",
+  fase: "Elige la fase de presentación",
+  lineaInversion: "Elige la línea de inversión",
+  tipoIntervencion: "Elige el tipo de intervención",
+  entidad: "Elige la entidad beneficiaria",
+} as const satisfies Partial<Record<keyof CamposProyecto, string>>;
+
+type CampoExigido = keyof typeof EXIGIDOS_AL_ESTRUCTURAR | "descripcion";
+
+/**
+ * En ideación se parte de cero: basta con la necesidad que atiende. Desde
+ * estructuración el expediente se evalúa contra un catálogo, así que se exige
+ * la clasificación normativa y la entidad beneficiaria. `campos` limita la
+ * regla a los que están en pantalla (un paso del asistente).
+ */
+export function exigirPorEtapa(campos: readonly CampoExigido[]) {
+  return (d: Partial<CamposProyecto>, ctx: z.RefinementCtx) => {
+    if (d.estado === "ideacion") {
+      if (campos.includes("descripcion") && !d.descripcion) {
+        ctx.addIssue({ code: "custom", path: ["descripcion"], message: "Cuenta qué necesidad o problema atiende" });
+      }
+      return;
+    }
+    for (const [campo, mensaje] of Object.entries(EXIGIDOS_AL_ESTRUCTURAR) as [keyof typeof EXIGIDOS_AL_ESTRUCTURAR, string][]) {
+      if (campos.includes(campo) && !d[campo]) ctx.addIssue({ code: "custom", path: [campo], message: mensaje });
+    }
+  };
+}
+
+const TODOS_LOS_EXIGIDOS = [...(Object.keys(EXIGIDOS_AL_ESTRUCTURAR) as CampoExigido[]), "descripcion"] as const;
 
 /** Fecha de un `<input type="date">`: AAAA-MM-DD. Vacía es null. */
 const fechaDia = z
@@ -88,14 +133,16 @@ export const datosRegistroSchema = camposProyectoSchema
 /**
  * Departamento y municipios salen del catálogo DIVIPOLA, y los municipios
  * deben ser de ese departamento. La línea de inversión debe admitirla la
- * modalidad con la opción de vinculación elegida.
+ * modalidad con la opción de vinculación elegida. Lo que se exige depende de
+ * la etapa (`exigirPorEtapa`).
  */
 export const crearProyectoSchema = camposProyectoSchema
+  .superRefine(exigirPorEtapa(TODOS_LOS_EXIGIDOS))
   .refine((d) => d.municipios.every((m) => municipiosDe(d.departamento).includes(m)), {
     path: ["municipios"],
     message: "Elige municipios del departamento",
   })
-  .refine((d) => lineasAdmitidas(d.modalidad, d.opcion).includes(d.lineaInversion), {
+  .refine((d) => !d.lineaInversion || !d.modalidad || !d.opcion || lineasAdmitidas(d.modalidad, d.opcion).includes(d.lineaInversion), {
     path: ["lineaInversion"],
     message: "Esa línea no aplica a la modalidad y la opción elegidas",
   })

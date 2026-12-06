@@ -25,7 +25,7 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
   // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
   const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
   const datos: { icono: ReactNode; etiqueta: string; valor: ReactNode; detalle?: string }[] = [
-    { icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad },
+    ...(proyecto.entidad ? [{ icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad }] : []),
     ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
     ...(proyecto.origen
       ? [
@@ -37,9 +37,9 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
         ]
       : []),
     ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion, detalle: detalleUbicacion }] : []),
-    { icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre },
-    { icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre },
-    { icono: <Milestone size={13} />, etiqueta: "Fase de presentación", valor: FASES_PROYECTO[proyecto.fase].nombre },
+    ...(proyecto.modalidad ? [{ icono: <FileBadge size={13} />, etiqueta: "Modalidad", valor: MODALIDADES_PROYECTO[proyecto.modalidad].nombre }] : []),
+    ...(proyecto.opcion ? [{ icono: <Handshake size={13} />, etiqueta: "Opción de vinculación", valor: OPCIONES_VINCULACION[proyecto.opcion].nombre }] : []),
+    ...(proyecto.fase ? [{ icono: <Milestone size={13} />, etiqueta: "Fase de presentación", valor: FASES_PROYECTO[proyecto.fase].nombre }] : []),
     ...(proyecto.lineaInversion
       ? [{ icono: <Layers size={13} />, etiqueta: "Línea de inversión", valor: NOMBRES_LINEA_INVERSION[proyecto.lineaInversion] }]
       : []),
@@ -88,6 +88,12 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
                 </div>
               ))}
             </dl>
+            {proyecto.estado === "ideacion" && proyecto.descripcion && (
+              <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+                <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
+                {proyecto.descripcion}
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-x-2">
             <EditarDatosRegistro

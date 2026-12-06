@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
 import type { ComprobacionConsolidada, SalidaConsolidada } from "../consolidar";
 
 type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
@@ -67,13 +68,15 @@ export async function guardarResultados({
     columns: { modalidad: true, opcion: true, fase: true },
   });
   if (!proyecto) throw new Error(`Proyecto ${proyectoId} no existe`);
+  const clasificacion = catalogoDe(proyecto);
+  if (!clasificacion) throw new Error(`El proyecto ${proyectoId} no tiene clasificación normativa`);
 
   const catalogo = await db.query.requisitos.findMany({
     columns: { id: true, codigo: true, nombre: true, obligatorio: true, comprobaciones: true },
     where: and(
-      eq(requisitos.modalidad, proyecto.modalidad),
-      eq(requisitos.opcion, proyecto.opcion),
-      eq(requisitos.fase, proyecto.fase),
+      eq(requisitos.modalidad, clasificacion.modalidad),
+      eq(requisitos.opcion, clasificacion.opcion),
+      eq(requisitos.fase, clasificacion.fase),
       eq(requisitos.activo, true),
     ),
   });

@@ -70,6 +70,14 @@ const TRANSICIONES_MANUALES: Partial<Record<EstadoProyecto, readonly EstadoProye
   rechazado: ["radicado"],
 };
 
+/**
+ * De ideación a estructuración no se mueve sin más: falta la clasificación
+ * normativa con la que se evalúa el expediente. El tablero abre el asistente
+ * para completarla (`/proyectos/[id]/estructurar`) y el servidor rechaza el
+ * cambio directo.
+ */
+export const pasaPorAsistente = (origen: EstadoProyecto, destino: EstadoProyecto) => origen === "ideacion" && destino === "expediente";
+
 export const destinosManuales = (origen: EstadoProyecto) => TRANSICIONES_MANUALES[origen] ?? [];
 
 export const puedeMover = (origen: EstadoProyecto, destino: EstadoProyecto) =>

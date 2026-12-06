@@ -18,6 +18,19 @@ Al crear el proyecto se elige la etapa en que ya va: **Ideación** (se parte de 
 (los requisitos ya están cumplidos). También se marca el **origen**: propio de Aliados Oxi o
 externo, con quién lo formuló. Hugo recibe ambos datos.
 
+Lo primero que pide el asistente es la etapa, y de ella depende el resto del formulario:
+
+- **Ideación** pide nombre tentativo, origen y la necesidad o el problema que atiende. La
+  clasificación normativa (modalidad, opción, fase de presentación, línea, tipo de intervención y
+  tipología) y la entidad beneficiaria son opcionales y en la BD quedan en null.
+- **Estructuración** y **Formulación** exigen todo eso: el expediente se evalúa contra el catálogo
+  de la modalidad, la opción y la fase (`features/proyectos/clasificacion.ts`).
+
+Para pasar de Ideación a Estructuración, desde el tablero o desde el aviso del proyecto, se abre
+el asistente con los datos ya cargados (`/proyectos/[id]/estructurar`) para completar la
+clasificación. El servidor no hace ese cambio desde el tablero y no evalúa un proyecto sin
+clasificación (`pasaPorAsistente` en `estados.ts` y `solicitarEvaluacion`).
+
 La **fase de presentación** (prefactibilidad o factibilidad) es otra cosa: el alcance con que se
 presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.
 

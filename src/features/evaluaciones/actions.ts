@@ -2,7 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { proyectoExiste } from "@/features/proyectos/data/proyecto-existe";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
+import { obtenerClasificacion } from "@/features/proyectos/data/obtener-clasificacion";
 import { inngest } from "@/inngest/client";
 import { evaluacionRevisada, evaluacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
@@ -32,7 +33,11 @@ export async function solicitarEvaluacion(
 ): Promise<ResultadoSolicitud> {
   const usuario = await requireUser();
   const id = z.uuid().parse(proyectoId);
-  if (!(await proyectoExiste(id))) throw new Error("Proyecto no encontrado");
+  const proyecto = await obtenerClasificacion(id);
+  if (!proyecto) throw new Error("Proyecto no encontrado");
+  if (proyecto.estado === "ideacion" || !catalogoDe(proyecto) || !proyecto.entidad) {
+    throw new Error("El proyecto está en ideación: pásalo a estructuración y completa la clasificación normativa antes de evaluarlo.");
+  }
 
   if (!forzar) {
     const ultima = await obtenerUltimaEvaluacion(id);

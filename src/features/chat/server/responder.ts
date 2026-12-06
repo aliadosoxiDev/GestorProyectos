@@ -19,6 +19,7 @@ import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { nombreTipologia } from "@/features/proyectos/tipologias";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
 import { estadoConEtapa } from "@/features/proyectos/estados";
 import { textoOrigen } from "@/features/proyectos/origenes";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
@@ -69,14 +70,19 @@ Escribe en español de Colombia.`;
 function descripcionProyecto(p: ContextoProyecto): string {
   return [
     ...lineasIdentidad(p),
-    `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
-    `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
-    `Fase de presentación: ${FASES_PROYECTO[p.fase].nombre}`,
+    ...(p.modalidad && p.opcion && p.fase
+      ? [
+          `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
+          `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
+          `Fase de presentación: ${FASES_PROYECTO[p.fase].nombre}`,
+        ]
+      : ["Clasificación normativa: aún sin definir. Se elige al pasar a estructuración."]),
     p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
     p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
     nombreTipologia(p.tipologia) && `Tipología del Anexo 1: ${nombreTipologia(p.tipologia)}`,
     textoOrigen(p.origen, p.formuladoPor) && `Origen: ${textoOrigen(p.origen, p.formuladoPor)}`,
     `Estado: ${estadoConEtapa(p.estado)}`,
+    p.descripcion && `${p.estado === "ideacion" ? "Necesidad o problema que atiende" : "Descripción"}: ${p.descripcion}`,
     `Documentos en el expediente: ${p.documentos.length}`,
   ]
     .filter(Boolean)
@@ -116,7 +122,7 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
     text: indiceParaPrompt(indice, {
       uso: "chat",
       modalidad: proyecto.modalidad,
-      catalogo: { opcion: proyecto.opcion, fase: proyecto.fase },
+      catalogo: catalogoDe(proyecto),
       linea: proyecto.lineaInversion,
     }),
     providerOptions: CACHE,
@@ -136,7 +142,7 @@ export function soloTexto(m: UIMessage): UIMessage {
 }
 
 /** De qué es el chat: un proyecto (con su modalidad) o la cartera completa. */
-export type AmbitoChat = { tipo: "proyecto"; modalidad: Modalidad } | { tipo: "cartera" };
+export type AmbitoChat = { tipo: "proyecto"; modalidad: Modalidad | null } | { tipo: "cartera" };
 
 /** Instrucciones, herramientas y nombre de la traza según el ámbito. */
 function configuracion(ambito: AmbitoChat) {

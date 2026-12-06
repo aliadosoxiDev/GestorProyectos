@@ -26,7 +26,15 @@ export async function crearProyecto(
 ) {
   const [proyecto] = await db
     .insert(proyectos)
-    .values({ nombre: "Reconstrucción del puente", entidad: "Municipio de Prueba", ...datos })
+    // Clasificado como un proyecto ya estructurado. La BD lo deja en null solo en ideación.
+    .values({
+      nombre: "Reconstrucción del puente",
+      entidad: "Municipio de Prueba",
+      modalidad: "oxi_reconstruccion",
+      opcion: "fiducia",
+      fase: "factibilidad",
+      ...datos,
+    })
     .returning();
   return proyecto;
 }

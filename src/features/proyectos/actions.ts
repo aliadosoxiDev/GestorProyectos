@@ -18,7 +18,7 @@ import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
 import { proyectoExiste } from "./data/proyecto-existe";
-import { puedeMover, radicacionAlMover } from "./estados";
+import { pasaPorAsistente, puedeMover, radicacionAlMover } from "./estados";
 import {
   archivoBorradorSchema,
   archivoLeidoSchema,
@@ -216,6 +216,7 @@ export async function moverProyecto(input: z.input<typeof moverProyectoSchema>):
   await requireUser();
   const { id, origen, destino } = moverProyectoSchema.parse(input);
   if (!puedeMover(origen, destino)) return { error: "Ese cambio de estado no se puede hacer a mano." };
+  if (pasaPorAsistente(origen, destino)) return { error: "Para pasar a estructuración completa la clasificación normativa desde el proyecto." };
 
   const movido = await cambiarEstadoProyecto(id, origen, destino, radicacionAlMover(origen, destino));
   refresh();

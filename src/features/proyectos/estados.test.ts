@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLUMNAS, destinoEnColumna, ESTADOS, estadoConEtapa, puedeMover, radicacionAlMover } from "./estados";
+import { COLUMNAS, destinoEnColumna, ESTADOS, estadoConEtapa, pasaPorAsistente, puedeMover, radicacionAlMover } from "./estados";
 
 const columna = (id: string) => COLUMNAS.find((c) => c.id === id)!;
 
@@ -38,6 +38,15 @@ describe("transiciones manuales del tablero", () => {
     expect(destinoEnColumna("expediente", columna("ideacion"))).toBe("ideacion");
     expect(destinoEnColumna("en_revision", columna("ideacion"))).toBeUndefined();
     expect(destinoEnColumna("expediente", columna("estructuracion"))).toBeUndefined();
+  });
+});
+
+describe("pasaPorAsistente", () => {
+  it("de ideación a estructuración se pasa por el asistente, que pide la clasificación normativa", () => {
+    expect(puedeMover("ideacion", "expediente")).toBe(true);
+    expect(pasaPorAsistente("ideacion", "expediente")).toBe(true);
+    expect(pasaPorAsistente("expediente", "ideacion")).toBe(false);
+    expect(pasaPorAsistente("listo", "radicado")).toBe(false);
   });
 });
 

@@ -27,6 +27,7 @@ export function PasoDatos({
   entidadNacional: string | undefined;
 }) {
   const longitudDescripcion = (datos.descripcion ?? "").length;
+  const ideacion = datos.estado === "ideacion";
 
   return (
     <div className="space-y-6">
@@ -69,158 +70,184 @@ export function PasoDatos({
         )}
       </section>
 
-      <section className="space-y-4 border-t border-border/70 pt-5">
-        <div>
+      {!datos.estado ? (
+        <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-muted-foreground dark:border-white/15">
+          Elige la etapa para ver qué datos pide el proyecto.
+        </p>
+      ) : ideacion ? (
+        <section className="space-y-2 border-t border-border/70 pt-5">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Clasificación normativa</h2>
-          <p className="text-xs text-muted-foreground">Define los requisitos del expediente y la normativa con la que se evalúa.</p>
-        </div>
+          <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+            <Info size={14} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+            En ideación aún no hace falta. La modalidad, la opción, la fase de presentación y la línea se eligen al pasar el proyecto a
+            Estructuración, antes de que Hugo evalúe el expediente.
+          </p>
+        </section>
+      ) : (
+        <section className="space-y-4 border-t border-border/70 pt-5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Clasificación normativa</h2>
+            <p className="text-xs text-muted-foreground">Define los requisitos del expediente y la normativa con la que se evalúa.</p>
+          </div>
 
-        <CampoTarjetas
-          nombre="modalidad"
-          etiqueta="Modalidad"
-          opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
-          valor={datos.modalidad}
-          onCambio={(modalidad) => cambiarAdmision({ modalidad })}
-          errores={errores.modalidad}
-          marca={marcas.modalidad}
-          className="sm:grid-cols-2"
-        />
-
-        <CampoTarjetas
-          nombre="opcion"
-          etiqueta="Opción de vinculación"
-          opciones={OPCIONES.map((o) => ({ valor: o, ...OPCIONES_VINCULACION[o] }))}
-          valor={datos.opcion}
-          onCambio={(opcion) => cambiarAdmision({ opcion })}
-          errores={errores.opcion}
-          marca={marcas.opcion}
-          className="sm:grid-cols-2"
-        />
-
-        <CampoTarjetas
-          nombre="fase"
-          etiqueta="Fase de presentación"
-          opciones={FASES.map((f) => ({ valor: f, ...FASES_PROYECTO[f] }))}
-          valor={datos.fase}
-          onCambio={cambiar("fase")}
-          errores={errores.fase}
-          marca={marcas.fase}
-          className="sm:grid-cols-2"
-        />
-
-        <div className="space-y-2">
-          <CampoSeleccion
-            id="lineaInversion"
-            etiqueta="Línea de inversión"
-            placeholder={datos.modalidad && datos.opcion ? "Elige la línea de inversión" : "Elige primero la modalidad y la opción"}
-            opciones={datos.modalidad && datos.opcion ? lineasAdmitidas(datos.modalidad, datos.opcion).map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
-            valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
-            onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
-            errores={errores.lineaInversion}
-            marca={marcas.lineaInversion}
-            deshabilitado={!datos.modalidad || !datos.opcion}
+          <CampoTarjetas
+            nombre="modalidad"
+            etiqueta="Modalidad"
+            opciones={MODALIDADES.map((m) => ({ valor: m, ...MODALIDADES_PROYECTO[m] }))}
+            valor={datos.modalidad}
+            onCambio={(modalidad) => cambiarAdmision({ modalidad })}
+            errores={errores.modalidad}
+            marca={marcas.modalidad}
+            className="sm:grid-cols-2"
           />
-          {avisoLinea && (
-            <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
-              <Info size={13} className="shrink-0" />
-              {avisoLinea}
-            </p>
-          )}
-          {entidadNacional && (
-            <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
-              <Building2 size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />
-              <span>
-                Entidad nacional competente: <span className="font-medium text-slate-900 dark:text-slate-100">{entidadNacional}</span>
-              </span>
-            </p>
-          )}
-        </div>
 
-        <CampoTarjetas
-          nombre="tipoIntervencion"
-          etiqueta="Tipo de intervención"
-          opciones={TIPOS.map((t) => ({ valor: t, ...TIPOS_INTERVENCION[t] }))}
-          valor={datos.tipoIntervencion}
-          onCambio={cambiar("tipoIntervencion")}
-          errores={errores.tipoIntervencion}
-          marca={marcas.tipoIntervencion}
-          className="sm:grid-cols-3"
-        />
+          <CampoTarjetas
+            nombre="opcion"
+            etiqueta="Opción de vinculación"
+            opciones={OPCIONES.map((o) => ({ valor: o, ...OPCIONES_VINCULACION[o] }))}
+            valor={datos.opcion}
+            onCambio={(opcion) => cambiarAdmision({ opcion })}
+            errores={errores.opcion}
+            marca={marcas.opcion}
+            className="sm:grid-cols-2"
+          />
 
-        {tipologiasDe(datos.lineaInversion || null).length > 0 && (
-          <div className="space-y-1">
+          <CampoTarjetas
+            nombre="fase"
+            etiqueta="Fase de presentación"
+            opciones={FASES.map((f) => ({ valor: f, ...FASES_PROYECTO[f] }))}
+            valor={datos.fase}
+            onCambio={cambiar("fase")}
+            errores={errores.fase}
+            marca={marcas.fase}
+            className="sm:grid-cols-2"
+          />
+
+          <div className="space-y-2">
             <CampoSeleccion
-              id="tipologia"
-              etiqueta="Tipología del Anexo 1"
-              placeholder="Elige la tipología"
-              opciones={tipologiasDe(datos.lineaInversion || null).map((t) => TIPOLOGIAS[t].nombre)}
-              valor={datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : ""}
-              onCambio={(v) => cambiar("tipologia")(tipologiaPorNombre(v) ?? "")}
-              errores={errores.tipologia}
-              marca={marcas.tipologia}
+              id="lineaInversion"
+              etiqueta="Línea de inversión"
+              placeholder={datos.modalidad && datos.opcion ? "Elige la línea de inversión" : "Elige primero la modalidad y la opción"}
+              opciones={datos.modalidad && datos.opcion ? lineasAdmitidas(datos.modalidad, datos.opcion).map((l) => NOMBRES_LINEA_INVERSION[l]) : []}
+              valor={datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : ""}
+              onCambio={(v) => cambiar("lineaInversion")(lineaPorNombre(v) ?? "")}
+              errores={errores.lineaInversion}
+              marca={marcas.lineaInversion}
+              deshabilitado={!datos.modalidad || !datos.opcion}
             />
-            <p className="text-xs text-muted-foreground">
-              {datos.tipologia
-                ? TIPOLOGIAS[datos.tipologia].descripcion
-                : "Cada tipología tiene sus propios requisitos sectoriales en el Anexo 1."}
-            </p>
+            {avisoLinea && (
+              <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                <Info size={13} className="shrink-0" />
+                {avisoLinea}
+              </p>
+            )}
+            {entidadNacional && (
+              <p className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
+                <Building2 size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />
+                <span>
+                  Entidad nacional competente: <span className="font-medium text-slate-900 dark:text-slate-100">{entidadNacional}</span>
+                </span>
+              </p>
+            )}
           </div>
-        )}
 
-        <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
-      </section>
-
-      <section className="space-y-4 border-t border-border/70 pt-5">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">3. Identificación del proyecto</h2>
-          <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-          <CampoTexto
-            id="nombre"
-            etiqueta="Nombre tentativo del proyecto"
-            placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
-            ayuda="La MGA asigna el nombre definitivo al registrar los objetivos. Lo actualizas con el BPIN en Datos de registro."
-            valor={datos.nombre}
-            onCambio={cambiar("nombre")}
-            errores={errores.nombre}
-            marca={marcas.nombre}
+          <CampoTarjetas
+            nombre="tipoIntervencion"
+            etiqueta="Tipo de intervención"
+            opciones={TIPOS.map((t) => ({ valor: t, ...TIPOS_INTERVENCION[t] }))}
+            valor={datos.tipoIntervencion}
+            onCambio={cambiar("tipoIntervencion")}
+            errores={errores.tipoIntervencion}
+            marca={marcas.tipoIntervencion}
+            className="sm:grid-cols-3"
           />
-          <CampoTexto
-            id="bpin"
-            etiqueta="Código BPIN (opcional)"
-            placeholder="Solo números"
-            inputMode="numeric"
-            maxLength={20}
-            valor={datos.bpin}
-            onCambio={cambiar("bpin")}
-            errores={errores.bpin}
-            marca={marcas.bpin}
-          />
-        </div>
 
-        <div className="space-y-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <label htmlFor="descripcion" className="text-sm font-medium">
-              Descripción (opcional)
-            </label>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {longitudDescripcion} / {MAX_DESCRIPCION}
-            </span>
+          {tipologiasDe(datos.lineaInversion || null).length > 0 && (
+            <div className="space-y-1">
+              <CampoSeleccion
+                id="tipologia"
+                etiqueta="Tipología del Anexo 1"
+                placeholder="Elige la tipología"
+                opciones={tipologiasDe(datos.lineaInversion || null).map((t) => TIPOLOGIAS[t].nombre)}
+                valor={datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : ""}
+                onCambio={(v) => cambiar("tipologia")(tipologiaPorNombre(v) ?? "")}
+                errores={errores.tipologia}
+                marca={marcas.tipologia}
+              />
+              <p className="text-xs text-muted-foreground">
+                {datos.tipologia
+                  ? TIPOLOGIAS[datos.tipologia].descripcion
+                  : "Cada tipología tiene sus propios requisitos sectoriales en el Anexo 1."}
+              </p>
+            </div>
+          )}
+
+          <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
+        </section>
+      )}
+
+      {datos.estado && (
+
+        <section className="space-y-4 border-t border-border/70 pt-5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">3. Identificación del proyecto</h2>
+            <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
           </div>
-          <textarea
-            id="descripcion"
-            rows={4}
-            maxLength={MAX_DESCRIPCION}
-            placeholder="Ej. Alcance general, población beneficiaria o necesidad que atiende el proyecto"
-            value={datos.descripcion}
-            onChange={(e) => cambiar("descripcion")(e.target.value)}
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-          />
-          <MarcaHugo fuente={marcas.descripcion} />
-        </div>
-      </section>
+
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <CampoTexto
+              id="nombre"
+              etiqueta="Nombre tentativo del proyecto"
+              placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
+              ayuda="La MGA asigna el nombre definitivo al registrar los objetivos. Lo actualizas con el BPIN en Datos de registro."
+              valor={datos.nombre}
+              onCambio={cambiar("nombre")}
+              errores={errores.nombre}
+              marca={marcas.nombre}
+            />
+            <CampoTexto
+              id="bpin"
+              etiqueta="Código BPIN (opcional)"
+              placeholder="Solo números"
+              inputMode="numeric"
+              maxLength={20}
+              valor={datos.bpin}
+              onCambio={cambiar("bpin")}
+              errores={errores.bpin}
+              marca={marcas.bpin}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="descripcion" className="text-sm font-medium">
+                {ideacion ? "Necesidad o problema que atiende" : "Descripción (opcional)"}
+              </label>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {longitudDescripcion} / {MAX_DESCRIPCION}
+              </span>
+            </div>
+            <textarea
+              id="descripcion"
+              rows={4}
+              maxLength={MAX_DESCRIPCION}
+              placeholder={
+                ideacion
+                  ? "Ej. Las sedes rurales de Mistrató no tienen computadores y los estudiantes no practican lo que ven en clase"
+                  : "Ej. Alcance general, población beneficiaria o necesidad que atiende el proyecto"
+              }
+              aria-invalid={errores.descripcion ? true : undefined}
+              value={datos.descripcion}
+              onChange={(e) => cambiar("descripcion")(e.target.value)}
+              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            />
+            {errores.descripcion?.map((e) => (
+              <p key={e} className="text-sm text-destructive">{e}</p>
+            ))}
+            <MarcaHugo fuente={marcas.descripcion} />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

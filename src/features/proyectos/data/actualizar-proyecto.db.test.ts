@@ -34,6 +34,19 @@ describe("actualizarProyecto contra Postgres", () => {
     expect(guardado).toMatchObject({ estado: "en_formulacion", origen: "externo", formuladoPor: "Secretaría de Planeación" });
   });
 
+  it("guarda un proyecto en ideación sin clasificación y lo pasa a estructuración al completarla", async () => {
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    const sinClasificacion = { ...cambios("ideacion"), entidad: null, modalidad: null, opcion: null, fase: null, lineaInversion: null, tipoIntervencion: null };
+
+    expect(await actualizarProyecto(proyecto.id, sinClasificacion)).toEqual({ id: proyecto.id });
+    const [enIdeacion] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
+    expect(enIdeacion).toMatchObject({ estado: "ideacion", modalidad: null, entidad: null });
+
+    expect(await actualizarProyecto(proyecto.id, cambios("expediente"))).toEqual({ id: proyecto.id });
+    const [estructurado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
+    expect(estructurado).toMatchObject({ estado: "expediente", modalidad: "oxi_reconstruccion", entidad: "Gobernación de Risaralda" });
+  });
+
   it("no toca un proyecto que ya pasó por el agente evaluador", async () => {
     const proyecto = await crearProyecto({ estado: "expediente" });
     await crearEvaluacion(proyecto.id);

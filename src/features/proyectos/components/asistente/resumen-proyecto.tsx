@@ -9,8 +9,11 @@ import { TIPOLOGIAS } from "../../tipologias";
 import { TIPOS_INTERVENCION } from "../../tipos-intervencion";
 import type { CampoAsistente, DatosAsistente } from "./formulario";
 
-/** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
-const CAMPOS_OBLIGATORIOS: Exclude<CampoAsistente, "municipios">[] = ["estado", "origen", "modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
+type CampoTexto = Exclude<CampoAsistente, "municipios">;
+
+/** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. En ideación no se pide la clasificación normativa. */
+const CAMPOS_OBLIGATORIOS: CampoTexto[] = ["estado", "origen", "modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
+const CAMPOS_OBLIGATORIOS_IDEACION: CampoTexto[] = ["estado", "origen", "nombre", "descripcion"];
 
 /** Resumen progresivo de lo diligenciado, evitando filas vacías al comenzar. */
 export function ResumenProyecto({
@@ -27,7 +30,8 @@ export function ResumenProyecto({
   onEditarDatos: () => void;
 }) {
   const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
-  const completados = CAMPOS_OBLIGATORIOS.filter((c) => Boolean(datos[c]?.trim())).length;
+  const obligatorios = datos.estado === "ideacion" ? CAMPOS_OBLIGATORIOS_IDEACION : CAMPOS_OBLIGATORIOS;
+  const completados = obligatorios.filter((c) => Boolean(datos[c]?.trim())).length;
 
   const filas: [string, string | undefined][] = [
     ["Etapa", datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : undefined],
@@ -63,7 +67,7 @@ export function ResumenProyecto({
             </button>
           )}
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-            {completados}/{CAMPOS_OBLIGATORIOS.length}
+            {completados}/{obligatorios.length}
           </span>
         </div>
       </div>

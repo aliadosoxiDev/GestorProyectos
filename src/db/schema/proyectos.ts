@@ -10,18 +10,23 @@ export const proyectos = pgTable(
     /**
      * Entidad territorial beneficiaria (gobernación, alcaldía...). No es quien
      * presenta: el proyecto lo presenta el contribuyente con Aliados Oxi.
+     * Null solo en ideación: se exige al pasar a estructuración.
      */
-    entidad: text("entidad").notNull(),
+    entidad: text("entidad"),
     /** Contribuyente que financia y presenta el proyecto, si ya se conoce. */
     contribuyente: text("contribuyente"),
     departamento: text("departamento"),
     /** Municipios que cubre, todos del departamento. Vacío si el proyecto es de todo el departamento o no se eligió. */
     municipios: text("municipios").array().notNull().default([]),
-    modalidad: modalidad("modalidad").notNull().default("oxi_reconstruccion"),
-    /** Con modalidad y fase elige el catálogo de requisitos. Los proyectos anteriores quedaron en Fiducia. */
-    opcion: opcionVinculacion("opcion").notNull().default("fiducia"),
-    /** Los proyectos anteriores quedaron en factibilidad, la única fase que se evaluaba. */
-    fase: faseProyecto("fase").notNull().default("factibilidad"),
+    /**
+     * Modalidad, opción y fase eligen el catálogo de requisitos (ver `catalogoDe`).
+     * Null solo en ideación: la clasificación normativa se define al pasar a
+     * estructuración, y sin ella no se evalúa.
+     */
+    modalidad: modalidad("modalidad"),
+    opcion: opcionVinculacion("opcion"),
+    /** Fase de presentación: prefactibilidad o factibilidad. */
+    fase: faseProyecto("fase"),
     /** Null en proyectos creados antes de pedirla: el evaluador no recibe requisitos sectoriales. */
     lineaInversion: lineaInversion("linea_inversion"),
     /** Null en proyectos creados antes de pedirlo. */

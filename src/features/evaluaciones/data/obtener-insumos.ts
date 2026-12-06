@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, proyectos, requisitos } from "@/db/schema";
+import { catalogoDe } from "@/features/proyectos/clasificacion";
 
 /**
  * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su
@@ -11,13 +12,16 @@ import { documentos, proyectos, requisitos } from "@/db/schema";
 export async function obtenerInsumos(proyectoId: string) {
   const proyecto = await db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) });
   if (!proyecto) return null;
+  const clasificacion = catalogoDe(proyecto);
+  // `solicitarEvaluacion` ya lo impide: un proyecto en ideación no se evalúa.
+  if (!clasificacion || !proyecto.entidad) throw new Error(`El proyecto ${proyectoId} no tiene clasificación normativa ni entidad beneficiaria`);
 
   const [catalogo, docs] = await Promise.all([
     db.query.requisitos.findMany({
       where: and(
-        eq(requisitos.modalidad, proyecto.modalidad),
-        eq(requisitos.opcion, proyecto.opcion),
-        eq(requisitos.fase, proyecto.fase),
+        eq(requisitos.modalidad, clasificacion.modalidad),
+        eq(requisitos.opcion, clasificacion.opcion),
+        eq(requisitos.fase, clasificacion.fase),
         eq(requisitos.activo, true),
       ),
       orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
@@ -30,5 +34,5 @@ export async function obtenerInsumos(proyectoId: string) {
     }),
   ]);
 
-  return { proyecto, requisitos: catalogo, documentos: docs };
+  return { proyecto: { ...proyecto, ...clasificacion, entidad: proyecto.entidad }, requisitos: catalogo, documentos: docs };
 }
