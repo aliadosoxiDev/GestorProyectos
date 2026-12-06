@@ -26,12 +26,15 @@ function cuando(fecha: Date, ahora: Date) {
 export function HistorialChat({
   proyectoId,
   activaId,
+  enCurso,
   pantallaCompleta = false,
   onAbrir,
   onBorrada,
 }: {
   proyectoId: string | null;
   activaId: string;
+  /** Conversaciones con una respuesta llegando en este momento. */
+  enCurso: ReadonlySet<string>;
   pantallaCompleta?: boolean;
   /** Resuelve cuando la conversación ya se cargó en el chat. */
   onAbrir: (id: string) => Promise<void>;
@@ -128,6 +131,11 @@ export function HistorialChat({
                     <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-200">{c.titulo}</span>
                     {abriendo === c.id ? (
                       <Loader2Icon className="size-3.5 shrink-0 animate-spin text-slate-500 dark:text-slate-400" aria-label="Abriendo" />
+                    ) : enCurso.has(c.id) ? (
+                      <span className="flex shrink-0 items-center gap-x-1.5 text-xs text-blue-700 dark:text-blue-300">
+                        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                        Respondiendo
+                      </span>
                     ) : (
                       <time
                         dateTime={c.actualizada.toISOString()}

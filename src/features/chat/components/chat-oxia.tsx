@@ -3,7 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
 import { StrokeText } from "@/components/ui/stroke-text";
@@ -149,10 +149,14 @@ export function ChatOxia({
   /** Si el panel se puede cerrar (el flotante del inicio), muestra el botón y Escape lo cierra. */
   onCerrar?: () => void;
 }) {
-  // Cambiar la llave reinicia useChat con otra conversación.
-  const [conversacion, setConversacion] = useState<ConversacionInicial>(
-    () => inicial ?? { id: crypto.randomUUID(), mensajes: [] },
-  );
+  // Conversaciones montadas: la visible y las que siguen respondiendo en
+  // segundo plano. Desmontar una a media respuesta perdía el stream y el
+  // indicador de lo que Hugo estaba haciendo.
+  const [montadas, setMontadas] = useState<ConversacionInicial[]>(() => [
+    inicial ?? { id: crypto.randomUUID(), mensajes: [] },
+  ]);
+  const [activaId, setActivaId] = useState(() => montadas[0]!.id);
+  const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(() => new Set());
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
   const [hayMensajes, setHayMensajes] = useState(() => (inicial?.mensajes.length ?? 0) > 0);
@@ -184,20 +188,42 @@ export function ChatOxia({
     onCerrar?.();
   };
 
-  const nueva = () => {
-    setConversacion({ id: crypto.randomUUID(), mensajes: [] });
-    setHayMensajes(false);
+  const alCambiarOcupado = useCallback((id: string, ocupado: boolean) => {
+    setEnCurso((actual) => {
+      if (actual.has(id) === ocupado) return actual;
+      const siguiente = new Set(actual);
+      if (ocupado) siguiente.add(id);
+      else siguiente.delete(id);
+      return siguiente;
+    });
+  }, []);
+
+  /** Muestra `c` y desmonta las que ya no hacen falta: ni visibles ni respondiendo. */
+  const activar = (c: ConversacionInicial) => {
+    setMontadas((lista) => [...lista.filter((x) => x.id !== c.id && enCurso.has(x.id)), lista.find((x) => x.id === c.id) ?? c]);
+    setActivaId(c.id);
     setVista("chat");
   };
 
-  const abrir = async (id: string) => {
-    if (id !== conversacion.id) {
-      const cargada = await abrirConversacion(proyectoId, id);
-      setConversacion(cargada);
-      setHayMensajes(cargada.mensajes.length > 0);
-    }
-    setVista("chat");
+  const nueva = () => {
+    activar({ id: crypto.randomUUID(), mensajes: [] });
+    setHayMensajes(false);
   };
+
+  const abrir = async (id: string) => {
+    // Si sigue montada (por ejemplo, respondiendo), se muestra tal cual está.
+    const montada = montadas.find((c) => c.id === id);
+    if (montada) {
+      activar(montada);
+      return;
+    }
+    const cargada = await abrirConversacion(proyectoId, id);
+    activar(cargada);
+    setHayMensajes(cargada.mensajes.length > 0);
+  };
+
+  // Hay una respuesta en curso en otra conversación: el historial lo avisa.
+  const otraEnCurso = [...enCurso].some((id) => id !== activaId);
 
   const mostrarHalo = tieneDocumentos && vista === "chat" && !hayMensajes;
 
@@ -239,13 +265,25 @@ export function ChatOxia({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+                className="relative text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
-                aria-label={vista === "chat" ? "Ver historial" : "Volver a la conversación"}
-                title={vista === "chat" ? "Historial" : "Volver a la conversación"}
+                aria-label={
+                  vista === "chat"
+                    ? otraEnCurso
+                      ? "Ver historial. Hugo está respondiendo en otra conversación"
+                      : "Ver historial"
+                    : "Volver a la conversación"
+                }
+                title={vista === "chat" ? (otraEnCurso ? "Historial. Hugo está respondiendo en otra conversación" : "Historial") : "Volver a la conversación"}
                 aria-pressed={vista === "historial"}
               >
                 {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
+                {vista === "chat" && otraEnCurso && (
+                  <span
+                    aria-hidden
+                    className="absolute top-1 right-1 size-2 animate-pulse rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-[#0d0e12]"
+                  />
+                )}
               </Button>
               <Button
                 variant="ghost"
@@ -288,33 +326,38 @@ export function ChatOxia({
           {vista === "historial" && (
             <HistorialChat
               proyectoId={proyectoId}
-              activaId={conversacion.id}
+              activaId={activaId}
+              enCurso={enCurso}
               pantallaCompleta={pantallaCompleta}
               onAbrir={abrir}
               onBorrada={(id) => {
-                if (id === conversacion.id) {
-                  setConversacion({ id: crypto.randomUUID(), mensajes: [] });
-                  setHayMensajes(false);
-                }
+                setMontadas((lista) => lista.filter((c) => c.id !== id));
+                if (id === activaId) nueva();
               }}
             />
           )}
-          {/* Oculta y no desmontada: una respuesta en curso sigue llegando mientras se mira el historial. */}
-          <div className={vista === "historial" ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
-            <Conversacion
-              key={conversacion.id}
-              proyectoId={proyectoId}
-              conversacionId={conversacion.id}
-              mensajesIniciales={conversacion.mensajes}
-              modelos={modelos}
-              modelo={modelo}
-              onModelo={setModelo}
-              esfuerzo={esfuerzo}
-              onEsfuerzo={setEsfuerzo}
-              pantallaCompleta={pantallaCompleta}
-              onTieneMensajes={setHayMensajes}
-            />
-          </div>
+          {/* Ocultas y no desmontadas: una respuesta en curso sigue llegando mientras se mira el historial u otra conversación. */}
+          {montadas.map((c) => {
+            const visible = vista === "chat" && c.id === activaId;
+            return (
+              <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <Conversacion
+                  proyectoId={proyectoId}
+                  conversacionId={c.id}
+                  mensajesIniciales={c.mensajes}
+                  activa={c.id === activaId}
+                  modelos={modelos}
+                  modelo={modelo}
+                  onModelo={setModelo}
+                  esfuerzo={esfuerzo}
+                  onEsfuerzo={setEsfuerzo}
+                  pantallaCompleta={pantallaCompleta}
+                  onTieneMensajes={setHayMensajes}
+                  onOcupado={alCambiarOcupado}
+                />
+              </div>
+            );
+          })}
         </>
       ) : (
         <div className="flex flex-1 items-center justify-center p-4">
@@ -331,6 +374,7 @@ function Conversacion({
   proyectoId,
   conversacionId,
   mensajesIniciales,
+  activa,
   modelos,
   modelo,
   onModelo,
@@ -338,10 +382,13 @@ function Conversacion({
   onEsfuerzo,
   pantallaCompleta,
   onTieneMensajes,
+  onOcupado,
 }: {
   proyectoId: string | null;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
+  /** La que se ve. Las demás siguen montadas solo para terminar su respuesta. */
+  activa: boolean;
   modelos: OpcionModelo[];
   modelo: string | undefined;
   onModelo: (id: string) => void;
@@ -349,6 +396,7 @@ function Conversacion({
   onEsfuerzo: (esfuerzo: Esfuerzo) => void;
   pantallaCompleta: boolean;
   onTieneMensajes: (tiene: boolean) => void;
+  onOcupado: (conversacionId: string, ocupado: boolean) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
   const textos = textosDe(proyectoId);
@@ -382,12 +430,18 @@ function Conversacion({
   const leyo = pasos.length === 0 ? textos.sinConsultas : soloConsultoBiblioteca(ultimo) ? "Consultó la biblioteca en" : textos.leyo;
 
   useEffect(() => {
-    onTieneMensajes(messages.length > 0);
-  }, [messages.length, onTieneMensajes]);
+    if (activa) onTieneMensajes(messages.length > 0);
+  }, [activa, messages.length, onTieneMensajes]);
 
   useEffect(() => {
-    final.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [messages, status]);
+    onOcupado(conversacionId, ocupado);
+  }, [conversacionId, ocupado, onOcupado]);
+
+  useEffect(() => () => onOcupado(conversacionId, false), [conversacionId, onOcupado]);
+
+  useEffect(() => {
+    if (activa) final.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [activa, messages, status]);
 
   const enviar = (texto: string, idModelo = modelo) => {
     const limpio = texto.trim();
@@ -398,6 +452,9 @@ function Conversacion({
   };
 
   const heroVacio = messages.length === 0;
+  // Abierta desde el historial con la pregunta sin respuesta guardada: Hugo
+  // sigue respondiendo en el servidor (por ejemplo, tras recargar la página).
+  const sinRespuestaAun = !preguntoAqui && !ocupado && !error && ultimo?.role === "user";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -466,6 +523,12 @@ function Conversacion({
               </div>
             );
           })}
+
+          {sinRespuestaAun && (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Hugo todavía no termina esta respuesta. Abre de nuevo la conversación en un momento para verla.
+            </p>
+          )}
 
           {error && (
             <p
