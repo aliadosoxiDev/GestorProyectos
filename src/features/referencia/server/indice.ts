@@ -23,8 +23,23 @@ const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]
 
 const PREFIJO_APP = "app/";
 
+/**
+ * Tiempo máximo que un archivo puede seguir sin estado. La extracción tarda
+ * segundos; si Inngest nunca recibió o nunca procesó el evento (la función no
+ * está sincronizada, el servidor de Inngest está apagado), el archivo se
+ * quedaría "leyendo" para siempre y la pantalla refrescándose. Pasado este
+ * plazo se muestra como dañado y se pide subirlo otra vez.
+ */
+const MAX_LEYENDO_MS = 10 * 60 * 1000;
+
+/** El estado que se muestra: null solo mientras está dentro del plazo de lectura. */
+function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "createdAt">, ahora: number) {
+  if (fila.estado !== null) return fila.estado;
+  return ahora - fila.createdAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
+}
+
 /** Un archivo subido desde la app, con la forma de los del índice. */
-export function documentoDeFila(fila: FilaBiblioteca): DocumentoReferencia {
+export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): DocumentoReferencia {
   return {
     id: fila.slug,
     titulo: fila.titulo,
@@ -40,14 +55,15 @@ export function documentoDeFila(fila: FilaBiblioteca): DocumentoReferencia {
     sha256: fila.sha256 ?? "",
     tokens: fila.tokens,
     ...(fila.estado === "texto" ? { ruta: `${PREFIJO_APP}${fila.id}` } : {}),
-    subido: { storagePath: fila.storagePath, mimeType: fila.mimeType, estado: fila.estado },
+    subido: { storagePath: fila.storagePath, mimeType: fila.mimeType, estado: estadoVisible(fila, ahora) },
   };
 }
 
 /** Repositorio y app juntos. Un slug de la app que choque con un id del repositorio no entra. */
 export function unirIndice(indice: IndiceReferencia, filas: FilaBiblioteca[]): IndiceReferencia {
   const ids = new Set(indice.documentos.map((d) => d.id));
-  return { documentos: [...indice.documentos, ...filas.filter((f) => !ids.has(f.slug)).map(documentoDeFila)] };
+  const ahora = Date.now();
+  return { documentos: [...indice.documentos, ...filas.filter((f) => !ids.has(f.slug)).map((f) => documentoDeFila(f, ahora))] };
 }
 
 /**

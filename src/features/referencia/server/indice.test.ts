@@ -72,6 +72,21 @@ describe("índice unido de la biblioteca", () => {
     expect(subido.ruta).toBeUndefined();
   });
 
+  it("un archivo que lleva más de diez minutos sin leerse se muestra dañado, no leyendo", async () => {
+    const hace = (min: number) => new Date(Date.now() - min * 60 * 1000);
+    m.listar.mockResolvedValue([
+      fila({ slug: "reciente", estado: null, createdAt: hace(2) }),
+      fila({ slug: "atascado", estado: null, createdAt: hace(11) }),
+    ]);
+
+    const estados = (await obtenerIndiceCompleto()).documentos.slice(-2).map((d) => [d.id, d.subido?.estado]);
+
+    expect(estados).toEqual([
+      ["reciente", null],
+      ["atascado", "danado"],
+    ]);
+  });
+
   it("un slug que choca con un id del repositorio no tapa el documento original", () => {
     const repetido = INDICE.documentos[0].id;
     const { documentos } = unirIndice(INDICE, [fila({ slug: repetido })]);
