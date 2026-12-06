@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import indice from "../../../../data/referencia/indice.json";
-import { ENTREGABLES_DE, ORDEN_CATEGORIAS, categoriaDe, formatoDe } from "../categorias";
+import { CATEGORIAS, ENTREGABLES_DE, ORDEN_CATEGORIAS, categoriaDe, formatoDe } from "../categorias";
 
 type Doc = { id: string; tipo: "normativa" | "lista" | "plantilla" | "ejemplo"; archivo: string };
 const documentos = indice.documentos as Doc[];
@@ -16,6 +16,14 @@ describe("categorías de la biblioteca", () => {
     expect(categoriaDe({ id: "encuesta-diagnostica-tic", tipo: "plantilla" })).toBe("diagnosticos");
     expect(categoriaDe({ id: "ejemplo-cronograma", tipo: "ejemplo" })).toBe("diagnosticos");
     expect(categoriaDe({ id: "plantilla-cronograma", tipo: "plantilla" })).toBe("plantillas");
+  });
+
+  it("separa lo externo del conocimiento propio de Aliados Oxi", () => {
+    const propios = documentos.filter((d) => CATEGORIAS[categoriaDe(d)].origen === "propia").map((d) => d.id);
+    expect(propios).toHaveLength(13);
+    expect(propios).toContain("certificado-alcalde");
+    expect(propios).toContain("ejemplo-presupuesto");
+    expect(CATEGORIAS[categoriaDe({ id: "anexo-1-requisitos-viabilidad", tipo: "normativa" })].origen).toBe("externa");
   });
 
   it("los entregables apuntan a archivos que existen en el índice", () => {

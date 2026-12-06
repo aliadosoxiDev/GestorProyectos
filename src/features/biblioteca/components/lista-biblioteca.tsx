@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { ORIGENES, type OrigenBiblioteca } from "../categorias";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
 
@@ -14,6 +15,8 @@ const EXTENSION_DE_FORMATO: Record<string, string> = {
   Word: ".docx",
   Excel: ".xlsx",
 };
+
+const ORDEN_ORIGENES = Object.keys(ORIGENES) as OrigenBiblioteca[];
 
 function normalizar(texto: string) {
   return texto
@@ -29,7 +32,8 @@ function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
 }
 
 /**
- * Cuadrícula limpia con los archivos originales de la ART agrupados por uso.
+ * Cuadrícula con los archivos de la biblioteca: primero lo externo (ART,
+ * ministerios) y luego lo propio de Aliados Oxi, cada parte agrupada por uso.
  * Al elegir un archivo se abre su página de detalle con aplicabilidad y visor.
  */
 export function ListaBiblioteca({
@@ -145,26 +149,40 @@ export function ListaBiblioteca({
           </Button>
         </div>
       ) : (
-        <div className="space-y-8">
-          {gruposFiltrados.map((g) => (
-            <section key={g.categoria} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-4 border-b border-slate-200/80 pb-2 dark:border-white/10">
+        <div className="space-y-10">
+          {ORDEN_ORIGENES.map((origen) => {
+            const delOrigen = gruposFiltrados.filter((g) => g.origen === origen);
+            if (delOrigen.length === 0) return null;
+            return (
+              <section key={origen} aria-labelledby={`origen-${origen}`} className="space-y-6">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{g.nombre}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{g.descripcion}</p>
+                  <h2 id={`origen-${origen}`} className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    {ORIGENES[origen].nombre}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{ORIGENES[origen].descripcion}</p>
                 </div>
-                <span className="shrink-0 text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                  {g.archivos.length} {g.archivos.length === 1 ? "archivo" : "archivos"}
-                </span>
-              </div>
+                {delOrigen.map((g) => (
+                  <section key={g.categoria} className="space-y-3">
+                    <div className="flex items-baseline justify-between gap-4 border-b border-slate-200/80 pb-2 dark:border-white/10">
+                      <div>
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{g.nombre}</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{g.descripcion}</p>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-slate-400 dark:text-slate-500">
+                        {g.archivos.length} {g.archivos.length === 1 ? "archivo" : "archivos"}
+                      </span>
+                    </div>
 
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {g.archivos.map((a) => (
-                  <TarjetaArchivo key={a.id} archivo={a} href={hrefDocumentoBiblioteca(a.id, filtro)} />
+                    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                      {g.archivos.map((a) => (
+                        <TarjetaArchivo key={a.id} archivo={a} href={hrefDocumentoBiblioteca(a.id, filtro)} />
+                      ))}
+                    </div>
+                  </section>
                 ))}
-              </div>
-            </section>
-          ))}
+              </section>
+            );
+          })}
         </div>
       )}
     </div>

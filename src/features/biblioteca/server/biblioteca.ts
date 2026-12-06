@@ -5,7 +5,17 @@ import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion"
 import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { bloquesDeTexto, type Bloque } from "@/features/requisitos/fuente";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/documentos";
-import { CATEGORIAS, ENTREGABLES_DE, LECTORES, ORDEN_CATEGORIAS, categoriaDe, formatoDe, type CategoriaBiblioteca } from "../categorias";
+import {
+  CATEGORIAS,
+  ENTREGABLES_DE,
+  LECTORES,
+  ORDEN_CATEGORIAS,
+  ORIGENES,
+  categoriaDe,
+  formatoDe,
+  type CategoriaBiblioteca,
+  type OrigenBiblioteca,
+} from "../categorias";
 import type { FiltroBiblioteca } from "../schemas";
 
 /** Sección navegable de un documento extenso (por ejemplo, una línea del Anexo 1). */
@@ -26,6 +36,8 @@ export type ArchivoBiblioteca = {
   extension: string;
   categoria: CategoriaBiblioteca;
   categoriaNombre: string;
+  origen: OrigenBiblioteca;
+  origenNombre: string;
   /** Modalidades, opciones y fases específicas. Vacío si aplica a todas. */
   modalidades: string[];
   opciones: string[];
@@ -42,6 +54,7 @@ export type ArchivoBiblioteca = {
 
 export type GrupoBiblioteca = {
   categoria: CategoriaBiblioteca;
+  origen: OrigenBiblioteca;
   nombre: string;
   descripcion: string;
   archivos: ArchivoBiblioteca[];
@@ -79,6 +92,8 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     ...formatoDe(doc.archivo),
     categoria,
     categoriaNombre: CATEGORIAS[categoria].nombre,
+    origen: CATEGORIAS[categoria].origen,
+    origenNombre: ORIGENES[CATEGORIAS[categoria].origen].nombre,
     modalidades,
     opciones,
     fases,
@@ -97,7 +112,7 @@ async function textoCompleto(doc: DocumentoReferencia) {
   return partes.join("\n\n");
 }
 
-/** Los archivos de la ART que aplican al filtro, agrupados por su uso. */
+/** Los archivos que aplican al filtro, agrupados por su uso (las categorías ya vienen ordenadas por origen). */
 export function prepararBiblioteca(filtro: FiltroBiblioteca): Biblioteca {
   const visibles = INDICE.documentos.filter((d) => aplica(d, filtro));
   const grupos = ORDEN_CATEGORIAS.map((categoria) => ({

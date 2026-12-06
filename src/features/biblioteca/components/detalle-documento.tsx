@@ -18,7 +18,7 @@ import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { VisorDocumento } from "./visor-documento";
 
 /**
- * Página de detalle de un documento de la ART: muestra dónde aplica
+ * Página de detalle de un documento de la biblioteca: muestra dónde aplica
  * (modalidad, opción, fase y entregables), quién lo lee, descarga y visor.
  */
 export function DetalleDocumento({
@@ -41,9 +41,14 @@ export function DetalleDocumento({
           <span>Volver a la biblioteca</span>
         </Link>
 
-        <span className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
-          {archivo.categoriaNombre}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
+            {archivo.origenNombre}
+          </span>
+          <span className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
+            {archivo.categoriaNombre}
+          </span>
+        </div>
       </div>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#121824]">

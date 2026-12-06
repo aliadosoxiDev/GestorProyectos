@@ -2,22 +2,35 @@ import type { DocumentoRequisito } from "@/db/schema";
 import type { DocumentoReferencia, UsoReferencia } from "@/features/referencia/server/referencia";
 
 /**
- * Cómo se agrupan en la biblioteca los archivos de la ART: por el uso que se
- * les da al armar un expediente, más fino que el `tipo` del índice (que separa
- * lo que el modelo recibe primero). Los modelos de certificado y los
- * diagnósticos son plantillas en el índice, pero se buscan aparte.
+ * De dónde viene un archivo: lo que expiden el Estado y sus entidades (ART,
+ * ministerios, decretos) o el conocimiento propio de Aliados Oxi. Decidido con
+ * Paula el 2026-12-05 para no mezclar lo obligatorio con lo metodológico.
+ */
+export const ORIGENES = {
+  externa: { nombre: "Normativa y referentes externos", descripcion: "Lo que expiden la ART, los ministerios y el Gobierno nacional" },
+  propia: { nombre: "Conocimiento de Aliados Oxi", descripcion: "Ejemplos, diagnósticos y modelos que preparó la firma" },
+} as const;
+
+export type OrigenBiblioteca = keyof typeof ORIGENES;
+
+/**
+ * Cómo se agrupan en la biblioteca los archivos: por el uso que se les da al
+ * armar un expediente, más fino que el `tipo` del índice (que separa lo que el
+ * modelo recibe primero). Los modelos de certificado y los diagnósticos son
+ * plantillas en el índice, pero se buscan aparte. Cada categoría es de un solo
+ * origen.
  */
 export const CATEGORIAS = {
-  normativa: { nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
-  listas: { nombre: "Listas de verificación", descripcion: "Requisitos habilitantes por fase y opción, y listas de chequeo" },
-  plantillas: { nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
-  certificados: { nombre: "Modelos de certificado", descripcion: "Certificados que expide la entidad territorial" },
-  diagnosticos: { nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
-} as const;
+  normativa: { origen: "externa", nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
+  listas: { origen: "externa", nombre: "Listas de verificación", descripcion: "Requisitos habilitantes por fase y opción, y listas de chequeo" },
+  plantillas: { origen: "externa", nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
+  certificados: { origen: "propia", nombre: "Modelos de certificado", descripcion: "Certificados que se preparan para firma de la entidad territorial" },
+  diagnosticos: { origen: "propia", nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
+} as const satisfies Record<string, { origen: OrigenBiblioteca; nombre: string; descripcion: string }>;
 
 export type CategoriaBiblioteca = keyof typeof CATEGORIAS;
 
-/** Las categorías en el orden en que se muestran. */
+/** Las categorías en el orden en que se muestran: primero las externas. */
 export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as CategoriaBiblioteca[];
 
 const DIAGNOSTICOS = new Set(["encuesta-diagnostico-dotacion-ie", "encuesta-diagnostica-tic", "cuadros-diagnostico-educacion"]);

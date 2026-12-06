@@ -58,7 +58,7 @@ export default function BibliotecaPage({ searchParams }: PageProps<"/biblioteca"
           <FoldText text="Biblioteca" hoverRefold refoldRadius={60} />
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Archivos originales de la Agencia de Renovación del Territorio (ART): normativa, listas de verificación, plantillas y modelos. Elige uno para ver dónde aplica, leerlo o descargarlo.
+          La normativa y los formatos que expiden la Agencia de Renovación del Territorio (ART) y los ministerios, y el conocimiento propio de Aliados Oxi. Elige un archivo para ver dónde aplica, leerlo o descargarlo.
         </p>
       </div>
       <Suspense fallback={<Cargando />}>
