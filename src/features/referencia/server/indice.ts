@@ -24,18 +24,24 @@ const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]
 const PREFIJO_APP = "app/";
 
 /**
- * Tiempo máximo que un archivo puede seguir sin estado. La extracción tarda
- * segundos; si Inngest nunca recibió o nunca procesó el evento (la función no
- * está sincronizada, el servidor de Inngest está apagado), el archivo se
- * quedaría "leyendo" para siempre y la pantalla refrescándose. Pasado este
- * plazo se muestra como dañado y se pide subirlo otra vez.
+ * Tiempo máximo que un archivo puede seguir sin estado desde su último avance.
+ * La extracción y la clasificación tardan segundos o pocos minutos; si Inngest
+ * nunca recibió o nunca procesó el evento (la función no está sincronizada, el
+ * servidor de Inngest está apagado), el archivo se quedaría "leyendo" para
+ * siempre y la pantalla refrescándose. Pasado este plazo se muestra como dañado
+ * y se pide subirlo otra vez.
  */
 const MAX_LEYENDO_MS = 10 * 60 * 1000;
 
-/** El estado que se muestra: null solo mientras está dentro del plazo de lectura. */
-export function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "createdAt">, ahora = Date.now()) {
+/**
+ * El estado que se muestra: null solo mientras está dentro del plazo. El plazo
+ * cuenta desde `updatedAt`, que avanza al guardar el texto extraído: así la
+ * clasificación de Hugo tiene su propio margen y un archivo que sí avanza no
+ * se da por dañado (ni deja subirlo otra vez como si no existiera).
+ */
+export function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "updatedAt">, ahora = Date.now()) {
   if (fila.estado !== null) return fila.estado;
-  return ahora - fila.createdAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
+  return ahora - fila.updatedAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
 }
 
 /** Un archivo subido desde la app, con la forma de los del índice. */

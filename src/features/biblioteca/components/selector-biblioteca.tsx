@@ -7,7 +7,7 @@ import { IconoDocumento } from "@/features/proyectos/components/icono-documento"
 import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
-import type { FiltroBiblioteca } from "../schemas";
+import type { FiltroBiblioteca, FiltroServidor } from "../schemas";
 
 const TODAS = "todas";
 
@@ -29,7 +29,7 @@ export function SelectorBiblioteca({
   onLimpiarTodo,
 }: {
   filtro: FiltroBiblioteca;
-  onCambiarFiltro: (cambio: Partial<Record<keyof FiltroBiblioteca, string>>) => void;
+  onCambiarFiltro: (cambio: Partial<Record<keyof FiltroServidor, string>>) => void;
   formato: string;
   formatosDisponibles: { nombre: string; extension: string }[];
   onCambiarFormato: (formato: string) => void;

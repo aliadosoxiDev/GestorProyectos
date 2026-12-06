@@ -78,17 +78,20 @@ describe("índice unido de la biblioteca", () => {
     expect(subido.ruta).toBeUndefined();
   });
 
-  it("un archivo que lleva más de diez minutos sin leerse se muestra dañado, no leyendo", async () => {
+  it("un archivo que lleva más de diez minutos sin avanzar se muestra dañado, no leyendo", async () => {
     const hace = (min: number) => new Date(Date.now() - min * 60 * 1000);
     m.listar.mockResolvedValue([
-      fila({ slug: "reciente", estado: null, createdAt: hace(2) }),
-      fila({ slug: "atascado", estado: null, createdAt: hace(11) }),
+      fila({ slug: "reciente", estado: null, createdAt: hace(2), updatedAt: hace(2) }),
+      // Subido hace rato, pero el texto se guardó hace poco: Hugo lo está clasificando.
+      fila({ slug: "clasificando", estado: null, createdAt: hace(15), updatedAt: hace(3) }),
+      fila({ slug: "atascado", estado: null, createdAt: hace(11), updatedAt: hace(11) }),
     ]);
 
-    const estados = (await obtenerIndiceCompleto()).documentos.slice(-2).map((d) => [d.id, d.subido?.estado]);
+    const estados = (await obtenerIndiceCompleto()).documentos.slice(-3).map((d) => [d.id, d.subido?.estado]);
 
     expect(estados).toEqual([
       ["reciente", null],
+      ["clasificando", null],
       ["atascado", "danado"],
     ]);
   });

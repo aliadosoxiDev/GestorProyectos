@@ -5,17 +5,27 @@ import { MODALIDADES } from "@/features/proyectos/modalidades";
 import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
 import { ORDEN_CATEGORIAS, ORIGENES, type OrigenBiblioteca } from "./categorias";
 
+/** Los formatos por los que se puede filtrar la lista. */
+export const FORMATOS_FILTRO = ["PDF", "Word", "Excel"] as const;
+export type FormatoFiltro = (typeof FORMATOS_FILTRO)[number];
+
 /**
- * Qué archivos se ven: sin un campo, no se filtra por él. El origen solo
- * elige la pestaña de la lista; va en la URL para que volver del detalle
- * deje la misma pestaña.
+ * Qué archivos se ven: sin un campo, no se filtra por él. Modalidad, opción y
+ * fase los aplica el servidor. Origen, formato y búsqueda (`q`) son de la
+ * vista: los aplica la lista en el navegador y van en la URL solo para que
+ * volver del detalle deje la misma vista.
  */
 export type FiltroBiblioteca = {
   modalidad?: Modalidad;
   opcion?: OpcionVinculacion;
   fase?: FaseProyecto;
   origen?: OrigenBiblioteca;
+  formato?: FormatoFiltro;
+  q?: string;
 };
+
+/** Los campos de `FiltroBiblioteca` que filtra el servidor. */
+export type FiltroServidor = Pick<FiltroBiblioteca, "modalidad" | "opcion" | "fase">;
 
 const CLAVES_ORIGEN = Object.keys(ORIGENES) as [OrigenBiblioteca, ...OrigenBiblioteca[]];
 
@@ -25,6 +35,14 @@ export const filtroBibliotecaSchema = z.object({
   opcion: z.enum(OPCIONES).optional().catch(undefined),
   fase: z.enum(FASES).optional().catch(undefined),
   origen: z.enum(CLAVES_ORIGEN).optional().catch(undefined),
+  formato: z.enum(FORMATOS_FILTRO).optional().catch(undefined),
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => v || undefined)
+    .catch(undefined),
 });
 
 function queryDeFiltro(filtro: FiltroBiblioteca = {}) {

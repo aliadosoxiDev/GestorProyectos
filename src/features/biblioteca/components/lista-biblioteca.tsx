@@ -12,7 +12,14 @@ import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { ORIGENES, type OrigenBiblioteca } from "../categorias";
-import { hrefBiblioteca, hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
+import {
+  FORMATOS_FILTRO,
+  hrefBiblioteca,
+  hrefDocumentoBiblioteca,
+  type FiltroBiblioteca,
+  type FiltroServidor,
+  type FormatoFiltro,
+} from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
 import { MODALIDAD_CORTA, SelectorBiblioteca } from "./selector-biblioteca";
 
@@ -61,20 +68,42 @@ export function ListaBiblioteca({
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  // Mientras llega la página nueva, los controles reflejan de inmediato el filtro elegido.
-  const [filtro, setFiltro] = useOptimistic(filtroInicial);
-  const origen: TabOrigen = filtro.origen ?? "todos";
-  const [busqueda, setBusqueda] = useState("");
-  const [formato, setFormato] = useState<string>("todos");
+  // Modalidad, opción y fase las filtra el servidor. Mientras llega la página
+  // nueva, los controles reflejan de inmediato lo elegido.
+  const [servidor, setServidor] = useOptimistic<FiltroServidor>({
+    modalidad: filtroInicial.modalidad,
+    opcion: filtroInicial.opcion,
+    fase: filtroInicial.fase,
+  });
+  // Origen, formato y búsqueda los filtra la lista: cambian la URL sin volver al servidor.
+  const [origen, setOrigen] = useState<TabOrigen>(filtroInicial.origen ?? "todos");
+  const [formato, setFormato] = useState<string>(filtroInicial.formato ?? "todos");
+  const [busqueda, setBusqueda] = useState(filtroInicial.q ?? "");
 
-  const cambiarFiltro = (cambio: Partial<Record<keyof FiltroBiblioteca, string>>) =>
+  const vistaDe = (v: { origen: TabOrigen; formato: string; busqueda: string }): FiltroBiblioteca => ({
+    origen: v.origen === "todos" ? undefined : v.origen,
+    formato: FORMATOS_FILTRO.includes(v.formato as FormatoFiltro) ? (v.formato as FormatoFiltro) : undefined,
+    q: v.busqueda.trim() || undefined,
+  });
+  const filtro: FiltroBiblioteca = { ...servidor, ...vistaDe({ origen, formato, busqueda }) };
+
+  /** Cambia la vista y la deja en la URL (sin pasar por el servidor) para que volver del detalle la conserve. */
+  const cambiarVista = (cambio: Partial<{ origen: TabOrigen; formato: string; busqueda: string }>) => {
+    const nueva = { origen, formato, busqueda, ...cambio };
+    if (cambio.origen !== undefined) setOrigen(cambio.origen);
+    if (cambio.formato !== undefined) setFormato(cambio.formato);
+    if (cambio.busqueda !== undefined) setBusqueda(cambio.busqueda);
+    window.history.replaceState(null, "", hrefBiblioteca({ ...servidor, ...vistaDe(nueva) }));
+  };
+
+  const cambiarFiltro = (cambio: Partial<Record<keyof FiltroServidor, string>>) =>
     startTransition(() => {
-      const nuevo = { ...filtro };
+      const nuevo = { ...servidor };
       for (const [clave, valor] of Object.entries(cambio)) {
         Object.assign(nuevo, { [clave]: valor === TODAS ? undefined : valor });
       }
-      setFiltro(nuevo);
-      router.push(hrefBiblioteca(nuevo), { scroll: false });
+      setServidor(nuevo);
+      router.push(hrefBiblioteca({ ...filtro, ...nuevo }), { scroll: false });
     });
 
   const formatosDisponibles = useMemo(() => {
@@ -132,25 +161,22 @@ export function ListaBiblioteca({
     chipsActivos.push({
       clave: "formato",
       etiqueta: formato,
-      alQuitar: () => setFormato("todos"),
+      alQuitar: () => cambiarVista({ formato: "todos" }),
     });
   }
 
   const hayFiltroCualquiera = chipsActivos.length > 0 || Boolean(termino);
 
+  const hayFiltroServidor = Boolean(servidor.modalidad || servidor.opcion || servidor.fase);
+
   const limpiarFiltros = () => {
-    setFormato("todos");
-    if (filtro.modalidad || filtro.opcion || filtro.fase) {
-      cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS });
-    }
+    cambiarVista({ formato: "todos" });
+    if (hayFiltroServidor) cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS });
   };
 
   const restablecerTodo = () => {
-    setBusqueda("");
-    setFormato("todos");
-    if (filtro.modalidad || filtro.opcion || filtro.fase || filtro.origen) {
-      cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS, origen: TODAS });
-    }
+    cambiarVista({ origen: "todos", formato: "todos", busqueda: "" });
+    if (hayFiltroServidor) cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS });
   };
 
   return (
@@ -161,7 +187,7 @@ export function ListaBiblioteca({
             aria-label="Origen de los documentos"
             items={TABS_ORIGEN}
             value={origen}
-            onChange={(nuevo) => cambiarFiltro({ origen: nuevo === "todos" ? TODAS : nuevo })}
+            onChange={(nuevo) => cambiarVista({ origen: nuevo })}
             size="md"
           />
 
@@ -171,7 +197,7 @@ export function ListaBiblioteca({
               <Input
                 type="search"
                 value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
+                onChange={(e) => cambiarVista({ busqueda: e.target.value })}
                 placeholder="Buscar archivo o tema"
                 aria-label="Buscar en la biblioteca"
                 className="h-9 rounded-lg bg-white pr-8 pl-9 text-sm shadow-2xs dark:bg-[#121824]"
@@ -179,7 +205,7 @@ export function ListaBiblioteca({
               {busqueda && (
                 <button
                   type="button"
-                  onClick={() => setBusqueda("")}
+                  onClick={() => cambiarVista({ busqueda: "" })}
                   aria-label="Limpiar búsqueda"
                   className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
@@ -193,7 +219,7 @@ export function ListaBiblioteca({
               onCambiarFiltro={cambiarFiltro}
               formato={formato}
               formatosDisponibles={formatosDisponibles}
-              onCambiarFormato={setFormato}
+              onCambiarFormato={(nuevo) => cambiarVista({ formato: nuevo })}
               onLimpiarTodo={limpiarFiltros}
             />
           </div>
@@ -240,7 +266,7 @@ export function ListaBiblioteca({
           <p className="text-sm text-slate-500 dark:text-slate-400">No hay archivos que coincidan con tu búsqueda en esta vista.</p>
           <div className="flex flex-wrap justify-center gap-2">
             {origen !== "todos" && (
-              <Button type="button" variant="outline" size="sm" onClick={() => cambiarFiltro({ origen: TODAS })}>
+              <Button type="button" variant="outline" size="sm" onClick={() => cambiarVista({ origen: "todos" })}>
                 Ver en toda la biblioteca
               </Button>
             )}
