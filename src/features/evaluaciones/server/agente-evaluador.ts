@@ -16,9 +16,16 @@ import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/re
 import { lineasIdentidad } from "@/features/proyectos/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { nombreTipologia, TIPOLOGIAS, type Tipologia } from "@/features/proyectos/tipologias";
 import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import {
+  aplicarComprobaciones,
+  comprobacionesDelProyecto,
+  INSTRUCCIONES_COMPROBACIONES,
+  textoComprobaciones,
+} from "../comprobaciones";
 import { corregirSalidaEvaluador } from "../saltos-literales";
 import { salidaEvaluadorSchema } from "../schemas";
 
@@ -39,6 +46,7 @@ export type EntradaEvaluador = {
     fase: FaseProyecto;
     lineaInversion: LineaInversion | null;
     tipoIntervencion: TipoIntervencion | null;
+    tipologia: string | null;
     bpin: string | null;
   };
   requisitos: Requisito[];
@@ -70,21 +78,30 @@ Cómo trabajar:
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos. Ancla cada riesgo al código del requisito del catálogo que afecta, y deja el código en null solo si no toca ninguno. Un riesgo no puede contradecir el veredicto de su requisito: si dices que algo falta, ese requisito no es "cumple". Pon severidad "alta" solo si puede impedir la viabilidad del proyecto.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
 
+${INSTRUCCIONES_COMPROBACIONES}
+
 Escribe en español formal de Colombia.`;
 
 /**
  * Una corrida del agente. `corrida` numera las corridas de una misma
  * evaluación (ver `consolidarCorridas`) y queda como etiqueta en la traza.
+ * Los requisitos con comprobaciones quedan con el veredicto que sale de las
+ * respuestas (ver `../comprobaciones`).
  */
 export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 1 }: { corrida?: number } = {}) {
   const { proyecto, requisitos, documentos } = entrada;
 
+  const comprobaciones = comprobacionesDelProyecto(requisitos, proyecto.tipologia);
+
   const catalogo = requisitos
-    .map(
-      (r) =>
+    .map((r) => {
+      const lista = comprobaciones.get(r.codigo);
+      return (
         `- [${r.codigo}] ${r.nombre} (${r.categoria}${r.obligatorio ? ", obligatorio" : ", opcional"})` +
-        `${r.responsable ? ` — expide: ${r.responsable}` : ""}\n  ${r.descripcion}`,
-    )
+        `${r.responsable ? ` — expide: ${r.responsable}` : ""}\n  ${r.descripcion}` +
+        `${lista ? `\n${textoComprobaciones(lista)}` : ""}`
+      );
+    })
     .join("\n");
 
   // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
@@ -142,6 +159,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
                   `\nFase: ${FASES_PROYECTO[proyecto.fase].nombre}` +
                   `${proyecto.lineaInversion ? `\nLínea de inversión: ${NOMBRES_LINEA_INVERSION[proyecto.lineaInversion]}` : ""}` +
                   `${proyecto.tipoIntervencion ? `\nTipo de intervención: ${TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre}` : ""}` +
+                  `${nombreTipologia(proyecto.tipologia) ? `\nTipología del Anexo 1: ${nombreTipologia(proyecto.tipologia)} (${TIPOLOGIAS[proyecto.tipologia as Tipologia].descripcion}). Aplica solo los requisitos sectoriales de esta tipología.` : ""}` +
                   `\nDocumentos en el expediente: ${documentos.length}` +
                   `\n\nEvalúa la completitud del expediente frente al catálogo.`,
               },
@@ -157,8 +175,11 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
         throw errorDeContexto(err, "una evaluación") ?? err;
       });
 
+      const { salida, detalle } = aplicarComprobaciones(resultado.output, comprobaciones);
+
       return {
-        salida: corregirSalidaEvaluador(resultado.output),
+        salida: corregirSalidaEvaluador(salida),
+        comprobaciones: detalle,
         modelo: idModelo,
         omitidos,
         referenciaOmitida: referencia.omitidas,

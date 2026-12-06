@@ -2,9 +2,39 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
-import type { SalidaConsolidada } from "../consolidar";
+import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
+import type { ComprobacionConsolidada, SalidaConsolidada } from "../consolidar";
 
 type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+
+/**
+ * Las respuestas con la pregunta como era al evaluar: el catálogo se edita en
+ * la app. Una respuesta a una comprobación que ya no está en el catálogo se
+ * descarta.
+ */
+function comprobacionesGuardadas(
+  catalogo: readonly ComprobacionRequisito[],
+  respuestas: readonly ComprobacionConsolidada[],
+  corridas: number,
+): ResultadoComprobacion[] {
+  const porId = new Map(catalogo.map((c) => [c.id, c]));
+  return respuestas.flatMap((r) => {
+    const c = porId.get(r.id);
+    return c
+      ? [
+          {
+            id: c.id,
+            pregunta: c.pregunta,
+            fuente: c.fuente,
+            condicion: c.condicion,
+            respuesta: r.respuesta,
+            evidencia: r.evidencia,
+            votos: corridas > 1 ? r.votos : null,
+          },
+        ]
+      : [];
+  });
+}
 
 /**
  * Guarda el veredicto consolidado por requisito (con los votos de cada corrida) y deja la evaluación esperando revisión.
@@ -39,7 +69,7 @@ export async function guardarResultados({
   if (!proyecto) throw new Error(`Proyecto ${proyectoId} no existe`);
 
   const catalogo = await db.query.requisitos.findMany({
-    columns: { id: true, codigo: true, nombre: true, obligatorio: true },
+    columns: { id: true, codigo: true, nombre: true, obligatorio: true, comprobaciones: true },
     where: and(
       eq(requisitos.modalidad, proyecto.modalidad),
       eq(requisitos.opcion, proyecto.opcion),
@@ -68,6 +98,7 @@ export async function guardarResultados({
             // Con una sola corrida no hay votación que mostrar.
             votos: salida.corridas > 1 ? r.votos : null,
             discrepancias: r.discrepancias,
+            comprobaciones: comprobacionesGuardadas(requisito.comprobaciones, r.comprobaciones, salida.corridas),
           },
         ]
       : [];

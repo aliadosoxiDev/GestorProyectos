@@ -1,5 +1,6 @@
 import type {
   DiscrepanciaVeredicto,
+  RespuestaComprobacion,
   RiesgoEvaluacion,
   SeveridadRiesgo,
   Veredicto,
@@ -20,9 +21,19 @@ const RIGOR: readonly Veredicto[] = ["no_cumple", "parcial", "cumple", "no_aplic
 
 const PESO_SEVERIDAD: Record<SeveridadRiesgo, number> = { alta: 0, media: 1, baja: 2 };
 
-export type ResultadoConsolidado = ResultadoSalida & {
+export type ComprobacionConsolidada = ResultadoSalida["comprobaciones"][number] & {
+  /** Cuántas corridas dieron cada respuesta. */
+  votos: Record<RespuestaComprobacion, number>;
+};
+
+export type ResultadoConsolidado = Omit<ResultadoSalida, "comprobaciones"> & {
   votos: VotosVeredicto;
   discrepancias: DiscrepanciaVeredicto[];
+  /**
+   * Las respuestas de la corrida de la que sale la justificación (así
+   * coinciden con el veredicto) y los votos de todas las corridas.
+   */
+  comprobaciones: ComprobacionConsolidada[];
 };
 
 export type SalidaConsolidada = {
@@ -59,6 +70,8 @@ export function veredictoMayoritario(votos: VotosVeredicto): Veredicto {
  *   resultado consolidado.
  * - Un riesgo se conserva si la mayoría de corridas señaló un riesgo sobre
  *   el mismo requisito (o un riesgo general, si no tiene requisito).
+ * - En un requisito con comprobaciones, la lista es la de la corrida elegida
+ *   (su veredicto sale de ella) con los votos de cada respuesta.
  */
 export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaConsolidada {
   if (salidas.length === 0) throw new Error("No hay corridas que consolidar");
@@ -105,7 +118,16 @@ export function consolidarCorridas(salidas: readonly SalidaEvaluador[]): SalidaC
       });
     }
 
-    return { ...base, votos, discrepancias };
+    const comprobaciones = base.comprobaciones.map((c): ComprobacionConsolidada => {
+      const votosRespuesta: Record<RespuestaComprobacion, number> = { si: 0, no: 0, no_aplica: 0 };
+      for (const m of mapas) {
+        const r = m.get(codigo)?.comprobaciones.find((x) => x.id === c.id);
+        if (r) votosRespuesta[r.respuesta]++;
+      }
+      return { ...c, votos: votosRespuesta };
+    });
+
+    return { ...base, votos, discrepancias, comprobaciones };
   });
 
   return {

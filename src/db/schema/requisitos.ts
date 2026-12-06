@@ -1,6 +1,24 @@
-import { boolean, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
 import { documentoRequisito, faseProyecto, modalidad, opcionVinculacion } from "./enums";
+
+/**
+ * Una pregunta concreta en que se parte un requisito, tomada de la norma que
+ * lo exige. El evaluador responde cada una (sí, no, no aplica) y el veredicto
+ * del requisito sale de las respuestas (ver `features/evaluaciones/comprobaciones.ts`).
+ */
+export type ComprobacionRequisito = {
+  /** Código del requisito y número, p. ej. "OXIR-14.3". */
+  id: string;
+  pregunta: string;
+  /** Dónde lo exige la norma, p. ej. "Anexo 1, educación pública, TIC, pág. 65". */
+  fuente: string;
+  /** Cuándo aplica, si no siempre. Solo con condición se admite "no aplica". */
+  condicion: string | null;
+  /** Tipologías del proyecto a las que aplica (ver `features/proyectos/tipologias.ts`). Vacío: a todas. */
+  tipologias: string[];
+};
 
 /**
  * Catálogo de requisitos por modalidad, opción de vinculación y fase (listas
@@ -25,6 +43,11 @@ export const requisitos = pgTable(
     /** Entidad que expide el soporte (municipio, UNGRD, ministerio...). */
     responsable: text("responsable"),
     orden: integer("orden").notNull().default(0),
+    /**
+     * Preguntas en que se parte el requisito. Vacío: el evaluador da el
+     * veredicto de conjunto, como antes de tenerlas.
+     */
+    comprobaciones: jsonb("comprobaciones").$type<ComprobacionRequisito[]>().notNull().default(sql`'[]'::jsonb`),
     activo: boolean("activo").notNull().default(true),
     ...timestamps,
   },

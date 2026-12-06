@@ -38,6 +38,17 @@ const archivoSchema = z.object({
       documento: z.enum(schema.documentoRequisito.enumValues),
       responsable: z.string().optional(),
       obligatorio: z.boolean().default(true),
+      comprobaciones: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            pregunta: z.string().min(1),
+            fuente: z.string().min(1),
+            condicion: z.string().min(1).nullable(),
+            tipologias: z.array(z.string().min(1)),
+          }),
+        )
+        .default([]),
     }),
   ),
 });

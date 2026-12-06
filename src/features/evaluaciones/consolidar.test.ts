@@ -11,6 +11,7 @@ function corrida(id: string, veredictos: Record<string, Veredicto>, riesgos: Rie
     riesgos,
     resultados: Object.entries(veredictos).map(([codigo, veredicto]) => ({
       codigo,
+      comprobaciones: [],
       veredicto,
       justificacion: `${codigo} ${veredicto} en ${id}`,
       documentosSoporte: [],
@@ -115,5 +116,25 @@ describe("consolidarCorridas", () => {
       corrida("c", { R1: "cumple" }),
     ]);
     expect(salida.riesgos).toEqual([{ codigo: null, severidad: "media", descripcion: "general a", corridas: 2 }]);
+  });
+
+  it("la lista de chequeo sale de una corrida con el veredicto elegido y lleva los votos de todas", () => {
+    const conRespuestas = (id: string, b: "si" | "no"): SalidaEvaluador => {
+      const salida = corrida(id, { X: b === "si" ? "cumple" : "parcial" });
+      salida.resultados[0].comprobaciones = [
+        { id: "X.1", respuesta: "si", evidencia: `X.1 en ${id}` },
+        { id: "X.2", respuesta: b, evidencia: `X.2 en ${id}` },
+      ];
+      return salida;
+    };
+    const [x] = consolidarCorridas([conRespuestas("a", "no"), conRespuestas("b", "si"), conRespuestas("c", "no")]).resultados;
+
+    expect(x.veredicto).toBe("parcial");
+    expect(x.comprobaciones.map((c) => [c.id, c.respuesta, c.votos])).toEqual([
+      ["X.1", "si", { si: 3, no: 0, no_aplica: 0 }],
+      ["X.2", "no", { si: 1, no: 2, no_aplica: 0 }],
+    ]);
+    // La evidencia es la de la misma corrida que la justificación.
+    expect(x.comprobaciones[1].evidencia).toBe(x.justificacion.replace("X parcial", "X.2"));
   });
 });

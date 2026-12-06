@@ -24,6 +24,7 @@ const proyecto: EntradaEvaluador["proyecto"] = {
   fase: "factibilidad",
   lineaInversion: "educacion",
   tipoIntervencion: "dotacion",
+  tipologia: "educacion_computo_tic",
   bpin: "1234",
 };
 
@@ -60,9 +61,10 @@ describe("huellaEvaluacion", () => {
     }
   });
 
-  it("cambia con la fase del proyecto, el catálogo o el modelo", async () => {
+  it("cambia con la fase o la tipología del proyecto, el catálogo o el modelo", async () => {
     const original = await huellaEvaluacion(base);
     expect(await huellaEvaluacion({ ...base, proyecto: { ...proyecto, fase: "prefactibilidad" } })).not.toBe(original);
+    expect(await huellaEvaluacion({ ...base, proyecto: { ...proyecto, tipologia: "educacion_mobiliario_menaje" } })).not.toBe(original);
     expect(await huellaEvaluacion({ ...base, requisitos: [{ ...requisito, descripcion: "Firmada y vigente" }] })).not.toBe(original);
     modeloActual.id = "modelo-b";
     expect(await huellaEvaluacion(base)).not.toBe(original);

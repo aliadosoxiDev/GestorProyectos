@@ -1,0 +1,2 @@
+ALTER TABLE "requisitos" ADD COLUMN "comprobaciones" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "resultados_requisito" ADD COLUMN "comprobaciones" jsonb DEFAULT '[]'::jsonb NOT NULL;

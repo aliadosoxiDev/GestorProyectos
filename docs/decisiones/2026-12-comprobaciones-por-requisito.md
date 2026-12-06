@@ -1,0 +1,63 @@
+# Comprobaciones por requisito y tipología del proyecto
+
+**Fecha:** diciembre de 2026.
+
+## Contexto
+
+Tres proyectos con el mismo expediente (dotación TIC en Risaralda) quedaron en 94 %, 94 % y 100 %.
+Toda la diferencia era OXIR-14 (requisitos sectoriales), que la votación de tres corridas
+([decisión anterior](2026-12-evaluacion-por-votacion.md)) dejaba 2 a 1 hacia un lado o hacia el
+otro. Las corridas que lo marcaban "parcial" exigían el registro fotográfico del mobiliario
+actual, que el Anexo 1 pide a la tipología de mobiliario escolar (pág. 57), no a la de equipos de
+cómputo y TIC (págs. 63 a 67). Es el mismo error que ya se había corregido en OXIR-12E con
+instrucciones: un requisito que reúne muchas exigencias le deja al modelo un juicio de conjunto, y
+en ese juicio mezcla tipologías.
+
+Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/chat/elegibilidad.ts`,
+`decidirVeredicto`): el modelo responde preguntas puntuales y una regla en código decide.
+
+## Decisión
+
+- **Comprobaciones en el catálogo.** Un requisito puede traer una lista de preguntas concretas
+  tomadas de la norma, con su página (`requisitos.comprobaciones`). Cada una puede limitarse a
+  ciertas tipologías y puede tener una condición ("solo si el proyecto incluye conectividad").
+- **El modelo responde, el código decide.** El evaluador responde cada comprobación con "si",
+  "no" o "no aplica" y una frase de evidencia, antes del veredicto. El veredicto sale de
+  `veredictoPorComprobaciones` (`src/features/evaluaciones/comprobaciones.ts`): todas sí, cumple.
+  Alguna no, parcial. Ninguna sí, no cumple. Una sin respuesta, o un "no aplica" en una
+  comprobación sin condición, cuenta como "no".
+- **La lista es cerrada.** Las instrucciones le dicen al modelo que las comprobaciones son todo lo
+  que se revisa en ese requisito. Un certificado solo cuenta si está en el expediente como
+  documento propio: que la carta lo liste como anexo no basta.
+- **Tipología del proyecto** (`proyectos.tipologia`, catálogo en
+  `src/features/proyectos/tipologias.ts`). Dentro de una línea, el Anexo 1 separa los requisitos
+  por tipología. Se pide al crear el proyecto (Hugo la deduce) y se corrige desde la ficha. Por
+  ahora solo educación pública tiene tipologías.
+- **Se guardan las respuestas** en `resultados_requisito.comprobaciones`, con la pregunta como era
+  al evaluar y los votos de las tres corridas. La lista que se muestra es la de la corrida de la
+  que sale la justificación, así coincide con el veredicto.
+- **Los requisitos sin comprobaciones siguen como antes:** el modelo da el veredicto de conjunto.
+  Las listas se agregan requisito por requisito, empezando por los que reúnen más exigencias.
+
+Primeras listas: OXIR-07 (documento técnico y cronograma, cualquier tipología) y OXIR-14 en
+educación con equipos de cómputo y TIC, en el catálogo OXI-R de factibilidad. Llegan a bases
+existentes con la migración `0026`, que no pisa listas editadas en la app.
+
+## Lo que mostró la medición
+
+`pnpm eval:estabilidad` con el BPIN 3, worker local (Qwen4-35B-A3B Q4), corridas sueltas sin
+votación (6 de diciembre de 2026):
+
+| | Expediente completo | Sin los documentos 15 y 16 |
+|---|---|---|
+| Sin comprobaciones | OXIR-14 parcial 5 de 5 (exigencia de otra tipología). 83 % a 94 % | OXIR-14 parcial 3 de 3 |
+| Con comprobaciones | OXIR-14 cumple en las 8 corridas (5 de la primera versión y 3 de la final). 100 % en todas | OXIR-14 parcial 3 de 3, con 14.1, 14.5, 14.7 y 14.8 en "no" en las 3 |
+
+Sin comprobaciones el veredicto no cambiaba al quitar el certificado de la secretaría de educación
+y el anexo sectorial. Con ellas, sí, y dice qué falta. La primera versión aceptaba la mención de
+un certificado en la carta como el certificado mismo (2 de 3 corridas). Eso llevó a la regla del
+documento propio. Quedó variación en OXIR-07 (dos comprobaciones en una de tres corridas) y en
+requisitos sin comprobaciones, que la votación cubre.
+
+`--quitar <prefijo>` en el script deja fuera documentos solo en memoria, para probar que una lista
+nueva detecta lo que falta y no solo que es estable.

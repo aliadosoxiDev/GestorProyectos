@@ -27,6 +27,24 @@ export type VotosVeredicto = Record<Veredicto, number>;
 /** Un veredicto distinto al elegido por mayoría, con su justificación. */
 export type DiscrepanciaVeredicto = { veredicto: Veredicto; justificacion: string; corridas: number };
 
+/** Respuesta del evaluador a una comprobación del requisito. */
+export type RespuestaComprobacion = "si" | "no" | "no_aplica";
+
+/**
+ * Una comprobación como quedó en la evaluación: la pregunta como era al
+ * evaluar (el catálogo se edita) y la respuesta en que se basó el veredicto.
+ */
+export type ResultadoComprobacion = {
+  id: string;
+  pregunta: string;
+  fuente: string;
+  condicion: string | null;
+  respuesta: RespuestaComprobacion;
+  evidencia: string;
+  /** Cuántas corridas dieron cada respuesta. null con una sola corrida. */
+  votos: Record<RespuestaComprobacion, number> | null;
+};
+
 /** Una corrida del agente evaluador de completitud sobre un proyecto. */
 export const evaluaciones = pgTable(
   "evaluaciones",
@@ -105,6 +123,8 @@ export const resultadosRequisito = pgTable(
     votos: jsonb("votos").$type<VotosVeredicto>(),
     /** Veredictos de las corridas que no coincidieron con la mayoría. Vacío si fue unánime. */
     discrepancias: jsonb("discrepancias").$type<DiscrepanciaVeredicto[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Respuestas a las comprobaciones del requisito. Vacío si no tenía o la evaluación es anterior a ellas. */
+    comprobaciones: jsonb("comprobaciones").$type<ResultadoComprobacion[]>().notNull().default(sql`'[]'::jsonb`),
     ...timestamps,
   },
   (t) => [uniqueIndex("resultados_evaluacion_requisito_uq").on(t.evaluacionId, t.requisitoId)],

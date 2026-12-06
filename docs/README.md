@@ -59,6 +59,7 @@ se crea con su primer documento.
 - [2026-12 Hugo llena el formulario de nuevo proyecto desde un route handler](decisiones/2026-12-lectura-expediente-en-route-handler.md)
 - [2026-12 Catálogo de requisitos por modalidad, opción y fase](decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md)
 - [2026-12 Evaluación por votación de tres corridas](decisiones/2026-12-evaluacion-por-votacion.md)
+- [2026-12 Comprobaciones por requisito y tipología del proyecto](decisiones/2026-12-comprobaciones-por-requisito.md)
 
 ### Planes
 

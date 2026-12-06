@@ -16,6 +16,7 @@ function corrida(resultados: Partial<SalidaEvaluador["resultados"][number]>[]): 
     cartaSolicitud: null,
     resultados: resultados.map((r) => ({
       codigo: "R01",
+      comprobaciones: [],
       veredicto: "cumple",
       justificacion: "Está en el expediente.",
       documentosSoporte: [],
@@ -183,5 +184,52 @@ describe("guardarResultados contra Postgres", () => {
     });
     const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
     expect(fila).toMatchObject({ votos: null, discrepancias: [] });
+  });
+
+  it("guarda las respuestas con la pregunta del catálogo como era al evaluar", async () => {
+    const { proyecto, evaluacion, idPorCodigo } = await preparar();
+    await db
+      .update(requisitos)
+      .set({
+        comprobaciones: [{ id: "R01.1", pregunta: "¿Está firmada?", fuente: "Manual, pág. 3", condicion: null, tipologias: [] }],
+      })
+      .where(eq(requisitos.id, idPorCodigo.get("R01")!));
+
+    const conRespuesta = (respuesta: "si" | "no") =>
+      corrida([
+        {
+          codigo: "R01",
+          veredicto: respuesta === "si" ? "cumple" : "no_cumple",
+          comprobaciones: [
+            { id: "R01.1", respuesta, evidencia: `Carta, pág. 1 (${respuesta})` },
+            { id: "R01.9", respuesta: "si", evidencia: "No está en el catálogo" },
+          ],
+        },
+      ]);
+
+    await guardarResultados({
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: consolidarCorridas([conRespuesta("si"), conRespuesta("no"), conRespuesta("si")]),
+      modelo: "claude-sonnet-5-5",
+      omitidos: [],
+      referenciaOmitida: [],
+      usage,
+      huella: null,
+    });
+
+    const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
+    expect(fila.veredicto).toBe("cumple");
+    expect(fila.comprobaciones).toEqual([
+      {
+        id: "R01.1",
+        pregunta: "¿Está firmada?",
+        fuente: "Manual, pág. 3",
+        condicion: null,
+        respuesta: "si",
+        evidencia: "Carta, pág. 1 (si)",
+        votos: { si: 2, no: 1, no_aplica: 0 },
+      },
+    ]);
   });
 });

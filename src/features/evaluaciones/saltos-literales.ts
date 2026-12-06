@@ -18,6 +18,7 @@ export function corregirSalidaEvaluador(salida: SalidaEvaluador): SalidaEvaluado
     resultados: salida.resultados.map((r) => ({
       ...r,
       justificacion: corregirSaltosLiterales(r.justificacion),
+      comprobaciones: r.comprobaciones.map((c) => ({ ...c, evidencia: corregirSaltosLiterales(c.evidencia) })),
       accionRequerida: r.accionRequerida === null ? null : corregirSaltosLiterales(r.accionRequerida),
     })),
     cartaSolicitud: salida.cartaSolicitud === null ? null : corregirSaltosLiterales(salida.cartaSolicitud),

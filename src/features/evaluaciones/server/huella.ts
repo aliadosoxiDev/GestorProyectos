@@ -56,9 +56,10 @@ export async function huellaEvaluacion({
       fase: proyecto.fase,
       lineaInversion: proyecto.lineaInversion,
       tipoIntervencion: proyecto.tipoIntervencion,
+      tipologia: proyecto.tipologia,
       bpin: proyecto.bpin,
     },
-    requisitos: requisitos.map((r) => [r.codigo, r.nombre, r.descripcion, r.categoria, r.obligatorio, r.responsable]),
+    requisitos: requisitos.map((r) => [r.codigo, r.nombre, r.descripcion, r.categoria, r.obligatorio, r.responsable, r.comprobaciones]),
     documentos: documentos.map((d) => [
       d.nombre,
       d.mimeType,
