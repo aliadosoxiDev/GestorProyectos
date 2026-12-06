@@ -50,6 +50,15 @@ supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin mi
 langfuse/                   Langfuse local en Docker Compose
 ```
 
+`src/features/biblioteca/` gestiona la pantalla `/biblioteca` y la carga, extracción,
+clasificación y edición de los documentos que sube el equipo. Sus operaciones de gestión
+usan la tabla `documentos_biblioteca`.
+
+`src/features/referencia/` ofrece el índice, los textos y el acceso a los originales.
+El índice completo reúne las fuentes de `data/referencia/` y los documentos de
+`documentos_biblioteca` para la pantalla de biblioteca y el chat de Hugo. La evaluación y
+el catálogo de requisitos consultan las fuentes del repositorio.
+
 ## Entorno local
 
 Requiere Docker en marcha. La CLI de Supabase va como dependencia de desarrollo
