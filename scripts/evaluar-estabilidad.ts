@@ -65,6 +65,7 @@ async function main() {
 
   const evaluaciones = [];
   let modelo = "";
+  let preguntas: Record<string, string> = {};
   const detalles: DetalleComprobaciones[][] = [];
   for (let i = 1; i <= n; i++) {
     const corridas: SalidaEvaluador[] = [];
@@ -72,11 +73,12 @@ async function main() {
       const inicio = Date.now();
       const resultado = await evaluarExpediente({ ...insumos, corrida: j });
       modelo = resultado.modelo;
+      preguntas = resultado.preguntas;
       detalles.push(resultado.comprobaciones);
       corridas.push(resultado.salida);
       console.log(`  evaluación ${i}, corrida ${j}: ${Math.round((Date.now() - inicio) / 1000)} s`);
     }
-    const salida = votacion > 1 ? consolidarCorridas(corridas) : corridas[0];
+    const salida = votacion > 1 ? consolidarCorridas(corridas, preguntas) : corridas[0];
     evaluaciones.push({ salida, corridas });
     console.log(`evaluación ${i}: ${cumplimientoDe(salida.resultados).porcentaje ?? "sin base"} %`);
   }

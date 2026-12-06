@@ -32,6 +32,15 @@ export function comprobacionesDelProyecto(
   return mapa;
 }
 
+/**
+ * El texto de cada comprobación que aplica al proyecto, por id. Viaja con la
+ * salida de cada corrida (es serializable, a diferencia del mapa) para que la
+ * consolidación arme la acción requerida con las preguntas.
+ */
+export function preguntasPorId(comprobaciones: ReadonlyMap<string, readonly ComprobacionRequisito[]>): Record<string, string> {
+  return Object.fromEntries([...comprobaciones.values()].flat().map((c) => [c.id, c.pregunta]));
+}
+
 /** Va en las instrucciones del evaluador. */
 export const INSTRUCCIONES_COMPROBACIONES = `Comprobaciones:
 - Algunos requisitos del catálogo traen una lista de comprobaciones. En esos, responde cada comprobación por su id exacto, sin omitir ninguna: "si" si el expediente lo trae, "no" si no lo trae o lo trae incompleto. "no_aplica" solo en las que tienen condición y la condición no se da en este proyecto. En los requisitos sin comprobaciones deja la lista vacía.

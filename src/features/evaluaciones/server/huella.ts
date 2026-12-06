@@ -5,7 +5,7 @@ import type { Requisito } from "@/db/schema";
 import { INDICE } from "@/features/referencia/server/referencia";
 import type { DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
-import { CORRIDAS_POR_EVALUACION } from "../consolidar";
+import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
 import { INSTRUCCIONES, type EntradaEvaluador } from "./agente-evaluador";
 
@@ -13,7 +13,7 @@ const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(va
 
 /**
  * Lo que no depende del proyecto: el prompt, el esquema de salida, la
- * biblioteca de referencia y cómo se muestrea. Cambiar cualquiera de estos
+ * biblioteca de referencia, cómo se muestrea y cómo se consolidan las corridas. Cambiar cualquiera de estos
  * invalida todas las huellas, porque el resultado podría ser otro.
  */
 const HUELLA_AGENTE = sha256({
@@ -21,6 +21,7 @@ const HUELLA_AGENTE = sha256({
   esquema: z.toJSONSchema(salidaEvaluadorSchema),
   referencia: INDICE,
   corridas: CORRIDAS_POR_EVALUACION,
+  consolidacion: VERSION_CONSOLIDACION,
   muestreo: muestreoDeterminista(),
 });
 

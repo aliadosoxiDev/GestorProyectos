@@ -24,6 +24,7 @@ import {
   aplicarComprobaciones,
   comprobacionesDelProyecto,
   INSTRUCCIONES_COMPROBACIONES,
+  preguntasPorId,
   textoComprobaciones,
 } from "../comprobaciones";
 import { corregirSalidaEvaluador } from "../saltos-literales";
@@ -180,6 +181,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
       return {
         salida: corregirSalidaEvaluador(salida),
         comprobaciones: detalle,
+        preguntas: preguntasPorId(comprobaciones),
         modelo: idModelo,
         omitidos,
         referenciaOmitida: referencia.omitidas,

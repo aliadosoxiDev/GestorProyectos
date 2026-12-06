@@ -80,7 +80,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
       guardarResultados({
         evaluacionId,
         proyectoId,
-        salida: consolidarCorridas(corridas.map((c) => c.salida)),
+        salida: consolidarCorridas(corridas.map((c) => c.salida), primera.preguntas),
         modelo: primera.modelo,
         huella: primera.huella,
         omitidos: primera.omitidos,

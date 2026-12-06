@@ -183,9 +183,31 @@ describe("consolidarCorridas", () => {
       salida.resultados[0].comprobaciones = [{ id: "X.1", respuesta, evidencia: id }];
       return salida;
     };
-    const [x] = consolidarCorridas([con("a", "si"), con("b", "no"), con("c", "no_aplica")]).resultados;
+    const [x] = consolidarCorridas([con("a", "si"), con("b", "no"), con("c", "no_aplica")], { "X.1": "¿Trae el certificado?" }).resultados;
     expect(x.comprobaciones[0].respuesta).toBe("no");
     expect(x.veredicto).toBe("no_cumple");
-    expect(x.accionRequerida).toBe("Completar lo que piden las comprobaciones en no: X.1.");
+    expect(x.accionRequerida).toBe("Aportar o completar: ¿Trae el certificado?");
+  });
+
+  it("con comprobaciones, la acción requerida lleva las preguntas votadas en no aunque ninguna corrida respondiera igual", () => {
+    const fallanEn = (id: string, fallas: string[]): SalidaEvaluador => {
+      const salida = corrida(id, { X: "parcial" });
+      salida.resultados[0].comprobaciones = ["X.1", "X.2", "X.3"].map((c) => ({
+        id: c,
+        respuesta: fallas.includes(c) ? "no" : "si",
+        evidencia: `${c} en ${id}`,
+      }));
+      salida.resultados[0].accionRequerida = `acción de ${id}`;
+      return salida;
+    };
+    const preguntas = { "X.1": "¿Uno?", "X.2": "¿Dos?", "X.3": "¿Tres?" };
+    const [x] = consolidarCorridas(
+      [fallanEn("a", ["X.1", "X.2"]), fallanEn("b", ["X.2", "X.3"]), fallanEn("c", ["X.1", "X.3"])],
+      preguntas,
+    ).resultados;
+
+    expect(x.comprobaciones.map((c) => c.respuesta)).toEqual(["no", "no", "no"]);
+    expect(x.veredicto).toBe("no_cumple");
+    expect(x.accionRequerida).toBe("Aportar o completar: ¿Uno? ¿Dos? ¿Tres?");
   });
 });

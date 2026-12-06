@@ -45,8 +45,15 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
   la acción requerida se arma con las preguntas en "no" y no con el texto del modelo, que podía
   pedir exigencias fuera de la lista. La justificación del modelo se conserva solo si su veredicto
   coincide con el calculado, y en la consolidación solo si la corrida respondió todo igual que la
-  votación. Si no, se arma con las respuestas y la evidencia de cada "no". Un requisito con
+  votación. Si no, se arma con las respuestas y la evidencia de cada "no". En la consolidación, la
+  acción requerida también se arma con el texto de las preguntas votadas en "no", aunque ninguna
+  corrida haya respondido igual que la votación. Un requisito con
   comprobaciones que cumple queda sin riesgos: la lista es cerrada.
+- **La huella lleva la versión de la consolidación** (`VERSION_CONSOLIDACION` en
+  `src/features/evaluaciones/consolidar.ts`). Los cambios a cómo se votan las corridas o se
+  aplican las comprobaciones no tocan el prompt ni el esquema: sin esa versión, "Volver a evaluar"
+  respondía "sin cambios" y dejaba un resultado armado con la regla anterior. Se sube al cambiar
+  esa lógica.
 - **Los requisitos sin comprobaciones siguen como antes:** el modelo da el veredicto de conjunto.
   Las listas se agregan requisito por requisito, empezando por los que reúnen más exigencias.
 
