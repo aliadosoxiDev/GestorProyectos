@@ -11,6 +11,7 @@ import { camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, t
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
+import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "../tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
 
 /** Caracteres de expediente que se mandan en total. Los datos del formulario están en las primeras páginas. */
@@ -46,6 +47,7 @@ const lecturaSchema = z.object({
   fase: conFuente(z.enum(FASES), "Fase en que se presenta."),
   lineaInversion: conFuente(z.enum(LINEAS_INVERSION), "Línea de inversión."),
   tipoIntervencion: conFuente(z.enum(TIPOS), "Tipo de intervención."),
+  tipologia: conFuente(z.enum(TIPOLOGIAS_IDS), "Tipología del Anexo 1, de la línea elegida. Null si la línea no tiene tipologías en la lista."),
 });
 
 type Lectura = z.infer<typeof lecturaSchema>;
@@ -71,10 +73,13 @@ ${lista(LINEAS_INVERSION, (l) => NOMBRES_LINEA_INVERSION[l])}
 Tipos de intervención:
 ${lista(TIPOS, (t) => `${TIPOS_INTERVENCION[t].nombre}. ${TIPOS_INTERVENCION[t].descripcion}`)}
 
+Tipologías del Anexo 1 (cada una es de una línea):
+${lista(TIPOLOGIAS_IDS, (t) => `${NOMBRES_LINEA_INVERSION[TIPOLOGIAS[t].linea]}. ${TIPOLOGIAS[t].nombre}: ${TIPOLOGIAS[t].descripcion}`)}
+
 Reglas:
 - Usa solo lo que dicen los documentos. Si un dato no aparece, deja valor y fuente en null. Es mejor un campo vacío que uno inventado.
 - Nombre, BPIN, departamento, municipios, entidad y contribuyente deben aparecer escritos en el expediente.
-- Línea de inversión y tipo de intervención puedes deducirlos del objeto del proyecto (qué se construye o se entrega).
+- Línea de inversión, tipo de intervención y tipología puedes deducirlos del objeto del proyecto (qué se construye o se entrega). La tipología debe ser de la línea que elegiste.
 - Modalidad, opción y fase: llénalos solo si el expediente los menciona o hay una señal clara (p. ej. un convenio con la ART indica convenio, una fiducia indica fiducia, estudios y diseños de detalle indican factibilidad). Si dudas, null.
 - Fuente: nombre corto del documento y la página (los PDF traen marcas [Página N]). Una sola fuente por campo.
 - Escribe en español de Colombia. No uses rayas largas, semirrayas, punto y coma ni interpunto: usa puntos y comas.`;

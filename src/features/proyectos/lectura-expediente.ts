@@ -3,6 +3,7 @@ import { FASES } from "./fases";
 import { LINEAS_INVERSION } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
 import { OPCIONES } from "./opciones-vinculacion";
+import { TIPOLOGIAS_IDS } from "./tipologias";
 import { TIPOS } from "./tipos-intervencion";
 
 /**
@@ -25,6 +26,7 @@ export const CAMPOS_LECTURA = [
   "fase",
   "lineaInversion",
   "tipoIntervencion",
+  "tipologia",
 ] as const;
 
 export type CampoLectura = (typeof CAMPOS_LECTURA)[number];
@@ -105,6 +107,9 @@ export function normalizarCampo(
       return deCatalogo(LINEAS_INVERSION, valor);
     case "tipoIntervencion":
       return deCatalogo(TIPOS, valor);
+    // Que sea de la línea lo revisa el formulario, que es quien tiene la línea final.
+    case "tipologia":
+      return deCatalogo(TIPOLOGIAS_IDS, valor);
     case "nombre": {
       const nombre = textoLimpio(valor, 300);
       return nombre && nombre.length >= 3 ? nombre : null;

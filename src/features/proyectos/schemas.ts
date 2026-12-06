@@ -4,6 +4,7 @@ import { FASES } from "./fases";
 import { LINEAS_INVERSION, lineasAdmitidas } from "./lineas-inversion";
 import { MODALIDADES } from "./modalidades";
 import { OPCIONES } from "./opciones-vinculacion";
+import { TIPOLOGIAS_IDS, tipologiasDe } from "./tipologias";
 import { TIPOS } from "./tipos-intervencion";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
@@ -47,6 +48,12 @@ export const camposProyectoSchema = z.object({
   lineaInversion: z.enum(LINEAS_INVERSION, { error: "Elige la línea de inversión" }),
   /** Dentro de la línea, separa los requisitos sectoriales de obra de los de dotación. */
   tipoIntervencion: z.enum(TIPOS, { error: "Elige el tipo de intervención" }),
+  /** Tipología del Anexo 1 dentro de la línea. Solo en las líneas que la distinguen (ver `tipologias.ts`). */
+  tipologia: z
+    .enum(TIPOLOGIAS_IDS, { error: "Elige la tipología" })
+    .or(z.literal(""))
+    .optional()
+    .transform((v) => v || null),
   /** Código del Banco de Proyectos, p. ej. 2025000040013. Opcional al crear. */
   bpin: opcional(20).refine((v) => v === null || /^\d+$/.test(v), "Solo números, sin espacios ni guiones"),
 });
@@ -83,7 +90,26 @@ export const crearProyectoSchema = camposProyectoSchema
   .refine((d) => lineasAdmitidas(d.modalidad, d.opcion).includes(d.lineaInversion), {
     path: ["lineaInversion"],
     message: "Esa línea no aplica a la modalidad y la opción elegidas",
+  })
+  .refine((d) => tipologiaValida(d.lineaInversion, d.tipologia), {
+    path: ["tipologia"],
+    message: "Elige la tipología de la línea",
   });
+
+/**
+ * Una línea con tipologías exige una de las suyas. Una sin tipologías no
+ * lleva ninguna.
+ */
+export function tipologiaValida(linea: Parameters<typeof tipologiasDe>[0], tipologia: string | null): boolean {
+  const posibles: readonly string[] = tipologiasDe(linea);
+  return posibles.length === 0 ? tipologia === null : tipologia !== null && posibles.includes(tipologia);
+}
+
+/** Elegir o corregir la tipología de un proyecto ya creado. */
+export const cambiarTipologiaSchema = z.object({
+  proyectoId: z.uuid(),
+  tipologia: z.enum(TIPOLOGIAS_IDS, { error: "Elige la tipología" }),
+});
 
 export const archivoSchema = z.object({
   proyectoId: z.uuid(),

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { AlertTriangle, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
+import { AlertTriangle, Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { EstadoBadge } from "@/components/estado-badge";
@@ -24,6 +24,8 @@ import { FASES_PROYECTO } from "@/features/proyectos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { SelectorColor } from "@/features/proyectos/components/selector-color";
+import { SelectorTipologia } from "@/features/proyectos/components/selector-tipologia";
+import { tipologiasDe } from "@/features/proyectos/tipologias";
 import { colorDe } from "@/features/proyectos/colores";
 import { SubirDocumentos } from "@/features/proyectos/components/subir-documentos";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
@@ -52,7 +54,7 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
   // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
   const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
   const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn ? proyecto.radicadoEn : null;
-  const datos: { icono: ReactNode; etiqueta: string; valor: string; detalle?: string }[] = [
+  const datos: { icono: ReactNode; etiqueta: string; valor: ReactNode; detalle?: string }[] = [
     { icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad },
     ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
     ...(ubicacion ? [{ icono: <MapPin size={13} />, etiqueta: "Ubicación", valor: ubicacion, detalle: detalleUbicacion }] : []),
@@ -64,6 +66,15 @@ async function DetalleProyecto({ params }: { params: PageProps<"/proyectos/[id]"
       : []),
     ...(proyecto.tipoIntervencion
       ? [{ icono: <Hammer size={13} />, etiqueta: "Tipo de intervención", valor: TIPOS_INTERVENCION[proyecto.tipoIntervencion].nombre }]
+      : []),
+    ...(proyecto.lineaInversion && tipologiasDe(proyecto.lineaInversion).length > 0
+      ? [
+          {
+            icono: <Blocks size={13} />,
+            etiqueta: "Tipología del Anexo 1",
+            valor: <SelectorTipologia proyectoId={proyecto.id} linea={proyecto.lineaInversion} tipologia={proyecto.tipologia} />,
+          },
+        ]
       : []),
     ...(proyecto.bpin ? [{ icono: <Hash size={13} />, etiqueta: "BPIN", valor: proyecto.bpin }] : []),
     ...(proyecto.radicadoEn

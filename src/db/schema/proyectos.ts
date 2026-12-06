@@ -27,6 +27,12 @@ export const proyectos = pgTable(
     /** Null en proyectos creados antes de pedirlo. */
     tipoIntervencion: tipoIntervencion("tipo_intervencion"),
     /**
+     * Tipología del Anexo 1 dentro de la línea (ver `features/proyectos/tipologias.ts`).
+     * Texto y no enum: el catálogo crece línea por línea. Null si la línea no
+     * las distingue o el proyecto se creó antes de pedirla.
+     */
+    tipologia: text("tipologia"),
+    /**
      * Código BPIN del proyecto en el Banco de Proyectos (MGA), si ya lo tiene.
      * Mientras no lo tenga, el nombre es tentativo: la MGA asigna el definitivo.
      */

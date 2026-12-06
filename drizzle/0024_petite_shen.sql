@@ -1,0 +1,1 @@
+ALTER TABLE "proyectos" ADD COLUMN "tipologia" text;

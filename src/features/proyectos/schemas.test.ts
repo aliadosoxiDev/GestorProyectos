@@ -41,6 +41,7 @@ describe("crearProyectoSchema", () => {
       fase: "prefactibilidad",
       lineaInversion: "transporte",
       tipoIntervencion: "dotacion",
+      tipologia: null,
       bpin: "2025000040013",
     });
   });
@@ -61,7 +62,18 @@ describe("crearProyectoSchema", () => {
     expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "cultura" }).success).toBe(false);
     expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "tic" }).success).toBe(false);
     expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "transporte" }).success).toBe(true);
-    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "educacion" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...ordinaria, lineaInversion: "educacion", tipologia: "educacion_computo_tic" }).success).toBe(true);
+  });
+
+  it("exige la tipología en las líneas que la distinguen, y solo una de la línea", () => {
+    const educacion = { ...BASE, lineaInversion: "educacion" as const, tipoIntervencion: "dotacion" as const };
+    expect(crearProyectoSchema.safeParse(educacion).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...educacion, tipologia: "" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...educacion, tipologia: "educacion_computo_tic" }).data?.tipologia).toBe("educacion_computo_tic");
+    expect(crearProyectoSchema.safeParse({ ...educacion, tipologia: "no_existe" }).success).toBe(false);
+    // Transporte no tiene tipologías: no lleva ninguna.
+    expect(crearProyectoSchema.safeParse({ ...BASE, tipologia: "educacion_computo_tic" }).success).toBe(false);
+    expect(crearProyectoSchema.safeParse({ ...BASE, tipologia: "" }).data?.tipologia).toBeNull();
   });
 
   it("en reconstrucción la opción no cambia las líneas", () => {

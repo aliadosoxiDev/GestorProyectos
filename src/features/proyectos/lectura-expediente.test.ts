@@ -41,6 +41,8 @@ describe("normalizarCampo", () => {
     expect(normalizarCampo("fase", "factibilidad", sinDepartamento)).toBe("factibilidad");
     expect(normalizarCampo("fase", "diseño", sinDepartamento)).toBeNull();
     expect(normalizarCampo("modalidad", null, sinDepartamento)).toBeNull();
+    expect(normalizarCampo("tipologia", "educacion_computo_tic", sinDepartamento)).toBe("educacion_computo_tic");
+    expect(normalizarCampo("tipologia", "TIC", sinDepartamento)).toBeNull();
   });
 
   it("limpia los signos que la pantalla no muestra", () => {

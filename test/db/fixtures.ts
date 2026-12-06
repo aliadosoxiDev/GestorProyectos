@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type OpcionVinculacion } from "@/db/schema";
+import { evaluaciones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
 
 /** Un usuario en `auth.users`, que en la app crea Supabase Auth. */
 export async function crearUsuario(): Promise<string> {
@@ -15,7 +15,14 @@ export async function crearUsuario(): Promise<string> {
 }
 
 export async function crearProyecto(
-  datos: { estado?: EstadoProyecto; creadoPor?: string; opcion?: OpcionVinculacion; fase?: FaseProyecto } = {},
+  datos: {
+    estado?: EstadoProyecto;
+    creadoPor?: string;
+    opcion?: OpcionVinculacion;
+    fase?: FaseProyecto;
+    lineaInversion?: LineaInversion;
+    tipologia?: string;
+  } = {},
 ) {
   const [proyecto] = await db
     .insert(proyectos)

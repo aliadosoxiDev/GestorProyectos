@@ -12,6 +12,7 @@ import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualiz
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
+import { cambiarTipologia as guardarTipologia } from "./data/cambiar-tipologia";
 import { crearDocumento } from "./data/crear-documento";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
@@ -22,6 +23,7 @@ import {
   archivoBorradorSchema,
   archivoLeidoSchema,
   archivoSchema,
+  cambiarTipologiaSchema,
   crearProyectoSchema,
   datosRegistroSchema,
   registrarDocumentoSchema,
@@ -78,6 +80,15 @@ export async function actualizarDatosRegistro(
   const { radicadoEn, ...datos } = parsed.data;
   const proyecto = await guardarDatosRegistro(id, { ...datos, radicadoEn: radicadoEn ? new Date(`${radicadoEn}T17:00:00Z`) : null });
   if (!proyecto) throw new Error("Proyecto no encontrado");
+  refresh();
+  return null;
+}
+
+/** Tipología del Anexo 1 de un proyecto ya creado, en cualquier estado. Cuenta desde la próxima evaluación. */
+export async function cambiarTipologia(input: z.input<typeof cambiarTipologiaSchema>): Promise<{ error: string } | null> {
+  await requireUser();
+  const { proyectoId, tipologia } = cambiarTipologiaSchema.parse(input);
+  if (!(await guardarTipologia(proyectoId, tipologia))) return { error: "Esa tipología no es de la línea del proyecto." };
   refresh();
   return null;
 }

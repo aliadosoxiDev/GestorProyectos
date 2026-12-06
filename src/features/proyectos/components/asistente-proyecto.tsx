@@ -27,7 +27,8 @@ import { avisoFase, FASES, FASES_PROYECTO } from "../fases";
 import { entidadNacionalCompetente, lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
-import { camposProyectoSchema, crearProyectoSchema } from "../schemas";
+import { camposProyectoSchema, crearProyectoSchema, tipologiaValida } from "../schemas";
+import { nombreTipologia, TIPOLOGIAS, tipologiaPorNombre, tipologiasDe, type Tipologia } from "../tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
 import { formatoTamano } from "@/lib/formato";
 
@@ -47,28 +48,32 @@ import { formatoTamano } from "@/lib/formato";
  * expediente.
  */
 
-/** Modalidad, opción, fase, línea y tipo de intervención empiezan vacíos: el esquema los exige al validar. */
-type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "municipios"> & {
+/** Modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
+type Datos = Omit<z.input<typeof crearProyectoSchema>, "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios"> & {
   municipios: string[];
   modalidad: Modalidad | "";
   opcion: OpcionVinculacion | "";
   fase: FaseProyecto | "";
   lineaInversion: LineaInversion | "";
   tipoIntervencion: TipoIntervencion | "";
+  tipologia: Tipologia | "";
 };
 type Campo = keyof Datos;
 type Errores = Partial<Record<string, string[]>>;
 
-const PASO_DATOS = camposProyectoSchema.pick({
-  nombre: true,
-  bpin: true,
-  modalidad: true,
-  opcion: true,
-  fase: true,
-  lineaInversion: true,
-  tipoIntervencion: true,
-  descripcion: true,
-});
+const PASO_DATOS = camposProyectoSchema
+  .pick({
+    nombre: true,
+    bpin: true,
+    modalidad: true,
+    opcion: true,
+    fase: true,
+    lineaInversion: true,
+    tipoIntervencion: true,
+    tipologia: true,
+    descripcion: true,
+  })
+  .refine((d) => tipologiaValida(d.lineaInversion, d.tipologia), { path: ["tipologia"], message: "Elige la tipología de la línea" });
 /** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. */
 const CAMPOS_OBLIGATORIOS: Exclude<Campo, "municipios">[] = ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
 /** Opción para una entidad que no sale de la ubicación (nacional, resguardo...). */
@@ -90,6 +95,7 @@ const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
   fase: "Fase",
   lineaInversion: "Línea de inversión",
   tipoIntervencion: "Tipo de intervención",
+  tipologia: "Tipología",
 };
 
 /** El valor de un campo como se lee en pantalla. */
@@ -106,6 +112,8 @@ function textoValor(campo: CampoLectura, valor: ValorLectura): string {
       return NOMBRES_LINEA_INVERSION[valor as LineaInversion] ?? valor;
     case "tipoIntervencion":
       return TIPOS_INTERVENCION[valor as TipoIntervencion]?.nombre ?? valor;
+    case "tipologia":
+      return nombreTipologia(valor) ?? valor;
     default:
       return valor;
   }
@@ -139,12 +147,16 @@ function conValorDeHugo(
     case "modalidad":
     case "opcion": {
       const nuevo = { ...d, [campo]: valor } as Datos;
-      return { datos: admitida(nuevo) ? nuevo : { ...nuevo, lineaInversion: "" }, otraEntidad };
+      return { datos: conTipologiaVigente(admitida(nuevo) ? nuevo : { ...nuevo, lineaInversion: "" }), otraEntidad };
     }
     case "lineaInversion": {
-      const nuevo = { ...d, lineaInversion: valor as LineaInversion };
+      const nuevo = conTipologiaVigente({ ...d, lineaInversion: valor as LineaInversion });
       return admitida(nuevo) ? { datos: nuevo, otraEntidad } : null;
     }
+    case "tipologia":
+      return (tipologiasDe(d.lineaInversion || null) as string[]).includes(valor as string)
+        ? { datos: { ...d, tipologia: valor as Tipologia }, otraEntidad }
+        : null;
     case "departamento": {
       if (typeof valor !== "string") return null;
       const municipios = d.municipios.filter((m) => municipiosDe(valor).includes(m));
@@ -166,6 +178,11 @@ function conValorDeHugo(
   }
 }
 
+/** Suelta la tipología si no es de la línea elegida. */
+function conTipologiaVigente(d: Datos): Datos {
+  return d.tipologia && !tipologiasDe(d.lineaInversion || null).includes(d.tipologia) ? { ...d, tipologia: "" } : d;
+}
+
 const VACIO: Datos = {
   nombre: "",
   bpin: "",
@@ -179,6 +196,7 @@ const VACIO: Datos = {
   fase: "",
   lineaInversion: "",
   tipoIntervencion: "",
+  tipologia: "",
 };
 
 /** `requisitos` trae el panel de cada catálogo (modalidad, opción y fase), cargado en el servidor. */
@@ -283,7 +301,7 @@ export function AsistenteProyecto({
   }
 
   const cambiar = (campo: Campo) => (valor: string) => {
-    setDatos((d) => ({ ...d, [campo]: valor }));
+    setDatos((d) => conTipologiaVigente({ ...d, [campo]: valor }));
     quitarMarcas([campo]);
     limpiarErrores(campo);
     if (campo === "lineaInversion") setAvisoLinea(null);
@@ -295,7 +313,7 @@ export function AsistenteProyecto({
     const nuevo = { ...datos, ...cambio };
     const admitida =
       !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
-    setDatos(admitida ? nuevo : { ...nuevo, lineaInversion: "" });
+    setDatos(conTipologiaVigente(admitida ? nuevo : { ...nuevo, lineaInversion: "" }));
     setAvisoLinea(admitida ? null : "Se limpió la línea anterior porque no aplica a esta modalidad y opción.");
     quitarMarcas(Object.keys(cambio) as Campo[], admitida ? nuevo : { ...nuevo, lineaInversion: "" });
     limpiarErrores(...(Object.keys(cambio) as Campo[]));
@@ -549,6 +567,26 @@ export function AsistenteProyecto({
                   className="sm:grid-cols-3"
                 />
 
+                {tipologiasDe(datos.lineaInversion || null).length > 0 && (
+                  <div className="space-y-1">
+                    <CampoSeleccion
+                      id="tipologia"
+                      etiqueta="Tipología del Anexo 1"
+                      placeholder="Elige la tipología"
+                      opciones={tipologiasDe(datos.lineaInversion || null).map((t) => TIPOLOGIAS[t].nombre)}
+                      valor={datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : ""}
+                      onCambio={(v) => cambiar("tipologia")(tipologiaPorNombre(v) ?? "")}
+                      errores={errores.tipologia}
+                      marca={marcas.tipologia}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {datos.tipologia
+                        ? TIPOLOGIAS[datos.tipologia].descripcion
+                        : "Cada tipología tiene sus propios requisitos sectoriales en el Anexo 1."}
+                    </p>
+                  </div>
+                )}
+
                 <AvisoFase aviso={avisoFase(datos)} onFactibilidad={() => cambiar("fase")("factibilidad")} />
               </section>
 
@@ -760,6 +798,12 @@ export function AsistenteProyecto({
                       {datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : ""}
                     </span>
                   </div>
+                  {datos.tipologia && (
+                    <div>
+                      <span className="text-muted-foreground">Tipología: </span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">{TIPOLOGIAS[datos.tipologia].nombre}</span>
+                    </div>
+                  )}
                   {entidadNacional && (
                     <div className="sm:col-span-2">
                       <span className="text-muted-foreground">Entidad nacional competente: </span>
@@ -854,6 +898,7 @@ function Resumen({
     ["Fase", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
     ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
     ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
+    ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined],
     ["Nombre", datos.nombre],
     ["BPIN", datos.bpin],
     ["Beneficiaria", datos.entidad],
