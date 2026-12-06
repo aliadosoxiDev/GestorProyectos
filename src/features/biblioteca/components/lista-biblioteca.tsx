@@ -320,7 +320,7 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
             <p className="text-[13.5px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
             {a.subido && a.subido.estado !== "texto" && (
               <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
-                {a.subido.estado === null ? "Leyendo" : "Hugo no lo lee"}
+                {a.subido.estado === null ? "Hugo lo está ubicando" : "Hugo no lo lee"}
               </span>
             )}
           </div>

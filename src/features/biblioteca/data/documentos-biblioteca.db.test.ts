@@ -3,11 +3,15 @@ import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-do
 import { obtenerDocumentoBiblioteca } from "@/features/referencia/data/obtener-documento-biblioteca";
 import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
 import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
+import { buscarPorHuella } from "./buscar-por-huella";
 import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
+import { guardarClasificacionBiblioteca } from "./guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
 import { marcarExtraccionFallida } from "./marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
+import { obtenerParaClasificar } from "./obtener-para-clasificar";
+import { publicarTextoSinClasificar } from "./publicar-texto-sin-clasificar";
 import { slugsOcupados } from "./slugs-ocupados";
 
 function insertar(slug: string) {
@@ -113,5 +117,75 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
     expect(await obtenerDocumentoBiblioteca("pendiente")).toMatchObject({ estado: "danado" });
     expect(await obtenerDocumentoBiblioteca("leido")).toMatchObject({ estado: "texto" });
+  });
+
+  it("guarda el texto en espera de clasificación, aplica la ubicación de Hugo y publica", async () => {
+    const { id, slug } = await nuevo("manual-nuevo");
+
+    await guardarTextoBiblioteca(id, {
+      estado: null,
+      versionExtraccion: 2,
+      paginas: 10,
+      texto: "Manual operativo de Obras por Impuestos para la Reconstrucción.",
+      tokens: 20,
+      sha256: "xyz",
+    });
+
+    const pendiente = await obtenerParaClasificar(id);
+    expect(pendiente).toMatchObject({ id, estado: null, texto: "Manual operativo de Obras por Impuestos para la Reconstrucción." });
+
+    const ok = await guardarClasificacionBiblioteca(id, {
+      titulo: "Manual Operativo OXI-R",
+      descripcion: "Lineamientos operativos de la ART para proyectos OXI-R.",
+      categoria: "normativa",
+      version: "2026",
+      modalidades: ["oxi_reconstruccion"],
+      opciones: null,
+      fases: null,
+    });
+    expect(ok).toBe(true);
+    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({
+      titulo: "Manual Operativo OXI-R",
+      categoria: "normativa",
+      version: "2026",
+      modalidades: ["oxi_reconstruccion"],
+      estado: "texto",
+    });
+  });
+
+  it("publica el texto extraído si falla la clasificación posterior sin marcarlo dañado", async () => {
+    const conTexto = await nuevo("con-texto");
+    const sinTexto = await nuevo("sin-texto");
+    await guardarTextoBiblioteca(conTexto.id, {
+      estado: null,
+      versionExtraccion: 2,
+      paginas: 2,
+      texto: "Contenido útil ya extraído.",
+      tokens: 9,
+      sha256: "123",
+    });
+
+    expect(await publicarTextoSinClasificar(conTexto.id, "Documento subido a la biblioteca.")).toBe(true);
+    expect(await publicarTextoSinClasificar(sinTexto.id, "Documento subido a la biblioteca.")).toBe(false);
+    expect(await obtenerDocumentoBiblioteca("con-texto")).toMatchObject({
+      estado: "texto",
+      descripcion: "Documento subido a la biblioteca.",
+    });
+  });
+
+  it("encuentra un archivo ya subido por su huella SHA-256", async () => {
+    const huella = "a".repeat(64);
+    const { id, slug } = await nuevo("concepto-repetido");
+    await guardarTextoBiblioteca(id, {
+      estado: "texto",
+      versionExtraccion: 2,
+      paginas: 1,
+      texto: "Contenido",
+      tokens: 3,
+      sha256: huella,
+    });
+
+    expect(await buscarPorHuella(huella)).toMatchObject({ id, slug, titulo: "Concepto tributario" });
+    expect(await buscarPorHuella("b".repeat(64))).toBeNull();
   });
 });

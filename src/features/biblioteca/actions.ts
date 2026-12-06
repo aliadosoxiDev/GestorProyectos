@@ -4,18 +4,21 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { documentoBibliotecaRegistrado } from "@/inngest/events";
-import { INDICE } from "@/features/referencia/server/referencia";
+import { documentoDeReferencia, INDICE } from "@/features/referencia/server/referencia";
 import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
+import { buscarPorHuella } from "./data/buscar-por-huella";
 import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
 import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
 import {
-  archivoBibliotecaSchema,
   metadatosBibliotecaSchema,
+  notaBibliotecaSchema,
+  prepararBibliotecaSchema,
   registrarBibliotecaSchema,
+  tituloDeArchivo,
   type ErroresBiblioteca,
 } from "./schemas";
 import { slugDe, slugLibre } from "./slug";
@@ -32,49 +35,86 @@ function exigirAdmin(usuario: Usuario) {
 
 const slugSchema = z.string().trim().min(1).max(80);
 
+export type DuplicadoBiblioteca = { id: string; titulo: string };
 export type ResultadoBiblioteca = { slug: string } | { errores: ErroresBiblioteca };
+export type ResultadoPreparacion =
+  | { duplicado: DuplicadoBiblioteca }
+  | { bucket: string; storagePath: string; token: string };
+export type ResultadoRegistro = { slug: string } | { duplicado: DuplicadoBiblioteca };
 
-/** URL firmada para que el navegador suba el original directo a Storage (las Server Actions limitan el cuerpo). */
-export async function prepararSubidaBiblioteca(input: z.input<typeof archivoBibliotecaSchema>) {
+async function buscarDuplicado(sha256: string | undefined): Promise<DuplicadoBiblioteca | null> {
+  if (!sha256) return null;
+  const delRepo = documentoDeReferencia(sha256);
+  if (delRepo) return { id: delRepo.id, titulo: delRepo.titulo };
+  const subido = await buscarPorHuella(sha256);
+  return subido ? { id: subido.slug, titulo: subido.titulo } : null;
+}
+
+/**
+ * URL firmada para que el navegador suba el original directo a Storage (las
+ * Server Actions limitan el cuerpo). Si el archivo ya existe en la biblioteca
+ * (mismo SHA-256), avisa antes de subirlo.
+ */
+export async function prepararSubidaBiblioteca(
+  input: z.input<typeof prepararBibliotecaSchema>,
+): Promise<ResultadoPreparacion> {
   exigirAdmin(await requireUser());
-  const datos = archivoBibliotecaSchema.parse(input);
+  const datos = prepararBibliotecaSchema.parse(input);
+  const duplicado = await buscarDuplicado(datos.sha256);
+  if (duplicado) return { duplicado };
   return crearUrlDeSubida(rutaBiblioteca(datos.nombre));
 }
 
-/** Registra el archivo ya subido y pide extraer su texto. */
+/** Registra el archivo ya subido y pide extraer su texto para que Hugo lo ubique. */
 export async function registrarDocumentoBiblioteca(
   archivo: z.input<typeof registrarBibliotecaSchema>,
-  metadatos: z.input<typeof metadatosBibliotecaSchema>,
-): Promise<ResultadoBiblioteca> {
+  nota?: string,
+): Promise<ResultadoRegistro> {
   const usuario = await requireUser();
   exigirAdmin(usuario);
   const datosArchivo = registrarBibliotecaSchema.parse(archivo);
   if (!datosArchivo.storagePath.startsWith(PREFIJO_BIBLIOTECA)) throw new Error("Ruta de archivo inválida");
-  const parsed = metadatosBibliotecaSchema.safeParse(metadatos);
-  if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
+  const duplicado = await buscarDuplicado(datosArchivo.sha256);
+  if (duplicado) {
+    await eliminarArchivos([datosArchivo.storagePath]).catch((err: unknown) =>
+      console.error("registrarDocumentoBiblioteca: no se pudo limpiar el duplicado en Storage:", err),
+    );
+    return { duplicado };
+  }
+  const notaLimpia = notaBibliotecaSchema.parse(nota);
+  const tituloInicial = tituloDeArchivo(datosArchivo.nombre);
 
   // Los ids del repositorio también cuentan: Hugo no puede ver dos documentos con el mismo id.
-  const base = slugDe(parsed.data.titulo);
+  const base = slugDe(tituloInicial);
   // Si dos archivos con el mismo título se registran a la vez, el segundo encuentra el slug tomado y elige otro.
   let creado: { id: string; slug: string } | null = null;
   for (let intento = 0; !creado && intento < 3; intento++) {
     creado = await crearDocumentoBiblioteca({
-      ...parsed.data,
+      titulo: tituloInicial,
+      descripcion: notaLimpia ?? "Hugo está leyendo el archivo para ubicarlo en la biblioteca.",
+      categoria: "conceptos",
+      version: null,
+      modalidades: null,
+      opciones: null,
+      fases: null,
       slug: slugLibre(base, [...INDICE.documentos.map((d) => d.id), ...(await slugsOcupados(base))]),
       archivo: datosArchivo.nombre,
       storagePath: datosArchivo.storagePath,
       mimeType: datosArchivo.mimeType,
       tamanoBytes: datosArchivo.tamanoBytes,
+      sha256: datosArchivo.sha256 ?? null,
       subidoPor: usuario.id,
     });
   }
   if (!creado) throw new Error("No se pudo elegir un id libre para el documento");
   const { id, slug } = creado;
   // Si el evento no sale, el archivo queda marcado como no leído y la pantalla pide subirlo otra vez.
-  await inngest.send(documentoBibliotecaRegistrado.create({ documentoId: id })).catch(async (err: unknown) => {
-    console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err);
-    await marcarExtraccionFallida(id);
-  });
+  await inngest
+    .send(documentoBibliotecaRegistrado.create({ documentoId: id, ...(notaLimpia ? { nota: notaLimpia } : {}) }))
+    .catch(async (err: unknown) => {
+      console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err);
+      await marcarExtraccionFallida(id, notaLimpia ?? "No se pudo procesar el archivo.");
+    });
   refresh();
   return { slug };
 }

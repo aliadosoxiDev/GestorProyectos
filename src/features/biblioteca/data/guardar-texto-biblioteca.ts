@@ -4,12 +4,15 @@ import { db } from "@/db";
 import { documentosBiblioteca, type EstadoTexto } from "@/db/schema";
 
 export type TextoBiblioteca = {
-  estado: EstadoTexto;
+  /** Null cuando el texto ya se guardó y falta que Hugo lo clasifique y ubique. */
+  estado: EstadoTexto | null;
   versionExtraccion: number;
   paginas: number;
   texto: string | null;
   tokens: number;
   sha256: string;
+  /** Si la extracción falló, reemplaza el aviso temporal de "Hugo está leyendo...". */
+  descripcion?: string;
 };
 
 /** Guarda lo que extrajo la función de Inngest. Si el archivo se retiró mientras tanto, no hace nada. */

@@ -1,0 +1,156 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
+import { CATEGORIAS, ORDEN_CATEGORIAS } from "../categorias";
+import { tituloDeArchivo, type MetadatosBiblioteca } from "../schemas";
+
+/** Límite de caracteres enviados al clasificador: portada, índice e inicio más el cierre. */
+const MAX_INICIO = 28_000;
+const MAX_FINAL = 8_000;
+
+export const clasificacionBibliotecaSchema = z.object({
+  titulo: z.string().describe("Título claro en español sin extensión de archivo (entre 3 y 140 caracteres)."),
+  descripcion: z
+    .string()
+    .describe(
+      "Una o dos frases concretas (15 a 450 caracteres) sobre qué trata y qué temas cubre, para saber cuándo consultarlo.",
+    ),
+  categoria: z.enum(ORDEN_CATEGORIAS).describe("Categoría de la biblioteca donde debe ubicarse el documento."),
+  version: z
+    .string()
+    .nullable()
+    .describe("Versión, mes o año visible en el documento (ej. 'dic. 2026', 'v3', '2025'), o null si no se menciona."),
+  modalidades: z
+    .array(z.enum(MODALIDADES))
+    .describe("Solo si aplica únicamente a una modalidad específica; [] si aplica a todas o es general."),
+  opciones: z
+    .array(z.enum(OPCIONES))
+    .describe("Solo si aplica únicamente a Fiducia o únicamente a Convenio; [] si aplica a ambas o es general."),
+  fases: z
+    .array(z.enum(FASES))
+    .describe("Solo si aplica únicamente a prefactibilidad o únicamente a factibilidad; [] si aplica a ambas o es general."),
+});
+
+export type SalidaClasificacionBiblioteca = z.infer<typeof clasificacionBibliotecaSchema>;
+
+const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA).
+
+Tu tarea es leer un archivo recién subido a la biblioteca de referencia y ubicarlo directamente donde debe ir, eligiendo su título, para qué sirve, categoría, versión y en qué proyectos aplica.
+
+Categorías disponibles:
+${ORDEN_CATEGORIAS.map((c) => `- ${c} (${CATEGORIAS[c].nombre}, ${CATEGORIAS[c].origen}): ${CATEGORIAS[c].descripcion}`).join("\n")}
+
+Guía rápida de categorías:
+- conceptos: conceptos de asesores (tributarista, jurídico, técnico), memorandos o notas del equipo de Aliados Oxi.
+- normativa: leyes, decretos, resoluciones, manuales operativos, guías o requisitos oficiales de la ART o ministerios.
+- listas: listas de verificación o de chequeo de requisitos habilitantes.
+- plantillas: formatos en blanco que se diligencian para el expediente (cartas, presupuestos, cronogramas, matrices).
+- certificados: modelos de certificados para firma de la entidad territorial.
+- diagnosticos: encuestas, cuadros de diagnóstico o expedientes de ejemplo ya diligenciados.
+
+Modalidades:
+${MODALIDADES.map((m) => `- ${m}: ${MODALIDADES_PROYECTO[m].nombre}. ${MODALIDADES_PROYECTO[m].descripcion}`).join("\n")}
+
+Opciones de vinculación:
+${OPCIONES.map((o) => `- ${o}: ${OPCIONES_VINCULACION[o].nombre}. ${OPCIONES_VINCULACION[o].descripcion}`).join("\n")}
+
+Fases:
+${FASES.map((f) => `- ${f}: ${FASES_PROYECTO[f].nombre}. ${FASES_PROYECTO[f].descripcion}`).join("\n")}
+
+Reglas:
+- Escribe en español de Colombia. En título y descripción usa puntos y comas, nunca rayas largas, semirrayas ni punto y coma.
+- Título: claro y descriptivo, sin extensión de archivo ni guiones bajos.
+- Descripción: 1 o 2 frases que nombren los temas clave del documento para que en el índice se sepa cuándo consultarlo.
+- Alcance (modalidades, opciones, fases): sé conservador. Déjalo vacío ([]) si el documento es general o aplica a todas. Restríngelo solo cuando el texto o la nota del usuario indiquen claramente que aplica únicamente a esa modalidad, opción o fase.
+- Si el usuario dejó una nota de contexto, úsala para precisar el título, la categoría, la versión o el alcance.`;
+
+/** Recorta un texto extenso conservando el inicio (portada/índice/cuerpo) y el final (firmas/fechas). */
+export function fragmentoParaClasificar(texto: string): string {
+  const limpio = texto.trim();
+  if (limpio.length <= MAX_INICIO + MAX_FINAL) return limpio;
+  return `${limpio.slice(0, MAX_INICIO)}\n\n[... contenido intermedio omitido ...]\n\n${limpio.slice(-MAX_FINAL)}`;
+}
+
+function normalizarAlcance<T extends string>(valores: readonly T[], posibles: readonly T[]): T[] | null {
+  const unicos = [...new Set(valores)];
+  if (unicos.length === 0 || unicos.length >= posibles.length) return null;
+  return unicos;
+}
+
+function limpiarTextoVisible(texto: string): string {
+  return texto
+    .replace(/[—–;·]/g, ",")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Ajusta la salida del modelo a las restricciones de la tabla y las reglas de UI. */
+export function normalizarClasificacion(salida: SalidaClasificacionBiblioteca, archivo: string): MetadatosBiblioteca {
+  const tituloLimpio = limpiarTextoVisible(salida.titulo).slice(0, 200).trim();
+  const titulo = tituloLimpio.length >= 3 ? tituloLimpio : tituloDeArchivo(archivo);
+
+  const descLimpia = limpiarTextoVisible(salida.descripcion).slice(0, 600).trim();
+  const descripcion =
+    descLimpia.length >= 15 ? descLimpia : `Documento de referencia sobre ${titulo}.`;
+
+  const versionLimpia = salida.version ? limpiarTextoVisible(salida.version).slice(0, 60).trim() : "";
+
+  return {
+    titulo,
+    descripcion,
+    categoria: salida.categoria,
+    version: versionLimpia || null,
+    modalidades: normalizarAlcance(salida.modalidades, MODALIDADES),
+    opciones: normalizarAlcance(salida.opciones, OPCIONES),
+    fases: normalizarAlcance(salida.fases, FASES),
+  };
+}
+
+/**
+ * Lee el fragmento del archivo y una nota opcional del usuario para decidir
+ * categoría, título, descripción, versión y alcance en la biblioteca.
+ */
+export async function clasificarDocumentoBiblioteca({
+  documentoId,
+  archivo,
+  texto,
+  nota,
+}: {
+  documentoId: string;
+  archivo: string;
+  texto: string;
+  nota?: string;
+}): Promise<MetadatosBiblioteca> {
+  const fragmento = fragmentoParaClasificar(texto);
+  const prompt = [
+    `Nombre del archivo: ${archivo}`,
+    nota ? `Nota del usuario: ${nota}` : null,
+    "",
+    "Contenido extraído:",
+    fragmento,
+  ]
+    .filter((linea) => linea !== null)
+    .join("\n");
+
+  return propagateAttributes(
+    { traceName: "clasificar-documento-biblioteca", sessionId: documentoId, tags: ["biblioteca", "lector"] },
+    async () => {
+      const resultado = await generateText({
+        model: await modelo("lector"),
+        instructions: INSTRUCCIONES,
+        prompt,
+        output: Output.object({ schema: clasificacionBibliotecaSchema }),
+        maxOutputTokens: 1_200,
+        ...muestreoDeterminista(),
+        providerOptions: opcionesAnthropic({ effort: "low" }),
+        telemetry: { functionId: "clasificar-documento-biblioteca" },
+      });
+      return normalizarClasificacion(resultado.output, archivo);
+    },
+  );
+}

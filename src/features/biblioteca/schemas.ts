@@ -82,4 +82,27 @@ export const metadatosBibliotecaSchema = z.object({
 export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
 export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;
 
-export const registrarBibliotecaSchema = archivoBibliotecaSchema.extend({ storagePath: z.string().min(1) });
+export const sha256Schema = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .optional();
+
+export const prepararBibliotecaSchema = archivoBibliotecaSchema.extend({ sha256: sha256Schema });
+export const registrarBibliotecaSchema = archivoBibliotecaSchema.extend({
+  storagePath: z.string().min(1),
+  sha256: sha256Schema,
+});
+
+/** Nota opcional del equipo para darle contexto a Hugo al subir el archivo. */
+export const notaBibliotecaSchema = z
+  .string()
+  .trim()
+  .max(600, "Máximo 600 caracteres")
+  .optional()
+  .transform((v) => v || undefined);
+
+/** "Concepto_tributario_OXI-R.pdf" → "Concepto tributario OXI-R": título inicial mientras Hugo lee el archivo. */
+export function tituloDeArchivo(nombre: string): string {
+  const limpio = nombre.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+  return limpio.length >= 3 ? limpio.slice(0, 200) : "Documento de referencia";
+}

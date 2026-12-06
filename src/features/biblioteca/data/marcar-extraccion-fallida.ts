@@ -9,9 +9,9 @@ import { documentosBiblioteca } from "@/db/schema";
  * pantalla pida subirlo otra vez. Solo toca los que siguen sin estado: no pisa
  * un texto que sí se alcanzó a guardar.
  */
-export async function marcarExtraccionFallida(id: string) {
+export async function marcarExtraccionFallida(id: string, descripcion?: string) {
   await db
     .update(documentosBiblioteca)
-    .set({ estado: "danado" })
+    .set(descripcion ? { estado: "danado", descripcion } : { estado: "danado" })
     .where(and(eq(documentosBiblioteca.id, id), isNull(documentosBiblioteca.estado)));
 }

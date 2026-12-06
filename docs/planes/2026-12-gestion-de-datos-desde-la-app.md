@@ -59,12 +59,17 @@ equipo suma archivos a la biblioteca sin tocar los 38 del repositorio.
 - **Tabla `documentos_biblioteca`** (`src/db/schema/biblioteca.ts`): título, descripción,
   categoría, versión, modalidades, opciones y fases (null es "todas"), el original en Storage
   (`referencia/app/<uuid>-<nombre>`) y el texto extraído con su huella y sus tokens.
-- **Subir.** Quien administra lo sube desde `/biblioteca` (botón "Subir documento"). El navegador
-  sube el original directo a Storage y `registrarDocumentoBiblioteca` lo registra con un slug
-  sacado del título, que no choca con los ids del repositorio. La función de Inngest
-  `extraer-texto-biblioteca` extrae el texto con el extractor del expediente. Mientras tanto la
-  tarjeta dice "Leyendo" y la página se refresca sola. Un PDF escaneado queda sin texto y la
-  pantalla lo avisa.
+- **Subir.** Quien administra lo sube desde `/biblioteca` (botón "Subir documento"): solo elige o
+  arrastra el archivo y, si quiere, deja una nota breve para darle contexto a Hugo. Antes de subirlo
+  a Storage, el navegador calcula su SHA-256 y `prepararSubidaBiblioteca` comprueba si ese mismo
+  archivo ya existe en el repositorio o en `documentos_biblioteca`, para evitar duplicados y
+  enlazar al existente. Si es nuevo, el navegador sube el original directo a Storage y
+  `registrarDocumentoBiblioteca` lo registra con un slug sacado del nombre del archivo, que no
+  choca con los ids del repositorio. La función de Inngest `extraer-texto-biblioteca` extrae el
+  texto con el extractor del expediente y, con el rol `lector`, Hugo lee el archivo para asignarle
+  título, descripción, categoría, versión y alcance (modalidades, opciones y fases) y dejarlo
+  publicado. Mientras tanto la tarjeta dice "Hugo lo está ubicando" y la página se refresca sola.
+  Un PDF escaneado queda sin texto y la pantalla lo avisa.
 - **Categoría nueva "Conceptos y notas"** (conocimiento propio), con tipo `concepto` en el índice.
 - **Índice unido.** `obtenerIndice()` (`src/features/referencia/server/indice.ts`) suma al
   `INDICE` del repositorio los subidos con texto. Lo usan el índice del prompt del chat y sus

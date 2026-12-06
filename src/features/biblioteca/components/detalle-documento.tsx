@@ -164,7 +164,7 @@ export function DetalleDocumento({
 /** Qué pasa con un archivo subido cuyo texto Hugo no tiene. Con texto no hay aviso. */
 const AVISO_ESTADO: Record<EstadoTexto | "pendiente", string | null> = {
   texto: null,
-  pendiente: "Hugo está leyendo el archivo. En unos segundos lo podrá consultar.",
+  pendiente: "Hugo está leyendo el archivo para ubicarlo en la biblioteca. En unos segundos quedará listo.",
   sin_texto: "El archivo no trae texto (parece escaneado), así que Hugo no lo puede consultar. Súbelo en una versión digital.",
   no_legible: "Hugo no lee este formato. Súbelo como PDF, Word, Excel o texto.",
   danado: "El archivo no se pudo abrir. Revisa que no esté dañado o protegido con contraseña y vuelve a subirlo.",

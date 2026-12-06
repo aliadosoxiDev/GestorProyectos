@@ -8,6 +8,7 @@ import { eliminarDocumentoBiblioteca } from "../actions";
 import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
+import { SubirDocumento } from "./subir-documento";
 
 /** Botón para subir un archivo nuevo. Solo lo ven quienes administran la biblioteca. */
 export function SubirDocumentoBiblioteca() {
@@ -27,7 +28,7 @@ export function SubirDocumentoBiblioteca() {
         <UploadIcon />
         Subir documento
       </Button>
-      <FormularioDocumento key={vez} abierto={abierto} onAbierto={setAbierto} />
+      <SubirDocumento key={vez} abierto={abierto} onAbierto={setAbierto} />
     </>
   );
 }
