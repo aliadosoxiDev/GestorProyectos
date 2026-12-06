@@ -1,7 +1,7 @@
 import "server-only";
 import type { CategoriaBiblioteca } from "@/db/schema";
 import { listarDocumentosBiblioteca, type FilaBiblioteca } from "../data/listar-documentos-biblioteca";
-import { obtenerDocumentoBiblioteca } from "../data/obtener-documento-biblioteca";
+import { obtenerDocumentoSubidoPorSlug } from "../data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "../data/obtener-texto-biblioteca";
 import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia, type IndiceReferencia } from "./referencia";
 
@@ -98,7 +98,7 @@ export async function obtenerIndiceCompleto(): Promise<IndiceReferencia> {
 export async function buscarDocumento(id: string): Promise<DocumentoReferencia | null> {
   const delRepositorio = documentoPorId(id);
   if (delRepositorio) return delRepositorio;
-  const fila = await obtenerDocumentoBiblioteca(id);
+  const fila = await obtenerDocumentoSubidoPorSlug(id);
   return fila ? documentoDeFila(fila) : null;
 }
 

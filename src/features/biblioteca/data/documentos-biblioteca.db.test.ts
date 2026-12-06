@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-documentos-biblioteca";
-import { obtenerDocumentoBiblioteca } from "@/features/referencia/data/obtener-documento-biblioteca";
+import { obtenerDocumentoSubidoPorSlug } from "@/features/referencia/data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
 import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
 import { buscarPorHuella } from "./buscar-por-huella";
@@ -37,7 +37,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("se crea sin texto y lo recibe al extraerlo", async () => {
     const { id, slug } = await nuevo("concepto-tributario");
 
-    const antes = await obtenerDocumentoBiblioteca(slug);
+    const antes = await obtenerDocumentoSubidoPorSlug(slug);
     expect(antes).toMatchObject({ estado: null, tokens: 0, modalidades: null });
     expect(antes).not.toHaveProperty("texto");
     expect(await obtenerArchivoBiblioteca(id)).toMatchObject({ archivo: "concepto.pdf", mimeType: "application/pdf" });
@@ -80,7 +80,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
     });
 
     expect(ok).toBe(true);
-    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({
+    expect(await obtenerDocumentoSubidoPorSlug(slug)).toMatchObject({
       titulo: "Concepto tributario OXI-R",
       version: "dic. 2026",
       modalidades: ["oxi_reconstruccion"],
@@ -101,10 +101,10 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
   it("al retirarlo devuelve la ruta del original para borrarlo de Storage", async () => {
     const { slug } = await nuevo("concepto");
-    const fila = await obtenerDocumentoBiblioteca(slug);
+    const fila = await obtenerDocumentoSubidoPorSlug(slug);
 
     expect(await eliminarDocumentoBiblioteca(slug)).toBe(fila!.storagePath);
-    expect(await obtenerDocumentoBiblioteca(slug)).toBeNull();
+    expect(await obtenerDocumentoSubidoPorSlug(slug)).toBeNull();
     expect(await eliminarDocumentoBiblioteca(slug)).toBeNull();
   });
 
@@ -116,8 +116,8 @@ describe("documentos de la biblioteca contra Postgres", () => {
     await marcarExtraccionFallida(pendiente.id);
     await marcarExtraccionFallida(leido.id);
 
-    expect(await obtenerDocumentoBiblioteca("pendiente")).toMatchObject({ estado: "danado" });
-    expect(await obtenerDocumentoBiblioteca("leido")).toMatchObject({ estado: "texto" });
+    expect(await obtenerDocumentoSubidoPorSlug("pendiente")).toMatchObject({ estado: "danado" });
+    expect(await obtenerDocumentoSubidoPorSlug("leido")).toMatchObject({ estado: "texto" });
   });
 
   it("guarda el texto en espera de clasificación, aplica la ubicación de Hugo y publica", async () => {
@@ -145,7 +145,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       fases: null,
     });
     expect(ok).toBe(true);
-    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({
+    expect(await obtenerDocumentoSubidoPorSlug(slug)).toMatchObject({
       titulo: "Manual Operativo OXI-R",
       categoria: "normativa",
       version: "2026",
@@ -174,7 +174,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
     // Un reintento tardío de la clasificación no pisa lo editado.
     expect(await guardarClasificacionBiblioteca(id, { ...metadatos, titulo: "Lo que propuso Hugo" })).toBe(false);
-    expect(await obtenerDocumentoBiblioteca(slug)).toMatchObject({ titulo: "Editado a mano" });
+    expect(await obtenerDocumentoSubidoPorSlug(slug)).toMatchObject({ titulo: "Editado a mano" });
   });
 
   it("publica el texto extraído si falla la clasificación posterior sin marcarlo dañado", async () => {
@@ -191,7 +191,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
     expect(await publicarTextoSinClasificar(conTexto.id, "Documento subido a la biblioteca.")).toBe(true);
     expect(await publicarTextoSinClasificar(sinTexto.id, "Documento subido a la biblioteca.")).toBe(false);
-    expect(await obtenerDocumentoBiblioteca("con-texto")).toMatchObject({
+    expect(await obtenerDocumentoSubidoPorSlug("con-texto")).toMatchObject({
       estado: "texto",
       descripcion: "Documento subido a la biblioteca.",
     });
@@ -231,12 +231,12 @@ describe("documentos de la biblioteca contra Postgres", () => {
     await publicarTextoSinClasificar(sinClasificar.id, "Documento subido a la biblioteca.");
     await guardarTextoBiblioteca(escaneado.id, { ...texto, estado: "sin_texto", texto: null });
 
-    expect(await obtenerDocumentoBiblioteca("por-hugo")).toMatchObject({ ubicacionPendiente: false });
-    expect(await obtenerDocumentoBiblioteca("sin-clasificar")).toMatchObject({ ubicacionPendiente: true });
-    expect(await obtenerDocumentoBiblioteca("escaneado")).toMatchObject({ ubicacionPendiente: true });
+    expect(await obtenerDocumentoSubidoPorSlug("por-hugo")).toMatchObject({ ubicacionPendiente: false });
+    expect(await obtenerDocumentoSubidoPorSlug("sin-clasificar")).toMatchObject({ ubicacionPendiente: true });
+    expect(await obtenerDocumentoSubidoPorSlug("escaneado")).toMatchObject({ ubicacionPendiente: true });
 
     expect(await actualizarDocumentoBiblioteca("escaneado", metadatos)).toBe(true);
-    expect(await obtenerDocumentoBiblioteca("escaneado")).toMatchObject({ ubicacionPendiente: false, categoria: "normativa" });
+    expect(await obtenerDocumentoSubidoPorSlug("escaneado")).toMatchObject({ ubicacionPendiente: false, categoria: "normativa" });
   });
 
   it("encuentra un archivo ya subido por su huella SHA-256", async () => {

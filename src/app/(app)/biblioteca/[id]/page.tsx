@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
-import { obtenerDocumentoBiblioteca } from "@/features/biblioteca/server/biblioteca";
+import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { requireUser } from "@/lib/auth";
 
 async function Contenido({
@@ -16,7 +16,7 @@ async function Contenido({
   const usuario = await requireUser();
   const { id } = await params;
   const filtro = filtroBibliotecaSchema.parse(await searchParams);
-  const detalle = await obtenerDocumentoBiblioteca(id);
+  const detalle = await prepararDetalleBiblioteca(id);
   if (!detalle) notFound();
 
   return <DetalleDocumento archivo={detalle.archivo} bloques={detalle.bloques} filtro={filtro} admin={usuario.admin} />;

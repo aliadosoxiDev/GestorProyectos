@@ -4,7 +4,7 @@ import { Output, streamText } from "ai";
 import { z } from "zod";
 import { extraerTexto } from "@/lib/ai/extraer-texto";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
-import { recortarTexto } from "@/lib/ai/partes-documento";
+import { recortarTexto } from "@/lib/ai/recortar-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { FASES, FASES_PROYECTO } from "../fases";
 import { camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";

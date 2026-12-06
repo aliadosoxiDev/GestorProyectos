@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { EstadoTexto } from "@/db/schema";
 import { decodificarTexto } from "@/lib/texto";
-import { resumirCsv } from "./partes-documento";
+import { resumirCsv } from "./resumir-csv";
 import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
 import { leerPdf } from "./texto-pdf";
 

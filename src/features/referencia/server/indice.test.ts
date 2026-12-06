@@ -8,7 +8,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("../data/listar-documentos-biblioteca", () => ({ listarDocumentosBiblioteca: m.listar }));
-vi.mock("../data/obtener-documento-biblioteca", () => ({ obtenerDocumentoBiblioteca: m.obtener }));
+vi.mock("../data/obtener-documento-subido-por-slug", () => ({ obtenerDocumentoSubidoPorSlug: m.obtener }));
 vi.mock("../data/obtener-texto-biblioteca", () => ({ obtenerTextoBiblioteca: m.texto }));
 
 const { buscarDocumento, leerTexto, obtenerIndice, obtenerIndiceCompleto, unirIndice } = await import("./indice");

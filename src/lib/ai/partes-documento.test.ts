@@ -7,11 +7,11 @@ import {
   errorDeContexto,
   ExpedienteDemasiadoGrandeError,
   partesDeExpediente,
-  recortarTexto,
-  resumirCsv,
   type DocumentoEntrada,
   type Presupuesto,
 } from "./partes-documento";
+import { recortarTexto } from "./recortar-texto";
+import { resumirCsv } from "./resumir-csv";
 import { MIME_EXCEL, MIME_WORD } from "./texto-office";
 
 /** Un archivo como llega de Storage. */

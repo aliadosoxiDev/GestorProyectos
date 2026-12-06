@@ -1,6 +1,7 @@
 import "server-only";
 import type { FilePart, TextPart } from "ai";
 import { esImagen, esPdf, type TextoExtraido } from "./extraer-texto";
+import { MAX_CARACTERES_TEXTO, recortarTexto } from "./recortar-texto";
 import { MIME_EXCEL, MIME_WORD } from "./texto-office";
 
 /**
@@ -34,13 +35,6 @@ export type Presupuesto = {
 };
 
 /**
- * Máximo de caracteres que se envían de un documento de texto (TXT, JSON).
- * Unos 15K tokens: basta para que el modelo vea estructura y contenido sin que
- * un archivo de datos llene la ventana de contexto.
- */
-export const MAX_CARACTERES_TEXTO = 50_000;
-
-/**
  * Un Word, un Excel o el texto de un PDF no tienen tope propio: solo los
  * recorta el reparto del presupuesto. Un documento técnico o un anexo de
  * requisitos de 271 páginas es lo que el evaluador tiene que leer completo, y
@@ -48,9 +42,6 @@ export const MAX_CARACTERES_TEXTO = 50_000;
  * requisitos.
  */
 const SIN_TOPE = Infinity;
-
-/** Filas de muestra que se envían de un CSV, además del encabezado. */
-export const FILAS_MUESTRA_CSV = 50;
 
 /**
  * Caracteres por token para estimar sin llamar a la API. El español con cifras
@@ -94,42 +85,6 @@ export function errorDeContexto(err: unknown, uso: string): ExpedienteDemasiadoG
 const formatoNumero = (n: number) => n.toLocaleString("es-CO");
 
 export const estimarTokens = (texto: string) => Math.ceil(texto.length / CARACTERES_POR_TOKEN);
-
-/** Corta un texto largo en el último salto de línea antes del límite. */
-export function recortarTexto(texto: string, max = MAX_CARACTERES_TEXTO): string {
-  if (texto.length <= max) return texto;
-  const salto = texto.lastIndexOf("\n", max);
-  const corte = salto > max / 2 ? salto : max;
-  const lineas = texto.split("\n").length;
-  const lineasMostradas = texto.slice(0, corte).split("\n").length;
-  return (
-    `${texto.slice(0, corte)}\n` +
-    `[Documento recortado: se muestran ${formatoNumero(lineasMostradas)} de ${formatoNumero(lineas)} líneas ` +
-    `(${formatoNumero(corte)} de ${formatoNumero(texto.length)} caracteres). ` +
-    `Evalúalo con esta muestra y no supongas el contenido del resto.]`
-  );
-}
-
-/**
- * Resume un CSV: filas, columnas y una muestra de las primeras filas. El
- * modelo necesita saber qué datos trae el archivo, no leer cada registro.
- */
-export function resumirCsv(texto: string, filasMuestra = FILAS_MUESTRA_CSV): string {
-  const lineas = texto.replace(/\r\n?/g, "\n").split("\n");
-  while (lineas.length > 0 && lineas.at(-1)!.trim() === "") lineas.pop();
-  const [encabezado = "", ...filas] = lineas;
-  if (filas.length <= filasMuestra) return recortarTexto(lineas.join("\n"));
-
-  const separador = [",", ";", "\t"].reduce((a, b) => (encabezado.split(b).length > encabezado.split(a).length ? b : a));
-  const columnas = encabezado.split(separador).map((c) => c.trim().replace(/^"|"$/g, ""));
-  const muestra = [encabezado, ...filas.slice(0, filasMuestra)].join("\n");
-  return (
-    `[Resumen del CSV: ${formatoNumero(filas.length)} filas de datos y ${columnas.length} columnas ` +
-    `(${columnas.join(", ")}). Se muestran el encabezado y las primeras ${filasMuestra} filas. ` +
-    `No supongas el contenido de las filas restantes.]\n` +
-    recortarTexto(muestra)
-  );
-}
 
 const NO_LEGIBLE = "[El sistema aún no puede leer este formato. Trátalo como presente pero no verificable.]";
 const DANADO = "[El archivo está dañado o no se pudo leer. Trátalo como presente pero no verificable.]";

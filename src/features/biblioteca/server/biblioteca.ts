@@ -156,7 +156,7 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
 }
 
 /** Detalle completo y texto extraído de un documento de la biblioteca. */
-export async function obtenerDocumentoBiblioteca(id: string): Promise<DetalleDocumentoBiblioteca | null> {
+export async function prepararDetalleBiblioteca(id: string): Promise<DetalleDocumentoBiblioteca | null> {
   const doc = await buscarDocumento(id);
   if (!doc) return null;
   return {
