@@ -2,13 +2,21 @@
 
 import { DownloadIcon, SearchIcon, XIcon } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RubberSegment } from "@/components/ui/rubber-segment";
 import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { FASES_PROYECTO } from "@/features/proyectos/fases";
+import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { ORIGENES, type OrigenBiblioteca } from "../categorias";
-import { hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
+import { hrefBiblioteca, hrefDocumentoBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
+import { MODALIDAD_CORTA, SelectorBiblioteca } from "./selector-biblioteca";
+
+const TODAS = "todas";
 
 const EXTENSION_DE_FORMATO: Record<string, string> = {
   PDF: ".pdf",
@@ -17,6 +25,14 @@ const EXTENSION_DE_FORMATO: Record<string, string> = {
 };
 
 const ORDEN_ORIGENES = Object.keys(ORIGENES) as OrigenBiblioteca[];
+
+type TabOrigen = "todos" | OrigenBiblioteca;
+
+const TABS_ORIGEN = [
+  { value: "todos", label: "Todos" },
+  { value: "externa", label: "Normativa y externos" },
+  { value: "propia", label: "Aliados Oxi" },
+] satisfies { value: TabOrigen; label: string }[];
 
 function normalizar(texto: string) {
   return texto
@@ -32,23 +48,36 @@ function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
 }
 
 /**
- * Cuadrícula con los archivos de la biblioteca: primero lo externo (ART,
- * ministerios) y luego lo propio de Aliados Oxi, cada parte agrupada por uso.
- * Al elegir un archivo se abre su página de detalle con aplicabilidad y visor.
+ * Vista principal de la biblioteca: una sola barra superior con pestañas por
+ * origen, buscador y popover de filtros, seguida de tarjetas horizontales
+ * legibles que muestran título completo, descripción breve y aplicabilidad.
  */
 export function ListaBiblioteca({
   grupos,
   total,
-  filtro,
-  titulo,
+  filtro: filtroInicial,
 }: {
   grupos: GrupoBiblioteca[];
   total: number;
   filtro: FiltroBiblioteca;
-  titulo: string;
 }) {
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  // Mientras llega la página nueva, los controles reflejan de inmediato el filtro elegido.
+  const [filtro, setFiltro] = useOptimistic(filtroInicial);
+  const [origen, setOrigen] = useState<TabOrigen>("todos");
   const [busqueda, setBusqueda] = useState("");
   const [formato, setFormato] = useState<string>("todos");
+
+  const cambiarFiltro = (cambio: Partial<Record<keyof FiltroBiblioteca, string>>) =>
+    startTransition(() => {
+      const nuevo = { ...filtro };
+      for (const [clave, valor] of Object.entries(cambio)) {
+        Object.assign(nuevo, { [clave]: valor === TODAS ? undefined : valor });
+      }
+      setFiltro(nuevo);
+      router.push(hrefBiblioteca(nuevo), { scroll: false });
+    });
 
   const formatosDisponibles = useMemo(() => {
     const conteos = new Map<string, number>();
@@ -67,38 +96,85 @@ export function ListaBiblioteca({
   const gruposFiltrados = useMemo(
     () =>
       grupos
+        .filter((g) => origen === "todos" || g.origen === origen)
         .map((g) => ({
           ...g,
           archivos: g.archivos.filter((a) => (formato === "todos" || a.formato === formato) && coincideBusqueda(a, termino)),
         }))
         .filter((g) => g.archivos.length > 0),
-    [grupos, formato, termino],
+    [grupos, origen, formato, termino],
   );
 
   const visibles = gruposFiltrados.reduce((acc, g) => acc + g.archivos.length, 0);
-  const hayFiltroLocal = Boolean(termino || formato !== "todos");
+
+  const chipsActivos: { clave: string; etiqueta: string; alQuitar: () => void }[] = [];
+  if (filtro.modalidad) {
+    const nombre = MODALIDADES_PROYECTO[filtro.modalidad].nombre;
+    chipsActivos.push({
+      clave: "modalidad",
+      etiqueta: MODALIDAD_CORTA[nombre] ?? nombre,
+      alQuitar: () => cambiarFiltro({ modalidad: TODAS }),
+    });
+  }
+  if (filtro.opcion) {
+    chipsActivos.push({
+      clave: "opcion",
+      etiqueta: OPCIONES_VINCULACION[filtro.opcion].nombre,
+      alQuitar: () => cambiarFiltro({ opcion: TODAS }),
+    });
+  }
+  if (filtro.fase) {
+    chipsActivos.push({
+      clave: "fase",
+      etiqueta: FASES_PROYECTO[filtro.fase].nombre,
+      alQuitar: () => cambiarFiltro({ fase: TODAS }),
+    });
+  }
+  if (formato !== "todos") {
+    chipsActivos.push({
+      clave: "formato",
+      etiqueta: formato,
+      alQuitar: () => setFormato("todos"),
+    });
+  }
+
+  const hayFiltroCualquiera = chipsActivos.length > 0 || Boolean(termino);
+
+  const limpiarFiltros = () => {
+    setFormato("todos");
+    if (filtro.modalidad || filtro.opcion || filtro.fase) {
+      cambiarFiltro({ modalidad: TODAS, opcion: TODAS, fase: TODAS });
+    }
+  };
+
+  const restablecerTodo = () => {
+    setBusqueda("");
+    setOrigen("todos");
+    limpiarFiltros();
+  };
 
   return (
     <div className="space-y-6">
-      {total > 0 && (
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{titulo}</span>
-            <span className="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {hayFiltroLocal ? `${visibles} de ${total}` : `${total} ${total === 1 ? "archivo" : "archivos"}`}
-            </span>
-          </div>
+          <RubberSegment
+            aria-label="Origen de los documentos"
+            items={TABS_ORIGEN}
+            value={origen}
+            onChange={(nuevo) => setOrigen(nuevo)}
+            size="md"
+          />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-64">
-              <SearchIcon size={14} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-initial lg:w-72">
+              <SearchIcon size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
               <Input
                 type="search"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar archivo o tema"
                 aria-label="Buscar en la biblioteca"
-                className="h-8 rounded-lg bg-white pr-8 pl-8 text-xs shadow-xs dark:bg-[#121824]"
+                className="h-9 rounded-lg bg-white pr-8 pl-9 text-sm shadow-2xs dark:bg-[#121824]"
               />
               {busqueda && (
                 <button
@@ -107,131 +183,178 @@ export function ListaBiblioteca({
                   aria-label="Limpiar búsqueda"
                   className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
-                  <XIcon size={13} />
+                  <XIcon size={14} />
                 </button>
               )}
             </div>
 
-            {formatosDisponibles.length > 1 && (
-              <div className="flex items-center gap-1" role="group" aria-label="Filtrar por formato">
-                <ChipFormato activo={formato === "todos"} onClick={() => setFormato("todos")}>
-                  Todos
-                </ChipFormato>
-                {formatosDisponibles.map((f) => (
-                  <ChipFormato key={f.nombre} activo={formato === f.nombre} onClick={() => setFormato(formato === f.nombre ? "todos" : f.nombre)}>
-                    <IconoDocumento nombre={f.extension} className="size-3.5" />
-                    <span>{f.nombre}</span>
-                  </ChipFormato>
-                ))}
-              </div>
-            )}
+            <SelectorBiblioteca
+              filtro={filtro}
+              onCambiarFiltro={cambiarFiltro}
+              formato={formato}
+              formatosDisponibles={formatosDisponibles}
+              onCambiarFormato={setFormato}
+              onLimpiarTodo={limpiarFiltros}
+            />
           </div>
         </div>
-      )}
+
+        {hayFiltroCualquiera && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/70 px-3 py-2 dark:bg-white/5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                {visibles} {visibles === 1 ? "archivo" : "archivos"}
+              </span>
+              {chipsActivos.map((chip) => (
+                <button
+                  key={chip.clave}
+                  type="button"
+                  onClick={chip.alQuitar}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200/80 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:bg-[#121824] dark:text-slate-200 dark:ring-white/10 dark:hover:bg-white/10"
+                >
+                  <span>{chip.etiqueta}</span>
+                  <XIcon className="size-3 text-slate-400" />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={restablecerTodo}
+              className="cursor-pointer text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            >
+              Limpiar todo
+            </button>
+          </div>
+        )}
+      </div>
 
       {grupos.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-[#121824] dark:text-slate-400">
-          Ningún archivo aplica a este filtro.
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
+          <p className="text-sm text-slate-500 dark:text-slate-400">Ningún archivo aplica a este filtro.</p>
+          <Button type="button" variant="outline" size="sm" onClick={restablecerTodo}>
+            Ver todos los archivos
+          </Button>
         </div>
       ) : gruposFiltrados.length === 0 ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
-          <p className="text-sm text-slate-500 dark:text-slate-400">No hay archivos que coincidan con tu búsqueda.</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setBusqueda("");
-              setFormato("todos");
-            }}
-          >
-            Restablecer búsqueda
-          </Button>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {total > 0 ? "No hay archivos que coincidan con tu búsqueda en esta vista." : "Ningún archivo aplica a este filtro."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {origen !== "todos" && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setOrigen("todos")}>
+                Ver en toda la biblioteca
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={restablecerTodo}>
+              Restablecer filtros
+            </Button>
+          </div>
         </div>
-      ) : (
+      ) : origen === "todos" ? (
         <div className="space-y-10">
-          {ORDEN_ORIGENES.map((origen) => {
-            const delOrigen = gruposFiltrados.filter((g) => g.origen === origen);
+          {ORDEN_ORIGENES.map((claveOrigen) => {
+            const delOrigen = gruposFiltrados.filter((g) => g.origen === claveOrigen);
             if (delOrigen.length === 0) return null;
             return (
-              <section key={origen} aria-labelledby={`origen-${origen}`} className="space-y-6">
-                <div>
-                  <h2 id={`origen-${origen}`} className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                    {ORIGENES[origen].nombre}
-                  </h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{ORIGENES[origen].descripcion}</p>
+              <section key={claveOrigen} aria-labelledby={`origen-${claveOrigen}`} className="space-y-5">
+                <h2
+                  id={`origen-${claveOrigen}`}
+                  className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400"
+                >
+                  {ORIGENES[claveOrigen].nombre}
+                </h2>
+                <div className="space-y-7">
+                  {delOrigen.map((g) => (
+                    <SeccionCategoria key={g.categoria} grupo={g} filtro={filtro} />
+                  ))}
                 </div>
-                {delOrigen.map((g) => (
-                  <section key={g.categoria} className="space-y-3">
-                    <div className="flex items-baseline justify-between gap-4 border-b border-slate-200/80 pb-2 dark:border-white/10">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{g.nombre}</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{g.descripcion}</p>
-                      </div>
-                      <span className="shrink-0 text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                        {g.archivos.length} {g.archivos.length === 1 ? "archivo" : "archivos"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                      {g.archivos.map((a) => (
-                        <TarjetaArchivo key={a.id} archivo={a} href={hrefDocumentoBiblioteca(a.id, filtro)} />
-                      ))}
-                    </div>
-                  </section>
-                ))}
               </section>
             );
           })}
+        </div>
+      ) : (
+        <div className="space-y-7">
+          {gruposFiltrados.map((g) => (
+            <SeccionCategoria key={g.categoria} grupo={g} filtro={filtro} />
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-function ChipFormato({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
+function SeccionCategoria({ grupo, filtro }: { grupo: GrupoBiblioteca; filtro: FiltroBiblioteca }) {
   return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-        activo
-          ? "bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-900"
-          : "bg-white text-slate-600 ring-1 ring-slate-200/80 hover:bg-slate-100 hover:text-slate-900 dark:bg-[#121824] dark:text-slate-300 dark:ring-white/10 dark:hover:bg-white/10 dark:hover:text-white"
-      }`}
-    >
-      {children}
-    </button>
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4 border-b border-slate-200/80 pb-2 dark:border-white/10">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100" title={grupo.descripcion}>
+          {grupo.nombre}
+        </h3>
+        <span className="shrink-0 text-xs tabular-nums text-slate-400 dark:text-slate-500">
+          {grupo.archivos.length} {grupo.archivos.length === 1 ? "archivo" : "archivos"}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        {grupo.archivos.map((a) => (
+          <TarjetaArchivo key={a.id} archivo={a} href={hrefDocumentoBiblioteca(a.id, filtro)} />
+        ))}
+      </div>
+    </section>
   );
 }
 
 function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href: string }) {
+  const etiquetas = a.aplicaA.map((item) => MODALIDAD_CORTA[item] ?? item);
+
   return (
-    <article className="group relative flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20">
-      <Link href={href} title={a.titulo} className="flex min-h-36 flex-1 flex-col justify-between p-4">
-        <div className="flex items-start gap-x-2 pr-6">
-          <IconoDocumento nombre={a.archivo} className="size-8" />
-          {a.subido && a.subido.estado !== "texto" && (
-            <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
-              {a.subido.estado === null ? "Leyendo" : "Hugo no lo lee"}
-            </span>
+    <article className="group flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white transition-all hover:border-slate-300 hover:shadow-sm dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20">
+      <Link href={href} className="flex min-w-0 flex-1 items-start gap-3.5 py-3.5 pl-4">
+        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-200/70 dark:bg-white/5 dark:ring-white/10">
+          <IconoDocumento nombre={a.archivo} className="size-5" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[13.5px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
+            {a.subido && a.subido.estado !== "texto" && (
+              <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
+                {a.subido.estado === null ? "Leyendo" : "Hugo no lo lee"}
+              </span>
+            )}
+          </div>
+
+          <p className="mt-0.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{a.descripcion}</p>
+
+          {etiquetas.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {etiquetas.map((etiqueta) => (
+                <span
+                  key={etiqueta}
+                  className="rounded-md bg-slate-100/90 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/8 dark:text-slate-300"
+                >
+                  {etiqueta}
+                </span>
+              ))}
+            </div>
           )}
         </div>
-        <p className="mt-4 line-clamp-3 text-[13px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
       </Link>
 
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Descargar el original de ${a.titulo}`}
-        title={`Descargar original ${a.extension}`}
-        render={<a href={`/api/referencia/${a.id}`} />}
-        nativeButton={false}
-        className="absolute top-2.5 right-2.5 text-slate-400 opacity-100 transition-opacity hover:bg-slate-100 hover:text-slate-800 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-white"
-      >
-        <DownloadIcon className="size-3.5" />
-      </Button>
+      <div className="shrink-0 pr-3">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Descargar el original de ${a.titulo}`}
+          title={`Descargar original ${a.extension}`}
+          render={<a href={`/api/referencia/${a.id}`} />}
+          nativeButton={false}
+          className="text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 group-hover:text-slate-600 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-white dark:group-hover:text-slate-300"
+        >
+          <DownloadIcon className="size-4" />
+        </Button>
+      </div>
     </article>
   );
 }
