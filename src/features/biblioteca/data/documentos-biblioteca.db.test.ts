@@ -10,7 +10,7 @@ import { marcarExtraccionFallida } from "./marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
 import { slugsOcupados } from "./slugs-ocupados";
 
-function nuevo(slug: string) {
+function insertar(slug: string) {
   return crearDocumentoBiblioteca({
     slug,
     titulo: "Concepto tributario",
@@ -21,6 +21,12 @@ function nuevo(slug: string) {
     mimeType: "application/pdf",
     tamanoBytes: 1_000,
   });
+}
+
+async function nuevo(slug: string) {
+  const fila = await insertar(slug);
+  if (!fila) throw new Error(`El slug ${slug} ya estaba tomado`);
+  return fila;
 }
 
 describe("documentos de la biblioteca contra Postgres", () => {
@@ -38,6 +44,13 @@ describe("documentos de la biblioteca contra Postgres", () => {
     const [fila] = await listarDocumentosBiblioteca();
     expect(fila).toMatchObject({ slug, estado: "texto", paginas: 3, tokens: 7, sha256: "abc" });
     expect(fila).not.toHaveProperty("texto");
+  });
+
+  it("si el slug ya está tomado no inserta y devuelve null, para que la acción elija otro", async () => {
+    await nuevo("concepto");
+
+    expect(await insertar("concepto")).toBeNull();
+    expect(await listarDocumentosBiblioteca()).toHaveLength(1);
   });
 
   it("encuentra los slugs ocupados con su número, sin confundir los que solo empiezan igual", async () => {

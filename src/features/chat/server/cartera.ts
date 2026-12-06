@@ -94,8 +94,9 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
 /**
  * El primer mensaje del chat de cartera: el índice de la biblioteca y después
  * el resumen de la cartera, cada uno con su punto de caché. El índice va
- * primero porque no cambia: sigue en caché aunque cambie algún proyecto, que
- * solo invalida el resumen.
+ * primero porque cambia menos: solo cuando alguien sube, edita o retira un
+ * archivo de la biblioteca, mientras que el resumen cambia con la fecha y con
+ * cualquier proyecto. Así sigue en caché aunque cambie el resumen.
  */
 export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceReferencia, hoy = new Date()): ModelMessage {
   const visibles = proyectos.slice(0, MAX_PROYECTOS_CARTERA);

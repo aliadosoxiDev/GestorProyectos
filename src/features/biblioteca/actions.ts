@@ -55,17 +55,21 @@ export async function registrarDocumentoBiblioteca(
 
   // Los ids del repositorio también cuentan: Hugo no puede ver dos documentos con el mismo id.
   const base = slugDe(parsed.data.titulo);
-  const slug = slugLibre(base, [...INDICE.documentos.map((d) => d.id), ...(await slugsOcupados(base))]);
-
-  const { id } = await crearDocumentoBiblioteca({
-    ...parsed.data,
-    slug,
-    archivo: datosArchivo.nombre,
-    storagePath: datosArchivo.storagePath,
-    mimeType: datosArchivo.mimeType,
-    tamanoBytes: datosArchivo.tamanoBytes,
-    subidoPor: usuario.id,
-  });
+  // Si dos archivos con el mismo título se registran a la vez, el segundo encuentra el slug tomado y elige otro.
+  let creado: { id: string; slug: string } | null = null;
+  for (let intento = 0; !creado && intento < 3; intento++) {
+    creado = await crearDocumentoBiblioteca({
+      ...parsed.data,
+      slug: slugLibre(base, [...INDICE.documentos.map((d) => d.id), ...(await slugsOcupados(base))]),
+      archivo: datosArchivo.nombre,
+      storagePath: datosArchivo.storagePath,
+      mimeType: datosArchivo.mimeType,
+      tamanoBytes: datosArchivo.tamanoBytes,
+      subidoPor: usuario.id,
+    });
+  }
+  if (!creado) throw new Error("No se pudo elegir un id libre para el documento");
+  const { id, slug } = creado;
   // Si el evento no sale, el archivo queda marcado como no leído y la pantalla pide subirlo otra vez.
   await inngest.send(documentoBibliotecaRegistrado.create({ documentoId: id })).catch(async (err: unknown) => {
     console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err);

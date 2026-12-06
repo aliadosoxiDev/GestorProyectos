@@ -78,7 +78,11 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
         if (objetivo.length === 0) {
           return { encontrados: 0, resultados: [], aviso: "Ese id no está en el índice de la biblioteca para la modalidad del proyecto." };
         }
-        const textos = await Promise.all(objetivo.map(async (pieza) => ({ pieza, texto: await leerTexto(pieza.ruta) })));
+        // Un archivo retirado entre leer el índice y su texto se salta: no tumba la búsqueda en los demás.
+        const leidos = await Promise.all(
+          objetivo.map(async (pieza) => ({ pieza, texto: await leerTexto(pieza.ruta).catch(() => null) })),
+        );
+        const textos = leidos.filter((t): t is { pieza: (typeof t)["pieza"]; texto: string } => t.texto !== null);
         const resultados = buscarEnTextos(textos, consulta);
         return {
           encontrados: resultados.length,
