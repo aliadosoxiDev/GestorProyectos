@@ -217,6 +217,14 @@ function Fila({
                 Opcional
               </span>
             )}
+            {r.comprobaciones.length > 0 && (
+              <span
+                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-400"
+                title="El veredicto sale de las respuestas a estas preguntas"
+              >
+                {r.comprobaciones.length} {r.comprobaciones.length === 1 ? "comprobación" : "comprobaciones"}
+              </span>
+            )}
           </div>
           <p
             className={`mt-1 text-xs leading-snug text-slate-600 dark:text-slate-300 ${elegido ? "" : "line-clamp-2"}`}

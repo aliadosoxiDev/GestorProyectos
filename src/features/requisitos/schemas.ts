@@ -2,6 +2,7 @@ import { z } from "zod";
 import { FASES } from "@/features/proyectos/fases";
 import { MODALIDADES } from "@/features/proyectos/modalidades";
 import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
+import { TIPOLOGIAS_IDS } from "@/features/proyectos/tipologias";
 import { DOCUMENTOS } from "./documentos";
 
 /** Una lista de verificación: modalidad, opción de vinculación y fase. */
@@ -11,27 +12,49 @@ export const catalogoSchema = z.object({
   fase: z.enum(FASES),
 });
 
-/** Lo que se edita de un requisito. El orden y el estado se cambian con sus propias acciones. */
-export const requisitoSchema = z.object({
-  codigo: z
+/** Una comprobación como se escribe en el formulario. El id lo pone `requisitoSchema`. */
+const comprobacionSchema = z.object({
+  pregunta: z.string().trim().min(5, "Escribe la pregunta").max(600),
+  fuente: z.string().trim().min(3, "Escribe dónde lo exige la norma").max(300),
+  condicion: z
     .string()
     .trim()
-    .toUpperCase()
-    .min(1, "Escribe el código")
-    .max(30)
-    .regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/, "Usa letras, números y guiones, por ejemplo OXIR-04A"),
-  nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
-  descripcion: z.string().trim().min(3, "Mínimo 3 caracteres").max(4000),
-  categoria: z.string().trim().min(2, "Escribe la categoría").max(120),
-  documento: z.enum(DOCUMENTOS, "Elige el documento en que se verifica"),
-  responsable: z
-    .string()
-    .trim()
-    .max(200)
+    .max(300)
     .optional()
     .transform((v) => v || null),
-  obligatorio: z.boolean(),
+  /** Vacío: aplica a todas las tipologías. */
+  tipologias: z.array(z.enum(TIPOLOGIAS_IDS)).max(TIPOLOGIAS_IDS.length).default([]),
 });
+
+/** Lo que se edita de un requisito. El orden y el estado se cambian con sus propias acciones. */
+export const requisitoSchema = z
+  .object({
+    codigo: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(1, "Escribe el código")
+      .max(30)
+      .regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/, "Usa letras, números y guiones, por ejemplo OXIR-04A"),
+    nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
+    descripcion: z.string().trim().min(3, "Mínimo 3 caracteres").max(4000),
+    categoria: z.string().trim().min(2, "Escribe la categoría").max(120),
+    documento: z.enum(DOCUMENTOS, "Elige el documento en que se verifica"),
+    responsable: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((v) => v || null),
+    obligatorio: z.boolean(),
+    /** Las preguntas en que se parte el requisito (ver `features/evaluaciones/comprobaciones.ts`). */
+    comprobaciones: z.array(comprobacionSchema).max(40).default([]),
+  })
+  // El id sigue al código y a la posición: las evaluaciones guardan su propia copia de la pregunta.
+  .transform((r) => ({
+    ...r,
+    comprobaciones: r.comprobaciones.map((c, i) => ({ id: `${r.codigo}.${i + 1}`, ...c })),
+  }));
 
 export type DatosRequisito = z.output<typeof requisitoSchema>;
 export type ErroresRequisito = Partial<Record<keyof DatosRequisito, string[]>>;

@@ -12,6 +12,8 @@ import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "..
 import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../documentos";
 import type { ErroresRequisito } from "../schemas";
 import type { RequisitoCatalogo } from "../types";
+import type { Tipologia } from "@/features/proyectos/tipologias";
+import { EditorComprobaciones, type ComprobacionEditable } from "./editor-comprobaciones";
 
 type Campos = {
   codigo: string;
@@ -22,9 +24,33 @@ type Campos = {
   documento: DocumentoRequisito | "";
   responsable: string;
   obligatorio: boolean;
+  comprobaciones: ComprobacionEditable[];
 };
 
-const VACIO: Campos = { codigo: "", nombre: "", descripcion: "", categoria: "", documento: "", responsable: "", obligatorio: true };
+const VACIO: Campos = {
+  codigo: "",
+  nombre: "",
+  descripcion: "",
+  categoria: "",
+  documento: "",
+  responsable: "",
+  obligatorio: true,
+  comprobaciones: [],
+};
+
+/** Un requisito guardado como se edita en el formulario. */
+function camposDe(requisito: RequisitoCatalogo): Campos {
+  return {
+    ...requisito,
+    responsable: requisito.responsable ?? "",
+    comprobaciones: requisito.comprobaciones.map((c) => ({
+      pregunta: c.pregunta,
+      fuente: c.fuente,
+      condicion: c.condicion ?? "",
+      tipologias: c.tipologias as Tipologia[],
+    })),
+  };
+}
 
 const OPCIONES_DOCUMENTO = DOCUMENTOS.map((d) => ({ value: d, label: DOCUMENTOS_REQUISITO[d].nombre }));
 
@@ -53,7 +79,7 @@ export function FormularioRequisito({
   nombreLista: string;
 }) {
   const [campos, setCampos] = useState<Campos>(
-    requisito ? { ...requisito, responsable: requisito.responsable ?? "" } : { ...VACIO, documento: documentoInicial ?? "" },
+    requisito ? camposDe(requisito) : { ...VACIO, documento: documentoInicial ?? "" },
   );
   const [errores, setErrores] = useState<ErroresRequisito>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -192,6 +218,13 @@ export function FormularioRequisito({
             />
             Obligatorio
           </label>
+
+          <EditorComprobaciones
+            codigo={campos.codigo}
+            comprobaciones={campos.comprobaciones}
+            onCambio={(lista) => cambiar("comprobaciones", lista)}
+            errores={errores.comprobaciones}
+          />
         </form>
 
         <SheetFooter className="flex-row items-center justify-end border-t border-slate-100 dark:border-white/10">
