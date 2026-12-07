@@ -1,0 +1,18 @@
+# SearXNG local: buscador para el worker de IA local (Splash), que no trae
+# búsqueda en internet como la API de Claude. La app lo consulta en
+# `SEARXNG_URL` (ver src/lib/ai/busqueda-local.ts). Solo escucha en 127.0.0.1,
+# así que la clave fija de abajo no protege nada fuera de esta máquina.
+# Se administra con `pnpm searxng:start` y `pnpm searxng:stop`.
+name: gestor-proyectos-searxng
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8890:8080
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8890/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-solo-local-gestor-proyectos-searxng}
+    volumes:
+      - ./settings.yml:/etc/searxng/settings.yml:ro

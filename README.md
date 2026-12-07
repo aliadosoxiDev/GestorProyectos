@@ -48,6 +48,7 @@ drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
 langfuse/                   Langfuse local en Docker Compose
+searxng/                    SearXNG local en Docker Compose: búsqueda en internet del worker local
 ```
 
 `src/features/biblioteca/` gestiona la pantalla `/biblioteca` y la carga, extracción,
@@ -71,6 +72,7 @@ pnpm supabase:env       # escribe las variables del Supabase local en .env.local
 pnpm supabase:setup     # migraciones de Drizzle + catálogo de requisitos (URL local fija)
 pnpm langfuse:start     # opcional: Langfuse local (genera langfuse/.env con sus claves)
 pnpm langfuse:env       # opcional: conecta la app a ese Langfuse
+pnpm searxng:start      # opcional: buscador para el worker local (SEARXNG_URL en .env.local)
 ```
 
 Luego completa a mano en `.env.local` lo que no es de Supabase (`ANTHROPIC_API_KEY`,
@@ -84,8 +86,9 @@ Luego completa a mano en `.env.local` lo que no es de Supabase (`ANTHROPIC_API_K
 | Correos de Auth (Mailpit) | `http://127.0.0.1:56324` |
 | Langfuse | `http://localhost:3033` (usuario y clave: `pnpm langfuse:credentials`) |
 | Inngest Dev Server | `http://localhost:8288` |
+| SearXNG | `http://localhost:8890` |
 
-Los puertos 563xx y 3033 no chocan con otros proyectos locales (543xx, 553xx, 3031, 3032).
+Los puertos 563xx, 3033 y 8890 no chocan con otros proyectos locales (543xx, 553xx, 3031, 3032).
 
 - **Esquema**: lo crean las migraciones de Drizzle, igual que en remoto. `supabase/migrations/`
   no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.

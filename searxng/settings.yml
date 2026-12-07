@@ -1,0 +1,18 @@
+# Configuración mínima sobre la de fábrica de SearXNG.
+use_default_settings: true
+
+general:
+  instance_name: Gestor Proyectos (local)
+
+search:
+  safe_search: 0
+  # `json` es el formato que lee la app. El de fábrica solo trae `html`.
+  formats:
+    - html
+    - json
+
+server:
+  # Instancia privada: sin limitador (pediría Valkey) y sin vista pública.
+  limiter: false
+  public_instance: false
+  image_proxy: false

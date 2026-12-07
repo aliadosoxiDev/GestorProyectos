@@ -29,6 +29,8 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   IA_LOCAL_URL: z.url().optional(),
   IA_LOCAL_API_KEY: z.string().optional(),
+  // SearXNG local (`pnpm searxng:start`): con él el worker local busca en internet.
+  SEARXNG_URL: z.url().optional(),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),

@@ -1,12 +1,19 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, type ModelMessage } from "ai";
+import { generateText, isStepCount, type ModelMessage } from "ai";
 import type { Proyecto } from "@/db/schema";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { textoFicha } from "./ficha";
 
 /** Búsquedas por investigación: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 8;
+
+/**
+ * Pasos del loop de herramientas con el worker local: cada búsqueda y cada
+ * página leída es un paso (o varias en uno, si el modelo las pide juntas), más
+ * el informe. Con Claude la búsqueda corre en su servidor y es un solo paso.
+ */
+const MAX_PASOS = MAX_BUSQUEDAS * 3 + 2;
 
 /** Veces que se retoma un turno que la API pausó a mitad de las búsquedas. */
 const MAX_REANUDACIONES = 2;
@@ -39,8 +46,8 @@ export type Investigacion = {
 
 /**
  * Investiga el territorio y la necesidad en internet. Devuelve null si el
- * proveedor activo no busca en internet (worker local): el ideador trabaja
- * entonces con la ficha, lo subido y la biblioteca.
+ * proveedor activo no busca en internet (worker local sin `SEARXNG_URL`): el
+ * ideador trabaja entonces con la ficha, lo subido y la biblioteca.
  */
 export async function investigarTerritorio(
   proyecto: Proyecto,
@@ -71,7 +78,8 @@ export async function investigarTerritorio(
         model: await modelo("ideador"),
         instructions: INSTRUCCIONES,
         messages: mensajes,
-        tools: { web_search: web },
+        tools: web.herramientas,
+        stopWhen: isStepCount(MAX_PASOS),
         maxOutputTokens: 12_000,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "investigar-territorio" },
@@ -81,7 +89,7 @@ export async function investigarTerritorio(
       usage.salida += resultado.totalUsage.outputTokens ?? 0;
       usage.cacheLectura += resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
       usage.cacheEscritura += resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
-      busquedas += resultado.steps
+      busquedas += web.local ? 0 : resultado.steps
         .flatMap((s) => s.content)
         .filter((p) => p.type === "tool-call" && p.toolName === "web_search").length;
       for (const s of resultado.sources) if (s.sourceType === "url") fuentes.set(s.url, s.title ?? null);
@@ -90,6 +98,12 @@ export async function investigarTerritorio(
       // La API pausa los turnos largos de búsqueda: se retoma con lo que ya respondió.
       if (resultado.rawFinishReason !== "pause_turn") break;
       mensajes.push(...resultado.response.messages);
+    }
+
+    // Con el worker local, las herramientas anotaron lo que el modelo buscó y leyó.
+    if (web.local) {
+      busquedas = web.local.busquedas;
+      for (const [url, titulo] of web.local.fuentes) if (!fuentes.has(url)) fuentes.set(url, titulo);
     }
 
     return {

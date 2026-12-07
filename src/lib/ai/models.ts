@@ -1,8 +1,10 @@
 import "server-only";
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import type { ToolSet } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
+import { herramientasBusquedaLocal, type RegistroBusquedaLocal } from "./busqueda-local";
 import type { Presupuesto } from "./partes-documento";
 
 /**
@@ -132,16 +134,26 @@ export function modeloPorId(id: string) {
 }
 
 /**
- * Búsqueda en internet que ejecuta el proveedor. Solo Claude la tiene: con el
- * worker local devuelve null y el agente trabaja con lo que se le entrega.
- * Cada búsqueda se cobra aparte de los tokens, por eso va con tope.
+ * Búsqueda en internet para un agente, o null si el proveedor activo no puede
+ * buscar. Con Claude es la búsqueda del servidor de Anthropic (cada búsqueda se
+ * cobra aparte de los tokens, por eso va con tope). Con el worker local son las
+ * herramientas `buscar_web` y `leer_pagina` sobre el SearXNG local, y `local`
+ * guarda lo que el modelo buscó y leyó, porque esas fuentes no salen en
+ * `result.sources`.
  */
 export function busquedaWeb({ maxUses }: { maxUses: number }) {
-  if (local) return null;
-  return anthropic.tools.webSearch_20260318({
-    maxUses,
-    userLocation: { type: "approximate", country: "CO", timezone: "America/Bogota" },
-  });
+  if (local) {
+    const registro: RegistroBusquedaLocal = { fuentes: new Map(), busquedas: 0 };
+    const herramientas = herramientasBusquedaLocal({ maxBusquedas: maxUses, registro });
+    return herramientas ? { herramientas, local: registro } : null;
+  }
+  const herramientas: ToolSet = {
+    web_search: anthropic.tools.webSearch_20260318({
+      maxUses,
+      userLocation: { type: "approximate", country: "CO", timezone: "America/Bogota" },
+    }),
+  };
+  return { herramientas, local: null };
 }
 
 /**
