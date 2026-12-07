@@ -9,11 +9,16 @@ describe("esIpPrivada", () => {
     "%s es privada",
     (ip) => expect(esIpPrivada(ip)).toBe(true),
   );
-  it.each(["8.8.8.8", "172.32.0.1", "190.24.1.1", "2800:3f0:4005::200e"])("%s es pública", (ip) => expect(esIpPrivada(ip)).toBe(false));
+  // Así las deja `new URL`: la IPv4 dentro de la IPv6 queda en hexadecimal.
+  it.each(["[::ffff:7f00:1]", "::ffff:a9fe:a9fe", "0:0:0:0:0:ffff:c0a8:0101", "::7f00:1", "64:ff9b::7f00:1", "FE80::1", "ff02::1", "198.18.0.1"])(
+    "%s es privada aunque cambie la escritura",
+    (ip) => expect(esIpPrivada(ip)).toBe(true),
+  );
+  it.each(["8.8.8.8", "172.32.0.1", "190.24.1.1", "2800:3f0:4005::200e", "::ffff:808:808"])("%s es pública", (ip) => expect(esIpPrivada(ip)).toBe(false));
 });
 
 describe("urlPublica", () => {
-  it.each(["http://localhost:3000", "http://127.0.0.1:56321/rest", "http://192.168.2.16:8000/v1", "http://[::1]/", "file:///etc/passwd", "ftp://ejemplo.gov.co", "http://api.local/", "no es url", "https://usuario:clave@dnp.gov.co"])(
+  it.each(["http://localhost:3000", "http://127.0.0.1:56321/rest", "http://192.168.2.16:8000/v1", "http://[::1]/", "http://[::ffff:127.0.0.1]:54321/", "http://[::ffff:169.254.169.254]/", "http://2130706433/", "file:///etc/passwd", "ftp://ejemplo.gov.co", "http://api.local/", "no es url", "https://usuario:clave@dnp.gov.co"])(
     "rechaza %s",
     async (url) => expect(await urlPublica(url)).toBeNull(),
   );

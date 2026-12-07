@@ -65,13 +65,20 @@ export function esIpPrivada(ip: string): boolean {
   const v = ip.toLowerCase().replace(/^\[|\]$/g, "");
   if (isIP(v) === 4) {
     const [a, b] = v.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
   }
   if (isIP(v) === 6) {
-    if (v === "::" || v === "::1") return true;
-    const mapeada = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapeada) return esIpPrivada(mapeada[1]);
-    return /^(fc|fd|fe8|fe9|fea|feb)/.test(v);
+    // Forma canónica: `new URL` reescribe `::ffff:127.0.0.1` como `::ffff:7f00:1`
+    // y compacta los ceros, así una misma IP no se cuela con otra escritura.
+    const canonica = new URL(`http://[${v}]/`).hostname.slice(1, -1);
+    const mapeada = canonica.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mapeada) {
+      const [alto, bajo] = [parseInt(mapeada[1], 16), parseInt(mapeada[2], 16)];
+      return esIpPrivada(`${alto >> 8}.${alto & 255}.${bajo >> 8}.${bajo & 255}`);
+    }
+    // `::/80` (sin especificar, loopback, IPv4 compatible), NAT64 con una IPv4
+    // dentro, únicas locales, de enlace local y multicast.
+    return canonica.startsWith("::") || /^64:ff9b:/.test(canonica) || /^(fc|fd|fe[89ab]|ff)/.test(canonica);
   }
   return false;
 }

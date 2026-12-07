@@ -36,6 +36,9 @@ Cómo trabajar:
 
 Entrega un informe en español con una sección por tema, en viñetas cortas, y al final la lista de URLs consultadas. Tu respuesta final es solo el informe: empieza directo con la primera sección, sin frases sobre lo que hiciste o vas a hacer.`;
 
+const CIERRE_SIN_BUSQUEDAS =
+  "Se acabaron las búsquedas. Escribe ahora el informe con lo que encontraste, sin pedir más herramientas.";
+
 export type Investigacion = {
   informe: string;
   /** Páginas que trajo la búsqueda. */
@@ -73,6 +76,13 @@ export async function investigarTerritorio(
     let informe = "";
     let busquedas = 0;
 
+    const sumarUso = (u: { inputTokens?: number; outputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }) => {
+      usage.entrada += u.inputTokens ?? 0;
+      usage.salida += u.outputTokens ?? 0;
+      usage.cacheLectura += u.inputTokenDetails?.cacheReadTokens ?? 0;
+      usage.cacheEscritura += u.inputTokenDetails?.cacheWriteTokens ?? 0;
+    };
+
     for (let intento = 0; intento <= MAX_REANUDACIONES; intento++) {
       const resultado = await generateText({
         model: await modelo("ideador"),
@@ -85,19 +95,37 @@ export async function investigarTerritorio(
         telemetry: { functionId: "investigar-territorio" },
       });
 
-      usage.entrada += resultado.totalUsage.inputTokens ?? 0;
-      usage.salida += resultado.totalUsage.outputTokens ?? 0;
-      usage.cacheLectura += resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0;
-      usage.cacheEscritura += resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0;
+      sumarUso(resultado.totalUsage);
       busquedas += web.local ? 0 : resultado.steps
         .flatMap((s) => s.content)
         .filter((p) => p.type === "tool-call" && p.toolName === "web_search").length;
       for (const s of resultado.sources) if (s.sourceType === "url") fuentes.set(s.url, s.title ?? null);
       informe += resultado.text;
+      mensajes.push(...resultado.response.messages);
 
       // La API pausa los turnos largos de búsqueda: se retoma con lo que ya respondió.
       if (resultado.rawFinishReason !== "pause_turn") break;
-      mensajes.push(...resultado.response.messages);
+    }
+
+    // El modelo local puede agotar los pasos pidiendo herramientas sin escribir
+    // el informe. Se le pide una vez más, ya sin herramientas.
+    if (web.local && !informe.trim()) {
+      try {
+        const cierre = await generateText({
+          model: await modelo("ideador"),
+          instructions: INSTRUCCIONES,
+          messages: [...mensajes, { role: "user", content: CIERRE_SIN_BUSQUEDAS }],
+          tools: web.herramientas,
+          toolChoice: "none",
+          maxOutputTokens: 12_000,
+          telemetry: { functionId: "investigar-territorio-cierre" },
+        });
+        sumarUso(cierre.totalUsage);
+        informe = cierre.text;
+      } catch (err) {
+        // Sin informe, el ideador trabaja como si no se hubiera buscado.
+        console.warn("investigar: el modelo local no escribió el informe:", err);
+      }
     }
 
     // Con el worker local, las herramientas anotaron lo que el modelo buscó y leyó.

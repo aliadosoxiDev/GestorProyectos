@@ -51,8 +51,9 @@ const CATALOGO_CLASIFICACION = [
 
 /** El informe de la investigación como lo leen el ideador y el validador. */
 export function textoInvestigacion(investigacion: Pick<Investigacion, "informe" | "fuentes"> | null): string {
-  if (!investigacion) {
-    return "=== INVESTIGACIÓN EN INTERNET ===\nNo se buscó en internet en esta corrida. Trabaja con la ficha, los documentos y la biblioteca, y declara como vacío lo que no puedas sustentar.";
+  if (!investigacion?.informe) {
+    const motivo = investigacion ? "La búsqueda en internet no dejó informe en esta corrida." : "No se buscó en internet en esta corrida.";
+    return `=== INVESTIGACIÓN EN INTERNET ===\n${motivo} Trabaja con la ficha, los documentos y la biblioteca, y declara como vacío lo que no puedas sustentar.`;
   }
   const urls = investigacion.fuentes.map((f) => `- ${f.titulo ?? "Sin título"}: ${f.url}`).join("\n");
   return `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion.informe}${urls ? `\n\nPáginas consultadas:\n${urls}` : ""}`;

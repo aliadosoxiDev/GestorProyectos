@@ -52,7 +52,7 @@ export const idearProyectoFn = inngest.createFunction(
       const { proyecto, documentos, indicaciones } = await insumos();
       try {
         const resultado = await investigarTerritorio(proyecto, { indicaciones, documentos: documentos.map((d) => d.nombre) });
-        await avanzarIdeacion({ ideacionId, estado: "ideando", investigacion: resultado?.informe ?? null });
+        await avanzarIdeacion({ ideacionId, estado: "ideando", investigacion: resultado?.informe || null });
         return resultado;
       } finally {
         await flushTelemetria();
