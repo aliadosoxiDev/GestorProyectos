@@ -15,8 +15,13 @@ expediente, se crea en Estructuración y no pasa por aquí.
      ZOMAC o PDET y proyectos parecidos. Hasta 8 búsquedas, que se cobran aparte de los tokens.
      Con el worker local, el modelo busca con las herramientas `buscar_web` y `leer_pagina`
      (`lib/ai/busqueda-local.ts`) sobre el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
-     hasta 8 búsquedas y 16 páginas leídas. Sin `SEARXNG_URL` no hay búsqueda y el ideador
-     trabaja con lo demás.
+     hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
+     eso Qwen contesta de memoria). Sin `SEARXNG_URL` no hay búsqueda y el ideador
+     trabaja con lo demás. Al terminar de buscar, una llamada aparte entrega el informe como
+     salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
+     lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe
+     mientras busca se descarta. Un hallazgo que cita una URL que no salió en las búsquedas
+     pierde la fuente. Todo lo que queda sin URL va a la lista *Sin confirmar* junto con los vacíos.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
      Anexo 1) propone el perfil de la idea.

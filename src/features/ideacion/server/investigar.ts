@@ -1,8 +1,10 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, isStepCount, type ModelMessage } from "ai";
+import { generateText, isStepCount, Output, type ModelMessage } from "ai";
 import type { Proyecto } from "@/db/schema";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { depurarFuentes, textoInforme } from "../investigacion";
+import { informeInvestigacionSchema } from "../schemas";
 import { textoFicha } from "./ficha";
 
 /** Búsquedas por investigación: cada una se cobra aparte de los tokens. */
@@ -11,9 +13,16 @@ const MAX_BUSQUEDAS = 8;
 /**
  * Pasos del loop de herramientas con el worker local: cada búsqueda y cada
  * página leída es un paso (o varias en uno, si el modelo las pide juntas), más
- * el informe. Con Claude la búsqueda corre en su servidor y es un solo paso.
+ * algo de holgura. Con Claude la búsqueda corre en su servidor y es un solo paso.
  */
 const MAX_PASOS = MAX_BUSQUEDAS * 3 + 2;
+
+/**
+ * Búsquedas que el worker local debe hacer antes de poder terminar. Con la
+ * ficha completa, Qwen tiende a contestar de memoria sin llamar ninguna
+ * herramienta: hasta llegar a este mínimo, cada paso exige una herramienta.
+ */
+const MIN_BUSQUEDAS_LOCAL = 3;
 
 /** Veces que se retoma un turno que la API pausó a mitad de las búsquedas. */
 const MAX_REANUDACIONES = 2;
@@ -31,15 +40,22 @@ Te dan la ficha de un proyecto que todavía es una idea: el territorio y la nece
 Cómo trabajar:
 - Prioriza fuentes oficiales (.gov.co, DANE, UNGRD, DNP, ART, gobernaciones, alcaldías) sobre prensa.
 - Cada dato con cifra va con la URL de donde sale y la fecha si la página la trae. No completes cifras de memoria.
+- Busca antes de responder: lo que sepas de memoria no cuenta como fuente.
 - Si no encuentras algo, dilo. Un vacío declarado sirve; un dato inventado hunde el proyecto.
 - No propongas todavía el proyecto: reporta lo encontrado.
 
-Entrega un informe en español con una sección por tema, en viñetas cortas, y al final la lista de URLs consultadas. Tu respuesta final es solo el informe: empieza directo con la primera sección, sin frases sobre lo que hiciste o vas a hacer.`;
+Cuando termines de buscar, se te pedirá el informe: cada hallazgo con la URL exacta de donde sale, tal como apareció en tus búsquedas.`;
 
-const CIERRE_SIN_BUSQUEDAS =
-  "Se acabaron las búsquedas. Escribe ahora el informe con lo que encontraste, sin pedir más herramientas.";
+/**
+ * Cierre de la investigación: el informe sale de una llamada aparte con salida
+ * estructurada, no del texto del turno de búsqueda. Así no se cuela lo que el
+ * modelo narra entre búsquedas y cada hallazgo queda atado a su URL.
+ */
+const PEDIDO_INFORME =
+  "Terminaste de buscar. Entrega el informe con lo que encontraste: una sección por tema y en cada una solo los hallazgos que salen de una página de tus búsquedas, con su URL exacta y su fecha si la página la trae. Lo que no encontraste va solo en vacíos, no como hallazgo. No agregues datos de memoria. Escribe en español.";
 
 export type Investigacion = {
+  /** Informe en Markdown, armado por código desde la salida estructurada. Vacío si no encontró nada. */
   informe: string;
   /** Páginas que trajo la búsqueda. */
   fuentes: { url: string; titulo: string | null }[];
@@ -73,7 +89,6 @@ export async function investigarTerritorio(
   return propagateAttributes({ traceName: "investigar-territorio", sessionId: proyecto.id, tags: ["ideador"] }, async () => {
     const usage = { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 };
     const fuentes = new Map<string, string | null>();
-    let informe = "";
     let busquedas = 0;
 
     const sumarUso = (u: { inputTokens?: number; outputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }) => {
@@ -83,6 +98,8 @@ export async function investigarTerritorio(
       usage.cacheEscritura += u.inputTokenDetails?.cacheWriteTokens ?? 0;
     };
 
+    // 1. Búsqueda. El texto de estos turnos se descarta: solo importa lo que
+    //    quedó en la conversación (resultados y páginas leídas).
     for (let intento = 0; intento <= MAX_REANUDACIONES; intento++) {
       const resultado = await generateText({
         model: await modelo("ideador"),
@@ -90,6 +107,8 @@ export async function investigarTerritorio(
         messages: mensajes,
         tools: web.herramientas,
         stopWhen: isStepCount(MAX_PASOS),
+        prepareStep: () =>
+          web.local && web.local.busquedas < MIN_BUSQUEDAS_LOCAL ? { toolChoice: "required" as const } : {},
         maxOutputTokens: 12_000,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "investigar-territorio" },
@@ -100,32 +119,10 @@ export async function investigarTerritorio(
         .flatMap((s) => s.content)
         .filter((p) => p.type === "tool-call" && p.toolName === "web_search").length;
       for (const s of resultado.sources) if (s.sourceType === "url") fuentes.set(s.url, s.title ?? null);
-      informe += resultado.text;
       mensajes.push(...resultado.response.messages);
 
       // La API pausa los turnos largos de búsqueda: se retoma con lo que ya respondió.
       if (resultado.rawFinishReason !== "pause_turn") break;
-    }
-
-    // El modelo local puede agotar los pasos pidiendo herramientas sin escribir
-    // el informe. Se le pide una vez más, ya sin herramientas.
-    if (web.local && !informe.trim()) {
-      try {
-        const cierre = await generateText({
-          model: await modelo("ideador"),
-          instructions: INSTRUCCIONES,
-          messages: [...mensajes, { role: "user", content: CIERRE_SIN_BUSQUEDAS }],
-          tools: web.herramientas,
-          toolChoice: "none",
-          maxOutputTokens: 12_000,
-          telemetry: { functionId: "investigar-territorio-cierre" },
-        });
-        sumarUso(cierre.totalUsage);
-        informe = cierre.text;
-      } catch (err) {
-        // Sin informe, el ideador trabaja como si no se hubiera buscado.
-        console.warn("investigar: el modelo local no escribió el informe:", err);
-      }
     }
 
     // Con el worker local, las herramientas anotaron lo que el modelo buscó y leyó.
@@ -134,8 +131,30 @@ export async function investigarTerritorio(
       for (const [url, titulo] of web.local.fuentes) if (!fuentes.has(url)) fuentes.set(url, titulo);
     }
 
+    // 2. Informe. Las herramientas siguen declaradas porque la conversación
+    //    trae sus llamadas, pero el modelo ya no puede usarlas.
+    const salida = await generateText({
+      model: await modelo("ideador"),
+      instructions: INSTRUCCIONES,
+      messages: [...mensajes, { role: "user", content: PEDIDO_INFORME }],
+      tools: web.herramientas,
+      toolChoice: "none",
+      output: Output.object({ schema: informeInvestigacionSchema }),
+      maxOutputTokens: 12_000,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "investigar-territorio-informe" },
+    });
+    sumarUso(salida.totalUsage);
+    if (salida.finishReason !== "stop") {
+      throw new Error(`El informe de la investigación terminó con finishReason=${salida.finishReason}`);
+    }
+
+    // Una URL que no salió en las búsquedas no cuenta como fuente.
+    const { informe, sinVerificar } = depurarFuentes(salida.output, fuentes.keys());
+    if (sinVerificar > 0) console.warn(`investigar: ${sinVerificar} hallazgos citaban una URL que no se consultó`);
+
     return {
-      informe: informe.trim(),
+      informe: textoInforme(informe),
       fuentes: [...fuentes].map(([url, titulo]) => ({ url, titulo })),
       busquedas,
       usage,

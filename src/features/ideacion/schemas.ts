@@ -20,6 +20,35 @@ export const revisionIdeaSchema = z.discriminatedUnion("aprobada", [
 ]);
 
 /* -------------------------------------------------------------------------- */
+/*                           Salida del investigador                           */
+/* -------------------------------------------------------------------------- */
+
+export const informeInvestigacionSchema = z.object({
+  secciones: z
+    .array(
+      z.object({
+        tema: z
+          .string()
+          .describe("Tema de la sección: emergencias, población, indicadores del sector, planes de desarrollo, elegibilidad del territorio, proyectos parecidos."),
+        hallazgos: z.array(
+          z.object({
+            dato: z.string().describe("El hallazgo en una o dos frases, con la cifra si la hay."),
+            url: z
+              .string()
+              .nullable()
+              .describe("URL exacta de la página de donde sale, tal como apareció en tus búsquedas. null si no viene de una página."),
+            fecha: z.string().nullable().describe("Fecha del dato o de la publicación, si la página la trae. null si no."),
+          }),
+        ),
+      }),
+    )
+    .describe("Una sección por tema con lo que encontraste."),
+  vacios: z.array(z.string()).describe("Lo que buscaste y no encontraste con una fuente."),
+});
+
+export type InformeInvestigacion = z.infer<typeof informeInvestigacionSchema>;
+
+/* -------------------------------------------------------------------------- */
 /*                             Salida del ideador                              */
 /* -------------------------------------------------------------------------- */
 
