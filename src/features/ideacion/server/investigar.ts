@@ -34,7 +34,7 @@ Cómo trabajar:
 - Si no encuentras algo, dilo. Un vacío declarado sirve; un dato inventado hunde el proyecto.
 - No propongas todavía el proyecto: reporta lo encontrado.
 
-Entrega un informe en español con una sección por tema, en viñetas cortas, y al final la lista de URLs consultadas.`;
+Entrega un informe en español con una sección por tema, en viñetas cortas, y al final la lista de URLs consultadas. Tu respuesta final es solo el informe: empieza directo con la primera sección, sin frases sobre lo que hiciste o vas a hacer.`;
 
 export type Investigacion = {
   informe: string;
