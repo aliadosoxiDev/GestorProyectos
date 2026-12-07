@@ -16,6 +16,7 @@ import { TIPOS_INTERVENCION } from "../tipos-intervencion";
 import { tipologiasDe } from "../tipologias";
 import type { ProyectoDetalle } from "../types";
 import { AccionesProyecto } from "./acciones-proyecto";
+import { CabeceraPlegable } from "./cabecera-plegable";
 import { EditarDatosRegistro } from "./editar-datos-registro";
 import { SelectorColor } from "./selector-color";
 import { SelectorTipologia } from "./selector-tipologia";
@@ -62,53 +63,56 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
   ];
 
   return (
-    <header className="-mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0 dark:border-white/10 dark:bg-[#101622]">
-      <div className="mx-auto w-full max-w-5xl px-6 pt-6 pb-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-3">
-            <div className="flex items-center gap-x-3">
-              <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
-              <h1 className="text-2xl font-semibold">
-                <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
-              </h1>
-            </div>
-            {nombreTentativo(proyecto) && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.
-              </p>
-            )}
-            <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
-              {datos.map((d) => (
-                <div key={d.etiqueta} title={d.detalle ?? d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
-                  <dt className="shrink-0 text-slate-400 dark:text-slate-500">
-                    {d.icono}
-                    <span className="sr-only">{d.etiqueta}</span>
-                  </dt>
-                  <dd className="truncate">{d.valor}</dd>
-                </div>
-              ))}
-            </dl>
-            {proyecto.estado === "ideacion" && proyecto.descripcion && (
-              <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-                <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
-                {proyecto.descripcion}
-              </p>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-x-2">
-            <EditarDatosRegistro
-              proyectoId={proyecto.id}
-              nombre={proyecto.nombre}
-              bpin={proyecto.bpin}
-              contribuyente={proyecto.contribuyente}
-              radicadoEn={proyecto.radicadoEn}
-              mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
-            />
-            <EstadoBadge estado={proyecto.estado} etiqueta={estadoConEtapa(proyecto.estado)} />
-            <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
-          </div>
+    <CabeceraPlegable
+      titulo={
+        <div className="flex items-start gap-x-3">
+          {/* Alineado a la primera línea: al plegarse el título queda en una sola. */}
+          <span className="flex h-[1lh] shrink-0 items-center">
+            <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
+          </span>
+          <h1 className="min-w-0 font-semibold">
+            <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
+          </h1>
         </div>
-      </div>
-    </header>
+      }
+      detalle={
+        <div className="space-y-3 pt-3">
+          {nombreTentativo(proyecto) && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.</p>
+          )}
+          <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+            {datos.map((d) => (
+              <div key={d.etiqueta} title={d.detalle ?? d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
+                <dt className="shrink-0 text-slate-400 dark:text-slate-500">
+                  {d.icono}
+                  <span className="sr-only">{d.etiqueta}</span>
+                </dt>
+                <dd className="truncate">{d.valor}</dd>
+              </div>
+            ))}
+          </dl>
+          {proyecto.estado === "ideacion" && proyecto.descripcion && (
+            <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+              <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
+              {proyecto.descripcion}
+            </p>
+          )}
+        </div>
+      }
+      acciones={
+        <>
+          <EditarDatosRegistro
+            proyectoId={proyecto.id}
+            nombre={proyecto.nombre}
+            bpin={proyecto.bpin}
+            contribuyente={proyecto.contribuyente}
+            radicadoEn={proyecto.radicadoEn}
+            mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
+          />
+          <EstadoBadge estado={proyecto.estado} etiqueta={estadoConEtapa(proyecto.estado)} />
+          <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
+        </>
+      }
+    />
   );
 }
