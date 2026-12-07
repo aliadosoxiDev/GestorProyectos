@@ -21,7 +21,8 @@ import { EditarDatosRegistro } from "./editar-datos-registro";
 import { SelectorColor } from "./selector-color";
 import { SelectorTipologia } from "./selector-tipologia";
 
-export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
+/** `pie` va debajo de la ficha y queda visible aunque se pliegue. */
+export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pie?: ReactNode }) {
   const ubicacion = [textoMunicipios(proyecto.departamento, proyecto.municipios), proyecto.departamento].filter(Boolean).join(", ");
   // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
   const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
@@ -64,6 +65,7 @@ export function FichaProyecto({ proyecto }: { proyecto: ProyectoDetalle }) {
 
   return (
     <CabeceraPlegable
+      pie={pie}
       titulo={
         <div className="flex items-start gap-x-3">
           {/* Alineado a la primera línea: al plegarse el título queda en una sola. */}

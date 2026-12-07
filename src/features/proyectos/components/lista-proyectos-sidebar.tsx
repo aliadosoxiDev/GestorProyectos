@@ -36,7 +36,8 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
         <SidebarMenu className="gap-0.5">
           {proyectos.map((p) => {
             const href = `/proyectos/${p.id}`;
-            const activo = ruta === href;
+            // Activo en cualquiera de sus etapas.
+            const activo = ruta === href || Boolean(ruta?.startsWith(`${href}/`));
             return (
               <SidebarMenuItem key={p.id}>
                 <SidebarMenuButton

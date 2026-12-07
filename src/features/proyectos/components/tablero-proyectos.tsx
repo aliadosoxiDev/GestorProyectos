@@ -25,6 +25,7 @@ import { catalogoDe } from "../clasificacion";
 import { COLORES_PROYECTO, colorDe } from "../colores";
 import { textoMunicipios } from "../divipola";
 import { EstadoBadge } from "@/components/estado-badge";
+import { rutaProyecto } from "../etapas";
 import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import type { ProyectoResumen } from "../types";
@@ -268,7 +269,7 @@ function TarjetaArrastrable({
   return (
     <Link
       ref={setNodeRef}
-      href={`/proyectos/${proyecto.id}`}
+      href={rutaProyecto(proyecto)}
       {...(movible ? { ...attributes, ...listeners } : {})}
       // `attributes` pone role="button": la tarjeta sigue siendo un enlace.
       role="link"

@@ -37,6 +37,24 @@ presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.
 Pendiente, sin estado propio hasta que exista el agente validador: la validación final antes de
 radicar y la espera de soportes que se piden a la entidad beneficiaria.
 
+## Detalle por etapas
+
+El detalle del proyecto tiene una página por etapa: `/proyectos/[id]/ideacion`,
+`/estructuracion` y `/formulacion` (`features/proyectos/etapas.ts`). Comparten un layout con la
+ficha, la barra de etapas y Hugo a la derecha, así que la conversación sigue abierta al cambiar
+de etapa. `/proyectos/[id]` lleva a la etapa en que va el proyecto.
+
+| Etapa | Estados | Qué se trabaja |
+|---|---|---|
+| Ideación | `ideacion` | Completar la ficha y armar el expediente |
+| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Evaluar el expediente contra los requisitos y la revisión humana |
+| Formulación | `en_formulacion` y los posteriores | El documento técnico (aún sin agente) y el plazo de revisión al radicar |
+
+Las etapas ya recorridas se pueden abrir para consultar lo que se hizo. Las siguientes a la actual
+están bloqueadas y su URL lleva a la etapa actual. El expediente se ve en las tres: se arma en
+Ideación, pero en Estructuración se completa con lo que pida la evaluación. Cada etapa tendrá su
+agente experto. Por ahora todas usan el mismo Hugo.
+
 ## Quién es quién en la ficha
 
 - **Entidad territorial beneficiaria** (`entidad`): la gobernación, alcaldía u otra entidad que

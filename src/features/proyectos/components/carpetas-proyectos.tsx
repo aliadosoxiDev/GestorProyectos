@@ -1,6 +1,7 @@
 import { CarpetaFlotante, type ItemCarpeta } from "@/components/ui/carpeta-flotante";
 import { COLORES_PROYECTO, colorDe } from "../colores";
 import { tituloDe } from "../estados";
+import { rutaProyecto } from "../etapas";
 import type { ProyectoResumen } from "../types";
 
 /** Cada proyecto como una carpeta de su color. Al abrirla asoman sus documentos más recientes. */
@@ -21,7 +22,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
                 </span>
               </>
             }
-            href={`/proyectos/${p.id}`}
+            href={rutaProyecto(p)}
             items={pastillas(p)}
             colores={COLORES_PROYECTO[colorDe(p)]}
           />
@@ -32,7 +33,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
 }
 
 function pastillas(p: ProyectoResumen): ItemCarpeta[] {
-  const href = `/proyectos/${p.id}#expediente`;
+  const href = `${rutaProyecto(p)}#expediente`;
   const items = p.documentosRecientes.map((nombre, i) => ({ id: `${i}-${nombre}`, etiqueta: nombre, href }));
   const resto = p.documentos - items.length;
   if (resto > 0) items.push({ id: "resto", etiqueta: `${resto} más`, href });

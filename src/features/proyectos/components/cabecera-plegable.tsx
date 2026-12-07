@@ -26,7 +26,18 @@ function contenedorConScroll(elemento: HTMLElement) {
  * cabecera y el contenido solo se mueve cuando ya quedó solo el título. Al volver
  * arriba, el gesto inverso la abre. El avance se suaviza para que no dé saltos.
  */
-export function CabeceraPlegable({ titulo, acciones, detalle }: { titulo: ReactNode; acciones: ReactNode; detalle: ReactNode }) {
+export function CabeceraPlegable({
+  titulo,
+  acciones,
+  detalle,
+  pie,
+}: {
+  titulo: ReactNode;
+  acciones: ReactNode;
+  detalle: ReactNode;
+  /** Va debajo de todo y no se pliega, p. ej. la barra de etapas. */
+  pie?: ReactNode;
+}) {
   const cabeceraRef = useRef<HTMLElement>(null);
   const marcoRef = useRef<HTMLDivElement>(null);
   const tituloRef = useRef<HTMLDivElement>(null);
@@ -209,6 +220,7 @@ export function CabeceraPlegable({ titulo, acciones, detalle }: { titulo: ReactN
         </div>
         <div className="flex shrink-0 items-center gap-x-2">{acciones}</div>
       </div>
+      {pie && <div className="mx-auto w-full max-w-5xl px-6">{pie}</div>}
     </header>
   );
 }
