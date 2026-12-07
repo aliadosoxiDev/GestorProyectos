@@ -6,6 +6,7 @@ import type { LineaInversion } from "@/db/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -59,18 +60,20 @@ export function SelectorTipologia({
         <ChevronDown size={12} className="shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-          Cada tipología tiene sus propios requisitos sectoriales. Cuenta desde la próxima evaluación.
-        </DropdownMenuLabel>
-        {tipologiasDe(linea).map((t) => (
-          <DropdownMenuItem key={t} onClick={() => elegir(t)} className="items-start gap-2">
-            <CheckIcon className={cn("mt-0.5 size-4 shrink-0", t !== actual && "invisible")} />
-            <span className="min-w-0">
-              <span className="block text-sm">{TIPOLOGIAS[t].nombre}</span>
-              <span className="block text-xs text-muted-foreground">{TIPOLOGIAS[t].descripcion}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            Cada tipología tiene sus propios requisitos sectoriales. Cuenta desde la próxima evaluación.
+          </DropdownMenuLabel>
+          {tipologiasDe(linea).map((t) => (
+            <DropdownMenuItem key={t} onClick={() => elegir(t)} className="items-start gap-2">
+              <CheckIcon className={cn("mt-0.5 size-4 shrink-0", t !== actual && "invisible")} />
+              <span className="min-w-0">
+                <span className="block text-sm">{TIPOLOGIAS[t].nombre}</span>
+                <span className="block text-xs text-muted-foreground">{TIPOLOGIAS[t].descripcion}</span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
