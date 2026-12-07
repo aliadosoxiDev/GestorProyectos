@@ -14,6 +14,7 @@ export * from "./documentos";
 export * from "./textos-documento";
 export * from "./requisitos";
 export * from "./evaluaciones";
+export * from "./ideaciones";
 export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./relaciones";

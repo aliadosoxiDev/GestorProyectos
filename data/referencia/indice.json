@@ -9,7 +9,8 @@
       "usos": [
         "evaluador",
         "formulador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "descripcion": "Requisitos generales y sectoriales que exige cada ministerio, por línea de inversión. Un proyecto usa una sola línea.",
       "archivo": "4. Requisitos generales y especificos para la viabilidad Agos2026.pdf",
@@ -177,7 +178,8 @@
       "usos": [
         "evaluador",
         "formulador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "modalidades": [
         "oxi_tradicional"
@@ -197,7 +199,8 @@
       "usos": [
         "evaluador",
         "formulador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "modalidades": [
         "oxi_reconstruccion"
@@ -216,7 +219,8 @@
       "version": "9 sep. 2026",
       "usos": [
         "evaluador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "modalidades": [
         "oxi_reconstruccion"
@@ -432,7 +436,8 @@
       "usos": [
         "evaluador",
         "formulador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "descripcion": "Documentos que acompañan la MGA (carta, documento técnico, cronograma, presupuesto, estudio de mercado, etc.).",
       "archivo": "10. Check List - Documentos MGA_.xlsx",
@@ -511,7 +516,8 @@
       "version": null,
       "usos": [
         "formulador",
-        "chat"
+        "chat",
+        "ideador"
       ],
       "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes.",
       "archivo": "11. Plantilla requerimientos MGA.xlsx",

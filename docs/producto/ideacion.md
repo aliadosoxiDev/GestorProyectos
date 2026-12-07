@@ -1,0 +1,52 @@
+# Ideación: agente de ideación y validador
+
+Cuando un proyecto no llega con expediente, entra a **Ideación** y Hugo arma la idea desde lo que
+haya: la necesidad y el territorio de la ficha, lo que el equipo suba y lo que encuentre en
+internet. Un segundo agente la valida antes de que una persona la apruebe. Si el proyecto ya trae
+expediente, se crea en Estructuración y no pasa por aquí.
+
+## Flujo
+
+1. En la página de Ideación (`/proyectos/[id]/ideacion`), *Idear con Hugo*, con indicaciones
+   opcionales. Solo en estado `ideacion` y con una sola ideación corriendo por proyecto.
+2. La función de Inngest `idear-proyecto` (`inngest/functions/idear-proyecto.ts`):
+   - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`):
+     emergencias declaradas, población, indicadores del sector, planes de desarrollo, si es
+     ZOMAC o PDET y proyectos parecidos. Hasta 8 búsquedas, que se cobran aparte de los tokens.
+     Con el worker local no hay búsqueda y el ideador trabaja con lo demás.
+   - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
+     biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
+     Anexo 1) propone el perfil de la idea.
+   - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
+     clasificación, evidencia, soportes y alcance. Lee la sección del Anexo 1 de la línea que
+     propuso la idea. El código decide si pasa: no pasa si hay una observación de severidad alta
+     (`features/ideacion/validacion.ts`).
+   - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
+     lo sumo dos versiones (`MAX_RONDAS`). Si la segunda tampoco pasa, llega a revisión con las
+     observaciones a la vista.
+3. La persona **aprueba** la idea o **pide ajustes** con un comentario. Pedir ajustes deja la
+   idea rechazada y lanza otra ideación que parte de ella (`basadaEn`) con el comentario como
+   indicación. La revisión la registra la Server Action, no la función de Inngest, así que se ve
+   de inmediato.
+4. Al pasar a Estructuración (`/proyectos/[id]/estructurar`), la clasificación de la última idea
+   aprobada llena lo que el equipo no eligió: modalidad, fase, línea, tipo de intervención y
+   tipología si es de esa línea (`features/ideacion/clasificacion-sugerida.ts`). La opción de
+   vinculación no se propone: la elige el contribuyente.
+
+## El perfil de la idea
+
+Sigue la identificación de la MGA: nombre (proceso, objeto y localización), problema central,
+causas y efectos, población, objetivo general y específicos, alternativa con sus productos,
+localización, vínculo con la emergencia (en Reconstrucción), alineación con planes, costo
+estimado, clasificación propuesta con su justificación, soportes por conseguir, datos por
+confirmar y fuentes. Cada cifra lleva su fuente: la URL de la investigación o el documento. Lo
+que no tiene fuente va a *Datos por confirmar* y el validador marca como severidad alta un dato
+sin fuente.
+
+## Dónde queda
+
+Tabla `ideaciones`, una fila por corrida: estado (`pendiente`, `investigando`, `ideando`,
+`validando`, `esperando_revision`, `aprobada`, `rechazada`, `fallida`), informe de la
+investigación, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
+búsquedas, y la revisión humana. Después de Ideación la idea se sigue viendo en esa página, solo
+para consulta.

@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 export const TIPOS_REFERENCIA = ["normativa", "lista", "plantilla", "ejemplo"] as const;
-export const USOS_REFERENCIA = ["evaluador", "formulador", "chat"] as const;
+export const USOS_REFERENCIA = ["evaluador", "formulador", "chat", "ideador"] as const;
 /** Los valores del enum `modalidad` de la base de datos. */
 export const MODALIDADES_REFERENCIA = ["oxi_reconstruccion", "oxi_tradicional"] as const;
 /** Los valores de los enums `opcion_vinculacion` y `fase_proyecto`. */

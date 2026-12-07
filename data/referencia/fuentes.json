@@ -7,7 +7,7 @@
       "titulo": "Anexo 1. Requisitos generales y específicos para la viabilidad de proyectos",
       "tipo": "normativa",
       "version": "ago. 2026",
-      "usos": ["evaluador", "formulador", "chat"],
+      "usos": ["evaluador", "formulador", "chat", "ideador"],
       "descripcion": "Requisitos generales y sectoriales que exige cada ministerio, por línea de inversión. Un proyecto usa una sola línea.",
       "partir": "lineas-inversion"
     },
@@ -17,7 +17,7 @@
       "titulo": "Manual Operativo de Obras por Impuestos",
       "tipo": "normativa",
       "version": "6, ago. 2026",
-      "usos": ["evaluador", "formulador", "chat"],
+      "usos": ["evaluador", "formulador", "chat", "ideador"],
       "modalidades": ["oxi_tradicional"],
       "descripcion": "Manual del régimen ordinario: opciones Fiducia y Convenio, etapas, presentación en prefactibilidad y factibilidad, requisitos habilitantes, viabilidad, vinculación del impuesto y ejecución."
     },
@@ -27,7 +27,7 @@
       "titulo": "Manual Operativo de Obras por Impuestos para la Reconstrucción",
       "tipo": "normativa",
       "version": "1.0",
-      "usos": ["evaluador", "formulador", "chat"],
+      "usos": ["evaluador", "formulador", "chat", "ideador"],
       "modalidades": ["oxi_reconstruccion"],
       "descripcion": "Elegibilidad territorial, opciones Fiducia y Convenio, etapas, requisitos habilitantes, viabilidad y vinculación en OXI-R."
     },
@@ -37,7 +37,7 @@
       "titulo": "Decreto Legislativo 1389 de 2026",
       "tipo": "normativa",
       "version": "9 sep. 2026",
-      "usos": ["evaluador", "chat"],
+      "usos": ["evaluador", "chat", "ideador"],
       "modalidades": ["oxi_reconstruccion"],
       "descripcion": "Adopta la modalidad especial de Obras por Impuestos para la Reconstrucción. El PDF es escaneado con OCR: algunas palabras salen con ruido."
     },
@@ -144,7 +144,7 @@
       "titulo": "Checklist de anexos MGA",
       "tipo": "lista",
       "version": null,
-      "usos": ["evaluador", "formulador", "chat"],
+      "usos": ["evaluador", "formulador", "chat", "ideador"],
       "descripcion": "Documentos que acompañan la MGA (carta, documento técnico, cronograma, presupuesto, estudio de mercado, etc.)."
     },
     {
@@ -184,7 +184,7 @@
       "titulo": "Plantilla de requerimientos MGA",
       "tipo": "plantilla",
       "version": null,
-      "usos": ["formulador", "chat"],
+      "usos": ["formulador", "chat", "ideador"],
       "descripcion": "Información que pide cada capítulo de la MGA: plan de desarrollo, problema, población, objetivos, cadena de valor, indicadores, fuentes."
     },
     {

@@ -33,3 +33,11 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
     nota: z.string().trim().max(600).optional(),
   }),
 });
+
+/** Se pide al agente de ideación que proponga (o ajuste) la idea de un proyecto en ideación. */
+export const ideacionSolicitada = eventType("ideacion/solicitada", {
+  schema: z.object({
+    ideacionId: z.uuid(),
+    proyectoId: z.uuid(),
+  }),
+});

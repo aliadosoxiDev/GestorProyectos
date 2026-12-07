@@ -1,0 +1,38 @@
+import "server-only";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { documentos, ideaciones, proyectos } from "@/db/schema";
+
+/**
+ * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
+ * que se hayan subido (sin el contenido, que está en Storage), lo que pidió la
+ * persona y, si se piden ajustes, la idea anterior con su revisión.
+ * Devuelve null si la ideación o el proyecto no existen.
+ */
+export async function obtenerInsumosIdeacion(ideacionId: string) {
+  const ideacion = await db.query.ideaciones.findFirst({ where: eq(ideaciones.id, ideacionId) });
+  if (!ideacion) return null;
+
+  const [proyecto, docs, anterior] = await Promise.all([
+    db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
+    db.query.documentos.findMany({
+      where: eq(documentos.proyectoId, ideacion.proyectoId),
+      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
+      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
+    }),
+    ideacion.basadaEn
+      ? db.query.ideaciones.findFirst({
+          where: eq(ideaciones.id, ideacion.basadaEn),
+          columns: { perfil: true, comentarioRevision: true },
+        })
+      : undefined,
+  ]);
+  if (!proyecto) return null;
+
+  return {
+    proyecto,
+    documentos: docs,
+    indicaciones: ideacion.indicaciones,
+    anterior: anterior?.perfil ? { perfil: anterior.perfil, comentario: anterior.comentarioRevision } : null,
+  };
+}

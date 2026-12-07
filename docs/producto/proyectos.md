@@ -46,14 +46,17 @@ de etapa. `/proyectos/[id]` lleva a la etapa en que va el proyecto.
 
 | Etapa | Estados | Qué se trabaja |
 |---|---|---|
-| Ideación | `ideacion` | Completar la ficha y armar el expediente |
+| Ideación | `ideacion` | La idea del proyecto con el agente de ideación y el validador, y el expediente |
 | Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Evaluar el expediente contra los requisitos y la revisión humana |
 | Formulación | `en_formulacion` y los posteriores | El documento técnico (aún sin agente) y el plazo de revisión al radicar |
+
+La idea se arma con el agente de ideación (ver [Ideación](ideacion.md)) y, al aprobarla, su
+clasificación llega precargada al pasar a Estructuración.
 
 Las etapas ya recorridas se pueden abrir para consultar lo que se hizo. Las siguientes a la actual
 están bloqueadas y su URL lleva a la etapa actual. El expediente se ve en las tres: se arma en
 Ideación, pero en Estructuración se completa con lo que pida la evaluación. Cada etapa tendrá su
-agente experto. Por ahora todas usan el mismo Hugo.
+agente experto: Ideación ya tiene el suyo, las demás usan el mismo Hugo.
 
 ## Quién es quién en la ficha
 

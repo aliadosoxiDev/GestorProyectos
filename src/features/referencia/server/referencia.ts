@@ -15,7 +15,7 @@ import indiceJson from "../../../../data/referencia/indice.json";
  * que los usan (`outputFileTracingIncludes`).
  */
 
-export type UsoReferencia = "evaluador" | "formulador" | "chat";
+export type UsoReferencia = "evaluador" | "formulador" | "chat" | "ideador";
 
 type Seccion = { id: string; titulo: string; paginas: [number, number]; tokens: number; ruta: string };
 
@@ -170,8 +170,10 @@ export function seleccionarReferencia(
   }: {
     uso: UsoReferencia;
     modalidad: Modalidad;
-    opcion: OpcionVinculacion;
-    fase: FaseProyecto;
+    /** Null en ideación: quedan fuera los documentos de una sola opción. */
+    opcion: OpcionVinculacion | null;
+    /** Null en ideación: quedan fuera los documentos de una sola fase. */
+    fase: FaseProyecto | null;
     linea: LineaInversion | null;
     maxTokens: number;
   },
@@ -180,8 +182,8 @@ export function seleccionarReferencia(
   for (const doc of indice.documentos) {
     if (!doc.usos.includes(uso)) continue;
     if (doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
-    if (doc.opciones && !doc.opciones.includes(opcion)) continue;
-    if (doc.fases && !doc.fases.includes(fase)) continue;
+    if (doc.opciones && (!opcion || !doc.opciones.includes(opcion))) continue;
+    if (doc.fases && (!fase || !doc.fases.includes(fase))) continue;
     const base = { tipo: doc.tipo, version: doc.version };
     if (doc.secciones) {
       const seccion = linea && doc.id === ANEXO_1 ? doc.secciones.find((s) => s.id === SECCION_ANEXO_1[linea]) : undefined;
@@ -246,7 +248,15 @@ const AVISO_SIN_SECCION: Record<Exclude<SeleccionReferencia["seccionSectorial"],
  * Partes de la biblioteca para el prompt. Cada documento lleva un encabezado
  * con su título, versión y páginas para que el modelo cite la norma.
  */
-export async function partesDeReferencia(seleccion: SeleccionReferencia): Promise<TextPart[]> {
+export async function partesDeReferencia(
+  seleccion: SeleccionReferencia,
+  {
+    avisoSinSeccion = true,
+  }: {
+    /** El aviso habla de requisitos sectoriales. En ideación, sin línea, no aplica: el agente la propone. */
+    avisoSinSeccion?: boolean;
+  } = {},
+): Promise<TextPart[]> {
   const partes: TextPart[] = [
     {
       type: "text",
@@ -263,7 +273,7 @@ export async function partesDeReferencia(seleccion: SeleccionReferencia): Promis
       .join(", ");
     partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---\n${textosPiezas[i]}` });
   }
-  if (seleccion.seccionSectorial !== "incluida") {
+  if (seleccion.seccionSectorial !== "incluida" && (avisoSinSeccion || seleccion.seccionSectorial === "no_cupo")) {
     partes.push({ type: "text", text: AVISO_SIN_SECCION[seleccion.seccionSectorial] });
   }
   if (seleccion.omitidas.length > 0) {

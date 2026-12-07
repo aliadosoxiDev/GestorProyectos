@@ -16,6 +16,8 @@ export const MODELOS = {
   formulador: "claude-sonnet-5-5",
   /** Valida pasa/no pasa lo que produce el formulador. */
   validador: "claude-sonnet-5-5",
+  /** Propone la idea de un proyecto en ideación, investigando en internet y en lo subido. */
+  ideador: "claude-sonnet-5-5",
   /** Responde preguntas sobre el expediente de un proyecto (chat). */
   asistente: "claude-sonnet-5-5",
   /** Tareas baratas y masivas: clasificar y resumir documentos. */
@@ -127,6 +129,19 @@ export async function modelo(rol: RolAgente) {
 /** Modelo por id con el proveedor activo (worker local o Claude). */
 export function modeloPorId(id: string) {
   return local ? local(id) : anthropic(id);
+}
+
+/**
+ * Búsqueda en internet que ejecuta el proveedor. Solo Claude la tiene: con el
+ * worker local devuelve null y el agente trabaja con lo que se le entrega.
+ * Cada búsqueda se cobra aparte de los tokens, por eso va con tope.
+ */
+export function busquedaWeb({ maxUses }: { maxUses: number }) {
+  if (local) return null;
+  return anthropic.tools.webSearch_20260318({
+    maxUses,
+    userLocation: { type: "approximate", country: "CO", timezone: "America/Bogota" },
+  });
 }
 
 /**

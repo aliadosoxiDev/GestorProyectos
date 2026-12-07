@@ -83,6 +83,7 @@ export const LECTORES: Record<UsoReferencia, string> = {
   evaluador: "Evaluador",
   formulador: "Formulador",
   chat: "Hugo",
+  ideador: "Ideación",
 };
 
 const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".docx": "Word", ".txt": "Texto", ".md": "Texto" };

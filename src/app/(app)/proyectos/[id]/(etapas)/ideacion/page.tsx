@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
+import { PanelIdea } from "@/features/ideacion/components/panel-idea";
+import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
@@ -13,19 +15,27 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Ideación" };
 
-/** Ideación: se completa la ficha del proyecto y se arma el expediente. */
+/** Ideación: Hugo propone la idea del proyecto, el validador la revisa y se arma el expediente. */
 async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacion">["params"] }) {
   await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const proyecto = await obtenerProyecto(id);
+  const [proyecto, ideacion] = await Promise.all([obtenerProyecto(id), obtenerUltimaIdeacion(id)]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("ideacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
+  const enIdeacion = proyecto.estado === "ideacion";
 
   return (
     <div className="space-y-8">
-      {proyecto.estado === "ideacion" && <AvisoIdeacion proyectoId={proyecto.id} />}
+      {enIdeacion && <AvisoIdeacion proyectoId={proyecto.id} />}
+      <SeccionEtapa
+        id="idea"
+        titulo="Idea del proyecto"
+        descripcion="El perfil del proyecto según la MGA: problema, objetivos, alternativa y clasificación normativa, con las fuentes de cada dato."
+      >
+        <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} editable={enIdeacion} />
+      </SeccionEtapa>
       <SeccionEtapa
         id="expediente"
         titulo="Expediente"
@@ -43,7 +53,7 @@ function AvisoIdeacion({ proyectoId }: { proyectoId: string }) {
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900 dark:border-violet-500/30 dark:bg-violet-950/40 dark:text-violet-200">
       <p className="flex items-start gap-2">
         <Lightbulb size={16} className="mt-0.5 shrink-0 text-violet-600 dark:text-violet-400" />
-        Completa la ficha y arma el expediente. Para que Hugo lo evalúe, pasa el proyecto a Estructuración y elige su clasificación normativa.
+        Pide a Hugo la idea del proyecto y arma el expediente. Para que Hugo lo evalúe, pasa el proyecto a Estructuración y confirma su clasificación normativa.
       </p>
       <Link href={`/proyectos/${proyectoId}/estructurar`} className={buttonVariants({ size: "sm" })}>
         Pasar a estructuración

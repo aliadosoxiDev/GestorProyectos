@@ -106,6 +106,22 @@ export const estadoEvaluacion = pgEnum("estado_evaluacion", [
 
 export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", "no_aplica"]);
 
+/**
+ * Estado de una ideación: Hugo investiga, propone la idea, el validador la
+ * revisa (y la devuelve al ideador si no pasa) y una persona la aprueba o
+ * pide ajustes.
+ */
+export const estadoIdeacion = pgEnum("estado_ideacion", [
+  "pendiente",
+  "investigando",
+  "ideando",
+  "validando",
+  "esperando_revision",
+  "aprobada",
+  "rechazada",
+  "fallida",
+]);
+
 /** Quién escribió un mensaje del chat. */
 export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 
@@ -149,6 +165,7 @@ export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
  * dictamen. La usan el tablero y el chat de cartera.
  */
 export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as const satisfies readonly EstadoEvaluacion[];
+export type EstadoIdeacion = (typeof estadoIdeacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];

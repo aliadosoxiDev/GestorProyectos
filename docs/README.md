@@ -48,6 +48,7 @@ se crea con su primer documento.
 ### Producto
 
 - [Proyectos: ficha, cobertura y plazos de revisión](producto/proyectos.md)
+- [Ideación: agente de ideación y validador](producto/ideacion.md)
 
 ### Operaciones
 
