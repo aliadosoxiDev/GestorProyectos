@@ -6,7 +6,7 @@ import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulac
 import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-formulacion-fallida";
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
-import { redactarGrupo } from "@/features/formulacion/server/agente-formulador";
+import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
 import { validarDocumento } from "@/features/formulacion/server/agente-validador";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
@@ -45,7 +45,10 @@ export const formularDocumentoFn = inngest.createFunction(
     id: "formular-documento",
     triggers: [formulacionSolicitada],
     retries: 2,
-    concurrency: { key: "event.data.proyectoId", limit: 1 },
+    // Inngest cuenta steps, no corridas: con límite 1 los grupos en paralelo
+    // irían uno por uno. Que no corran dos formulaciones del mismo proyecto lo
+    // asegura `solicitarFormulacion`.
+    concurrency: { key: "event.data.proyectoId", limit: GRUPOS.length - 1 },
     onFailure: async ({ event, error }) => {
       const { formulacionId } = event.data.event.data as { formulacionId: string };
       await marcarFormulacionFallida({ formulacionId, error: error.message });
@@ -83,7 +86,9 @@ export const formularDocumentoFn = inngest.createFunction(
           });
           return { ...r, omitidos: contexto.omitidos };
         } catch (err) {
-          if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
+          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof RespuestaCortadaError) {
+            throw new NonRetriableError(err.message);
+          }
           throw err;
         } finally {
           await flushTelemetria();
@@ -126,7 +131,7 @@ export const formularDocumentoFn = inngest.createFunction(
       const grupos = gruposACorregir(validacion);
       if (validacion.pasa || ronda >= MAX_RONDAS || grupos.length === 0) break;
 
-      // Se corrigen solo los grupos observados. Si el planteamiento cambia, los demás lo reciben nuevo.
+      // Se corrigen solo los grupos observados. Si se corrige el planteamiento, van todos y lo reciben nuevo.
       ronda++;
       const siguiente = ronda;
       const observada = validacion;

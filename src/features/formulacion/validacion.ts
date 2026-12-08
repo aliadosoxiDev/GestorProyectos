@@ -16,7 +16,9 @@ export function dictamen(salida: { resumen: string; observaciones: ObservacionFo
 
 /**
  * Grupos que se vuelven a redactar: los que tienen un capítulo con
- * observaciones altas o medias. Una observación general alta los rehace todos.
+ * observaciones altas o medias. Una observación general alta los rehace todos,
+ * y también corregir el planteamiento: los demás grupos se escribieron sobre
+ * sus árboles, objetivos y duración, y quedarían contando otra historia.
  */
 export function gruposACorregir(validacion: ValidacionFormulacion): Grupo[] {
   const serias = validacion.observaciones.filter((o) => o.severidad !== "baja");
@@ -26,6 +28,7 @@ export function gruposACorregir(validacion: ValidacionFormulacion): Grupo[] {
     const grupo = grupoDe(o.capitulo);
     if (grupo) ids.add(grupo.id);
   }
+  if (ids.has(GRUPOS[0].id)) return [...GRUPOS];
   return GRUPOS.filter((g) => ids.has(g.id));
 }
 
@@ -34,6 +37,10 @@ export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: 
   const propias = validacion.observaciones.filter(
     (o) => o.capitulo === "general" || (grupo.capitulos as readonly string[]).includes(o.capitulo),
   );
+  if (propias.length === 0) {
+    // Solo se rehace un grupo sin observaciones cuando se corrigió el planteamiento.
+    return `${validacion.resumen}\nNo hay observaciones sobre estos capítulos. Se vuelven a redactar porque se corrigió el planteamiento: ajústalos a lo que quedó en él (árboles, objetivos y duración) sin perder lo que estaba bien.`;
+  }
   const lineas = propias.map((o) => `- [${o.severidad}] ${o.capitulo}: ${o.detalle} Qué cambiar: ${o.sugerencia}`);
   return `${validacion.resumen}\n${lineas.join("\n")}`;
 }

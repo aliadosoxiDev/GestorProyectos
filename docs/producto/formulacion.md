@@ -27,7 +27,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
      decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
    - Si no pasa, se vuelven a redactar solo los grupos con observaciones altas o medias, con su
-     versión anterior y las observaciones. Son a lo sumo dos versiones (`MAX_RONDAS`).
+     versión anterior y las observaciones. Si entre ellos está el planteamiento, se rehacen todos
+     sobre el planteamiento corregido. Son a lo sumo dos versiones (`MAX_RONDAS`).
+   - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
+     tres grupos a la vez. Que no haya dos formulaciones del mismo proyecto lo asegura
+     `solicitarFormulacion`.
    - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
      (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
@@ -66,5 +70,7 @@ documento al descargarla.
 - Los grupos en paralelo solo comparten el planteamiento. Una cifra que aparece en dos grupos
   (población, costo) la cuida el validador, no la redacción.
 - Cada grupo es una llamada larga (hasta 32.000 tokens de salida). En Vercel, el route handler de
-  Inngest tiene `maxDuration = 300`: un grupo que tarde más fallará y se reintentará.
+  Inngest tiene `maxDuration = 300`: un grupo que tarde más fallará y se reintentará. Un grupo que
+  llegue al máximo de salida falla sin reintentos (`RespuestaCortadaError`): con la misma entrada
+  volvería a cortarse, y la salida es repartir sus capítulos en más grupos.
 - No genera todavía los anexos (MGA, presupuesto detallado, cronograma en Excel ni carta).

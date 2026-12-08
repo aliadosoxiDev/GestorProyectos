@@ -41,6 +41,19 @@ export function textoPlanteamiento(planteamiento: SalidaGrupo): string {
     .join("\n");
 }
 
+/** Máximo de tokens que puede escribir el formulador en una llamada. */
+const MAX_SALIDA = 32_000;
+
+/**
+ * El grupo no cupo en el máximo de salida. Con la misma entrada volvería a
+ * cortarse: reintentar solo paga otra vez lo mismo.
+ */
+export class RespuestaCortadaError extends Error {
+  constructor(grupo: string) {
+    super(`La redacción del grupo ${grupo} superó ${MAX_SALIDA} tokens y quedó cortada. Hay que repartir sus capítulos en grupos más pequeños.`);
+  }
+}
+
 export type EntradaFormulador = {
   contexto: ContextoFormulacion;
   grupo: Grupo;
@@ -99,13 +112,14 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
         instructions: INSTRUCCIONES,
         messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: cierre.join("\n\n") }] }],
         output: Output.object({ schema: salidaGrupoSchema(grupo) }),
-        maxOutputTokens: 32_000,
+        maxOutputTokens: MAX_SALIDA,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-formulador" },
       }).catch((err: unknown) => {
         throw errorDeContexto(err, "una formulación") ?? err;
       });
 
+      if (resultado.finishReason === "length") throw new RespuestaCortadaError(grupo.id);
       if (resultado.finishReason !== "stop") {
         throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
       }
