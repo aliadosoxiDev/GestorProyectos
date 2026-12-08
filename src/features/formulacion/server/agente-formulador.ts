@@ -6,7 +6,7 @@ import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { CAPITULOS, GRUPOS, type Grupo } from "../capitulos";
-import { salidaGrupoSchema, type SalidaGrupo } from "../schemas";
+import { salidaDelGrupo, salidaFormuladorSchema, type SalidaGrupo } from "../schemas";
 import { grupoDelDocumento } from "../validacion";
 import type { ContextoFormulacion } from "./contexto";
 
@@ -68,10 +68,12 @@ export type EntradaFormulador = {
   /** Lo que este grupo redactó en la ronda anterior y las observaciones del validador. */
   correccion: { previo: SalidaGrupo; observaciones: string } | null;
   ronda: number;
+  /** Qué cambió del planteamiento si este grupo se rehace por él (ver `cambiosDelHilo`). Va como etiqueta de la traza. */
+  hilo?: readonly string[];
 };
 
 export async function redactarGrupo(entrada: EntradaFormulador) {
-  const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda } = entrada;
+  const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda, hilo = [] } = entrada;
   const capitulos = CAPITULOS.filter((c) => (grupo.capitulos as readonly string[]).includes(c.id));
 
   const cierre: string[] = [`=== ESTRUCTURA DEL DOCUMENTO TÉCNICO ===\n${ESTRUCTURA}`];
@@ -101,7 +103,7 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
       ...capitulos.map((c) => `- ${c.id} (${c.titulo}): ${c.guia}`),
       grupo.id === GRUPOS[0].id
         ? "Entrega también el nombre corto, la duración en meses y los dos árboles. El árbol de objetivos es el de problemas en positivo."
-        : "",
+        : "Deja en null el nombre corto, la duración y los árboles: los fija el planteamiento.",
       correccion ? "Entrega los capítulos completos y corregidos, no solo los cambios." : "",
     ]
       .filter(Boolean)
@@ -111,13 +113,13 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
   const idModelo = await nombreModelo("formulador");
 
   return propagateAttributes(
-    { traceName: "redactar-documento-tecnico", sessionId: proyectoId, tags: ["formulador", grupo.id, `ronda-${ronda}`] },
+    { traceName: "redactar-documento-tecnico", sessionId: proyectoId, tags: ["formulador", grupo.id, `ronda-${ronda}`, ...hilo.map((h) => `hilo-${h}`)] },
     async () => {
       const resultado = await generateText({
         model: await modelo("formulador"),
         instructions: INSTRUCCIONES,
         messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: cierre.join("\n\n") }] }],
-        output: Output.object({ schema: salidaGrupoSchema(grupo) }),
+        output: Output.object({ schema: salidaFormuladorSchema }),
         maxOutputTokens: MAX_SALIDA,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-formulador" },
@@ -132,8 +134,14 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
         throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
       }
 
+      const salida = salidaDelGrupo(resultado.output, grupo);
+      // Con un solo esquema para todos los grupos, el esquema ya no exige los árboles: los demás capítulos se escriben sobre ellos.
+      if (grupo.id === GRUPOS[0].id && (!salida.arbolProblemas || !salida.arbolObjetivos)) {
+        throw new Error("El formulador no entregó los árboles del planteamiento");
+      }
+
       return {
-        salida: resultado.output as SalidaGrupo,
+        salida,
         modelo: idModelo,
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,

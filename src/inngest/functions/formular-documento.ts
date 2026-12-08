@@ -15,7 +15,7 @@ import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
 import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
-  cambiaElHilo,
+  cambiosDelHilo,
   dictamen,
   grupoDelDocumento,
   gruposACorregir,
@@ -79,6 +79,7 @@ export const formularDocumentoFn = inngest.createFunction(
       ronda: number,
       planteamiento: SalidaGrupo | null,
       correccion: { previo: SalidaGrupo; observaciones: string } | null,
+      hilo: readonly string[] = [],
     ) =>
       step.run(`redactar-${ronda}-${grupo.id}`, async (): Promise<Redaccion> => {
         await avanzar({ estado: "redactando", rondas: ronda });
@@ -94,6 +95,7 @@ export const formularDocumentoFn = inngest.createFunction(
             anterior: datos.anterior,
             correccion,
             ronda,
+            hilo,
           });
           return { ...r, omitidos: contexto.omitidos };
         } catch (err) {
@@ -119,6 +121,8 @@ export const formularDocumentoFn = inngest.createFunction(
     let documento = armarDocumento(salidas);
     let validacion: ValidacionFormulacion | null = null;
     let ronda = 1;
+    // Lo que cambió el planteamiento al corregirse, para medir cuántas veces se rehace todo y por qué.
+    let hilo: string[] = [];
 
     while (true) {
       const numero = ronda;
@@ -147,25 +151,32 @@ export const formularDocumentoFn = inngest.createFunction(
       if (ronda >= MAX_RONDAS || grupos.length === 0) break;
 
       // Se corrigen solo los grupos observados, el planteamiento primero. Si al corregirlo cambia
-      // lo que los demás recibieron de él (árboles, nombre corto o duración), se rehacen todos.
+      // lo que los demás recibieron de él (árboles, nombre corto, duración u objetivos), se rehacen todos.
       ronda++;
       const siguiente = ronda;
       const observada = validacion;
-      const corregir = (g: Grupo, plant: SalidaGrupo | null, hiloCambiado: boolean) =>
-        redactar(g, siguiente, plant, {
-          previo: porGrupo[g.id] ?? grupoDelDocumento(actual, g),
-          observaciones: observacionesDelGrupo(observada, g, { hiloCambiado }),
-        });
+      const corregir = (g: Grupo, plant: SalidaGrupo | null, cambios: readonly string[]) =>
+        redactar(
+          g,
+          siguiente,
+          plant,
+          {
+            previo: porGrupo[g.id] ?? grupoDelDocumento(actual, g),
+            observaciones: observacionesDelGrupo(observada, g, { hiloCambiado: cambios.length > 0 }),
+          },
+          cambios,
+        );
       let plant = salidas[primero.id]!;
-      let hiloCambiado = false;
+      let cambios: string[] = [];
       if (grupos.some((g) => g.id === primero.id)) {
-        const nuevo = await corregir(primero, null, false);
-        hiloCambiado = cambiaElHilo(nuevo.salida, plant);
+        const nuevo = await corregir(primero, null, []);
+        cambios = cambiosDelHilo(nuevo.salida, plant);
+        hilo = cambios;
         salidas[primero.id] = plant = nuevo.salida;
         usos.push(nuevo.usage);
       }
-      const otros = hiloCambiado ? resto : grupos.filter((g) => g.id !== primero.id);
-      const corregidos = await Promise.all(otros.map((g) => corregir(g, plant, hiloCambiado)));
+      const otros = cambios.length > 0 ? resto : grupos.filter((g) => g.id !== primero.id);
+      const corregidos = await Promise.all(otros.map((g) => corregir(g, plant, cambios)));
       otros.forEach((g, i) => (salidas[g.id] = corregidos[i].salida));
       usos.push(...corregidos.map((c) => c.usage));
       documento = armarDocumento(salidas);
@@ -200,6 +211,6 @@ export const formularDocumentoFn = inngest.createFunction(
       if (!guardada) throw new NonRetriableError(`La formulación ${formulacionId} ya no está en proceso`);
     });
 
-    return { formulacionId, rondas: ronda, pasa: validacion!.pasa };
+    return { formulacionId, rondas: ronda, pasa: validacion!.pasa, hilo };
   },
 );

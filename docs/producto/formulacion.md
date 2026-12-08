@@ -23,6 +23,10 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      caché y fija el nombre corto, la duración y los árboles de problemas y objetivos. Los otros
      tres grupos (diagnóstico, solución y gestión) corren en paralelo con el planteamiento a la
      vista, para que todos cuenten la misma historia.
+   - Todos los grupos piden la misma salida (`salidaFormuladorSchema`) y el código se queda con
+     lo de cada uno (`salidaDelGrupo`). Anthropic le pasa el esquema de salida al modelo como un
+     prompt de sistema, así que un esquema por grupo invalidaba el caché entre grupos y cada uno
+     volvía a escribir el contexto completo.
    - **Valida** (`server/agente-validador.ts`): con el mismo contexto, revisa evidencia,
      coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
      decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
@@ -39,8 +43,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      observaciones. El planteamiento va primero y se le pide dejar los árboles, el nombre corto,
      la duración y los objetivos como están salvo que una observación pida cambiarlos. Después el
      código compara
-     esos datos con la versión anterior (`cambiaElHilo`): si cambiaron, se rehacen también los
-     demás grupos sobre el planteamiento corregido, para que no cuenten otra historia. Una general
+     esos datos con la versión anterior (`cambiosDelHilo`): si cambiaron, se rehacen también los
+     demás grupos sobre el planteamiento corregido, para que no cuenten otra historia. Lo que
+     cambió queda en la salida de la corrida de Inngest (`hilo`) y como etiqueta `hilo-<parte>`
+     en las trazas de Langfuse de los grupos rehechos, para medir cuántas veces se rehace todo y
+     por qué. Una general
      alta rehace todos. Son a lo sumo dos versiones (`MAX_RONDAS`).
    - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
      tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura

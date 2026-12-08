@@ -66,27 +66,58 @@ const arbolSchema = z.object({
     .describe("Lo que origina el problema central, de 2 a 4. En el árbol de objetivos, los medios. Van abajo del centro."),
 });
 
-/** Salida de una llamada al formulador: los capítulos de su grupo y lo que no pudo sustentar. */
-export function salidaGrupoSchema(grupo: Grupo) {
-  const capitulo = z.object({
-    id: z.enum(grupo.capitulos as unknown as [string, ...string[]]),
-    bloques: z.array(bloqueSchema).describe("Texto del capítulo antes de su primer apartado. Puede ir vacío."),
-    apartados: z.array(apartadoSchema),
-  });
-  const base = {
-    capitulos: z.array(capitulo).describe(`Un elemento por capítulo, en este orden: ${grupo.capitulos.join(", ")}.`),
-    vacios: z.array(z.string()).describe("Datos que no encontraste con una fuente y que el equipo debe conseguir."),
-  };
-  if (grupo.id !== GRUPOS[0].id) return z.object(base);
-  return z.object({
-    ...base,
-    nombreCorto: texto(
-      "Abreviatura del nombre del proyecto en menos de 60 caracteres, para el encabezado de las páginas. La propones tú a partir del nombre: no es un dato por confirmar.",
+/**
+ * Salida de una llamada al formulador. Es la misma para todos los grupos a
+ * propósito: Anthropic le pasa el esquema al modelo como un prompt de sistema
+ * adicional, y un esquema distinto por grupo invalida el caché del contexto
+ * entre grupos. Lo que es de cada grupo lo deja `salidaDelGrupo`.
+ */
+export const salidaFormuladorSchema = z.object({
+  capitulos: z
+    .array(
+      z.object({
+        id: z.enum(IDS_CAPITULOS),
+        bloques: z.array(bloqueSchema).describe("Texto del capítulo antes de su primer apartado. Puede ir vacío."),
+        apartados: z.array(apartadoSchema),
+      }),
+    )
+    .describe("Un elemento por cada capítulo que te piden en la tarea, en ese orden. Ninguno más."),
+  vacios: z.array(z.string()).describe("Datos que no encontraste con una fuente y que el equipo debe conseguir."),
+  nombreCorto: z
+    .string()
+    .nullable()
+    .describe(
+      "Solo si la tarea lo pide: abreviatura del nombre del proyecto en menos de 60 caracteres, para el encabezado de las páginas. La propones tú a partir del nombre: no es un dato por confirmar. Si no lo pide, null.",
     ),
-    duracionMeses: z.number().int().nullable().describe("Duración del proyecto en meses según las fuentes. null si no hay base."),
-    arbolProblemas: arbolSchema,
-    arbolObjetivos: arbolSchema.describe("El árbol de problemas en positivo: cada causa se vuelve un medio y cada efecto un fin."),
-  });
+  duracionMeses: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Solo si la tarea lo pide: duración del proyecto en meses según las fuentes, o null si no hay base. Si no lo pide, null."),
+  arbolProblemas: arbolSchema.nullable().describe("Solo si la tarea lo pide. Si no, null."),
+  arbolObjetivos: arbolSchema
+    .nullable()
+    .describe("Solo si la tarea lo pide: el árbol de problemas en positivo, cada causa se vuelve un medio y cada efecto un fin. Si no, null."),
+});
+
+export type SalidaFormulador = z.infer<typeof salidaFormuladorSchema>;
+
+/**
+ * Lo que le toca a un grupo de la salida del formulador: sus capítulos y, en
+ * el planteamiento, los datos generales y los árboles. Un capítulo de otro
+ * grupo se descarta, porque lo redacta ese grupo.
+ */
+export function salidaDelGrupo(salida: SalidaFormulador, grupo: Grupo): SalidaGrupo {
+  const ids = grupo.capitulos as readonly string[];
+  const base: SalidaGrupo = { capitulos: salida.capitulos.filter((c) => ids.includes(c.id)), vacios: salida.vacios };
+  if (grupo.id !== GRUPOS[0].id) return base;
+  return {
+    ...base,
+    nombreCorto: salida.nombreCorto ?? "",
+    duracionMeses: salida.duracionMeses,
+    ...(salida.arbolProblemas && { arbolProblemas: salida.arbolProblemas }),
+    ...(salida.arbolObjetivos && { arbolObjetivos: salida.arbolObjetivos }),
+  };
 }
 
 export type SalidaGrupo = {

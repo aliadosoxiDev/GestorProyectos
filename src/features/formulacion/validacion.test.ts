@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ObservacionFormulacion } from "@/db/schema";
 import { GRUPOS } from "./capitulos";
 import type { SalidaGrupo } from "./schemas";
-import { cambiaElHilo, dictamen, gruposACorregir, observacionesDelGrupo } from "./validacion";
+import { cambiosDelHilo, dictamen, gruposACorregir, observacionesDelGrupo } from "./validacion";
 
 const obs = (capitulo: string, severidad: ObservacionFormulacion["severidad"]): ObservacionFormulacion => ({
   capitulo,
@@ -34,7 +34,7 @@ describe("gruposACorregir", () => {
   });
 });
 
-describe("cambiaElHilo", () => {
+describe("cambiosDelHilo", () => {
   const arbol = (centro: string) => ({ centro, efectos: [{ texto: "Deserción escolar", hijos: [] }], causas: [{ texto: "Aulas en mal estado", hijos: [] }] });
   const version = (cambios: Partial<SalidaGrupo> = {}): SalidaGrupo => ({
     capitulos: [{ id: "introduccion", bloques: [{ tipo: "parrafo", texto: "Texto." }], apartados: [] }],
@@ -53,20 +53,24 @@ describe("cambiaElHilo", () => {
       nombreCorto: "  Sede rural  Apía ",
       arbolProblemas: arbol("Baja calidad de la infraestructura  educativa"),
     });
-    expect(cambiaElHilo(nueva, version())).toBe(false);
+    expect(cambiosDelHilo(nueva, version())).toEqual([]);
   });
 
-  it("cambia si cambian los árboles, el nombre corto o la duración", () => {
-    expect(cambiaElHilo(version({ duracionMeses: 10 }), version())).toBe(true);
-    expect(cambiaElHilo(version({ nombreCorto: "Sede Apía" }), version())).toBe(true);
-    expect(cambiaElHilo(version({ arbolObjetivos: arbol("Infraestructura educativa adecuada") }), version())).toBe(true);
+  it("dice qué cambió entre los árboles, el nombre corto y la duración", () => {
+    expect(cambiosDelHilo(version({ duracionMeses: 10 }), version())).toEqual(["duracion"]);
+    expect(cambiosDelHilo(version({ nombreCorto: "Sede Apía" }), version())).toEqual(["nombre"]);
+    expect(cambiosDelHilo(version({ arbolObjetivos: arbol("Infraestructura educativa adecuada") }), version())).toEqual(["arbol-objetivos"]);
+    expect(cambiosDelHilo(version({ duracionMeses: 10, arbolProblemas: arbol("Aulas insuficientes") }), version())).toEqual([
+      "duracion",
+      "arbol-problemas",
+    ]);
   });
 
   it("cambia si cambia el capítulo de objetivos, que los demás grupos también reciben", () => {
     const objetivos = (texto: string) => ({ id: "objetivos", bloques: [{ tipo: "parrafo" as const, texto }], apartados: [] });
     const antes = version({ capitulos: [objetivos("Mejorar las aulas de la sede.")] });
-    expect(cambiaElHilo(version({ capitulos: [objetivos("Mejorar las aulas y dotar la sede.")] }), antes)).toBe(true);
-    expect(cambiaElHilo(version({ capitulos: [objetivos("Mejorar  las aulas de la sede.")] }), antes)).toBe(false);
+    expect(cambiosDelHilo(version({ capitulos: [objetivos("Mejorar las aulas y dotar la sede.")] }), antes)).toEqual(["objetivos"]);
+    expect(cambiosDelHilo(version({ capitulos: [objetivos("Mejorar  las aulas de la sede.")] }), antes)).toEqual([]);
   });
 });
 

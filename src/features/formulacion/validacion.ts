@@ -19,7 +19,7 @@ const serias = (validacion: ValidacionFormulacion) => validacion.observaciones.f
 /**
  * Grupos que se vuelven a redactar: los que tienen un capítulo con
  * observaciones altas o medias, o todos si hay una observación general alta.
- * Si al corregir el planteamiento cambia el hilo (`cambiaElHilo`), se suman
+ * Si al corregir el planteamiento cambia el hilo (`cambiosDelHilo`), se suman
  * los demás.
  */
 export function gruposACorregir(validacion: ValidacionFormulacion): Grupo[] {
@@ -35,22 +35,28 @@ export function gruposACorregir(validacion: ValidacionFormulacion): Grupo[] {
 /** Minúsculas y espacios juntos: una diferencia de formato no es otra historia. */
 const normalizar = (valor: unknown) => JSON.stringify(valor ?? null).toLowerCase().replace(/\s+/g, " ");
 
+/** Partes del planteamiento que los demás grupos reciben (ver `textoPlanteamiento`). */
+const PARTES_DEL_HILO = {
+  nombre: (s: SalidaGrupo) => s.nombreCorto?.trim(),
+  duracion: (s: SalidaGrupo) => s.duracionMeses,
+  "arbol-problemas": (s: SalidaGrupo) => s.arbolProblemas,
+  "arbol-objetivos": (s: SalidaGrupo) => s.arbolObjetivos,
+  objetivos: (s: SalidaGrupo) => s.capitulos.find((c) => c.id === "objetivos"),
+} as const;
+
+export type ParteDelHilo = keyof typeof PARTES_DEL_HILO;
+
 /**
- * Si el planteamiento corregido cambió lo que los demás grupos recibieron de
- * él (ver `textoPlanteamiento`): los árboles, el nombre corto, la duración o
- * el capítulo de objetivos. Entonces los demás se rehacen sobre el nuevo para
- * no contar otra historia (p. ej. la cadena de valor parte de los objetivos).
+ * Lo que cambió el planteamiento corregido de lo que los demás grupos
+ * recibieron de él: los árboles, el nombre corto, la duración o el capítulo de
+ * objetivos. Si cambió algo, los demás se rehacen sobre el nuevo para no
+ * contar otra historia (p. ej. la cadena de valor parte de los objetivos).
+ * Vacío si el hilo sigue igual.
  */
-export function cambiaElHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): boolean {
-  const hilo = (s: SalidaGrupo) =>
-    normalizar([
-      s.nombreCorto?.trim(),
-      s.duracionMeses,
-      s.arbolProblemas,
-      s.arbolObjetivos,
-      s.capitulos.find((c) => c.id === "objetivos"),
-    ]);
-  return hilo(nuevo) !== hilo(previo);
+export function cambiosDelHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): ParteDelHilo[] {
+  return (Object.keys(PARTES_DEL_HILO) as ParteDelHilo[]).filter(
+    (parte) => normalizar(PARTES_DEL_HILO[parte](nuevo)) !== normalizar(PARTES_DEL_HILO[parte](previo)),
+  );
 }
 
 /**
