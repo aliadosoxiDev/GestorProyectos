@@ -1,9 +1,13 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { formulaciones } from "@/db/schema";
+import { ESTADOS_FORMULACION_EN_PROCESO, formulaciones } from "@/db/schema";
 
-/** Marca en qué paso van los agentes, para que la página lo muestre. */
+/**
+ * Marca en qué paso van los agentes, para que la página lo muestre. Devuelve
+ * false si la formulación ya no está en proceso (se dio por vencida o falló):
+ * la corrida no debe seguir.
+ */
 export async function avanzarFormulacion({
   formulacionId,
   estado,
@@ -13,8 +17,10 @@ export async function avanzarFormulacion({
   estado: "redactando" | "validando" | "compilando";
   rondas?: number;
 }) {
-  await db
+  const avanzadas = await db
     .update(formulaciones)
     .set({ estado, ...(rondas !== undefined && { rondas }) })
-    .where(eq(formulaciones.id, formulacionId));
+    .where(and(eq(formulaciones.id, formulacionId), inArray(formulaciones.estado, [...ESTADOS_FORMULACION_EN_PROCESO])))
+    .returning({ id: formulaciones.id });
+  return avanzadas.length > 0;
 }

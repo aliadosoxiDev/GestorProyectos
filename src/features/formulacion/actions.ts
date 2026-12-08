@@ -11,7 +11,7 @@ import { marcarFormulacionFallida } from "./data/marcar-formulacion-fallida";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { obtenerUltimaFormulacion } from "./data/obtener-ultima-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
-import { formulacionEnProceso } from "./estados";
+import { formulacionEnProceso, limiteVencimiento } from "./estados";
 import { revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
 
 /** La formulación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -43,7 +43,16 @@ export async function solicitarFormulacion(input: z.input<typeof solicitudFormul
   if (estado !== "en_formulacion") throw new Error("Solo se redacta el documento de un proyecto en formulación");
 
   const ultima = await obtenerUltimaFormulacion(proyectoId);
-  if (ultima && formulacionEnProceso(ultima.estado)) throw new Error("Hugo ya está redactando el documento de este proyecto");
+  if (ultima && formulacionEnProceso(ultima.estado)) {
+    // Una corrida cancelada o perdida en Inngest deja la formulación en proceso y el índice
+    // único no dejaría lanzar otra: si no avanza hace rato, se da por vencida.
+    const vencida = await marcarFormulacionFallida({
+      formulacionId: ultima.id,
+      error: "Hugo dejó de avanzar y se dio por vencida.",
+      sinAvanzarDesde: limiteVencimiento(),
+    });
+    if (!vencida) throw new Error("Hugo ya está redactando el documento de este proyecto");
+  }
 
   await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.documento ? ultima.id : null });
   refresh();

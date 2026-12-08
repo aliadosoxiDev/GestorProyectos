@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { formulaciones, type DocumentoTecnico, type ValidacionFormulacion } from "@/db/schema";
+import { ESTADOS_FORMULACION_EN_PROCESO, formulaciones, type DocumentoTecnico, type ValidacionFormulacion } from "@/db/schema";
 
 export type ConsumoFormulacion = {
   entrada: number;
@@ -10,7 +10,10 @@ export type ConsumoFormulacion = {
   cacheEscritura: number;
 };
 
-/** El documento validado y compilado queda esperando la revisión humana. */
+/**
+ * El documento validado y compilado queda esperando la revisión humana.
+ * Devuelve false si la formulación ya no estaba en proceso.
+ */
 export async function guardarFormulacion({
   formulacionId,
   documento,
@@ -30,7 +33,7 @@ export async function guardarFormulacion({
   pdfPath: string;
   consumo: ConsumoFormulacion;
 }) {
-  await db
+  const guardadas = await db
     .update(formulaciones)
     .set({
       estado: "esperando_revision",
@@ -45,5 +48,7 @@ export async function guardarFormulacion({
       tokensCacheLectura: consumo.cacheLectura,
       tokensCacheEscritura: consumo.cacheEscritura,
     })
-    .where(eq(formulaciones.id, formulacionId));
+    .where(and(eq(formulaciones.id, formulacionId), inArray(formulaciones.estado, [...ESTADOS_FORMULACION_EN_PROCESO])))
+    .returning({ id: formulaciones.id });
+  return guardadas.length > 0;
 }

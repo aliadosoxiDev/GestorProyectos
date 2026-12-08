@@ -45,6 +45,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura
      un índice único parcial (`formulaciones_una_en_proceso_uq`), no la revisión previa de
      `solicitarFormulacion`, que no alcanza con dos clics seguidos.
+   - Si una corrida se cancela o se pierde en Inngest, nadie marca la formulación fallida y el
+     índice no dejaría lanzar otra. Por eso una formulación en proceso que no avanza hace una hora
+     (`VENCE_SIN_AVANZAR_MS`) se muestra como vencida y `solicitarFormulacion` la marca fallida
+     antes de lanzar la nueva. Avanzar, guardar y marcar fallida solo tocan formulaciones en
+     proceso: una corrida vieja que despierte se detiene sin pisar la nueva.
    - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
      (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída

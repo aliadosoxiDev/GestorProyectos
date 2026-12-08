@@ -61,6 +61,13 @@ export const formularDocumentoFn = inngest.createFunction(
   async ({ event, step }) => {
     const { formulacionId, proyectoId } = event.data;
 
+    // Si la formulación ya no está en proceso (se dio por vencida y quizá ya hay otra), la corrida para.
+    const avanzar = async (valores: Omit<Parameters<typeof avanzarFormulacion>[0], "formulacionId">) => {
+      if (!(await avanzarFormulacion({ formulacionId, ...valores }))) {
+        throw new NonRetriableError(`La formulación ${formulacionId} ya no está en proceso`);
+      }
+    };
+
     const insumos = async () => {
       const datos = await obtenerInsumosFormulacion(formulacionId);
       if (!datos) throw new NonRetriableError(`La formulación ${formulacionId} o su proyecto no existen`);
@@ -74,7 +81,7 @@ export const formularDocumentoFn = inngest.createFunction(
       correccion: { previo: SalidaGrupo; observaciones: string } | null,
     ) =>
       step.run(`redactar-${ronda}-${grupo.id}`, async (): Promise<Redaccion> => {
-        await avanzarFormulacion({ formulacionId, estado: "redactando", rondas: ronda });
+        await avanzar({ estado: "redactando", rondas: ronda });
         const datos = await insumos();
         try {
           const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
@@ -118,7 +125,7 @@ export const formularDocumentoFn = inngest.createFunction(
       const actual = documento;
       const porGrupo = { ...salidas };
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
-        await avanzarFormulacion({ formulacionId, estado: "validando" });
+        await avanzar({ estado: "validando" });
         const datos = await insumos();
         try {
           const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
@@ -166,7 +173,7 @@ export const formularDocumentoFn = inngest.createFunction(
 
     const final = documento;
     const pdfPath = await step.run("compilar", async () => {
-      await avanzarFormulacion({ formulacionId, estado: "compilando" });
+      await avanzar({ estado: "compilando" });
       const { proyecto } = await insumos();
       try {
         return await armarPdf({ proyecto, formulacionId, documento: final });
@@ -179,8 +186,8 @@ export const formularDocumentoFn = inngest.createFunction(
     });
 
     const suma = (campo: keyof ConsumoFormulacion) => usos.reduce((total, u) => total + u[campo], 0);
-    await step.run("guardar", () =>
-      guardarFormulacion({
+    await step.run("guardar", async () => {
+      const guardada = await guardarFormulacion({
         formulacionId,
         documento: final,
         validacion: validacion!,
@@ -189,8 +196,9 @@ export const formularDocumentoFn = inngest.createFunction(
         omitidos: planteamiento.omitidos,
         pdfPath,
         consumo: { entrada: suma("entrada"), salida: suma("salida"), cacheLectura: suma("cacheLectura"), cacheEscritura: suma("cacheEscritura") },
-      }),
-    );
+      });
+      if (!guardada) throw new NonRetriableError(`La formulación ${formulacionId} ya no está en proceso`);
+    });
 
     return { formulacionId, rondas: ronda, pasa: validacion!.pasa };
   },

@@ -2,7 +2,7 @@ import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, L
 import { AutoRefresco } from "@/components/auto-refresco";
 import type { Formulacion, SeveridadObservacion, ValidacionFormulacion } from "@/db/schema";
 import { capituloPorId } from "../capitulos";
-import { formulacionEnProceso, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
+import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 import { MAX_RONDAS } from "../validacion";
 import { RevisionFormulacion, SolicitarFormulacion } from "./acciones-formulacion";
 
@@ -32,6 +32,20 @@ export function PanelFormulacion({
           evaluación. Un segundo agente lo valida y se arma el PDF para que lo revises.
         </p>
         <SolicitarFormulacion proyectoId={proyectoId} />
+      </div>
+    );
+  }
+
+  if (formulacionVencida(formulacion)) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/40">
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-sm text-amber-900 dark:text-amber-200">
+            Hugo dejó de avanzar hace más de una hora. Vuelve a pedir el documento y se descarta esta redacción.
+          </p>
+        </div>
+        {editable && <SolicitarFormulacion proyectoId={proyectoId} />}
       </div>
     );
   }
