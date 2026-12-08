@@ -4,6 +4,7 @@ import { generateText, Output } from "ai";
 import type { DocumentoTecnico } from "@/db/schema";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
+import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { CAPITULOS, GRUPOS, type Grupo } from "../capitulos";
 import { salidaGrupoSchema, type SalidaGrupo } from "../schemas";
 import type { ContextoFormulacion } from "./contexto";
@@ -116,9 +117,11 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-formulador" },
       }).catch((err: unknown) => {
+        if (esRespuestaCortada(err)) throw new RespuestaCortadaError(grupo.id);
         throw errorDeContexto(err, "una formulación") ?? err;
       });
 
+      // Sin texto no hay JSON que leer y el SDK no lanza: el corte se ve aquí.
       if (resultado.finishReason === "length") throw new RespuestaCortadaError(grupo.id);
       if (resultado.finishReason !== "stop") {
         throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
