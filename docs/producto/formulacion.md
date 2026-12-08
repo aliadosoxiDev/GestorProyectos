@@ -29,6 +29,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    - Las fuentes de las tablas las revisa el código, sin llamada al modelo
      (`features/formulacion/fuentes.ts`): una fuente que no nombra un documento del expediente,
      una fuente de la idea, la biblioteca ni "Elaboración propia" es una observación media.
+     También (`features/formulacion/por-confirmar.ts`): un grupo que deja datos "por confirmar" en
+     el texto sin declarar ningún vacío es una observación media, porque el equipo solo ve los
+     vacíos como lo que hay que conseguir.
    - Si no pasa, se vuelven a redactar solo los grupos con observaciones altas o medias, con su
      versión anterior y las observaciones. Si la observación cae en el problema o los objetivos (el
      hilo, `CAPITULOS_HILO`) o es general y alta, se rehacen todos sobre el planteamiento corregido.

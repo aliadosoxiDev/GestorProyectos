@@ -14,7 +14,7 @@ const arbolEnTexto = (titulo: string, a: ArbolDocumento, arriba: string, abajo: 
     ...a.causas.map((r) => `  ${abajo}: ${r.texto}${r.hijos.length ? ` (indirectos: ${r.hijos.join(". ")})` : ""}`),
   ].join("\n");
 
-function bloqueEnTexto(b: BloqueDocumento): string {
+export function bloqueEnTexto(b: BloqueDocumento): string {
   switch (b.tipo) {
     case "parrafo":
       return b.texto;

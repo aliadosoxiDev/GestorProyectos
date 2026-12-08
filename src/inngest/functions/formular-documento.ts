@@ -11,6 +11,7 @@ import { validarDocumento } from "@/features/formulacion/server/agente-validador
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
 import { revisarFuentes } from "@/features/formulacion/fuentes";
+import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
 import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
@@ -116,15 +117,16 @@ export const formularDocumentoFn = inngest.createFunction(
     while (true) {
       const numero = ronda;
       const actual = documento;
+      const porGrupo = { ...salidas };
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
         await avanzarFormulacion({ formulacionId, estado: "validando" });
         const datos = await insumos();
         try {
           const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
           const r = await validarDocumento({ contexto, documento: actual, proyectoId, ronda: numero });
-          // Las fuentes de las tablas se revisan con código: no cuesta una llamada y no se escapa ninguna.
-          const fuentes = revisarFuentes(actual, fuentesConocidas(datos));
-          return { ...r, validacion: dictamen({ ...r.validacion, observaciones: [...r.validacion.observaciones, ...fuentes] }) };
+          // Las fuentes de las tablas y los vacíos se revisan con código: no cuesta una llamada y no se escapa ninguno.
+          const propias = [...revisarFuentes(actual, fuentesConocidas(datos)), ...revisarPorConfirmar(porGrupo)];
+          return { ...r, validacion: dictamen({ ...r.validacion, observaciones: [...r.validacion.observaciones, ...propias] }) };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;
