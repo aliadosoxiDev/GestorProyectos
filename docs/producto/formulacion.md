@@ -1,0 +1,70 @@
+# Formulación: agente formulador, validador y documento técnico
+
+Cuando un proyecto pasa la revisión de Estructuración queda en Formulación. Ahí Hugo redacta el
+documento técnico con la estructura de la plantilla de la biblioteca (`13. Plantilla Documento
+Técnico.docx`), un segundo agente lo valida, se compila el PDF con el servicio LaTeX y una persona
+lo aprueba o pide ajustes. Es una primera versión usable: el documento sale completo y con
+fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
+
+## Flujo
+
+1. En la página de Formulación (`/proyectos/[id]/formulacion`), *Redactar con Hugo*, con
+   indicaciones opcionales. Solo en estado `en_formulacion` y con una sola formulación corriendo
+   por proyecto.
+2. La función de Inngest `formular-documento` (`inngest/functions/formular-documento.ts`):
+   - **Contexto** (`features/formulacion/server/contexto.ts`): la biblioteca para el uso
+     `formulador` (normativa de la modalidad, plantillas, sección del Anexo 1 de la línea y el
+     ejemplo de documento técnico) hasta el 40 % del presupuesto de contexto, el expediente
+     completo, la ficha, la última idea aprobada y la última evaluación aprobada con los
+     requisitos que no se cumplen del todo. Va primero y con caché.
+   - **Redacta** (`server/agente-formulador.ts`) por grupos de capítulos
+     (`features/formulacion/capitulos.ts`), cada uno en su paso. El *planteamiento*
+     (introducción, política pública, justificación, problema y objetivos) va primero: escribe el
+     caché y fija el nombre corto, la duración y los árboles de problemas y objetivos. Los otros
+     tres grupos (diagnóstico, solución y gestión) corren en paralelo con el planteamiento a la
+     vista, para que todos cuenten la misma historia.
+   - **Valida** (`server/agente-validador.ts`): con el mismo contexto, revisa evidencia,
+     coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
+     decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
+   - Si no pasa, se vuelven a redactar solo los grupos con observaciones altas o medias, con su
+     versión anterior y las observaciones. Son a lo sumo dos versiones (`MAX_RONDAS`).
+   - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
+     (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
+     bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
+     de red, sí.
+3. La persona ve el dictamen, el PDF incrustado, los datos por confirmar y puede descargar el PDF
+   o la fuente `.tex` para editarla a mano. **Aprueba** (el proyecto pasa a `listo`) o **pide
+   ajustes**, que deja la formulación rechazada y lanza otra que parte de ella con el comentario.
+
+## El agente entrega datos, no LaTeX
+
+El formulador responde con salida estructurada: por capítulo, bloques (`parrafo`, `lista`,
+`tabla`, `arbol`) y apartados de nivel 2 a 4. La app convierte eso en LaTeX con la clase `hugo`
+(`features/formulacion/documento-latex.ts`) y todo el texto pasa por `escaparLatex`. Así:
+
+- el modelo no puede romper la compilación ni ejecutar comandos de TeX,
+- los títulos de los capítulos y su orden los pone el código, según la plantilla,
+- un capítulo que el modelo no entregó sale como *Capítulo pendiente de redacción*,
+- las tablas se completan o recortan al número de columnas y las numéricas se alinean a la derecha,
+- los árboles salen de datos (`\arbolproblemas`, `\arbolobjetivos`) y, si el modelo no dice
+  dónde van, se ponen al final de su capítulo.
+
+La única marca que se permite en el texto es `**negrita**`.
+
+## Dónde queda
+
+Tabla `formulaciones`, una fila por corrida: estado (`pendiente`, `redactando`, `validando`,
+`compilando`, `esperando_revision`, `aprobada`, `rechazada`, `fallida`), el documento
+estructurado, el último dictamen del validador, versiones (`rondas`), la ruta del PDF, el consumo
+de tokens y la revisión humana. La fuente `.tex` no se guarda: se vuelve a armar desde el
+documento al descargarla.
+
+## Límites conocidos
+
+- La portada deja *Por definir* el responsable, el cargo, el correo, el teléfono y el gestor: la
+  ficha aún no los registra.
+- Los grupos en paralelo solo comparten el planteamiento. Una cifra que aparece en dos grupos
+  (población, costo) la cuida el validador, no la redacción.
+- Cada grupo es una llamada larga (hasta 32.000 tokens de salida). En Vercel, el route handler de
+  Inngest tiene `maxDuration = 300`: un grupo que tarde más fallará y se reintentará.
+- No genera todavía los anexos (MGA, presupuesto detallado, cronograma en Excel ni carta).

@@ -1,0 +1,125 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output } from "ai";
+import type { DocumentoTecnico } from "@/db/schema";
+import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { errorDeContexto } from "@/lib/ai/partes-documento";
+import { CAPITULOS, GRUPOS, type Grupo } from "../capitulos";
+import { salidaGrupoSchema, type SalidaGrupo } from "../schemas";
+import type { ContextoFormulacion } from "./contexto";
+
+export const INSTRUCCIONES = `Eres el agente formulador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Redactas el documento técnico del proyecto con la estructura de la plantilla de la biblioteca, para que la entidad territorial lo radique junto con la MGA.
+
+Cómo trabajar:
+- Los datos salen del expediente, de la idea aprobada y de la evaluación. La biblioteca dice qué exige la norma y cómo se ve un buen documento técnico (sigue el ejemplo en tono y profundidad), pero sus cifras son de otro proyecto: nunca las copies.
+- No inventes cifras, metas de planes, decretos, valores ni nombres de sedes. Si un dato no está en las fuentes, escribe "por confirmar" en su lugar y agrégalo a "vacios" diciendo qué dato es y quién lo puede dar.
+- Cada tabla dice su fuente: el nombre exacto del documento del expediente, la URL de la idea o "Elaboración propia" cuando la armas tú. En el texto, cuando una cifra salga de un documento, nómbralo ("según el certificado de la Secretaría de Educación").
+- Coherencia: el problema central, las causas, los objetivos, la alternativa, los productos, el presupuesto, los indicadores y el cronograma cuentan la misma historia, con las mismas cifras de población, costo y duración en todos los capítulos.
+- Respeta la modalidad: en Obras por Impuestos para la Reconstrucción el proyecto responde a una afectación registrada por la UNGRD y lo dices. Obras por Impuestos financia obra, dotación u obra con dotación, no funcionamiento ni subsidios.
+- Escribe para quien evalúa el proyecto en el ministerio: prosa técnica, concreta y sin relleno. Párrafos de 3 a 6 frases. Usa tablas para lo que tiene filas y columnas (indicadores, presupuesto, involucrados, riesgos, cronograma, población) y listas solo para enumeraciones cortas.
+- El texto va plano: sin LaTeX, sin Markdown (salvo **negrita** para una frase corta), sin numerar los títulos, que los numera el documento. Cifras con el formato colombiano (1.234.567,89) y pesos con el signo $.
+- Si te dan indicaciones del equipo, un documento anterior con comentarios o las observaciones del validador, atiéndelas todas y corrige lo que señalan sin perder lo que estaba bien.
+
+Escribe en español formal de Colombia, sin rayas.`;
+
+/** La estructura completa, para que cada grupo sepa qué escriben los demás y no lo repita. */
+const ESTRUCTURA = CAPITULOS.map((c) => `- ${c.id}: ${c.titulo}`).join("\n");
+
+/** Lo que fijó el primer grupo y los demás deben respetar: nombre, duración y árboles. */
+export function textoPlanteamiento(planteamiento: SalidaGrupo): string {
+  const { nombreCorto, duracionMeses, arbolProblemas, arbolObjetivos, capitulos } = planteamiento;
+  const objetivos = capitulos.find((c) => c.id === "objetivos");
+  return [
+    "=== LO QUE YA QUEDÓ REDACTADO EN EL PLANTEAMIENTO (respétalo) ===",
+    `Nombre corto: ${nombreCorto ?? ""}`,
+    `Duración: ${duracionMeses ? `${duracionMeses} meses` : "por confirmar"}`,
+    `Árbol de problemas: ${JSON.stringify(arbolProblemas)}`,
+    `Árbol de objetivos: ${JSON.stringify(arbolObjetivos)}`,
+    objetivos ? `Capítulo de objetivos: ${JSON.stringify(objetivos)}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export type EntradaFormulador = {
+  contexto: ContextoFormulacion;
+  grupo: Grupo;
+  proyectoId: string;
+  indicaciones: string | null;
+  /** Lo que fijó el primer grupo. Null al redactar el primero. */
+  planteamiento: SalidaGrupo | null;
+  /** Documento anterior que la persona pidió ajustar. */
+  anterior: { documento: DocumentoTecnico; comentario: string | null } | null;
+  /** Lo que este grupo redactó en la ronda anterior y las observaciones del validador. */
+  correccion: { previo: SalidaGrupo; observaciones: string } | null;
+  ronda: number;
+};
+
+export async function redactarGrupo(entrada: EntradaFormulador) {
+  const { contexto, grupo, proyectoId, indicaciones, planteamiento, anterior, correccion, ronda } = entrada;
+  const capitulos = CAPITULOS.filter((c) => (grupo.capitulos as readonly string[]).includes(c.id));
+
+  const cierre: string[] = [`=== ESTRUCTURA DEL DOCUMENTO TÉCNICO ===\n${ESTRUCTURA}`];
+  if (planteamiento && grupo.id !== GRUPOS[0].id) cierre.push(textoPlanteamiento(planteamiento));
+  if (indicaciones) cierre.push(`=== INDICACIONES DEL EQUIPO ===\n${indicaciones}`);
+  if (anterior) {
+    const ids = grupo.capitulos as readonly string[];
+    cierre.push(
+      `=== VERSIÓN ANTERIOR DE ESTOS CAPÍTULOS ===\nEl equipo pidió ajustar el documento${anterior.comentario ? `: ${anterior.comentario}` : "."}\n` +
+        JSON.stringify(anterior.documento.capitulos.filter((c) => ids.includes(c.id))),
+    );
+  }
+  if (correccion) {
+    cierre.push(
+      `=== TU REDACCIÓN ANTERIOR DE ESTOS CAPÍTULOS ===\n${JSON.stringify(correccion.previo)}`,
+      `=== OBSERVACIONES DEL VALIDADOR ===\n${correccion.observaciones}`,
+    );
+  }
+  cierre.push(
+    [
+      `=== TU TAREA ===`,
+      `Redacta ${capitulos.length === 1 ? "el capítulo" : "los capítulos"}:`,
+      ...capitulos.map((c) => `- ${c.id} (${c.titulo}): ${c.guia}`),
+      grupo.id === GRUPOS[0].id
+        ? "Entrega también el nombre corto, la duración en meses y los dos árboles. El árbol de objetivos es el de problemas en positivo."
+        : "",
+      correccion ? "Entrega los capítulos completos y corregidos, no solo los cambios." : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+  const idModelo = await nombreModelo("formulador");
+
+  return propagateAttributes(
+    { traceName: "redactar-documento-tecnico", sessionId: proyectoId, tags: ["formulador", grupo.id, `ronda-${ronda}`] },
+    async () => {
+      const resultado = await generateText({
+        model: await modelo("formulador"),
+        instructions: INSTRUCCIONES,
+        messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: cierre.join("\n\n") }] }],
+        output: Output.object({ schema: salidaGrupoSchema(grupo) }),
+        maxOutputTokens: 32_000,
+        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        telemetry: { functionId: "agente-formulador" },
+      }).catch((err: unknown) => {
+        throw errorDeContexto(err, "una formulación") ?? err;
+      });
+
+      if (resultado.finishReason !== "stop") {
+        throw new Error(`El formulador terminó con finishReason=${resultado.finishReason} en ${grupo.id}`);
+      }
+
+      return {
+        salida: resultado.output as SalidaGrupo,
+        modelo: idModelo,
+        usage: {
+          entrada: resultado.totalUsage.inputTokens ?? 0,
+          salida: resultado.totalUsage.outputTokens ?? 0,
+          cacheLectura: resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
+          cacheEscritura: resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0,
+        },
+      };
+    },
+  );
+}

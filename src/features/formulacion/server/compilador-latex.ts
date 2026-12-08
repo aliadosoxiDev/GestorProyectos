@@ -1,0 +1,55 @@
+import "server-only";
+import { env } from "@/env";
+
+/** Un error del log de LaTeX como lo devuelve el servicio (`latex/servicio.py`). */
+export type ErrorLatex = { archivo: string | null; linea: number | null; mensaje: string };
+
+/**
+ * El servicio respondió, pero el documento no compiló. Como la fuente la arma
+ * la app con texto escapado, es un error nuestro: reintentar no lo arregla.
+ */
+export class DocumentoNoCompilaError extends Error {
+  constructor(readonly errores: ErrorLatex[]) {
+    const detalle = errores
+      .slice(0, 5)
+      .map((e) => `${e.archivo ?? "?"}:${e.linea ?? "?"} ${e.mensaje}`)
+      .join(". ");
+    super(`El documento técnico no compiló: ${detalle || "sin detalle en el log"}`);
+  }
+}
+
+/** El servicio no está configurado: reintentar tampoco sirve. */
+export class CompiladorNoConfiguradoError extends Error {}
+
+/** Lo que espera el servicio antes de cortar: su límite de compilación es de 90 s y en Render puede estar dormido. */
+const ESPERA_MS = 180_000;
+
+/**
+ * Compila con el servicio LaTeX y devuelve el PDF. Un 503 (servicio ocupado)
+ * o una caída de red lanzan un error común para que Inngest reintente.
+ */
+export async function compilarPdf(archivos: Record<string, string>, principal = "documento.tex"): Promise<Uint8Array> {
+  if (!env.LATEX_URL || !env.LATEX_TOKEN) {
+    throw new CompiladorNoConfiguradoError("Falta LATEX_URL o LATEX_TOKEN: no hay con qué armar el PDF (en local, pnpm latex:start)");
+  }
+
+  let respuesta: Response;
+  try {
+    respuesta = await fetch(`${env.LATEX_URL}/compilar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.LATEX_TOKEN}` },
+      body: JSON.stringify({ principal, archivos }),
+      signal: AbortSignal.timeout(ESPERA_MS),
+      cache: "no-store",
+    });
+  } catch (err) {
+    throw new Error(`El compilador LaTeX no responde en ${env.LATEX_URL}: ${err instanceof Error ? err.message : err}`);
+  }
+
+  if (respuesta.ok) return new Uint8Array(await respuesta.arrayBuffer());
+  if (respuesta.status === 422) {
+    const cuerpo = (await respuesta.json().catch(() => ({}))) as { errores?: ErrorLatex[] };
+    throw new DocumentoNoCompilaError(cuerpo.errores ?? []);
+  }
+  throw new Error(`El compilador LaTeX respondió ${respuesta.status}: ${(await respuesta.text()).slice(0, 300)}`);
+}

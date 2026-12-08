@@ -70,15 +70,18 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 - La clase desactiva los atajos de babel (`es-noshorthands`): con ellos, `"u` en el texto daba
   `ü`.
 
+## Qué escribe el agente
+
+Una lista negra de comandos (`\input`, `\write`, `\catcode`…) no sirve como defensa, porque TeX
+la evade con `\csname` o cambiando catcodes. Por eso el agente formulador no escribe LaTeX:
+entrega el documento como datos (párrafos, listas, tablas y árboles) y la app los convierte con
+`escaparLatex` en `src/features/formulacion/documento-latex.ts`. Ver
+[Formulación](../producto/formulacion.md).
+
 ## Pendiente
 
-- El agente de formulación, el contenido por sección en la BD y la función de Inngest que arma el
-  documento, llama al servicio y guarda el PDF en Storage.
-- Qué escribe el agente. Una lista negra de comandos (`\input`, `\write`, `\catcode`…) no sirve
-  como defensa, porque TeX la evade con `\csname` o cambiando catcodes. La seguridad la dan los
-  límites del servicio. Para la calidad, lo estructurado (árboles, tablas, presupuesto) debería
-  llegar como datos que la app convierte en LaTeX con `escaparLatex`, y la prosa en un subconjunto
-  acotado de LaTeX.
+- Imágenes en el documento (mapas, fotos del expediente): la clase tiene `\figura`, pero el agente
+  todavía no las usa.
 - El despliegue en Render. En el plan gratuito el servicio se duerme y tarda cerca de un minuto en
   responder la primera solicitud.
 - La identidad visual definitiva (fuente y colores de Sara). La clase usa Lato y la paleta de la

@@ -121,7 +121,8 @@
   \toprule\rowcolor{hugonoche!8}#3\\\midrule\endfirsthead
   \toprule\rowcolor{hugonoche!8}#3\\\midrule\endhead
   \bottomrule
-  \noalign{\vskip4pt\hbox to\linewidth{\hfil\footnotesize\color{hugogris}Fuente: #4\hfil}}
+  % parbox y no hbox: una fuente larga (varios documentos) se parte en líneas.
+  \noalign{\vskip4pt\parbox{\linewidth}{\centering\footnotesize\color{hugogris}Fuente: #4\par}}
   \endlastfoot
 }{%
   \endxltabular

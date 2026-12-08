@@ -1,0 +1,120 @@
+import "server-only";
+import type { FilePart, TextPart } from "ai";
+import type { Proyecto } from "@/db/schema";
+import { FASES_PROYECTO } from "@/features/proyectos/fases";
+import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { nombreTipologia } from "@/features/proyectos/tipologias";
+import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
+import { partesDeExpediente } from "@/lib/ai/partes-documento";
+import { descargarDocumento } from "@/lib/storage";
+import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
+
+/** Sin modalidad elegida se parte de la primera línea de trabajo de Aliados Oxi. */
+const MODALIDAD_POR_DEFECTO = "oxi_reconstruccion" as const;
+
+/** El proyecto como lo leen el formulador y el validador: identidad y clasificación normativa. */
+export function textoProyecto(p: Proyecto): string {
+  const clasificacion = [
+    p.modalidad && `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
+    p.opcion && `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
+    p.fase && `Fase de presentación: ${FASES_PROYECTO[p.fase].nombre}`,
+    p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
+    p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
+    nombreTipologia(p.tipologia) && `Tipología del Anexo 1: ${nombreTipologia(p.tipologia)}`,
+  ].filter(Boolean);
+  return [
+    "=== FICHA DEL PROYECTO ===",
+    ...lineasIdentidad(p),
+    `Necesidad o problema que atiende, según el equipo: ${p.descripcion?.trim() || "no la escribieron"}`,
+    clasificacion.length > 0 ? `Clasificación normativa:\n${clasificacion.map((c) => `- ${c}`).join("\n")}` : "Clasificación normativa: sin elegir.",
+  ].join("\n");
+}
+
+/** La idea aprobada y la evaluación del expediente, que fijan el hilo del documento. */
+function textoAntecedentes({ idea, evaluacion }: Pick<InsumosFormulacion, "idea" | "evaluacion">): string {
+  const partes: string[] = [];
+  partes.push(
+    idea
+      ? `=== IDEA APROBADA EN IDEACIÓN ===\nEl equipo aprobó este perfil. Es el hilo del documento: problema, causas, objetivos y alternativa salen de aquí, salvo que el expediente traiga datos más precisos.\n${JSON.stringify(idea, null, 2)}`
+      : "=== IDEA APROBADA EN IDEACIÓN ===\nEl proyecto llegó con expediente y no pasó por ideación. El problema, los objetivos y la alternativa salen del expediente (MGA, documento técnico o estudios de la entidad).",
+  );
+  if (evaluacion) {
+    const pendientes = evaluacion.resultados.map((r) => `- ${r.codigo} ${r.nombre} (${r.veredicto}): ${r.justificacion}`);
+    const riesgos = evaluacion.riesgos.map((r) => `- ${r.severidad ? `[${r.severidad}] ` : ""}${r.descripcion}`);
+    partes.push(
+      [
+        "=== EVALUACIÓN DEL EXPEDIENTE (aprobada en Estructuración) ===",
+        evaluacion.resumen ?? "",
+        evaluacion.comentarioRevision ? `Comentario de quien la aprobó: ${evaluacion.comentarioRevision}` : "",
+        pendientes.length > 0 ? `Requisitos que no se cumplen del todo:\n${pendientes.join("\n")}` : "Todos los requisitos se cumplen.",
+        riesgos.length > 0 ? `Riesgos que detectó el evaluador:\n${riesgos.join("\n")}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  } else {
+    partes.push("=== EVALUACIÓN DEL EXPEDIENTE ===\nNo hay una evaluación aprobada.");
+  }
+  return partes.join("\n\n");
+}
+
+export type ContextoFormulacion = {
+  /** Biblioteca, expediente y antecedentes, con puntos de caché. Igual para todas las llamadas de un agente. */
+  partes: Array<TextPart | FilePart>;
+  omitidos: string[];
+};
+
+/**
+ * Lo que comparten todas las llamadas del formulador (o del validador): la
+ * biblioteca de referencia (normativa, plantillas y el ejemplo de documento
+ * técnico), el expediente y los antecedentes. Va primero y con caché: cada
+ * grupo de capítulos lo relee a una décima parte del precio.
+ *
+ * Los binarios del expediente se descargan aquí: debe llamarse dentro del
+ * mismo paso de Inngest que llama al modelo.
+ */
+export async function contextoFormulacion(
+  insumos: InsumosFormulacion,
+  { proporcionReferencia }: { proporcionReferencia: number },
+): Promise<ContextoFormulacion> {
+  const { proyecto } = insumos;
+  const presupuesto = await presupuestoExpediente();
+  const seleccion = seleccionarReferencia(INDICE, {
+    uso: "formulador",
+    modalidad: proyecto.modalidad ?? MODALIDAD_POR_DEFECTO,
+    opcion: proyecto.opcion,
+    fase: proyecto.fase,
+    linea: proyecto.lineaInversion,
+    maxTokens: Math.floor(presupuesto.maxTokens * proporcionReferencia),
+  });
+  const referencia = await partesDeReferencia(seleccion);
+  referencia.at(-1)!.providerOptions = CACHE_1H;
+
+  const entradas = await entradasExpediente(insumos.documentos, descargarDocumento);
+  const { partes: expediente, omitidos } =
+    entradas.length > 0
+      ? await partesDeExpediente(entradas, { ...presupuesto, maxTokens: presupuesto.maxTokens - seleccion.tokens }, "una formulación")
+      : { partes: [], omitidos: [] };
+
+  return {
+    partes: [
+      ...referencia,
+      {
+        type: "text",
+        text:
+          entradas.length > 0
+            ? "=== EXPEDIENTE DEL PROYECTO ===\nLos soportes que reunió el equipo. Son la fuente de los datos del documento: cítalos por su nombre exacto."
+            : "=== EXPEDIENTE DEL PROYECTO ===\nNo hay documentos en el expediente.",
+      },
+      ...expediente,
+      { type: "text", text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}`, providerOptions: CACHE },
+    ],
+    omitidos,
+  };
+}

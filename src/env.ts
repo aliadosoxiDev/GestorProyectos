@@ -32,6 +32,11 @@ const schema = z.object({
   // SearXNG local (`pnpm searxng:start`): con él el worker local busca en internet.
   SEARXNG_URL: z.url().optional(),
 
+  // Compilador LaTeX de Formulación (`pnpm latex:start` en local, servicio de Render en producción).
+  // Sin URL no se puede armar el PDF del documento técnico.
+  LATEX_URL: z.url().optional(),
+  LATEX_TOKEN: z.string().optional(),
+
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),
   INNGEST_SIGNING_KEY: z.string().optional(),

@@ -66,6 +66,12 @@ export async function descargarDocumento(storagePath: string) {
   return new Uint8Array(await data.arrayBuffer());
 }
 
+/** Sube un archivo que genera el servidor (p. ej. el PDF del documento técnico), reemplazando el que haya. */
+export async function subirArchivo(storagePath: string, contenido: Uint8Array, mimeType: string) {
+  const { error } = await bucket().upload(storagePath, contenido, { contentType: mimeType, upsert: true });
+  if (error) throw new Error(`No se pudo subir ${storagePath}: ${error.message}`);
+}
+
 export async function moverArchivo(origen: string, destino: string) {
   const { error } = await bucket().move(origen, destino);
   if (error) throw new Error(`No se pudo mover ${origen}: ${error.message}`);

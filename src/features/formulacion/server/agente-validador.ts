@@ -1,0 +1,78 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output } from "ai";
+import type { DocumentoTecnico, ObservacionFormulacion } from "@/db/schema";
+import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
+import { errorDeContexto } from "@/lib/ai/partes-documento";
+import { documentoEnTexto } from "../documento-texto";
+import { salidaValidadorSchema } from "../schemas";
+import { dictamen } from "../validacion";
+import type { ContextoFormulacion } from "./contexto";
+
+export const INSTRUCCIONES = `Eres el agente validador de Aliados Oxi. Revisas con criterio de pasa o no pasa el documento técnico que redactó el agente formulador, antes de que el equipo lo apruebe y la entidad lo radique.
+
+Tienes a la vista la biblioteca de referencia, el expediente del proyecto, la ficha, la idea aprobada y la evaluación del expediente. Revisa:
+- evidencia: cada cifra, meta, nombre de sede o instrumento de planeación sale del expediente o de la idea aprobada. Una cifra que no aparece en las fuentes es un dato inventado: severidad alta. Las cifras del ejemplo de la biblioteca copiadas en este proyecto también.
+- coherencia: el problema, las causas, los objetivos, la alternativa, los productos, el presupuesto, los indicadores y el cronograma cuentan la misma historia. Población, costo y duración no se contradicen entre capítulos.
+- norma: el proyecto cabe en la modalidad y la línea de inversión, y el documento dice lo que la norma y el Anexo 1 piden para esa línea. En Reconstrucción, el vínculo con la afectación registrada por la UNGRD está explicado.
+- completitud: cada capítulo de la plantilla tiene contenido sustantivo. Un capítulo vacío o de relleno es severidad media.
+- calidad: prosa técnica y concreta, tablas completas con su fuente, sin repetir el mismo texto en varios capítulos.
+
+Severidad alta solo si el documento no se puede radicar así: dato inventado, incoherencia de fondo, cifras que se contradicen o algo que la modalidad no financia. Un dato marcado "por confirmar" y declarado en los vacíos no es alto. No repitas una observación con otras palabras. Nombra siempre el capítulo por su id. Si el documento está listo, no inventes observaciones.
+
+Escribe en español formal de Colombia, sin rayas ni punto y coma.`;
+
+export async function validarDocumento({
+  contexto,
+  documento,
+  proyectoId,
+  ronda,
+}: {
+  contexto: ContextoFormulacion;
+  documento: DocumentoTecnico;
+  proyectoId: string;
+  ronda: number;
+}) {
+  return propagateAttributes(
+    { traceName: "validar-documento-tecnico", sessionId: proyectoId, tags: ["validador", "formulacion", `ronda-${ronda}`] },
+    async () => {
+      const resultado = await generateText({
+        model: await modelo("validador"),
+        instructions: INSTRUCCIONES,
+        messages: [
+          {
+            role: "user",
+            content: [
+              ...contexto.partes,
+              { type: "text", text: `=== DOCUMENTO TÉCNICO PROPUESTO ===\n${documentoEnTexto(documento)}\n\nValida el documento.` },
+            ],
+          },
+        ],
+        output: Output.object({ schema: salidaValidadorSchema }),
+        maxOutputTokens: 12_000,
+        ...muestreoDeterminista(),
+        providerOptions: opcionesAnthropic({ effort: "high" }),
+        telemetry: { functionId: "agente-validador-documento" },
+      }).catch((err: unknown) => {
+        throw errorDeContexto(err, "una validación del documento técnico") ?? err;
+      });
+
+      if (resultado.finishReason !== "stop") {
+        throw new Error(`El validador terminó con finishReason=${resultado.finishReason}`);
+      }
+
+      return {
+        validacion: dictamen({
+          resumen: resultado.output.resumen,
+          observaciones: resultado.output.observaciones satisfies ObservacionFormulacion[],
+        }),
+        usage: {
+          entrada: resultado.totalUsage.inputTokens ?? 0,
+          salida: resultado.totalUsage.outputTokens ?? 0,
+          cacheLectura: resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
+          cacheEscritura: resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0,
+        },
+      };
+    },
+  );
+}

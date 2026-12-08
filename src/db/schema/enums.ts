@@ -122,6 +122,22 @@ export const estadoIdeacion = pgEnum("estado_ideacion", [
   "fallida",
 ]);
 
+/**
+ * Estado de una formulación: Hugo redacta el documento técnico por capítulos,
+ * el validador lo revisa (y devuelve al formulador los capítulos con
+ * observaciones), se compila el PDF y una persona lo aprueba o pide ajustes.
+ */
+export const estadoFormulacion = pgEnum("estado_formulacion", [
+  "pendiente",
+  "redactando",
+  "validando",
+  "compilando",
+  "esperando_revision",
+  "aprobada",
+  "rechazada",
+  "fallida",
+]);
+
 /** Quién escribió un mensaje del chat. */
 export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 
@@ -166,6 +182,7 @@ export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
  */
 export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as const satisfies readonly EstadoEvaluacion[];
 export type EstadoIdeacion = (typeof estadoIdeacion.enumValues)[number];
+export type EstadoFormulacion = (typeof estadoFormulacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];

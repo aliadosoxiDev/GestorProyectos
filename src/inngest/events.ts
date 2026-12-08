@@ -41,3 +41,11 @@ export const ideacionSolicitada = eventType("ideacion/solicitada", {
     proyectoId: z.uuid(),
   }),
 });
+
+/** Se pide al agente formulador que redacte (o ajuste) el documento técnico de un proyecto en formulación. */
+export const formulacionSolicitada = eventType("formulacion/solicitada", {
+  schema: z.object({
+    formulacionId: z.uuid(),
+    proyectoId: z.uuid(),
+  }),
+});

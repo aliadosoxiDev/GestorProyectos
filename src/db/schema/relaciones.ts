@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { conversaciones, mensajesChat } from "./conversaciones";
 import { documentos } from "./documentos";
 import { evaluaciones, resultadosRequisito } from "./evaluaciones";
+import { formulaciones } from "./formulaciones";
 import { ideaciones } from "./ideaciones";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
@@ -16,6 +17,7 @@ export const proyectosRelations = relations(proyectos, ({ many }) => ({
   documentos: many(documentos),
   evaluaciones: many(evaluaciones),
   ideaciones: many(ideaciones),
+  formulaciones: many(formulaciones),
   conversaciones: many(conversaciones),
 }));
 
@@ -35,6 +37,10 @@ export const evaluacionesRelations = relations(evaluaciones, ({ one, many }) => 
 
 export const ideacionesRelations = relations(ideaciones, ({ one }) => ({
   proyecto: one(proyectos, { fields: [ideaciones.proyectoId], references: [proyectos.id] }),
+}));
+
+export const formulacionesRelations = relations(formulaciones, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [formulaciones.proyectoId], references: [proyectos.id] }),
 }));
 
 export const resultadosRequisitoRelations = relations(resultadosRequisito, ({ one }) => ({

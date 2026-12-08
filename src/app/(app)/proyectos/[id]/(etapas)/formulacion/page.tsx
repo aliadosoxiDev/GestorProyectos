@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { FileText } from "lucide-react";
 import { z } from "zod";
+import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
+import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { catalogoDe } from "@/features/proyectos/clasificacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
@@ -13,13 +14,13 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Formulación" };
 
-/** Formulación: se redacta el documento técnico. Por ahora solo muestra el expediente y la radicación. */
+/** Formulación: Hugo redacta el documento técnico, el validador lo revisa y una persona lo aprueba. */
 async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/formulacion">["params"] }) {
   await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const proyecto = await obtenerProyecto(id);
+  const [proyecto, formulacion] = await Promise.all([obtenerProyecto(id), obtenerUltimaFormulacion(id)]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 
@@ -29,14 +30,12 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   return (
     <div className="space-y-10">
       {radicado && <PlazoRevision {...radicado} />}
-      <SeccionEtapa id="documento-tecnico" titulo="Documento técnico" descripcion="El entregable de esta etapa, redactado con ayuda del agente de formulación.">
-        <div className="flex items-start gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-5 text-sm text-slate-600 dark:border-white/15 dark:bg-white/[0.02] dark:text-slate-300">
-          <FileText size={18} className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500" />
-          <p>
-            Próximamente. Aquí el agente de formulación va a redactar el documento técnico a partir de la ficha, el expediente y el resultado de la
-            estructuración.
-          </p>
-        </div>
+      <SeccionEtapa
+        id="documento-tecnico"
+        titulo="Documento técnico"
+        descripcion="El entregable de esta etapa, con la estructura de la plantilla de la MGA. Lo redacta Hugo y lo revisa el validador antes que tú."
+      >
+        <PanelFormulacion proyectoId={proyecto.id} formulacion={formulacion} editable={proyecto.estado === "en_formulacion"} />
       </SeccionEtapa>
       <SeccionEtapa id="expediente" titulo="Expediente" descripcion="Los soportes que se reunieron y evaluaron en las etapas anteriores.">
         <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} />

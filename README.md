@@ -149,6 +149,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
    `POST /api/proyectos/[id]/chat`. Manda el
    expediente completo al modelo con caché, responde en vivo citando documentos y guarda la
    conversación por persona (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).
+4. *Ideación* (`docs/producto/ideacion.md`) y *Formulación* (`docs/producto/formulacion.md`): el
+   agente formulador redacta el documento técnico por capítulos, el validador lo revisa y el
+   servicio LaTeX arma el PDF para la revisión humana.
 
 ## Convenciones
 
@@ -205,6 +208,6 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 
 - OCR para escaneados (hoy un PDF sin texto solo llega al modelo como archivo).
 - Expedientes de más de 30 MB (lotes o Files API).
-- Agentes formulador, validador y organizador; exportación a Word/PDF.
+- Anexos de Formulación (MGA, presupuesto y cronograma en Excel, carta) y exportación a Word.
 - Importar carpetas desde Google Drive.
 - Contrastar `data/requisitos/oxi_reconstruccion-factibilidad.json` y `oxi_reconstruccion-prefactibilidad.json` con los Anexos 6 y 5 del Manual OXI-R (listas de verificación OxI-R) cuando los tengamos. Hoy se arman desde el Manual OXI-R, el Decreto 1389 y las listas ordinarias.
