@@ -1,0 +1,63 @@
+# Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte
+
+**Fecha:** diciembre de 2026.
+
+## Decisión
+
+El documento técnico de la etapa de Formulación se genera en LaTeX y se compila con XeLaTeX en un
+servicio propio (`latex/`), desplegado en Render. Hugo sigue en Vercel y le pide el PDF al servicio
+por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
+
+## Por qué LaTeX
+
+- La plantilla de documento técnico de la biblioteca (`13. Plantilla Documento Técnico.docx`) es
+  genérica: fija la estructura de capítulos, no un formato de Word que haya que respetar.
+- LaTeX da control total de la presentación (portada, tablas que se parten entre páginas,
+  numeración, índice) y los modelos lo escriben con soltura.
+- Los árboles de problemas y de objetivos salen de los datos con `forest`, sin dibujar imágenes.
+- La fuente es texto: se versiona, se compara entre versiones y se valida por sección.
+
+## Por qué un servicio aparte
+
+- TeX Live no corre dentro de Node. Meterlo en una función de Vercel obliga a cargar un binario y
+  sus paquetes en cada arranque en frío.
+- Un contenedor propio fija la versión de TeX Live y los paquetes, compila sin red y se puede
+  cambiar (otro motor, `pandoc` para un `.docx`) sin tocar la app.
+- El LaTeX lo escribe un modelo a partir de documentos de terceros. Compilarlo es ejecutar código,
+  y eso queda aislado del resto del sistema.
+
+## Cómo funciona
+
+- **Imagen** (`latex/Dockerfile`): Debian con TeX Live de sus paquetes, solo lo que usa la clase,
+  la fuente Lato y un servicio FastAPI (`latex/servicio.py`).
+- **API**: `POST /compilar` con `Authorization: Bearer <LATEX_TOKEN>` recibe el archivo principal
+  y los demás (`.tex` y `.bib` en texto, imágenes en base64). Devuelve el PDF, o `422` con los
+  errores del log (archivo, línea y mensaje) para que el agente corrija la sección. `GET /salud`
+  responde sin token.
+- **Clase** (`latex/clase/hugo.cls`): portada, datos generales, títulos, tablas
+  (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`). La
+  presentación vive en la clase y el contenido llega por secciones.
+- **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891` y
+  `pnpm latex:piloto` compila `latex/ejemplo/`.
+
+## Seguridad
+
+- Sin shell-escape, y `openin_any=p` y `openout_any=p`: TeX no lee ni escribe fuera del
+  directorio del trabajo.
+- `latexmk -norc`, para que un `latexmkrc` enviado no ejecute Perl. Los nombres de archivo se
+  limitan a rutas relativas simples con extensiones conocidas.
+- Cada trabajo corre en un directorio temporal, con un usuario sin privilegios, un límite de
+  tiempo (`LATEX_LIMITE_SEGUNDOS`, 90 por defecto) que mata el grupo de procesos y un tope de
+  25 MB por solicitud.
+- XeLaTeX y no LuaLaTeX: `\directlua` daría acceso a Lua.
+
+## Pendiente
+
+- El agente de formulación, el contenido por sección en la BD y la función de Inngest que arma el
+  documento, llama al servicio y guarda el PDF en Storage.
+- El filtro de comandos en los fragmentos del agente antes de enviarlos (`\input`, `\include`,
+  `\write`, `\catcode`, `\immediate`…).
+- El despliegue en Render. En el plan gratuito el servicio se duerme y tarda cerca de un minuto en
+  responder la primera solicitud.
+- La identidad visual definitiva (fuente y colores de Sara). La clase usa Lato y la paleta de la
+  app.

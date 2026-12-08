@@ -61,6 +61,7 @@ se crea con su primer documento.
 - [2026-12 Catálogo de requisitos por modalidad, opción y fase](decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md)
 - [2026-12 Evaluación por votación de tres corridas](decisiones/2026-12-evaluacion-por-votacion.md)
 - [2026-12 Comprobaciones por requisito y tipología del proyecto](decisiones/2026-12-comprobaciones-por-requisito.md)
+- [2026-12 Los documentos de formulación se escriben en LaTeX y se compilan en un servicio aparte](decisiones/2026-12-documentos-en-latex.md)
 
 ### Planes
 

@@ -1,0 +1,30 @@
+% Documento de prueba del piloto (`pnpm latex:piloto`). El contenido sale del
+% ejemplo de documento técnico de la biblioteca (dotación educativa, Eje Cafetero).
+% En la app, Hugo arma este archivo desde la BD: los datos del proyecto y un
+% \input por sección.
+\documentclass{hugo}
+
+\proyecto{Fortalecimiento del entorno digital y su uso pedagógico con un enfoque incluyente, en las instituciones educativas oficiales focalizadas en los municipios ZOMAC de Palestina (Caldas), Salento (Quindío) y Mistrató (Risaralda)}
+\nombrecorto{Entorno digital en IE del Eje Cafetero}
+\sector{Educación}
+\entidad{Gobernación de Risaralda}
+\formulador{Aliados Oxi}
+\responsable{Por definir}
+\cargo{Secretaría de Educación}
+\correo{formulacion@ejemplo.gov.co}
+\telefono{(606) 000 0000}
+\gestor{Por definir}
+\duracion{10}
+\fecha{Diciembre de 2026}
+
+\begin{document}
+
+\portada
+\datosgenerales
+\tableofcontents
+\clearpage
+
+\input{secciones/03-problema}
+\input{secciones/09-presupuesto}
+
+\end{document}

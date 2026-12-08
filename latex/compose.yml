@@ -1,0 +1,17 @@
+# Servicio de compilación LaTeX de Hugo en local (`pnpm latex:start`). En
+# producción corre en Render con su propio LATEX_TOKEN. Solo escucha en
+# 127.0.0.1, así que el token fijo de abajo no protege nada fuera de esta máquina.
+name: gestor-proyectos-latex
+
+services:
+  latex:
+    build: .
+    image: gestor-proyectos-latex
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8891:8080
+    environment:
+      LATEX_TOKEN: ${LATEX_TOKEN:-solo-local-gestor-proyectos-latex}
+    read_only: true
+    tmpfs:
+      - /tmp
