@@ -524,6 +524,7 @@ function Conversacion({
             background="var(--pb-tema-bg)"
             color="var(--pb-tema-ink)"
             menuBackground="var(--pb-tema-menu)"
+            sparkColor="#e5533a"
             radius={22}
             className="[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
             busy={ocupado}
