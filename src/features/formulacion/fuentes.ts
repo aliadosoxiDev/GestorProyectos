@@ -41,7 +41,10 @@ export function revisarFuentes(documento: DocumentoTecnico, conocidas: readonly 
       observaciones.set(clave, {
         capitulo,
         severidad: "media",
-        detalle: `La tabla "${b.titulo}" cita como fuente "${b.fuente}", que no es un documento del expediente, una fuente de la idea ni "Elaboración propia".`,
+        // Sin fuente el PDF diría "Elaboración propia" (ver `tabla` en documento-latex.ts), y los datos pueden salir de un documento.
+        detalle: b.fuente.trim()
+          ? `La tabla "${b.titulo}" cita como fuente "${b.fuente}", que no es un documento del expediente, una fuente de la idea ni "Elaboración propia".`
+          : `La tabla "${b.titulo}" no dice de dónde salen sus datos.`,
         sugerencia:
           'Cita el nombre exacto del documento del expediente o la URL de la idea de donde salen los datos, o "Elaboración propia" si la armaste tú. Si un dato no tiene fuente, déjalo por confirmar.',
       });

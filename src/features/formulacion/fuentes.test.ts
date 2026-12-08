@@ -66,6 +66,12 @@ describe("revisarFuentes", () => {
     expect(revisarFuentes(doc, ["Certificado de matrícula 2026"])).toHaveLength(1);
   });
 
+  it("observa la tabla sin fuente, aunque el PDF la imprima como elaboración propia", () => {
+    const obs = revisarFuentes(documento({ id: "poblacion", bloques: [tabla("Población", "  ")] }), CONOCIDAS);
+    expect(obs).toHaveLength(1);
+    expect(obs[0].detalle).toBe('La tabla "Población" no dice de dónde salen sus datos.');
+  });
+
   it("anota una sola vez la misma fuente en un capítulo", () => {
     const doc = documento({ id: "riesgos", bloques: [tabla("Riesgos", "Matriz propia"), tabla("Mitigación", "Matriz propia")] });
     expect(revisarFuentes(doc, CONOCIDAS)).toHaveLength(1);

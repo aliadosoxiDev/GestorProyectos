@@ -61,6 +61,13 @@ describe("cambiaElHilo", () => {
     expect(cambiaElHilo(version({ nombreCorto: "Sede Apía" }), version())).toBe(true);
     expect(cambiaElHilo(version({ arbolObjetivos: arbol("Infraestructura educativa adecuada") }), version())).toBe(true);
   });
+
+  it("cambia si cambia el capítulo de objetivos, que los demás grupos también reciben", () => {
+    const objetivos = (texto: string) => ({ id: "objetivos", bloques: [{ tipo: "parrafo" as const, texto }], apartados: [] });
+    const antes = version({ capitulos: [objetivos("Mejorar las aulas de la sede.")] });
+    expect(cambiaElHilo(version({ capitulos: [objetivos("Mejorar las aulas y dotar la sede.")] }), antes)).toBe(true);
+    expect(cambiaElHilo(version({ capitulos: [objetivos("Mejorar  las aulas de la sede.")] }), antes)).toBe(false);
+  });
 });
 
 describe("observacionesDelGrupo", () => {

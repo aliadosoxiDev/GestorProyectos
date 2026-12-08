@@ -37,12 +37,19 @@ const normalizar = (valor: unknown) => JSON.stringify(valor ?? null).toLowerCase
 
 /**
  * Si el planteamiento corregido cambió lo que los demás grupos recibieron de
- * él (ver `textoPlanteamiento`): los árboles, el nombre corto o la duración.
- * Entonces los demás se rehacen sobre el nuevo para no contar otra historia.
+ * él (ver `textoPlanteamiento`): los árboles, el nombre corto, la duración o
+ * el capítulo de objetivos. Entonces los demás se rehacen sobre el nuevo para
+ * no contar otra historia (p. ej. la cadena de valor parte de los objetivos).
  */
 export function cambiaElHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): boolean {
   const hilo = (s: SalidaGrupo) =>
-    normalizar([s.nombreCorto?.trim(), s.duracionMeses, s.arbolProblemas, s.arbolObjetivos]);
+    normalizar([
+      s.nombreCorto?.trim(),
+      s.duracionMeses,
+      s.arbolProblemas,
+      s.arbolObjetivos,
+      s.capitulos.find((c) => c.id === "objetivos"),
+    ]);
   return hilo(nuevo) !== hilo(previo);
 }
 
@@ -60,7 +67,7 @@ export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: 
 
   if (grupo.id === GRUPOS[0].id) {
     lineas.push(
-      "Los demás capítulos se escribieron sobre los árboles, el nombre corto y la duración: déjalos exactamente como están, salvo que una observación pida cambiarlos.",
+      "Los demás capítulos se escribieron sobre los árboles, el nombre corto, la duración y los objetivos: déjalos exactamente como están, salvo que una observación pida cambiarlos.",
     );
   } else if (hiloCambiado) {
     lineas.push(

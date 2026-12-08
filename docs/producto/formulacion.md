@@ -36,8 +36,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      vacíos como lo que hay que conseguir.
    - Si hay observaciones altas o medias sobre algún capítulo (o una general alta), se vuelven a
      redactar solo los grupos afectados, con su versión anterior (incluidos sus vacíos) y las
-     observaciones. El planteamiento va primero y se le pide dejar los árboles, el nombre corto y
-     la duración como están salvo que una observación pida cambiarlos. Después el código compara
+     observaciones. El planteamiento va primero y se le pide dejar los árboles, el nombre corto,
+     la duración y los objetivos como están salvo que una observación pida cambiarlos. Después el
+     código compara
      esos datos con la versión anterior (`cambiaElHilo`): si cambiaron, se rehacen también los
      demás grupos sobre el planteamiento corregido, para que no cuenten otra historia. Una general
      alta rehace todos. Son a lo sumo dos versiones (`MAX_RONDAS`).
