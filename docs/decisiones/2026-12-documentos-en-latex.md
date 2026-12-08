@@ -49,14 +49,23 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 - Cada trabajo corre en un directorio temporal, con un usuario sin privilegios, un límite de
   tiempo (`LATEX_LIMITE_SEGUNDOS`, 90 por defecto) que mata el grupo de procesos y un tope de
   25 MB por solicitud.
+- TeX puede escribir como mucho `LATEX_MAX_SALIDA_MB` (200 por defecto) en la carpeta del trabajo.
+  Si se pasa, se mata igual que por tiempo.
+- Como mucho `LATEX_CONCURRENCIA` compilaciones a la vez (2 por defecto). Las demás reciben `503`
+  con `Retry-After`, y la función de Inngest reintenta.
+- El texto de la BD que va dentro del documento (datos del proyecto, celdas, ramas de los árboles)
+  pasa por `escaparLatex` (`src/features/formulacion/latex.ts`).
 - XeLaTeX y no LuaLaTeX: `\directlua` daría acceso a Lua.
 
 ## Pendiente
 
 - El agente de formulación, el contenido por sección en la BD y la función de Inngest que arma el
   documento, llama al servicio y guarda el PDF en Storage.
-- El filtro de comandos en los fragmentos del agente antes de enviarlos (`\input`, `\include`,
-  `\write`, `\catcode`, `\immediate`…).
+- Qué escribe el agente. Una lista negra de comandos (`\input`, `\write`, `\catcode`…) no sirve
+  como defensa, porque TeX la evade con `\csname` o cambiando catcodes. La seguridad la dan los
+  límites del servicio. Para la calidad, lo estructurado (árboles, tablas, presupuesto) debería
+  llegar como datos que la app convierte en LaTeX con `escaparLatex`, y la prosa en un subconjunto
+  acotado de LaTeX.
 - El despliegue en Render. En el plan gratuito el servicio se duerme y tarda cerca de un minuto en
   responder la primera solicitud.
 - La identidad visual definitiva (fuente y colores de Sara). La clase usa Lato y la paleta de la

@@ -10,7 +10,8 @@ POST /compilar
    "archivos": {"documento.tex": "...", "secciones/01.tex": "...", "img/mapa.png": "<base64>"}}
   200 application/pdf | 422 {"errores": [...], "log": "..."}
 
-Los .tex y .bib van como texto, las imágenes en base64.
+Los .tex y .bib van como texto, las imágenes en base64. Si ya hay
+LATEX_CONCURRENCIA compilaciones en curso responde 503 con Retry-After.
 """
 
 import base64
@@ -21,6 +22,8 @@ import secrets
 import signal
 import subprocess
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -32,6 +35,11 @@ TOKEN = os.environ.get("LATEX_TOKEN", "")
 LIMITE_SEGUNDOS = int(os.environ.get("LATEX_LIMITE_SEGUNDOS", "90"))
 MAX_BYTES = 25 * 1024 * 1024
 MAX_ARCHIVOS = 200
+# Tope de lo que puede escribir TeX en la carpeta del trabajo (PDF, log, auxiliares).
+# openout_any=p impide escribir fuera, pero no limita cuánto se escribe dentro.
+MAX_SALIDA_BYTES = int(os.environ.get("LATEX_MAX_SALIDA_MB", "200")) * 1024 * 1024
+# Cada XeLaTeX con forest ocupa cientos de MB: más trabajos a la vez agotan la memoria.
+CONCURRENCIA = threading.BoundedSemaphore(int(os.environ.get("LATEX_CONCURRENCIA", "2")))
 
 # Rutas relativas simples: sin `..`, sin rutas absolutas y sin archivos ocultos
 # (latexmk ignora además cualquier latexmkrc con -norc).
@@ -65,8 +73,14 @@ async def compilar(request: Request) -> Response:
     except ValidationError:
         raise HTTPException(status_code=400, detail="Se espera {principal, archivos}") from None
 
-    # La compilación bloquea, así que corre en el pool de hilos y no frena a las demás solicitudes.
-    return await run_in_threadpool(_compilar, solicitud)
+    # Sin cupo se rechaza enseguida: quien llama (Inngest) reintenta más tarde.
+    if not CONCURRENCIA.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Compilador ocupado", headers={"Retry-After": "15"})
+    try:
+        # La compilación bloquea, así que corre en el pool de hilos y no frena a las demás solicitudes.
+        return await run_in_threadpool(_compilar, solicitud)
+    finally:
+        CONCURRENCIA.release()
 
 
 def _compilar(solicitud: Solicitud) -> Response:
@@ -91,6 +105,9 @@ def _compilar(solicitud: Solicitud) -> Response:
         errores = _errores(log)
         if terminado == "tiempo":
             errores.insert(0, {"archivo": None, "linea": None, "mensaje": f"La compilación superó {LIMITE_SEGUNDOS} segundos"})
+        elif terminado == "tamano":
+            limite_mb = MAX_SALIDA_BYTES // (1024 * 1024)
+            errores.insert(0, {"archivo": None, "linea": None, "mensaje": f"La compilación escribió más de {limite_mb} MB"})
         return JSONResponse(status_code=422, content={"errores": errores, "log": log[-8000:]})
 
 
@@ -120,7 +137,8 @@ def _validar(solicitud: Solicitud) -> dict[str, bytes]:
 
 
 def _correr_latexmk(raiz: Path, principal: str) -> tuple[str, str]:
-    """Corre latexmk en su propio grupo de procesos para poder matar a XeLaTeX si se pasa del tiempo."""
+    """Corre latexmk en su propio grupo de procesos para poder matar a XeLaTeX si
+    se pasa del tiempo o escribe de más. Devuelve "ok", "error", "tiempo" o "tamano"."""
     comando = [
         "latexmk",
         "-norc",
@@ -131,23 +149,44 @@ def _correr_latexmk(raiz: Path, principal: str) -> tuple[str, str]:
         "-outdir=salida",
         principal,
     ]
-    proceso = subprocess.Popen(
-        comando,
-        cwd=raiz,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
-        text=True,
-        errors="replace",
-        start_new_session=True,
-    )
-    try:
-        salida, _ = proceso.communicate(timeout=LIMITE_SEGUNDOS)
-    except subprocess.TimeoutExpired:
-        os.killpg(proceso.pid, signal.SIGKILL)
-        salida, _ = proceso.communicate()
-        return "tiempo", salida
-    return ("ok" if proceso.returncode == 0 else "error"), salida
+    # La salida va a un archivo y no a un pipe: así se puede vigilar el proceso
+    # sin leerla y no se bloquea cuando el pipe se llena. Ningún archivo enviado
+    # puede llamarse así (NOMBRE no admite .txt).
+    consola = raiz / "latexmk.txt"
+    with consola.open("wb") as destino:
+        proceso = subprocess.Popen(
+            comando,
+            cwd=raiz,
+            stdout=destino,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        limite = time.monotonic() + LIMITE_SEGUNDOS
+        terminado = None
+        while proceso.poll() is None:
+            if time.monotonic() > limite:
+                terminado = "tiempo"
+            elif _tamano(raiz) > MAX_SALIDA_BYTES:
+                terminado = "tamano"
+            if terminado:
+                os.killpg(proceso.pid, signal.SIGKILL)
+                proceso.wait()
+                break
+            time.sleep(0.25)
+    salida = consola.read_text(encoding="utf-8", errors="replace")
+    return terminado or ("ok" if proceso.returncode == 0 else "error"), salida
+
+
+def _tamano(raiz: Path) -> int:
+    """Bytes en la carpeta del trabajo. Un archivo puede desaparecer mientras se recorre."""
+    total = 0
+    for archivo in raiz.rglob("*"):
+        try:
+            total += archivo.stat().st_size if archivo.is_file() else 0
+        except FileNotFoundError:
+            pass
+    return total
 
 
 def _errores(log: str) -> list[dict[str, object]]:

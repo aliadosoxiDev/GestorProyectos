@@ -28,9 +28,11 @@ RUN mktexlsr /usr/local/share/texmf
 
 # kpathsea toma estas variables del entorno. Sin shell-escape, y TeX no lee ni
 # escribe fuera del directorio de trabajo (ni rutas absolutas, ni `..`, ni ocultos).
+# Con max_print_line, TeX no corta el log a 79 columnas ni parte los errores.
 ENV shell_escape=f \
     openin_any=p \
-    openout_any=p
+    openout_any=p \
+    max_print_line=10000
 
 RUN useradd --create-home --shell /usr/sbin/nologin compilador
 USER compilador

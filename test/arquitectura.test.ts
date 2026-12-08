@@ -43,6 +43,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // opciones y fases de los proyectos, nombra los entregables del expediente y
   // reutiliza el visor de texto de la pantalla de requisitos.
   biblioteca: ["proyectos", "referencia", "requisitos"],
+  // Documento técnico en LaTeX. Por ahora solo el escape del texto de la BD.
+  formulacion: [],
 };
 
 /**
