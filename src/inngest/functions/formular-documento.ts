@@ -47,7 +47,7 @@ export const formularDocumentoFn = inngest.createFunction(
     retries: 2,
     // Inngest cuenta steps, no corridas: con límite 1 los grupos en paralelo
     // irían uno por uno. Que no corran dos formulaciones del mismo proyecto lo
-    // asegura `solicitarFormulacion`.
+    // asegura el índice `formulaciones_una_en_proceso_uq`.
     concurrency: { key: "event.data.proyectoId", limit: GRUPOS.length - 1 },
     onFailure: async ({ event, error }) => {
       const { formulacionId } = event.data.event.data as { formulacionId: string };

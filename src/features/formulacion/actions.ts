@@ -17,6 +17,7 @@ import { revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas
 
 async function lanzar(valores: { proyectoId: string; iniciadaPor: string; indicaciones: string | null; basadaEn: string | null }) {
   const formulacion = await crearFormulacion(valores);
+  if (!formulacion) throw new Error("Hugo ya está redactando el documento de este proyecto");
   await inngest.send(formulacionSolicitada.create({ formulacionId: formulacion.id, proyectoId: valores.proyectoId }));
 }
 

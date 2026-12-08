@@ -138,6 +138,12 @@ export const estadoFormulacion = pgEnum("estado_formulacion", [
   "fallida",
 ]);
 
+/**
+ * Estados en que los agentes todavía trabajan una formulación. Un proyecto
+ * tiene a lo sumo una en ellos (índice `formulaciones_una_en_proceso_uq`).
+ */
+export const ESTADOS_FORMULACION_EN_PROCESO = ["pendiente", "redactando", "validando", "compilando"] as const satisfies readonly (typeof estadoFormulacion.enumValues)[number][];
+
 /** Quién escribió un mensaje del chat. */
 export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 

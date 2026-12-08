@@ -9,7 +9,7 @@ import { registrarRevisionFormulacion } from "./registrar-revision-formulacion";
 async function preparar(estado: EstadoFormulacion, estadoProyecto: EstadoProyecto = "en_formulacion") {
   const usuario = await crearUsuario();
   const proyecto = await crearProyecto({ estado: estadoProyecto });
-  const formulacion = await crearFormulacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null });
+  const formulacion = (await crearFormulacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null }))!;
   await db.update(formulaciones).set({ estado }).where(eq(formulaciones.id, formulacion.id));
   return { usuario, proyectoId: proyecto.id, formulacionId: formulacion.id };
 }

@@ -225,6 +225,13 @@
       "when": 1796696230697,
       "tag": "0031_nervous_solo",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796700197699,
+      "tag": "0032_overconfident_nightshade",
+      "breakpoints": true
     }
   ]
 }

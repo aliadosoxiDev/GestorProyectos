@@ -30,8 +30,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      versión anterior y las observaciones. Si entre ellos está el planteamiento, se rehacen todos
      sobre el planteamiento corregido. Son a lo sumo dos versiones (`MAX_RONDAS`).
    - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
-     tres grupos a la vez. Que no haya dos formulaciones del mismo proyecto lo asegura
-     `solicitarFormulacion`.
+     tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura
+     un índice único parcial (`formulaciones_una_en_proceso_uq`), no la revisión previa de
+     `solicitarFormulacion`, que no alcanza con dos clics seguidos.
    - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
      (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "formulaciones_una_en_proceso_uq" ON "formulaciones" USING btree ("proyecto_id") WHERE estado in ('pendiente', 'redactando', 'validando', 'compilando');

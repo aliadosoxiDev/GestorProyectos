@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, text, timestamp, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { estadoFormulacion } from "./enums";
+import { ESTADOS_FORMULACION_EN_PROCESO, estadoFormulacion } from "./enums";
 import type { SeveridadObservacion } from "./ideaciones";
 import { proyectos } from "./proyectos";
 
@@ -104,7 +104,14 @@ export const formulaciones = pgTable(
     finalizadaEn: timestamp("finalizada_en", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index("formulaciones_proyecto_idx").on(t.proyectoId, t.createdAt)],
+  (t) => [
+    index("formulaciones_proyecto_idx").on(t.proyectoId, t.createdAt),
+    // Dos formulaciones del mismo proyecto a la vez pisarían el documento y pagarían doble.
+    // Revisarlo antes de insertar no alcanza con dos clics seguidos: lo asegura la base.
+    uniqueIndex("formulaciones_una_en_proceso_uq")
+      .on(t.proyectoId)
+      .where(sql.raw(`estado in (${ESTADOS_FORMULACION_EN_PROCESO.map((e) => `'${e}'`).join(", ")})`)),
+  ],
 ).enableRLS();
 
 export type Formulacion = typeof formulaciones.$inferSelect;
