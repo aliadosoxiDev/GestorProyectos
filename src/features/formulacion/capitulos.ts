@@ -92,7 +92,7 @@ export const CAPITULOS = [
     id: "cronograma",
     titulo: "Cronograma",
     numerado: true,
-    guia: "Tabla de actividades por etapa (preoperativa, ejecución, cierre) con su duración y los meses en que ocurren. La duración total debe coincidir con la del proyecto.",
+    guia: "Tabla de 4 a 5 columnas con las actividades por etapa (preoperativa, ejecución, cierre), su duración y el rango de meses en que ocurren (no una columna por mes). La duración total debe coincidir con la del proyecto.",
   },
   {
     id: "indicadores",

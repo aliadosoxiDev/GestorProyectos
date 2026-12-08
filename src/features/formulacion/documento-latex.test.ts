@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentoTecnico, ValidacionFormulacion } from "@/db/schema";
 import { CAPITULOS, GRUPOS } from "./capitulos";
-import { documentoLatex, nombreCorto, type DatosPortada } from "./documento-latex";
+import { arbol, documentoLatex, nombreCorto, type DatosPortada } from "./documento-latex";
 import { armarDocumento, dictamen, grupoDelDocumento, gruposACorregir } from "./validacion";
 
 const DATOS: DatosPortada = {
@@ -74,16 +74,45 @@ describe("documentoLatex", () => {
     expect(fuente).toContain("[{Equipos obsoletos {[}2019{]}}]");
   });
 
+  it("omite un árbol sin causas, efectos o centro para no romper forest", () => {
+    expect(arbol("problemas", { centro: "Problema", efectos: [{ texto: "Efecto", hijos: [] }], causas: [] })).toBe("");
+    expect(arbol("problemas", { centro: "Problema", efectos: [], causas: [{ texto: "Causa", hijos: [] }] })).toBe("");
+    expect(arbol("problemas", { centro: "   ", efectos: [{ texto: "Efecto", hijos: [] }], causas: [{ texto: "Causa", hijos: [] }] })).toBe("");
+  });
+
+  it("reduce el espaciado entre columnas cuando la tabla tiene más de 6 columnas", () => {
+    const conTablaAncha: DocumentoTecnico = {
+      ...DOCUMENTO,
+      capitulos: [
+        {
+          id: "cronograma",
+          bloques: [
+            {
+              tipo: "tabla",
+              titulo: "Cronograma",
+              columnas: ["Etapa", "Actividad", "M1", "M2", "M3", "M4", "M5"],
+              filas: [["Ejecución", "Obra", "X", "X", "X", "X", "X"]],
+              fuente: "Elaboración propia",
+            },
+          ],
+          apartados: [],
+        },
+      ],
+    };
+    expect(documentoLatex(DATOS, conTablaAncha)).toContain("{\\setlength{\\tabcolsep}{3pt}\n\\begin{tablahugo}{Cronograma}");
+  });
+
   it("incluye todos los capítulos de la plantilla, con aviso los que faltan", () => {
     for (const c of CAPITULOS) expect(fuente).toContain(`{${c.titulo}}`);
     expect(fuente).toContain("Capítulo pendiente de redacción.");
     expect(fuente).toContain("\\section*{Introducción}");
   });
 
-  it("usa el nombre del proyecto recortado si el nombre corto quedó por confirmar", () => {
+  it("usa el nombre del proyecto recortado si el nombre corto quedó por confirmar o supera 60 caracteres", () => {
     expect(nombreCorto("Sedes de Mistrató", DATOS.proyecto)).toBe("Sedes de Mistrató");
     expect(nombreCorto("por confirmar", "Proyecto corto")).toBe("Proyecto corto");
     expect(nombreCorto("", "x".repeat(80))).toHaveLength(60);
+    expect(nombreCorto("y".repeat(80), "Proyecto corto")).toHaveLength(60);
   });
 
   it("deja por definir los datos vacíos", () => {
@@ -128,5 +157,6 @@ describe("rondas del validador", () => {
     expect(documento.vacios).toEqual(["valor del predio", "población"]);
     expect(documento.nombreCorto).toBe("Corto");
     expect(grupoDelDocumento(documento, GRUPOS[3]).capitulos.map((c) => c.id)).toEqual(["riesgos"]);
+    expect(grupoDelDocumento(documento, GRUPOS[0])).toMatchObject({ nombreCorto: "Corto", duracionMeses: 8 });
   });
 });

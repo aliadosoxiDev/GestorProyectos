@@ -48,13 +48,14 @@ function tabla({ titulo, columnas, filas, fuente }: Extract<BloqueDocumento, { t
     .join(" ");
   const encabezado = columnas.map((c) => `\\textbf{${enLinea(c)}}`).join(" & ");
   const cuerpo = celdas.map((f) => `  ${f.map(enLinea).join(" & ")} \\\\`).join("\n");
-  return [
+  const tablaLatex = [
     `\\begin{tablahugo}{${enLinea(titulo)}}{${alineacion}}%`,
     `  {${encabezado}}%`,
     `  {${enLinea(fuente) || "Elaboración propia"}}`,
     cuerpo,
     "\\end{tablahugo}",
   ].join("\n");
+  return n > 6 ? `{\\setlength{\\tabcolsep}{3pt}\n${tablaLatex}}` : tablaLatex;
 }
 
 /** Ramas en la sintaxis de forest: `[{Directo} [{Indirecto}]] [{Otro}]`. */
@@ -65,15 +66,20 @@ const ramas = (lista: RamaArbol[]) =>
     .join(" ");
 
 export function arbol(cual: "problemas" | "objetivos", datos: ArbolDocumento): string {
+  const centro = enLinea(datos.centro);
+  const efectos = ramas(datos.efectos);
+  const causas = ramas(datos.causas);
+  // En hugo.cls la raíz se alinea con su segundo hijo (la primera causa): sin causas forest no compila.
+  if (!centro || !efectos || !causas) return "";
   const comando = cual === "problemas" ? "\\arbolproblemas" : "\\arbolobjetivos";
   return [
     "\\begin{figure}[htbp]",
     "  \\centering",
     `  \\caption{${cual === "problemas" ? "Árbol de problemas" : "Árbol de objetivos"}}`,
     `  ${comando}`,
-    `    {${enLinea(datos.centro)}}`,
-    `    {${ramas(datos.efectos)}}`,
-    `    {${ramas(datos.causas)}}`,
+    `    {${centro}}`,
+    `    {${efectos}}`,
+    `    {${causas}}`,
     "  \\fuente{Elaboración propia}",
     "\\end{figure}",
   ].join("\n");
@@ -133,11 +139,13 @@ function capitulo(c: Capitulo, contenido: CapituloDocumento | undefined, arboles
 /** Largo máximo del nombre en el encabezado de las páginas. */
 const MAX_NOMBRE_CORTO = 60;
 
+const recortar = (texto: string) =>
+  texto.length <= MAX_NOMBRE_CORTO ? texto : `${texto.slice(0, MAX_NOMBRE_CORTO - 1).trimEnd()}…`;
+
 /** El nombre corto del agente, o el del proyecto recortado si no lo dio o lo dejó por confirmar. */
 export function nombreCorto(propuesto: string, proyecto: string): string {
   const limpio = propuesto.trim();
-  if (limpio && !/confirmar|definir/i.test(limpio)) return limpio;
-  return proyecto.length <= MAX_NOMBRE_CORTO ? proyecto : `${proyecto.slice(0, MAX_NOMBRE_CORTO - 1).trimEnd()}…`;
+  return recortar(limpio && !/confirmar|definir/i.test(limpio) ? limpio : proyecto);
 }
 
 /** La fuente completa del documento técnico, en un solo archivo. */

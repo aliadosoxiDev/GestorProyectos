@@ -7,6 +7,7 @@ import { inngest } from "@/inngest/client";
 import { formulacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { crearFormulacion } from "./data/crear-formulacion";
+import { marcarFormulacionFallida } from "./data/marcar-formulacion-fallida";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { obtenerUltimaFormulacion } from "./data/obtener-ultima-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
@@ -18,7 +19,15 @@ import { revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas
 async function lanzar(valores: { proyectoId: string; iniciadaPor: string; indicaciones: string | null; basadaEn: string | null }) {
   const formulacion = await crearFormulacion(valores);
   if (!formulacion) throw new Error("Hugo ya está redactando el documento de este proyecto");
-  await inngest.send(formulacionSolicitada.create({ formulacionId: formulacion.id, proyectoId: valores.proyectoId }));
+  try {
+    await inngest.send(formulacionSolicitada.create({ formulacionId: formulacion.id, proyectoId: valores.proyectoId }));
+  } catch (err) {
+    await marcarFormulacionFallida({
+      formulacionId: formulacion.id,
+      error: err instanceof Error ? err.message : "No se pudo encolar la formulación",
+    });
+    throw err;
+  }
 }
 
 /**

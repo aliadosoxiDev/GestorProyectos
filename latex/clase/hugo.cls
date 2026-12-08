@@ -58,6 +58,7 @@
 \titlespacing*{\section}{0pt}{18pt}{8pt}
 \titlespacing*{\subsection}{0pt}{14pt}{6pt}
 \titlespacing*{\subsubsection}{0pt}{12pt}{4pt}
+\titlespacing*{\paragraph}{0pt}{10pt}{4pt}
 \setcounter{secnumdepth}{4}
 \setcounter{tocdepth}{3}
 

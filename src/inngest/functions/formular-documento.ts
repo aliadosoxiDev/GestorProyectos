@@ -138,7 +138,7 @@ export const formularDocumentoFn = inngest.createFunction(
       usos.push(revision.usage);
 
       const grupos = gruposACorregir(validacion);
-      if (validacion.pasa || ronda >= MAX_RONDAS || grupos.length === 0) break;
+      if (ronda >= MAX_RONDAS || grupos.length === 0) break;
 
       // Se corrigen solo los grupos observados. Si se rehace el hilo del planteamiento, van todos
       // y lo reciben nuevo. Si no, el planteamiento corregido conserva el hilo anterior.
@@ -146,7 +146,10 @@ export const formularDocumentoFn = inngest.createFunction(
       const siguiente = ronda;
       const observada = validacion;
       const corregir = (g: Grupo, plant: SalidaGrupo | null) =>
-        redactar(g, siguiente, plant, { previo: grupoDelDocumento(actual, g), observaciones: observacionesDelGrupo(observada, g) });
+        redactar(g, siguiente, plant, {
+          previo: porGrupo[g.id] ?? grupoDelDocumento(actual, g),
+          observaciones: observacionesDelGrupo(observada, g),
+        });
       let plant = salidas[primero.id] ?? null;
       if (grupos.some((g) => g.id === primero.id)) {
         const nuevo = await corregir(primero, null);

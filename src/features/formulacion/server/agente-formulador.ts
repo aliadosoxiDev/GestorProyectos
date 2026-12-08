@@ -7,6 +7,7 @@ import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { CAPITULOS, GRUPOS, type Grupo } from "../capitulos";
 import { salidaGrupoSchema, type SalidaGrupo } from "../schemas";
+import { grupoDelDocumento } from "../validacion";
 import type { ContextoFormulacion } from "./contexto";
 
 export const INSTRUCCIONES = `Eres el agente formulador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Redactas el documento técnico del proyecto con la estructura de la plantilla de la biblioteca, para que la entidad territorial lo radique junto con la MGA.
@@ -77,10 +78,14 @@ export async function redactarGrupo(entrada: EntradaFormulador) {
   if (planteamiento && grupo.id !== GRUPOS[0].id) cierre.push(textoPlanteamiento(planteamiento));
   if (indicaciones) cierre.push(`=== INDICACIONES DEL EQUIPO ===\n${indicaciones}`);
   if (anterior) {
-    const ids = grupo.capitulos as readonly string[];
+    const vaciosAnteriores =
+      anterior.documento.vacios.length > 0
+        ? `\nVacíos declarados en el documento anterior (conserva en "vacios" los que sigan sin fuente en tus capítulos): ${JSON.stringify(anterior.documento.vacios)}`
+        : "";
     cierre.push(
       `=== VERSIÓN ANTERIOR DE ESTOS CAPÍTULOS ===\nEl equipo pidió ajustar el documento${anterior.comentario ? `: ${anterior.comentario}` : "."}\n` +
-        JSON.stringify(anterior.documento.capitulos.filter((c) => ids.includes(c.id))),
+        JSON.stringify(grupoDelDocumento(anterior.documento, grupo)) +
+        vaciosAnteriores,
     );
   }
   if (correccion) {
