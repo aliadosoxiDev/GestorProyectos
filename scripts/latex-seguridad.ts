@@ -68,6 +68,50 @@ Programa "uno" y "otro" con "a" fin.
       return estado === 200 ? null : `respondió ${estado}: ${contenido.toString("utf8").slice(0, 300)}`;
     },
   },
+  {
+    nombre: "los árboles anchos se ajustan al ancho de la página",
+    correr: async () => {
+      const ramas = Array.from({ length: 7 }, (_, i) => `[{Rama paralela número ${i + 1} del diagnóstico}]`).join(" ");
+      const { estado, contenido } = await compilar(String.raw`\documentclass{hugo}
+\newif\ifescalo
+\let\resizeboxoriginal\resizebox
+\renewcommand\resizebox[3]{\global\escalotrue\resizeboxoriginal{#1}{#2}{#3}}
+\begin{document}
+\arbolproblemas{Problema central del proyecto}{${ramas}}{${ramas}}
+\ifescalo\else\errmessage{El arbol ancho no se escalo al ancho de linea}\fi
+\global\escalofalse
+\arbolproblemas{Problema acotado}{[{Un efecto}]}{[{Una causa}]}
+\ifescalo\errmessage{El arbol chico no debia escalarse}\fi
+\end{document}`);
+      return estado === 200 ? null : `respondió ${estado}: ${contenido.toString("utf8").slice(0, 300)}`;
+    },
+  },
+  {
+    nombre: "reporta errores ocurridos dentro de paquetes o de la clase",
+    correr: async () => {
+      const { estado, contenido } = await compilar(String.raw`\documentclass{hugo}
+\usepackage[opcioninexistente]{geometry}
+\begin{document}
+x
+\end{document}`);
+      if (estado !== 422) return `respondió ${estado}`;
+      const cuerpo = JSON.parse(contenido.toString("utf8")) as {
+        errores: { archivo: string | null; linea: number | null; mensaje: string }[];
+      };
+      const primero = cuerpo.errores[0];
+      if (!primero) return "la lista de errores llegó vacía";
+      if (primero.archivo?.includes("/")) return `filtró ruta interna del contenedor: ${primero.archivo}`;
+      return null;
+    },
+  },
+  {
+    nombre: "rechaza solicitudes cuyo cuerpo supera el tope HTTP",
+    correr: async () => {
+      const gigante = "a".repeat(37 * 1024 * 1024);
+      const { estado } = await compilar(gigante);
+      return estado === 413 ? null : `respondió ${estado} en lugar de 413`;
+    },
+  },
 ];
 
 async function main() {

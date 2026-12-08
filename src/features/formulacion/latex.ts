@@ -41,3 +41,18 @@ export function escaparLatex(texto: string): string {
     .trim()
     .replace(ESPECIALES, (c) => REEMPLAZOS[c]!);
 }
+
+/**
+ * Escapa un texto de varios párrafos (separados por líneas en blanco) para el
+ * cuerpo de una sección, conservando la división entre párrafos sin dejar
+ * líneas vacías sueltas ni caracteres de control.
+ */
+export function escaparLatexParrafos(texto: string): string {
+  return texto
+    .replace(CONTROL, "")
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n+/)
+    .map((parrafo) => escaparLatex(parrafo))
+    .filter((parrafo) => parrafo.length > 0)
+    .join("\n\n");
+}

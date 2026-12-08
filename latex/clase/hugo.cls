@@ -151,10 +151,14 @@
 % superior de la raíz. Todas las cajas se anclan al centro: con otra ancla
 % forest mide mal las de varias líneas.
 % La raíz se centra entre sus hijos visibles (del segundo al último).
+% Si el árbol supera el ancho del texto (p. ej. 6 o más subcausas en paralelo),
+% se reduce proporcionalmente hasta \linewidth; si cabe, queda a su tamaño natural.
 % #1 color de arriba, #2 color de abajo, #3 texto central, #4 ramas de arriba,
 % #5 ramas de abajo.
+\newsavebox\hugo@cajaarbol
 \newcommand\hugo@arbol[5]{%
   \begin{center}
+  \begin{lrbox}{\hugo@cajaarbol}%
   \begin{forest}
     hugo rama,
     for tree={grow=south, hugo caja=#2},
@@ -178,7 +182,13 @@
         }
         #4]
       #5]
-  \end{forest}
+  \end{forest}%
+  \end{lrbox}%
+  \ifdim\wd\hugo@cajaarbol>\linewidth
+    \resizebox{\linewidth}{!}{\usebox{\hugo@cajaarbol}}%
+  \else
+    \usebox{\hugo@cajaarbol}%
+  \fi
   \end{center}}
 
 \newcommand\arbolproblemas[3]{\hugo@arbol{hugomarca}{hugoazul}{#1}{#2}{#3}}

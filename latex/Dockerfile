@@ -37,6 +37,8 @@ WORKDIR /app
 COPY servicio.py .
 
 # Render define PORT. En local, compose publica el 8080.
+# `exec` deja a python3 como PID 1 (sin un `sh` padre volcable con LATEX_TOKEN) y
+# uvicorn corre en un solo proceso: la concurrencia la regula LATEX_CONCURRENCIA.
 ENV PORT=8080
 EXPOSE 8080
 CMD ["sh", "-c", "exec python3 -m uvicorn servicio:app --host 0.0.0.0 --port ${PORT} --no-access-log"]

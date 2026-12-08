@@ -35,8 +35,9 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   errores del log (archivo, línea y mensaje) para que el agente corrija la sección. `GET /salud`
   responde sin token.
 - **Clase** (`latex/clase/hugo.cls`): portada, datos generales, títulos, tablas
-  (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`). La
-  presentación vive en la clase y el contenido llega por secciones.
+  (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`, que se
+  reducen solos a `\linewidth` cuando tienen muchas ramas en paralelo). La presentación vive en la
+  clase y el contenido llega por secciones.
 - **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891`,
   `pnpm latex:piloto` compila `latex/ejemplo/` y `pnpm latex:seguridad` corre las pruebas de
   regresión contra el servicio.
@@ -57,13 +58,14 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   limitan a rutas relativas simples con extensiones conocidas.
 - Cada trabajo corre en un directorio temporal, con un usuario sin privilegios, un límite de
   tiempo (`LATEX_LIMITE_SEGUNDOS`, 90 por defecto) que mata el grupo de procesos y un tope de
-  25 MB por solicitud.
+  25 MB de archivos decodificados por solicitud (36 MB de cuerpo HTTP crudo, cortado por stream).
 - TeX puede escribir como mucho `LATEX_MAX_SALIDA_MB` (200 por defecto) en la carpeta del trabajo.
   Si se pasa, se mata igual que por tiempo.
 - Como mucho `LATEX_CONCURRENCIA` compilaciones a la vez (2 por defecto). Las demás reciben `503`
-  con `Retry-After`, y la función de Inngest reintenta.
-- El texto de la BD que va dentro del documento (datos del proyecto, celdas, ramas de los árboles)
-  pasa por `escaparLatex` (`src/features/formulacion/latex.ts`).
+  con `Retry-After` antes de leer el cuerpo, y la función de Inngest reintenta.
+- El texto de la BD que va dentro del documento pasa por `escaparLatex` (en línea: datos del
+  proyecto, celdas, ramas de los árboles) o `escaparLatexParrafos` (bloques de varios párrafos) en
+  `src/features/formulacion/latex.ts`.
 - XeLaTeX y no LuaLaTeX: `\directlua` daría acceso a Lua.
 - La clase desactiva los atajos de babel (`es-noshorthands`): con ellos, `"u` en el texto daba
   `ü`.

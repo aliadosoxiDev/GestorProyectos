@@ -35,6 +35,9 @@ from pydantic import BaseModel, ValidationError
 TOKEN = os.environ.get("LATEX_TOKEN", "")
 LIMITE_SEGUNDOS = int(os.environ.get("LATEX_LIMITE_SEGUNDOS", "90"))
 MAX_BYTES = 25 * 1024 * 1024
+# Tope del cuerpo HTTP crudo (25 MB en base64 ocupan ~33,3 MB más el JSON): frena
+# la lectura por stream antes de cargar solicitudes gigantes en memoria.
+MAX_CUERPO_BYTES = 36 * 1024 * 1024
 MAX_ARCHIVOS = 200
 # Tope de lo que puede escribir TeX en la carpeta del trabajo (PDF, log, auxiliares).
 # openout_any=p impide escribir fuera, pero no limita cuánto se escribe dentro.
@@ -47,8 +50,8 @@ CONCURRENCIA = threading.BoundedSemaphore(int(os.environ.get("LATEX_CONCURRENCIA
 NOMBRE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*(/[A-Za-z0-9][A-Za-z0-9_-]*)*\.(tex|bib|png|jpg|jpeg|pdf)$")
 DE_TEXTO = (".tex", ".bib")
 
-# Con -file-line-error: "./secciones/02.tex:12: Undefined control sequence."
-ERROR_CON_LINEA = re.compile(r"^(?:\./)?([^\s:]+\.tex):(\d+): (.+)$")
+# Con -file-line-error: "./secciones/02.tex:12: ..." o "/usr/.../hugo.cls:180: ..."
+ERROR_CON_LINEA = re.compile(r"^(?:\./)?([^\s:]+\.(?:tex|cls|sty|bib|def|clo|cfg)):(\d+): (.+)$")
 ERROR_SUELTO = re.compile(r"^! (.+)$")
 
 # Entorno de TeX: fijo y sin nada del servidor (ni LATEX_TOKEN). openin_any y
@@ -94,22 +97,44 @@ def salud() -> dict[str, bool]:
 
 @app.post("/compilar")
 async def compilar(request: Request) -> Response:
-    # El token se revisa antes de leer el cuerpo: sin él no se procesa nada.
+    # El token y el tamaño anunciado se revisan antes de ocupar un cupo o leer el cuerpo.
     if not TOKEN or not secrets.compare_digest(request.headers.get("authorization", ""), f"Bearer {TOKEN}"):
         raise HTTPException(status_code=401, detail="Token inválido")
-    try:
-        solicitud = Solicitud.model_validate_json(await request.body())
-    except ValidationError:
-        raise HTTPException(status_code=400, detail="Se espera {principal, archivos}") from None
+    largo = request.headers.get("content-length")
+    if largo is not None:
+        try:
+            anunciados = int(largo)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Content-Length inválido") from None
+        if anunciados < 0:
+            raise HTTPException(status_code=400, detail="Content-Length inválido")
+        if anunciados > MAX_CUERPO_BYTES:
+            raise HTTPException(status_code=413, detail="La solicitud supera 36 MB")
 
-    # Sin cupo se rechaza enseguida: quien llama (Inngest) reintenta más tarde.
+    # Sin cupo se rechaza antes de recibir el cuerpo: quien llama (Inngest) reintenta
+    # más tarde y no acumulamos decenas de MB en RAM mientras XeLaTeX compila.
     if not CONCURRENCIA.acquire(blocking=False):
         raise HTTPException(status_code=503, detail="Compilador ocupado", headers={"Retry-After": "15"})
     try:
+        cuerpo = await _leer_cuerpo(request)
+        try:
+            solicitud = Solicitud.model_validate_json(cuerpo)
+        except ValidationError:
+            raise HTTPException(status_code=400, detail="Se espera {principal, archivos}") from None
         # La compilación bloquea, así que corre en el pool de hilos y no frena a las demás solicitudes.
         return await run_in_threadpool(_compilar, solicitud)
     finally:
         CONCURRENCIA.release()
+
+
+async def _leer_cuerpo(request: Request) -> bytes:
+    """Lee el cuerpo por trozos y corta enseguida si supera MAX_CUERPO_BYTES."""
+    cuerpo = bytearray()
+    async for trozo in request.stream():
+        cuerpo.extend(trozo)
+        if len(cuerpo) > MAX_CUERPO_BYTES:
+            raise HTTPException(status_code=413, detail="La solicitud supera 36 MB")
+    return bytes(cuerpo)
 
 
 def _compilar(solicitud: Solicitud) -> Response:
@@ -227,7 +252,10 @@ def _errores(log: str) -> list[dict[str, object]]:
         con_linea = ERROR_CON_LINEA.match(linea)
         suelto = ERROR_SUELTO.match(linea)
         if con_linea:
-            error = {"archivo": con_linea.group(1), "linea": int(con_linea.group(2)), "mensaje": con_linea.group(3)}
+            ruta = con_linea.group(1)
+            # Los archivos de TeX Live o de la clase salen con ruta absoluta: dejamos solo el nombre.
+            archivo = Path(ruta).name if ruta.startswith("/") else ruta
+            error = {"archivo": archivo, "linea": int(con_linea.group(2)), "mensaje": con_linea.group(3)}
         elif suelto:
             error = {"archivo": None, "linea": None, "mensaje": suelto.group(1)}
         else:

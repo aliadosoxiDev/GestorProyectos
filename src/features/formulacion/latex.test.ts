@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escaparLatex } from "./latex";
+import { escaparLatex, escaparLatexParrafos } from "./latex";
 
 describe("escaparLatex", () => {
   it("deja igual el texto sin caracteres especiales, con tildes y eñes", () => {
@@ -24,5 +24,18 @@ describe("escaparLatex", () => {
 
   it("junta espacios y saltos de línea y quita los caracteres de control", () => {
     expect(escaparLatex("  Primera línea\r\n\r\nSegunda\tlínea\u0007  ")).toBe("Primera línea Segunda línea");
+  });
+});
+
+describe("escaparLatexParrafos", () => {
+  it("conserva la separación por líneas en blanco y escapa cada párrafo", () => {
+    const entrada = "  Primer párrafo con 100% y\nsalto interno.\r\n \r\n\r\nSegundo párrafo con $5.000 & #2.\n\n  ";
+    expect(escaparLatexParrafos(entrada)).toBe(
+      "Primer párrafo con 100\\% y salto interno.\n\nSegundo párrafo con \\$5.000 \\& \\#2.",
+    );
+  });
+
+  it("devuelve cadena vacía si solo hay espacios y caracteres de control", () => {
+    expect(escaparLatexParrafos(" \n\n\t\u0000 \r\n ")).toBe("");
   });
 });
