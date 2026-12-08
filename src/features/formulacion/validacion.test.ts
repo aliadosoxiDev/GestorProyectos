@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ObservacionFormulacion } from "@/db/schema";
 import { GRUPOS } from "./capitulos";
 import type { SalidaGrupo } from "./schemas";
-import { conservarHilo, dictamen, gruposACorregir, observacionesDelGrupo } from "./validacion";
+import { conservarHilo, dictamen, gruposACorregir, hiloObservado, observacionesDelGrupo, rehaceElHilo } from "./validacion";
 
 const obs = (capitulo: string, severidad: ObservacionFormulacion["severidad"]): ObservacionFormulacion => ({
   capitulo,
@@ -10,6 +10,9 @@ const obs = (capitulo: string, severidad: ObservacionFormulacion["severidad"]): 
   detalle: `Falla en ${capitulo}.`,
   sugerencia: "Corregirlo.",
 });
+
+/** Una observación de la revisión con código (fuentes de tablas, datos por confirmar). */
+const deCodigo = (capitulo: string): ObservacionFormulacion => ({ ...obs(capitulo, "media"), origen: "codigo" });
 
 const validacion = (...observaciones: ObservacionFormulacion[]) => dictamen({ resumen: "Resumen.", observaciones });
 const ids = (v: ReturnType<typeof validacion>) => gruposACorregir(v).map((g) => g.id);
@@ -37,6 +40,25 @@ describe("gruposACorregir", () => {
     expect(ids(validacion(obs("general", "alta")))).toEqual(GRUPOS.map((g) => g.id));
     expect(ids(validacion(obs("general", "media")))).toEqual([]);
   });
+
+  it("una observación del código sobre el problema o los objetivos corrige solo el planteamiento", () => {
+    expect(rehaceElHilo(validacion(deCodigo("problema")))).toBe(false);
+    expect(ids(validacion(deCodigo("problema"), obs("riesgos", "media")))).toEqual(["planteamiento", "gestion"]);
+  });
+
+  it("si el validador también observa el hilo, rehace todos", () => {
+    expect(ids(validacion(deCodigo("problema"), obs("objetivos", "media")))).toEqual(GRUPOS.map((g) => g.id));
+  });
+});
+
+describe("hiloObservado", () => {
+  it("da los capítulos del hilo con observaciones del código, sin repetir", () => {
+    expect(hiloObservado(validacion(deCodigo("problema"), deCodigo("problema"), obs("introduccion", "media")))).toEqual(["problema"]);
+  });
+
+  it("queda vacío si se rehace el hilo", () => {
+    expect(hiloObservado(validacion(deCodigo("problema"), obs("objetivos", "alta")))).toEqual([]);
+  });
 });
 
 describe("observacionesDelGrupo", () => {
@@ -62,6 +84,12 @@ describe("observacionesDelGrupo", () => {
   it("al planteamiento le pide no tocar el hilo si la observación es de otro capítulo", () => {
     expect(observacionesDelGrupo(validacion(obs("introduccion", "media")), grupo("planteamiento"))).toContain("se quedan como están");
     expect(observacionesDelGrupo(validacion(obs("objetivos", "media")), grupo("planteamiento"))).not.toContain("se quedan como están");
+  });
+
+  it("si el código observa el problema, pide corregirlo sin cambiar la historia", () => {
+    const texto = observacionesDelGrupo(validacion(deCodigo("problema")), grupo("planteamiento"));
+    expect(texto).toContain("En Identificación del problema o necesidad corrige solo lo observado");
+    expect(texto).toContain("Los árboles, el nombre corto y la duración se quedan como están");
   });
 });
 
@@ -91,5 +119,14 @@ describe("conservarHilo", () => {
       arbolObjetivos: arbol("objetivo anterior"),
     });
     expect(r.vacios).toEqual(["predio", "sede"]);
+  });
+
+  it("deja en su versión corregida los capítulos del hilo que solo observó el código", () => {
+    const r = conservarHilo(version("nueva", []), version("anterior", []), ["problema"]);
+
+    const textos = Object.fromEntries(r.capitulos.map((c) => [c.id, c.bloques[0]]));
+    expect(textos.problema).toEqual({ tipo: "parrafo", texto: "problema nueva" });
+    expect(textos.objetivos).toEqual({ tipo: "parrafo", texto: "objetivos anterior" });
+    expect(r).toMatchObject({ nombreCorto: "Nombre anterior", arbolProblemas: arbol("problema anterior") });
   });
 });

@@ -52,6 +52,12 @@ export type ObservacionFormulacion = {
   severidad: SeveridadObservacion;
   detalle: string;
   sugerencia: string;
+  /**
+   * `codigo` si la agregó la revisión con código (fuentes de tablas, datos por
+   * confirmar) y no el validador. Corregirla no cambia la historia del
+   * documento, así que no rehace el hilo del planteamiento.
+   */
+  origen?: "codigo";
 };
 
 /** Lo que dijo el validador en su última revisión. Pasa si no hay observaciones de severidad alta. */

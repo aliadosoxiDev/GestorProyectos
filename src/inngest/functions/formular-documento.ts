@@ -19,6 +19,7 @@ import {
   dictamen,
   grupoDelDocumento,
   gruposACorregir,
+  hiloObservado,
   MAX_RONDAS,
   observacionesDelGrupo,
   rehaceElHilo,
@@ -141,7 +142,8 @@ export const formularDocumentoFn = inngest.createFunction(
       if (ronda >= MAX_RONDAS || grupos.length === 0) break;
 
       // Se corrigen solo los grupos observados. Si se rehace el hilo del planteamiento, van todos
-      // y lo reciben nuevo. Si no, el planteamiento corregido conserva el hilo anterior.
+      // y lo reciben nuevo. Si no, el planteamiento corregido conserva el hilo anterior, salvo los
+      // capítulos del hilo que solo tenían observaciones de la revisión con código.
       ronda++;
       const siguiente = ronda;
       const observada = validacion;
@@ -154,7 +156,9 @@ export const formularDocumentoFn = inngest.createFunction(
       if (grupos.some((g) => g.id === primero.id)) {
         const nuevo = await corregir(primero, null);
         const previo = salidas[primero.id]!;
-        salidas[primero.id] = plant = rehaceElHilo(observada) ? nuevo.salida : conservarHilo(nuevo.salida, previo);
+        salidas[primero.id] = plant = rehaceElHilo(observada)
+          ? nuevo.salida
+          : conservarHilo(nuevo.salida, previo, hiloObservado(observada));
         usos.push(nuevo.usage);
       }
       const otros = grupos.filter((g) => g.id !== primero.id);

@@ -28,17 +28,23 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
    - Las fuentes de las tablas las revisa el código, sin llamada al modelo
      (`features/formulacion/fuentes.ts`): una fuente que no nombra un documento del expediente,
-     una fuente de la idea, la biblioteca ni "Elaboración propia" es una observación media.
+     una fuente de la idea, la normativa de la biblioteca ni "Elaboración propia" es una
+     observación media. Los ejemplos y las plantillas de la biblioteca no valen como fuente: los
+     ejemplos traen cifras de otro proyecto.
      También (`features/formulacion/por-confirmar.ts`): un grupo que deja datos "por confirmar" en
      el texto sin declarar ningún vacío es una observación media, porque el equipo solo ve los
      vacíos como lo que hay que conseguir.
    - Si hay observaciones altas o medias sobre algún capítulo (o una general alta), se vuelven a
      redactar solo los grupos afectados, con su versión anterior (incluidos sus vacíos) y las
-     observaciones. Si la observación cae en el problema o los objetivos (el
-     hilo, `CAPITULOS_HILO`) o es general y alta, se rehacen todos sobre el planteamiento corregido.
-     Si cae en la introducción, la política o la justificación, se rehace solo el planteamiento y el
-     código le devuelve el hilo anterior (`conservarHilo`), porque los demás grupos se escribieron
-     sobre él. Son a lo sumo dos versiones (`MAX_RONDAS`).
+     observaciones. Si el validador observa el problema o los objetivos (el
+     hilo, `CAPITULOS_HILO`) o hace una observación general alta, se rehacen todos sobre el
+     planteamiento corregido. Si cae en la introducción, la política o la justificación, se rehace
+     solo el planteamiento y el código le devuelve el hilo anterior (`conservarHilo`), porque los
+     demás grupos se escribieron sobre él. Las observaciones de la revisión con código no rehacen
+     el hilo: corregir una fuente o declarar un vacío no cambia la historia. Si caen en el problema
+     o los objetivos, se corrige solo el planteamiento y esos capítulos quedan en su versión nueva
+     (`hiloObservado`), con los árboles, el nombre corto y la duración anteriores. Son a lo sumo
+     dos versiones (`MAX_RONDAS`).
    - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
      tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura
      un índice único parcial (`formulaciones_una_en_proceso_uq`), no la revisión previa de

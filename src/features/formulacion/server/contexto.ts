@@ -9,7 +9,13 @@ import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion"
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { nombreTipologia } from "@/features/proyectos/tipologias";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
-import { INDICE, nombreReferencia, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import {
+  INDICE,
+  nombreReferencia,
+  partesDeReferencia,
+  seleccionarReferencia,
+  type DocumentoReferencia,
+} from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
 import { descargarDocumento } from "@/lib/storage";
@@ -119,15 +125,21 @@ export async function contextoFormulacion(
   };
 }
 
+/** Documentos de la biblioteca que una tabla no puede citar como fuente de sus datos. */
+const TIPOS_NO_CITABLES = new Set<DocumentoReferencia["tipo"]>(["ejemplo", "plantilla"]);
+
 /**
  * Lo que una tabla del documento puede citar como fuente: los documentos del
- * expediente, las fuentes de la idea aprobada y la biblioteca (normativa y
- * plantillas). Ver `revisarFuentes`.
+ * expediente, las fuentes de la idea aprobada y la normativa de la biblioteca.
+ * Ver `revisarFuentes`.
+ *
+ * Los ejemplos y las plantillas no cuentan: los ejemplos traen cifras de otro
+ * proyecto, y una tabla armada sobre una plantilla es elaboración propia.
  */
 export function fuentesConocidas({ documentos, idea }: Pick<InsumosFormulacion, "documentos" | "idea">): string[] {
   return [
     ...documentos.map((d) => d.nombre),
     ...(idea?.fuentes ?? []).flatMap((f) => [f.titulo, f.url, f.documento].filter((x): x is string => Boolean(x))),
-    ...INDICE.documentos.flatMap((d) => [d.titulo, nombreReferencia(d)]),
+    ...INDICE.documentos.filter((d) => !TIPOS_NO_CITABLES.has(d.tipo)).flatMap((d) => [d.titulo, nombreReferencia(d)]),
   ];
 }

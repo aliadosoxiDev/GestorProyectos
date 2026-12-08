@@ -1,5 +1,5 @@
 import type { DocumentoTecnico, ObservacionFormulacion, ValidacionFormulacion } from "@/db/schema";
-import { CAPITULOS, CAPITULOS_HILO, GRUPOS, grupoDe, type Grupo, type IdGrupo } from "./capitulos";
+import { CAPITULOS, CAPITULOS_HILO, capituloPorId, GRUPOS, grupoDe, type Grupo, type IdGrupo } from "./capitulos";
 import type { SalidaGrupo } from "./schemas";
 
 /**
@@ -16,15 +16,28 @@ export function dictamen(salida: { resumen: string; observaciones: ObservacionFo
 
 const serias = (validacion: ValidacionFormulacion) => validacion.observaciones.filter((o) => o.severidad !== "baja");
 
+const enElHilo = (o: ObservacionFormulacion) => (CAPITULOS_HILO as readonly string[]).includes(o.capitulo);
+
 /**
  * Si la corrección puede cambiar lo que los demás grupos recibieron del
- * planteamiento: una observación alta o media sobre el problema o los
- * objetivos, o una general alta.
+ * planteamiento: una observación del validador, alta o media, sobre el
+ * problema o los objetivos, o una general alta. Las de la revisión con código
+ * (una fuente mal citada, un vacío sin declarar) no cambian la historia.
  */
 export function rehaceElHilo(validacion: ValidacionFormulacion): boolean {
   return serias(validacion).some(
-    (o) => (o.capitulo === "general" && o.severidad === "alta") || (CAPITULOS_HILO as readonly string[]).includes(o.capitulo),
+    (o) => o.origen !== "codigo" && ((o.capitulo === "general" && o.severidad === "alta") || enElHilo(o)),
   );
+}
+
+/**
+ * Capítulos del hilo que se corrigen sin rehacer los demás grupos: los que
+ * solo tienen observaciones de la revisión con código. `conservarHilo` deja
+ * su versión corregida.
+ */
+export function hiloObservado(validacion: ValidacionFormulacion): string[] {
+  if (rehaceElHilo(validacion)) return [];
+  return [...new Set(serias(validacion).filter(enElHilo).map((o) => o.capitulo))];
 }
 
 /**
@@ -53,8 +66,11 @@ export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: 
 
   const hilo = rehaceElHilo(validacion);
   if (grupo.id === GRUPOS[0].id && !hilo) {
+    const observados = hiloObservado(validacion).map((id) => capituloPorId(id)?.titulo ?? id);
     lineas.push(
-      "El problema, los objetivos, los árboles, el nombre corto y la duración se quedan como están, porque los demás capítulos se escribieron sobre ellos. Corrige solo lo observado.",
+      observados.length === 0
+        ? "El problema, los objetivos, los árboles, el nombre corto y la duración se quedan como están, porque los demás capítulos se escribieron sobre ellos. Corrige solo lo observado."
+        : `Los árboles, el nombre corto y la duración se quedan como están, porque los demás capítulos se escribieron sobre ellos. En ${observados.join(" y ")} corrige solo lo observado, sin cambiar causas, objetivos ni cifras.`,
     );
   }
   if (grupo.id !== GRUPOS[0].id && hilo) {
@@ -68,12 +84,14 @@ export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: 
 /**
  * El planteamiento corregido sin tocar el hilo: los capítulos del hilo, los
  * árboles, el nombre corto y la duración vuelven a los de la versión anterior.
- * Se usa cuando solo se corrigió la introducción, la política o la
- * justificación y los demás grupos no se rehacen. El modelo vuelve a escribir
+ * Se usa cuando los demás grupos no se rehacen. El modelo vuelve a escribir
  * el grupo entero, así que no basta con pedírselo.
+ *
+ * Los capítulos del hilo en `corregidos` (ver `hiloObservado`) quedan en su
+ * versión nueva: tenían una fuente o un vacío que arreglar, no la historia.
  */
-export function conservarHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): SalidaGrupo {
-  const hilo = CAPITULOS_HILO as readonly string[];
+export function conservarHilo(nuevo: SalidaGrupo, previo: SalidaGrupo, corregidos: readonly string[] = []): SalidaGrupo {
+  const hilo = (CAPITULOS_HILO as readonly string[]).filter((id) => !corregidos.includes(id));
   const anteriores = new Map(previo.capitulos.map((c) => [c.id, c]));
   return {
     capitulos: nuevo.capitulos.map((c) => (hilo.includes(c.id) ? (anteriores.get(c.id) ?? c) : c)),
