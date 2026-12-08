@@ -122,6 +122,13 @@ export const GRUPOS = [
   { id: "gestion", capitulos: ["riesgos", "sostenibilidad", "resultados", "cronograma", "indicadores"] },
 ] as const satisfies readonly { id: string; capitulos: readonly IdCapitulo[] }[];
 
+/**
+ * Capítulos del planteamiento sobre los que se escriben los demás grupos, junto
+ * con los árboles, el nombre corto y la duración (ver `textoPlanteamiento`).
+ * Si cambian, los demás grupos quedan contando otra historia.
+ */
+export const CAPITULOS_HILO = ["problema", "objetivos"] as const satisfies readonly IdCapitulo[];
+
 export type Grupo = (typeof GRUPOS)[number];
 export type IdGrupo = Grupo["id"];
 

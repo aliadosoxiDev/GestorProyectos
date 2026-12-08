@@ -13,10 +13,12 @@ import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/feature
 import { contextoFormulacion } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
+  conservarHilo,
   grupoDelDocumento,
   gruposACorregir,
   MAX_RONDAS,
   observacionesDelGrupo,
+  rehaceElHilo,
 } from "@/features/formulacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetry";
@@ -131,7 +133,8 @@ export const formularDocumentoFn = inngest.createFunction(
       const grupos = gruposACorregir(validacion);
       if (validacion.pasa || ronda >= MAX_RONDAS || grupos.length === 0) break;
 
-      // Se corrigen solo los grupos observados. Si se corrige el planteamiento, van todos y lo reciben nuevo.
+      // Se corrigen solo los grupos observados. Si se rehace el hilo del planteamiento, van todos
+      // y lo reciben nuevo. Si no, el planteamiento corregido conserva el hilo anterior.
       ronda++;
       const siguiente = ronda;
       const observada = validacion;
@@ -140,7 +143,8 @@ export const formularDocumentoFn = inngest.createFunction(
       let plant = salidas[primero.id] ?? null;
       if (grupos.some((g) => g.id === primero.id)) {
         const nuevo = await corregir(primero, null);
-        salidas[primero.id] = plant = nuevo.salida;
+        const previo = salidas[primero.id]!;
+        salidas[primero.id] = plant = rehaceElHilo(observada) ? nuevo.salida : conservarHilo(nuevo.salida, previo);
         usos.push(nuevo.usage);
       }
       const otros = grupos.filter((g) => g.id !== primero.id);

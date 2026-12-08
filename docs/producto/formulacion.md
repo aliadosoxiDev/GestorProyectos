@@ -27,8 +27,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
      decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
    - Si no pasa, se vuelven a redactar solo los grupos con observaciones altas o medias, con su
-     versión anterior y las observaciones. Si entre ellos está el planteamiento, se rehacen todos
-     sobre el planteamiento corregido. Son a lo sumo dos versiones (`MAX_RONDAS`).
+     versión anterior y las observaciones. Si la observación cae en el problema o los objetivos (el
+     hilo, `CAPITULOS_HILO`) o es general y alta, se rehacen todos sobre el planteamiento corregido.
+     Si cae en la introducción, la política o la justificación, se rehace solo el planteamiento y el
+     código le devuelve el hilo anterior (`conservarHilo`), porque los demás grupos se escribieron
+     sobre él. Son a lo sumo dos versiones (`MAX_RONDAS`).
    - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
      tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura
      un índice único parcial (`formulaciones_una_en_proceso_uq`), no la revisión previa de
