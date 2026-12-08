@@ -355,6 +355,8 @@ export function PromptBar({
     let due = 0;
     let speed = 1;
     let pulse = 0;
+    let twinkleClock = 0;
+    let swayClock = 0;
     const parts: {
       x: number;
       y: number;
@@ -396,18 +398,21 @@ export function PromptBar({
       last = now;
       const typed = typing.current;
       const gain = boost.current;
-      typed.energy *= Math.exp(-dt / 0.8);
+      typed.energy *= Math.exp(-dt / 0.85);
       pulse *= Math.exp(-dt / 0.16);
       if (typed.strokes > 0) {
         typed.strokes = 0;
         if (gain > 0) pulse = 1;
       }
       const energy = typed.energy * gain;
-      speed += (1 + energy * 6 - speed) * (1 - Math.exp(-dt / 0.15));
-      due += dt;
+      speed += (1 + energy * 3.2 - speed) * (1 - Math.exp(-dt / 0.14));
+      // Integrar las fases con `dt` evita saltos bruscos cuando cambia `energy` al teclear.
+      twinkleClock += (dt / 0.16) * (1 + energy * 0.9);
+      swayClock += (dt / 0.9) * (1 + energy * 0.8);
+      due += dt * (1 + energy * 0.7);
       while (due > 0.14) {
         due -= 0.14;
-        if (parts.length < 30) spawn(false);
+        if (parts.length < 36) spawn(false);
       }
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = sparkColor;
@@ -421,7 +426,7 @@ export function PromptBar({
           continue;
         }
         const k = p.life / p.span;
-        const twinkle = 0.7 + 0.3 * Math.sin((now / 160) * (1 + energy) + p.phase);
+        const twinkle = 0.68 + 0.32 * Math.sin(twinkleClock + p.phase);
         p.y += p.vy * dt * speed;
         if (p.y < -4) {
           p.y = h + 3;
@@ -431,9 +436,9 @@ export function PromptBar({
         ctx.globalAlpha = Math.min(1, Math.sin(k * Math.PI) * (0.9 + energy * 0.25) * twinkle) * edge;
         ctx.beginPath();
         ctx.arc(
-          p.x + Math.sin((now / 900) * (1 + energy * 0.8) + p.phase) * p.sway,
+          p.x + Math.sin(swayClock + p.phase) * p.sway,
           p.y,
-          p.r * twinkle * (1 + energy * 0.35),
+          p.r * twinkle * (1 + energy * 0.35 + pulse * 0.15),
           0,
           Math.PI * 2,
         );
@@ -733,7 +738,7 @@ export function PromptBar({
           aria-label={ariaLabel}
           onChange={(e) => {
             setDraft(e.target.value);
-            typing.current.energy = Math.min(1.6, typing.current.energy + 0.22);
+            typing.current.energy = Math.min(1.5, typing.current.energy + 0.24);
             typing.current.strokes = Math.min(4, typing.current.strokes + 1);
             setDismissed(false);
             closeMenus();
