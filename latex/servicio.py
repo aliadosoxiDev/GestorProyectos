@@ -16,6 +16,7 @@ LATEX_CONCURRENCIA compilaciones en curso responde 503 con Retry-After.
 
 import base64
 import binascii
+import ctypes
 import os
 import re
 import secrets
@@ -49,6 +50,34 @@ DE_TEXTO = (".tex", ".bib")
 # Con -file-line-error: "./secciones/02.tex:12: Undefined control sequence."
 ERROR_CON_LINEA = re.compile(r"^(?:\./)?([^\s:]+\.tex):(\d+): (.+)$")
 ERROR_SUELTO = re.compile(r"^! (.+)$")
+
+# Entorno de TeX: fijo y sin nada del servidor (ni LATEX_TOKEN). openin_any y
+# openout_any solo frenan a XeTeX: xdvipdfmx lee cualquier ruta absoluta con
+# \special{pdf:fstream}, así que TeX no debe poder ver ningún secreto.
+# max_print_line evita que TeX corte el log a 79 columnas y parta los errores.
+ENTORNO_TEX = {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "HOME": "/tmp",
+    "LC_ALL": "C.UTF-8",
+    "shell_escape": "f",
+    "openin_any": "p",
+    "openout_any": "p",
+    "max_print_line": "10000",
+}
+
+
+def _ocultar_proceso() -> None:
+    """Marca el servidor como no volcable: el kernel deja su /proc/<pid>/ (environ,
+    mem…) en manos de root, y TeX, que corre con el mismo usuario, no puede leer el
+    token desde ahí. Los hijos vuelven a ser volcables al hacer exec, pero su
+    entorno es ENTORNO_TEX. Si falla, el servicio no arranca."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    pr_set_dumpable = 4
+    if libc.prctl(pr_set_dumpable, 0, 0, 0, 0) != 0:
+        raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE, 0) falló")
+
+
+_ocultar_proceso()
 
 app = FastAPI(title="Compilador LaTeX de Hugo", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -160,6 +189,7 @@ def _correr_latexmk(raiz: Path, principal: str) -> tuple[str, str]:
             stdout=destino,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
+            env=ENTORNO_TEX,
             start_new_session=True,
         )
         limite = time.monotonic() + LIMITE_SEGUNDOS

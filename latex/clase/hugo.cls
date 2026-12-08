@@ -22,7 +22,9 @@
 
 % --- Idioma y fuentes ---
 \RequirePackage{fontspec}
-\RequirePackage[spanish,es-tabla,es-nodecimaldot,es-noquoting]{babel}
+% es-noshorthands: con los atajos de babel, "u da ü y "o da º, y el texto de la
+% BD y del agente trae comillas rectas.
+\RequirePackage[spanish,es-tabla,es-nodecimaldot,es-noquoting,es-noshorthands]{babel}
 \setmainfont{Lato}
 \linespread{1.15}
 

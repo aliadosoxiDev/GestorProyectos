@@ -37,13 +37,22 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 - **Clase** (`latex/clase/hugo.cls`): portada, datos generales, títulos, tablas
   (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`). La
   presentación vive en la clase y el contenido llega por secciones.
-- **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891` y
-  `pnpm latex:piloto` compila `latex/ejemplo/`.
+- **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891`,
+  `pnpm latex:piloto` compila `latex/ejemplo/` y `pnpm latex:seguridad` corre las pruebas de
+  regresión contra el servicio.
 
 ## Seguridad
 
-- Sin shell-escape, y `openin_any=p` y `openout_any=p`: TeX no lee ni escribe fuera del
-  directorio del trabajo.
+- Sin shell-escape, y `openin_any=p` y `openout_any=p`: XeTeX no lee ni escribe fuera del
+  directorio del trabajo. Eso no alcanza a `xdvipdfmx`, que arma el PDF: con
+  `\special{pdf:fstream}` mete en el PDF cualquier archivo que pueda leer el usuario del
+  servicio. Por eso se trata como legible todo lo que ve ese usuario, y lo único secreto, el
+  token, queda fuera de su alcance:
+  - TeX corre con un entorno fijo (`ENTORNO_TEX` en `latex/servicio.py`) y no hereda nada del
+    servidor.
+  - El servidor se marca como no volcable (`prctl(PR_SET_DUMPABLE, 0)`), así que su
+    `/proc/<pid>/environ` solo lo lee root.
+  - `pnpm latex:seguridad` comprueba que el token no salga en la respuesta.
 - `latexmk -norc`, para que un `latexmkrc` enviado no ejecute Perl. Los nombres de archivo se
   limitan a rutas relativas simples con extensiones conocidas.
 - Cada trabajo corre en un directorio temporal, con un usuario sin privilegios, un límite de
@@ -56,6 +65,8 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 - El texto de la BD que va dentro del documento (datos del proyecto, celdas, ramas de los árboles)
   pasa por `escaparLatex` (`src/features/formulacion/latex.ts`).
 - XeLaTeX y no LuaLaTeX: `\directlua` daría acceso a Lua.
+- La clase desactiva los atajos de babel (`es-noshorthands`): con ellos, `"u` en el texto daba
+  `ü`.
 
 ## Pendiente
 

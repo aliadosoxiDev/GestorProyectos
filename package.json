@@ -38,6 +38,7 @@
     "latex:start": "docker compose -f latex/compose.yml up -d --build",
     "latex:stop": "docker compose -f latex/compose.yml down",
     "latex:piloto": "tsx scripts/latex-piloto.ts",
+    "latex:seguridad": "tsx scripts/latex-seguridad.ts",
     "docs:check": "tsx scripts/revisar-docs.ts",
     "referencia:extraer": "tsx --conditions=react-server scripts/referencia-extraer.ts",
     "referencia:subir": "tsx scripts/con-entorno.ts .env.local no-produccion tsx scripts/referencia-subir.ts",

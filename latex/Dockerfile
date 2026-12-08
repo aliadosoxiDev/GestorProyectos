@@ -26,13 +26,8 @@ RUN apt-get update \
 COPY clase/ /usr/local/share/texmf/tex/latex/hugo/
 RUN mktexlsr /usr/local/share/texmf
 
-# kpathsea toma estas variables del entorno. Sin shell-escape, y TeX no lee ni
-# escribe fuera del directorio de trabajo (ni rutas absolutas, ni `..`, ni ocultos).
-# Con max_print_line, TeX no corta el log a 79 columnas ni parte los errores.
-ENV shell_escape=f \
-    openin_any=p \
-    openout_any=p \
-    max_print_line=10000
+# El entorno de TeX (sin shell-escape, openin_any y openout_any) lo fija
+# ENTORNO_TEX en servicio.py: TeX no hereda nada del servidor.
 
 RUN useradd --create-home --shell /usr/sbin/nologin compilador
 USER compilador
