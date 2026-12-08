@@ -49,3 +49,11 @@ export const formulacionSolicitada = eventType("formulacion/solicitada", {
     proyectoId: z.uuid(),
   }),
 });
+
+/** Se pide a Hugo que llene los formatos del expediente con la idea aprobada de un proyecto. */
+export const formatosSolicitados = eventType("formatos/solicitados", {
+  schema: z.object({
+    proyectoId: z.uuid(),
+    ideacionId: z.uuid(),
+  }),
+});

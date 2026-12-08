@@ -4,7 +4,11 @@ import { Suspense } from "react";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import { z } from "zod";
 import { buttonVariants } from "@/components/ui/button";
+import { datosFormatos, formatosDelProyecto } from "@/features/formatos/catalogo";
+import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
+import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
+import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
@@ -21,10 +25,16 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, ideacion] = await Promise.all([obtenerProyecto(id), obtenerUltimaIdeacion(id)]);
+  const [proyecto, ideacion, aprobada, formatos] = await Promise.all([
+    obtenerProyecto(id),
+    obtenerUltimaIdeacion(id),
+    obtenerIdeaAprobada(id),
+    listarFormatos(id),
+  ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("ideacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
   const enIdeacion = proyecto.estado === "ideacion";
+  const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil).diferidos : [];
 
   return (
     <div className="space-y-8">
@@ -35,6 +45,13 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
         descripcion="El perfil del proyecto según la MGA: problema, objetivos, alternativa y clasificación normativa, con las fuentes de cada dato."
       >
         <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} editable={enIdeacion} />
+      </SeccionEtapa>
+      <SeccionEtapa
+        id="formatos"
+        titulo="Formatos del expediente"
+        descripcion="Los formatos de la ART que Hugo llena con la idea aprobada. Los completos están listos y los borradores dicen qué dato falta conseguir."
+      >
+        <PanelFormatos proyectoId={proyecto.id} formatos={formatos} diferidos={diferidos} ideaAprobada={Boolean(aprobada)} />
       </SeccionEtapa>
       <SeccionEtapa
         id="expediente"

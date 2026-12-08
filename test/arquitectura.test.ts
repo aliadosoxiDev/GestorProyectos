@@ -46,6 +46,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Agente formulador: lee la ficha y el expediente del proyecto, usa la
   // biblioteca de referencia y arma el documento técnico en LaTeX.
   formulacion: ["proyectos", "referencia"],
+  // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
+  // ficha de ideación, descarga los originales de la biblioteca de referencia
+  // y deja el resultado en el expediente del proyecto.
+  formatos: ["proyectos", "referencia", "ideacion"],
 };
 
 /**

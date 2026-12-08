@@ -123,6 +123,12 @@ export const estadoIdeacion = pgEnum("estado_ideacion", [
 ]);
 
 /**
+ * Estado del llenado de un formato del expediente: Hugo lo diligencia con la
+ * idea aprobada y lo deja en el expediente.
+ */
+export const estadoFormato = pgEnum("estado_formato", ["pendiente", "llenando", "listo", "fallido"]);
+
+/**
  * Estado de una formulación: Hugo redacta el documento técnico por capítulos,
  * el validador lo revisa (y devuelve al formulador los capítulos con
  * observaciones), se compila el PDF y una persona lo aprueba o pide ajustes.

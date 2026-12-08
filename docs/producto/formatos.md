@@ -1,0 +1,63 @@
+# Formatos del expediente: Hugo llena las plantillas de la ART
+
+Cuando el equipo aprueba la idea de un proyecto en Ideación, Hugo empieza a armar el expediente:
+llena con la idea aprobada los formatos oficiales de la ART que aplican al proyecto y los deja en
+el expediente, como si alguien los hubiera subido. Cada formato queda **completo** o como
+**borrador** con la lista de lo que falta conseguir.
+
+## Qué formatos llena
+
+La lista sale de `formatosDelProyecto` (`features/formatos/catalogo.ts`), con lo que eligió el equipo
+o, donde no eligió, con la clasificación que propuso la idea:
+
+- **Plantilla de requerimientos MGA** (Excel): nombre, plan de desarrollo, problemática,
+  participantes, población, objetivos, alternativa, localización, cadena de valor y riesgos. No toca
+  presupuesto, necesidades, indicadores ni fuentes de financiación.
+- **Matriz de análisis de riesgo** (Anexo 8, Excel). En Reconstrucción se llena la de la modalidad
+  ordinaria con una nota para verificarla contra el Anexo 8 del Manual OXI-R, que no está en la
+  biblioteca.
+- **Carta de presentación** (Word), por fase y opción: Anexo 6 o 19 en prefactibilidad, carta de
+  factibilidad o Anexo 22 en factibilidad. Sin opción de vinculación queda para después. En
+  Reconstrucción también, porque la biblioteca no tiene los Anexos 9 y 10 del Manual OXI-R.
+- **Certificados de la entidad territorial** (Word): alcalde y planeación municipal, o gobernador y
+  planeación departamental si la entidad es la gobernación o el proyecto cubre varios municipios.
+  Secretaría de educación en la línea de educación. Plan de vida o de etnodesarrollo si la idea habla
+  de comunidades étnicas.
+- **Diagnósticos de educación** (Word y Excel), en la línea de educación con dotación.
+
+No se llenan en Ideación los que necesitan costos o estudios: presupuesto, cronograma, estructura
+de costos y certificado de precios unitarios.
+
+## Flujo
+
+1. Aprobar la idea (`revisarIdea`) manda el evento `formatos/solicitados`. El botón *Volver a llenar*
+   de la sección *Formatos del expediente* (`llenarFormatos`) hace lo mismo con la última idea
+   aprobada, p. ej. después de elegir la opción para que salga la carta.
+2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
+   en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda
+   `fallido` sin detener a los demás.
+3. Por cada formato (`features/formatos/server/llenar-formato.ts`): descarga el original que subió
+   `pnpm referencia:subir`, lo pasa a texto (las celdas de las hojas o los párrafos numerados), el
+   agente llenador (`server/agente-llenador.ts`, con la guía de `server/guias.ts`) decide qué
+   escribir y qué queda pendiente, se escribe sobre el original y se registra en el expediente.
+4. Al terminar se pide la extracción del texto de los documentos nuevos, para que el chat y el
+   evaluador los lean.
+
+## Cómo se escribe sin dañar el formato
+
+- **Excel** (`server/xlsx.ts`): se lee con SheetJS y se escribe editando el XML de cada hoja, porque
+  SheetJS Community no conserva los estilos al guardar. Solo se escribe en celdas vacías, en
+  marcadores (`<...>`, `……`, `XXX`) o en los rangos de datos de ejemplo que declara el formato. Nunca
+  sobre una fórmula ni un rótulo. Una celda combinada se escribe en la primera. El libro queda
+  marcado para recalcular al abrir.
+- **Word** (`server/docx.ts`): el llenador devuelve el texto completo de cada párrafo que cambia y se
+  reparte palabra por palabra entre los fragmentos del original. Lo que no cambia conserva su formato
+  y lo nuevo toma el del marcador que reemplaza. Los modelos de certificado traen la ficha del
+  proyecto de ejemplo como imagen: el llenador la reemplaza por la identificación del proyecto.
+
+## Dónde queda
+
+Tabla `formatos_llenados`, una fila por formato y proyecto: estado (`pendiente`, `llenando`,
+`listo`, `fallido`), documento del expediente, pendientes, celdas o párrafos llenados, modelo y
+consumo de tokens. Volver a llenar un formato reemplaza su documento anterior. Si alguien lo quita
+del expediente, la fila queda sin documento.

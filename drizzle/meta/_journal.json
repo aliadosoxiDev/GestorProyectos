@@ -232,6 +232,13 @@
       "when": 1796700197699,
       "tag": "0032_overconfident_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796770293285,
+      "tag": "0033_sour_lionheart",
+      "breakpoints": true
     }
   ]
 }

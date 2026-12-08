@@ -1,0 +1,115 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import type { PerfilIdea, Proyecto } from "@/db/schema";
+import { textoFicha } from "@/features/ideacion/server/ficha";
+import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import type { Formato } from "../catalogo";
+import { GUIAS } from "./guias";
+
+const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA). Estás armando el expediente de un proyecto en ideación: llenas un formato oficial de la ART con la idea que el equipo ya aprobó.
+
+Reglas:
+- Usa solo lo que dicen la idea aprobada, la ficha del proyecto y la investigación. No inventes cifras, nombres de funcionarios, códigos, fechas ni documentos. Un dato que no está ahí se deja sin llenar y va en "pendientes".
+- Escribe como se escribe en un documento oficial colombiano: español formal, frases completas, sin rayas ni punto y coma.
+- "pendientes" es la lista de lo que el equipo debe completar o conseguir para cerrar el formato, cada uno en una frase corta que diga qué falta y dónde va (p. ej. "Nombre del alcalde que firma"). Si llenaste todo, déjala vacía.
+- No repitas en "pendientes" lo que sí llenaste.`;
+
+const pendientes = z.array(z.string()).describe("Lo que falta para cerrar el formato. Vacío si quedó completo.");
+
+const salidaXlsx = z.object({
+  celdas: z
+    .array(
+      z.object({
+        hoja: z.string().describe("Nombre exacto de la hoja."),
+        celda: z.string().describe("Celda en notación A1, p. ej. B3. En una combinada, la primera."),
+        valor: z.string().describe("Lo que se escribe. Cadena vacía para borrar un dato de ejemplo."),
+      }),
+    )
+    .describe("Las celdas que llenas."),
+  pendientes,
+});
+
+const salidaDocx = z.object({
+  parrafos: z
+    .array(
+      z.object({
+        parrafo: z.number().int().describe("Número del párrafo, el que va entre corchetes."),
+        texto: z.string().describe("El texto completo del párrafo ya llenado."),
+      }),
+    )
+    .describe("Solo los párrafos que cambian. El resto se queda como está."),
+  pendientes,
+});
+
+export type ResultadoLlenador =
+  | { archivo: "xlsx"; salida: z.infer<typeof salidaXlsx> }
+  | { archivo: "docx"; salida: z.infer<typeof salidaDocx> };
+
+function textoIdea(perfil: PerfilIdea) {
+  return `=== IDEA APROBADA ===\n${JSON.stringify(perfil, null, 2)}`;
+}
+
+/**
+ * Llena un formato con la idea aprobada. Recibe el formato ya pasado a texto
+ * (las celdas de las hojas o los párrafos numerados) y devuelve qué escribir
+ * y qué quedó pendiente. Quien llama aplica las escrituras al original.
+ */
+export async function llenarConIdea({
+  proyecto,
+  perfil,
+  investigacion,
+  formato,
+  contenido,
+}: {
+  proyecto: Proyecto;
+  perfil: PerfilIdea;
+  investigacion: string | null;
+  formato: Formato;
+  contenido: string;
+}) {
+  const presentacion =
+    formato.archivo === "xlsx"
+      ? `=== FORMATO: ${formato.nombre} (Excel) ===\nCada hoja con sus celdas no vacías. Las celdas con [fórmula] se calculan solas: no las escribas. Escribe en las celdas vacías, en las que tienen un marcador (<...>, ……, XXX) o en las de ejemplo que indique la guía.\n\n${contenido}`
+      : `=== FORMATO: ${formato.nombre} (Word) ===\nCada párrafo con su número entre corchetes. "(celda)" es un párrafo dentro de una tabla. Devuelve el texto completo de cada párrafo que cambies. Conserva el texto fijo del modelo y reemplaza los marcadores (……, xx, XXXXXX, <Ciudad>) por los datos. Donde no tengas el dato deja el marcador como está.\n\n${contenido}`;
+
+  return propagateAttributes(
+    { traceName: "llenar-formato", sessionId: proyecto.id, tags: ["llenador", "formatos", formato.id] },
+    async () => {
+      const comun = {
+        model: await modelo("formulador"),
+        instructions: INSTRUCCIONES,
+        messages: [
+          {
+            role: "user" as const,
+            content: [
+              ...(investigacion ? [{ type: "text" as const, text: `=== INVESTIGACIÓN DEL TERRITORIO ===\n${investigacion}` }] : []),
+              { type: "text" as const, text: `${textoFicha(proyecto)}\n\n${textoIdea(perfil)}` },
+              { type: "text" as const, text: `=== CÓMO SE LLENA ===\n${GUIAS[formato.id as keyof typeof GUIAS]}\n\n${presentacion}\n\nLlena el formato.` },
+            ],
+          },
+        ],
+        maxOutputTokens: 16_000,
+        ...muestreoDeterminista(),
+        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        telemetry: { functionId: "agente-llenador-formato" },
+      };
+
+      const resultado =
+        formato.archivo === "xlsx"
+          ? await generateText({ ...comun, output: Output.object({ schema: salidaXlsx }) })
+          : await generateText({ ...comun, output: Output.object({ schema: salidaDocx }) });
+
+      if (resultado.finishReason !== "stop") {
+        throw new Error(`El llenador terminó con finishReason=${resultado.finishReason}`);
+      }
+
+      return {
+        resultado: { archivo: formato.archivo, salida: resultado.output } as ResultadoLlenador,
+        modelo: await nombreModelo("formulador"),
+        usage: { entrada: resultado.totalUsage.inputTokens ?? 0, salida: resultado.totalUsage.outputTokens ?? 0 },
+      };
+    },
+  );
+}

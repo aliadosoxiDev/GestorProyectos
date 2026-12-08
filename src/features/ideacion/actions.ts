@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { ideacionSolicitada } from "@/inngest/events";
+import { formatosSolicitados, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { crearIdeacion } from "./data/crear-ideacion";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
@@ -40,8 +40,9 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
 }
 
 /**
- * Aprueba la idea o pide ajustes. Pedir ajustes la deja rechazada y lanza
- * otra ideación que parte de ella con el comentario como indicación.
+ * Aprueba la idea o pide ajustes. Aprobarla lanza el llenado de los formatos
+ * del expediente. Pedir ajustes la deja rechazada y lanza otra ideación que
+ * parte de ella con el comentario como indicación.
  */
 export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   const usuario = await requireUser();
@@ -58,7 +59,10 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   });
   if (!registrada) throw new Error("La idea ya no está esperando revisión");
 
-  if (!datos.aprobada && (await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
+  // Con la idea aprobada, Hugo empieza a armar el expediente llenando los formatos de la ART.
+  if (datos.aprobada) {
+    await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
+  } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
     await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion.id });
   }
   refresh();

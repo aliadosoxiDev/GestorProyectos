@@ -36,6 +36,8 @@ expediente, se crea en Estructuración y no pasa por aquí.
    idea rechazada y lanza otra ideación que parte de ella (`basadaEn`) con el comentario como
    indicación. La revisión la registra la Server Action, no la función de Inngest, así que se ve
    de inmediato.
+   Aprobarla lanza el llenado de los formatos del expediente (ver
+   [Formatos del expediente](formatos.md)).
 4. Al pasar a Estructuración (`/proyectos/[id]/estructurar`), la clasificación de la última idea
    aprobada llena lo que el equipo no eligió: modalidad, fase, línea, tipo de intervención y
    tipología si es de esa línea (`features/ideacion/clasificacion-sugerida.ts`). La opción de
