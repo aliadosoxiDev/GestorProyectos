@@ -4,10 +4,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatFlotante } from "@/features/chat/components/chat-flotante";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
-import { CarpetasProyectos } from "@/features/proyectos/components/carpetas-proyectos";
-import { MetricasProyectos } from "@/features/proyectos/components/metricas-proyectos";
-import { SelectorVista } from "@/features/proyectos/components/selector-vista";
-import { TableroProyectos } from "@/features/proyectos/components/tablero-proyectos";
+import { VistaProyectos } from "@/features/proyectos/components/vista-proyectos";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";
 import { FoldText } from "@/components/ui/fold-text";
@@ -25,13 +22,7 @@ async function Proyectos({ searchParams }: { searchParams: PageProps<"/">["searc
     );
   }
 
-  return (
-    <>
-      <MetricasProyectos proyectos={proyectos} />
-      <SelectorVista actual={carpetas ? "carpetas" : "tablero"} />
-      {carpetas ? <CarpetasProyectos proyectos={proyectos} /> : <TableroProyectos proyectos={proyectos} />}
-    </>
-  );
+  return <VistaProyectos proyectos={proyectos} actual={carpetas ? "carpetas" : "tablero"} />;
 }
 
 /** Hugo sobre la cartera, siempre con una conversación vacía al abrir. */
@@ -45,11 +36,15 @@ function Cargando() {
     <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-28 rounded-lg" />
+          <Skeleton key={i} className="h-24 rounded-lg" />
         ))}
       </div>
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-9 w-48 rounded-lg" />
+        <Skeleton className="h-9 w-80 rounded-lg" />
+      </div>
       <div className="flex min-h-0 flex-1 gap-2 overflow-hidden">
-        {Array.from({ length: 7 }, (_, i) => (
+        {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="min-w-44 flex-1 rounded-lg" />
         ))}
         <Skeleton className="w-11 shrink-0 rounded-lg" />
@@ -60,7 +55,7 @@ function Cargando() {
 
 export default function InicioPage({ searchParams }: PageProps<"/">) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">
           <FoldText text="Proyectos" hoverRefold refoldRadius={60} />

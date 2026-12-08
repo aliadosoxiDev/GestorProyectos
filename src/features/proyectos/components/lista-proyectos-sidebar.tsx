@@ -17,6 +17,7 @@ import {
 export type ProyectoSidebarItem = {
   id: string;
   nombre: string;
+  bpin: string | null;
   color: ColorProyecto;
 };
 
@@ -41,7 +42,7 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
             return (
               <SidebarMenuItem key={p.id}>
                 <SidebarMenuButton
-                  render={<Link href={href} onClick={() => isMobile && setOpenMobile(false)} />}
+                  render={<Link href={href} title={p.nombre} onClick={() => isMobile && setOpenMobile(false)} />}
                   isActive={activo}
                   className="h-8 rounded-full px-3 text-[13px] text-sidebar-foreground/80 hover:text-sidebar-foreground data-active:bg-white/12 data-active:font-medium data-active:text-white"
                 >
@@ -50,7 +51,12 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
                     style={{ backgroundColor: COLORES_PROYECTO[p.color].fondo }}
                     aria-hidden
                   />
-                  <span className="truncate">{p.nombre}</span>
+                  <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
+                  {p.bpin && (
+                    <span className="shrink-0 text-[11px] text-sidebar-foreground/45 tabular-nums">
+                      #{p.bpin}
+                    </span>
+                  )}
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );

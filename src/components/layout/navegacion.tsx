@@ -35,8 +35,7 @@ export function MenuNavegacion({ ruta }: { ruta: string | null }) {
           isActive={enNuevo}
           tooltip="Nuevo proyecto"
           className={cn(
-            "h-9 rounded-full px-3 font-medium transition-colors",
-            "bg-white/8 text-sidebar-foreground hover:bg-white/14",
+            "h-9 rounded-full px-3 transition-colors",
             "data-active:bg-azul-claro-marca/18 data-active:text-azul-claro-marca",
             "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!",
           )}

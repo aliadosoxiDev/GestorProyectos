@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, Hash, ListChecks, Lock } from "lucide-react";
+import { ArrowRight, ChevronsLeft, ChevronsRight, FileText, Folder, GripVertical, Hash, ListChecks, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
@@ -32,6 +32,26 @@ import type { ProyectoResumen } from "../types";
 
 const columnaPorId = (id: string | number | undefined) => COLUMNAS.find((c) => c.id === id);
 const tituloColumna = (id: string | number) => columnaPorId(id)?.titulo ?? String(id);
+
+const PUNTO_COLUMNA: Record<string, string> = {
+  ideacion: "bg-violet-500",
+  estructuracion: "bg-cielo-marca",
+  formulacion: "bg-indigo-500",
+  listo: "bg-emerald-500",
+  radicado: "bg-emerald-600",
+  aprobado: "bg-emerald-700",
+  rechazado: "bg-rose-500",
+};
+
+const VACIO_COLUMNA: Record<string, string> = {
+  ideacion: "Ideas nuevas sin estructurar",
+  estructuracion: "Expedientes y evaluaciones",
+  formulacion: "Documento técnico y MGA",
+  listo: "Listos para enviar a MGA",
+  radicado: "En revisión de la entidad",
+  aprobado: "Proyectos aprobados",
+  rechazado: "Proyectos rechazados",
+};
 
 /** Mensajes en español para lectores de pantalla durante el arrastre con teclado. */
 function anuncios(nombreDe: (id: string | number) => string): Announcements {
@@ -109,10 +129,6 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <Lock className="size-3.5 text-slate-400 dark:text-slate-500" aria-hidden />
-        La evaluación y la revisión humana las mueve el flujo de evaluación. Esos proyectos no se arrastran a mano.
-      </p>
       {error && (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:border dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-300">
           {error}
@@ -188,9 +204,12 @@ function Columna({
         ? "border-cielo-marca bg-white dark:bg-[#151d2c]"
         : "border-dashed border-slate-400 bg-white dark:border-slate-500 dark:bg-[#121824]"
       : esOrigen
-        ? "border-slate-200 bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.04]"
-        : "border-slate-200 bg-slate-100/70 opacity-50 dark:border-white/10 dark:bg-white/[0.04]"
-    : "border-slate-200 bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.04]";
+        ? "border-slate-200/90 bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.04]"
+        : "border-slate-200/90 bg-slate-100/80 opacity-50 dark:border-white/10 dark:bg-white/[0.04]"
+    : "border-slate-200/90 bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.04]";
+
+  const anchoColumna = proyectos.length > 0 ? "min-w-60 flex-[1.35_1_0%]" : "min-w-36 flex-[0.75_1_0%]";
+  const punto = PUNTO_COLUMNA[id] ?? "bg-slate-400";
 
   const contador = (
     <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 tabular-nums dark:bg-white/10 dark:text-slate-300">
@@ -221,11 +240,12 @@ function Columna({
     <section
       ref={setNodeRef}
       aria-label={titulo}
-      className={`flex min-h-0 min-w-44 flex-1 basis-0 flex-col rounded-lg border transition-colors ${resaltado}`}
+      className={`flex min-h-0 ${anchoColumna} flex-col rounded-lg border transition-colors ${resaltado}`}
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
-        <h2 className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
-          {titulo}
+        <h2 className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <span className={`size-2 shrink-0 rounded-full ${punto}`} aria-hidden />
+          <span className="truncate">{titulo}</span>
         </h2>
         <span className="flex items-center gap-1">
           {contador}
@@ -244,11 +264,17 @@ function Columna({
       </header>
       {/* Cada columna desplaza sus tarjetas por dentro. `relative` contiene los `sr-only` (absolutos) de las tarjetas: sin él escapan del recorte y alargan la página. */}
       <ul className="scroll-sutil relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
-        {proyectos.map((p) => (
-          <li key={p.id}>
-            <TarjetaArrastrable proyecto={p} subestado={agrupa} recienArrastrado={recienArrastrado} />
+        {proyectos.length === 0 ? (
+          <li className="flex flex-1 items-center justify-center px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+            {VACIO_COLUMNA[id] ?? "Sin proyectos"}
           </li>
-        ))}
+        ) : (
+          proyectos.map((p) => (
+            <li key={p.id}>
+              <TarjetaArrastrable proyecto={p} subestado={agrupa} recienArrastrado={recienArrastrado} />
+            </li>
+          ))
+        )}
       </ul>
     </section>
   );
@@ -298,42 +324,59 @@ function Tarjeta({
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
   const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
   const catalogo = catalogoDe(proyecto);
+  const esperaRevision = proyecto.estado === "en_revision";
   return (
     <article
-      className={`group rounded-md border border-slate-200 bg-white p-3 text-left transition-shadow hover:border-slate-300 dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 ${
-        levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""
-      }`}
+      className={`group rounded-md border bg-white p-3 text-left transition-all hover:shadow-sm dark:bg-[#141b29] ${
+        esperaRevision
+          ? "border-amber-200 hover:border-amber-300 dark:border-amber-500/25 dark:hover:border-amber-500/40"
+          : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
+      } ${levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""}`}
     >
       {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
       {subestado && (
-        <p className="mb-2 flex items-center gap-x-1.5">
-          <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
-          {!movible && !levantada && (
-            <span title="Lo mueve el flujo de evaluación">
-              <Lock className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
-              <span className="sr-only">Lo mueve el flujo de evaluación</span>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="flex items-center gap-x-1.5">
+            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+            {!movible && !levantada && (
+              <span title="Lo mueve el flujo de evaluación">
+                <Lock className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
+                <span className="sr-only">Lo mueve el flujo de evaluación</span>
+              </span>
+            )}
+          </p>
+          {esperaRevision && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 group-hover:underline dark:text-amber-300">
+              Revisar
+              <ArrowRight className="size-3" aria-hidden />
             </span>
           )}
-        </p>
+        </div>
       )}
       <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">
-        <Hash className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
         {proyecto.bpin ? (
-          <span className="font-medium text-slate-700 dark:text-slate-200">
+          <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+            <Hash className="size-3 text-slate-400 dark:text-slate-400" aria-hidden />
             <span className="sr-only">BPIN </span>
             {proyecto.bpin}
           </span>
         ) : (
-          <span className="text-slate-400 dark:text-slate-500" title="Nombre tentativo: la MGA asigna el definitivo al registrar el proyecto">
-            Sin BPIN, nombre tentativo
+          <span
+            className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-slate-500"
+            title="Nombre tentativo: la MGA asigna el definitivo al registrar el proyecto"
+          >
+            <Hash className="size-3" aria-hidden />
+            Sin BPIN
           </span>
         )}
       </p>
       <div className="flex items-start justify-between gap-2">
-        <p className="flex items-start gap-x-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+        <p className="flex min-w-0 items-start gap-x-2 text-sm leading-snug font-medium text-slate-900 dark:text-slate-100">
           {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}
-          <Folder className="mt-px size-4 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
-          {proyecto.nombre}
+          <Folder className="mt-0.5 size-4 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
+          <span title={proyecto.nombre} className="line-clamp-3">
+            {proyecto.nombre}
+          </span>
         </p>
         {(movible || levantada) && (
           <GripVertical
@@ -342,14 +385,16 @@ function Tarjeta({
           />
         )}
       </div>
-      <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-        {proyecto.entidad && <span>{proyecto.entidad}</span>}
-        {cobertura && <span>{cobertura}</span>}
-      </p>
+      {(proyecto.entidad || cobertura) && (
+        <p className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+          {proyecto.entidad && <span className="truncate">{proyecto.entidad}</span>}
+          {cobertura && <span>{cobertura}</span>}
+        </p>
+      )}
       {proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo && (
         <PlazoRevisionCorto {...catalogo} radicadoEn={new Date(proyecto.radicadoEn)} />
       )}
-      <div className="mt-3 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+      <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
         {proyecto.requisitosEvaluables > 0 ? (
           <span className="flex items-center gap-1 tabular-nums" title="Requisitos que cumple según la última evaluación">
             <ListChecks className="size-3.5" aria-hidden />
@@ -363,17 +408,20 @@ function Tarjeta({
         )}
         <time dateTime={new Date(proyecto.updatedAt).toISOString()}>{formatoFechaCorta(proyecto.updatedAt)}</time>
       </div>
-      {proyecto.requisitosEvaluables > 0 && <Completitud cumplen={proyecto.requisitosCumplen} total={proyecto.requisitosEvaluables} />}
+      {proyecto.requisitosEvaluables > 0 && (
+        <Completitud cumplen={proyecto.requisitosCumplen} total={proyecto.requisitosEvaluables} alerta={esperaRevision} />
+      )}
     </article>
   );
 }
 
 /** Barra de requisitos cumplidos. El texto de la tarjeta ya da la cifra. */
-function Completitud({ cumplen, total }: { cumplen: number; total: number }) {
+function Completitud({ cumplen, total, alerta }: { cumplen: number; total: number; alerta?: boolean }) {
   const completo = cumplen === total;
+  const color = completo ? "bg-emerald-500" : alerta ? "bg-amber-500" : "bg-cielo-marca";
   return (
     <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" aria-hidden>
-      <div className={`h-full rounded-full ${completo ? "bg-emerald-500" : "bg-cielo-marca"}`} style={{ width: `${(cumplen / total) * 100}%` }} />
+      <div className={`h-full rounded-full ${color}`} style={{ width: `${(cumplen / total) * 100}%` }} />
     </div>
   );
 }

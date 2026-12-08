@@ -38,6 +38,7 @@ export function MenuCuenta({ nombre, email }: { nombre: string; email: string })
   const formularioSalida = useRef<HTMLFormElement>(null);
   const colapsada = state === "collapsed" && !isMobile;
   const iniciales = inicialesDe(nombre, email);
+  const tieneNombre = Boolean(nombre.trim()) && nombre.trim().toLowerCase() !== email.trim().toLowerCase();
 
   const menu = (
     <DropdownMenuContent
@@ -49,8 +50,14 @@ export function MenuCuenta({ nombre, email }: { nombre: string; email: string })
       <DropdownMenuGroup>
         <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
         <div className="px-2 py-1.5">
-          <p className="truncate text-sm font-medium text-popover-foreground">{nombre}</p>
-          <p className="truncate text-xs text-muted-foreground">{email}</p>
+          {tieneNombre ? (
+            <>
+              <p className="truncate text-sm font-medium text-popover-foreground">{nombre}</p>
+              <p className="truncate text-xs text-muted-foreground">{email}</p>
+            </>
+          ) : (
+            <p className="truncate text-sm font-medium text-popover-foreground">{email}</p>
+          )}
         </div>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
@@ -159,8 +166,14 @@ export function MenuCuenta({ nombre, email }: { nombre: string; email: string })
               {iniciales}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium leading-tight text-sidebar-foreground">{nombre}</span>
-              <span className="block truncate text-xs text-sidebar-foreground/60">{email}</span>
+              {tieneNombre ? (
+                <>
+                  <span className="block truncate text-sm font-medium leading-tight text-sidebar-foreground">{nombre}</span>
+                  <span className="block truncate text-xs text-sidebar-foreground/60">{email}</span>
+                </>
+              ) : (
+                <span className="block truncate text-sm font-medium leading-tight text-sidebar-foreground">{email}</span>
+              )}
             </span>
             <SettingsIcon
               className="size-4 shrink-0 text-sidebar-foreground/65 transition-transform duration-200 group-hover/cuenta:text-sidebar-foreground group-data-popup-open/cuenta:rotate-45"
