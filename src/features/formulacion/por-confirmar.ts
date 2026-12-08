@@ -35,7 +35,6 @@ export function revisarPorConfirmar(salidas: Partial<Record<IdGrupo, SalidaGrupo
       {
         capitulo: conteos[0].id,
         severidad: "media",
-        origen: "codigo",
         detalle: `Hay ${total === 1 ? "un dato" : `${total} datos`} por confirmar en ${donde}, pero la redacción no declaró ningún vacío: el equipo no sabrá que debe conseguir${total === 1 ? "lo" : "los"}.`,
         sugerencia: "Agrega a los vacíos cada dato que quedó por confirmar, diciendo qué dato es y quién lo puede dar.",
       },

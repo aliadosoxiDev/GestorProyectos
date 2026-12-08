@@ -36,15 +36,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      vacíos como lo que hay que conseguir.
    - Si hay observaciones altas o medias sobre algún capítulo (o una general alta), se vuelven a
      redactar solo los grupos afectados, con su versión anterior (incluidos sus vacíos) y las
-     observaciones. Si el validador observa el problema o los objetivos (el
-     hilo, `CAPITULOS_HILO`) o hace una observación general alta, se rehacen todos sobre el
-     planteamiento corregido. Si cae en la introducción, la política o la justificación, se rehace
-     solo el planteamiento y el código le devuelve el hilo anterior (`conservarHilo`), porque los
-     demás grupos se escribieron sobre él. Las observaciones de la revisión con código no rehacen
-     el hilo: corregir una fuente o declarar un vacío no cambia la historia. Si caen en el problema
-     o los objetivos, se corrige solo el planteamiento y esos capítulos quedan en su versión nueva
-     (`hiloObservado`), con los árboles, el nombre corto y la duración anteriores. Son a lo sumo
-     dos versiones (`MAX_RONDAS`).
+     observaciones. El planteamiento va primero y se le pide dejar los árboles, el nombre corto y
+     la duración como están salvo que una observación pida cambiarlos. Después el código compara
+     esos datos con la versión anterior (`cambiaElHilo`): si cambiaron, se rehacen también los
+     demás grupos sobre el planteamiento corregido, para que no cuenten otra historia. Una general
+     alta rehace todos. Son a lo sumo dos versiones (`MAX_RONDAS`).
    - La concurrencia de Inngest cuenta pasos, no corridas: el límite por proyecto deja correr los
      tres grupos a la vez. Que no haya dos formulaciones en proceso del mismo proyecto lo asegura
      un índice único parcial (`formulaciones_una_en_proceso_uq`), no la revisión previa de

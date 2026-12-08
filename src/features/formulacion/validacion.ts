@@ -1,5 +1,5 @@
 import type { DocumentoTecnico, ObservacionFormulacion, ValidacionFormulacion } from "@/db/schema";
-import { CAPITULOS, CAPITULOS_HILO, capituloPorId, GRUPOS, grupoDe, type Grupo, type IdGrupo } from "./capitulos";
+import { CAPITULOS, GRUPOS, grupoDe, type Grupo, type IdGrupo } from "./capitulos";
 import type { SalidaGrupo } from "./schemas";
 
 /**
@@ -16,92 +16,58 @@ export function dictamen(salida: { resumen: string; observaciones: ObservacionFo
 
 const serias = (validacion: ValidacionFormulacion) => validacion.observaciones.filter((o) => o.severidad !== "baja");
 
-const enElHilo = (o: ObservacionFormulacion) => (CAPITULOS_HILO as readonly string[]).includes(o.capitulo);
-
-/**
- * Si la corrección puede cambiar lo que los demás grupos recibieron del
- * planteamiento: una observación del validador, alta o media, sobre el
- * problema o los objetivos, o una general alta. Las de la revisión con código
- * (una fuente mal citada, un vacío sin declarar) no cambian la historia.
- */
-export function rehaceElHilo(validacion: ValidacionFormulacion): boolean {
-  return serias(validacion).some(
-    (o) => o.origen !== "codigo" && ((o.capitulo === "general" && o.severidad === "alta") || enElHilo(o)),
-  );
-}
-
-/**
- * Capítulos del hilo que se corrigen sin rehacer los demás grupos: los que
- * solo tienen observaciones de la revisión con código. `conservarHilo` deja
- * su versión corregida.
- */
-export function hiloObservado(validacion: ValidacionFormulacion): string[] {
-  if (rehaceElHilo(validacion)) return [];
-  return [...new Set(serias(validacion).filter(enElHilo).map((o) => o.capitulo))];
-}
-
 /**
  * Grupos que se vuelven a redactar: los que tienen un capítulo con
- * observaciones altas o medias. Si se rehace el hilo (`rehaceElHilo`) van
- * todos, porque se escribieron sobre él. Una observación sobre la
- * introducción, la política o la justificación rehace solo el planteamiento.
+ * observaciones altas o medias, o todos si hay una observación general alta.
+ * Si al corregir el planteamiento cambia el hilo (`cambiaElHilo`), se suman
+ * los demás.
  */
 export function gruposACorregir(validacion: ValidacionFormulacion): Grupo[] {
-  if (rehaceElHilo(validacion)) return [...GRUPOS];
   const ids = new Set<IdGrupo>();
   for (const o of serias(validacion)) {
+    if (o.capitulo === "general" && o.severidad === "alta") return [...GRUPOS];
     const grupo = grupoDe(o.capitulo);
     if (grupo) ids.add(grupo.id);
   }
   return GRUPOS.filter((g) => ids.has(g.id));
 }
 
-/** Las observaciones que le tocan a un grupo, como se las devuelve el validador al formulador. */
-export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: Grupo): string {
+/** Minúsculas y espacios juntos: una diferencia de formato no es otra historia. */
+const normalizar = (valor: unknown) => JSON.stringify(valor ?? null).toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Si el planteamiento corregido cambió lo que los demás grupos recibieron de
+ * él (ver `textoPlanteamiento`): los árboles, el nombre corto o la duración.
+ * Entonces los demás se rehacen sobre el nuevo para no contar otra historia.
+ */
+export function cambiaElHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): boolean {
+  const hilo = (s: SalidaGrupo) =>
+    normalizar([s.nombreCorto?.trim(), s.duracionMeses, s.arbolProblemas, s.arbolObjetivos]);
+  return hilo(nuevo) !== hilo(previo);
+}
+
+/**
+ * Las observaciones que le tocan a un grupo, como se las devuelve el validador
+ * al formulador. `hiloCambiado` avisa a los demás grupos que el planteamiento
+ * cambió y deben ajustarse a él.
+ */
+export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: Grupo, { hiloCambiado = false } = {}): string {
   const propias = validacion.observaciones.filter(
     (o) => o.capitulo === "general" || (grupo.capitulos as readonly string[]).includes(o.capitulo),
   );
   const lineas = propias.map((o) => `- [${o.severidad}] ${o.capitulo}: ${o.detalle} Qué cambiar: ${o.sugerencia}`);
   if (propias.length === 0) lineas.push("No hay observaciones sobre estos capítulos.");
 
-  const hilo = rehaceElHilo(validacion);
-  if (grupo.id === GRUPOS[0].id && !hilo) {
-    const observados = hiloObservado(validacion).map((id) => capituloPorId(id)?.titulo ?? id);
+  if (grupo.id === GRUPOS[0].id) {
     lineas.push(
-      observados.length === 0
-        ? "El problema, los objetivos, los árboles, el nombre corto y la duración se quedan como están, porque los demás capítulos se escribieron sobre ellos. Corrige solo lo observado."
-        : `Los árboles, el nombre corto y la duración se quedan como están, porque los demás capítulos se escribieron sobre ellos. En ${observados.join(" y ")} corrige solo lo observado, sin cambiar causas, objetivos ni cifras.`,
+      "Los demás capítulos se escribieron sobre los árboles, el nombre corto y la duración: déjalos exactamente como están, salvo que una observación pida cambiarlos.",
     );
-  }
-  if (grupo.id !== GRUPOS[0].id && hilo) {
+  } else if (hiloCambiado) {
     lineas.push(
       "Se corrigió el planteamiento: ajusta estos capítulos a lo que quedó en él (árboles, objetivos y duración) sin perder lo que estaba bien.",
     );
   }
   return `${validacion.resumen}\n${lineas.join("\n")}`;
-}
-
-/**
- * El planteamiento corregido sin tocar el hilo: los capítulos del hilo, los
- * árboles, el nombre corto y la duración vuelven a los de la versión anterior.
- * Se usa cuando los demás grupos no se rehacen. El modelo vuelve a escribir
- * el grupo entero, así que no basta con pedírselo.
- *
- * Los capítulos del hilo en `corregidos` (ver `hiloObservado`) quedan en su
- * versión nueva: tenían una fuente o un vacío que arreglar, no la historia.
- */
-export function conservarHilo(nuevo: SalidaGrupo, previo: SalidaGrupo, corregidos: readonly string[] = []): SalidaGrupo {
-  const hilo = (CAPITULOS_HILO as readonly string[]).filter((id) => !corregidos.includes(id));
-  const anteriores = new Map(previo.capitulos.map((c) => [c.id, c]));
-  return {
-    capitulos: nuevo.capitulos.map((c) => (hilo.includes(c.id) ? (anteriores.get(c.id) ?? c) : c)),
-    // Los vacíos no dicen de qué capítulo son: se juntan para no perder los del hilo.
-    vacios: [...new Set([...previo.vacios, ...nuevo.vacios])],
-    nombreCorto: previo.nombreCorto,
-    duracionMeses: previo.duracionMeses,
-    arbolProblemas: previo.arbolProblemas,
-    arbolObjetivos: previo.arbolObjetivos,
-  };
 }
 
 /**

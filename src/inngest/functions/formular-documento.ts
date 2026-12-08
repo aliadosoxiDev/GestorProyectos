@@ -15,14 +15,12 @@ import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
 import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
-  conservarHilo,
+  cambiaElHilo,
   dictamen,
   grupoDelDocumento,
   gruposACorregir,
-  hiloObservado,
   MAX_RONDAS,
   observacionesDelGrupo,
-  rehaceElHilo,
 } from "@/features/formulacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetry";
@@ -141,28 +139,26 @@ export const formularDocumentoFn = inngest.createFunction(
       const grupos = gruposACorregir(validacion);
       if (ronda >= MAX_RONDAS || grupos.length === 0) break;
 
-      // Se corrigen solo los grupos observados. Si se rehace el hilo del planteamiento, van todos
-      // y lo reciben nuevo. Si no, el planteamiento corregido conserva el hilo anterior, salvo los
-      // capítulos del hilo que solo tenían observaciones de la revisión con código.
+      // Se corrigen solo los grupos observados, el planteamiento primero. Si al corregirlo cambia
+      // lo que los demás recibieron de él (árboles, nombre corto o duración), se rehacen todos.
       ronda++;
       const siguiente = ronda;
       const observada = validacion;
-      const corregir = (g: Grupo, plant: SalidaGrupo | null) =>
+      const corregir = (g: Grupo, plant: SalidaGrupo | null, hiloCambiado: boolean) =>
         redactar(g, siguiente, plant, {
           previo: porGrupo[g.id] ?? grupoDelDocumento(actual, g),
-          observaciones: observacionesDelGrupo(observada, g),
+          observaciones: observacionesDelGrupo(observada, g, { hiloCambiado }),
         });
-      let plant = salidas[primero.id] ?? null;
+      let plant = salidas[primero.id]!;
+      let hiloCambiado = false;
       if (grupos.some((g) => g.id === primero.id)) {
-        const nuevo = await corregir(primero, null);
-        const previo = salidas[primero.id]!;
-        salidas[primero.id] = plant = rehaceElHilo(observada)
-          ? nuevo.salida
-          : conservarHilo(nuevo.salida, previo, hiloObservado(observada));
+        const nuevo = await corregir(primero, null, false);
+        hiloCambiado = cambiaElHilo(nuevo.salida, plant);
+        salidas[primero.id] = plant = nuevo.salida;
         usos.push(nuevo.usage);
       }
-      const otros = grupos.filter((g) => g.id !== primero.id);
-      const corregidos = await Promise.all(otros.map((g) => corregir(g, plant)));
+      const otros = hiloCambiado ? resto : grupos.filter((g) => g.id !== primero.id);
+      const corregidos = await Promise.all(otros.map((g) => corregir(g, plant, hiloCambiado)));
       otros.forEach((g, i) => (salidas[g.id] = corregidos[i].salida));
       usos.push(...corregidos.map((c) => c.usage));
       documento = armarDocumento(salidas);
