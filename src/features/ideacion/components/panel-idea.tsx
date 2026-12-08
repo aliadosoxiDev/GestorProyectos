@@ -1,14 +1,13 @@
-import { AlertCircle, CheckCircle2, Circle, Globe, Loader2, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Circle, Globe, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { MarkdownIA } from "@/components/markdown-ia";
-import type { Ideacion, SeveridadObservacion, ValidacionIdea } from "@/db/schema";
+import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
+import { OrbeOxia } from "@/components/orbe-oxia";
+import { ThoughtLine } from "@/components/ui/thought-line";
+import type { Ideacion } from "@/db/schema";
+import { cn } from "@/lib/utils";
 import { ideacionEnProceso, PASOS_EN_PROCESO } from "../estados";
-import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
-import { MAX_RONDAS } from "../validacion";
-import { RevisionIdea, SolicitarIdea } from "./acciones-idea";
-import { VistaPerfilIdea } from "./perfil-idea";
-
-const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
+import { SolicitarIdea } from "./acciones-idea";
+import { MesaIdeacion } from "./mesa-ideacion";
 
 /**
  * La idea del proyecto: lanzarla, seguir a los agentes mientras trabajan y
@@ -27,12 +26,34 @@ export function PanelIdea({
   if (!ideacion) {
     if (!editable) return <p className="text-sm text-slate-500 dark:text-slate-400">Este proyecto no pasó por el agente de ideación.</p>;
     return (
-      <div className={`${TARJETA} space-y-4`}>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          Hugo investiga el territorio en internet, lee lo que hayas subido y propone el perfil del proyecto con su problema,
-          objetivos, alternativa y clasificación normativa. Un segundo agente lo valida antes de que lo revises.
-        </p>
-        <SolicitarIdea proyectoId={proyectoId} />
+      <div className="relative isolate">
+        <HaloHugo />
+        <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <MarcaHugo />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+                <Globe size={11} />
+                Investiga territorio
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+                <Sparkles size={11} />
+                Arma perfil MGA
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+                <ShieldCheck size={11} />
+                Valida coherencia
+              </span>
+            </div>
+          </div>
+
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            Hugo investiga el territorio en internet, lee lo que hayas subido al expediente y propone el perfil MGA con problema,
+            objetivos, alternativa y clasificación normativa. Un segundo agente lo valida antes de que lo revises.
+          </p>
+
+          <SolicitarIdea proyectoId={proyectoId} />
+        </div>
       </div>
     );
   }
@@ -48,166 +69,108 @@ export function PanelIdea({
             La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}
           </p>
         </div>
-        {editable && <SolicitarIdea proyectoId={proyectoId} />}
+        {editable && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]">
+            <SolicitarIdea proyectoId={proyectoId} />
+          </div>
+        )}
       </div>
     );
   }
 
+  const fechaTexto = (ideacion.revisadaEn ?? ideacion.createdAt).toLocaleString("es-CO", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
   return (
-    <div className="space-y-4">
-      <Encabezado ideacion={ideacion} />
-      <Dictamen validacion={ideacion.validacion} rondas={ideacion.rondas} />
-
-      <div className={TARJETA}>
-        <VistaPerfilIdea perfil={ideacion.perfil} />
-      </div>
-
-      {ideacion.investigacion && (
-        <details className={`${TARJETA} group`}>
-          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
-            <Globe size={15} className="text-slate-400" />
-            Lo que Hugo encontró en internet
-            {ideacion.busquedasWeb > 0 && (
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{ideacion.busquedasWeb} búsquedas</span>
-            )}
-          </summary>
-          <MarkdownIA mode="static" className="mt-4 text-sm">
-            {ideacion.investigacion}
-          </MarkdownIA>
-        </details>
-      )}
-
-      {ideacion.documentosOmitidos.length > 0 && (
-        <p className="text-xs text-amber-800 dark:text-amber-300">
-          No cupieron en la llamada y Hugo no los leyó: {ideacion.documentosOmitidos.join(", ")}.
-        </p>
-      )}
-
-      {ideacion.estado === "esperando_revision" && editable && (
-        <div className={`${TARJETA} space-y-3 border-blue-200 dark:border-blue-500/30`}>
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-            Revisa la idea. Al aprobarla, su clasificación queda precargada cuando pases el proyecto a Estructuración. Si pides
-            ajustes, Hugo prepara otra versión con tu comentario.
-          </p>
-          <RevisionIdea ideacionId={ideacion.id} />
-        </div>
-      )}
-
-      {ideacion.estado !== "esperando_revision" && editable && (
-        <div className="flex justify-end">
-          <SolicitarIdea proyectoId={proyectoId} secundario />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Encabezado({ ideacion }: { ideacion: Ideacion }) {
-  const fecha = (ideacion.revisadaEn ?? ideacion.createdAt).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
-  if (ideacion.estado === "aprobada") {
-    return (
-      <Aviso icono={<CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />}>
-        Idea aprobada el {fecha}.{ideacion.comentarioRevision ? ` Comentario: ${ideacion.comentarioRevision}` : ""}
-      </Aviso>
-    );
-  }
-  if (ideacion.estado === "rechazada") {
-    return (
-      <Aviso icono={<PencilLine size={16} className="text-amber-600 dark:text-amber-400" />}>
-        Se pidieron ajustes el {fecha}: {ideacion.comentarioRevision}
-      </Aviso>
-    );
-  }
-  return null;
-}
-
-function Aviso({ icono, children }: { icono: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-      <span className="mt-0.5 shrink-0">{icono}</span>
-      <span>{children}</span>
-    </p>
+    <MesaIdeacion
+      proyectoId={proyectoId}
+      ideacion={{ ...ideacion, perfil: ideacion.perfil, validacion: ideacion.validacion }}
+      editable={editable}
+      fechaTexto={fechaTexto}
+    />
   );
 }
 
 const PASOS = ["investigando", "ideando", "validando"] as const;
+const ETIQUETAS_CORTAS: Record<(typeof PASOS)[number], string> = {
+  investigando: "1. Investigación",
+  ideando: "2. Perfil MGA",
+  validando: "3. Validación",
+};
 
 function EnProceso({ ideacion }: { ideacion: Ideacion }) {
   const actual = PASOS.indexOf(ideacion.estado as (typeof PASOS)[number]);
-  return (
-    <div className={`${TARJETA} space-y-3`}>
-      <AutoRefresco activo />
-      <ol className="space-y-2">
-        {PASOS.map((paso, i) => {
-          const hecho = actual > i;
-          const activo = actual === i;
-          return (
-            <li key={paso} className="flex items-center gap-2 text-sm">
-              {hecho ? (
-                <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
-              ) : activo ? (
-                <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-400" />
-              ) : (
-                <Circle size={16} className="text-slate-300 dark:text-slate-600" />
-              )}
-              <span className={activo ? "font-medium text-slate-900 dark:text-slate-100" : "text-slate-500 dark:text-slate-400"}>
-                {PASOS_EN_PROCESO[paso]}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      {ideacion.rondas > 1 && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          El validador devolvió la primera versión. Hugo la corrige con sus observaciones.
-        </p>
-      )}
-      {ideacion.estado === "pendiente" && <p className="text-xs text-slate-500 dark:text-slate-400">En cola.</p>}
-    </div>
-  );
-}
+  const etiquetaActual =
+    ideacion.estado === "pendiente"
+      ? PASOS_EN_PROCESO.pendiente
+      : PASOS_EN_PROCESO[ideacion.estado as (typeof PASOS)[number]] ?? "Hugo está trabajando";
 
-const ESTILO_SEVERIDAD: Record<SeveridadObservacion, string> = {
-  alta: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
-  media: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  baja: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300",
-};
+  const pasosTrazados =
+    actual >= 0 ? PASOS.slice(0, actual + 1).map((paso) => PASOS_EN_PROCESO[paso]) : ["Preparando la solicitud"];
+  const progreso = actual >= 0 ? Math.round(((actual + 0.5) / PASOS.length) * 100) : 10;
 
-/** El dictamen del validador sobre la versión que llegó a revisión. */
-function Dictamen({ validacion, rondas }: { validacion: ValidacionIdea; rondas: number }) {
   return (
-    <div className={`${TARJETA} space-y-3`}>
-      <div className="flex items-start gap-2">
-        {validacion.pasa ? (
-          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        ) : (
-          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
-        )}
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-            {validacion.pasa
-              ? "El validador aprobó la idea."
-              : `El validador no aprobó la idea después de ${rondas} de ${MAX_RONDAS} versiones. Revisa sus observaciones antes de decidir.`}
-          </p>
-          <p className="text-sm text-slate-600 dark:text-slate-300">{validacion.resumen}</p>
+    <div className="relative isolate">
+      <HaloHugo />
+      <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
+        <AutoRefresco activo />
+
+        <div className="flex items-start gap-3.5">
+          <OrbeOxia className="mt-0.5 size-10" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <ThoughtLine
+              working
+              label={etiquetaActual}
+              steps={pasosTrazados}
+              collapsible={false}
+              fontSize={15}
+              glyph="none"
+            />
+            {ideacion.rondas > 1 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                El validador devolvió la primera versión. Hugo la corrige con sus observaciones.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-white/10">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 transition-all duration-700"
+              style={{ width: `${progreso}%` }}
+            />
+          </div>
+          <ol className="grid gap-2 sm:grid-cols-3">
+            {PASOS.map((paso, i) => {
+              const hecho = actual > i;
+              const activo = actual === i;
+              return (
+                <li
+                  key={paso}
+                  className={cn(
+                    "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-colors",
+                    activo && "bg-blue-50 font-medium text-blue-800 dark:bg-blue-500/15 dark:text-blue-200",
+                    hecho && "bg-emerald-50/70 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
+                    !hecho && !activo && "text-slate-400 dark:text-slate-500",
+                  )}
+                >
+                  {hecho ? (
+                    <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : activo ? (
+                    <Loader2 size={14} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+                  ) : (
+                    <Circle size={14} className="shrink-0 text-slate-300 dark:text-slate-600" />
+                  )}
+                  <span className="truncate">{ETIQUETAS_CORTAS[paso]}</span>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       </div>
-      {validacion.observaciones.length > 0 && (
-        <ul className="space-y-2">
-          {validacion.observaciones.map((o, i) => (
-            <li key={i} className="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-white/5">
-              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTILO_SEVERIDAD[o.severidad]}`}>{o.severidad}</span>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {ASPECTOS_VALIDACION[o.aspecto as AspectoValidacion] ?? o.aspecto}
-                </span>
-              </div>
-              <p className="text-slate-800 dark:text-slate-200">{o.detalle}</p>
-              <p className="mt-1 text-slate-500 dark:text-slate-400">{o.sugerencia}</p>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
