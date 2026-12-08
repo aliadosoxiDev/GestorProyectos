@@ -10,10 +10,12 @@ import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/ser
 import { validarDocumento } from "@/features/formulacion/server/agente-validador";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
-import { contextoFormulacion } from "@/features/formulacion/server/contexto";
+import { revisarFuentes } from "@/features/formulacion/fuentes";
+import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
   conservarHilo,
+  dictamen,
   grupoDelDocumento,
   gruposACorregir,
   MAX_RONDAS,
@@ -119,7 +121,10 @@ export const formularDocumentoFn = inngest.createFunction(
         const datos = await insumos();
         try {
           const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
-          return await validarDocumento({ contexto, documento: actual, proyectoId, ronda: numero });
+          const r = await validarDocumento({ contexto, documento: actual, proyectoId, ronda: numero });
+          // Las fuentes de las tablas se revisan con código: no cuesta una llamada y no se escapa ninguna.
+          const fuentes = revisarFuentes(actual, fuentesConocidas(datos));
+          return { ...r, validacion: dictamen({ ...r.validacion, observaciones: [...r.validacion.observaciones, ...fuentes] }) };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;

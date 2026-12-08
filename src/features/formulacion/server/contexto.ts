@@ -9,7 +9,7 @@ import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion"
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { nombreTipologia } from "@/features/proyectos/tipologias";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
-import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { INDICE, nombreReferencia, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
 import { descargarDocumento } from "@/lib/storage";
@@ -117,4 +117,17 @@ export async function contextoFormulacion(
     ],
     omitidos,
   };
+}
+
+/**
+ * Lo que una tabla del documento puede citar como fuente: los documentos del
+ * expediente, las fuentes de la idea aprobada y la biblioteca (normativa y
+ * plantillas). Ver `revisarFuentes`.
+ */
+export function fuentesConocidas({ documentos, idea }: Pick<InsumosFormulacion, "documentos" | "idea">): string[] {
+  return [
+    ...documentos.map((d) => d.nombre),
+    ...(idea?.fuentes ?? []).flatMap((f) => [f.titulo, f.url, f.documento].filter((x): x is string => Boolean(x))),
+    ...INDICE.documentos.flatMap((d) => [d.titulo, nombreReferencia(d)]),
+  ];
 }
