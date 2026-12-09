@@ -5,6 +5,7 @@ import { marcarFormatoLlenando } from "@/features/formatos/data/marcar-formato-l
 import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos-formatos";
 import { prepararFormatos } from "@/features/formatos/data/preparar-formatos";
 import { llenarFormato } from "@/features/formatos/server/llenar-formato";
+import { originalesSubidos } from "@/features/formatos/server/originales";
 import { flushTelemetria } from "@/lib/telemetry";
 import { inngest } from "../client";
 import { documentoRegistrado, formatosSolicitados } from "../events";
@@ -36,7 +37,7 @@ export const llenarFormatosFn = inngest.createFunction(
 
     const ids = await step.run("preparar", async () => {
       const { proyecto, perfil } = await insumos();
-      const { formatos } = formatosDelProyecto(datosFormatos(proyecto, perfil), perfil);
+      const { formatos } = formatosDelProyecto(datosFormatos(proyecto, perfil), perfil, new Set((await originalesSubidos()).keys()));
       const lista = formatos.map((f) => f.id);
       await prepararFormatos({ proyectoId, ideacionId, formatos: lista });
       return lista;

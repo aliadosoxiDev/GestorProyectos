@@ -4,15 +4,25 @@ import type { DocumentoRequisito, FaseProyecto, LineaInversion, Modalidad, Opcio
 export type HojaFormato = { nombre: string; hastaFila?: number };
 
 /**
+ * Cómo reconocer, entre los archivos que el equipo sube a la biblioteca desde
+ * la app, el original de un formato que no está en el repositorio: una
+ * plantilla de esa modalidad y esa fase cuyo título coincide.
+ */
+export type FormatoSubido = { modalidad: Modalidad; fase: FaseProyecto; titulo: RegExp };
+
+/**
  * Un formato de la ART que Hugo llena en Ideación con la idea aprobada. El id
  * es el de la biblioteca de referencia (`data/referencia/indice.json`), de
- * donde sale el archivo original. Cómo se llena cada uno está en
+ * donde sale el archivo original. Los que llevan `subido` no están en el
+ * repositorio: su original es el que el equipo sube a la biblioteca desde la
+ * app (ver `server/originales.ts`). Cómo se llena cada uno está en
  * `server/guias.ts`.
  */
 export type Formato = {
   id: string;
   nombre: string;
   entregable: DocumentoRequisito;
+  subido?: FormatoSubido;
 } & (
   | {
       archivo: "xlsx";
@@ -80,6 +90,20 @@ export const FORMATOS = {
     entregable: "carta",
     archivo: "docx",
   },
+  "anexo-9-oxi-r-carta-prefactibilidad": {
+    id: "anexo-9-oxi-r-carta-prefactibilidad",
+    nombre: "Carta de presentación en prefactibilidad (OXI-R)",
+    entregable: "carta",
+    archivo: "docx",
+    subido: { modalidad: "oxi_reconstruccion", fase: "prefactibilidad", titulo: /carta/i },
+  },
+  "anexo-10-oxi-r-carta-factibilidad": {
+    id: "anexo-10-oxi-r-carta-factibilidad",
+    nombre: "Carta de presentación en factibilidad (OXI-R)",
+    entregable: "carta",
+    archivo: "docx",
+    subido: { modalidad: "oxi_reconstruccion", fase: "factibilidad", titulo: /carta/i },
+  },
   "certificado-alcalde": { id: "certificado-alcalde", nombre: "Certificado del alcalde", entregable: "certificados", archivo: "docx" },
   "certificado-gobernador": { id: "certificado-gobernador", nombre: "Certificado del gobernador", entregable: "certificados", archivo: "docx" },
   "certificado-planeacion-municipal": {
@@ -123,6 +147,28 @@ export const FORMATOS = {
 
 export type IdFormato = keyof typeof FORMATOS;
 
+/** Lo que se mira de un archivo de la biblioteca para saber si es el original de un formato. */
+type ArchivoCandidato = {
+  titulo: string;
+  archivo: string;
+  modalidades?: Modalidad[];
+  fases?: FaseProyecto[];
+  subido?: unknown;
+};
+
+/** Si un archivo subido desde la app es el original de un formato: misma extensión, modalidad, fase y título. */
+export function esOriginalDe(formato: Formato, doc: ArchivoCandidato): boolean {
+  const { subido } = formato;
+  return Boolean(
+    subido &&
+      doc.subido &&
+      doc.archivo.toLowerCase().endsWith(`.${formato.archivo}`) &&
+      doc.modalidades?.includes(subido.modalidad) &&
+      doc.fases?.includes(subido.fase) &&
+      subido.titulo.test(doc.titulo),
+  );
+}
+
 /** Un formato que todavía no se puede llenar y por qué. */
 export type FormatoDiferido = { nombre: string; motivo: string };
 
@@ -164,12 +210,20 @@ function esDepartamental(datos: DatosFormatos) {
   return datos.municipios.length !== 1;
 }
 
-function cartaDe({ modalidad, opcion, fase }: DatosFormatos): IdFormato | FormatoDiferido {
+/**
+ * En OXI-R la carta es una sola para Fiducia y Convenio (Anexo 9 en
+ * prefactibilidad, Anexo 10 en factibilidad): no espera la opción, solo que el
+ * equipo haya subido el anexo a la biblioteca.
+ */
+function cartaDe({ modalidad, opcion, fase }: DatosFormatos, subidos: ReadonlySet<string>): IdFormato | FormatoDiferido {
   const nombre = "Carta de presentación";
-  if (modalidad === "oxi_reconstruccion") {
-    return { nombre, motivo: "La biblioteca no tiene los Anexos 9 y 10 del Manual OXI-R. Súbelos para que Hugo la llene." };
-  }
   if (!fase) return { nombre, motivo: "Falta la fase de presentación." };
+  if (modalidad === "oxi_reconstruccion") {
+    const [id, anexo]: [IdFormato, string] =
+      fase === "prefactibilidad" ? ["anexo-9-oxi-r-carta-prefactibilidad", "Anexo 9"] : ["anexo-10-oxi-r-carta-factibilidad", "Anexo 10"];
+    if (subidos.has(id)) return id;
+    return { nombre, motivo: `La biblioteca no tiene el ${anexo} del Manual OXI-R, la carta en ${fase}. Súbelo como plantilla de OXI-R en ${fase} para que Hugo la llene.` };
+  }
   if (!opcion) return { nombre, motivo: "Depende de la opción de vinculación (Fiducia o Convenio), que elige el contribuyente en Estructuración." };
   if (fase === "prefactibilidad") return opcion === "fiducia" ? "anexo-6-carta-prefactibilidad-fiducia" : "anexo-19-carta-prefactibilidad-convenio";
   return opcion === "fiducia" ? "carta-presentacion-factibilidad" : "anexo-22-carta-factibilidad-convenio";
@@ -179,13 +233,15 @@ function cartaDe({ modalidad, opcion, fase }: DatosFormatos): IdFormato | Format
  * Los formatos que Hugo llena para este proyecto, en el orden de la carpeta,
  * y los que quedan para después con su motivo. Los que necesitan costos o
  * estudios (presupuesto, cronograma, estructura de costos, precios
- * unitarios) no se llenan en Ideación.
+ * unitarios) no se llenan en Ideación. `subidos` son los formatos con
+ * `subido` cuyo original ya está en la biblioteca (ver
+ * `server/originales.ts`): los demás de ese tipo quedan para después.
  */
-export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea) {
+export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, subidos: ReadonlySet<string>) {
   const ids: IdFormato[] = [];
   const diferidos: FormatoDiferido[] = [];
 
-  const carta = cartaDe(datos);
+  const carta = cartaDe(datos, subidos);
   if (typeof carta === "string") ids.push(carta);
   else diferidos.push(carta);
 

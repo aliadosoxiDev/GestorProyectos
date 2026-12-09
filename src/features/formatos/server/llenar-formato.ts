@@ -7,6 +7,7 @@ import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../cat
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
 import { escribirDocx, parrafosDocx, textoParrafos } from "./docx";
+import { originalesSubidos } from "./originales";
 import { escribirXlsx, filtrarEscrituras, textoCuadricula } from "./xlsx";
 
 const TIPOS_MIME = {
@@ -14,11 +15,13 @@ const TIPOS_MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 } as const;
 
-/** Descarga el original del formato que subió `pnpm referencia:subir`. */
+/** Descarga el original del formato: el que subió `pnpm referencia:subir` o, si no está en el repositorio, el que el equipo subió desde la app. */
 async function original(formato: Formato) {
   const referencia = documentoPorId(formato.id);
-  if (!referencia) throw new Error(`El formato ${formato.id} no está en la biblioteca de referencia`);
-  return descargarDocumento(rutaOriginal(referencia));
+  if (referencia) return descargarDocumento(rutaOriginal(referencia));
+  const subido = formato.subido ? (await originalesSubidos()).get(formato.id as IdFormato) : undefined;
+  if (!subido) throw new Error(`El formato ${formato.id} no está en la biblioteca de referencia`);
+  return descargarDocumento(subido.subido.storagePath);
 }
 
 /**

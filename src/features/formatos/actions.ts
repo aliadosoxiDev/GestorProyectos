@@ -11,6 +11,7 @@ import { listarFormatos } from "./data/listar-formatos";
 import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
 import { prepararFormatos } from "./data/preparar-formatos";
 import { formatosEnProceso } from "./estados";
+import { originalesSubidos } from "./server/originales";
 
 /**
  * Vuelve a llenar los formatos del expediente con la última idea aprobada,
@@ -28,7 +29,11 @@ export async function llenarFormatos(proyectoId: string) {
 
   const insumos = await obtenerInsumosFormatos({ proyectoId: id, ideacionId: idea.id });
   if (!insumos) throw new Error("Proyecto no encontrado");
-  const { formatos } = formatosDelProyecto(datosFormatos(insumos.proyecto, insumos.perfil), insumos.perfil);
+  const { formatos } = formatosDelProyecto(
+    datosFormatos(insumos.proyecto, insumos.perfil),
+    insumos.perfil,
+    new Set((await originalesSubidos()).keys()),
+  );
   await prepararFormatos({ proyectoId: id, ideacionId: idea.id, formatos: formatos.map((f) => f.id) });
 
   await inngest.send(formatosSolicitados.create({ proyectoId: id, ideacionId: idea.id }));

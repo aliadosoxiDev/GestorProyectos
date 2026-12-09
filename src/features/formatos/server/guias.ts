@@ -12,6 +12,8 @@ const CERTIFICADO = `Es un modelo de certificado que firma la entidad territoria
 
 const CARTA = `Es la carta con que el contribuyente presenta el proyecto a la ART, en papelería de la empresa. Llena el nombre del proyecto, la ciudad (la capital del departamento del proyecto si no hay otra) y lo que la idea traiga (valor estimado si hay un costo estimado con fuente, tiempo de ejecución si la idea lo dice). El ID MGA no existe todavía: déjalo vacío y ponlo en pendientes. Quien firma es el representante legal del contribuyente: si el contribuyente no se conoce, deja "XXXXXX" y ponlo en pendientes. Quita las instrucciones de la plantilla entre paréntesis que no aplican.`;
 
+const CARTA_OXI_R = `${CARTA} Es la carta de OXI-R (Decreto 1389 de 2026), una sola para Fiducia y Convenio: en la referencia y en la columna "Opción del Mecanismo" deja solo la opción del proyecto si se conoce (y borra la otra). Si no se conoce, déjalas y pon en pendientes que la opción la elige el contribuyente. "Sector" va con la línea de inversión del proyecto. Quita la nota de vivienda de interés social si el proyecto no es de esa línea.`;
+
 export const GUIAS: Record<IdFormato, string> = {
   "plantilla-requerimientos-mga": `Es la plantilla en Excel con los capítulos de la MGA, para pasarlos después a la MGA Web. Llénala con el perfil de la idea. Celdas:
 - Hoja "Nombre del proyecto": B2 proceso (construcción, mejoramiento, dotación...), B3 objeto, B4 región (usa la tabla de regiones de las filas 10 a 15 de la misma hoja), B5 sector, B6 tipo de inversión, B7 tipología.
@@ -37,6 +39,8 @@ Valora solo las amenazas que la investigación o los documentos muestren para el
   "anexo-19-carta-prefactibilidad-convenio": CARTA,
   "carta-presentacion-factibilidad": CARTA,
   "anexo-22-carta-factibilidad-convenio": CARTA,
+  "anexo-9-oxi-r-carta-prefactibilidad": CARTA_OXI_R,
+  "anexo-10-oxi-r-carta-factibilidad": `${CARTA_OXI_R} La fase de la referencia es factibilidad. El ministerio del sector reemplaza "XXXXX".`,
 
   "certificado-alcalde": `${CERTIFICADO} Lo firma el alcalde del municipio del proyecto.`,
   "certificado-gobernador": `${CERTIFICADO} Lo firma el gobernador del departamento del proyecto.`,

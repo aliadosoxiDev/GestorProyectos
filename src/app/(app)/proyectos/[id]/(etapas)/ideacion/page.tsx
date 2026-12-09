@@ -8,6 +8,7 @@ import type { FormatoLlenado, Ideacion as IdeacionRegistro } from "@/db/schema";
 import { datosFormatos, formatosDelProyecto } from "@/features/formatos/catalogo";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
+import { originalesSubidos } from "@/features/formatos/server/originales";
 import { formatosEnProceso } from "@/features/formatos/estados";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { PasoIdeacion, type EstadoPasoIdeacion } from "@/features/ideacion/components/paso-ideacion";
@@ -59,11 +60,12 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, ideacion, aprobada, formatos] = await Promise.all([
+  const [proyecto, ideacion, aprobada, formatos, subidos] = await Promise.all([
     obtenerProyecto(id),
     obtenerUltimaIdeacion(id),
     obtenerIdeaAprobada(id),
     listarFormatos(id),
+    originalesSubidos(),
   ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("ideacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
@@ -71,7 +73,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const enIdeacion = proyecto.estado === "ideacion";
   const docs = documentosExpediente(proyecto);
   const hayAprobada = Boolean(aprobada);
-  const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil).diferidos : [];
+  const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil, new Set(subidos.keys())).diferidos : [];
 
   const pasoIdea = estadoPasoIdea(ideacion);
   const pasoFormatos = estadoPasoFormatos(hayAprobada, formatos);

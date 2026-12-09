@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { documentoPorId } from "@/features/referencia/server/referencia";
-import { FORMATOS, formatosDelProyecto, type DatosFormatos } from "../catalogo";
+import { esOriginalDe, FORMATOS, formatosDelProyecto, type DatosFormatos } from "../catalogo";
 import { GUIAS } from "./guias";
 
 const perfil = (texto = "Estudiantes de secundaria de colegios públicos") =>
@@ -17,22 +17,29 @@ const base: DatosFormatos = {
   municipios: ["Pereira"],
 };
 
-const ids = (datos: Partial<DatosFormatos>, p = perfil()) => formatosDelProyecto({ ...base, ...datos }, p).formatos.map((f) => f.id);
+const SIN_SUBIDOS = new Set<string>();
+const ids = (datos: Partial<DatosFormatos>, p = perfil(), subidos = SIN_SUBIDOS) =>
+  formatosDelProyecto({ ...base, ...datos }, p, subidos).formatos.map((f) => f.id);
 
 describe("FORMATOS", () => {
   it("cada formato está en la biblioteca de referencia, con la misma extensión y con su guía", () => {
     for (const formato of Object.values(FORMATOS)) {
+      expect(GUIAS[formato.id].length, formato.id).toBeGreaterThan(50);
+      // Los que se suben desde la app no están en el repositorio.
+      if ("subido" in formato) {
+        expect(documentoPorId(formato.id), formato.id).toBeNull();
+        continue;
+      }
       const doc = documentoPorId(formato.id);
       expect(doc, formato.id).not.toBeNull();
       expect(doc!.archivo.toLowerCase().endsWith(`.${formato.archivo}`), formato.id).toBe(true);
-      expect(GUIAS[formato.id].length, formato.id).toBeGreaterThan(50);
     }
   });
 });
 
 describe("formatosDelProyecto", () => {
   it("sin opción de vinculación deja la carta para después con su motivo", () => {
-    const { formatos, diferidos } = formatosDelProyecto(base, perfil());
+    const { formatos, diferidos } = formatosDelProyecto(base, perfil(), SIN_SUBIDOS);
     expect(formatos.map((f) => f.id)).toEqual([
       "plantilla-requerimientos-mga",
       "anexo-8-matriz-riesgos",
@@ -47,7 +54,31 @@ describe("formatosDelProyecto", () => {
     expect(ids({ opcion: "convenio" })).toContain("anexo-19-carta-prefactibilidad-convenio");
     expect(ids({ opcion: "fiducia", fase: "factibilidad" })).toContain("carta-presentacion-factibilidad");
     expect(ids({ opcion: "convenio", fase: "factibilidad" })).toContain("anexo-22-carta-factibilidad-convenio");
-    expect(ids({ opcion: "fiducia", modalidad: "oxi_reconstruccion" }).some((id) => id.includes("carta"))).toBe(false);
+  });
+
+  it("en OXI-R llena el Anexo 9 o 10 si está en la biblioteca, sin esperar la opción", () => {
+    const subidos = new Set(["anexo-9-oxi-r-carta-prefactibilidad", "anexo-10-oxi-r-carta-factibilidad"]);
+    expect(ids({ modalidad: "oxi_reconstruccion" }, perfil(), subidos)).toContain("anexo-9-oxi-r-carta-prefactibilidad");
+    expect(ids({ modalidad: "oxi_reconstruccion", fase: "factibilidad" }, perfil(), subidos)).toContain("anexo-10-oxi-r-carta-factibilidad");
+
+    const { formatos, diferidos } = formatosDelProyecto({ ...base, modalidad: "oxi_reconstruccion" }, perfil(), SIN_SUBIDOS);
+    expect(formatos.some((f) => f.entregable === "carta")).toBe(false);
+    expect(diferidos).toEqual([expect.objectContaining({ motivo: expect.stringContaining("Anexo 9") })]);
+  });
+
+  it("reconoce el original subido por modalidad, fase, extensión y título", () => {
+    const doc = {
+      id: "anexo-9-formato-carta",
+      titulo: "Anexo 9 Formato carta de presentación de proyecto en prefactibilidad OxI-R",
+      archivo: "anexo-9.docx",
+      modalidades: ["oxi_reconstruccion"],
+      fases: ["prefactibilidad"],
+      subido: { storagePath: "referencia/app/x.docx", mimeType: "", estado: "texto", ubicacionPendiente: false },
+    } as unknown as Parameters<typeof esOriginalDe>[1];
+    expect(esOriginalDe(FORMATOS["anexo-9-oxi-r-carta-prefactibilidad"], doc)).toBe(true);
+    expect(esOriginalDe(FORMATOS["anexo-10-oxi-r-carta-factibilidad"], doc)).toBe(false);
+    expect(esOriginalDe(FORMATOS["anexo-9-oxi-r-carta-prefactibilidad"], { ...doc, subido: undefined })).toBe(false);
+    expect(esOriginalDe(FORMATOS["anexo-9-oxi-r-carta-prefactibilidad"], { ...doc, archivo: "anexo-9.pdf" })).toBe(false);
   });
 
   it("firma la gobernación si es la entidad o si el proyecto cubre varios municipios", () => {
