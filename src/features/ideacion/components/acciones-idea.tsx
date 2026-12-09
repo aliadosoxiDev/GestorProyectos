@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Loader2, MessageSquarePlus, PencilLine, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { cn } from "@/lib/utils";
 import { revisarIdea, solicitarIdea } from "../actions";
 
@@ -50,24 +51,21 @@ export function SolicitarIdea({ proyectoId, secundario = false }: { proyectoId: 
 
   if (secundario && !abierto) {
     return (
-      <button
-        type="button"
-        onClick={() => setAbierto(true)}
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-      >
-        <RotateCcw size={14} />
-        Volver a idear
-      </button>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setAbierto(true)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+        >
+          <RotateCcw size={14} />
+          Volver a idear
+        </button>
+      </div>
     );
   }
 
-  return (
-    <motion.div
-      initial={secundario && !reducir ? { opacity: 0, y: 6 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducir ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="space-y-3"
-    >
+  const formulario = (
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-slate-500 dark:text-slate-400">Sugerencias:</span>
         {SUGERENCIAS.map((s) => (
@@ -118,6 +116,29 @@ export function SolicitarIdea({ proyectoId, secundario = false }: { proyectoId: 
           {pendiente ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
           {pendiente ? "Iniciando…" : "Idear con Hugo"}
         </motion.button>
+      </div>
+    </div>
+  );
+
+  // En el panel inicial la superficie de Hugo la pone el contenedor. Al volver a idear, la trae consigo.
+  if (!secundario) return formulario;
+
+  return (
+    <motion.div
+      initial={reducir ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducir ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="relative isolate"
+    >
+      <HaloHugo />
+      <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
+        <div className="space-y-1.5">
+          <MarcaHugo />
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            Hugo arma una idea nueva desde cero. Vuelve a investigar el territorio y lee el expediente actual.
+          </p>
+        </div>
+        {formulario}
       </div>
     </motion.div>
   );

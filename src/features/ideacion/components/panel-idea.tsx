@@ -76,8 +76,12 @@ export function PanelIdea({
           </p>
         </div>
         {editable && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]">
-            <SolicitarIdea proyectoId={proyectoId} />
+          <div className="relative isolate">
+            <HaloHugo />
+            <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
+              <MarcaHugo />
+              <SolicitarIdea proyectoId={proyectoId} />
+            </div>
           </div>
         )}
       </div>

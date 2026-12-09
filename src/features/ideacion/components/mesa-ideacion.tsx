@@ -71,9 +71,7 @@ export function MesaIdeacion({
       {enRevision && <RevisionIdea ideacionId={ideacion.id} borradorAjuste={borrador} />}
 
       {ideacion.estado !== "esperando_revision" && editable && (
-        <div className="flex justify-end">
-          <SolicitarIdea proyectoId={proyectoId} secundario />
-        </div>
+        <SolicitarIdea proyectoId={proyectoId} secundario />
       )}
     </div>
   );
