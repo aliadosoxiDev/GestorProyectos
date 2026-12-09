@@ -49,6 +49,13 @@ export const ideacionRespondida = eventType("ideacion/respondida", {
   }),
 });
 
+/** El equipo detuvo la ideación en curso antes de que terminara. */
+export const ideacionCancelada = eventType("ideacion/cancelada", {
+  schema: z.object({
+    ideacionId: z.uuid(),
+  }),
+});
+
 /** Se pide al agente formulador que redacte (o ajuste) el documento técnico de un proyecto en formulación. */
 export const formulacionSolicitada = eventType("formulacion/solicitada", {
   schema: z.object({

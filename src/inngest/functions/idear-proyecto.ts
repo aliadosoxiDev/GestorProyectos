@@ -12,7 +12,7 @@ import { MAX_RONDAS, textoObservaciones } from "@/features/ideacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetry";
 import { inngest } from "../client";
-import { ideacionRespondida, ideacionSolicitada } from "../events";
+import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
 
 /** Cuánto espera Hugo las respuestas del equipo antes de dar la ideación por vencida. */
 const ESPERA_RESPUESTAS = "7d";
@@ -36,6 +36,7 @@ export const idearProyectoFn = inngest.createFunction(
   {
     id: "idear-proyecto",
     triggers: [ideacionSolicitada],
+    cancelOn: [{ event: ideacionCancelada, match: "data.ideacionId" }],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     onFailure: async ({ event, error }) => {
@@ -46,6 +47,13 @@ export const idearProyectoFn = inngest.createFunction(
   async ({ event, step }) => {
     const { ideacionId } = event.data;
 
+    // Si la ideación ya no está trabajando (se canceló o se dio por vencida), la corrida para.
+    const avanzar = async (valores: Omit<Parameters<typeof avanzarIdeacion>[0], "ideacionId">) => {
+      if (!(await avanzarIdeacion({ ideacionId, ...valores }))) {
+        throw new NonRetriableError(`La ideación ${ideacionId} ya no está en proceso`);
+      }
+    };
+
     const insumos = async () => {
       const datos = await obtenerInsumosIdeacion(ideacionId);
       if (!datos) throw new NonRetriableError(`La ideación ${ideacionId} o su proyecto no existen`);
@@ -53,11 +61,11 @@ export const idearProyectoFn = inngest.createFunction(
     };
 
     const investigacion = await step.run("investigar", async () => {
-      await avanzarIdeacion({ ideacionId, estado: "investigando" });
+      await avanzar({ estado: "investigando" });
       const { proyecto, documentos, indicaciones } = await insumos();
       try {
         const resultado = await investigarTerritorio(proyecto, { indicaciones, documentos: documentos.map((d) => d.nombre) });
-        await avanzarIdeacion({ ideacionId, estado: "ideando", investigacion: resultado?.informe || null });
+        await avanzar({ estado: "ideando", investigacion: resultado?.informe || null });
         return resultado;
       } finally {
         await flushTelemetria();
@@ -69,7 +77,7 @@ export const idearProyectoFn = inngest.createFunction(
     /** Una propuesta del ideador. Solo la primera puede traer preguntas en vez del perfil. */
     const idear = (id: string, numero: number, observaciones: string | null) =>
       step.run(id, async (): Promise<Idea> => {
-        await avanzarIdeacion({ ideacionId, estado: "ideando", rondas: numero });
+        await avanzar({ estado: "ideando", rondas: numero });
         const { proyecto, documentos, indicaciones, anterior, respuestas, yaPregunto } = await insumos();
         try {
           return await idearConDocumentos({
@@ -99,7 +107,11 @@ export const idearProyectoFn = inngest.createFunction(
     if (idea.preguntas.length > 0) {
       usos.push(idea.usage);
       const preguntas = idea.preguntas;
-      await step.run("guardar-preguntas", () => guardarPreguntasIdea({ ideacionId, preguntas }));
+      await step.run("guardar-preguntas", async () => {
+        if (!(await guardarPreguntasIdea({ ideacionId, preguntas }))) {
+          throw new NonRetriableError(`La ideación ${ideacionId} ya no está en proceso`);
+        }
+      });
       const respondida = await step.waitForEvent("esperar-respuestas", {
         event: ideacionRespondida,
         timeout: ESPERA_RESPUESTAS,
@@ -126,7 +138,7 @@ export const idearProyectoFn = inngest.createFunction(
       if (!propuesta.perfil) throw new Error("El ideador volvió a preguntar en vez de proponer el perfil");
 
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
-        await avanzarIdeacion({ ideacionId, estado: "validando" });
+        await avanzar({ estado: "validando" });
         const { proyecto, documentos, respuestas } = await insumos();
         try {
           return await validarPerfil({
@@ -156,8 +168,8 @@ export const idearProyectoFn = inngest.createFunction(
     if (!perfil || !validacion) throw new Error("La ideación terminó sin perfil");
     const suma = (campo: keyof Uso) => usos.reduce((total, u) => total + u[campo], 0);
 
-    await step.run("guardar-idea", () =>
-      guardarIdea({
+    await step.run("guardar-idea", async () => {
+      const guardada = await guardarIdea({
         ideacionId,
         perfil: perfil!,
         validacion: validacion!,
@@ -171,8 +183,9 @@ export const idearProyectoFn = inngest.createFunction(
           cacheEscritura: suma("cacheEscritura"),
           busquedasWeb: investigacion?.busquedas ?? 0,
         },
-      }),
-    );
+      });
+      if (!guardada) throw new NonRetriableError(`La ideación ${ideacionId} ya no está en proceso`);
+    });
 
     return { ideacionId, rondas: ronda, pasa: validacion.pasa };
   },

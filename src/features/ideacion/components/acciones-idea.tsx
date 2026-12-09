@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, Loader2, MessageSquarePlus, PencilLine, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { Check, Loader2, MessageSquarePlus, PencilLine, RotateCcw, Send, Sparkles, Square, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { cn } from "@/lib/utils";
-import { revisarIdea, solicitarIdea } from "../actions";
+import { cancelarIdea, revisarIdea, solicitarIdea } from "../actions";
 
 export const CAMPO =
   "w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60 dark:border-white/15 dark:bg-[#0e131e] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-500/20";
@@ -19,6 +19,38 @@ const SUGERENCIAS = [
 ] as const;
 
 export type BorradorAjuste = { texto: string; seq: number };
+
+/** Detiene una ideación en curso para poder lanzar otra sin esperar. */
+export function CancelarIdea({ ideacionId }: { ideacionId: string }) {
+  const [pendiente, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const detener = () => {
+    setError(null);
+    iniciar(async () => {
+      try {
+        await cancelarIdea({ ideacionId });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "No se pudo detener la ideación. Intenta de nuevo.");
+      }
+    });
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+      <button
+        type="button"
+        onClick={detener}
+        disabled={pendiente}
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+      >
+        {pendiente ? <Loader2 size={12} className="animate-spin" /> : <Square size={11} className="fill-current" />}
+        {pendiente ? "Deteniendo…" : "Detener ideación"}
+      </button>
+    </div>
+  );
+}
 
 /** Lanza la ideación, con sugerencias rápidas e indicaciones opcionales para Hugo. */
 export function SolicitarIdea({ proyectoId, secundario = false }: { proyectoId: string; secundario?: boolean }) {

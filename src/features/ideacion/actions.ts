@@ -5,16 +5,17 @@ import { z } from "zod";
 import type { RespuestaIdea } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { formatosSolicitados, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
+import { formatosSolicitados, ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { crearIdeacion } from "./data/crear-ideacion";
+import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
-import { ideacionEnProceso } from "./estados";
+import { ideacionEnProceso, limiteVencimiento } from "./estados";
 import { resolverRespuestas } from "./preguntas";
-import { respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
+import { cancelarIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
@@ -30,7 +31,15 @@ async function lanzar(valores: {
     basadaEn: valores.basadaEn?.id ?? null,
     respuestas: valores.basadaEn?.respuestas ?? [],
   });
-  await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId }));
+  try {
+    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId }));
+  } catch (err) {
+    await marcarIdeacionFallida({
+      ideacionId: ideacion.id,
+      error: err instanceof Error ? err.message : "No se pudo encolar la ideación",
+    });
+    throw err;
+  }
 }
 
 /**
@@ -47,9 +56,42 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
 
   const ultima = await obtenerUltimaIdeacion(proyectoId);
   if (ultima?.estado === "esperando_respuestas") throw new Error("Hugo espera tus respuestas para seguir con la idea");
-  if (ultima && ideacionEnProceso(ultima.estado)) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
+  if (ultima && ideacionEnProceso(ultima.estado)) {
+    // Una corrida cancelada o perdida en Inngest deja la ideación en proceso: si no avanza hace rato, se da por vencida.
+    const vencida = await marcarIdeacionFallida({
+      ideacionId: ultima.id,
+      error: "Hugo dejó de avanzar y se dio por vencida.",
+      sinAvanzarDesde: limiteVencimiento(),
+    });
+    if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
+  }
 
   await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null });
+  refresh();
+}
+
+/**
+ * Detiene una ideación en curso (por ejemplo si el servidor se reinició y la
+ * corrida se perdió) para que el equipo pueda volver a idear sin esperar.
+ */
+export async function cancelarIdea(input: z.input<typeof cancelarIdeaSchema>) {
+  await requireUser();
+  const { ideacionId } = cancelarIdeaSchema.parse(input);
+
+  const ideacion = await obtenerIdeacion(ideacionId);
+  if (!ideacion) throw new Error("Ideación no encontrada");
+
+  const detenida = await marcarIdeacionFallida({
+    ideacionId: ideacion.id,
+    error: "La detuvo el equipo antes de terminar.",
+  });
+  if (!detenida) throw new Error("La ideación ya no está en proceso");
+
+  try {
+    await inngest.send(ideacionCancelada.create({ ideacionId: ideacion.id }));
+  } catch (err) {
+    console.warn("cancelarIdea: no se pudo avisar a Inngest:", err);
+  }
   refresh();
 }
 

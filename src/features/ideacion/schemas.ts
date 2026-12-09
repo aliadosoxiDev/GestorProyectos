@@ -13,6 +13,10 @@ export const solicitudIdeaSchema = z.object({
   indicaciones: indicaciones.nullable(),
 });
 
+export const cancelarIdeaSchema = z.object({
+  ideacionId: z.uuid(),
+});
+
 /** Decisión humana sobre la idea. Pedir ajustes exige decir cuáles. */
 export const revisionIdeaSchema = z.discriminatedUnion("aprobada", [
   z.object({ ideacionId: z.uuid(), aprobada: z.literal(true), comentario: indicaciones.nullable() }),

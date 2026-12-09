@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ideaciones, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
+import { ESTADOS_IDEACION_TRABAJANDO, ideaciones, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 
 export type ConsumoIdeacion = {
   entrada: number;
@@ -11,7 +11,10 @@ export type ConsumoIdeacion = {
   busquedasWeb: number;
 };
 
-/** La idea validada queda esperando la revisión humana. */
+/**
+ * La idea validada queda esperando la revisión humana. Devuelve false si la
+ * ideación ya no está trabajando (se canceló o se dio por vencida).
+ */
 export async function guardarIdea({
   ideacionId,
   perfil,
@@ -29,7 +32,7 @@ export async function guardarIdea({
   omitidos: string[];
   consumo: ConsumoIdeacion;
 }) {
-  await db
+  const guardadas = await db
     .update(ideaciones)
     .set({
       estado: "esperando_revision",
@@ -44,5 +47,7 @@ export async function guardarIdea({
       tokensCacheEscritura: consumo.cacheEscritura,
       busquedasWeb: consumo.busquedasWeb,
     })
-    .where(eq(ideaciones.id, ideacionId));
+    .where(and(eq(ideaciones.id, ideacionId), inArray(ideaciones.estado, [...ESTADOS_IDEACION_TRABAJANDO])))
+    .returning({ id: ideaciones.id });
+  return guardadas.length > 0;
 }

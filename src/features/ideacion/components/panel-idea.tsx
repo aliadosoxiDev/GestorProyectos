@@ -5,8 +5,8 @@ import { OrbeOxia } from "@/components/orbe-oxia";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { Ideacion } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { ideacionEnProceso, PASOS_EN_PROCESO } from "../estados";
-import { SolicitarIdea } from "./acciones-idea";
+import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
+import { CancelarIdea, SolicitarIdea } from "./acciones-idea";
 import { MesaIdeacion } from "./mesa-ideacion";
 import { PreguntasIdea } from "./preguntas-idea";
 
@@ -64,27 +64,27 @@ export function PanelIdea({
     return <PreguntasIdea ideacionId={ideacion.id} preguntas={ideacion.preguntas} editable={editable} />;
   }
 
-  if (ideacionEnProceso(ideacion.estado)) return <EnProceso ideacion={ideacion} />;
+  if (ideacionVencida(ideacion)) {
+    return (
+      <AlertaReintento
+        proyectoId={proyectoId}
+        editable={editable}
+        tono="alerta"
+        mensaje="Hugo dejó de avanzar hace más de una hora. Vuelve a pedir la idea y se descarta esta corrida."
+      />
+    );
+  }
+
+  if (ideacionEnProceso(ideacion.estado)) return <EnProceso ideacion={ideacion} editable={editable} />;
 
   if (ideacion.estado === "fallida" || !ideacion.perfil || !ideacion.validacion) {
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
-          <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
-          <p className="text-sm text-red-800 dark:text-red-200">
-            La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}
-          </p>
-        </div>
-        {editable && (
-          <div className="relative isolate">
-            <HaloHugo />
-            <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
-              <MarcaHugo />
-              <SolicitarIdea proyectoId={proyectoId} />
-            </div>
-          </div>
-        )}
-      </div>
+      <AlertaReintento
+        proyectoId={proyectoId}
+        editable={editable}
+        tono="error"
+        mensaje={`La ideación falló: ${ideacion.error ?? "ocurrió un error inesperado."}`}
+      />
     );
   }
 
@@ -103,6 +103,50 @@ export function PanelIdea({
   );
 }
 
+const ESTILOS_ALERTA = {
+  alerta: {
+    caja: "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/40",
+    icono: "text-amber-600 dark:text-amber-400",
+    texto: "text-amber-900 dark:text-amber-200",
+  },
+  error: {
+    caja: "border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-950/40",
+    icono: "text-red-600 dark:text-red-400",
+    texto: "text-red-800 dark:text-red-200",
+  },
+} as const;
+
+function AlertaReintento({
+  proyectoId,
+  editable,
+  tono,
+  mensaje,
+}: {
+  proyectoId: string;
+  editable: boolean;
+  tono: keyof typeof ESTILOS_ALERTA;
+  mensaje: string;
+}) {
+  const estilo = ESTILOS_ALERTA[tono];
+  return (
+    <div className="space-y-4">
+      <div className={cn("flex items-start gap-3 rounded-2xl border p-4", estilo.caja)}>
+        <AlertCircle size={16} className={cn("mt-0.5 shrink-0", estilo.icono)} />
+        <p className={cn("text-sm", estilo.texto)}>{mensaje}</p>
+      </div>
+      {editable && (
+        <div className="relative isolate">
+          <HaloHugo />
+          <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
+            <MarcaHugo />
+            <SolicitarIdea proyectoId={proyectoId} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const PASOS = ["investigando", "ideando", "validando"] as const;
 const ETIQUETAS_CORTAS: Record<(typeof PASOS)[number], string> = {
   investigando: "1. Investigación",
@@ -110,7 +154,7 @@ const ETIQUETAS_CORTAS: Record<(typeof PASOS)[number], string> = {
   validando: "3. Validación",
 };
 
-function EnProceso({ ideacion }: { ideacion: Ideacion }) {
+function EnProceso({ ideacion, editable }: { ideacion: Ideacion; editable: boolean }) {
   const actual = PASOS.indexOf(ideacion.estado as (typeof PASOS)[number]);
   const etiquetaActual =
     ideacion.estado === "pendiente"
@@ -179,6 +223,11 @@ function EnProceso({ ideacion }: { ideacion: Ideacion }) {
               );
             })}
           </ol>
+          {editable && (
+            <div className="flex justify-end pt-1">
+              <CancelarIdea ideacionId={ideacion.id} />
+            </div>
+          )}
         </div>
       </div>
     </div>

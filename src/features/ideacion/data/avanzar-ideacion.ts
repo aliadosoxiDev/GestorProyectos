@@ -1,9 +1,13 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ideaciones } from "@/db/schema";
+import { ESTADOS_IDEACION_TRABAJANDO, ideaciones } from "@/db/schema";
 
-/** Marca en qué paso van los agentes, para que la página lo muestre. */
+/**
+ * Marca en qué paso van los agentes, para que la página lo muestre. Devuelve
+ * false si la ideación ya no está trabajando (se canceló, se dio por vencida
+ * o falló): la corrida no debe seguir.
+ */
 export async function avanzarIdeacion({
   ideacionId,
   estado,
@@ -16,8 +20,10 @@ export async function avanzarIdeacion({
   investigacion?: string | null;
   rondas?: number;
 }) {
-  await db
+  const avanzadas = await db
     .update(ideaciones)
     .set({ estado, ...(investigacion !== undefined && { investigacion }), ...(rondas !== undefined && { rondas }) })
-    .where(eq(ideaciones.id, ideacionId));
+    .where(and(eq(ideaciones.id, ideacionId), inArray(ideaciones.estado, [...ESTADOS_IDEACION_TRABAJANDO])))
+    .returning({ id: ideaciones.id });
+  return avanzadas.length > 0;
 }

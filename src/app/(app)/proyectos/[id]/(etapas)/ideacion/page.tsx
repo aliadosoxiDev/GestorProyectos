@@ -14,7 +14,7 @@ import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { PasoIdeacion, type EstadoPasoIdeacion } from "@/features/ideacion/components/paso-ideacion";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
-import { ideacionEnProceso, PASOS_EN_PROCESO } from "@/features/ideacion/estados";
+import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "@/features/ideacion/estados";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
@@ -26,6 +26,7 @@ export const metadata = { title: "Ideación" };
 function estadoPasoIdea(ideacion: IdeacionRegistro | undefined): { estado: EstadoPasoIdeacion; detalle: string } {
   if (!ideacion) return { estado: "actual", detalle: "Lista para idear" };
   if (ideacion.estado === "esperando_respuestas") return { estado: "actual", detalle: "Hugo tiene preguntas" };
+  if (ideacionVencida(ideacion)) return { estado: "alerta", detalle: "Sin avance, intenta de nuevo" };
   if (ideacionEnProceso(ideacion.estado)) {
     return { estado: "actual", detalle: PASOS_EN_PROCESO[ideacion.estado as keyof typeof PASOS_EN_PROCESO] ?? "Trabajando" };
   }

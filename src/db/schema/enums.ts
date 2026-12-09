@@ -123,6 +123,20 @@ export const estadoIdeacion = pgEnum("estado_ideacion", [
   "fallida",
 ]);
 
+/** Estados en que los agentes trabajan activamente (sin esperar respuesta del equipo). */
+export const ESTADOS_IDEACION_TRABAJANDO = [
+  "pendiente",
+  "investigando",
+  "ideando",
+  "validando",
+] as const satisfies readonly (typeof estadoIdeacion.enumValues)[number][];
+
+/** Estados en que la ideación sigue abierta (trabajando o esperando respuestas). */
+export const ESTADOS_IDEACION_ABIERTOS = [
+  ...ESTADOS_IDEACION_TRABAJANDO,
+  "esperando_respuestas",
+] as const satisfies readonly (typeof estadoIdeacion.enumValues)[number][];
+
 /**
  * Estado del llenado de un formato del expediente: Hugo lo diligencia con la
  * idea aprobada y lo deja en el expediente.
