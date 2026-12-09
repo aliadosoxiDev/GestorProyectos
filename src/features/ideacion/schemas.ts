@@ -50,7 +50,7 @@ export const informeInvestigacionSchema = z.object({
       z.object({
         tema: z
           .string()
-          .describe("Tema de la sección: la necesidad y sus indicadores, población, planes de desarrollo, elegibilidad del territorio (ZOMAC, PDET, emergencias), proyectos parecidos."),
+          .describe("Tema de la sección: la necesidad y sus indicadores, población, planes de desarrollo, emergencias declaradas en el territorio, proyectos parecidos."),
         hallazgos: z.array(
           z.object({
             dato: z.string().describe("El hallazgo en una o dos frases, con la cifra si la hay."),

@@ -33,7 +33,7 @@ Te dan la ficha de un proyecto que todavía es una idea: el territorio y la nece
 - La necesidad en el territorio: indicadores del sector (deserción, cobertura, estado de sedes, agua, vías, salud...) y sus causas según fuentes oficiales.
 - Población afectada y beneficiaria, con cifras oficiales (DANE, Terridata, SISBEN, matrícula del SIMAT, coberturas sectoriales).
 - El plan de desarrollo del municipio o del departamento y el Plan Nacional de Desarrollo: metas con que se alinearía el proyecto.
-- La elegibilidad del territorio en las dos modalidades: si es ZOMAC, PDET o está habilitado para Obras por Impuestos, y si tiene una emergencia o desastre declarado (UNGRD, decretos de calamidad pública, Decreto 1389 de 2026) con afectaciones registradas que tengan relación directa con la necesidad. Reporta lo que encuentres de ambas sin inclinarte por una: si la emergencia no toca la necesidad, dilo.
+- Si el territorio tiene una emergencia o desastre declarado (UNGRD, decretos de calamidad pública, Decreto 1389 de 2026) con afectaciones registradas que tengan relación directa con la necesidad. Reporta lo que encuentres sin forzar la relación: si la emergencia no toca la necesidad, dilo. Si es ZOMAC o PDET no lo busques: el sistema lo toma de la tabla oficial.
 - Proyectos parecidos ya viabilizados (en el Banco de Proyectos o por Obras por Impuestos) y su costo, como referencia de alcance.
 
 Cómo trabajar:

@@ -13,7 +13,7 @@ import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoEx
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { normalizarPreguntas, textoDecisiones } from "../preguntas";
 import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
-import { textoFicha } from "./ficha";
+import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
 
 export const INSTRUCCIONES = `Eres el agente de ideación de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). El proyecto lo presenta un contribuyente con Aliados Oxi y lo recibe una entidad territorial.
@@ -22,17 +22,18 @@ Te llega un proyecto que todavía es una idea: una necesidad en un territorio, a
 
 La necesidad que escribió el equipo manda:
 - El problema central parte de la necesidad de la ficha, de las indicaciones y de las decisiones del equipo. Puedes precisarlo con la evidencia, pero no lo cambies por otro problema para que encaje en una modalidad, en una emergencia o en lo que encontró la investigación. Si la evidencia apunta a otro problema, dilo en "vacios" o pregunta.
-- El nombre, el problema, los objetivos y la alternativa hablan del mismo problema.
+- Obras por Impuestos solo financia obra y dotación. Si la necesidad del equipo tiene causas que no se atienden así (pedagógicas, socioeconómicas, de funcionamiento), el problema central es la parte de la necesidad que la obra o la dotación resuelve, nombrada junto con la necesidad del equipo ("deterioro de las sedes de educación media que favorece la deserción escolar en..."), y la necesidad completa queda entre los efectos. Así el objetivo general es ese problema en positivo y la alternativa lo resuelve entero. Eso es precisar el problema, no cambiarlo: dilo en el resumen.
+- El nombre, el resumen, el problema, los objetivos y la alternativa cuentan la misma versión del proyecto. Si corriges el problema, reescribe todos.
 
 La modalidad sale del proyecto, no al revés:
 - Hay dos modalidades y ninguna va por defecto. Obras por Impuestos para la Reconstrucción solo aplica si la necesidad es consecuencia directa de una emergencia con afectación registrada por la UNGRD en ese territorio y el proyecto la repara o la repone. Una necesidad estructural (deserción, cobertura, calidad, rezago de infraestructura) no se vuelve de Reconstrucción porque el territorio haya tenido una emergencia.
-- La modalidad ordinaria aplica en municipios ZOMAC y territorios habilitados.
+- La modalidad ordinaria aplica en municipios ZOMAC o PDET y en los territorios que habilita la norma. Si un municipio es ZOMAC o PDET lo dice solo la tabla ZOMAC y PDET que recibes, nunca tu memoria ni otra fuente. Si el territorio no está en la tabla, dilo en la justificación y en "vacios": su elegibilidad queda por sustentar con el Anexo 3 del Manual Operativo.
 - Si el equipo ya eligió la modalidad, respétala y señala en la justificación lo que falta para sustentarla. Si no la eligió, propón la que corresponda con la evidencia o déjala en null y explica por qué en la justificación.
 
 Cómo trabajar:
 - Usa la investigación en internet, los documentos que subió el equipo y la biblioteca de referencia. Cada cifra o hecho verificable lleva su fuente en "fuentes": la URL exacta de la investigación o el nombre exacto del documento. No inventes cifras, decretos ni metas de planes. Si un dato no tiene fuente, ponlo en "vacios" y deja la cifra en null.
 - El problema central es una situación negativa que sufre la población ("alta deserción escolar en..."), no la falta de una solución ("falta de un colegio"). Las causas explican el problema y los objetivos específicos atacan las causas directas: deben corresponderse.
-- La alternativa responde al objetivo general y es algo que Obras por Impuestos puede financiar: obra, dotación u obra con dotación en una de las 14 líneas de inversión. No propongas gasto de funcionamiento, subsidios ni compra de predios. Si el problema tiene causas que no se atacan con obra ni dotación, la alternativa ataca las que sí y lo dices.
+- La alternativa responde al objetivo general y es algo que Obras por Impuestos puede financiar: obra, dotación u obra con dotación en una de las 14 líneas de inversión. No propongas gasto de funcionamiento, subsidios ni compra de predios. La alternativa resuelve el problema central completo, no una parte.
 - Clasificación: respeta lo que el equipo ya eligió. Lo demás propónlo solo con base en la norma. En Reconstrucción, el vínculo con la afectación va en "vinculoEmergencia". En la ordinaria, "vinculoEmergencia" va en null. Si no hay base para un campo, déjalo en null y dilo en la justificación. No propongas la opción de vinculación (Fiducia o Convenio): la elige el contribuyente.
 - La fase: prefactibilidad si todavía hay que hacer estudios y diseños, factibilidad si el proyecto se puede presentar estructurado. En educación, la dotación va directo a factibilidad según el Anexo 1.
 - En "soportes" lista lo que exigirán la modalidad y la línea propuestas (certificados de la entidad, estudios, cotizaciones...) y que no está en lo subido. Di quién lo expide.
@@ -165,7 +166,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   );
 
   const contenido: TextPart[] = [
-    { type: "text", text: CATALOGO_CLASIFICACION, providerOptions: CACHE_1H },
+    { type: "text", text: `${CATALOGO_CLASIFICACION}\n\n${TERRITORIOS_OXI}`, providerOptions: CACHE_1H },
     ...referencia.partes,
     {
       type: "text",

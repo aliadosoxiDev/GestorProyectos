@@ -7,17 +7,17 @@ import { textoDecisiones } from "../preguntas";
 import { salidaValidadorSchema } from "../schemas";
 import { dictamen } from "../validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";
-import { textoFicha } from "./ficha";
+import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
 
 export const INSTRUCCIONES = `Eres el agente validador de Aliados Oxi. Revisas con criterio de pasa o no pasa la idea de proyecto que propuso el agente de ideación, antes de que el equipo la apruebe y el proyecto pase a estructuración por Obras por Impuestos.
 
 Revisa, en este orden:
-- problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas y los efectos tienen sentido. Corresponde a la necesidad que escribió el equipo en la ficha, a sus indicaciones y a sus decisiones: si la idea la cambió por otro problema, severidad alta.
+- problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas y los efectos tienen sentido. Corresponde a la necesidad que escribió el equipo en la ficha, a sus indicaciones y a sus decisiones: si la idea la cambió por otro problema, severidad alta. Precisarla no es cambiarla: cuando la necesidad tiene causas que Obras por Impuestos no financia, el problema central puede ser la parte que la obra o la dotación resuelve, nombrada junto con la necesidad del equipo y con la necesidad completa entre los efectos. Revisa que el nombre y el resumen cuenten esa misma versión.
 - coherencia: los objetivos específicos atacan las causas directas, el objetivo general es el problema en positivo y la alternativa con sus productos lo resuelve.
-- territorio: la modalidad propuesta corresponde a la necesidad y el territorio puede usarla. En Reconstrucción, la necesidad es consecuencia directa de una afectación registrada por la UNGRD y el proyecto la repara. Una necesidad estructural no es de Reconstrucción. En la ordinaria, el territorio es ZOMAC o está habilitado. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
+- territorio: la modalidad propuesta corresponde a la necesidad y el territorio puede usarla. En Reconstrucción, la necesidad es consecuencia directa de una afectación registrada por la UNGRD y el proyecto la repara. Una necesidad estructural no es de Reconstrucción. En la ordinaria, el municipio es ZOMAC o PDET, o la idea declara que su elegibilidad queda por sustentar con el Anexo 3 del Manual Operativo. Si un municipio es ZOMAC o PDET lo dice solo la tabla ZOMAC y PDET que recibes, nunca tu memoria: si la idea afirma una clasificación que la tabla contradice, es un dato inventado de severidad alta. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
 - clasificacion: la línea de inversión, el tipo de intervención, la tipología y la fase corresponden a lo que se propone hacer, según el Anexo 1 y el manual. Respeta lo que el equipo ya eligió en la ficha: si choca con la idea, señálalo.
-- evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación o en los documentos. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta.
+- evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación, en los documentos o en la tabla ZOMAC y PDET, y esa fuente dice lo que la idea le atribuye. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta.
 - soportes: la lista de soportes incluye lo que la norma pide para esa modalidad y esa línea.
 - alcance: Obras por Impuestos puede financiarlo (obra, dotación u obra con dotación, no funcionamiento ni subsidios) y el costo estimado es razonable para lo que se propone.
 
@@ -60,6 +60,7 @@ export async function validarPerfil({
           {
             role: "user",
             content: [
+              { type: "text", text: TERRITORIOS_OXI },
               ...referencia.partes,
               { type: "text", text: textoInvestigacion(investigacion) },
               {

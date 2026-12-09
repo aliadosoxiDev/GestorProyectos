@@ -12,8 +12,8 @@ expediente, se crea en Estructuración y no pasa por aquí.
 2. La función de Inngest `idear-proyecto` (`inngest/functions/idear-proyecto.ts`):
    - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`): la
      necesidad tal como la escribió el equipo y sus indicadores, población, planes de desarrollo,
-     la elegibilidad del territorio en las dos modalidades (ZOMAC, PDET, emergencias declaradas
-     que toquen la necesidad) y proyectos parecidos. Hasta 8 búsquedas, que se cobran aparte de los tokens.
+     emergencias declaradas que toquen la necesidad y proyectos parecidos. No busca si el
+     territorio es ZOMAC o PDET: eso sale de la tabla oficial. Hasta 8 búsquedas, que se cobran aparte de los tokens.
      Con el worker local, el modelo busca con las herramientas `buscar_web` y `leer_pagina`
      (`lib/ai/busqueda-local.ts`) sobre el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
@@ -28,7 +28,18 @@ expediente, se crea en Estructuración y no pasa por aquí.
      Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la
      normativa de las dos: ninguna va por defecto. La modalidad sale de la necesidad, nunca al
      revés. El ideador no cambia el problema que escribió el equipo para que encaje en una
-     modalidad o en una emergencia.
+     modalidad o en una emergencia. Cuando la necesidad tiene causas que Obras por Impuestos no
+     financia (la deserción escolar, por ejemplo), el problema central es la parte que la obra o
+     la dotación resuelve, nombrada junto con la necesidad, y la necesidad completa queda entre
+     los efectos. El ideador y el validador aplican la misma regla, para que la alternativa
+     resuelva el problema entero sin que el validador lo lea como un cambio de problema.
+   - **Territorio**: si un municipio es ZOMAC o PDET lo dice la tabla de
+     `features/proyectos/territorios-oxi.ts` (344 municipios ZOMAC del Decreto 1650 de 2017 y
+     170 PDET del listado de la ART), nunca la memoria del modelo. El ideador y el validador la
+     reciben completa por departamento, y la ficha trae la focalización de los municipios que
+     eligió el equipo. Un municipio fuera de la tabla queda con la elegibilidad por sustentar
+     (Anexo 3 del Manual Operativo), y el validador marca como dato inventado una clasificación
+     que la tabla contradice.
    - **Pregunta** si hace falta. En la primera versión, y una sola vez por ideación, el ideador
      puede devolver hasta 3 preguntas (`MAX_PREGUNTAS`) en vez del perfil, cada una con su porqué
      y de 2 a 4 opciones (`features/ideacion/preguntas.ts`). Solo pregunta lo que cambia el

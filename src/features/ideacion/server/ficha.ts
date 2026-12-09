@@ -7,7 +7,36 @@ import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
 import { textoOrigen } from "@/features/proyectos/origenes";
 import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { focalizacion, FUENTE_TERRITORIOS, textoFocalizacion, textoTablaTerritorios } from "@/features/proyectos/territorios-oxi";
 import { nombreTipologia } from "@/features/proyectos/tipologias";
+
+/**
+ * La tabla oficial de municipios ZOMAC y PDET y las reglas territoriales de
+ * la modalidad ordinaria. El ideador y el validador la leen para no decidir
+ * la clasificación del territorio de memoria. No cambia entre proyectos: va
+ * en la parte que comparte el caché.
+ */
+export const TERRITORIOS_OXI = [
+  "=== MUNICIPIOS ZOMAC Y PDET ===",
+  `Fuente: Decreto 1650 de 2017 (ZOMAC) y Decreto Ley 893 de 2017 con el listado de la ART (PDET). Cítala en "fuentes" como documento "${FUENTE_TERRITORIOS}".`,
+  "Esta tabla es la única base para decir si un municipio es ZOMAC o PDET. Un municipio que no aparece no es ZOMAC ni PDET, aunque sea vecino de uno que sí, sea capital o pertenezca a un área metropolitana con municipios que sí lo son.",
+  "Territorio en la modalidad ordinaria según el Manual Operativo: en la opción Fiducia, municipios ZOMAC o PDET. En la opción Convenio, municipios ZOMAC, PDET o de departamentos amazónicos con menos de 85.000 habitantes. Fuera de eso, solo con los criterios del Anexo 3 del Manual Operativo (jurisdicciones no ZOMAC), que el proyecto tiene que sustentar.",
+  "Si la ficha no trae los municipios, ubícalos en la necesidad que escribió el equipo y búscalos aquí. Si no puedes ubicarlos, la focalización queda como vacío.",
+  "Por departamento:",
+  textoTablaTerritorios(),
+].join("\n");
+
+/** La focalización de los municipios que eligió el equipo, leída de la tabla. Nada si no eligió municipios. */
+function lineasFocalizacion({ departamento, municipios }: Proyecto): string[] {
+  if (!departamento || municipios.length === 0) return [];
+  return [
+    "Focalización según la tabla ZOMAC y PDET:",
+    ...municipios.map((m) => {
+      const f = focalizacion(departamento, m);
+      return `- ${m}: ${f ? textoFocalizacion(f) : "no aparece en la DIVIPOLA de ese departamento"}`;
+    }),
+  ];
+}
 
 /**
  * La ficha de un proyecto en ideación como la leen el ideador y el validador.
@@ -28,6 +57,7 @@ export function textoFicha(p: Proyecto): string {
     "=== FICHA DEL PROYECTO ===",
     ...lineasIdentidad(p),
     ...(origen ? [`Origen: ${origen}`] : []),
+    ...lineasFocalizacion(p),
     `Necesidad o problema que atiende, según el equipo: ${p.descripcion?.trim() || "no la escribieron"}`,
     decididos.length > 0
       ? `Clasificación que ya eligió el equipo (respétala):\n${decididos.map((d) => `- ${d}`).join("\n")}`
