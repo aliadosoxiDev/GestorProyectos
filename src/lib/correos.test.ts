@@ -27,16 +27,16 @@ describe("correoPermitido", () => {
 });
 
 describe("resolverAcceso", () => {
-  const entorno = { correos: ["ana@gmail.com"], dominios: [], admins: ["ana@gmail.com"], produccion: true };
+  const entorno = { admins: ["ana@gmail.com"], produccion: true };
 
-  it("la tabla autoriza y da el rol aunque el correo no esté en el entorno", () => {
+  it("cualquier cuenta autenticada con correo entra, aunque no esté en la tabla ni en el entorno", () => {
+    expect(resolverAcceso("otro@gmail.com", null, entorno)).toEqual({ autorizado: true, admin: false });
     expect(resolverAcceso("luis@gmail.com", "miembro", entorno)).toEqual({ autorizado: true, admin: false });
-    expect(resolverAcceso("luis@gmail.com", "admin", entorno)).toEqual({ autorizado: true, admin: true });
   });
 
-  it("el entorno sirve de respaldo cuando el correo no está en la tabla", () => {
+  it("la tabla o ADMIN_EMAILS dan rol admin", () => {
+    expect(resolverAcceso("luis@gmail.com", "admin", entorno)).toEqual({ autorizado: true, admin: true });
     expect(resolverAcceso("ana@gmail.com", null, entorno)).toEqual({ autorizado: true, admin: true });
-    expect(resolverAcceso("otro@gmail.com", null, entorno)).toEqual({ autorizado: false, admin: false });
   });
 
   it("ser miembro en la tabla no quita el admin que da el entorno", () => {
@@ -47,9 +47,9 @@ describe("resolverAcceso", () => {
     expect(resolverAcceso(null, "admin", entorno)).toEqual({ autorizado: false, admin: false });
   });
 
-  it("sin nada configurado solo permite fuera de producción", () => {
-    const vacio = { correos: [], dominios: [], admins: [] };
+  it("sin ADMIN_EMAILS solo da admin fuera de producción", () => {
+    const vacio = { admins: [] };
     expect(resolverAcceso("a@b.com", null, { ...vacio, produccion: false })).toEqual({ autorizado: true, admin: true });
-    expect(resolverAcceso("a@b.com", null, { ...vacio, produccion: true })).toEqual({ autorizado: false, admin: false });
+    expect(resolverAcceso("a@b.com", null, { ...vacio, produccion: true })).toEqual({ autorizado: true, admin: false });
   });
 });

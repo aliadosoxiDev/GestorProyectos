@@ -16,15 +16,13 @@ export type Usuario = {
 };
 
 /**
- * ¿El correo puede usar la app y editar los datos de referencia? Mira la
- * tabla `accesos` y, como respaldo, `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS`
- * y `ADMIN_EMAILS`. Sin nada configurado, solo se permite fuera de producción.
+ * Acceso del correo autenticado en Supabase Auth: toda cuenta con correo entra
+ * (el alta es por invitación). `accesos` (`rol = "admin"`) y `ADMIN_EMAILS`
+ * definen quién edita los datos de referencia.
  */
 export async function accesoDeCorreo(email: string | undefined | null): Promise<Acceso> {
   const rol = email ? await obtenerRolDeCorreo(email) : null;
   return resolverAcceso(email, rol, {
-    correos: env.allowedEmails,
-    dominios: env.allowedEmailDomains,
     admins: env.adminEmails,
     produccion: env.NODE_ENV === "production",
   });

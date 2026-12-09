@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { accesoDeCorreo, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { aceptarInvitacionSchema, entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
 import type { EstadoAcceso } from "./types";
@@ -11,11 +11,8 @@ import type { EstadoAcceso } from "./types";
 /**
  * Acceso con correo y contraseña (Supabase Auth). Son públicas por
  * naturaleza, salvo `cambiarContrasena` y `aceptarInvitacion`, que exigen la
- * sesión que abre el enlace de recuperación o de invitación. La lista de correos autorizados se revisa antes
- * de hablar con Supabase y otra vez en `requireUser`.
+ * sesión que abre el enlace de recuperación o de invitación.
  */
-
-const NO_AUTORIZADO = "Tu cuenta no está autorizada para usar esta herramienta.";
 
 /** Mensajes para los códigos de error de Supabase Auth que el usuario puede corregir. */
 function mensajeDeError(code: string | undefined): string {
@@ -49,7 +46,6 @@ export async function entrar(_prev: EstadoAcceso, formData: FormData): Promise<E
   const parsed = entrarSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
   const { correo, contrasena } = parsed.data;
-  if (!(await accesoDeCorreo(correo)).autorizado) return { mensaje: NO_AUTORIZADO };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: correo, password: contrasena });
@@ -63,7 +59,6 @@ export async function registrarse(_prev: EstadoAcceso, formData: FormData): Prom
   const parsed = registroSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
   const { nombre, correo, contrasena } = parsed.data;
-  if (!(await accesoDeCorreo(correo)).autorizado) return { mensaje: NO_AUTORIZADO };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -87,8 +82,6 @@ export async function recuperarContrasena(_prev: EstadoAcceso, formData: FormDat
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
   const { correo } = parsed.data;
   const exito = `Si ${correo} tiene una cuenta, recibirá un enlace para crear una nueva contraseña.`;
-  // Misma respuesta para correos no autorizados: no revela quién tiene acceso.
-  if (!(await accesoDeCorreo(correo)).autorizado) return { exito };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(correo, {

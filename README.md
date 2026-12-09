@@ -78,7 +78,7 @@ pnpm latex:start        # opcional: compilador LaTeX de Formulación (LATEX_URL 
 ```
 
 Luego completa a mano en `.env.local` lo que no es de Supabase (`ANTHROPIC_API_KEY`,
-`INNGEST_DEV=1`, `ALLOWED_EMAILS`…) y arranca en dos terminales `pnpm dev` y `pnpm inngest:dev`.
+`INNGEST_DEV=1`…) y arranca en dos terminales `pnpm dev` y `pnpm inngest:dev`.
 
 | Servicio | URL |
 |---|---|
@@ -101,8 +101,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `ADMIN_EMAILS` (ver [accesos](docs/operaciones/accesos.md)).
 - **Correo y contraseña en local**: no hay registro público. Invita tu correo desde Studio
   (*Authentication → Add user → Send invitation*) y abre el enlace en Mailpit
-  (`http://127.0.0.1:56324`), donde también llegan los de recuperación. Fuera de producción, sin
-  filas en `accesos`, cualquier correo invitado entra.
+  (`http://127.0.0.1:56324`), donde también llegan los de recuperación. Cualquier correo invitado entra.
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de
   redirección `http://127.0.0.1:56321/auth/v1/callback` y pon sus credenciales en `supabase/.env`
   (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`); luego

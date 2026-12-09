@@ -4,9 +4,10 @@ import { timestamps } from "./columnas";
 import { rolAcceso } from "./enums";
 
 /**
- * Correos autorizados para usar la app, administrados a mano desde el Table
- * Editor de Supabase. Se suman a `ALLOWED_EMAILS`, `ALLOWED_EMAIL_DOMAINS` y
- * `ADMIN_EMAILS`, que quedan como respaldo (ver `docs/operaciones/accesos.md`).
+ * Roles especiales por correo, administrados a mano desde el Table Editor de
+ * Supabase. El acceso a la app lo controlan las invitaciones de Supabase Auth;
+ * esta tabla (`rol = "admin"`) y `ADMIN_EMAILS` definen quién edita el
+ * catálogo de requisitos y la biblioteca (ver `docs/operaciones/accesos.md`).
  */
 export const accesos = pgTable(
   "accesos",

@@ -18,10 +18,7 @@ const schema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1),
   SUPABASE_STORAGE_BUCKET: z.string().default("documentos"),
 
-  // Acceso: solo correos o dominios autorizados (separados por coma).
-  ALLOWED_EMAILS: z.string().default(""),
-  ALLOWED_EMAIL_DOMAINS: z.string().default(""),
-  // Quiénes editan los datos de referencia (catálogo de requisitos). Sin lista, fuera de producción todos.
+  // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
 
   // IA: `anthropic` (API de Claude) o `local` (worker compatible con OpenAI en la red).
@@ -75,7 +72,5 @@ const lista = (valor: string) =>
 
 export const env = {
   ...parsed.data,
-  allowedEmails: lista(parsed.data.ALLOWED_EMAILS),
-  allowedEmailDomains: lista(parsed.data.ALLOWED_EMAIL_DOMAINS),
   adminEmails: lista(parsed.data.ADMIN_EMAILS),
 };

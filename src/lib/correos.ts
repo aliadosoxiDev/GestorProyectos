@@ -1,6 +1,6 @@
 /**
- * ¿El correo puede usar la app? Función pura (sin env) para poder probarla.
- * Sin lista configurada solo se permite fuera de producción.
+ * ¿El correo está en una lista explícita? Función pura (sin env) para poder
+ * probarla. Sin lista configurada solo se permite fuera de producción.
  */
 export function correoPermitido(
   email: string | undefined | null,
@@ -16,23 +16,22 @@ export function correoPermitido(
 export type Acceso = { autorizado: boolean; admin: boolean };
 
 /**
- * Acceso de un correo combinando la tabla `accesos` (`rol`, null si no está)
- * con las listas de entorno, que quedan como respaldo: basta con que una de
- * las dos lo permita.
+ * Acceso de un correo: el registro público está cerrado en Supabase Auth, así
+ * que toda cuenta existente (invitada desde Supabase) puede entrar sin
+ * repetirla en `.env` ni en `accesos`. La tabla `accesos` (`rol = "admin"`) y
+ * `ADMIN_EMAILS` definen quién edita el catálogo y la biblioteca.
  */
 export function resolverAcceso(
   email: string | undefined | null,
   rol: "miembro" | "admin" | null,
   {
-    correos,
-    dominios,
     admins,
     produccion,
-  }: { correos: string[]; dominios: string[]; admins: string[]; produccion: boolean },
+  }: { admins: string[]; produccion: boolean },
 ): Acceso {
   if (!email) return { autorizado: false, admin: false };
   return {
-    autorizado: rol !== null || correoPermitido(email, { correos, dominios, produccion }),
+    autorizado: true,
     admin: rol === "admin" || correoPermitido(email, { correos: admins, dominios: [], produccion }),
   };
 }
