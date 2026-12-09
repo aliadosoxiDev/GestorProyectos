@@ -163,8 +163,10 @@ fuera el Anexo 1 y la normativa común.
   firmada de un minuto. `pnpm referencia:subir "<carpeta>"` (y `:prod`) sube los originales al
   bucket de documentos en `referencia/<sha256>.<ext>`: una versión nueva queda junto a la anterior
   y no se pisa nada. Falla si un archivo no tiene la huella del índice.
-- El instructivo de la PIIP (58 MB) pasa del límite del bucket (50 MB) y no se sube. El visor no
-  lo muestra, y su descarga responde que el original no está disponible.
+- El instructivo de la PIIP pesa 58 MB, así que el bucket admite hasta 100 MB por archivo
+  (`supabase/config.toml` y `scripts/seed.ts`). Las subidas de la app siguen limitadas a 50 MB en
+  sus esquemas. Un proyecto alojado en el plan gratuito de Supabase tiene tope global de 50 MB: ahí
+  el instructivo no se sube y el visor responde que el original no está disponible.
 
 ## Pendientes
 

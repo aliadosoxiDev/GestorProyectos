@@ -79,7 +79,7 @@ async function main() {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
   const { data: existente } = await supabase.storage.getBucket(bucket);
   if (!existente) {
-    const { error } = await supabase.storage.createBucket(bucket, { public: false, fileSizeLimit: "50MB" });
+    const { error } = await supabase.storage.createBucket(bucket, { public: false, fileSizeLimit: "100MB" });
     if (error) throw error;
     console.log(`✓ Bucket privado "${bucket}" creado`);
   }

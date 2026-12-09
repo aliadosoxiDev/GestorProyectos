@@ -35,13 +35,15 @@ port = 56324
 
 [storage]
 enabled = true
-file_size_limit = "50MiB"
+file_size_limit = "100MiB"
 
 # Bucket privado de expedientes (SUPABASE_STORAGE_BUCKET). El navegador sube con
 # URL firmada y el servidor lee con la llave secreta, así que no lleva políticas.
+# El límite pasa de los 50 MB que la app acepta en las subidas porque aquí también
+# viven los originales de la biblioteca de referencia (el instructivo de la PIIP pesa 58 MB).
 [storage.buckets.documentos]
 public = false
-file_size_limit = "50MiB"
+file_size_limit = "100MiB"
 
 [auth]
 enabled = true
