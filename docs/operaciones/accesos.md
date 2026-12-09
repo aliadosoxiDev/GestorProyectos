@@ -33,7 +33,11 @@ Editar `supabase/config.toml` no cambia el proyecto remoto. En el panel:
   quedan activos: con el registro cerrado, Google solo deja entrar a cuentas que ya existen.
 - *Authentication → Emails → Templates → Invite user*: pega el contenido de
   `supabase/templates/invitacion.html`. El enlace usa `{{ .SiteURL }}`, así que la *Site URL* de
-  *URL Configuration* debe ser el dominio de producción.
+  *URL Configuration* debe ser el dominio de producción. Si aún no hay SMTP propio (Supabase no deja
+  editar plantillas sin configurarlo), la pantalla de `/login` también lee `#access_token` y `#error`
+  del enlace por defecto y redirige a `/login/aceptar-invitacion`. Ese enlace llega a la raíz y solo
+  pasa por `/login` cuando no hay sesión abierta: para probar una invitación desde una cuenta ya
+  conectada, abre el enlace en una ventana privada.
 - *Authentication → Emails → SMTP Settings*: un SMTP propio. El de Supabase envía muy pocos correos
   por hora.
 

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { BotonGoogle } from "@/features/auth/components/boton-google";
 import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
+import { ReceptorEnlaceHash } from "@/features/auth/components/receptor-enlace-hash";
 import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
 import { entrar } from "@/features/auth/actions";
 
@@ -31,6 +32,7 @@ export default function LoginPage(props: PageProps<"/login">) {
       <Suspense>
         <MensajeError searchParams={props.searchParams} />
       </Suspense>
+      <ReceptorEnlaceHash />
       <BotonGoogle />
       <div className="flex items-center gap-3 text-[11px] font-medium tracking-wider text-slate-400 uppercase dark:text-slate-500">
         <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
