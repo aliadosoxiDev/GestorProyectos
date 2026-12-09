@@ -92,13 +92,26 @@ describe("listarProyectos contra Postgres", () => {
     expect(await tarjeta(proyecto.id)).toMatchObject({ requisitosCumplen: 1, requisitosEvaluables: 2 });
   });
 
-  it("reporta actividadHugo solo cuando Hugo trabaja activamente en alguna etapa", async () => {
+  it("reporta actividadHugo cuando Hugo trabaja o espera respuesta o revisión", async () => {
     const ahora = new Date("2026-06-01T12:00:00Z");
     const haceDosHoras = new Date(ahora.getTime() - 2 * 60 * 60 * 1000);
     const haceMediaHora = new Date(ahora.getTime() - 30 * 60 * 1000);
     const haceDiezMin = new Date(ahora.getTime() - 10 * 60 * 1000);
 
-    const [sinTrabajo, enIdeacion, ideacionVencida, enFormatos, formatosVencidos, enEvaluacion, enFormulacion] = await Promise.all([
+    const [
+      sinTrabajo,
+      enIdeacion,
+      ideacionVencida,
+      conPreguntas,
+      ideaPorRevisar,
+      enFormatos,
+      formatosVencidos,
+      enEvaluacion,
+      enFormulacion,
+      docPorRevisar,
+    ] = await Promise.all([
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "ideacion" }),
       crearProyecto({ estado: "ideacion" }),
       crearProyecto({ estado: "ideacion" }),
       crearProyecto({ estado: "ideacion" }),
@@ -106,14 +119,17 @@ describe("listarProyectos contra Postgres", () => {
       crearProyecto({ estado: "ideacion" }),
       crearProyecto({ estado: "en_evaluacion" }),
       crearProyecto({ estado: "en_formulacion" }),
+      crearProyecto({ estado: "en_formulacion" }),
     ]);
 
     await db.insert(ideaciones).values([
       // Una corrida vieja sin cerrar no tapa la más reciente ya aprobada.
       { proyectoId: sinTrabajo.id, estado: "investigando", createdAt: haceDosHoras, updatedAt: haceDosHoras },
-      { proyectoId: sinTrabajo.id, estado: "esperando_respuestas", createdAt: haceDiezMin, updatedAt: haceDiezMin },
+      { proyectoId: sinTrabajo.id, estado: "aprobada", createdAt: haceDiezMin, updatedAt: haceDiezMin },
       { proyectoId: enIdeacion.id, estado: "investigando", createdAt: haceDiezMin, updatedAt: haceDiezMin },
       { proyectoId: ideacionVencida.id, estado: "ideando", createdAt: haceDosHoras, updatedAt: haceDosHoras },
+      { proyectoId: conPreguntas.id, estado: "esperando_respuestas", createdAt: haceDosHoras, updatedAt: haceDosHoras },
+      { proyectoId: ideaPorRevisar.id, estado: "esperando_revision", createdAt: haceDiezMin, updatedAt: haceDiezMin },
     ]);
 
     await db.insert(formatosLlenados).values([
@@ -123,27 +139,34 @@ describe("listarProyectos contra Postgres", () => {
 
     await db.insert(evaluaciones).values({ proyectoId: enEvaluacion.id, estado: "en_curso", createdAt: haceDiezMin, updatedAt: haceDiezMin });
 
-    await db.insert(formulaciones).values({
-      proyectoId: enFormulacion.id,
-      estado: "redactando",
-      createdAt: haceDiezMin,
-      updatedAt: haceDiezMin,
-    });
+    await db.insert(formulaciones).values([
+      { proyectoId: enFormulacion.id, estado: "redactando", createdAt: haceDiezMin, updatedAt: haceDiezMin },
+      { proyectoId: docPorRevisar.id, estado: "esperando_revision", createdAt: haceDiezMin, updatedAt: haceDiezMin },
+    ]);
 
     expect(await tarjeta(sinTrabajo.id, ahora)).toMatchObject({ actividadHugo: null });
     expect(await tarjeta(enIdeacion.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "ideacion", etiqueta: "Hugo investiga…" },
+      actividadHugo: { etapa: "ideacion", estado: "trabajando", etiqueta: "Hugo investiga…" },
     });
     expect(await tarjeta(ideacionVencida.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(conPreguntas.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "ideacion", estado: "esperando_respuesta", etiqueta: "Hugo tiene preguntas", accion: "Responder" },
+    });
+    expect(await tarjeta(ideaPorRevisar.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "ideacion", estado: "por_revisar", etiqueta: "Idea por revisar", accion: "Revisar" },
+    });
     expect(await tarjeta(enFormatos.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "formatos", etiqueta: "Hugo llena formatos…" },
+      actividadHugo: { etapa: "formatos", estado: "trabajando", etiqueta: "Hugo llena formatos…" },
     });
     expect(await tarjeta(formatosVencidos.id, ahora)).toMatchObject({ actividadHugo: null });
     expect(await tarjeta(enEvaluacion.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "evaluacion", etiqueta: "Hugo evalúa…" },
+      actividadHugo: { etapa: "evaluacion", estado: "trabajando", etiqueta: "Hugo evalúa…" },
     });
     expect(await tarjeta(enFormulacion.id, ahora)).toMatchObject({
-      actividadHugo: { etapa: "formulacion", etiqueta: "Hugo redacta…" },
+      actividadHugo: { etapa: "formulacion", estado: "trabajando", etiqueta: "Hugo redacta…" },
+    });
+    expect(await tarjeta(docPorRevisar.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "formulacion", estado: "por_revisar", etiqueta: "Documento por revisar", accion: "Revisar" },
     });
   });
 });

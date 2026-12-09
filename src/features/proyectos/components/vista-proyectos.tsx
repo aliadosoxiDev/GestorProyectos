@@ -44,31 +44,38 @@ function coincideBusqueda(proyecto: ProyectoResumen, consulta: string): boolean 
 export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResumen[]; actual: ModoVista }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<FiltroMetrica | null>(null);
-  const [soloHugo, setSoloHugo] = useState(false);
+  const [filtroHugo, setFiltroHugo] = useState<"trabajando" | "esperando_respuesta" | null>(null);
 
-  const hugoActivos = useMemo(() => proyectos.filter((p) => p.actividadHugo !== null).length, [proyectos]);
+  const hugoTrabajando = useMemo(
+    () => proyectos.filter((p) => p.actividadHugo?.estado === "trabajando").length,
+    [proyectos],
+  );
+  const hugoPreguntas = useMemo(
+    () => proyectos.filter((p) => p.actividadHugo?.estado === "esperando_respuesta").length,
+    [proyectos],
+  );
 
   const filtrados = useMemo(
     () =>
       proyectos.filter((p) => {
         if (filtro && !coincideFiltroMetrica(p, filtro)) return false;
-        if (soloHugo && !p.actividadHugo) return false;
+        if (filtroHugo && p.actividadHugo?.estado !== filtroHugo) return false;
         return coincideBusqueda(p, busqueda);
       }),
-    [proyectos, filtro, soloHugo, busqueda],
+    [proyectos, filtro, filtroHugo, busqueda],
   );
 
-  const hayFiltros = Boolean(filtro || soloHugo || busqueda.trim());
+  const hayFiltros = Boolean(filtro || filtroHugo || busqueda.trim());
 
   const limpiar = () => {
     setFiltro(null);
-    setSoloHugo(false);
+    setFiltroHugo(null);
     setBusqueda("");
   };
 
   return (
     <>
-      <AutoRefresco activo={hugoActivos > 0} />
+      <AutoRefresco activo={hugoTrabajando > 0} />
       <MetricasProyectos proyectos={proyectos} filtroActivo={filtro} onSeleccionarFiltro={setFiltro} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,21 +98,21 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
               </PopoverContent>
             </Popover>
           )}
-          {hugoActivos > 0 && (
+          {hugoTrabajando > 0 && (
             <button
               type="button"
-              aria-pressed={soloHugo}
-              onClick={() => setSoloHugo((v) => !v)}
+              aria-pressed={filtroHugo === "trabajando"}
+              onClick={() => setFiltroHugo((v) => (v === "trabajando" ? null : "trabajando"))}
               title="Mostrar solo los proyectos donde Hugo está trabajando"
               className={`inline-flex h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                soloHugo
+                filtroHugo === "trabajando"
                   ? "border-azul-marca bg-blue-50 text-azul-marca ring-2 ring-azul-marca/15 dark:border-azul-claro-marca dark:bg-azul-claro-marca/12 dark:text-azul-claro-marca dark:ring-azul-claro-marca/20"
                   : "border-blue-200/90 bg-white text-slate-700 ring-1 ring-blue-500/10 hover:border-blue-300 hover:bg-blue-50/40 dark:border-blue-400/25 dark:bg-[#121824] dark:text-slate-200 dark:ring-blue-400/10 dark:hover:border-blue-400/40"
               }`}
             >
               <OrbeOxia animado={false} className="size-4" />
               <ThoughtLine
-                label={hugoActivos === 1 ? "Hugo trabaja en 1 proyecto" : `Hugo trabaja en ${hugoActivos} proyectos`}
+                label={hugoTrabajando === 1 ? "Hugo trabaja en 1 proyecto" : `Hugo trabaja en ${hugoTrabajando} proyectos`}
                 working
                 glyph="none"
                 showTimer={false}
@@ -115,16 +122,32 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
               />
             </button>
           )}
+          {hugoPreguntas > 0 && (
+            <button
+              type="button"
+              aria-pressed={filtroHugo === "esperando_respuesta"}
+              onClick={() => setFiltroHugo((v) => (v === "esperando_respuesta" ? null : "esperando_respuesta"))}
+              title="Mostrar solo los proyectos donde Hugo espera tus respuestas"
+              className={`inline-flex h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                filtroHugo === "esperando_respuesta"
+                  ? "border-amber-500 bg-amber-50 text-amber-900 ring-2 ring-amber-500/20 dark:border-amber-400 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/25"
+                  : "border-amber-300/80 bg-amber-50/50 text-amber-900 hover:border-amber-400 hover:bg-amber-50 dark:border-amber-500/35 dark:bg-amber-500/[0.08] dark:text-amber-200 dark:hover:border-amber-400/55"
+              }`}
+            >
+              <OrbeOxia animado={false} className="size-4" />
+              <span>{hugoPreguntas === 1 ? "Hugo tiene preguntas (1)" : `Hugo tiene preguntas (${hugoPreguntas})`}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
-          {soloHugo && (
+          {filtroHugo && (
             <button
               type="button"
-              onClick={() => setSoloHugo(false)}
+              onClick={() => setFiltroHugo(null)}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-azul-marca/30 bg-blue-50 px-2.5 text-xs font-medium text-azul-marca transition-colors hover:bg-blue-100/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-azul-claro-marca/30 dark:bg-azul-claro-marca/12 dark:text-azul-claro-marca dark:hover:bg-azul-claro-marca/20"
             >
-              <span>Hugo trabajando</span>
+              <span>{filtroHugo === "trabajando" ? "Hugo trabajando" : "Hugo tiene preguntas"}</span>
               <X className="size-3.5" aria-hidden />
               <span className="sr-only">Quitar filtro de Hugo</span>
             </button>

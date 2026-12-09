@@ -331,15 +331,20 @@ function Tarjeta({
   const catalogo = catalogoDe(proyecto);
   const esperaRevision = proyecto.estado === "en_revision";
   const hugo = proyecto.actividadHugo;
+  const hugoTrabajando = hugo?.estado === "trabajando";
+  const hugoEsperandoRespuesta = hugo?.estado === "esperando_respuesta";
+  const hugoPorRevisar = hugo?.estado === "por_revisar";
   const hugoReemplazaBadge = Boolean(subestado && hugo && proyecto.estado === "en_evaluacion");
   return (
     <article
       className={`group rounded-md border bg-white p-3 text-left transition-all hover:shadow-sm dark:bg-[#141b29] ${
-        hugo
+        hugoTrabajando
           ? "border-blue-200/90 ring-1 ring-blue-500/15 hover:border-blue-300 dark:border-blue-400/30 dark:ring-blue-400/15 dark:hover:border-blue-400/45"
-          : esperaRevision
-            ? "border-amber-200 hover:border-amber-300 dark:border-amber-500/25 dark:hover:border-amber-500/40"
-            : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
+          : hugoEsperandoRespuesta
+            ? "border-amber-300/90 ring-1 ring-amber-500/15 hover:border-amber-400 dark:border-amber-500/35 dark:ring-amber-400/15 dark:hover:border-amber-400/50"
+            : esperaRevision || hugoPorRevisar
+              ? "border-amber-200 hover:border-amber-300 dark:border-amber-500/25 dark:hover:border-amber-500/40"
+              : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
       } ${levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""}`}
     >
       {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
@@ -367,8 +372,14 @@ function Tarjeta({
         </div>
       )}
       {hugo && !hugoReemplazaBadge && (
-        <div className="mb-2 flex items-center">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <IndicadorHugo actividad={hugo} />
+          {hugo.accion && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-amber-700 group-hover:underline dark:text-amber-300">
+              {hugo.accion}
+              <ArrowRight className="size-3" aria-hidden />
+            </span>
+          )}
         </div>
       )}
       <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">

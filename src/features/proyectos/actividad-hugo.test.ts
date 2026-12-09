@@ -2,50 +2,95 @@ import { describe, expect, it } from "vitest";
 import { resolverActividadHugo } from "./actividad-hugo";
 
 const SIN_TRABAJO = {
+  estadoProyecto: "ideacion" as const,
   ideacion: null,
   llenandoFormatos: false,
   evaluacion: null,
   formulacion: null,
-} as const;
+};
 
 describe("resolverActividadHugo", () => {
-  it("devuelve null cuando no hay procesos activos", () => {
+  it("devuelve null cuando no hay procesos activos ni esperas", () => {
     expect(resolverActividadHugo(SIN_TRABAJO)).toBeNull();
   });
 
-  it("ignora estados en espera humana o terminados", () => {
+  it("ignora estados cerrados o evaluaciones esperando revisión (ya tienen badge propio)", () => {
     expect(
       resolverActividadHugo({
-        ideacion: "esperando_respuestas",
+        estadoProyecto: "en_revision",
+        ideacion: "aprobada",
         llenandoFormatos: false,
         evaluacion: "esperando_revision",
-        formulacion: "aprobada",
+        formulacion: null,
       }),
     ).toBeNull();
   });
 
   it("identifica cada etapa activa de Hugo", () => {
-    expect(resolverActividadHugo({ ...SIN_TRABAJO, ideacion: "investigando" })).toMatchObject({
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "ideacion", ideacion: "investigando" })).toMatchObject({
       etapa: "ideacion",
+      estado: "trabajando",
       etiqueta: "Hugo investiga…",
     });
     expect(resolverActividadHugo({ ...SIN_TRABAJO, llenandoFormatos: true })).toMatchObject({
       etapa: "formatos",
+      estado: "trabajando",
       etiqueta: "Hugo llena formatos…",
     });
-    expect(resolverActividadHugo({ ...SIN_TRABAJO, evaluacion: "en_curso" })).toMatchObject({
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "en_evaluacion", evaluacion: "en_curso" })).toMatchObject({
       etapa: "evaluacion",
+      estado: "trabajando",
       etiqueta: "Hugo evalúa…",
     });
-    expect(resolverActividadHugo({ ...SIN_TRABAJO, formulacion: "redactando" })).toMatchObject({
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "en_formulacion", formulacion: "redactando" })).toMatchObject({
       etapa: "formulacion",
+      estado: "trabajando",
       etiqueta: "Hugo redacta…",
     });
+  });
+
+  it("detecta cuando Hugo espera respuestas o revisión humana en ideación y formulación", () => {
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "ideacion", ideacion: "esperando_respuestas" })).toMatchObject({
+      etapa: "ideacion",
+      estado: "esperando_respuesta",
+      etiqueta: "Hugo tiene preguntas",
+      accion: "Responder",
+    });
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "ideacion", ideacion: "esperando_revision" })).toMatchObject({
+      etapa: "ideacion",
+      estado: "por_revisar",
+      etiqueta: "Idea por revisar",
+      accion: "Revisar",
+    });
+    expect(resolverActividadHugo({ ...SIN_TRABAJO, estadoProyecto: "en_formulacion", formulacion: "esperando_revision" })).toMatchObject({
+      etapa: "formulacion",
+      estado: "por_revisar",
+      etiqueta: "Documento por revisar",
+      accion: "Revisar",
+    });
+  });
+
+  it("no muestra ideación ni formulación pendientes si el proyecto ya cambió de etapa", () => {
+    expect(
+      resolverActividadHugo({
+        ...SIN_TRABAJO,
+        estadoProyecto: "expediente",
+        ideacion: "esperando_respuestas",
+      }),
+    ).toBeNull();
+    expect(
+      resolverActividadHugo({
+        ...SIN_TRABAJO,
+        estadoProyecto: "listo",
+        formulacion: "esperando_revision",
+      }),
+    ).toBeNull();
   });
 
   it("prioriza la etapa más avanzada si coinciden tareas", () => {
     expect(
       resolverActividadHugo({
+        estadoProyecto: "en_formulacion",
         ideacion: "ideando",
         llenandoFormatos: true,
         evaluacion: "en_curso",
@@ -55,6 +100,7 @@ describe("resolverActividadHugo", () => {
 
     expect(
       resolverActividadHugo({
+        estadoProyecto: "ideacion",
         ideacion: "ideando",
         llenandoFormatos: true,
         evaluacion: null,

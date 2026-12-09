@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -55,9 +55,9 @@ const ultimaIdeacion = alias(ideaciones, "ultima_ideacion");
 const ideacionActiva = (limite: Date) =>
   db
     .select({
-      estado: sql<EstadoIdeacion | null>`case when ${and(
-        inArray(ultimaIdeacion.estado, [...ESTADOS_IDEACION_TRABAJANDO]),
-        gte(ultimaIdeacion.updatedAt, limite),
+      estado: sql<EstadoIdeacion | null>`case when ${or(
+        and(inArray(ultimaIdeacion.estado, [...ESTADOS_IDEACION_TRABAJANDO]), gte(ultimaIdeacion.updatedAt, limite)),
+        inArray(ultimaIdeacion.estado, ["esperando_respuestas", "esperando_revision"]),
       )} then ${ultimaIdeacion.estado} else null end`,
     })
     .from(ultimaIdeacion)
@@ -79,9 +79,9 @@ const ultimaFormulacion = alias(formulaciones, "ultima_formulacion");
 const formulacionActiva = (limite: Date) =>
   db
     .select({
-      estado: sql<EstadoFormulacion | null>`case when ${and(
-        inArray(ultimaFormulacion.estado, [...ESTADOS_FORMULACION_EN_PROCESO]),
-        gte(ultimaFormulacion.updatedAt, limite),
+      estado: sql<EstadoFormulacion | null>`case when ${or(
+        and(inArray(ultimaFormulacion.estado, [...ESTADOS_FORMULACION_EN_PROCESO]), gte(ultimaFormulacion.updatedAt, limite)),
+        eq(ultimaFormulacion.estado, "esperando_revision"),
       )} then ${ultimaFormulacion.estado} else null end`,
     })
     .from(ultimaFormulacion)
@@ -136,6 +136,7 @@ export async function listarProyectos(ahora = new Date()) {
   return filas.map(({ ideacionActiva: ideacion, llenandoFormatos: formatos, evaluacionActiva: evaluacion, formulacionActiva: formulacion, ...proyecto }) => ({
     ...proyecto,
     actividadHugo: resolverActividadHugo({
+      estadoProyecto: proyecto.estado,
       ideacion,
       llenandoFormatos: formatos,
       evaluacion,
