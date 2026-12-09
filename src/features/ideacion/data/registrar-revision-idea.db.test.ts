@@ -9,7 +9,7 @@ import { registrarRevisionIdea } from "./registrar-revision-idea";
 async function preparar(estado: (typeof ideaciones.$inferSelect)["estado"]) {
   const usuario = await crearUsuario();
   const proyecto = await crearProyecto({ estado: "ideacion" });
-  const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null });
+  const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null, respuestas: [] });
   await db.update(ideaciones).set({ estado }).where(eq(ideaciones.id, ideacion.id));
   return { usuario, ideacionId: ideacion.id };
 }

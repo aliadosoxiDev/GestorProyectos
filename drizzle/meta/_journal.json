@@ -239,6 +239,13 @@
       "when": 1796770293285,
       "tag": "0033_sour_lionheart",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796781268756,
+      "tag": "0034_soft_the_phantom",
+      "breakpoints": true
     }
   ]
 }

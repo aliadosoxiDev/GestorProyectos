@@ -6,7 +6,7 @@ import { documentos, ideaciones, proyectos } from "@/db/schema";
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
  * que se hayan subido (sin el contenido, que está en Storage), lo que pidió la
- * persona y, si se piden ajustes, la idea anterior con su revisión.
+ * persona, sus decisiones ante las preguntas de Hugo y, si se piden ajustes, la idea anterior con su revisión.
  * Devuelve null si la ideación o el proyecto no existen.
  */
 export async function obtenerInsumosIdeacion(ideacionId: string) {
@@ -33,6 +33,9 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     proyecto,
     documentos: docs,
     indicaciones: ideacion.indicaciones,
+    /** Hugo pregunta una sola vez por ideación. */
+    yaPregunto: ideacion.preguntas !== null,
+    respuestas: ideacion.respuestas,
     anterior: anterior?.perfil ? { perfil: anterior.perfil, comentario: anterior.comentarioRevision } : null,
   };
 }

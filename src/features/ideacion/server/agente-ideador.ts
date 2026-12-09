@@ -1,7 +1,8 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type TextPart } from "ai";
-import type { LineaInversion, Modalidad, PerfilIdea, Proyecto } from "@/db/schema";
+import type { z } from "zod";
+import type { LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
@@ -10,22 +11,29 @@ import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/proyectos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
-import { perfilIdeaSchema } from "../schemas";
+import { normalizarPreguntas, textoDecisiones } from "../preguntas";
+import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
 import { textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
-
-/** Sin modalidad elegida se parte de la primera línea de trabajo de Aliados Oxi. */
-export const MODALIDAD_POR_DEFECTO: Modalidad = "oxi_reconstruccion";
 
 export const INSTRUCCIONES = `Eres el agente de ideación de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). El proyecto lo presenta un contribuyente con Aliados Oxi y lo recibe una entidad territorial.
 
 Te llega un proyecto que todavía es una idea: una necesidad en un territorio, a veces con algunos documentos. Tu trabajo es convertirla en el perfil de un proyecto que pueda pasar a estructuración, con la lógica de la identificación de la MGA: problema, causas y efectos, población, objetivos y alternativa.
 
+La necesidad que escribió el equipo manda:
+- El problema central parte de la necesidad de la ficha, de las indicaciones y de las decisiones del equipo. Puedes precisarlo con la evidencia, pero no lo cambies por otro problema para que encaje en una modalidad, en una emergencia o en lo que encontró la investigación. Si la evidencia apunta a otro problema, dilo en "vacios" o pregunta.
+- El nombre, el problema, los objetivos y la alternativa hablan del mismo problema.
+
+La modalidad sale del proyecto, no al revés:
+- Hay dos modalidades y ninguna va por defecto. Obras por Impuestos para la Reconstrucción solo aplica si la necesidad es consecuencia directa de una emergencia con afectación registrada por la UNGRD en ese territorio y el proyecto la repara o la repone. Una necesidad estructural (deserción, cobertura, calidad, rezago de infraestructura) no se vuelve de Reconstrucción porque el territorio haya tenido una emergencia.
+- La modalidad ordinaria aplica en municipios ZOMAC y territorios habilitados.
+- Si el equipo ya eligió la modalidad, respétala y señala en la justificación lo que falta para sustentarla. Si no la eligió, propón la que corresponda con la evidencia o déjala en null y explica por qué en la justificación.
+
 Cómo trabajar:
 - Usa la investigación en internet, los documentos que subió el equipo y la biblioteca de referencia. Cada cifra o hecho verificable lleva su fuente en "fuentes": la URL exacta de la investigación o el nombre exacto del documento. No inventes cifras, decretos ni metas de planes. Si un dato no tiene fuente, ponlo en "vacios" y deja la cifra en null.
 - El problema central es una situación negativa que sufre la población ("alta deserción escolar en..."), no la falta de una solución ("falta de un colegio"). Las causas explican el problema y los objetivos específicos atacan las causas directas: deben corresponderse.
-- La alternativa responde al objetivo general y es algo que Obras por Impuestos puede financiar: obra, dotación u obra con dotación en una de las 14 líneas de inversión. No propongas gasto de funcionamiento, subsidios ni compra de predios.
-- Clasificación: respeta lo que el equipo ya eligió. Lo demás propónlo solo con base en la norma: en Obras por Impuestos para la Reconstrucción, el proyecto debe responder a una afectación registrada por la UNGRD y el vínculo va en "vinculoEmergencia". En la modalidad ordinaria, el territorio debe ser ZOMAC o estar habilitado. Si no hay base para un campo, déjalo en null y dilo en la justificación. No propongas la opción de vinculación (Fiducia o Convenio): la elige el contribuyente.
+- La alternativa responde al objetivo general y es algo que Obras por Impuestos puede financiar: obra, dotación u obra con dotación en una de las 14 líneas de inversión. No propongas gasto de funcionamiento, subsidios ni compra de predios. Si el problema tiene causas que no se atacan con obra ni dotación, la alternativa ataca las que sí y lo dices.
+- Clasificación: respeta lo que el equipo ya eligió. Lo demás propónlo solo con base en la norma. En Reconstrucción, el vínculo con la afectación va en "vinculoEmergencia". En la ordinaria, "vinculoEmergencia" va en null. Si no hay base para un campo, déjalo en null y dilo en la justificación. No propongas la opción de vinculación (Fiducia o Convenio): la elige el contribuyente.
 - La fase: prefactibilidad si todavía hay que hacer estudios y diseños, factibilidad si el proyecto se puede presentar estructurado. En educación, la dotación va directo a factibilidad según el Anexo 1.
 - En "soportes" lista lo que exigirán la modalidad y la línea propuestas (certificados de la entidad, estudios, cotizaciones...) y que no está en lo subido. Di quién lo expide.
 - El nombre sigue la regla de la MGA: proceso + objeto + localización ("Dotación de equipos de cómputo para sedes educativas rurales del municipio de...").
@@ -33,6 +41,26 @@ Cómo trabajar:
 - Si te dan indicaciones del equipo, una idea anterior con comentarios o las observaciones del validador, atiéndelas todas y corrige lo que señalan.
 
 Escribe en español formal de Colombia, sin rayas ni punto y coma.`;
+
+/**
+ * Cierra el mensaje cuando Hugo todavía puede preguntar: solo en la primera
+ * ronda de una ideación y una sola vez. Va al final y no en las instrucciones
+ * para no cambiar el prefijo que comparte el caché con las demás rondas.
+ */
+const PEDIDO_CON_PREGUNTAS = `Antes de armar el perfil, decide si necesitas preguntarle algo al equipo. Pregunta solo si hay una duda que cambia el perfil de fondo y que no resuelven la ficha, las indicaciones, las decisiones previas, los documentos, la investigación ni la norma. Por ejemplo:
+- La necesidad admite lecturas que llevan a proyectos distintos (la deserción escolar o la reposición de sedes dañadas).
+- No está claro si el proyecto responde a una emergencia o a una necesidad estructural, y eso decide la modalidad.
+- La población, el alcance o el tipo de intervención pueden ir en direcciones muy distintas.
+No preguntes por datos que se consiguen después (van en "vacios"), por lo que la norma ya decide ni por preferencias menores.
+Cómo escribir cada pregunta:
+- "pregunta": una sola pregunta corta y directa. El contexto va en "porQue", no en la pregunta. No escribas instrucciones como "elija una opción".
+- "opciones": de 2 a 4 respuestas concretas que salen de lo que encontraste, sin letras ni "Opción A". No agregues "otra" ni "ninguna": el equipo ya puede escribir otra respuesta.
+- Nombra solo personas, entidades y lugares que aparecen en la ficha, los documentos o la investigación.
+Ejemplo:
+  pregunta: "¿Qué causa de la deserción debe atacar el proyecto?"
+  porQue: "La investigación muestra dos causas que Obras por Impuestos puede financiar. Cada una lleva a una alternativa y una línea distintas."
+  opciones: ["Aulas y laboratorios en mal estado en las sedes de educación media", "Falta de conectividad y equipos de cómputo en las sedes oficiales"]
+Si preguntas, devuelve las preguntas y el perfil en null. Si no hace falta, devuelve las preguntas vacías y el perfil completo. Preguntar de más demora el proyecto: en la duda menor, decide tú y dilo en la justificación.`;
 
 /** Valores válidos de la clasificación, para que la propuesta use los ids del sistema. */
 const CATALOGO_CLASIFICACION = [
@@ -59,7 +87,7 @@ export function textoInvestigacion(investigacion: Pick<Investigacion, "informe" 
   return `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion.informe}${urls ? `\n\nPáginas consultadas:\n${urls}` : ""}`;
 }
 
-/** Biblioteca para el ideador o el validador: normativa de la modalidad, estructura MGA y, si hay línea, su sección del Anexo 1. */
+/** Biblioteca para el ideador o el validador: normativa de la modalidad (o de todas si no hay), estructura MGA y, si hay línea, su sección del Anexo 1. */
 export async function referenciaIdeacion(
   proyecto: Pick<Proyecto, "modalidad" | "opcion" | "fase">,
   linea: LineaInversion | null,
@@ -67,7 +95,8 @@ export async function referenciaIdeacion(
 ) {
   const seleccion = seleccionarReferencia(INDICE, {
     uso: "ideador",
-    modalidad: proyecto.modalidad ?? MODALIDAD_POR_DEFECTO,
+    // Sin modalidad elegida, la normativa de las dos: el agente no debe partir de una.
+    modalidad: proyecto.modalidad,
     opcion: proyecto.opcion,
     fase: proyecto.fase,
     linea,
@@ -86,11 +115,24 @@ export type EntradaIdeador = {
   anterior: { perfil: PerfilIdea; comentario: string | null } | null;
   /** Observaciones del validador a la ronda anterior de esta ideación. */
   observaciones: string | null;
+  /** Decisiones del equipo ante preguntas de Hugo, de esta ideación y de las anteriores. */
+  respuestas: RespuestaIdea[];
+  /** Si Hugo puede devolver preguntas en vez del perfil. */
+  puedePreguntar: boolean;
   ronda: number;
 };
 
-export async function idearPerfil(entrada: EntradaIdeador) {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, ronda } = entrada;
+export type ResultadoIdeador = {
+  /** Null si Hugo preguntó en vez de proponer. */
+  perfil: PerfilIdea | null;
+  preguntas: PreguntaIdea[];
+  modelo: string;
+  omitidos: string[];
+  usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+};
+
+export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
+  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda } = entrada;
 
   // La referencia ocupa hasta el 30 % del presupuesto y lo subido el resto.
   const presupuesto = await presupuestoExpediente();
@@ -105,6 +147,8 @@ export async function idearPerfil(entrada: EntradaIdeador) {
   if (ultima) ultima.providerOptions = CACHE;
 
   const cierre: string[] = [textoFicha(proyecto)];
+  const decisiones = textoDecisiones(respuestas);
+  if (decisiones) cierre.push(decisiones);
   if (indicaciones) cierre.push(`=== INDICACIONES DEL EQUIPO ===\n${indicaciones}`);
   if (anterior) {
     cierre.push(
@@ -112,7 +156,13 @@ export async function idearPerfil(entrada: EntradaIdeador) {
     );
   }
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
-  cierre.push(anterior || observaciones ? "Propón el perfil corregido." : "Propón el perfil de la idea.");
+  cierre.push(
+    anterior || observaciones
+      ? "Propón el perfil corregido."
+      : puedePreguntar
+        ? PEDIDO_CON_PREGUNTAS
+        : "Propón el perfil de la idea.",
+  );
 
   const contenido: TextPart[] = [
     { type: "text", text: CATALOGO_CLASIFICACION, providerOptions: CACHE_1H },
@@ -145,7 +195,9 @@ export async function idearPerfil(entrada: EntradaIdeador) {
             ],
           },
         ],
-        output: Output.object({ schema: perfilIdeaSchema }),
+        output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({
+          schema: puedePreguntar ? planteamientoIdeaSchema : perfilIdeaSchema,
+        }),
         maxOutputTokens: 16_000,
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-ideador" },
@@ -157,8 +209,14 @@ export async function idearPerfil(entrada: EntradaIdeador) {
         throw new Error(`El ideador terminó con finishReason=${resultado.finishReason}`);
       }
 
+      // Con preguntas, el perfil se arma después con las respuestas. Sin preguntas válidas, tiene que venir el perfil.
+      const salida = "preguntas" in resultado.output ? resultado.output : { preguntas: [], perfil: resultado.output };
+      const preguntas = normalizarPreguntas(salida.preguntas);
+      if (preguntas.length === 0 && !salida.perfil) throw new Error("El ideador no propuso perfil ni preguntas válidas");
+
       return {
-        perfil: resultado.output satisfies PerfilIdea,
+        perfil: preguntas.length > 0 ? null : salida.perfil,
+        preguntas,
         modelo: idModelo,
         omitidos,
         usage: {

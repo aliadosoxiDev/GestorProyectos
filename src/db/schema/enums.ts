@@ -114,6 +114,7 @@ export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", 
 export const estadoIdeacion = pgEnum("estado_ideacion", [
   "pendiente",
   "investigando",
+  "esperando_respuestas",
   "ideando",
   "validando",
   "esperando_revision",

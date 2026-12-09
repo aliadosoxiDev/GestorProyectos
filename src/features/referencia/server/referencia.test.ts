@@ -141,6 +141,11 @@ describe("partesDeReferencia", () => {
     expect(texto).toContain("Manual Operativo");
   });
 
+  it("al ideador sin modalidad elegida le da la normativa de las dos, sin inclinarlo por una", () => {
+    const s = seleccionarReferencia(INDICE, { uso: "ideador", modalidad: null, opcion: null, fase: null, linea: null, maxTokens: 150_000 });
+    expect(ids(s)).toEqual(expect.arrayContaining(["manual-operativo-oxi", "manual-operativo-oxi-r"]));
+  });
+
   it("sin línea de inversión avisa que no van los requisitos sectoriales", async () => {
     const s = seleccionarReferencia(INDICE, { uso: "evaluador", modalidad: "oxi_tradicional", opcion: "fiducia", fase: "factibilidad", linea: null, maxTokens: SIN_TOPE });
     const texto = (await partesDeReferencia(s)).map((p) => p.text).join("\n");

@@ -42,6 +42,13 @@ export const ideacionSolicitada = eventType("ideacion/solicitada", {
   }),
 });
 
+/** El equipo respondió las preguntas de Hugo: la ideación sigue. Las respuestas ya quedaron en la fila. */
+export const ideacionRespondida = eventType("ideacion/respondida", {
+  schema: z.object({
+    ideacionId: z.uuid(),
+  }),
+});
+
 /** Se pide al agente formulador que redacte (o ajuste) el documento técnico de un proyecto en formulación. */
 export const formulacionSolicitada = eventType("formulacion/solicitada", {
   schema: z.object({

@@ -1,8 +1,9 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
-import type { ObservacionIdea, PerfilIdea, Proyecto } from "@/db/schema";
+import type { ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { textoDecisiones } from "../preguntas";
 import { salidaValidadorSchema } from "../schemas";
 import { dictamen } from "../validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";
@@ -12,9 +13,9 @@ import type { Investigacion } from "./investigar";
 export const INSTRUCCIONES = `Eres el agente validador de Aliados Oxi. Revisas con criterio de pasa o no pasa la idea de proyecto que propuso el agente de ideación, antes de que el equipo la apruebe y el proyecto pase a estructuración por Obras por Impuestos.
 
 Revisa, en este orden:
-- problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas y los efectos tienen sentido.
+- problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas y los efectos tienen sentido. Corresponde a la necesidad que escribió el equipo en la ficha, a sus indicaciones y a sus decisiones: si la idea la cambió por otro problema, severidad alta.
 - coherencia: los objetivos específicos atacan las causas directas, el objetivo general es el problema en positivo y la alternativa con sus productos lo resuelve.
-- territorio: el territorio puede usar la modalidad propuesta. En Reconstrucción, la idea nombra una afectación registrada por la UNGRD y muestra la relación directa del proyecto con ella. En la ordinaria, el territorio es ZOMAC o está habilitado.
+- territorio: la modalidad propuesta corresponde a la necesidad y el territorio puede usarla. En Reconstrucción, la necesidad es consecuencia directa de una afectación registrada por la UNGRD y el proyecto la repara. Una necesidad estructural no es de Reconstrucción. En la ordinaria, el territorio es ZOMAC o está habilitado. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
 - clasificacion: la línea de inversión, el tipo de intervención, la tipología y la fase corresponden a lo que se propone hacer, según el Anexo 1 y el manual. Respeta lo que el equipo ya eligió en la ficha: si choca con la idea, señálalo.
 - evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación o en los documentos. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta.
 - soportes: la lista de soportes incluye lo que la norma pide para esa modalidad y esa línea.
@@ -29,6 +30,7 @@ export async function validarPerfil({
   perfil,
   investigacion,
   documentos,
+  respuestas,
   ronda,
 }: {
   proyecto: Proyecto;
@@ -36,6 +38,8 @@ export async function validarPerfil({
   investigacion: Pick<Investigacion, "informe" | "fuentes"> | null;
   /** Nombres de los documentos que subió el equipo, para verificar las citas. */
   documentos: string[];
+  /** Decisiones del equipo ante las preguntas de Hugo. */
+  respuestas: RespuestaIdea[];
   ronda: number;
 }) {
   // El validador lee la sección del Anexo 1 de la línea que propuso la idea.
@@ -62,6 +66,7 @@ export async function validarPerfil({
                 type: "text",
                 text:
                   `${textoFicha(proyecto)}\n` +
+                  (respuestas.length > 0 ? `${textoDecisiones(respuestas)}\n` : "") +
                   `Documentos que subió el equipo: ${documentos.length > 0 ? documentos.join(", ") : "ninguno"}\n\n` +
                   `=== IDEA PROPUESTA ===\n${JSON.stringify(perfil, null, 2)}\n\nValida la idea.`,
               },

@@ -1,7 +1,7 @@
 import type { EstadoIdeacion } from "@/db/schema";
 
-/** Estados en que los agentes todavía trabajan. */
-const EN_PROCESO: ReadonlySet<EstadoIdeacion> = new Set(["pendiente", "investigando", "ideando", "validando"]);
+/** Estados en que los agentes todavía trabajan, o esperan al equipo para seguir. */
+const EN_PROCESO: ReadonlySet<EstadoIdeacion> = new Set(["pendiente", "investigando", "esperando_respuestas", "ideando", "validando"]);
 
 export const ideacionEnProceso = (estado: EstadoIdeacion) => EN_PROCESO.has(estado);
 

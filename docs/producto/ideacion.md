@@ -10,9 +10,10 @@ expediente, se crea en Estructuración y no pasa por aquí.
 1. En la página de Ideación (`/proyectos/[id]/ideacion`), *Idear con Hugo*, con indicaciones
    opcionales. Solo en estado `ideacion` y con una sola ideación corriendo por proyecto.
 2. La función de Inngest `idear-proyecto` (`inngest/functions/idear-proyecto.ts`):
-   - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`):
-     emergencias declaradas, población, indicadores del sector, planes de desarrollo, si es
-     ZOMAC o PDET y proyectos parecidos. Hasta 8 búsquedas, que se cobran aparte de los tokens.
+   - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`): la
+     necesidad tal como la escribió el equipo y sus indicadores, población, planes de desarrollo,
+     la elegibilidad del territorio en las dos modalidades (ZOMAC, PDET, emergencias declaradas
+     que toquen la necesidad) y proyectos parecidos. Hasta 8 búsquedas, que se cobran aparte de los tokens.
      Con el worker local, el modelo busca con las herramientas `buscar_web` y `leer_pagina`
      (`lib/ai/busqueda-local.ts`) sobre el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
@@ -24,9 +25,24 @@ expediente, se crea en Estructuración y no pasa por aquí.
      pierde la fuente. Todo lo que queda sin URL va a la lista *Sin confirmar* junto con los vacíos.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
-     Anexo 1) propone el perfil de la idea.
+     Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la
+     normativa de las dos: ninguna va por defecto. La modalidad sale de la necesidad, nunca al
+     revés. El ideador no cambia el problema que escribió el equipo para que encaje en una
+     modalidad o en una emergencia.
+   - **Pregunta** si hace falta. En la primera versión, y una sola vez por ideación, el ideador
+     puede devolver hasta 3 preguntas (`MAX_PREGUNTAS`) en vez del perfil, cada una con su porqué
+     y de 2 a 4 opciones (`features/ideacion/preguntas.ts`). Solo pregunta lo que cambia el
+     perfil de fondo y no resuelven la ficha, los documentos, la investigación ni la norma. La
+     ideación queda en `esperando_respuestas` y la función se pausa con `step.waitForEvent`
+     hasta 7 días. En la página, cada pregunta se responde con una opción o con texto libre
+     (*Otra respuesta*). *Que Hugo decida* sigue sin responder. La Server Action
+     `responderPreguntasIdea` guarda las respuestas en `respuestas` y manda `ideacion/respondida`.
+     Si nadie responde en 7 días, la ideación queda fallida. Las respuestas son decisiones del
+     equipo: el ideador y el validador las leen como parte de la ficha y una ideación de ajustes
+     las hereda de la idea en que se basa.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
-     clasificación, evidencia, soportes y alcance. Lee la sección del Anexo 1 de la línea que
+     clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
+     o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
      propuso la idea. El código decide si pasa: no pasa si hay una observación de severidad alta
      (`features/ideacion/validacion.ts`).
    - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
@@ -55,8 +71,8 @@ sin fuente.
 
 ## Dónde queda
 
-Tabla `ideaciones`, una fila por corrida: estado (`pendiente`, `investigando`, `ideando`,
-`validando`, `esperando_revision`, `aprobada`, `rechazada`, `fallida`), informe de la
-investigación, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
+Tabla `ideaciones`, una fila por corrida: estado (`pendiente`, `investigando`,
+`esperando_respuestas`, `ideando`, `validando`, `esperando_revision`, `aprobada`, `rechazada`,
+`fallida`), informe de la investigación, preguntas de Hugo y decisiones del equipo, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
 búsquedas, y la revisión humana. Después de Ideación la idea se sigue viendo en esa página, solo
 para consulta.

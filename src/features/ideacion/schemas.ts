@@ -19,6 +19,27 @@ export const revisionIdeaSchema = z.discriminatedUnion("aprobada", [
   z.object({ ideacionId: z.uuid(), aprobada: z.literal(false), comentario: indicaciones.min(1, "Di qué ajustar") }),
 ]);
 
+/** Máximos que el código impone a lo que pregunta Hugo: el esquema no los fija para no depender del proveedor. */
+export const MAX_PREGUNTAS = 3;
+export const MAX_OPCIONES = 4;
+
+/**
+ * Respuestas del equipo a las preguntas de Hugo. Por pregunta: una opción, o
+ * `otra` con texto libre. La pregunta que no aparece la decide Hugo.
+ */
+export const respuestasIdeaSchema = z.object({
+  ideacionId: z.uuid(),
+  respuestas: z
+    .array(
+      z.object({
+        preguntaId: z.string().min(1).max(20),
+        opcionId: z.string().min(1).max(20).nullable(),
+        otra: z.string().trim().max(1000).nullable(),
+      }),
+    )
+    .max(MAX_PREGUNTAS),
+});
+
 /* -------------------------------------------------------------------------- */
 /*                           Salida del investigador                           */
 /* -------------------------------------------------------------------------- */
@@ -29,7 +50,7 @@ export const informeInvestigacionSchema = z.object({
       z.object({
         tema: z
           .string()
-          .describe("Tema de la sección: emergencias, población, indicadores del sector, planes de desarrollo, elegibilidad del territorio, proyectos parecidos."),
+          .describe("Tema de la sección: la necesidad y sus indicadores, población, planes de desarrollo, elegibilidad del territorio (ZOMAC, PDET, emergencias), proyectos parecidos."),
         hallazgos: z.array(
           z.object({
             dato: z.string().describe("El hallazgo en una o dos frases, con la cifra si la hay."),
@@ -119,6 +140,30 @@ export const perfilIdeaSchema = z.object({
   fuentes: z.array(fuenteSchema).describe("Cada dato con cifra o hecho verificable lleva su fuente aquí."),
 });
 
+/**
+ * Primera ronda: antes de armar el perfil, Hugo puede devolver preguntas al
+ * equipo. Si pregunta, el perfil va en null y se arma con las respuestas.
+ */
+export const planteamientoIdeaSchema = z.object({
+  preguntas: z
+    .array(
+      z.object({
+        pregunta: z
+          .string()
+          .describe("Una sola pregunta de máximo 20 palabras que termina en signo de interrogación. Sin contexto ni instrucciones: eso va en porQue."),
+        porQue: z
+          .string()
+          .describe("En una o dos frases: qué encontraste que te deja en duda y qué cambia en el perfil según la respuesta."),
+        opciones: z
+          .array(z.string())
+          .describe(
+            `De 2 a ${MAX_OPCIONES} respuestas concretas y excluyentes, cada una en una frase, sin letra ni "Opción A" al inicio. No incluyas una opción de "otra" o "ninguna": la pantalla ya deja escribir otra respuesta.`,
+          ),
+      }),
+    )
+    .describe(`Vacío si puedes armar el perfil sin preguntar. Máximo ${MAX_PREGUNTAS}, solo dudas que cambian el perfil de fondo.`),
+  perfil: perfilIdeaSchema.nullable().describe("null si haces preguntas. Si no preguntas, el perfil completo."),
+});
 
 /* -------------------------------------------------------------------------- */
 /*                            Salida del validador                             */

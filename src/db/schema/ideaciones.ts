@@ -58,6 +58,18 @@ export type PerfilIdea = {
   fuentes: FuenteIdea[];
 };
 
+/** Una duda que Hugo le plantea al equipo antes de armar el perfil. */
+export type PreguntaIdea = {
+  id: string;
+  pregunta: string;
+  /** Qué encontró que lo deja en duda y qué cambia en el perfil según la respuesta. */
+  porQue: string;
+  opciones: { id: string; texto: string }[];
+};
+
+/** Lo que decidió el equipo ante una pregunta de Hugo, ya resuelto a texto. */
+export type RespuestaIdea = { pregunta: string; respuesta: string };
+
 export type SeveridadObservacion = "alta" | "media" | "baja";
 
 /** Una observación del agente validador sobre la idea. */
@@ -95,6 +107,13 @@ export const ideaciones = pgTable(
     modelo: text("modelo"),
     /** Informe de la búsqueda en internet. Null si no se buscó (worker local). */
     investigacion: text("investigacion"),
+    /** Preguntas que hizo Hugo en esta corrida antes de armar el perfil. Null si no preguntó. */
+    preguntas: jsonb("preguntas").$type<PreguntaIdea[]>(),
+    /**
+     * Decisiones del equipo: las de esta corrida y las heredadas de la idea en
+     * que se basa. Hugo y el validador las tratan como parte de la ficha.
+     */
+    respuestas: jsonb("respuestas").$type<RespuestaIdea[]>().notNull().default(sql`'[]'::jsonb`),
     perfil: jsonb("perfil").$type<PerfilIdea>(),
     validacion: jsonb("validacion").$type<ValidacionIdea>(),
     /** Veces que el ideador propuso la idea: la primera y las que el validador devolvió. */

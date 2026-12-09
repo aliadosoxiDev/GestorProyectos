@@ -2,21 +2,34 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import type { RespuestaIdea } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { formatosSolicitados, ideacionSolicitada } from "@/inngest/events";
+import { formatosSolicitados, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { crearIdeacion } from "./data/crear-ideacion";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
+import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso } from "./estados";
-import { revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
+import { resolverRespuestas } from "./preguntas";
+import { respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
-async function lanzar(valores: { proyectoId: string; iniciadaPor: string; indicaciones: string | null; basadaEn: string | null }) {
-  const ideacion = await crearIdeacion(valores);
+/** Una ideación nueva hereda las decisiones del equipo de la idea en que se basa. */
+async function lanzar(valores: {
+  proyectoId: string;
+  iniciadaPor: string;
+  indicaciones: string | null;
+  basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
+}) {
+  const ideacion = await crearIdeacion({
+    ...valores,
+    basadaEn: valores.basadaEn?.id ?? null,
+    respuestas: valores.basadaEn?.respuestas ?? [],
+  });
   await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId }));
 }
 
@@ -33,9 +46,10 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
   if (estado !== "ideacion") throw new Error("Solo se idea un proyecto en ideación");
 
   const ultima = await obtenerUltimaIdeacion(proyectoId);
+  if (ultima?.estado === "esperando_respuestas") throw new Error("Hugo espera tus respuestas para seguir con la idea");
   if (ultima && ideacionEnProceso(ultima.estado)) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
 
-  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima.id : null });
+  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null });
   refresh();
 }
 
@@ -63,7 +77,28 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   if (datos.aprobada) {
     await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
   } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
-    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion.id });
+    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion });
   }
+  refresh();
+}
+
+/**
+ * Responde las preguntas que hizo Hugo antes de armar el perfil. Una pregunta
+ * sin respuesta (o todas, con "Que Hugo decida") la decide Hugo.
+ */
+export async function responderPreguntasIdea(input: z.input<typeof respuestasIdeaSchema>) {
+  await requireUser();
+  const datos = respuestasIdeaSchema.parse(input);
+
+  const ideacion = await obtenerIdeacion(datos.ideacionId);
+  if (!ideacion?.preguntas) throw new Error("Hugo no tiene preguntas en esta ideación");
+
+  const registrada = await registrarRespuestasIdea({
+    ideacionId: ideacion.id,
+    respuestas: resolverRespuestas(ideacion.preguntas, datos.respuestas),
+  });
+  if (!registrada) throw new Error("Las preguntas ya no están esperando respuesta");
+
+  await inngest.send(ideacionRespondida.create({ ideacionId: ideacion.id }));
   refresh();
 }

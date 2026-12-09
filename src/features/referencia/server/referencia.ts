@@ -169,7 +169,8 @@ export function seleccionarReferencia(
     maxTokens,
   }: {
     uso: UsoReferencia;
-    modalidad: Modalidad;
+    /** Null en ideación sin modalidad elegida: entra la normativa de todas, para no inclinar la elección. */
+    modalidad: Modalidad | null;
     /** Null en ideación: quedan fuera los documentos de una sola opción. */
     opcion: OpcionVinculacion | null;
     /** Null en ideación: quedan fuera los documentos de una sola fase. */
@@ -181,7 +182,7 @@ export function seleccionarReferencia(
   const candidatas: PiezaReferencia[] = [];
   for (const doc of indice.documentos) {
     if (!doc.usos.includes(uso)) continue;
-    if (doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
+    if (modalidad && doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
     if (doc.opciones && (!opcion || !doc.opciones.includes(opcion))) continue;
     if (doc.fases && (!fase || !doc.fases.includes(fase))) continue;
     const base = { tipo: doc.tipo, version: doc.version };

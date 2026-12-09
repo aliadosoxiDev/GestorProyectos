@@ -13,7 +13,7 @@ const FORMATO = "plantilla-requerimientos-mga";
 /** Un proyecto en ideación con una ideación, para enlazar los formatos. */
 async function preparar() {
   const proyecto = await crearProyecto({ estado: "ideacion" });
-  const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: await crearUsuario(), indicaciones: null, basadaEn: null });
+  const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: await crearUsuario(), indicaciones: null, basadaEn: null, respuestas: [] });
   const preparar = () => prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO] });
   await preparar();
   return { proyecto, preparar };

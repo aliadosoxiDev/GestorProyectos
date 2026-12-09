@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle2, ChevronDown, PencilLine, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, MessageCircleQuestion, PencilLine, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { Ideacion, PerfilIdea, SeveridadObservacion, ValidacionIdea } from "@/db/schema";
+import type { Ideacion, PerfilIdea, RespuestaIdea, SeveridadObservacion, ValidacionIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../validacion";
@@ -48,6 +48,8 @@ export function MesaIdeacion({
   return (
     <div className="space-y-4">
       <Encabezado ideacion={ideacion} fechaTexto={fechaTexto} />
+
+      {ideacion.respuestas.length > 0 && <Decisiones respuestas={ideacion.respuestas} />}
 
       <Dictamen
         validacion={ideacion.validacion}
@@ -99,6 +101,26 @@ function Encabezado({ ideacion, fechaTexto }: { ideacion: IdeacionConPerfil; fec
     );
   }
   return null;
+}
+
+/** Lo que decidió el equipo ante las preguntas de Hugo, que fija la idea. */
+function Decisiones({ respuestas }: { respuestas: RespuestaIdea[] }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#121824]">
+      <p className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <MessageCircleQuestion size={13} className="text-blue-600 dark:text-blue-400" />
+        Decisiones del equipo ante las preguntas de Hugo
+      </p>
+      <dl className="mt-2 space-y-2 text-sm">
+        {respuestas.map((r, i) => (
+          <div key={i}>
+            <dt className="text-slate-500 dark:text-slate-400">{r.pregunta}</dt>
+            <dd className="text-slate-900 dark:text-slate-100">{r.respuesta}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 /** El dictamen del validador, colapsable cuando pasa y con inyección rápida a ajustes. */

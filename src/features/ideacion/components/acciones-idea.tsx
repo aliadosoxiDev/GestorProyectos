@@ -7,13 +7,14 @@ import { AutoRefresco } from "@/components/auto-refresco";
 import { cn } from "@/lib/utils";
 import { revisarIdea, solicitarIdea } from "../actions";
 
-const CAMPO =
+export const CAMPO =
   "w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60 dark:border-white/15 dark:bg-[#0e131e] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-500/20";
 
+/** Sugerencias neutrales: no deben inclinar a Hugo hacia una modalidad. */
 const SUGERENCIAS = [
-  "Enfocarse en sedes rurales afectadas",
-  "Priorizar componente de dotación",
-  "Revisar vínculo con emergencia declarada",
+  "Enfocarse en la zona rural",
+  "Priorizar el componente de dotación",
+  "Revisar qué modalidad aplica",
 ] as const;
 
 export type BorradorAjuste = { texto: string; seq: number };

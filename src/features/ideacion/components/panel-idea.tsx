@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { ideacionEnProceso, PASOS_EN_PROCESO } from "../estados";
 import { SolicitarIdea } from "./acciones-idea";
 import { MesaIdeacion } from "./mesa-ideacion";
+import { PreguntasIdea } from "./preguntas-idea";
 
 /**
  * La idea del proyecto: lanzarla, seguir a los agentes mientras trabajan y
@@ -49,13 +50,18 @@ export function PanelIdea({
 
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Hugo investiga el territorio en internet, lee lo que hayas subido al expediente y propone el perfil MGA con problema,
-            objetivos, alternativa y clasificación normativa. Un segundo agente lo valida antes de que lo revises.
+            objetivos, alternativa y clasificación normativa. Si algo cambia la idea de fondo, te pregunta antes. Un segundo agente
+            la valida antes de que la revises.
           </p>
 
           <SolicitarIdea proyectoId={proyectoId} />
         </div>
       </div>
     );
+  }
+
+  if (ideacion.estado === "esperando_respuestas" && ideacion.preguntas) {
+    return <PreguntasIdea ideacionId={ideacion.id} preguntas={ideacion.preguntas} editable={editable} />;
   }
 
   if (ideacionEnProceso(ideacion.estado)) return <EnProceso ideacion={ideacion} />;

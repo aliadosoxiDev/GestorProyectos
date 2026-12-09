@@ -29,12 +29,11 @@ const MAX_REANUDACIONES = 2;
 
 const INSTRUCCIONES = `Eres el investigador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
-Te dan la ficha de un proyecto que todavía es una idea: el territorio y la necesidad que el equipo identificó. Busca en internet lo que hace falta para convertirla en un perfil de proyecto sólido:
-- Emergencias o desastres declarados en el territorio (UNGRD, decretos de calamidad pública, Decreto 1389 de 2026) y sus afectaciones registradas. En la modalidad de Reconstrucción el proyecto debe responder a una afectación registrada.
+Te dan la ficha de un proyecto que todavía es una idea: el territorio y la necesidad que el equipo identificó. Investiga esa necesidad tal como la escribió el equipo, sin cambiarla por otra. Busca en internet lo que hace falta para convertirla en un perfil de proyecto sólido:
+- La necesidad en el territorio: indicadores del sector (deserción, cobertura, estado de sedes, agua, vías, salud...) y sus causas según fuentes oficiales.
 - Población afectada y beneficiaria, con cifras oficiales (DANE, Terridata, SISBEN, matrícula del SIMAT, coberturas sectoriales).
-- Indicadores del sector de la necesidad (cobertura de agua, estado de sedes educativas, vías, salud...).
 - El plan de desarrollo del municipio o del departamento y el Plan Nacional de Desarrollo: metas con que se alinearía el proyecto.
-- Si el territorio es ZOMAC, PDET o está habilitado para Obras por Impuestos.
+- La elegibilidad del territorio en las dos modalidades: si es ZOMAC, PDET o está habilitado para Obras por Impuestos, y si tiene una emergencia o desastre declarado (UNGRD, decretos de calamidad pública, Decreto 1389 de 2026) con afectaciones registradas que tengan relación directa con la necesidad. Reporta lo que encuentres de ambas sin inclinarte por una: si la emergencia no toca la necesidad, dilo.
 - Proyectos parecidos ya viabilizados (en el Banco de Proyectos o por Obras por Impuestos) y su costo, como referencia de alcance.
 
 Cómo trabajar:

@@ -25,6 +25,7 @@ export const metadata = { title: "Ideación" };
 
 function estadoPasoIdea(ideacion: IdeacionRegistro | undefined): { estado: EstadoPasoIdeacion; detalle: string } {
   if (!ideacion) return { estado: "actual", detalle: "Lista para idear" };
+  if (ideacion.estado === "esperando_respuestas") return { estado: "actual", detalle: "Hugo tiene preguntas" };
   if (ideacionEnProceso(ideacion.estado)) {
     return { estado: "actual", detalle: PASOS_EN_PROCESO[ideacion.estado as keyof typeof PASOS_EN_PROCESO] ?? "Trabajando" };
   }
