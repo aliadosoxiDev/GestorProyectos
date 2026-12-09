@@ -9,9 +9,9 @@
 
 /** Prefijos públicos: la ruta exacta y todo lo que cuelga de ella. */
 const PREFIJOS_PUBLICOS = [
-  // Inicio de sesión, registro, recuperación y nueva contraseña.
+  // Inicio de sesión, recuperación, nueva contraseña y aceptar invitación.
   "/login",
-  // Callback de OAuth y recuperación, y cierre de sesión.
+  // Callback de OAuth y recuperación, canje de invitaciones y cierre de sesión.
   "/auth",
 ];
 

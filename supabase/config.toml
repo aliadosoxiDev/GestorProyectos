@@ -51,7 +51,8 @@ site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/**"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
-enable_signup = true
+# Sin registro público: las cuentas se crean por invitación (docs/operaciones/accesos.md).
+enable_signup = false
 minimum_password_length = 8
 enable_anonymous_sign_ins = false
 
@@ -59,6 +60,11 @@ enable_anonymous_sign_ins = false
 enabled = true
 double_confirm_changes = true
 enable_confirmations = false
+
+# El enlace va a /auth/confirm con token_hash para que el servidor abra la sesión.
+[auth.email.template.invite]
+subject = "Invitación al Gestor de Proyectos de Aliados Oxi"
+content_path = "./supabase/templates/invitacion.html"
 
 # Google: credenciales OAuth de desarrollo en supabase/.env (ignorado por Git).
 # En Google Cloud, la URI de redirección autorizada es

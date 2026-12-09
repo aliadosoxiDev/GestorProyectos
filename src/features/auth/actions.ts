@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { accesoDeCorreo, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
+import { aceptarInvitacionSchema, entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
 import type { EstadoAcceso } from "./types";
 
 /**
  * Acceso con correo y contraseña (Supabase Auth). Son públicas por
- * naturaleza, salvo `cambiarContrasena`, que exige la sesión que abre el
- * enlace de recuperación. La lista de correos autorizados se revisa antes
+ * naturaleza, salvo `cambiarContrasena` y `aceptarInvitacion`, que exigen la
+ * sesión que abre el enlace de recuperación o de invitación. La lista de correos autorizados se revisa antes
  * de hablar con Supabase y otra vez en `requireUser`.
  */
 
@@ -105,6 +105,20 @@ export async function cambiarContrasena(_prev: EstadoAcceso, formData: FormData)
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.contrasena });
+  if (error) return { mensaje: mensajeDeError(error.code) };
+
+  redirect("/");
+}
+
+/** Cierra la invitación: la persona elige su nombre y su contraseña y entra. */
+export async function aceptarInvitacion(_prev: EstadoAcceso, formData: FormData): Promise<EstadoAcceso> {
+  await requireUser();
+  const parsed = aceptarInvitacionSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
+  const { nombre, contrasena } = parsed.data;
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: contrasena, data: { full_name: nombre } });
   if (error) return { mensaje: mensajeDeError(error.code) };
 
   redirect("/");

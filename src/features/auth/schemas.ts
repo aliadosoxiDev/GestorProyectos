@@ -34,3 +34,15 @@ export const nuevaContrasenaSchema = z
     path: ["confirmacion"],
     error: "Las contraseñas no coinciden",
   });
+
+/** Al aceptar la invitación: el nombre que verá el equipo y la contraseña de la cuenta. */
+export const aceptarInvitacionSchema = z
+  .object({
+    nombre: z.string().trim().min(2, "Mínimo 2 caracteres").max(120),
+    contrasena: contrasenaNueva,
+    confirmacion: z.string(),
+  })
+  .refine((d) => d.contrasena === d.confirmacion, {
+    path: ["confirmacion"],
+    error: "Las contraseñas no coinciden",
+  });

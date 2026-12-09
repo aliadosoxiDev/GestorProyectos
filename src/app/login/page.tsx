@@ -8,6 +8,7 @@ import { entrar } from "@/features/auth/actions";
 const ERRORES: Record<string, string> = {
   no_autorizado: "Tu cuenta no está autorizada para usar esta herramienta.",
   autenticacion: "No se pudo iniciar sesión o el enlace expiró. Intenta de nuevo.",
+  invitacion: "La invitación expiró o ya se usó. Pide una nueva a quien administra el Gestor.",
 };
 
 async function MensajeError({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
@@ -57,10 +58,13 @@ export default function LoginPage(props: PageProps<"/login">) {
           },
         ]}
       />
-      <div className="flex items-center justify-center pt-1 text-xs sm:text-sm">
+      <div className="flex flex-col items-center gap-y-1.5 pt-1 text-xs sm:text-sm">
         <Link href="/login/recuperar" className="text-slate-500 transition-colors hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200">
           ¿Olvidaste tu contraseña?
         </Link>
+        <p className="text-center text-slate-400 dark:text-slate-500">
+          ¿Aún no tienes cuenta? El acceso es por invitación de quien administra el Gestor.
+        </p>
         {/* Registro público deshabilitado (app interna). Para reactivarlo, descomentar este enlace, /login/registro y `registrarse`.
         <Link href="/login/registro" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
           Crear cuenta

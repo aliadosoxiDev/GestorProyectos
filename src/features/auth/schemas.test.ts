@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entrarSchema, nuevaContrasenaSchema, registroSchema } from "./schemas";
+import { aceptarInvitacionSchema, entrarSchema, nuevaContrasenaSchema, registroSchema } from "./schemas";
 
 describe("esquemas de acceso", () => {
   it("normaliza el correo", () => {
@@ -13,5 +13,13 @@ describe("esquemas de acceso", () => {
     const distinta = registroSchema.safeParse({ ...base, contrasena: "suficiente1", confirmacion: "otra-cosa1" });
     expect(distinta.error?.issues[0]?.path).toEqual(["confirmacion"]);
     expect(nuevaContrasenaSchema.safeParse({ contrasena: "suficiente1", confirmacion: "suficiente1" }).success).toBe(true);
+  });
+
+  it("al aceptar la invitación pide nombre y contraseñas iguales", () => {
+    const valida = { nombre: " Ana Pérez ", contrasena: "suficiente1", confirmacion: "suficiente1" };
+    expect(aceptarInvitacionSchema.parse(valida).nombre).toBe("Ana Pérez");
+    expect(aceptarInvitacionSchema.safeParse({ ...valida, nombre: "A" }).success).toBe(false);
+    const distinta = aceptarInvitacionSchema.safeParse({ ...valida, confirmacion: "otra-cosa1" });
+    expect(distinta.error?.issues[0]?.path).toEqual(["confirmacion"]);
   });
 });

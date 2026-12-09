@@ -9,7 +9,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 |---|---|
 | App | Next.js 16 (App Router, Cache Components) + Tailwind 4 |
 | Datos | Supabase Postgres + **Drizzle ORM** (migraciones con `drizzle-kit`) |
-| Auth y archivos | Supabase Auth (Google y correo + contraseña) + Supabase Storage (bucket privado) |
+| Auth y archivos | Supabase Auth (Google y correo + contraseña, cuentas por invitación) + Supabase Storage (bucket privado) |
 | IA | AI SDK 7 + `@ai-sdk/anthropic` (Claude Sonnet 5.5 / Haiku 5.5) |
 | Orquestación | Inngest (pasos durables, reintentos, revisión humana) |
 | Observabilidad | Langfuse vía OpenTelemetry |
@@ -99,8 +99,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `pnpm db:migrate` seguido de `pnpm db:seed`. El seed solo inserta los requisitos que faltan: el
   catálogo se edita en la app (`/requisitos`), por quien sea `admin` en la tabla `accesos` o esté en
   `ADMIN_EMAILS` (ver [accesos](docs/operaciones/accesos.md)).
-- **Correo y contraseña en local**: no pide confirmar el correo; los enlaces de recuperación
-  llegan a Mailpit (`http://127.0.0.1:56324`).
+- **Correo y contraseña en local**: no hay registro público. Invita tu correo desde Studio
+  (*Authentication → Add user → Send invitation*) y abre el enlace en Mailpit
+  (`http://127.0.0.1:56324`), donde también llegan los de recuperación. Fuera de producción, sin
+  filas en `accesos`, cualquier correo invitado entra.
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de
   redirección `http://127.0.0.1:56321/auth/v1/callback` y pon sus credenciales en `supabase/.env`
   (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` y `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`); luego
@@ -121,7 +123,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 
 1. **Supabase**: crea el proyecto y activa los proveedores Google y Email en
    *Authentication → Providers*. En Email, deja *Confirm email* activo y pon la longitud mínima de
-   contraseña en 8. En *URL Configuration* agrega `http://localhost:3000/**` (y el dominio de
+   contraseña en 8. Desactiva el registro público y carga la plantilla de invitación como explica
+   [accesos](docs/operaciones/accesos.md). En *URL Configuration* agrega `http://localhost:3000/**` (y el dominio de
    producción con `/**`) a las URLs de redirección: la recuperación vuelve a `/auth/callback?next=…`.
    El SMTP por defecto de Supabase solo envía unos pocos correos por hora: en producción configura
    uno propio en *Authentication → Emails → SMTP Settings*.
