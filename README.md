@@ -97,7 +97,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   no existe a propósito: dos sistemas de migraciones sobre la misma base terminan chocando.
   Después de `pnpm db:generate`, aplica con `pnpm supabase:setup` (migraciones y seed) o con
   `pnpm db:migrate` seguido de `pnpm db:seed`. El seed solo inserta los requisitos que faltan: el
-  catálogo se edita en la app (`/requisitos`), por quien esté en `ADMIN_EMAILS`.
+  catálogo se edita en la app (`/requisitos`), por quien sea `admin` en la tabla `accesos` o esté en
+  `ADMIN_EMAILS` (ver [accesos](docs/operaciones/accesos.md)).
 - **Correo y contraseña en local**: no pide confirmar el correo; los enlaces de recuperación
   llegan a Mailpit (`http://127.0.0.1:56324`).
 - **Login con Google en local**: crea un cliente OAuth de desarrollo en Google Cloud con la URI de

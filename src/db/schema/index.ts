@@ -19,4 +19,5 @@ export * from "./formulaciones";
 export * from "./formatos";
 export * from "./conversaciones";
 export * from "./biblioteca";
+export * from "./accesos";
 export * from "./relaciones";

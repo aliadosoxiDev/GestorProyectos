@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { correoAutorizado, requireUser } from "@/lib/auth";
+import { accesoDeCorreo, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { entrarSchema, nuevaContrasenaSchema, recuperarSchema /* , registroSchema */ } from "./schemas";
 import type { EstadoAcceso } from "./types";
@@ -49,7 +49,7 @@ export async function entrar(_prev: EstadoAcceso, formData: FormData): Promise<E
   const parsed = entrarSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
   const { correo, contrasena } = parsed.data;
-  if (!correoAutorizado(correo)) return { mensaje: NO_AUTORIZADO };
+  if (!(await accesoDeCorreo(correo)).autorizado) return { mensaje: NO_AUTORIZADO };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: correo, password: contrasena });
@@ -63,7 +63,7 @@ export async function registrarse(_prev: EstadoAcceso, formData: FormData): Prom
   const parsed = registroSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
   const { nombre, correo, contrasena } = parsed.data;
-  if (!correoAutorizado(correo)) return { mensaje: NO_AUTORIZADO };
+  if (!(await accesoDeCorreo(correo)).autorizado) return { mensaje: NO_AUTORIZADO };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -88,7 +88,7 @@ export async function recuperarContrasena(_prev: EstadoAcceso, formData: FormDat
   const { correo } = parsed.data;
   const exito = `Si ${correo} tiene una cuenta, recibirá un enlace para crear una nueva contraseña.`;
   // Misma respuesta para correos no autorizados: no revela quién tiene acceso.
-  if (!correoAutorizado(correo)) return { exito };
+  if (!(await accesoDeCorreo(correo)).autorizado) return { exito };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(correo, {

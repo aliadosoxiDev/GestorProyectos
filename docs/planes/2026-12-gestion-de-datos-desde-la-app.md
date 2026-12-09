@@ -12,7 +12,8 @@ Aliados Oxi. Este plan los deja administrar esos datos desde la app, por fases.
 
 ## Permisos
 
-Todas las personas autorizadas ven los datos. Solo las de `ADMIN_EMAILS` los editan, porque un
+Todas las personas autorizadas ven los datos. Solo las administradoras (rol `admin` en la tabla
+`accesos` o en `ADMIN_EMAILS`, ver [accesos](../operaciones/accesos.md)) los editan, porque un
 cambio afecta las evaluaciones de toda la cartera. Sin la variable, fuera de producción todas son
 administradoras, igual que `ALLOWED_EMAILS` (`src/lib/correos.ts`). `requireUser()` devuelve
 `admin` y cada Server Action que edita lo comprueba.

@@ -177,6 +177,9 @@ export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "conceptos",
 ]);
 
+/** Qué puede hacer un correo de la tabla `accesos`: usar la app o, además, editar los datos de referencia. */
+export const rolAcceso = pgEnum("rol_acceso", ["miembro", "admin"]);
+
 export type Modalidad = (typeof modalidad.enumValues)[number];
 export type LineaInversion = (typeof lineaInversion.enumValues)[number];
 export type TipoIntervencion = (typeof tipoIntervencion.enumValues)[number];
@@ -200,3 +203,4 @@ export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];
 export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number];
+export type RolAcceso = (typeof rolAcceso.enumValues)[number];

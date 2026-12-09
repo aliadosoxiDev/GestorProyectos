@@ -12,8 +12,8 @@ import { obtenerRequisito } from "./data/obtener-requisito";
 import { catalogoSchema, requisitoSchema, type ErroresRequisito } from "./schemas";
 
 /**
- * El catálogo guía todas las evaluaciones: solo lo editan las personas de
- * `ADMIN_EMAILS`. Cada acción valida sesión, permiso y entrada.
+ * El catálogo guía todas las evaluaciones: solo lo editan las personas
+ * administradoras (`admin` en `accesos` o en `ADMIN_EMAILS`). Cada acción valida sesión, permiso y entrada.
  */
 
 export type ResultadoRequisito = { ok: true } | { errores: ErroresRequisito };

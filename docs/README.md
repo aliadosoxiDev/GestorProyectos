@@ -55,6 +55,7 @@ se crea con su primer documento.
 ### Operaciones
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
+- [Quién entra a la app y quién administra](operaciones/accesos.md)
 
 ### Decisiones
 

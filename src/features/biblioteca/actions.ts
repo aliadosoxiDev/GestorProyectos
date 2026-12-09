@@ -26,7 +26,7 @@ import { slugDe, slugLibre } from "./slug";
 
 /**
  * Lo que se sube a la biblioteca lo lee Hugo en todas las conversaciones:
- * solo lo administran las personas de `ADMIN_EMAILS`, como el catálogo de
+ * solo lo administran quienes tienen `admin` (ver `accesoDeCorreo`), como el catálogo de
  * requisitos. Cada acción valida sesión, permiso y entrada.
  */
 

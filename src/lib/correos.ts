@@ -12,3 +12,27 @@ export function correoPermitido(
   if (correos.length === 0 && dominios.length === 0) return !produccion;
   return correos.includes(correo) || dominios.includes(dominio);
 }
+
+export type Acceso = { autorizado: boolean; admin: boolean };
+
+/**
+ * Acceso de un correo combinando la tabla `accesos` (`rol`, null si no está)
+ * con las listas de entorno, que quedan como respaldo: basta con que una de
+ * las dos lo permita.
+ */
+export function resolverAcceso(
+  email: string | undefined | null,
+  rol: "miembro" | "admin" | null,
+  {
+    correos,
+    dominios,
+    admins,
+    produccion,
+  }: { correos: string[]; dominios: string[]; admins: string[]; produccion: boolean },
+): Acceso {
+  if (!email) return { autorizado: false, admin: false };
+  return {
+    autorizado: rol !== null || correoPermitido(email, { correos, dominios, produccion }),
+    admin: rol === "admin" || correoPermitido(email, { correos: admins, dominios: [], produccion }),
+  };
+}

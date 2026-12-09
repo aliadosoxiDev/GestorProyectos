@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { correoAutorizado } from "@/lib/auth";
+import { accesoDeCorreo } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      if (!correoAutorizado(data.user?.email)) {
+      if (!(await accesoDeCorreo(data.user?.email)).autorizado) {
         await supabase.auth.signOut();
         return NextResponse.redirect(`${origin}/login?error=no_autorizado`);
       }
