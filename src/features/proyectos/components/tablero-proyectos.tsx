@@ -28,6 +28,7 @@ import { EstadoBadge } from "@/components/estado-badge";
 import { rutaProyecto } from "../etapas";
 import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
 import { PlazoRevisionCorto } from "./plazo-revision";
+import { IndicadorHugo } from "./indicador-hugo";
 import type { ProyectoResumen } from "../types";
 
 const columnaPorId = (id: string | number | undefined) => COLUMNAS.find((c) => c.id === id);
@@ -160,8 +161,12 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
                 columna={columna}
                 proyectos={optimistas
                   .filter((p) => columna.estados.includes(p.estado))
-                  // Dentro de la etapa, primero lo que va más adelante: la revisión humana arriba.
-                  .sort((a, b) => columna.estados.indexOf(b.estado) - columna.estados.indexOf(a.estado))}
+                  // Dentro de la etapa, primero lo que va más adelante: la revisión humana arriba, y luego lo activo de Hugo.
+                  .sort((a, b) => {
+                    const diffEstado = columna.estados.indexOf(b.estado) - columna.estados.indexOf(a.estado);
+                    if (diffEstado !== 0) return diffEstado;
+                    return Number(Boolean(b.actividadHugo)) - Number(Boolean(a.actividadHugo));
+                  })}
                 arrastrando={activo !== null}
                 aceptaActivo={activo !== null && destinoEnColumna(activo.estado, columna) !== undefined}
                 esOrigen={activo !== null && columnaDe(activo.estado).id === columna.id}
@@ -325,32 +330,45 @@ function Tarjeta({
   const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
   const catalogo = catalogoDe(proyecto);
   const esperaRevision = proyecto.estado === "en_revision";
+  const hugo = proyecto.actividadHugo;
+  const hugoReemplazaBadge = Boolean(subestado && hugo && proyecto.estado === "en_evaluacion");
   return (
     <article
       className={`group rounded-md border bg-white p-3 text-left transition-all hover:shadow-sm dark:bg-[#141b29] ${
-        esperaRevision
-          ? "border-amber-200 hover:border-amber-300 dark:border-amber-500/25 dark:hover:border-amber-500/40"
-          : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
+        hugo
+          ? "border-blue-200/90 ring-1 ring-blue-500/15 hover:border-blue-300 dark:border-blue-400/30 dark:ring-blue-400/15 dark:hover:border-blue-400/45"
+          : esperaRevision
+            ? "border-amber-200 hover:border-amber-300 dark:border-amber-500/25 dark:hover:border-amber-500/40"
+            : "border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20"
       } ${levantada ? "rotate-1 cursor-grabbing shadow-lg" : movible ? "cursor-grab" : ""}`}
     >
       {/* El BPIN es como el equipo identifica un proyecto. Hasta el registro oficial no hay. */}
       {subestado && (
         <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="flex items-center gap-x-1.5">
-            <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+          <div className="flex min-w-0 items-center gap-x-1.5">
+            {hugoReemplazaBadge && hugo ? (
+              <IndicadorHugo actividad={hugo} />
+            ) : (
+              <EstadoBadge estado={proyecto.estado} etiqueta={tituloDe(proyecto.estado)} />
+            )}
             {!movible && !levantada && (
               <span title="Lo mueve el flujo de evaluación">
-                <Lock className="size-3 text-slate-400 dark:text-slate-500" aria-hidden />
+                <Lock className="size-3 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
                 <span className="sr-only">Lo mueve el flujo de evaluación</span>
               </span>
             )}
-          </p>
+          </div>
           {esperaRevision && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 group-hover:underline dark:text-amber-300">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-amber-700 group-hover:underline dark:text-amber-300">
               Revisar
               <ArrowRight className="size-3" aria-hidden />
             </span>
           )}
+        </div>
+      )}
+      {hugo && !hugoReemplazaBadge && (
+        <div className="mb-2 flex items-center">
+          <IndicadorHugo actividad={hugo} />
         </div>
       )}
       <p className="mb-1.5 flex items-center gap-1 text-xs tabular-nums">

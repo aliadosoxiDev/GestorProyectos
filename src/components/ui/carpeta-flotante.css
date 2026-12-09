@@ -120,6 +120,15 @@
   opacity: 0.75;
 }
 
+.carpeta-flotante__insignia {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 4;
+  max-width: calc(100% - 12px);
+  pointer-events: none;
+}
+
 .carpeta-flotante__enlace {
   position: absolute;
   right: 0;

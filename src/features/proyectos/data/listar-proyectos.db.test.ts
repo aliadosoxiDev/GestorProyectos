@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, evaluaciones, resultadosRequisito, type EstadoEvaluacion, type Veredicto } from "@/db/schema";
+import {
+  documentos,
+  evaluaciones,
+  formatosLlenados,
+  formulaciones,
+  ideaciones,
+  resultadosRequisito,
+  type EstadoEvaluacion,
+  type Veredicto,
+} from "@/db/schema";
 import { crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import { listarProyectos } from "./listar-proyectos";
 
@@ -21,7 +30,7 @@ async function evaluar(proyectoId: string, estado: EstadoEvaluacion, veredictos:
   );
 }
 
-const tarjeta = async (id: string) => (await listarProyectos()).find((p) => p.id === id);
+const tarjeta = async (id: string, ahora?: Date) => (await listarProyectos(ahora)).find((p) => p.id === id);
 
 describe("listarProyectos contra Postgres", () => {
   it("cuenta solo los documentos de cada proyecto", async () => {
@@ -81,5 +90,60 @@ describe("listarProyectos contra Postgres", () => {
     await evaluar(proyecto.id, "fallida", ["cumple"], new Date("2026-03-01"));
 
     expect(await tarjeta(proyecto.id)).toMatchObject({ requisitosCumplen: 1, requisitosEvaluables: 2 });
+  });
+
+  it("reporta actividadHugo solo cuando Hugo trabaja activamente en alguna etapa", async () => {
+    const ahora = new Date("2026-06-01T12:00:00Z");
+    const haceDosHoras = new Date(ahora.getTime() - 2 * 60 * 60 * 1000);
+    const haceMediaHora = new Date(ahora.getTime() - 30 * 60 * 1000);
+    const haceDiezMin = new Date(ahora.getTime() - 10 * 60 * 1000);
+
+    const [sinTrabajo, enIdeacion, ideacionVencida, enFormatos, formatosVencidos, enEvaluacion, enFormulacion] = await Promise.all([
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "ideacion" }),
+      crearProyecto({ estado: "en_evaluacion" }),
+      crearProyecto({ estado: "en_formulacion" }),
+    ]);
+
+    await db.insert(ideaciones).values([
+      // Una corrida vieja sin cerrar no tapa la más reciente ya aprobada.
+      { proyectoId: sinTrabajo.id, estado: "investigando", createdAt: haceDosHoras, updatedAt: haceDosHoras },
+      { proyectoId: sinTrabajo.id, estado: "esperando_respuestas", createdAt: haceDiezMin, updatedAt: haceDiezMin },
+      { proyectoId: enIdeacion.id, estado: "investigando", createdAt: haceDiezMin, updatedAt: haceDiezMin },
+      { proyectoId: ideacionVencida.id, estado: "ideando", createdAt: haceDosHoras, updatedAt: haceDosHoras },
+    ]);
+
+    await db.insert(formatosLlenados).values([
+      { proyectoId: enFormatos.id, formato: "carta", estado: "llenando", updatedAt: haceDiezMin },
+      { proyectoId: formatosVencidos.id, formato: "carta", estado: "llenando", updatedAt: haceMediaHora },
+    ]);
+
+    await db.insert(evaluaciones).values({ proyectoId: enEvaluacion.id, estado: "en_curso", createdAt: haceDiezMin, updatedAt: haceDiezMin });
+
+    await db.insert(formulaciones).values({
+      proyectoId: enFormulacion.id,
+      estado: "redactando",
+      createdAt: haceDiezMin,
+      updatedAt: haceDiezMin,
+    });
+
+    expect(await tarjeta(sinTrabajo.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(enIdeacion.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "ideacion", etiqueta: "Hugo investiga…" },
+    });
+    expect(await tarjeta(ideacionVencida.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(enFormatos.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "formatos", etiqueta: "Hugo llena formatos…" },
+    });
+    expect(await tarjeta(formatosVencidos.id, ahora)).toMatchObject({ actividadHugo: null });
+    expect(await tarjeta(enEvaluacion.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "evaluacion", etiqueta: "Hugo evalúa…" },
+    });
+    expect(await tarjeta(enFormulacion.id, ahora)).toMatchObject({
+      actividadHugo: { etapa: "formulacion", etiqueta: "Hugo redacta…" },
+    });
   });
 });

@@ -34,6 +34,7 @@ async function ProyectosSidebar() {
         nombre: p.nombre,
         bpin: p.bpin,
         color: colorDe(p),
+        actividadHugo: p.actividadHugo,
       }))}
     />
   );

@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { COLORES_PROYECTO } from "@/features/proyectos/colores";
 import type { ColorProyecto } from "@/db/schema";
+import type { ActividadHugo } from "../actividad-hugo";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -19,6 +21,7 @@ export type ProyectoSidebarItem = {
   nombre: string;
   bpin: string | null;
   color: ColorProyecto;
+  actividadHugo: ActividadHugo | null;
 };
 
 /** Lista compacta de proyectos recientes en el cuerpo del sidebar (oculta al colapsar). */
@@ -52,6 +55,12 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
                     aria-hidden
                   />
                   <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
+                  {p.actividadHugo && (
+                    <span title={p.actividadHugo.etiqueta} className="inline-flex shrink-0 items-center">
+                      <OrbeOxia animado={false} className="size-3.5 animate-pulse" />
+                      <span className="sr-only">{p.actividadHugo.etiqueta}</span>
+                    </span>
+                  )}
                   {p.bpin && (
                     <span className="shrink-0 text-[11px] text-sidebar-foreground/45 tabular-nums">
                       #{p.bpin}

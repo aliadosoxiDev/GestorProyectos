@@ -25,6 +25,8 @@ export type ColoresCarpeta = {
 type Props = {
   etiqueta: string;
   subetiqueta?: ReactNode;
+  /** Elemento opcional sobre la esquina superior derecha de la carpeta (p. ej. estado activo). */
+  insignia?: ReactNode;
   /** A dónde lleva la carpeta al hacer clic. */
   href: string;
   items: ItemCarpeta[];
@@ -87,6 +89,7 @@ function acomodar(items: ItemCarpeta[], dispersion: number) {
 export function CarpetaFlotante({
   etiqueta,
   subetiqueta,
+  insignia,
   href,
   items,
   colores,
@@ -161,6 +164,7 @@ export function CarpetaFlotante({
           <span className="carpeta-flotante__etiqueta">{etiqueta}</span>
           {subetiqueta && <span className="carpeta-flotante__sub">{subetiqueta}</span>}
         </span>
+        {insignia && <span className="carpeta-flotante__insignia">{insignia}</span>}
         <Link href={href} className="carpeta-flotante__enlace">
           <span className="sr-only">
             {etiqueta}

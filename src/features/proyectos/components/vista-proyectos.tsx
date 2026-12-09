@@ -2,7 +2,10 @@
 
 import { Info, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AutoRefresco } from "@/components/auto-refresco";
+import { OrbeOxia } from "@/components/orbe-oxia";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ThoughtLine } from "@/components/ui/thought-line";
 import type { ProyectoResumen } from "../types";
 import { CarpetasProyectos } from "./carpetas-proyectos";
 import { coincideFiltroMetrica, MetricasProyectos, type FiltroMetrica } from "./metricas-proyectos";
@@ -41,25 +44,31 @@ function coincideBusqueda(proyecto: ProyectoResumen, consulta: string): boolean 
 export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResumen[]; actual: ModoVista }) {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<FiltroMetrica | null>(null);
+  const [soloHugo, setSoloHugo] = useState(false);
+
+  const hugoActivos = useMemo(() => proyectos.filter((p) => p.actividadHugo !== null).length, [proyectos]);
 
   const filtrados = useMemo(
     () =>
       proyectos.filter((p) => {
         if (filtro && !coincideFiltroMetrica(p, filtro)) return false;
+        if (soloHugo && !p.actividadHugo) return false;
         return coincideBusqueda(p, busqueda);
       }),
-    [proyectos, filtro, busqueda],
+    [proyectos, filtro, soloHugo, busqueda],
   );
 
-  const hayFiltros = Boolean(filtro || busqueda.trim());
+  const hayFiltros = Boolean(filtro || soloHugo || busqueda.trim());
 
   const limpiar = () => {
     setFiltro(null);
+    setSoloHugo(false);
     setBusqueda("");
   };
 
   return (
     <>
+      <AutoRefresco activo={hugoActivos > 0} />
       <MetricasProyectos proyectos={proyectos} filtroActivo={filtro} onSeleccionarFiltro={setFiltro} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,9 +91,44 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
               </PopoverContent>
             </Popover>
           )}
+          {hugoActivos > 0 && (
+            <button
+              type="button"
+              aria-pressed={soloHugo}
+              onClick={() => setSoloHugo((v) => !v)}
+              title="Mostrar solo los proyectos donde Hugo está trabajando"
+              className={`inline-flex h-9 items-center gap-2 rounded-lg border px-2.5 text-xs font-medium transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                soloHugo
+                  ? "border-azul-marca bg-blue-50 text-azul-marca ring-2 ring-azul-marca/15 dark:border-azul-claro-marca dark:bg-azul-claro-marca/12 dark:text-azul-claro-marca dark:ring-azul-claro-marca/20"
+                  : "border-blue-200/90 bg-white text-slate-700 ring-1 ring-blue-500/10 hover:border-blue-300 hover:bg-blue-50/40 dark:border-blue-400/25 dark:bg-[#121824] dark:text-slate-200 dark:ring-blue-400/10 dark:hover:border-blue-400/40"
+              }`}
+            >
+              <OrbeOxia animado={false} className="size-4" />
+              <ThoughtLine
+                label={hugoActivos === 1 ? "Hugo trabaja en 1 proyecto" : `Hugo trabaja en ${hugoActivos} proyectos`}
+                working
+                glyph="none"
+                showTimer={false}
+                collapsible={false}
+                fontSize={12}
+                className="text-current"
+              />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
+          {soloHugo && (
+            <button
+              type="button"
+              onClick={() => setSoloHugo(false)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-azul-marca/30 bg-blue-50 px-2.5 text-xs font-medium text-azul-marca transition-colors hover:bg-blue-100/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-azul-claro-marca/30 dark:bg-azul-claro-marca/12 dark:text-azul-claro-marca dark:hover:bg-azul-claro-marca/20"
+            >
+              <span>Hugo trabajando</span>
+              <X className="size-3.5" aria-hidden />
+              <span className="sr-only">Quitar filtro de Hugo</span>
+            </button>
+          )}
           {filtro && (
             <button
               type="button"

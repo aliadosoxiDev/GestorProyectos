@@ -1,8 +1,24 @@
 import "server-only";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { documentos, ESTADOS_EVALUACION_VIGENTE, evaluaciones, proyectos, resultadosRequisito, type Veredicto } from "@/db/schema";
+import {
+  documentos,
+  ESTADOS_EVALUACION_VIGENTE,
+  ESTADOS_FORMULACION_EN_PROCESO,
+  ESTADOS_IDEACION_TRABAJANDO,
+  evaluaciones,
+  formatosLlenados,
+  formulaciones,
+  ideaciones,
+  proyectos,
+  resultadosRequisito,
+  type EstadoEvaluacion,
+  type EstadoFormulacion,
+  type EstadoIdeacion,
+  type Veredicto,
+} from "@/db/schema";
+import { resolverActividadHugo, VIGENCIA_CORRIDA_MS, VIGENCIA_FORMATOS_MS } from "../actividad-hugo";
 
 /*
  * Se usa el select normal y no `db.query`: en los `extras` de la API relacional
@@ -35,8 +51,61 @@ const documentosRecientes = db
   .orderBy(desc(documentos.createdAt))
   .limit(5);
 
-export async function listarProyectos() {
-  return db
+const ultimaIdeacion = alias(ideaciones, "ultima_ideacion");
+const ideacionActiva = (limite: Date) =>
+  db
+    .select({
+      estado: sql<EstadoIdeacion | null>`case when ${and(
+        inArray(ultimaIdeacion.estado, [...ESTADOS_IDEACION_TRABAJANDO]),
+        gte(ultimaIdeacion.updatedAt, limite),
+      )} then ${ultimaIdeacion.estado} else null end`,
+    })
+    .from(ultimaIdeacion)
+    .where(eq(ultimaIdeacion.proyectoId, proyectos.id))
+    .orderBy(desc(ultimaIdeacion.createdAt))
+    .limit(1);
+
+const ultimaEvaluacionActiva = alias(evaluaciones, "ultima_evaluacion_activa");
+const evaluacionActiva = db
+  .select({
+    estado: sql<EstadoEvaluacion | null>`case when ${inArray(ultimaEvaluacionActiva.estado, ["pendiente", "en_curso"])} then ${ultimaEvaluacionActiva.estado} else null end`,
+  })
+  .from(ultimaEvaluacionActiva)
+  .where(eq(ultimaEvaluacionActiva.proyectoId, proyectos.id))
+  .orderBy(desc(ultimaEvaluacionActiva.createdAt))
+  .limit(1);
+
+const ultimaFormulacion = alias(formulaciones, "ultima_formulacion");
+const formulacionActiva = (limite: Date) =>
+  db
+    .select({
+      estado: sql<EstadoFormulacion | null>`case when ${and(
+        inArray(ultimaFormulacion.estado, [...ESTADOS_FORMULACION_EN_PROCESO]),
+        gte(ultimaFormulacion.updatedAt, limite),
+      )} then ${ultimaFormulacion.estado} else null end`,
+    })
+    .from(ultimaFormulacion)
+    .where(eq(ultimaFormulacion.proyectoId, proyectos.id))
+    .orderBy(desc(ultimaFormulacion.createdAt))
+    .limit(1);
+
+const llenandoFormatos = (limite: Date) =>
+  sql<boolean>`exists(${db
+    .select({ uno: sql`1` })
+    .from(formatosLlenados)
+    .where(
+      and(
+        eq(formatosLlenados.proyectoId, proyectos.id),
+        inArray(formatosLlenados.estado, ["pendiente", "llenando"]),
+        gte(formatosLlenados.updatedAt, limite),
+      ),
+    )})`.mapWith(Boolean);
+
+export async function listarProyectos(ahora = new Date()) {
+  const limiteCorrida = new Date(ahora.getTime() - VIGENCIA_CORRIDA_MS);
+  const limiteFormatos = new Date(ahora.getTime() - VIGENCIA_FORMATOS_MS);
+
+  const filas = await db
     .select({
       id: proyectos.id,
       nombre: proyectos.nombre,
@@ -56,7 +125,21 @@ export async function listarProyectos() {
       // Misma base que el panel de evaluación: solo los requisitos que aplican.
       requisitosCumplen: contarResultados(["cumple"]),
       requisitosEvaluables: contarResultados(["cumple", "parcial", "no_cumple"]),
+      ideacionActiva: sql<EstadoIdeacion | null>`(${ideacionActiva(limiteCorrida)})`,
+      llenandoFormatos: llenandoFormatos(limiteFormatos),
+      evaluacionActiva: sql<EstadoEvaluacion | null>`(${evaluacionActiva})`,
+      formulacionActiva: sql<EstadoFormulacion | null>`(${formulacionActiva(limiteCorrida)})`,
     })
     .from(proyectos)
     .orderBy(desc(proyectos.updatedAt));
+
+  return filas.map(({ ideacionActiva: ideacion, llenandoFormatos: formatos, evaluacionActiva: evaluacion, formulacionActiva: formulacion, ...proyecto }) => ({
+    ...proyecto,
+    actividadHugo: resolverActividadHugo({
+      ideacion,
+      llenandoFormatos: formatos,
+      evaluacion,
+      formulacion,
+    }),
+  }));
 }

@@ -3,6 +3,7 @@ import { COLORES_PROYECTO, colorDe } from "../colores";
 import { tituloDe } from "../estados";
 import { rutaProyecto } from "../etapas";
 import type { ProyectoResumen } from "../types";
+import { IndicadorHugo } from "./indicador-hugo";
 
 /** Cada proyecto como una carpeta de su color. Al abrirla asoman sus documentos más recientes. */
 export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] }) {
@@ -13,6 +14,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
         <li key={p.id}>
           <CarpetaFlotante
             etiqueta={p.nombre}
+            insignia={p.actividadHugo && <IndicadorHugo actividad={p.actividadHugo} tamano="xs" />}
             subetiqueta={
               <>
                 <span className="tabular-nums">{p.bpin ? `BPIN ${p.bpin}` : "Sin BPIN"}</span>
