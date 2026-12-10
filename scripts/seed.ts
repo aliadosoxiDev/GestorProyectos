@@ -79,9 +79,17 @@ async function main() {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
   const { data: existente } = await supabase.storage.getBucket(bucket);
   if (!existente) {
-    const { error } = await supabase.storage.createBucket(bucket, { public: false, fileSizeLimit: "100MB" });
+    // 100 MB por el instructivo de la PIIP (58 MB). El plan Free de Supabase no
+    // admite un límite mayor que el global (50 MB): ahí el bucket queda sin
+    // límite propio y rige el del proyecto.
+    let { error } = await supabase.storage.createBucket(bucket, { public: false, fileSizeLimit: "100MB" });
+    let limite = "100 MB";
+    if (error && /maximum allowed size/i.test(error.message)) {
+      ({ error } = await supabase.storage.createBucket(bucket, { public: false }));
+      limite = "el límite global del proyecto";
+    }
     if (error) throw error;
-    console.log(`✓ Bucket privado "${bucket}" creado`);
+    console.log(`✓ Bucket privado "${bucket}" creado (archivos hasta ${limite})`);
   }
 }
 
