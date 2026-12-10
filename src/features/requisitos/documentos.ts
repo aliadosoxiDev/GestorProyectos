@@ -6,7 +6,7 @@ type Plantillas = string[] | ((catalogo: Catalogo) => string[]);
 /**
  * Los entregables del expediente, en el orden en que se arma la carpeta. Las
  * plantillas son los formatos de la carpeta de la ART (biblioteca de
- * referencia, `data/referencia/fuentes.json`) con que se diligencia cada uno.
+ * referencia, `contenido/referencia/fuentes.json`) con que se diligencia cada uno.
  */
 export const DOCUMENTOS_REQUISITO: Record<DocumentoRequisito, { nombre: string; plantillas: Plantillas }> = {
   carta: { nombre: "Carta de presentación", plantillas: cartaDePresentacion },

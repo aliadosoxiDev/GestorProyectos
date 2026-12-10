@@ -5,7 +5,7 @@
  *   pnpm referencia:subir "<carpeta con los originales>"
  *   pnpm referencia:subir:prod "<carpeta con los originales>"
  *
- * Toma la lista de `data/referencia/indice.json`, no de la carpeta: sube la
+ * Toma la lista de `contenido/referencia/indice.json`, no de la carpeta: sube la
  * versión de la que salió cada texto. Falla si un archivo falta o no tiene la
  * huella del índice (corre antes `pnpm referencia:extraer`). Lo que ya está en
  * Storage no se vuelve a subir: la ruta lleva la huella. Lo que pasa del
@@ -19,7 +19,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
-import indice from "../data/referencia/indice.json";
+import indice from "../contenido/referencia/indice.json";
 import { rutaOriginal } from "../src/features/referencia/originales";
 
 config({ path: process.env.ARCHIVO_ENTORNO ?? ".env.local", quiet: true });

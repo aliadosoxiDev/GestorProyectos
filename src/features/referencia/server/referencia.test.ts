@@ -34,7 +34,7 @@ describe("biblioteca de referencia", () => {
 
   it("cada texto del índice está en disco", () => {
     const rutas = INDICE.documentos.flatMap((d) => [d.ruta, ...(d.secciones ?? []).map((s) => s.ruta)]).filter(Boolean);
-    for (const ruta of rutas) expect(existsSync(path.join(process.cwd(), "data/referencia", ruta!))).toBe(true);
+    for (const ruta of rutas) expect(existsSync(path.join(process.cwd(), "contenido/referencia", ruta!))).toBe(true);
   });
 });
 

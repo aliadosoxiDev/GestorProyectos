@@ -74,7 +74,7 @@ describe("slug", () => {
 });
 
 describe("fuentes.json", () => {
-  const leer = () => JSON.parse(readFileSync(path.join(import.meta.dirname, "../data/referencia/fuentes.json"), "utf8"));
+  const leer = () => JSON.parse(readFileSync(path.join(import.meta.dirname, "../contenido/referencia/fuentes.json"), "utf8"));
 
   it("es válido", () => {
     expect(() => fuentesSchema.parse(leer())).not.toThrow();

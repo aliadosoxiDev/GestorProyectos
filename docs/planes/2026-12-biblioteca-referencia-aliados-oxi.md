@@ -1,7 +1,7 @@
 # Biblioteca de referencia con los formatos de Aliados Oxi
 
 Antes de este plan, la experiencia de Aliados Oxi llegaba a la IA por un solo camino: el catálogo
-de requisitos (`data/requisitos/`), armado a mano desde el Manual Operativo OXI-R, el Decreto 1389
+de requisitos (`contenido/requisitos/`), armado a mano desde el Manual Operativo OXI-R, el Decreto 1389
 y el Anexo 10. Las plantillas, los ejemplos y la
 normativa completa no los usa ningún agente. Si alguien los sube al expediente para que la IA
 "los sepa", ocupan contexto en cada llamada y se mezclan con los documentos del proyecto
@@ -30,7 +30,7 @@ sectoriales por ministerio, y un proyecto usa uno solo.
 
 1. **Fuentes en Storage, texto en el repositorio.** Los originales van a un bucket privado. Un
    script (`pnpm referencia:extraer`) los pasa a Markdown con los mismos lectores del expediente y
-   guarda el resultado en `data/referencia/`, con metadatos por archivo: tipo (normativa,
+   guarda el resultado en `contenido/referencia/`, con metadatos por archivo: tipo (normativa,
    plantilla, ejemplo, lista), modalidad, sector, versión (p. ej. "ago. 2026") y para qué agente
    sirve. El texto versionado deja ver en un diff qué cambió cuando llega una versión nueva.
 2. **Partir la normativa por secciones.** El Anexo 1 se parte por sector (MinEducación,
@@ -52,8 +52,8 @@ sectoriales por ministerio, y un proyecto usa uno solo.
 ## Estado
 
 **Pasos 1 y 2 hechos.** `pnpm referencia:extraer "<carpeta>"` lee el manifiesto escrito a mano
-(`data/referencia/fuentes.json`: tipo, versión, para qué agente sirve y una descripción) y
-regenera `data/referencia/textos/` e `indice.json`, con el hash de cada original y los tokens
+(`contenido/referencia/fuentes.json`: tipo, versión, para qué agente sirve y una descripción) y
+regenera `contenido/referencia/textos/` e `indice.json`, con el hash de cada original y los tokens
 estimados. Falla si la carpeta trae un archivo que el manifiesto no describe, o al revés, para
 que una versión nueva no entre sin revisar. La lógica pura está en `scripts/referencia.ts`, con
 sus pruebas.

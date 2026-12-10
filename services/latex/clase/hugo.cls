@@ -1,5 +1,5 @@
 % Clase de los documentos de formulación de Hugo (documento técnico MGA).
-% Compila con XeLaTeX. La usa el servicio de latex/ y no se edita desde la app:
+% Compila con XeLaTeX. La usa el servicio de services/latex/ y no se edita desde la app:
 % el contenido de cada sección llega como fragmento y la presentación vive aquí.
 %
 % Datos del proyecto (antes de \begin{document}):

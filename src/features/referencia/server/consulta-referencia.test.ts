@@ -13,7 +13,7 @@ import { ANEXO_1, INDICE, type PiezaReferencia } from "./referencia";
 
 const FIDUCIA_FACTIBILIDAD = { opcion: "fiducia", fase: "factibilidad" } as const;
 
-const leer = (p: PiezaReferencia) => readFileSync(path.join(process.cwd(), "data/referencia", p.ruta), "utf8");
+const leer = (p: PiezaReferencia) => readFileSync(path.join(process.cwd(), "contenido/referencia", p.ruta), "utf8");
 
 describe("índice para el prompt", () => {
   it("marca la sección del Anexo 1 de la línea del proyecto y lista las secciones", () => {

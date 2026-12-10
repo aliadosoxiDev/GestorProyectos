@@ -2,7 +2,7 @@
 # Puertos propios (panel :3033, MinIO :19092) para convivir con Next (:3000),
 # Supabase local (:563xx) y los Langfuse de otros proyectos (:3031, :3032).
 # Se administra con `pnpm langfuse:start` (scripts/langfuse-local.ts), que genera
-# las claves en `langfuse/.env` (ignorado por Git).
+# las claves en `infra/langfuse/.env` (ignorado por Git).
 name: gestor-proyectos-langfuse
 
 x-langfuse-env: &langfuse-env

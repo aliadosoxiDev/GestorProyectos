@@ -3,11 +3,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TextPart } from "ai";
 import type { CategoriaBiblioteca, EstadoTexto, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
-import indiceJson from "../../../../data/referencia/indice.json";
+import indiceJson from "../../../../contenido/referencia/indice.json";
 
 /**
  * Biblioteca de referencia de Aliados Oxi: normativa, listas de verificación y
- * plantillas que `pnpm referencia:extraer` deja en `data/referencia/`. Cada
+ * plantillas que `pnpm referencia:extraer` deja en `contenido/referencia/`. Cada
  * agente recibe solo lo que le sirve según la modalidad, la opción de
  * vinculación, la fase y la línea de inversión del proyecto. Ver docs/planes/2026-12-biblioteca-referencia-aliados-oxi.md.
  *
@@ -129,7 +129,7 @@ export type PiezaReferencia = {
   version: string | null;
   paginas: [number, number] | null;
   tokens: number;
-  /** Relativa a `data/referencia`, o `app/<id>` en un archivo subido desde la app (ver `leerTexto` en `indice.ts`). */
+  /** Relativa a `contenido/referencia`, o `app/<id>` en un archivo subido desde la app (ver `leerTexto` en `indice.ts`). */
   ruta: string;
 };
 
@@ -220,11 +220,11 @@ export function seleccionarReferencia(
   };
 }
 
-const DIR = path.join(process.cwd(), "data/referencia");
+const DIR = path.join(process.cwd(), "contenido/referencia");
 /** Los textos no cambian mientras corre el servidor: se leen una vez. */
 const textos = new Map<string, Promise<string>>();
 
-/** Texto de una pieza de la biblioteca, relativo a `data/referencia`. */
+/** Texto de una pieza de la biblioteca, relativo a `contenido/referencia`. */
 export function leerTextoReferencia(ruta: string): Promise<string> {
   let texto = textos.get(ruta);
   if (!texto) {

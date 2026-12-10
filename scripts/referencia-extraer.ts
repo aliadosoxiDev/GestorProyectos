@@ -4,8 +4,8 @@
  *
  *   pnpm referencia:extraer "<carpeta con los originales>"
  *
- * Lee `data/referencia/fuentes.json`, extrae el texto de cada archivo con el
- * mismo extractor del expediente y escribe `data/referencia/textos/` e
+ * Lee `contenido/referencia/fuentes.json`, extrae el texto de cada archivo con el
+ * mismo extractor del expediente y escribe `contenido/referencia/textos/` e
  * `indice.json`. La salida no lleva fechas: si nada cambió en los originales,
  * el diff queda vacío. Falla si la carpeta trae un archivo que el manifiesto
  * no describe, o al revés, para que una versión nueva no entre sin revisar.
@@ -21,7 +21,7 @@ import { estimarTokens } from "../src/lib/ai/partes-documento";
 import { fuentesSchema, partirPorLineasDeInversion, type Fuente } from "./referencia";
 
 const RAIZ = path.resolve(__dirname, "..");
-const DIR = path.join(RAIZ, "data/referencia");
+const DIR = path.join(RAIZ, "contenido/referencia");
 const TEXTOS = path.join(DIR, "textos");
 
 const MIME: Record<string, string> = {
@@ -44,7 +44,7 @@ type Entrada = {
   sha256: string;
   paginas: number;
   tokens: number;
-  /** Relativa a `data/referencia`. Solo si el documento va entero. */
+  /** Relativa a `contenido/referencia`. Solo si el documento va entero. */
   ruta?: string;
   secciones?: Array<{ id: string; titulo: string; paginas: [number, number]; tokens: number; ruta: string }>;
 };

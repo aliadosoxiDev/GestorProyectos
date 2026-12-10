@@ -1,9 +1,9 @@
 /**
- * Administra el Langfuse local (langfuse/compose.yml).
+ * Administra el Langfuse local (infra/langfuse/compose.yml).
  *
  *   tsx scripts/langfuse-local.ts start|stop|status|credentials|sync-env|unsync-env
  *
- * Solo toca `langfuse/.env` (sus claves) y, con `sync-env`, tres variables de
+ * Solo toca `infra/langfuse/.env` (sus claves) y, con `sync-env`, tres variables de
  * `.env.local` después de comprobar que ese archivo apunta a la base y al
  * Supabase locales: así las trazas, que llevan el contenido de los documentos,
  * nunca se conectan con datos de otro entorno.
@@ -15,7 +15,7 @@ import path from "node:path";
 import { parse } from "dotenv";
 
 const raiz = path.resolve(import.meta.dirname, "..");
-const carpeta = path.join(raiz, "langfuse");
+const carpeta = path.join(raiz, "infra/langfuse");
 const entorno = path.join(carpeta, ".env");
 const compose = path.join(carpeta, "compose.yml");
 const entornoApp = path.join(raiz, ".env.local");
@@ -40,7 +40,7 @@ function crearEntorno() {
   const contenido = Object.entries(valores).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
   writeFileSync(entorno, contenido, { mode: 0o600, flag: "wx" });
   chmodSync(entorno, 0o600);
-  console.log("Claves locales creadas en langfuse/.env (ignorado por Git).");
+  console.log("Claves locales creadas en infra/langfuse/.env (ignorado por Git).");
 }
 
 function leerEntorno() {

@@ -5,7 +5,7 @@
 ## Decisión
 
 El documento técnico de la etapa de Formulación se genera en LaTeX y se compila con XeLaTeX en un
-servicio propio (`latex/`), desplegado en Render. Hugo sigue en Vercel y le pide el PDF al servicio
+servicio propio (`services/latex/`), desplegado en Render. Hugo sigue en Vercel y le pide el PDF al servicio
 por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 
 ## Por qué LaTeX
@@ -28,18 +28,18 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
 
 ## Cómo funciona
 
-- **Imagen** (`latex/Dockerfile`): Debian con TeX Live de sus paquetes, solo lo que usa la clase,
-  la fuente Lato y un servicio FastAPI (`latex/servicio.py`).
+- **Imagen** (`services/latex/Dockerfile`): Debian con TeX Live de sus paquetes, solo lo que usa la clase,
+  la fuente Lato y un servicio FastAPI (`services/latex/servicio.py`).
 - **API**: `POST /compilar` con `Authorization: Bearer <LATEX_TOKEN>` recibe el archivo principal
   y los demás (`.tex` y `.bib` en texto, imágenes en base64). Devuelve el PDF, o `422` con los
   errores del log (archivo, línea y mensaje) para que el agente corrija la sección. `GET /salud`
   responde sin token.
-- **Clase** (`latex/clase/hugo.cls`): portada, datos generales, títulos, tablas
+- **Clase** (`services/latex/clase/hugo.cls`): portada, datos generales, títulos, tablas
   (`tablahugo`), figuras con fuente y árboles (`\arbolproblemas`, `\arbolobjetivos`, que se
   reducen solos a `\linewidth` cuando tienen muchas ramas en paralelo). La presentación vive en la
   clase y el contenido llega por secciones.
 - **Piloto**: `pnpm latex:start` levanta el servicio en `http://localhost:8891`,
-  `pnpm latex:piloto` compila `latex/ejemplo/` y `pnpm latex:seguridad` corre las pruebas de
+  `pnpm latex:piloto` compila `services/latex/ejemplo/` y `pnpm latex:seguridad` corre las pruebas de
   regresión contra el servicio.
 
 ## Seguridad
@@ -49,7 +49,7 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   `\special{pdf:fstream}` mete en el PDF cualquier archivo que pueda leer el usuario del
   servicio. Por eso se trata como legible todo lo que ve ese usuario, y lo único secreto, el
   token, queda fuera de su alcance:
-  - TeX corre con un entorno fijo (`ENTORNO_TEX` en `latex/servicio.py`) y no hereda nada del
+  - TeX corre con un entorno fijo (`ENTORNO_TEX` en `services/latex/servicio.py`) y no hereda nada del
     servidor.
   - El servidor se marca como no volcable (`prctl(PR_SET_DUMPABLE, 0)`), así que su
     `/proc/<pid>/environ` solo lo lee root.

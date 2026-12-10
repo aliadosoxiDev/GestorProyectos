@@ -22,7 +22,7 @@ export type ComprobacionRequisito = {
 
 /**
  * Catálogo de requisitos por modalidad, opción de vinculación y fase (listas
- * de verificación de la ART). Se carga desde `data/requisitos/*.json` con
+ * de verificación de la ART). Se carga desde `contenido/requisitos/*.json` con
  * `pnpm db:seed`.
  */
 export const requisitos = pgTable(

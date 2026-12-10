@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "@/env";
 
-/** Un error del log de LaTeX como lo devuelve el servicio (`latex/servicio.py`). */
+/** Un error del log de LaTeX como lo devuelve el servicio (`services/latex/servicio.py`). */
 export type ErrorLatex = { archivo: string | null; linea: number | null; mensaje: string };
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import indice from "../../../../data/referencia/indice.json";
+import indice from "../../../../contenido/referencia/indice.json";
 import { CATEGORIAS, ENTREGABLES_DE, ORDEN_CATEGORIAS, categoriaDe, formatoDe } from "../categorias";
 
 type Doc = { id: string; tipo: "normativa" | "lista" | "plantilla" | "ejemplo"; archivo: string };

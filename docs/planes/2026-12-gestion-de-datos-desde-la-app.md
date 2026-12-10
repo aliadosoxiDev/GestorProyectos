@@ -4,8 +4,8 @@ Hoy los datos que guían a la IA solo los cambia un desarrollador:
 
 | Qué | Dónde vive | Cómo se cambia |
 |---|---|---|
-| Catálogo de requisitos (listas de la ART) | Tabla `requisitos`, cargada desde `data/requisitos/*.json` | `pnpm db:seed` |
-| Biblioteca de referencia (manuales, anexos, plantillas) | `data/referencia/`: manifiesto, índice y textos | `pnpm referencia:extraer` con los originales en una carpeta local, y commit |
+| Catálogo de requisitos (listas de la ART) | Tabla `requisitos`, cargada desde `contenido/requisitos/*.json` | `pnpm db:seed` |
+| Biblioteca de referencia (manuales, anexos, plantillas) | `contenido/referencia/`: manifiesto, índice y textos | `pnpm referencia:extraer` con los originales en una carpeta local, y commit |
 
 Quien sabe cuándo la ART publica un anexo nuevo o cuándo cambia un requisito es el equipo de
 Aliados Oxi. Este plan los deja administrar esos datos desde la app, por fases.
@@ -25,7 +25,7 @@ inactivos al final. Quien administra crea, edita, reordena, desactiva y reactiva
 
 - **La base manda.** `pnpm db:seed` solo inserta los códigos que no existen: es la carga inicial
   de una base nueva y ya no pisa lo editado en la app ni desactiva lo que falte en el JSON. Los
-  archivos de `data/requisitos/` quedan como semilla y pueden quedar desfasados.
+  archivos de `contenido/requisitos/` quedan como semilla y pueden quedar desfasados.
 - **Nada se borra.** Un requisito se desactiva: deja de evaluarse y de mostrarse en el
   expediente, y las evaluaciones anteriores conservan su resultado.
 - **Las evaluaciones guardan el requisito como era.** `resultados_requisito` copia el código, el
@@ -38,7 +38,7 @@ inactivos al final. Quien administra crea, edita, reordena, desactiva y reactiva
 
 Pasa la biblioteca del repositorio a la base y a Storage:
 
-1. Tablas `documentos_referencia` (los campos de `data/referencia/fuentes.json`, huella, tokens,
+1. Tablas `documentos_referencia` (los campos de `contenido/referencia/fuentes.json`, huella, tokens,
    versión y estado) y `secciones_referencia` (texto por sección). Los originales van al bucket
    privado.
 2. Subir un original dispara una función de Inngest que extrae el texto con el extractor del

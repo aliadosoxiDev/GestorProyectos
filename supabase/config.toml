@@ -20,7 +20,7 @@ major_version = 17
 [db.pooler]
 enabled = false
 
-# El seed es `pnpm supabase:setup` (catálogo de requisitos de data/requisitos).
+# El seed es `pnpm supabase:setup` (catálogo de requisitos de contenido/requisitos).
 [db.seed]
 enabled = false
 

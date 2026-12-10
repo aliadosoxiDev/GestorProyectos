@@ -1,5 +1,5 @@
 /**
- * Carga inicial del catálogo de requisitos desde data/requisitos/*.json y crea
+ * Carga inicial del catálogo de requisitos desde contenido/requisitos/*.json y crea
  * el bucket privado de documentos si no existe. Cada archivo es la lista de una
  * modalidad y una fase, y se carga una vez por cada opción de vinculación que
  * declara.
@@ -57,7 +57,7 @@ async function main() {
   const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
   const db = drizzle(client, { schema, casing: "snake_case" });
 
-  const dir = path.join(process.cwd(), "data/requisitos");
+  const dir = path.join(process.cwd(), "contenido/requisitos");
   for (const archivo of (await readdir(dir)).filter((f) => f.endsWith(".json"))) {
     const { modalidad, opciones, fase, requisitos } = archivoSchema.parse(
       JSON.parse(await readFile(path.join(dir, archivo), "utf8")),

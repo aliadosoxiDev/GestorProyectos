@@ -6,7 +6,7 @@ import { obtenerTextoBiblioteca } from "../data/obtener-texto-biblioteca";
 import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia, type IndiceReferencia } from "./referencia";
 
 /**
- * La biblioteca completa: el índice del repositorio (`data/referencia/`) más
+ * La biblioteca completa: el índice del repositorio (`contenido/referencia/`) más
  * los archivos que el equipo sube desde la app. Por ahora los subidos solo los
  * lee Hugo: el evaluador y los catálogos de requisitos siguen con el índice del
  * repositorio (`INDICE`), que entra en su huella y en su caché.

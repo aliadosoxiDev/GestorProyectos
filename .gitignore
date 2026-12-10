@@ -42,4 +42,4 @@ yarn-error.log*
 next-env.d.ts
 
 # PDF del piloto de LaTeX
-/latex/ejemplo/documento.pdf
+/services/latex/ejemplo/documento.pdf

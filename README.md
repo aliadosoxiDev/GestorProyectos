@@ -44,14 +44,14 @@ test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 test/migraciones.test.ts    Integridad del journal de Drizzle
 test/db/                    Base desechable y fixtures de los tests contra Postgres (*.db.test.ts)
 docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
-data/requisitos/            Carga inicial del catálogo de requisitos (JSON). Luego se edita en /requisitos
-data/referencia/            Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`; originales a Storage con `pnpm referencia:subir`)
+contenido/requisitos/       Carga inicial del catálogo de requisitos (JSON). Luego se edita en /requisitos
+contenido/referencia/       Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`; originales a Storage con `pnpm referencia:subir`)
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
-langfuse/                   Langfuse local en Docker Compose
-searxng/                    SearXNG local en Docker Compose: búsqueda en internet del worker local
-latex/                      Servicio de compilación LaTeX (Docker): clase `hugo`, API y documento de prueba
+services/latex/             Servicio de compilación LaTeX (Docker, desplegado en Render): clase `hugo`, API y documento de prueba
+infra/langfuse/             Langfuse local en Docker Compose (solo desarrollo)
+infra/searxng/              SearXNG local en Docker Compose: búsqueda en internet del worker local (solo desarrollo)
 ```
 
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
@@ -63,7 +63,7 @@ clasificación y edición de los documentos que sube el equipo. Sus operaciones 
 usan la tabla `documentos_biblioteca`.
 
 `src/features/referencia/` ofrece el índice, los textos y el acceso a los originales.
-El índice completo reúne las fuentes de `data/referencia/` y los documentos de
+El índice completo reúne las fuentes de `contenido/referencia/` y los documentos de
 `documentos_biblioteca` para la pantalla de biblioteca y el chat de Hugo. La evaluación y
 el catálogo de requisitos consultan las fuentes del repositorio.
 
@@ -77,7 +77,7 @@ pnpm install
 pnpm supabase:start     # Postgres, Auth, Storage, Studio y Mailpit; crea el bucket `documentos`
 pnpm supabase:env       # escribe las variables del Supabase local en .env.local
 pnpm supabase:setup     # migraciones de Drizzle + catálogo de requisitos (URL local fija)
-pnpm langfuse:start     # opcional: Langfuse local (genera langfuse/.env con sus claves)
+pnpm langfuse:start     # opcional: Langfuse local (genera infra/langfuse/.env con sus claves)
 pnpm langfuse:env       # opcional: conecta la app a ese Langfuse
 pnpm searxng:start      # opcional: buscador para el worker local (SEARXNG_URL en .env.local)
 pnpm latex:start        # opcional: compilador LaTeX de Formulación (LATEX_URL en .env.local)
@@ -138,7 +138,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
    ```bash
    pnpm install
    pnpm db:migrate     # aplica drizzle/*.sql
-   pnpm db:seed        # carga data/requisitos y crea el bucket privado
+   pnpm db:seed        # carga contenido/requisitos y crea el bucket privado
    ```
 4. **Desarrollo** (dos terminales):
    ```bash
@@ -219,4 +219,4 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 - Expedientes de más de 30 MB (lotes o Files API).
 - Anexos de Formulación (MGA, presupuesto y cronograma en Excel, carta) y exportación a Word.
 - Importar carpetas desde Google Drive.
-- Contrastar `data/requisitos/oxi_reconstruccion-factibilidad.json` y `oxi_reconstruccion-prefactibilidad.json` con los Anexos 6 y 5 del Manual OXI-R (listas de verificación OxI-R) cuando los tengamos. Hoy se arman desde el Manual OXI-R, el Decreto 1389 y las listas ordinarias.
+- Contrastar `contenido/requisitos/oxi_reconstruccion-factibilidad.json` y `oxi_reconstruccion-prefactibilidad.json` con los Anexos 6 y 5 del Manual OXI-R (listas de verificación OxI-R) cuando los tengamos. Hoy se arman desde el Manual OXI-R, el Decreto 1389 y las listas ordinarias.

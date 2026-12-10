@@ -1,17 +1,17 @@
 /**
- * Compila el documento de prueba de `latex/ejemplo/` con el servicio LaTeX.
+ * Compila el documento de prueba de `services/latex/ejemplo/` con el servicio LaTeX.
  *
  *   pnpm latex:piloto [carpeta-de-salida]
  *
  * Usa el servicio local (`pnpm latex:start`) salvo que LATEX_URL y LATEX_TOKEN
- * apunten a otro. Deja el PDF en `latex/ejemplo/documento.pdf` o en la carpeta
+ * apunten a otro. Deja el PDF en `services/latex/ejemplo/documento.pdf` o en la carpeta
  * indicada, y si no compila muestra los errores con archivo y línea.
  */
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const raiz = path.resolve(import.meta.dirname, "..");
-const ejemplo = path.join(raiz, "latex/ejemplo");
+const ejemplo = path.join(raiz, "services/latex/ejemplo");
 const url = process.env.LATEX_URL ?? "http://localhost:8891";
 const token = process.env.LATEX_TOKEN ?? "solo-local-gestor-proyectos-latex";
 

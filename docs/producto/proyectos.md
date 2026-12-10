@@ -104,7 +104,7 @@ plazos máximos de cada etapa en días hábiles colombianos, sin fines de semana
 | OxI ordinaria factibilidad, Fiducia | 3 | 15 | 10 | 28 |
 | OxI ordinaria factibilidad, Convenio | 3 | 15 | 10 | 28 |
 
-Las cifras salen de los manuales operativos de la biblioteca (`data/referencia/textos/`). Dos
+Las cifras salen de los manuales operativos de la biblioteca (`contenido/referencia/textos/`). Dos
 salvedades: en Convenio prefactibilidad el manual no fija plazo a la ART, y en Convenio
 factibilidad dice "tres (3) días" sin aclarar si son hábiles. La app los cuenta hábiles.
 

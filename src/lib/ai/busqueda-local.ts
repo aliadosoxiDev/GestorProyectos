@@ -12,7 +12,7 @@ import { leerPdf } from "@/lib/documentos/texto-pdf";
  * Búsqueda en internet para el worker local (Splash con Qwen u otro modelo).
  * Claude busca en el servidor de Anthropic, pero un modelo local solo sabe
  * pedir herramientas. Por eso se le dan dos que ejecuta la app: `buscar_web`
- * consulta el SearXNG local (`searxng/compose.yml`) y `leer_pagina` trae el
+ * consulta el SearXNG local (`infra/searxng/compose.yml`) y `leer_pagina` trae el
  * texto de una página o un PDF de los resultados.
  */
 

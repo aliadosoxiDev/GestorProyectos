@@ -5,7 +5,7 @@ import { bloquesDeTexto } from "@/lib/bloques-de-texto";
 import { numeralDeRequisito } from "./fuente";
 
 const RAIZ = path.resolve(import.meta.dirname, "../../..");
-const texto = (id: string) => readFileSync(path.join(RAIZ, `data/referencia/textos/${id}.md`), "utf8");
+const texto = (id: string) => readFileSync(path.join(RAIZ, `contenido/referencia/textos/${id}.md`), "utf8");
 
 describe("numeralDeRequisito", () => {
   const anexo5 = bloquesDeTexto(texto("anexo-5-oxi-r-lista-habilitantes-prefactibilidad"));

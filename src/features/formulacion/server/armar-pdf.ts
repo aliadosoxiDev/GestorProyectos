@@ -46,7 +46,7 @@ export async function armarPdf({
 
 /**
  * La fuente LaTeX como descarga, para editar el documento a mano (Overleaf o
- * el servicio local con la clase `hugo` de `latex/clase/`). Se arma de nuevo
+ * el servicio local con la clase `hugo` de `services/latex/clase/`). Se arma de nuevo
  * desde lo que redactó el agente, con la fecha de la formulación.
  */
 export function respuestaFuente(proyecto: Proyecto, documento: DocumentoTecnico, fecha: Date): Response {

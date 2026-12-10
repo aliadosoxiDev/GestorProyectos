@@ -5,7 +5,7 @@ import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVincul
 /**
  * Archivos que el equipo sube a la biblioteca desde la app (un concepto del
  * tributarista, un formato nuevo de la ART). Se suman a los del índice del
- * repositorio (`data/referencia/indice.json`) y Hugo los consulta igual. El
+ * repositorio (`contenido/referencia/indice.json`) y Hugo los consulta igual. El
  * texto lo extrae la función de Inngest `extraer-texto-biblioteca`.
  */
 export const documentosBiblioteca = pgTable("documentos_biblioteca", {
