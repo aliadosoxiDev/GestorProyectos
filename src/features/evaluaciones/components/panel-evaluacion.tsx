@@ -16,12 +16,12 @@ import {
 import { EstadoBadge } from "@/components/estado-badge";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
+import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
 import { CORRIDAS_POR_EVALUACION } from "../consolidar";
 import { cumplimientoDe } from "../pasos";
 import { textoPlano } from "../texto-plano";
-import { FormularioRevision } from "./acciones-evaluacion";
 import { CartaSolicitud } from "./carta-solicitud";
 import { TablaRequisitos } from "./tabla-requisitos";
 import { TextoIA } from "./texto-ia";
@@ -126,13 +126,16 @@ export function PanelEvaluacion({
 }) {
   if (!evaluacion) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 dark:border-white/15 dark:bg-[#121824] dark:text-slate-300">
-        <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
-        <p>
-          {tieneDocumentos
-            ? "Todo listo para evaluar. El agente revisa cada soporte frente al catálogo de requisitos y te deja un resumen, los riesgos y lo que falta."
-            : "Disponible cuando subas al menos un documento al expediente."}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 dark:border-white/15 dark:bg-[#121824] dark:text-slate-300">
+        <div className="flex items-start gap-3">
+          <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+          <p>
+            {tieneDocumentos
+              ? "Todo listo para evaluar. Pide a Hugo evaluar la completitud desde el panel de la derecha."
+              : "Disponible cuando subas al menos un documento al expediente."}
+          </p>
+        </div>
+        {tieneDocumentos && <BotonAbrirHugo etiqueta="Evaluar en Hugo" />}
       </div>
     );
   }
@@ -379,31 +382,33 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
     const riesgos = evaluacion.riesgos.length;
     const sinConsenso = evaluacion.resultados.filter((r) => r.discrepancias.length > 0).length;
     return (
-      <div className="space-y-4 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-500/30 dark:bg-[#121824]">
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-            El agente marcó {cumplen} de {evaluables} requisitos como cumplidos
-            {riesgos > 0 ? ` y detectó ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}.` : "."}
-          </p>
-          {sinConsenso > 0 && (
-            <p className="text-sm text-amber-800 dark:text-amber-300">
-              {sinConsenso === 1
-                ? "En un requisito las corridas no coincidieron. Revísalo antes de decidir."
-                : `En ${sinConsenso} requisitos las corridas no coincidieron. Revísalos antes de decidir.`}
+      <div className="space-y-3 rounded-2xl border border-blue-200 bg-white p-5 shadow-sm dark:border-blue-500/30 dark:bg-[#121824]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+              El agente marcó {cumplen} de {evaluables} requisitos como cumplidos
+              {riesgos > 0 ? ` y detectó ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}.` : "."}
             </p>
-          )}
-          <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-            <li className="flex items-start gap-2">
-              <Check size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>Aprobar pasa el proyecto a formulación.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <XCircle size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
-              <span>Rechazar lo devuelve a borrador para completar el expediente.</span>
-            </li>
-          </ul>
+            {sinConsenso > 0 && (
+              <p className="text-sm text-amber-800 dark:text-amber-300">
+                {sinConsenso === 1
+                  ? "En un requisito las corridas no coincidieron. Revísalo antes de decidir."
+                  : `En ${sinConsenso} requisitos las corridas no coincidieron. Revísalos antes de decidir.`}
+              </p>
+            )}
+            <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+              <li className="flex items-start gap-2">
+                <Check size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>Aprobar pasa el proyecto a formulación.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <XCircle size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span>Rechazar lo devuelve a borrador para completar el expediente.</span>
+              </li>
+            </ul>
+          </div>
+          <BotonAbrirHugo etiqueta="Decidir en Hugo" />
         </div>
-        <FormularioRevision evaluacionId={evaluacion.id} />
       </div>
     );
   }

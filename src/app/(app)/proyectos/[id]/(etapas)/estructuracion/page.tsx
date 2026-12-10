@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { AlertTriangle } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { BotonEvaluar } from "@/features/evaluaciones/components/acciones-evaluacion";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
 import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
@@ -31,8 +30,6 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   const hayDocumentos = proyecto.documentos.length > 0;
   const [pasoExpediente, pasoEvaluacion, pasoRevision] = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
   const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
-  // Con un resultado vigente, volver a evaluar pasa a segundo plano.
-  const resultadoVigente = Boolean(evaluacion) && !procesando && evaluacion?.estado !== "fallida" && !desactualizada;
 
   // Sin espacio entre pasos: la línea que los une debe ser continua.
   return (
@@ -48,16 +45,6 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
       <SeccionPaso
         paso={pasoEvaluacion}
         descripcion="El agente contrasta el expediente con el catálogo de requisitos de la modalidad."
-        accion={
-          !procesando && (
-            <BotonEvaluar
-              proyectoId={proyecto.id}
-              deshabilitado={!hayDocumentos}
-              secundario={resultadoVigente}
-              etiqueta={evaluacion ? "Volver a evaluar" : "Evaluar completitud"}
-            />
-          )
-        }
       >
         <div className="space-y-3">
           {desactualizada && (

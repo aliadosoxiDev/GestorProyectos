@@ -49,21 +49,36 @@ export function HaloHugo({
 }
 
 /** Firma visual de Hugo: orbe vivo y trazo animado con su nombre. */
-export function MarcaHugo({ className, orbeClassName }: { className?: string; orbeClassName?: string }) {
+export function MarcaHugo({
+  className,
+  orbeClassName,
+  subtitulo,
+}: {
+  className?: string;
+  orbeClassName?: string;
+  subtitulo?: string;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <OrbeHugo className={orbeClassName ?? "size-6"} />
-      <StrokeText
-        text="Hugo"
-        fontSize={16}
-        fontWeight={600}
-        letterSpacing={0}
-        strokeWidth={0.6}
-        drawDuration={1.2}
-        strokeColor="currentColor"
-        hoverRedraw
-        style={{ width: "var(--stroke-text-width)" }}
-      />
+      <span className="flex flex-col items-start justify-center leading-none">
+        <StrokeText
+          text="Hugo"
+          fontSize={subtitulo ? 15 : 16}
+          fontWeight={600}
+          letterSpacing={0}
+          strokeWidth={0.6}
+          drawDuration={1.2}
+          strokeColor="currentColor"
+          hoverRedraw
+          style={{ width: "var(--stroke-text-width)" }}
+        />
+        {subtitulo && (
+          <span className="font-editorial -mt-0.5 text-[10px] leading-none font-normal tracking-[-0.01em] text-slate-500 dark:text-slate-400">
+            {subtitulo}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

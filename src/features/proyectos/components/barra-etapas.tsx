@@ -38,7 +38,7 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
               </span>
               <span className="flex flex-col items-start leading-tight">
                 <span className="font-medium">{etapa.titulo}</span>
-                <span className="hidden text-xs font-normal text-slate-500 sm:block dark:text-slate-400">{etapa.descripcion}</span>
+                <span className="hidden text-xs font-normal text-slate-500 xl:block dark:text-slate-400">{etapa.descripcion}</span>
               </span>
               {bloqueada && <Lock size={12} className="text-slate-400 dark:text-slate-500" aria-label="Bloqueada" />}
             </>

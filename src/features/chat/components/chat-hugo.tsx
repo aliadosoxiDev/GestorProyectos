@@ -2,12 +2,13 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
-import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, PanelRightCloseIcon, XIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
@@ -39,6 +40,93 @@ const SUGERENCIAS_PROYECTO = [
   },
 ] satisfies PromptBarComando[];
 
+const SUGERENCIAS_SIN_DOCUMENTOS = [
+  {
+    key: "modalidad",
+    name: "/modalidad",
+    description: "Modalidad y línea aplicables",
+    text: "Según la necesidad y el territorio del proyecto, ¿qué modalidad y línea de inversión aplican?",
+  },
+  {
+    key: "requisitos",
+    name: "/requisitos",
+    description: "Qué exige el Anexo 1",
+    text: "¿Qué requisitos y soportes exige la norma para estructurar este proyecto?",
+  },
+  {
+    key: "planteamiento",
+    name: "/planteamiento",
+    description: "Pulir problema y alternativa",
+    text: "Ayúdame a precisar el problema central, las causas y la alternativa en la MGA.",
+  },
+  {
+    key: "territorio",
+    name: "/territorio",
+    description: "Focalización ZOMAC o PDET",
+    text: "Verifica si el municipio es ZOMAC o PDET y cómo se sustenta su elegibilidad.",
+  },
+] satisfies PromptBarComando[];
+
+const SUGERENCIAS_ESTRUCTURACION = [
+  {
+    key: "faltantes",
+    name: "/faltantes",
+    description: "Requisitos que faltan",
+    text: "¿Qué requisitos faltan o están parciales en la evaluación y qué soporte requiere cada uno?",
+  },
+  {
+    key: "riesgos",
+    name: "/riesgos",
+    description: "Riesgos detectados",
+    text: "Explícame los riesgos detectados en el expediente y cómo mitigarlos.",
+  },
+  {
+    key: "certificados",
+    name: "/certificados",
+    description: "Certificados y vigencia",
+    text: "¿Qué certificados trae el expediente y cuál es su vigencia?",
+  },
+  {
+    key: "inconsistencias",
+    name: "/inconsistencias",
+    description: "Datos que no coinciden",
+    text: "¿Hay datos que no coincidan entre documentos?",
+  },
+] satisfies PromptBarComando[];
+
+const SUGERENCIAS_FORMULACION = [
+  {
+    key: "vacios",
+    name: "/vacios",
+    description: "Datos por confirmar",
+    text: "¿Qué datos quedaron por confirmar en el documento técnico y de dónde obtenerlos?",
+  },
+  {
+    key: "observaciones",
+    name: "/observaciones",
+    description: "Observaciones del validador",
+    text: "Resume las observaciones del validador sobre el documento técnico y cómo resolverlas.",
+  },
+  {
+    key: "presupuesto",
+    name: "/presupuesto",
+    description: "Presupuesto y fuentes",
+    text: "Revisa la consistencia de valores, fuentes de financiación y presupuesto del proyecto.",
+  },
+  {
+    key: "resumen",
+    name: "/resumen",
+    description: "Resumen ejecutivo",
+    text: "Resume el documento técnico formulado en cinco puntos clave para revisión.",
+  },
+] satisfies PromptBarComando[];
+
+const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
+  ideacion: "Ideación",
+  estructuracion: "Estructuración",
+  formulacion: "Formulación",
+};
+
 const SUGERENCIAS_CARTERA = [
   {
     key: "estado",
@@ -66,26 +154,50 @@ const SUGERENCIAS_CARTERA = [
   },
 ] satisfies PromptBarComando[];
 
+function sugerenciasDeProyecto(etapa: IdEtapa | undefined, tieneDocumentos: boolean) {
+  if (!tieneDocumentos) return SUGERENCIAS_SIN_DOCUMENTOS;
+  if (etapa === "estructuracion") return SUGERENCIAS_ESTRUCTURACION;
+  if (etapa === "formulacion") return SUGERENCIAS_FORMULACION;
+  return SUGERENCIAS_PROYECTO;
+}
+
 /** Lo que cambia entre el chat de un proyecto y el de cartera. */
-function textosDe(proyectoId: string | null) {
-  return proyectoId
+function textosDe(proyectoId: string | null, tieneDocumentos: boolean, etapa?: IdEtapa) {
+  if (!proyectoId) {
+    return {
+      api: "/api/chat",
+      sugerencias: SUGERENCIAS_CARTERA,
+      // Al empezar todavía no se sabe qué va a consultar.
+      leyendo: "Pensando…",
+      leyo: "Consultó la biblioteca en",
+      sinConsultas: "Pensó durante",
+      ariaPregunta: "Pregunta sobre los proyectos",
+      placeholder: "Escribe tu pregunta o / para ver sugerencias",
+    };
+  }
+  const sugerencias = sugerenciasDeProyecto(etapa, tieneDocumentos);
+  return tieneDocumentos
     ? {
         api: `/api/proyectos/${proyectoId}/chat`,
-        sugerencias: SUGERENCIAS_PROYECTO,
+        sugerencias,
         leyendo: "Leyendo el expediente…",
         leyo: "Leyó el expediente en",
         // El expediente va en el contexto: lo leyó aunque no consultara nada más.
         sinConsultas: "Leyó el expediente en",
         ariaPregunta: "Pregunta sobre el expediente",
+        placeholder:
+          etapa === "formulacion"
+            ? "Pregunta sobre el documento técnico o el expediente, o usa /"
+            : "Escribe tu pregunta o / para ver sugerencias",
       }
     : {
-        api: "/api/chat",
-        sugerencias: SUGERENCIAS_CARTERA,
-        // Al empezar todavía no se sabe qué va a consultar.
-        leyendo: "Pensando…",
-        leyo: "Consultó la biblioteca en",
+        api: `/api/proyectos/${proyectoId}/chat`,
+        sugerencias,
+        leyendo: "Consultando el proyecto y la norma…",
+        leyo: "Consultó proyecto y norma en",
         sinConsultas: "Pensó durante",
-        ariaPregunta: "Pregunta sobre los proyectos",
+        ariaPregunta: "Pregunta sobre el proyecto o la normativa",
+        placeholder: "Pregunta sobre la idea, el territorio o la norma, o usa /",
       };
 }
 
@@ -116,25 +228,38 @@ function textoDeError(error: Error): string {
 }
 
 /**
- * Panel de Hugo. Con `proyectoId` responde sobre el expediente de ese
- * proyecto. Con null es el chat de cartera de la página de inicio, sobre
- * todos los proyectos.
+ * Panel de Hugo. Con `proyectoId` responde sobre el proyecto (su ficha, su
+ * ideación y su expediente si ya tiene documentos) y la biblioteca normativa.
+ * Con null es el chat de cartera de la página de inicio, sobre todos los
+ * proyectos.
  */
 export function ChatHugo({
   proyectoId,
   inicial,
   tieneDocumentos = true,
+  enIdeacion = false,
+  etapa,
+  slotEtapa,
   modelos,
   onCerrar,
+  onColapsar,
 }: {
   proyectoId: string | null;
   inicial?: ConversacionInicial;
-  /** Sin documentos, el chat de un proyecto no tiene sobre qué responder. */
+  /** Orienta las sugerencias según si ya hay documentos cargados o no. */
   tieneDocumentos?: boolean;
+  /** Indica si el proyecto está en etapa de ideación. */
+  enIdeacion?: boolean;
+  /** Etapa actual del proyecto cuando el chat vive dentro de un proyecto. */
+  etapa?: IdEtapa;
+  /** Controles y estado propios de la etapa activa, integrados arriba del chat. */
+  slotEtapa?: ReactNode;
   /** Modelos que se pueden elegir. El primero es el de por defecto. */
   modelos: OpcionModelo[];
   /** Si el panel se puede cerrar (el flotante del inicio), muestra el botón y Escape lo cierra. */
   onCerrar?: () => void;
+  /** Si el panel lateral del proyecto se puede plegar, muestra el botón en la cabecera. */
+  onColapsar?: () => void;
 }) {
   // Conversaciones montadas: la visible y las que siguen respondiendo en
   // segundo plano. Desmontar una a media respuesta perdía el stream y el
@@ -212,7 +337,7 @@ export function ChatHugo({
   // Hay una respuesta en curso en otra conversación: el historial lo avisa.
   const otraEnCurso = [...enCurso].some((id) => id !== activaId);
 
-  const mostrarHalo = tieneDocumentos && vista === "chat" && !hayMensajes;
+  const mostrarHalo = vista === "chat" && !hayMensajes;
 
   return (
     <section
@@ -224,47 +349,43 @@ export function ChatHugo({
       aria-label="Hugo"
     >
       <HaloHugo completo={pantallaCompleta} visible={mostrarHalo} />
-      <div className="flex h-12 shrink-0 items-center justify-between gap-4 px-4">
-        <h2>
-          <MarcaHugo />
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
+        <h2 className="min-w-0">
+          <MarcaHugo subtitulo={etapa ? ETIQUETA_ETAPA[etapa] : undefined} />
         </h2>
-        <div className="flex items-center gap-1.5">
-          {tieneDocumentos && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="relative text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-                onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
-                aria-label={
-                  vista === "chat"
-                    ? otraEnCurso
-                      ? "Ver historial. Hugo está respondiendo en otra conversación"
-                      : "Ver historial"
-                    : "Volver a la conversación"
-                }
-                title={vista === "chat" ? (otraEnCurso ? "Historial. Hugo está respondiendo en otra conversación" : "Historial") : "Volver a la conversación"}
-                aria-pressed={vista === "historial"}
-              >
-                {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
-                {vista === "chat" && otraEnCurso && (
-                  <span
-                    aria-hidden
-                    className="absolute top-1 right-1 size-2 animate-pulse rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-[#0d0e12]"
-                  />
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-white/10 dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/14 dark:hover:text-white"
-                onClick={nueva}
-              >
-                <MessageSquarePlus />
-                Nueva conversación
-              </Button>
-            </>
-          )}
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="relative text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+            onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
+            aria-label={
+              vista === "chat"
+                ? otraEnCurso
+                  ? "Ver historial. Hugo está respondiendo en otra conversación"
+                  : "Ver historial"
+                : "Volver a la conversación"
+            }
+            title={vista === "chat" ? (otraEnCurso ? "Historial. Hugo está respondiendo en otra conversación" : "Historial") : "Volver a la conversación"}
+            aria-pressed={vista === "historial"}
+          >
+            {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
+            {vista === "chat" && otraEnCurso && (
+              <span
+                aria-hidden
+                className="absolute top-1 right-1 size-2 animate-pulse rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-[#0d0e12]"
+              />
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-white/10 dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/14 dark:hover:text-white"
+            onClick={nueva}
+          >
+            <MessageSquarePlus />
+            Nueva conversación
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -276,6 +397,18 @@ export function ChatHugo({
           >
             {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
           </Button>
+          {onColapsar && !pantallaCompleta && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="hidden text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:inline-flex dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+              onClick={onColapsar}
+              aria-label="Ocultar panel de Hugo"
+              title="Ocultar panel de Hugo"
+            >
+              <PanelRightCloseIcon />
+            </Button>
+          )}
           {onCerrar && (
             <Button
               variant="ghost"
@@ -290,57 +423,58 @@ export function ChatHugo({
           )}
         </div>
       </div>
-      {tieneDocumentos ? (
-        <>
-          {vista === "historial" && (
-            <HistorialChat
-              proyectoId={proyectoId}
-              activaId={activaId}
-              enCurso={enCurso}
-              pantallaCompleta={pantallaCompleta}
-              onAbrir={abrir}
-              onBorrada={(id) => {
-                setMontadas((lista) => lista.filter((c) => c.id !== id));
-                if (id === activaId) nueva();
-              }}
-            />
-          )}
-          {/* Ocultas y no desmontadas: una respuesta en curso sigue llegando mientras se mira el historial u otra conversación. */}
-          {montadas.map((c) => {
-            const visible = vista === "chat" && c.id === activaId;
-            return (
-              <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-                <Conversacion
-                  proyectoId={proyectoId}
-                  conversacionId={c.id}
-                  mensajesIniciales={c.mensajes}
-                  activa={c.id === activaId}
-                  modelos={modelos}
-                  modelo={modelo}
-                  onModelo={setModelo}
-                  esfuerzo={esfuerzo}
-                  onEsfuerzo={setEsfuerzo}
-                  pantallaCompleta={pantallaCompleta}
-                  onTieneMensajes={setHayMensajes}
-                  onOcupado={alCambiarOcupado}
-                />
-              </div>
-            );
-          })}
-        </>
-      ) : (
-        <div className="flex flex-1 items-center justify-center p-4">
-          <p className="max-w-md rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
-            Sube documentos al expediente para poder hacer preguntas sobre ellos.
-          </p>
+      {vista === "chat" && !pantallaCompleta && slotEtapa && (
+        <div className="scroll-sutil max-h-[50%] shrink-0 overflow-y-auto border-b border-slate-200/80 bg-slate-50/75 px-4 py-3 dark:border-white/10 dark:bg-white/[0.025]">
+          {slotEtapa}
         </div>
       )}
+      {vista === "historial" && (
+        <HistorialChat
+          proyectoId={proyectoId}
+          activaId={activaId}
+          enCurso={enCurso}
+          pantallaCompleta={pantallaCompleta}
+          onAbrir={abrir}
+          onBorrada={(id) => {
+            setMontadas((lista) => lista.filter((c) => c.id !== id));
+            if (id === activaId) nueva();
+          }}
+        />
+      )}
+      {/* Ocultas y no desmontadas: una respuesta en curso sigue llegando mientras se mira el historial u otra conversación. */}
+      {montadas.map((c) => {
+        const visible = vista === "chat" && c.id === activaId;
+        return (
+          <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+            <Conversacion
+              proyectoId={proyectoId}
+              tieneDocumentos={tieneDocumentos}
+              enIdeacion={enIdeacion}
+              etapa={etapa}
+              conversacionId={c.id}
+              mensajesIniciales={c.mensajes}
+              activa={c.id === activaId}
+              modelos={modelos}
+              modelo={modelo}
+              onModelo={setModelo}
+              esfuerzo={esfuerzo}
+              onEsfuerzo={setEsfuerzo}
+              pantallaCompleta={pantallaCompleta}
+              onTieneMensajes={setHayMensajes}
+              onOcupado={alCambiarOcupado}
+            />
+          </div>
+        );
+      })}
     </section>
   );
 }
 
 function Conversacion({
   proyectoId,
+  tieneDocumentos,
+  enIdeacion,
+  etapa,
   conversacionId,
   mensajesIniciales,
   activa,
@@ -354,6 +488,9 @@ function Conversacion({
   onOcupado,
 }: {
   proyectoId: string | null;
+  tieneDocumentos: boolean;
+  enIdeacion: boolean;
+  etapa?: IdEtapa;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
   /** La que se ve. Las demás siguen montadas solo para terminar su respuesta. */
@@ -368,7 +505,7 @@ function Conversacion({
   onOcupado: (conversacionId: string, ocupado: boolean) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
-  const textos = textosDe(proyectoId);
+  const textos = textosDe(proyectoId, tieneDocumentos, etapa);
   // Solo los niveles que distingue el modelo elegido.
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
@@ -441,14 +578,29 @@ function Conversacion({
           )}
         >
           {messages.length === 0 && (
-            <h3
-              className={cn(
-                "text-center font-medium tracking-tight text-slate-900 dark:text-slate-100",
-                pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
+            <div className="space-y-1.5 text-center">
+              <h3
+                className={cn(
+                  "font-medium tracking-tight text-slate-900 dark:text-slate-100",
+                  pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
+                )}
+              >
+                ¿Por dónde empezamos?
+              </h3>
+              {proyectoId && (
+                <p className="mx-auto max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {!tieneDocumentos
+                    ? enIdeacion
+                      ? "No necesitas documentos para conversar. Pregunta sobre la idea, el territorio o la normativa."
+                      : "Aún no hay documentos en el expediente. Puedes consultar la ficha del proyecto o la normativa."
+                    : etapa === "estructuracion"
+                      ? "Consulta sobre requisitos faltantes, vigencia de soportes o riesgos del expediente."
+                      : etapa === "formulacion"
+                        ? "Consulta sobre el documento técnico, vacíos por confirmar u observaciones del validador."
+                        : "Conversa con Hugo sobre la idea, los documentos cargados o la normativa."}
+                </p>
               )}
-            >
-              ¿Por dónde empezamos?
-            </h3>
+            </div>
           )}
 
           {messages.map((m, i) => {
@@ -543,7 +695,7 @@ function Conversacion({
             onStop={() => void stop()}
             commands={textos.sugerencias}
             maxLength={MAX_CARACTERES_PREGUNTA}
-            placeholder="Escribe tu pregunta o / para ver sugerencias"
+            placeholder={textos.placeholder}
             ariaLabel={textos.ariaPregunta}
           />
           {heroVacio && (

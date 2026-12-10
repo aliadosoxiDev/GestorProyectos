@@ -47,8 +47,14 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
     docs.length === 0 ? "Opcional para empezar" : docs.length === 1 ? "1 documento cargado" : `${docs.length} documentos cargados`;
 
   return (
-    <div className="space-y-8">
-      {enIdeacion && <AvisoIdeacion proyectoId={proyecto.id} listaParaEstructurar={hayAprobada} />}
+    <div className="space-y-5">
+      {enIdeacion && (
+        <AvisoIdeacion
+          proyectoId={proyecto.id}
+          listaParaEstructurar={hayAprobada}
+          hayIdeacion={Boolean(ideacion)}
+        />
+      )}
 
       <div>
         <PasoIdeacion
@@ -72,7 +78,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           estado={pasoIdea.estado}
           detalleEstado={pasoIdea.detalle}
         >
-          <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} editable={enIdeacion} />
+          <PanelIdea ideacion={ideacion} editable={enIdeacion} />
         </PasoIdeacion>
 
         <PasoIdeacion
@@ -86,7 +92,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           abiertoPorDefecto={hayAprobada}
           ultimo
         >
-          <PanelFormatos proyectoId={proyecto.id} formatos={formatos} diferidos={diferidos} ideaAprobada={hayAprobada} />
+          <PanelFormatos proyectoId={proyecto.id} formatos={formatos} diferidos={diferidos} ideaAprobada={hayAprobada} mostrarAccion={false} />
         </PasoIdeacion>
       </div>
     </div>

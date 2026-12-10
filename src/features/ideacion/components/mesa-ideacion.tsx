@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Check, CheckCircle2, ChevronDown, MessageCircleQuestion, PencilLine, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Ideacion, PerfilIdea, RespuestaIdea, SeveridadObservacion, ValidacionIdea } from "@/db/schema";
+import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../validacion";
-import { RevisionIdea, SolicitarIdea, type BorradorAjuste } from "./acciones-idea";
 import { VistaPerfilIdea } from "./perfil-idea";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
@@ -24,32 +24,28 @@ type IdeacionConPerfil = Ideacion & {
 };
 
 /**
- * Espacio interactivo para revisar una idea terminada: conecta el dictamen
- * del validador y los datos por confirmar con la barra de decisión.
+ * Vista de lectura de la idea generada: dictamen del validador, perfil MGA y
+ * decisiones del equipo. Las acciones de ajuste o aprobación viven en Hugo.
  */
 export function MesaIdeacion({
-  proyectoId,
   ideacion,
   editable,
   fechaTexto,
 }: {
-  proyectoId: string;
   ideacion: IdeacionConPerfil;
   editable: boolean;
   fechaTexto: string;
 }) {
-  const [borrador, setBorrador] = useState<BorradorAjuste | null>(null);
+  const espacio = useEspacioProyecto();
   const enRevision = ideacion.estado === "esperando_revision" && editable;
 
   const agregarAlAjuste = (texto: string) => {
-    setBorrador((prev) => ({ texto, seq: (prev?.seq ?? 0) + 1 }));
+    espacio?.enviarAAjustes(texto);
   };
 
   return (
     <div className="space-y-4">
       <Encabezado ideacion={ideacion} fechaTexto={fechaTexto} />
-
-      {ideacion.respuestas.length > 0 && <Decisiones respuestas={ideacion.respuestas} />}
 
       <Dictamen
         validacion={ideacion.validacion}
@@ -68,11 +64,7 @@ export function MesaIdeacion({
         />
       </div>
 
-      {enRevision && <RevisionIdea ideacionId={ideacion.id} borradorAjuste={borrador} />}
-
-      {ideacion.estado !== "esperando_revision" && editable && (
-        <SolicitarIdea proyectoId={proyectoId} secundario />
-      )}
+      {ideacion.respuestas.length > 0 && <Decisiones respuestas={ideacion.respuestas} />}
     </div>
   );
 }
@@ -101,27 +93,66 @@ function Encabezado({ ideacion, fechaTexto }: { ideacion: IdeacionConPerfil; fec
   return null;
 }
 
-/** Lo que decidió el equipo ante las preguntas de Hugo, que fija la idea. */
+/** Lo que decidió el equipo ante las preguntas de Hugo, plegado por defecto para priorizar el perfil. */
 function Decisiones({ respuestas }: { respuestas: RespuestaIdea[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const reducir = useReducedMotion();
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-[#121824]">
-      <p className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-        <MessageCircleQuestion size={13} className="text-blue-600 dark:text-blue-400" />
-        Decisiones del equipo ante las preguntas de Hugo
-      </p>
-      <dl className="mt-2 space-y-2 text-sm">
-        {respuestas.map((r, i) => (
-          <div key={i}>
-            <dt className="text-slate-500 dark:text-slate-400">{r.pregunta}</dt>
-            <dd className="text-slate-900 dark:text-slate-100">{r.respuesta}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <MessageCircleQuestion size={15} className="shrink-0 text-blue-600 dark:text-blue-400" />
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+            Decisiones del equipo ante las preguntas de Hugo
+          </p>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            {respuestas.length} {respuestas.length === 1 ? "respuesta" : "respuestas"}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAbierto((v) => !v)}
+          aria-expanded={abierto}
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+        >
+          <span>{abierto ? "Ocultar" : "Ver respuestas"}</span>
+          <ChevronDown size={14} className={cn("transition-transform duration-200", abierto && "rotate-180")} />
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {abierto && (
+          <motion.ol
+            key="decisiones"
+            initial={reducir ? { opacity: 1 } : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={reducir ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: reducir ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-3 space-y-2.5 overflow-hidden border-t border-slate-200/70 pt-3 dark:border-white/10"
+          >
+            {respuestas.map((r, i) => (
+              <li
+                key={i}
+                className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/[0.03]"
+              >
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-white text-[10px] font-semibold tabular-nums text-slate-500 ring-1 ring-slate-200 dark:bg-white/10 dark:text-slate-300 dark:ring-white/15">
+                    {i + 1}
+                  </span>
+                  <span>{r.pregunta}</span>
+                </p>
+                <p className="mt-1.5 pl-6 font-medium text-slate-900 dark:text-slate-100">{r.respuesta}</p>
+              </li>
+            ))}
+          </motion.ol>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-/** El dictamen del validador, colapsable cuando pasa y con inyección rápida a ajustes. */
+/** El dictamen del validador, colapsable cuando pasa y con inyección rápida a ajustes en Hugo. */
 function Dictamen({
   validacion,
   rondas,

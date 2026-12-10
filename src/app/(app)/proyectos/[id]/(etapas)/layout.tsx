@@ -1,44 +1,95 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { ChatHugo } from "@/features/chat/components/chat-hugo";
+import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
+import { AgenteEstructuracion } from "@/features/evaluaciones/components/agente-estructuracion";
+import { evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
+import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
+import { listarFormatos } from "@/features/formatos/data/listar-formatos";
+import { formatosEnProceso } from "@/features/formatos/estados";
+import { AgenteFormulacion } from "@/features/formulacion/components/agente-formulacion";
+import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
+import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
+import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
+import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { requireUser } from "@/lib/auth";
 
 /**
- * Marco común a las etapas del proyecto: la ficha con la barra de etapas arriba
- * y Hugo a la derecha. Al cambiar de etapa solo cambia la página del centro, así
- * que la conversación con Hugo sigue abierta.
+ * Marco común a las etapas del proyecto: el artefacto vivo a la izquierda y un
+ * único panel de Hugo a la derecha adaptado a la etapa visible.
  */
 async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proyectos/[id]">["params"]; children: React.ReactNode }) {
   await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, modelos] = await Promise.all([obtenerProyecto(id), modelosChat()]);
+  const [proyecto, modelos, ideacion, formatos, formulacion] = await Promise.all([
+    obtenerProyecto(id),
+    modelosChat(),
+    obtenerUltimaIdeacion(id),
+    listarFormatos(id),
+    obtenerUltimaFormulacion(id),
+  ]);
   if (!proyecto) notFound();
 
-  // En pantallas anchas Hugo ocupa un panel a la derecha con todo el alto y el
-  // detalle se desplaza por su cuenta. En pantallas angostas va debajo.
+  const tieneDocumentos = proyecto.documentos.length > 0;
+  const evaluacion = proyecto.evaluaciones[0];
+  const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
+  const formatosEnCurso = formatosEnProceso(formatos);
+
+  const enIdeacion = proyecto.estado === "ideacion";
+  const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
+  const enFormulacion = proyecto.estado === "en_formulacion";
+
+  const accionFormatos =
+    enIdeacion && ideacion?.estado === "aprobada" && !formatosEnCurso ? (
+      <LlenarFormatos proyectoId={proyecto.id} primeraVez={formatos.length === 0} />
+    ) : undefined;
+
   return (
-    <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
-      <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
-        <FichaProyecto proyecto={proyecto} pie={<BarraEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
-        <div className="mx-auto w-full max-w-5xl pt-8 lg:px-6 lg:pb-8">{children}</div>
-      </div>
-      <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10 dark:bg-[#0d0e12]">
-        <ChatHugo
+    <EspacioProyectoProvider>
+      <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
+        <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
+          <FichaProyecto proyecto={proyecto} pie={<BarraEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
+          <div className="mx-auto w-full max-w-5xl pt-6 lg:px-6 lg:pb-10">{children}</div>
+        </div>
+        <PanelLateralHugo
           key={proyecto.id}
           proyectoId={proyecto.id}
           inicial={{ id: crypto.randomUUID(), mensajes: [] }}
-          tieneDocumentos={proyecto.documentos.length > 0}
+          tieneDocumentos={tieneDocumentos}
           modelos={modelos}
+          slotIdeacion={
+            <AgenteIdeacion
+              proyectoId={proyecto.id}
+              ideacion={ideacion}
+              editable={enIdeacion}
+              accionFormatos={accionFormatos}
+            />
+          }
+          slotEstructuracion={
+            <AgenteEstructuracion
+              proyectoId={proyecto.id}
+              evaluacion={evaluacion}
+              tieneDocumentos={tieneDocumentos}
+              desactualizada={desactualizada}
+              editable={enEstructuracion}
+            />
+          }
+          slotFormulacion={
+            <AgenteFormulacion
+              proyectoId={proyecto.id}
+              formulacion={formulacion}
+              editable={enFormulacion}
+            />
+          }
         />
-      </aside>
-    </div>
+      </div>
+    </EspacioProyectoProvider>
   );
 }
 

@@ -64,7 +64,7 @@ export function PasoIdeacion({
         )}
       </div>
 
-      <div className={cn("min-w-0 flex-1 space-y-4", !ultimo && "pb-10")}>
+      <div className={cn("min-w-0 flex-1 space-y-3", !ultimo && "pb-6")}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

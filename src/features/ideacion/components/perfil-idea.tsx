@@ -143,7 +143,7 @@ export function VistaPerfilIdea({
         </div>
 
         {/* Tira de métricas clave para escanear en 3 segundos */}
-        <dl className="grid gap-2.5 pt-1 sm:grid-cols-2 xl:grid-cols-4">
+        <dl className="grid gap-2.5 pt-1 sm:grid-cols-2 2xl:grid-cols-4">
           <MetricaClave
             icono={<Users size={15} className="text-blue-600 dark:text-blue-400" />}
             etiqueta="Población"
@@ -408,7 +408,7 @@ function VistaClasificacion({
 
   return (
     <div className="space-y-4">
-      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
         {campos.map((campo) => (
           <div
             key={campo.nombre}

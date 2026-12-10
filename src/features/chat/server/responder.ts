@@ -47,12 +47,13 @@ export const MAX_PASOS = 6;
 
 const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
-Respondes preguntas del equipo sobre el expediente de UN proyecto. El expediente completo va al inicio de la conversación.
+Respondes preguntas del equipo sobre UN proyecto: su ficha, su propuesta de ideación (si ya existe) y los documentos de su expediente (si ya se cargaron). Todo va al inicio de la conversación.
 
 Cómo responder:
-- Para los datos del proyecto, básate solo en los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
-- Cita el documento de donde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
-- Antes de decir que algo no está, revisa todos los documentos. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
+- Para los datos concretos del proyecto, básate solo en la ficha, la ideación y los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
+- Si el expediente tiene documentos, cita de dónde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
+- Si el expediente aún no tiene documentos (por ejemplo, en etapa de ideación), apoya al equipo igualmente usando la ficha del proyecto, la propuesta de ideación (si existe) y la biblioteca normativa de referencia para orientar enfoque, modalidad, línea de inversión, planteamiento MGA, focalización territorial y soportes por conseguir. Deja claro qué datos vienen de la ideación o la ficha y cuáles están pendientes de confirmar.
+- Antes de decir que algo no está, revisa todos los documentos y la ideación. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
 - Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
 - Si los documentos se contradicen, muestra ambas versiones con su cita.
 - Sé directo: responde primero y luego da el detalle. Usa listas o tablas cuando ayuden.
@@ -89,6 +90,111 @@ function descripcionProyecto(p: ContextoProyecto): string {
     .join("\n");
 }
 
+type IdeacionContexto = NonNullable<ContextoProyecto["ideaciones"]>[number];
+type EvaluacionContexto = NonNullable<ContextoProyecto["evaluaciones"]>[number];
+type FormulacionContexto = NonNullable<ContextoProyecto["formulaciones"]>[number];
+
+function resumenIdeacion(ideacion: IdeacionContexto): string {
+  const lineas: string[] = [`=== IDEACIÓN ACTUAL (${ideacion.estado}) ===`];
+  if (ideacion.indicaciones) lineas.push(`Indicaciones del equipo: ${ideacion.indicaciones}`);
+  if (ideacion.respuestas.length > 0) {
+    lineas.push("Decisiones del equipo ante preguntas previas:");
+    for (const r of ideacion.respuestas) {
+      lineas.push(`- ${r.pregunta} -> ${r.respuesta}`);
+    }
+  }
+  if (ideacion.preguntas && ideacion.preguntas.length > 0 && ideacion.estado === "esperando_respuestas") {
+    lineas.push("Preguntas pendientes al equipo:");
+    for (const q of ideacion.preguntas) {
+      lineas.push(`- ${q.pregunta} (${q.porQue})`);
+    }
+  }
+  if (ideacion.perfil) {
+    const p = ideacion.perfil;
+    const c = p.clasificacion;
+    lineas.push(`Nombre propuesto: ${p.nombre}`);
+    lineas.push(`Resumen: ${p.resumen}`);
+    lineas.push(`Problema central: ${p.problema}`);
+    lineas.push(`Objetivo general: ${p.objetivoGeneral}`);
+    lineas.push(`Alternativa propuesta: ${p.alternativa.descripcion}`);
+    if (p.alternativa.productos.length > 0) lineas.push(`Productos: ${p.alternativa.productos.join("; ")}`);
+    lineas.push(`Localización: ${p.localizacion}`);
+    lineas.push(
+      `Población: ${p.poblacion.descripcion}${p.poblacion.cantidad !== null ? ` (${p.poblacion.cantidad} personas${p.poblacion.fuente ? `, fuente: ${p.poblacion.fuente}` : ""})` : ""}`,
+    );
+    if (p.costoEstimado) lineas.push(`Costo estimado: ${p.costoEstimado.rango} (${p.costoEstimado.base})`);
+    if (c.modalidad) lineas.push(`Modalidad sugerida: ${MODALIDADES_PROYECTO[c.modalidad].nombre}`);
+    if (c.lineaInversion) lineas.push(`Línea sugerida: ${NOMBRES_LINEA_INVERSION[c.lineaInversion]}`);
+    if (c.tipoIntervencion) lineas.push(`Tipo de intervención sugerido: ${TIPOS_INTERVENCION[c.tipoIntervencion].nombre}`);
+    if (c.tipologia) lineas.push(`Tipología sugerida: ${nombreTipologia(c.tipologia) ?? c.tipologia}`);
+    if (c.fase) lineas.push(`Fase sugerida: ${FASES_PROYECTO[c.fase].nombre}`);
+    lineas.push(`Justificación normativa: ${c.justificacion}`);
+    if (p.soportes.length > 0) {
+      lineas.push("Soportes por conseguir:");
+      for (const s of p.soportes) lineas.push(`- ${s.documento} (Expide: ${s.expide}): ${s.motivo}`);
+    }
+    if (p.vacios.length > 0) {
+      lineas.push(`Datos por confirmar: ${p.vacios.join("; ")}`);
+    }
+  }
+  if (ideacion.validacion) {
+    lineas.push(
+      `Dictamen del validador (${ideacion.validacion.pasa ? "aprobada" : "con observaciones altas"}, ronda ${ideacion.rondas}): ${ideacion.validacion.resumen}`,
+    );
+    for (const o of ideacion.validacion.observaciones) {
+      lineas.push(`- [${o.severidad}] ${o.aspecto}: ${o.detalle} (Sugerencia: ${o.sugerencia})`);
+    }
+  }
+  if (ideacion.error) lineas.push(`Último error de ideación: ${ideacion.error}`);
+  return lineas.join("\n");
+}
+
+function resumenEvaluacion(ev: EvaluacionContexto): string {
+  const lineas: string[] = [`=== EVALUACIÓN DE ESTRUCTURACIÓN (${ev.estado}) ===`];
+  if (ev.resumen) lineas.push(`Resumen: ${ev.resumen}`);
+  if (ev.comentarioRevision) lineas.push(`Revisión humana: ${ev.comentarioRevision}`);
+  if (ev.resultados.length > 0) {
+    const pendientes = ev.resultados.filter((r) => r.veredicto === "no_cumple" || r.veredicto === "parcial");
+    const cumplen = ev.resultados.filter((r) => r.veredicto === "cumple").length;
+    const noAplica = ev.resultados.filter((r) => r.veredicto === "no_aplica").length;
+    lineas.push(`Resultados: ${cumplen} cumplen, ${pendientes.length} faltantes o parciales, ${noAplica} no aplican.`);
+    for (const r of pendientes) {
+      lineas.push(`- [${r.veredicto}] ${r.codigo} ${r.nombre}: ${r.justificacion}${r.accionRequerida ? ` (Acción: ${r.accionRequerida})` : ""}`);
+    }
+  }
+  if (ev.riesgos.length > 0) {
+    lineas.push("Riesgos detectados:");
+    for (const r of ev.riesgos) {
+      lineas.push(`- [${r.severidad ?? "sin_severidad"}${r.codigo ? ` ${r.codigo}` : ""}] ${r.descripcion}`);
+    }
+  }
+  if (ev.error) lineas.push(`Error: ${ev.error}`);
+  return lineas.join("\n");
+}
+
+function resumenFormulacion(form: FormulacionContexto): string {
+  const lineas: string[] = [`=== FORMULACIÓN TÉCNICA (${form.estado}) ===`];
+  if (form.indicaciones) lineas.push(`Indicaciones: ${form.indicaciones}`);
+  if (form.comentarioRevision) lineas.push(`Revisión humana: ${form.comentarioRevision}`);
+  if (form.documento) {
+    lineas.push(`Nombre corto: ${form.documento.nombreCorto}`);
+    if (form.documento.duracionMeses !== null) lineas.push(`Duración estimada: ${form.documento.duracionMeses} meses`);
+    if (form.documento.vacios.length > 0) {
+      lineas.push(`Datos por confirmar en el documento: ${form.documento.vacios.join("; ")}`);
+    }
+  }
+  if (form.validacion) {
+    lineas.push(
+      `Dictamen del validador (${form.validacion.pasa ? "aprobado" : "con observaciones altas"}, ronda ${form.rondas}): ${form.validacion.resumen}`,
+    );
+    for (const o of form.validacion.observaciones) {
+      lineas.push(`- [${o.severidad}] ${o.capitulo}: ${o.detalle} (Sugerencia: ${o.sugerencia})`);
+    }
+  }
+  if (form.error) lineas.push(`Error: ${form.error}`);
+  return lineas.join("\n");
+}
+
 /**
  * Arma el expediente como primer mensaje con el texto guardado de cada
  * documento (solo descarga los PDF e imágenes que van como archivo) y, al
@@ -106,12 +212,20 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
     entradasExpediente(proyecto.documentos, descargarConCache),
     obtenerIndice(),
   ]);
-  const partes = [
+  const partesExpediente = (await partesDeExpediente(documentos, await presupuestoExpediente(), "el chat")).partes;
+  const ideacionActual = proyecto.ideaciones?.[0];
+  const evaluacionActual = proyecto.evaluaciones?.[0];
+  const formulacionActual = proyecto.formulaciones?.[0];
+
+  const partes: Array<{ type: "text"; text: string; providerOptions?: typeof CACHE } | (typeof partesExpediente)[number]> = [
     { type: "text" as const, text: descripcionProyecto(proyecto) },
+    ...(ideacionActual ? [{ type: "text" as const, text: resumenIdeacion(ideacionActual) }] : []),
+    ...(evaluacionActual ? [{ type: "text" as const, text: resumenEvaluacion(evaluacionActual) }] : []),
+    ...(formulacionActual ? [{ type: "text" as const, text: resumenFormulacion(formulacionActual) }] : []),
     { type: "text" as const, text: "=== EXPEDIENTE DEL PROYECTO ===" },
-    ...(await partesDeExpediente(documentos, await presupuestoExpediente(), "el chat")).partes,
+    ...partesExpediente,
   ];
-  if (partes.length === 2) {
+  if (partesExpediente.length === 0) {
     partes.push({ type: "text", text: "[El expediente todavía no tiene documentos.]" });
   }
   // Mismos documentos en cada turno: desde la segunda pregunta se releen del

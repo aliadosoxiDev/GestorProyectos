@@ -1,10 +1,10 @@
 import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import type { Formulacion, SeveridadObservacion, ValidacionFormulacion } from "@/db/schema";
+import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { capituloPorId } from "../capitulos";
 import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 import { MAX_RONDAS } from "../validacion";
-import { RevisionFormulacion, SolicitarFormulacion } from "./acciones-formulacion";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
 const BOTON =
@@ -26,26 +26,24 @@ export function PanelFormulacion({
   if (!formulacion) {
     if (!editable) return <p className="text-sm text-slate-500 dark:text-slate-400">Hugo no ha redactado el documento técnico de este proyecto.</p>;
     return (
-      <div className={`${TARJETA} space-y-4`}>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+      <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
+        <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
           Hugo redacta el documento técnico con la estructura de la plantilla de la MGA a partir del expediente, la idea aprobada y la
-          evaluación. Un segundo agente lo valida y se arma el PDF para que lo revises.
+          evaluación. Un segundo agente lo valida y arma el PDF. Inicia la redacción desde el panel derecho.
         </p>
-        <SolicitarFormulacion proyectoId={proyectoId} />
+        <BotonAbrirHugo etiqueta="Redactar en Hugo" />
       </div>
     );
   }
 
   if (formulacionVencida(formulacion)) {
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/40">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/40">
+        <p className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <p className="text-sm text-amber-900 dark:text-amber-200">
-            Hugo dejó de avanzar hace más de una hora. Vuelve a pedir el documento y se descarta esta redacción.
-          </p>
-        </div>
-        {editable && <SolicitarFormulacion proyectoId={proyectoId} />}
+          <span>Hugo dejó de avanzar hace más de una hora. Vuelve a pedir el documento desde el panel derecho.</span>
+        </p>
+        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Hugo" />}
       </div>
     );
   }
@@ -54,14 +52,12 @@ export function PanelFormulacion({
 
   if (formulacion.estado === "fallida" || !formulacion.documento || !formulacion.validacion || !formulacion.pdfPath) {
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
+        <p className="flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200">
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
-          <p className="text-sm text-red-800 dark:text-red-200">
-            La redacción falló: {formulacion.error ?? "ocurrió un error inesperado."}
-          </p>
-        </div>
-        {editable && <SolicitarFormulacion proyectoId={proyectoId} />}
+          <span>La redacción falló: {formulacion.error ?? "ocurrió un error inesperado."}</span>
+        </p>
+        {editable && <BotonAbrirHugo etiqueta="Reintentar en Hugo" />}
       </div>
     );
   }
@@ -115,18 +111,11 @@ export function PanelFormulacion({
       )}
 
       {formulacion.estado === "esperando_revision" && editable && (
-        <div className={`${TARJETA} space-y-3 border-blue-200 dark:border-blue-500/30`}>
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-            Revisa el documento. Al aprobarlo, el proyecto queda listo para radicar. Si pides ajustes, Hugo prepara otra versión con tu
-            comentario.
+        <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3 border-blue-200 dark:border-blue-500/30`}>
+          <p className="text-sm text-slate-700 dark:text-slate-200">
+            Documento listo para tu revisión. Aprueba o pide ajustes desde el panel derecho de Hugo.
           </p>
-          <RevisionFormulacion formulacionId={formulacion.id} />
-        </div>
-      )}
-
-      {formulacion.estado !== "esperando_revision" && editable && (
-        <div className="flex justify-end">
-          <SolicitarFormulacion proyectoId={proyectoId} secundario />
+          <BotonAbrirHugo etiqueta="Revisar en Hugo" />
         </div>
       )}
     </div>

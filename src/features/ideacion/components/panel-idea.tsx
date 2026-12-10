@@ -1,90 +1,126 @@
-import { AlertCircle, CheckCircle2, Circle, Globe, Loader2, ShieldCheck, Sparkles } from "lucide-react";
+"use client";
+
+import { AlertCircle, Globe, Loader2, MessageCircleQuestion, ShieldCheck, Sparkles } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
-import { ThoughtLine } from "@/components/ui/thought-line";
 import type { Ideacion } from "@/db/schema";
+import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
-import { CancelarIdea, SolicitarIdea } from "./acciones-idea";
 import { MesaIdeacion } from "./mesa-ideacion";
-import { PreguntasIdea } from "./preguntas-idea";
+
+const TARJETA_VACIA =
+  "rounded-2xl border border-dashed border-slate-300/90 bg-white p-5 dark:border-white/15 dark:bg-[#121824]";
 
 /**
- * La idea del proyecto: lanzarla, seguir a los agentes mientras trabajan y
- * revisar lo que propusieron. `editable` es false fuera de ideación: la idea
- * queda solo para consulta.
+ * Vista de lectura del perfil de idea en la columna izquierda.
+ * La interacción con Hugo (lanzar, responder preguntas, ajustar o aprobar)
+ * vive en el panel derecho de la etapa.
  */
 export function PanelIdea({
-  proyectoId,
   ideacion,
   editable,
 }: {
-  proyectoId: string;
   ideacion: Ideacion | undefined;
   editable: boolean;
 }) {
   if (!ideacion) {
-    if (!editable) return <p className="text-sm text-slate-500 dark:text-slate-400">Este proyecto no pasó por el agente de ideación.</p>;
+    if (!editable) {
+      return <p className="text-sm text-slate-500 dark:text-slate-400">Este proyecto no pasó por el agente de ideación.</p>;
+    }
     return (
-      <div className="relative isolate">
-        <HaloHugo />
-        <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <MarcaHugo />
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
-                <Globe size={11} />
-                Investiga territorio
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
-                <Sparkles size={11} />
-                Arma perfil MGA
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
-                <ShieldCheck size={11} />
-                Valida coherencia
-              </span>
-            </div>
+      <div className={cn(TARJETA_VACIA, "space-y-3")}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+              <Globe size={11} />
+              Investiga territorio
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+              <Sparkles size={11} />
+              Arma perfil MGA
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-white/5">
+              <ShieldCheck size={11} />
+              Valida coherencia
+            </span>
           </div>
-
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Hugo investiga el territorio en internet, lee lo que hayas subido al expediente y propone el perfil MGA con problema,
-            objetivos, alternativa y clasificación normativa. Si algo cambia la idea de fondo, te pregunta antes. Un segundo agente
-            la valida antes de que la revises.
-          </p>
-
-          <SolicitarIdea proyectoId={proyectoId} />
+          <BotonAbrirHugo etiqueta="Idear desde Hugo" />
         </div>
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          Aquí aparecerá el perfil MGA propuesto (problema, objetivos, alternativa, clasificación normativa y soportes por conseguir).
+          Inicia la ideación desde el panel de Hugo a la derecha.
+        </p>
       </div>
     );
   }
 
   if (ideacion.estado === "esperando_respuestas" && ideacion.preguntas) {
-    return <PreguntasIdea ideacionId={ideacion.id} preguntas={ideacion.preguntas} editable={editable} />;
+    return (
+      <div className="space-y-3 rounded-2xl border border-blue-200/80 bg-blue-50/40 p-5 dark:border-blue-500/25 dark:bg-blue-950/15">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+            <MessageCircleQuestion size={16} className="shrink-0 text-blue-600 dark:text-blue-400" />
+            {ideacion.preguntas.length === 1
+              ? "Hugo necesita confirmar 1 punto antes de armar la idea"
+              : `Hugo necesita confirmar ${ideacion.preguntas.length} puntos antes de armar la idea`}
+          </p>
+          {editable && <BotonAbrirHugo etiqueta="Responder en Hugo" />}
+        </div>
+        <ol className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+          {ideacion.preguntas.map((p, i) => (
+            <li key={p.id} className="rounded-xl border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-[#121824]">
+              <p className="font-medium text-slate-900 dark:text-slate-100">
+                <span className="mr-1.5 tabular-nums text-slate-400">{i + 1}.</span>
+                {p.pregunta}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{p.porQue}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
   }
 
   if (ideacionVencida(ideacion)) {
     return (
-      <AlertaReintento
-        proyectoId={proyectoId}
-        editable={editable}
-        tono="alerta"
-        mensaje="Hugo dejó de avanzar hace más de una hora. Vuelve a pedir la idea y se descarta esta corrida."
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/40">
+        <p className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>Hugo dejó de avanzar hace más de una hora. Reinicia la ideación desde el panel de Hugo.</span>
+        </p>
+        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Hugo" />}
+      </div>
     );
   }
 
-  if (ideacionEnProceso(ideacion.estado)) return <EnProceso ideacion={ideacion} editable={editable} />;
+  if (ideacionEnProceso(ideacion.estado)) {
+    const etiqueta =
+      ideacion.estado === "pendiente"
+        ? PASOS_EN_PROCESO.pendiente
+        : (PASOS_EN_PROCESO[ideacion.estado as keyof typeof PASOS_EN_PROCESO] ?? "Hugo está trabajando");
+    return (
+      <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]">
+        <AutoRefresco activo />
+        <p className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+          <Loader2 size={15} className="animate-spin text-blue-600 dark:text-blue-400" />
+          {etiqueta}
+        </p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Al terminar la investigación y la validación verás aquí el perfil MGA completo. Puedes seguir el avance en el panel de Hugo.
+        </p>
+      </div>
+    );
+  }
 
   if (ideacion.estado === "fallida" || !ideacion.perfil || !ideacion.validacion) {
     return (
-      <AlertaReintento
-        proyectoId={proyectoId}
-        editable={editable}
-        tono="error"
-        mensaje={`La ideación falló: ${ideacion.error ?? "ocurrió un error inesperado."}`}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
+        <p className="flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200">
+          <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
+          <span>La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}</span>
+        </p>
+        {editable && <BotonAbrirHugo etiqueta="Reintentar en Hugo" />}
+      </div>
     );
   }
 
@@ -95,141 +131,9 @@ export function PanelIdea({
 
   return (
     <MesaIdeacion
-      proyectoId={proyectoId}
       ideacion={{ ...ideacion, perfil: ideacion.perfil, validacion: ideacion.validacion }}
       editable={editable}
       fechaTexto={fechaTexto}
     />
-  );
-}
-
-const ESTILOS_ALERTA = {
-  alerta: {
-    caja: "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-950/40",
-    icono: "text-amber-600 dark:text-amber-400",
-    texto: "text-amber-900 dark:text-amber-200",
-  },
-  error: {
-    caja: "border-red-200 bg-red-50 dark:border-red-500/30 dark:bg-red-950/40",
-    icono: "text-red-600 dark:text-red-400",
-    texto: "text-red-800 dark:text-red-200",
-  },
-} as const;
-
-function AlertaReintento({
-  proyectoId,
-  editable,
-  tono,
-  mensaje,
-}: {
-  proyectoId: string;
-  editable: boolean;
-  tono: keyof typeof ESTILOS_ALERTA;
-  mensaje: string;
-}) {
-  const estilo = ESTILOS_ALERTA[tono];
-  return (
-    <div className="space-y-4">
-      <div className={cn("flex items-start gap-3 rounded-2xl border p-4", estilo.caja)}>
-        <AlertCircle size={16} className={cn("mt-0.5 shrink-0", estilo.icono)} />
-        <p className={cn("text-sm", estilo.texto)}>{mensaje}</p>
-      </div>
-      {editable && (
-        <div className="relative isolate">
-          <HaloHugo />
-          <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
-            <MarcaHugo />
-            <SolicitarIdea proyectoId={proyectoId} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const PASOS = ["investigando", "ideando", "validando"] as const;
-const ETIQUETAS_CORTAS: Record<(typeof PASOS)[number], string> = {
-  investigando: "1. Investigación",
-  ideando: "2. Perfil MGA",
-  validando: "3. Validación",
-};
-
-function EnProceso({ ideacion, editable }: { ideacion: Ideacion; editable: boolean }) {
-  const actual = PASOS.indexOf(ideacion.estado as (typeof PASOS)[number]);
-  const etiquetaActual =
-    ideacion.estado === "pendiente"
-      ? PASOS_EN_PROCESO.pendiente
-      : PASOS_EN_PROCESO[ideacion.estado as (typeof PASOS)[number]] ?? "Hugo está trabajando";
-
-  const pasosTrazados =
-    actual >= 0 ? PASOS.slice(0, actual + 1).map((paso) => PASOS_EN_PROCESO[paso]) : ["Preparando la solicitud"];
-  const progreso = actual >= 0 ? Math.round(((actual + 0.5) / PASOS.length) * 100) : 10;
-
-  return (
-    <div className="relative isolate">
-      <HaloHugo />
-      <div className={cn(CLASE_COMPOSITOR_HUGO, "space-y-4 p-5")}>
-        <AutoRefresco activo />
-
-        <div className="flex items-start gap-3.5">
-          <OrbeHugo className="mt-0.5 size-10" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <ThoughtLine
-              working
-              label={etiquetaActual}
-              steps={pasosTrazados}
-              collapsible={false}
-              fontSize={15}
-              glyph="none"
-            />
-            {ideacion.rondas > 1 && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                El validador devolvió la primera versión. Hugo la corrige con sus observaciones.
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-white/10">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 transition-all duration-700"
-              style={{ width: `${progreso}%` }}
-            />
-          </div>
-          <ol className="grid gap-2 sm:grid-cols-3">
-            {PASOS.map((paso, i) => {
-              const hecho = actual > i;
-              const activo = actual === i;
-              return (
-                <li
-                  key={paso}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs transition-colors",
-                    activo && "bg-blue-50 font-medium text-blue-800 dark:bg-blue-500/15 dark:text-blue-200",
-                    hecho && "bg-emerald-50/70 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
-                    !hecho && !activo && "text-slate-400 dark:text-slate-500",
-                  )}
-                >
-                  {hecho ? (
-                    <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  ) : activo ? (
-                    <Loader2 size={14} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
-                  ) : (
-                    <Circle size={14} className="shrink-0 text-slate-300 dark:text-slate-600" />
-                  )}
-                  <span className="truncate">{ETIQUETAS_CORTAS[paso]}</span>
-                </li>
-              );
-            })}
-          </ol>
-          {editable && (
-            <div className="flex justify-end pt-1">
-              <CancelarIdea ideacionId={ideacion.id} />
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }

@@ -93,12 +93,14 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
               </div>
             ))}
           </dl>
-          {proyecto.estado === "ideacion" && proyecto.descripcion && (
-            <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-              <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
-              {proyecto.descripcion}
-            </p>
-          )}
+          {proyecto.estado === "ideacion" &&
+            proyecto.descripcion &&
+            proyecto.descripcion.trim().toLowerCase() !== proyecto.nombre.trim().toLowerCase() && (
+              <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
+                <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
+                {proyecto.descripcion}
+              </p>
+            )}
         </div>
       }
       acciones={

@@ -22,11 +22,13 @@ export function PanelFormatos({
   formatos,
   diferidos,
   ideaAprobada,
+  mostrarAccion = true,
 }: {
   proyectoId: string;
   formatos: FormatoConDocumento[];
   diferidos: FormatoDiferido[];
   ideaAprobada: boolean;
+  mostrarAccion?: boolean;
 }) {
   if (!ideaAprobada) {
     return (
@@ -52,7 +54,7 @@ export function PanelFormatos({
               ? "Hugo está llenando los formatos con la idea aprobada. Cada uno queda en el expediente al terminar."
               : `${completos} completos y ${borradores} borradores con datos por conseguir. Están en el expediente.`}
         </p>
-        {!enProceso && <LlenarFormatos proyectoId={proyectoId} primeraVez={formatos.length === 0} />}
+        {mostrarAccion && !enProceso && <LlenarFormatos proyectoId={proyectoId} primeraVez={formatos.length === 0} />}
       </div>
 
       {formatos.length > 0 && (
