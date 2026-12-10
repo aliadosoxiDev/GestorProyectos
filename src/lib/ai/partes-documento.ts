@@ -100,6 +100,9 @@ const AVISO_TEXTO_PDF =
   "[Se envía el texto extraído del PDF, no el archivo: firmas, sellos, planos e imágenes no son visibles. " +
   "No des por faltante una firma o un sello solo porque no aparece en este texto.]";
 
+const AVISO_TEXTO_IMAGEN =
+  "[Imagen transcrita por OCR: no ves la imagen, solo su texto y una descripción breve de lo que no es texto.]";
+
 /**
  * Cómo puede ir un documento al modelo. Se arma una vez y el presupuesto
  * decide después si un PDF va como archivo o como texto, y cuánto texto cabe.
@@ -136,7 +139,11 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
     topeReparto: Infinity,
   };
   if (doc.referencia) return { ...base, aviso: avisoReferencia(doc.referencia) };
-  if (esImagen(doc.mimeType)) return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
+  if (esImagen(doc.mimeType)) {
+    // Sin lectura de archivos, la transcripción del OCR si la hay.
+    if (!presupuesto.pdfComoArchivo && texto) return { ...base, texto, modo: "texto" };
+    return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
+  }
   if (esPdf(doc.mimeType)) {
     if (estado === "danado") {
       // Un PDF que pdf.js no abre puede leerlo el modelo: se manda como archivo.
@@ -256,7 +263,8 @@ function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextP
   }
   if (p.modo === "texto" && p.texto) {
     const texto = recortarTexto(p.texto, Math.min(p.maxCaracteres, p.topeReparto));
-    return [encabezado, { type: "text", text: esPdf(doc.mimeType) ? `${AVISO_TEXTO_PDF}\n${texto}` : texto }];
+    const aviso = esPdf(doc.mimeType) ? AVISO_TEXTO_PDF : esImagen(doc.mimeType) ? AVISO_TEXTO_IMAGEN : null;
+    return [encabezado, { type: "text", text: aviso ? `${aviso}\n${texto}` : texto }];
   }
   return [encabezado, { type: "text", text: avisoDe(p) }];
 }

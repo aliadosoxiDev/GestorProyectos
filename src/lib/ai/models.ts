@@ -4,7 +4,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
-import { herramientasBusquedaLocal, type RegistroBusquedaLocal } from "./busqueda-local";
+import { herramientasBusqueda, type RegistroBusquedaLocal } from "./busqueda-local";
 import type { Presupuesto } from "./partes-documento";
 
 /**
@@ -27,6 +27,26 @@ export const MODELOS = {
 } as const;
 
 export type RolAgente = keyof typeof MODELOS;
+
+/**
+ * Con `IA_PROVEEDOR=deepinfra` todos los roles usan DeepSeek V4.1 Flash en
+ * DeepInfra (contexto de 1M tokens). No lee PDF: recibe el texto extraído, y
+ * el de los escaneos sale del OCR con Claude (`lib/ai/ocr.ts`).
+ */
+export const MODELO_DEEPINFRA = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+
+/** DeepInfra expone una API compatible con la de OpenAI. */
+const deepinfra =
+  env.IA_PROVEEDOR === "deepinfra"
+    ? createOpenAICompatible({
+        name: "deepinfra",
+        baseURL: "https://api.deepinfra.com/v1/openai",
+        // superRefine en env.ts garantiza la llave con este proveedor.
+        apiKey: env.DEEPINFRA_API_KEY!,
+        includeUsage: true,
+        supportsStructuredOutputs: true,
+      })
+    : null;
 
 /**
  * Worker de inferencia local (compatible con OpenAI) para pruebas sin gastar
@@ -118,6 +138,7 @@ export async function modelosCargados(): Promise<ModeloCargado[]> {
 
 /** Id del modelo que atiende el rol con el proveedor activo (se guarda en BD). */
 export async function nombreModelo(rol: RolAgente): Promise<string> {
+  if (env.IA_PROVEEDOR === "deepinfra") return MODELO_DEEPINFRA;
   if (env.IA_PROVEEDOR !== "local") return MODELOS[rol];
   const [cargado] = await modelosCargados();
   if (!cargado) throw new Error(`El worker local no responde en ${env.IA_LOCAL_URL} o no tiene un modelo cargado`);
@@ -125,26 +146,28 @@ export async function nombreModelo(rol: RolAgente): Promise<string> {
 }
 
 export async function modelo(rol: RolAgente) {
-  return local ? local(await nombreModelo(rol)) : anthropic(MODELOS[rol]);
+  return modeloPorId(await nombreModelo(rol));
 }
 
-/** Modelo por id con el proveedor activo (worker local o Claude). */
+/** Modelo por id con el proveedor activo (worker local, DeepInfra o Claude). */
 export function modeloPorId(id: string) {
-  return local ? local(id) : anthropic(id);
+  if (local) return local(id);
+  if (deepinfra) return deepinfra(id);
+  return anthropic(id);
 }
 
 /**
  * Búsqueda en internet para un agente, o null si el proveedor activo no puede
  * buscar. Con Claude es la búsqueda del servidor de Anthropic (cada búsqueda se
- * cobra aparte de los tokens, por eso va con tope). Con el worker local son las
- * herramientas `buscar_web` y `leer_pagina` sobre el SearXNG local, y `local`
- * guarda lo que el modelo buscó y leyó, porque esas fuentes no salen en
- * `result.sources`.
+ * cobra aparte de los tokens, por eso va con tope). Con DeepSeek o el worker
+ * local son las herramientas `buscar_web` y `leer_pagina` que ejecuta la app
+ * (Tavily o SearXNG), y `local` guarda lo que el modelo buscó y leyó, porque
+ * esas fuentes no salen en `result.sources`.
  */
 export function busquedaWeb({ maxUses }: { maxUses: number }) {
-  if (local) {
+  if (env.IA_PROVEEDOR !== "anthropic") {
     const registro: RegistroBusquedaLocal = { fuentes: new Map(), busquedas: 0 };
-    const herramientas = herramientasBusquedaLocal({ maxBusquedas: maxUses, registro });
+    const herramientas = herramientasBusqueda({ maxBusquedas: maxUses, registro });
     return herramientas ? { herramientas, local: registro } : null;
   }
   const herramientas: ToolSet = {
@@ -175,13 +198,13 @@ export function opcionesAnthropic({
 
 /**
  * Muestreo sin azar para los agentes que dan veredictos: el mismo expediente
- * debe dar el mismo resultado. Solo con el worker local: los modelos de Claude
+ * debe dar el mismo resultado. Solo fuera de Claude: los modelos de Claude
  * con `effort` pueden rechazar los parámetros de muestreo. Sin esto, el worker
  * usa su temperatura por defecto y el cumplimiento de un mismo proyecto varió
  * entre 67 % y 86 % de una evaluación a otra.
  */
 export function muestreoDeterminista(): { temperature?: number; seed?: number } {
-  return env.IA_PROVEEDOR === "local" ? { temperature: 0, seed: 42 } : {};
+  return env.IA_PROVEEDOR === "anthropic" ? {} : { temperature: 0, seed: 42 };
 }
 
 /**
@@ -192,10 +215,16 @@ export function muestreoDeterminista(): { temperature?: number; seed?: number } 
  * La API admite 600 páginas de PDF y 32 MB por petición. Los archivos viajan
  * en base64 (un tercio más pesados), por eso el tope de bytes es 22 MB.
  *
+ * DeepSeek en DeepInfra: también 1M tokens y el mismo margen, pero los PDF
+ * siempre como texto porque no lee el archivo.
+ *
  * Worker local: el 60 % del contexto con que arrancó el worker (`/status`),
  * y los PDF siempre como texto porque los modelos locales no leen el archivo.
  */
 export async function presupuestoExpediente(): Promise<Presupuesto> {
+  if (env.IA_PROVEEDOR === "deepinfra") {
+    return { maxTokens: 500_000, maxPaginasArchivo: 0, maxBytesArchivo: 22 * 1024 * 1024, pdfComoArchivo: false };
+  }
   if (env.IA_PROVEEDOR === "local") {
     const contexto = (await estadoWorker()).contexto ?? CONTEXTO_LOCAL_POR_DEFECTO;
     return {

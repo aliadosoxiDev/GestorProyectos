@@ -21,12 +21,18 @@ const schema = z.object({
   // Quiénes editan los datos de referencia (catálogo de requisitos y biblioteca). Sin lista, fuera de producción todos.
   ADMIN_EMAILS: z.string().default(""),
 
-  // IA: `anthropic` (API de Claude) o `local` (worker compatible con OpenAI en la red).
-  IA_PROVEEDOR: z.enum(["anthropic", "local"]).default("anthropic"),
+  // IA: `anthropic` (API de Claude), `deepinfra` (DeepSeek en DeepInfra) o
+  // `local` (worker compatible con OpenAI en la red).
+  IA_PROVEEDOR: z.enum(["anthropic", "deepinfra", "local"]).default("anthropic"),
+  // Con `anthropic` es el proveedor. Con los demás solo se usa para el OCR de
+  // PDF escaneados e imágenes: sin ella, esos documentos quedan sin texto.
   ANTHROPIC_API_KEY: z.string().optional(),
+  DEEPINFRA_API_KEY: z.string().optional(),
   IA_LOCAL_URL: z.url().optional(),
   IA_LOCAL_API_KEY: z.string().optional(),
-  // SearXNG local (`pnpm searxng:start`): con él el worker local busca en internet.
+  // Búsqueda en internet de los modelos que no buscan solos (DeepSeek, worker
+  // local): Tavily si hay llave, si no el SearXNG local (`pnpm searxng:start`).
+  TAVILY_API_KEY: z.string().optional(),
   SEARXNG_URL: z.url().optional(),
 
   // Compilador LaTeX de Formulación (`pnpm latex:start` en local, servicio de Render en producción).
@@ -45,6 +51,9 @@ const schema = z.object({
 }).superRefine((v, ctx) => {
   if (v.IA_PROVEEDOR === "anthropic" && !v.ANTHROPIC_API_KEY) {
     ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=anthropic" });
+  }
+  if (v.IA_PROVEEDOR === "deepinfra" && !v.DEEPINFRA_API_KEY) {
+    ctx.addIssue({ code: "custom", path: ["DEEPINFRA_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=deepinfra" });
   }
   if (v.IA_PROVEEDOR === "local") {
     if (!v.IA_LOCAL_URL) {

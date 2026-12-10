@@ -10,8 +10,10 @@ import { leerPdf } from "./texto-pdf";
  * Versión del extractor. Súbela cuando cambie lo que produce (un lector nuevo,
  * otro formato de tablas): los textos guardados con una versión anterior se
  * vuelven a extraer la próxima vez que la IA los necesite.
+ *
+ * 3: OCR con Claude de PDF escaneados e imágenes cuando el proveedor no lee archivos.
  */
-export const VERSION_EXTRACCION = 2;
+export const VERSION_EXTRACCION = 3;
 
 /**
  * SHA-256 del archivo, en hexadecimal: la misma huella que guarda
@@ -38,6 +40,23 @@ const esCsv = (nombre: string, mimeType: string) => mimeType === "text/csv" || n
 const sinNulos = (texto: string) => texto.replaceAll("\u0000", "");
 
 /**
+ * OCR con Claude si está disponible (`ocrDisponible`). Si falla o no hay OCR,
+ * null: el documento queda `sin_texto` y va al modelo como archivo o con un aviso.
+ */
+async function conOcr(nombre: string, transcribir: (ocr: typeof import("@/lib/ai/ocr")) => Promise<string>): Promise<string | null> {
+  // Import diferido: el OCR lee `env`, y extraer texto de un Word o un PDF con
+  // texto no lo necesita (ni en los tests, que corren sin variables de entorno).
+  const ocr = await import("@/lib/ai/ocr");
+  if (!ocr.ocrDisponible()) return null;
+  try {
+    return (await transcribir(ocr)) || null;
+  } catch (err) {
+    console.error(`extraer-texto: falló el OCR de ${nombre}:`, err);
+    return null;
+  }
+}
+
+/**
  * Extrae el texto de un documento. Nunca lanza: un archivo que no se puede
  * abrir queda como `danado` y no tumba el expediente.
  */
@@ -45,9 +64,14 @@ export async function extraerTexto(doc: { nombre: string; mimeType: string; cont
   const { nombre, mimeType, contenido } = doc;
   const conTexto = (texto: string): TextoExtraido => ({ estado: "texto", paginas: 0, texto: sinNulos(texto) });
   try {
-    if (esImagen(mimeType)) return { estado: "sin_texto", paginas: 0, texto: null };
+    if (esImagen(mimeType)) {
+      const texto = await conOcr(nombre, (ocr) => ocr.transcribirImagen(contenido, mimeType));
+      return texto ? conTexto(texto) : { estado: "sin_texto", paginas: 0, texto: null };
+    }
     if (esPdf(mimeType)) {
-      const { paginas, texto } = await leerPdf(contenido);
+      const leido = await leerPdf(contenido);
+      const { paginas } = leido;
+      const texto = leido.texto ?? (await conOcr(nombre, (ocr) => ocr.transcribirPdf(contenido, paginas)));
       return texto ? { estado: "texto", paginas, texto: sinNulos(texto) } : { estado: "sin_texto", paginas, texto: null };
     }
     if (esCsv(nombre, mimeType)) return conTexto(resumirCsv(decodificarTexto(contenido)));

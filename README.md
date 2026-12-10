@@ -195,6 +195,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   contexto se leen del worker (`/v1/models` y `/status`, cada 30 s), así que basta con
   cambiar de modelo en Splash.
   Volver a Claude es poner `IA_PROVEEDOR=anthropic` y reiniciar `pnpm dev`.
+  Con `IA_PROVEEDOR=deepinfra` todos los agentes usan DeepSeek V4.1 Flash en DeepInfra
+  (`DEEPINFRA_API_KEY`). Claude queda solo para el OCR de PDF escaneados e imágenes
+  (`src/lib/ai/ocr.ts`, Haiku, al extraer el texto), y la búsqueda en internet va por
+  Tavily (`TAVILY_API_KEY`).
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única
   excepción: el chat, que responde en vivo desde un route handler.

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-// El módulo lee SEARXNG_URL al crear las herramientas: lo probado aquí no la necesita.
+// El módulo lee TAVILY_API_KEY y SEARXNG_URL al crear las herramientas: lo probado aquí no la necesita.
 vi.mock("@/env", () => ({ env: {} }));
 
-import { buscarEnSearxng, esIpPrivada, textoDePagina, urlPublica } from "./busqueda-local";
+import { buscarEnSearxng, buscarEnTavily, esIpPrivada, textoDePagina, urlPublica } from "./busqueda-local";
 
 describe("esIpPrivada", () => {
   it.each(["127.0.0.1", "10.0.0.5", "172.16.0.1", "172.31.255.255", "192.168.2.16", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.1"])(
@@ -66,5 +66,31 @@ describe("buscarEnSearxng", () => {
   it("falla con el código HTTP si SearXNG no responde bien", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 403 })));
     await expect(buscarEnSearxng("x", "http://localhost:8890")).rejects.toThrow("HTTP 403");
+  });
+});
+
+describe("buscarEnTavily", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("busca en Colombia con la llave en el encabezado y normaliza los resultados", async () => {
+    const fetchFalso = vi.fn(async () =>
+      Response.json({
+        results: [{ url: "https://ejemplo.gov.co/1", title: null, content: "y".repeat(600), published_date: "2026-11-02" }],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchFalso);
+    const resultados = await buscarEnTavily("calamidad Mocoa", "tvly-prueba");
+    const [url, init] = fetchFalso.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.tavily.com/search");
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tvly-prueba");
+    expect(JSON.parse(String(init.body))).toMatchObject({ query: "calamidad Mocoa", max_results: 8, country: "colombia" });
+    expect(resultados).toEqual([
+      { titulo: "https://ejemplo.gov.co/1", url: "https://ejemplo.gov.co/1", extracto: "y".repeat(400), fecha: "2026-11-02" },
+    ]);
+  });
+
+  it("falla con el código HTTP si Tavily no responde bien", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
+    await expect(buscarEnTavily("x", "tvly-mala")).rejects.toThrow("HTTP 401");
   });
 });

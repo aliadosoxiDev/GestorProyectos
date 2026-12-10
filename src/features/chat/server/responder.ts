@@ -314,8 +314,8 @@ export async function responder({
         prepareStep: ({ stepNumber, messages }) =>
           stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones, messages) : {},
         maxOutputTokens: 8_000,
-        // `reasoning` llega al worker local como `reasoning_effort`. En Claude
-        // manda el `effort` de providerOptions, que tiene el mismo valor.
+        // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
+        // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
         reasoning: esfuerzo,
         providerOptions: opcionesAnthropic({ effort: esfuerzo }),
         telemetry: { functionId: funcion },

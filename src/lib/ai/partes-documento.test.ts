@@ -14,6 +14,16 @@ import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { resumirCsv } from "@/lib/documentos/resumir-csv";
 import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
 
+// El OCR llama a Claude: por defecto no está disponible, y cada prueba que lo usa lo enciende.
+const ocr = vi.hoisted(() => ({
+  ocrDisponible: vi.fn(() => false),
+  transcribirPdf: vi.fn(async (_contenido: Uint8Array, paginas: number) =>
+    Array.from({ length: paginas }, (_, i) => `[Página ${i + 1}]\nCertificado de disponibilidad presupuestal`).join("\n\n"),
+  ),
+  transcribirImagen: vi.fn(async () => "Acta de vecindad firmada por la comunidad"),
+}));
+vi.mock("@/lib/ai/ocr", () => ocr);
+
 /** Un archivo como llega de Storage. */
 type Archivo = { nombre: string; mimeType: string; contenido: Uint8Array };
 
@@ -264,6 +274,36 @@ describe("extraerTexto", () => {
     expect((await extraerTexto(zip)).estado).toBe("no_legible");
     const word = { nombre: "a.docx", mimeType: MIME_WORD, contenido: new Uint8Array([1, 2, 3]) };
     expect((await extraerTexto(word)).estado).toBe("danado");
+  });
+
+  it("transcribe con OCR los escaneos y las imágenes si está disponible", async () => {
+    ocr.ocrDisponible.mockReturnValue(true);
+    try {
+      const escaneado = await extraerTexto(pdf(["", ""]));
+      expect(escaneado).toMatchObject({ estado: "texto", paginas: 2 });
+      expect(escaneado.texto).toContain("[Página 2]");
+      const imagen = await extraerTexto({ nombre: "a.png", mimeType: "image/png", contenido: new Uint8Array([1]) });
+      expect(imagen).toMatchObject({ estado: "texto", texto: "Acta de vecindad firmada por la comunidad" });
+
+      // Sin lectura de archivos, la imagen va como su transcripción.
+      const imagenEntrada = { nombre: "acta.png", mimeType: "image/png", contenido: new Uint8Array([1]) };
+      const partes = await armar([imagenEntrada], { ...CLAUDE, pdfComoArchivo: false }, "una prueba");
+      expect(textoDe(partes)).toContain("Imagen transcrita por OCR");
+      expect(textoDe(partes)).toContain("Acta de vecindad");
+    } finally {
+      ocr.ocrDisponible.mockReturnValue(false);
+    }
+  });
+
+  it("deja sin texto el escaneo si el OCR falla", async () => {
+    ocr.ocrDisponible.mockReturnValue(true);
+    ocr.transcribirPdf.mockRejectedValueOnce(new Error("HTTP 529"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    try {
+      expect(await extraerTexto(pdf(["", ""]))).toEqual({ estado: "sin_texto", paginas: 2, texto: null });
+    } finally {
+      ocr.ocrDisponible.mockReturnValue(false);
+    }
   });
 });
 

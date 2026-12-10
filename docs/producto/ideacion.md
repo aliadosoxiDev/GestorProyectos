@@ -14,10 +14,11 @@ expediente, se crea en Estructuración y no pasa por aquí.
      necesidad tal como la escribió el equipo y sus indicadores, población, planes de desarrollo,
      emergencias declaradas que toquen la necesidad y proyectos parecidos. No busca si el
      territorio es ZOMAC o PDET: eso sale de la tabla oficial. Hasta 8 búsquedas, que se cobran aparte de los tokens.
-     Con el worker local, el modelo busca con las herramientas `buscar_web` y `leer_pagina`
-     (`lib/ai/busqueda-local.ts`) sobre el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
+     Con DeepSeek (`IA_PROVEEDOR=deepinfra`) o el worker local, el modelo busca con las
+     herramientas `buscar_web` y `leer_pagina` (`lib/ai/busqueda-local.ts`) sobre Tavily
+     (`TAVILY_API_KEY`) o, sin esa llave, el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
-     eso Qwen contesta de memoria). Sin `SEARXNG_URL` no hay búsqueda y el ideador
+     eso Qwen contesta de memoria). Sin ninguno de los dos no hay búsqueda y el ideador
      trabaja con lo demás. Al terminar de buscar, una llamada aparte entrega el informe como
      salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
      lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe

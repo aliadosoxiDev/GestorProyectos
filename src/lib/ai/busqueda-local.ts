@@ -9,11 +9,12 @@ import { htmlATexto } from "@/lib/documentos/texto-office";
 import { leerPdf } from "@/lib/documentos/texto-pdf";
 
 /**
- * Búsqueda en internet para el worker local (Splash con Qwen u otro modelo).
- * Claude busca en el servidor de Anthropic, pero un modelo local solo sabe
- * pedir herramientas. Por eso se le dan dos que ejecuta la app: `buscar_web`
- * consulta el SearXNG local (`infra/searxng/compose.yml`) y `leer_pagina` trae el
- * texto de una página o un PDF de los resultados.
+ * Búsqueda en internet para los modelos que no buscan solos (DeepSeek en
+ * DeepInfra y el worker local). Claude busca en el servidor de Anthropic, pero
+ * los demás solo saben pedir herramientas. Por eso se les dan dos que ejecuta
+ * la app: `buscar_web` consulta Tavily (`TAVILY_API_KEY`) o, sin llave, el
+ * SearXNG local (`infra/searxng/compose.yml`), y `leer_pagina` trae el texto
+ * de una página o un PDF de los resultados.
  */
 
 /** Resultados por búsqueda que ve el modelo. */
@@ -46,7 +47,7 @@ const resultadoSearxSchema = z.object({
 }).loose();
 
 /** Consulta el SearXNG local en formato JSON. */
-export async function buscarEnSearxng(consulta: string, urlBase: string): Promise<{ titulo: string; url: string; extracto: string; fecha: string | null }[]> {
+export async function buscarEnSearxng(consulta: string, urlBase: string): Promise<ResultadoBusqueda[]> {
   const url = new URL("/search", urlBase);
   url.search = new URLSearchParams({ q: consulta, format: "json", language: "es-CO" }).toString();
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_BUSQUEDA_MS), cache: "no-store" });
@@ -58,6 +59,46 @@ export async function buscarEnSearxng(consulta: string, urlBase: string): Promis
     extracto: (r.content ?? "").trim().slice(0, 400),
     fecha: r.publishedDate ?? null,
   }));
+}
+
+type ResultadoBusqueda = { titulo: string; url: string; extracto: string; fecha: string | null };
+
+const resultadoTavilySchema = z.object({
+  results: z.array(
+    z.object({
+      url: z.string(),
+      title: z.string().nullish(),
+      content: z.string().nullish(),
+      published_date: z.string().nullish(),
+    }).loose(),
+  ),
+}).loose();
+
+/** Consulta la API de búsqueda de Tavily (un crédito por búsqueda básica). */
+export async function buscarEnTavily(consulta: string, llave: string): Promise<ResultadoBusqueda[]> {
+  const res = await fetch("https://api.tavily.com/search", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${llave}` },
+    body: JSON.stringify({ query: consulta, search_depth: "basic", max_results: RESULTADOS_POR_BUSQUEDA, country: "colombia" }),
+    signal: AbortSignal.timeout(TIMEOUT_BUSQUEDA_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Tavily respondió HTTP ${res.status}`);
+  const { results } = resultadoTavilySchema.parse(await res.json());
+  return results.map((r) => ({
+    titulo: r.title?.trim() || r.url,
+    url: r.url,
+    extracto: (r.content ?? "").trim().slice(0, 400),
+    fecha: r.published_date ?? null,
+  }));
+}
+
+/** El buscador configurado: Tavily si hay llave, si no SearXNG, o null si no hay ninguno. */
+function buscador(): ((consulta: string) => Promise<ResultadoBusqueda[]>) | null {
+  const { TAVILY_API_KEY: llave, SEARXNG_URL: urlBase } = env;
+  if (llave) return (consulta) => buscarEnTavily(consulta, llave);
+  if (urlBase) return (consulta) => buscarEnSearxng(consulta, urlBase);
+  return null;
 }
 
 /** IPv4 o IPv6 de la máquina o de una red privada: la app no debe leerlas por pedido del modelo. */
@@ -172,13 +213,14 @@ async function leerPagina(direccion: string): Promise<{ url: string; titulo: str
 }
 
 /**
- * Herramientas de búsqueda para el worker local, o null si no hay SearXNG
- * configurado (`SEARXNG_URL`). Cada llamada anota en `registro` las búsquedas
- * y las páginas que el modelo recibió: son las fuentes que puede citar.
+ * Herramientas de búsqueda para DeepSeek o el worker local, o null si no hay
+ * buscador configurado (`TAVILY_API_KEY` ni `SEARXNG_URL`). Cada llamada anota
+ * en `registro` las búsquedas y las páginas que el modelo recibió: son las
+ * fuentes que puede citar.
  */
-export function herramientasBusquedaLocal({ maxBusquedas, registro }: { maxBusquedas: number; registro: RegistroBusquedaLocal }) {
-  const urlBase = env.SEARXNG_URL;
-  if (!urlBase) return null;
+export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas: number; registro: RegistroBusquedaLocal }) {
+  const buscar = buscador();
+  if (!buscar) return null;
   let lecturas = 0;
   // Leer páginas aporta más que buscar de nuevo, pero también tiene tope.
   const maxLecturas = maxBusquedas * 2;
@@ -198,7 +240,7 @@ export function herramientasBusquedaLocal({ maxBusquedas, registro }: { maxBusqu
         }
         registro.busquedas++;
         try {
-          const resultados = await buscarEnSearxng(consulta, urlBase);
+          const resultados = await buscar(consulta);
           for (const r of resultados) if (!registro.fuentes.has(r.url)) registro.fuentes.set(r.url, r.titulo);
           return { resultados, restantes: maxBusquedas - registro.busquedas };
         } catch (err) {
