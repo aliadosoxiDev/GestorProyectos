@@ -337,9 +337,7 @@ export function ChatHugo({
 
   // El agente de la etapa se ve en el chat, no en pantalla completa ni en el historial.
   const conAgente = Boolean(slotEtapa) && vista === "chat" && !pantallaCompleta;
-  // Sin conversación, el agente ocupa el espacio libre y el compositor baja al pie.
-  const agenteAmplio = conAgente && !hayMensajes;
-  const mostrarHalo = vista === "chat" && !hayMensajes && !conAgente;
+  const mostrarHalo = vista === "chat" && !hayMensajes;
 
   return (
     <section
@@ -428,8 +426,9 @@ export function ChatHugo({
       {conAgente && (
         <div
           className={cn(
-            "scroll-sutil overflow-y-auto bg-slate-50/75 px-4 py-3 dark:bg-white/[0.025]",
-            agenteAmplio ? "min-h-0 flex-1" : "max-h-[45%] shrink-0 border-b border-slate-200/80 dark:border-white/10",
+            "scroll-sutil max-h-[50%] shrink-0 overflow-y-auto px-4 py-3",
+            // Sin mensajes va transparente: el halo de Hugo se ve detrás del agente.
+            hayMensajes && "border-b border-slate-200/80 bg-slate-50/75 dark:border-white/10 dark:bg-white/[0.025]",
           )}
         >
           <PanelHugoProvider conversando={hayMensajes}>{slotEtapa}</PanelHugoProvider>
@@ -452,12 +451,11 @@ export function ChatHugo({
       {montadas.map((c) => {
         const visible = vista === "chat" && c.id === activaId;
         return (
-          <div key={c.id} className={visible ? cn("flex min-h-0 flex-col", !agenteAmplio && "flex-1") : "hidden"}>
+          <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
             <Conversacion
               proyectoId={proyectoId}
               tieneDocumentos={tieneDocumentos}
               etapa={etapa}
-              compacta={agenteAmplio}
               conversacionId={c.id}
               mensajesIniciales={c.mensajes}
               activa={c.id === activaId}
@@ -481,7 +479,6 @@ function Conversacion({
   proyectoId,
   tieneDocumentos,
   etapa,
-  compacta,
   conversacionId,
   mensajesIniciales,
   activa,
@@ -497,8 +494,6 @@ function Conversacion({
   proyectoId: string | null;
   tieneDocumentos: boolean;
   etapa?: IdEtapa;
-  /** El agente de la etapa ocupa el espacio libre: sin portada mientras no haya mensajes. */
-  compacta: boolean;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
   /** La que se ve. Las demás siguen montadas solo para terminar su respuesta. */
@@ -565,9 +560,7 @@ function Conversacion({
     void sendMessage({ text: limpio }, { body: { modelo: idModelo, esfuerzo: esfuerzoVigente } });
   };
 
-  // Sin mensajes y con el agente arriba: solo el compositor y las sugerencias.
-  const soloCompositor = compacta && messages.length === 0;
-  const heroVacio = messages.length === 0 && !compacta;
+  const heroVacio = messages.length === 0;
   // Abierta desde el historial con la pregunta sin respuesta guardada: Hugo
   // sigue respondiendo en el servidor (por ejemplo, tras recargar la página).
   const sinRespuestaAun = !preguntoAqui && !ocupado && !error && ultimo?.role === "user";
@@ -577,7 +570,6 @@ function Conversacion({
       <div
         className={cn(
           "scroll-sutil min-h-0 flex-1 overflow-y-auto p-4",
-          soloCompositor && "hidden",
           heroVacio && "flex flex-col items-center justify-end pb-5",
         )}
       >
@@ -709,8 +701,8 @@ function Conversacion({
             placeholder={textos.placeholder}
             ariaLabel={textos.ariaPregunta}
           />
-          {(heroVacio || soloCompositor) && (
-            <div className={cn("flex flex-wrap items-center justify-center gap-2", compacta ? "mt-2.5" : "mt-4")}>
+          {heroVacio && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               {textos.sugerencias.map((s) => (
                 <button
                   key={s.key}
