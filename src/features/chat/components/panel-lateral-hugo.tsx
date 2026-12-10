@@ -89,7 +89,6 @@ export function PanelLateralHugo({
           proyectoId={proyectoId}
           inicial={inicial}
           tieneDocumentos={tieneDocumentos}
-          enIdeacion={etapa === "ideacion"}
           etapa={etapa}
           slotEtapa={slotEtapa}
           modelos={modelos}

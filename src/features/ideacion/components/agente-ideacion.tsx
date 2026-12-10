@@ -1,31 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  Loader2,
-  MessageCircleQuestion,
-  PencilLine,
-  PenLine,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Square,
-  X,
-} from "lucide-react";
+import { Check, CheckCircle2, Loader2, MessageCircleQuestion, PencilLine, PenLine, Send, Sparkles, Square, X } from "lucide-react";
 import type { Ideacion, PreguntaIdea } from "@/db/schema";
+import {
+  AvisoAgente,
+  BOTON_AGENTE,
+  CAMPO_AGENTE,
+  ErrorAgente,
+  LanzadorAgente,
+  PasosAgente,
+  TarjetaAgente,
+  type TonoAgente,
+} from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
-
-const CAMPO_PANEL =
-  "w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60 dark:border-white/15 dark:bg-[#0e131e] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-500 dark:focus:ring-blue-500/20";
 
 const SUGERENCIAS = [
   "Enfocarse en la zona rural",
@@ -34,11 +26,6 @@ const SUGERENCIAS = [
 ] as const;
 
 const PASOS = ["investigando", "ideando", "validando"] as const;
-const ETIQUETAS_PASO: Record<(typeof PASOS)[number], string> = {
-  investigando: "1. Investigación",
-  ideando: "2. Perfil MGA",
-  validando: "3. Validación",
-};
 
 /**
  * Controles del flujo de Ideación integrados en el panel derecho de Hugo.
@@ -54,62 +41,47 @@ export function AgenteIdeacion({
   editable: boolean;
   accionFormatos?: ReactNode;
 }) {
-  const [abierto, setAbierto] = useState(true);
-  const estadoTexto = etiquetaEstado(ideacion);
-
+  const { estado, tono, requiereAccion } = estadoAgente(ideacion, editable);
   return (
-    <div className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Agente de ideación</span>
-          <span className="truncate rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
-            {estadoTexto}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setAbierto((v) => !v)}
-          aria-expanded={abierto}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
-        >
-          <span>{abierto ? "Ocultar" : "Mostrar"}</span>
-          <ChevronDown size={12} className={cn("transition-transform duration-150", abierto && "rotate-180")} />
-        </button>
-      </div>
-
-      {abierto && (
-        <ContenidoIdeacion
-          proyectoId={proyectoId}
-          ideacion={ideacion}
-          editable={editable}
-          accionFormatos={accionFormatos}
-        />
-      )}
-    </div>
+    <TarjetaAgente titulo="Agente ideador" estado={estado} tono={tono} requiereAccion={requiereAccion}>
+      <ContenidoIdeacion proyectoId={proyectoId} ideacion={ideacion} editable={editable} accionFormatos={accionFormatos} />
+    </TarjetaAgente>
   );
 }
 
-function etiquetaEstado(ideacion: Ideacion | undefined): string {
-  if (!ideacion) return "Sin iniciar";
-  if (ideacionVencida(ideacion)) return "Detenida";
+function estadoAgente(
+  ideacion: Ideacion | undefined,
+  editable: boolean,
+): { estado: string; tono: TonoAgente; requiereAccion: boolean } {
+  if (!ideacion) return { estado: "Sin iniciar", tono: editable ? "accion" : "neutro", requiereAccion: editable };
+  if (ideacionVencida(ideacion)) return { estado: "Detenida", tono: "alerta", requiereAccion: editable };
   switch (ideacion.estado) {
     case "pendiente":
     case "investigando":
     case "ideando":
     case "validando":
-      return "En proceso";
+      return { estado: "En proceso", tono: "trabajando", requiereAccion: false };
     case "esperando_respuestas":
-      return "Espera respuestas";
+      return { estado: "Espera respuestas", tono: "accion", requiereAccion: editable };
     case "esperando_revision":
-      return "Lista para revisar";
+      return { estado: "Lista para revisar", tono: "accion", requiereAccion: editable };
     case "aprobada":
-      return "Aprobada";
+      return { estado: "Aprobada", tono: "exito", requiereAccion: false };
     case "rechazada":
-      return "Ajustes pedidos";
+      return { estado: "Ajustes pedidos", tono: "alerta", requiereAccion: false };
     case "fallida":
-      return "Con error";
+      return { estado: "Con error", tono: "error", requiereAccion: editable };
   }
 }
+
+const lanzar = (proyectoId: string) => (indicaciones: string | null) => solicitarIdea({ proyectoId, indicaciones });
+
+const TEXTOS_LANZADOR = {
+  placeholder: "Indicaciones opcionales para la propuesta MGA",
+  ariaLabel: "Indicaciones opcionales para idear",
+  errorPorDefecto: "No se pudo iniciar la ideación. Intenta de nuevo.",
+  sugerencias: SUGERENCIAS,
+} as const;
 
 function ContenidoIdeacion({
   proyectoId,
@@ -126,7 +98,7 @@ function ContenidoIdeacion({
     if (!editable) {
       return <p className="text-xs text-slate-500 dark:text-slate-400">Este proyecto no pasó por el agente de ideación.</p>;
     }
-    return <LanzadorIdeacion proyectoId={proyectoId} />;
+    return <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Idear con Hugo" {...TEXTOS_LANZADOR} />;
   }
 
   if (ideacion.estado === "esperando_respuestas" && ideacion.preguntas) {
@@ -136,11 +108,8 @@ function ContenidoIdeacion({
   if (ideacionVencida(ideacion)) {
     return (
       <div className="space-y-2.5">
-        <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertCircle size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>Hugo dejó de avanzar hace más de una hora. Vuelve a pedir la idea para reiniciar.</span>
-        </p>
-        {editable && <LanzadorIdeacion proyectoId={proyectoId} etiquetaBoton="Volver a idear" />}
+        <AvisoAgente tono="alerta">Hugo dejó de avanzar hace más de una hora. Vuelve a pedir la idea para reiniciar.</AvisoAgente>
+        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
       </div>
     );
   }
@@ -152,11 +121,8 @@ function ContenidoIdeacion({
   if (ideacion.estado === "fallida" || !ideacion.perfil || !ideacion.validacion) {
     return (
       <div className="space-y-2.5">
-        <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-950/40 dark:text-red-200">
-          <AlertCircle size={14} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
-          <span>La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}</span>
-        </p>
-        {editable && <LanzadorIdeacion proyectoId={proyectoId} etiquetaBoton="Reintentar ideación" />}
+        <AvisoAgente tono="error">La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}</AvisoAgente>
+        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Reintentar ideación" {...TEXTOS_LANZADOR} />}
       </div>
     );
   }
@@ -175,7 +141,7 @@ function ContenidoIdeacion({
           </span>
           {editable && accionFormatos}
         </div>
-        {editable && <LanzadorIdeacion proyectoId={proyectoId} colapsable etiquetaBoton="Volver a idear" />}
+        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} colapsable etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
       </div>
     );
   }
@@ -185,109 +151,7 @@ function ContenidoIdeacion({
       <p className="text-xs text-slate-600 dark:text-slate-300">
         {editable ? "Puedes solicitar una nueva propuesta cuando quieras." : "Etapa cerrada. Solo lectura."}
       </p>
-      {editable && <LanzadorIdeacion proyectoId={proyectoId} colapsable etiquetaBoton="Volver a idear" />}
-    </div>
-  );
-}
-
-function LanzadorIdeacion({
-  proyectoId,
-  colapsable = false,
-  etiquetaBoton = "Idear con Hugo",
-}: {
-  proyectoId: string;
-  colapsable?: boolean;
-  etiquetaBoton?: string;
-}) {
-  const [abierto, setAbierto] = useState(!colapsable);
-  const [indicaciones, setIndicaciones] = useState("");
-  const [pendiente, iniciar] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const agregarSugerencia = (sugerencia: string) => {
-    setIndicaciones((actual) => {
-      const limpio = actual.trim();
-      if (!limpio) return sugerencia;
-      if (limpio.toLowerCase().includes(sugerencia.toLowerCase())) return actual;
-      return `${limpio}. ${sugerencia}`;
-    });
-  };
-
-  const idear = () => {
-    setError(null);
-    iniciar(async () => {
-      try {
-        await solicitarIdea({ proyectoId, indicaciones: indicaciones || null });
-        setIndicaciones("");
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo iniciar la ideación. Intenta de nuevo.");
-      }
-    });
-  };
-
-  if (colapsable && !abierto) {
-    return (
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setAbierto(true)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-        >
-          <RotateCcw size={12} />
-          {etiquetaBoton}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap gap-1.5">
-        {SUGERENCIAS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            disabled={pendiente}
-            onClick={() => agregarSugerencia(s)}
-            className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/15 dark:hover:text-blue-300"
-          >
-            + {s}
-          </button>
-        ))}
-      </div>
-
-      <textarea
-        value={indicaciones}
-        onChange={(e) => setIndicaciones(e.target.value)}
-        placeholder="Indicaciones opcionales para la propuesta MGA"
-        rows={2}
-        maxLength={3000}
-        disabled={pendiente}
-        aria-label="Indicaciones opcionales para idear"
-        className={CAMPO_PANEL}
-      />
-      {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
-      <div className="flex items-center justify-end gap-2">
-        {colapsable && (
-          <button
-            type="button"
-            onClick={() => setAbierto(false)}
-            disabled={pendiente}
-            className="cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-white/10"
-          >
-            Cancelar
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={idear}
-          disabled={pendiente}
-          className="boton-marca inline-flex cursor-pointer items-center gap-1.5 px-4 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {pendiente ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-          {pendiente ? "Iniciando…" : etiquetaBoton}
-        </button>
-      </div>
+      {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} colapsable etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
     </div>
   );
 }
@@ -296,11 +160,6 @@ function ProgresoIdeacion({ ideacion, editable }: { ideacion: Ideacion; editable
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const actual = PASOS.indexOf(ideacion.estado as (typeof PASOS)[number]);
-  const etiquetaActual =
-    ideacion.estado === "pendiente"
-      ? PASOS_EN_PROCESO.pendiente
-      : (PASOS_EN_PROCESO[ideacion.estado as (typeof PASOS)[number]] ?? "Hugo está trabajando");
-  const progreso = actual >= 0 ? Math.round(((actual + 0.5) / PASOS.length) * 100) : 12;
 
   const detener = () => {
     setError(null);
@@ -316,46 +175,18 @@ function ProgresoIdeacion({ ideacion, editable }: { ideacion: Ideacion; editable
   return (
     <div className="space-y-2.5">
       <AutoRefresco activo />
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-100">
-        <span className="flex items-center gap-2">
-          <Loader2 size={13} className="animate-spin text-blue-600 dark:text-blue-400" />
-          {etiquetaActual}
-        </span>
-        {ideacion.rondas > 1 && <span className="text-[11px] text-slate-500 dark:text-slate-400">Ronda {ideacion.rondas}</span>}
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-blue-600 via-sky-500 to-emerald-500 transition-all duration-700"
-          style={{ width: `${progreso}%` }}
-        />
-      </div>
-      <ol className="grid grid-cols-3 gap-1.5">
-        {PASOS.map((paso, i) => {
-          const hecho = actual > i;
-          const activo = actual === i;
-          return (
-            <li
-              key={paso}
-              className={cn(
-                "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px]",
-                activo && "bg-blue-50 font-medium text-blue-800 dark:bg-blue-500/15 dark:text-blue-200",
-                hecho && "bg-emerald-50/80 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
-                !hecho && !activo && "text-slate-400 dark:text-slate-500",
-              )}
-            >
-              {hecho ? (
-                <CheckCircle2 size={12} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-              ) : activo ? (
-                <Loader2 size={12} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
-              ) : (
-                <Circle size={12} className="shrink-0 text-slate-300 dark:text-slate-600" />
-              )}
-              <span className="truncate">{ETIQUETAS_PASO[paso]}</span>
-            </li>
-          );
-        })}
-      </ol>
-      {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+      <PasosAgente
+        pasos={PASOS.map((p) => PASOS_EN_PROCESO[p])}
+        actual={actual}
+        pie={
+          ideacion.estado === "pendiente"
+            ? PASOS_EN_PROCESO.pendiente
+            : ideacion.rondas > 1
+              ? `Ronda ${ideacion.rondas}. Hugo corrige lo que observó el validador.`
+              : undefined
+        }
+      />
+      {error && <ErrorAgente>{error}</ErrorAgente>}
       {editable && (
         <div className="flex justify-end">
           <button
@@ -484,7 +315,7 @@ function PreguntasEnPanel({
                   rows={2}
                   maxLength={1000}
                   disabled={ocupado}
-                  className={CAMPO_PANEL}
+                  className={CAMPO_AGENTE}
                 />
               )}
             </li>
@@ -492,7 +323,7 @@ function PreguntasEnPanel({
         })}
       </ol>
 
-      {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+      {error && <ErrorAgente>{error}</ErrorAgente>}
 
       {editable && (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -623,7 +454,7 @@ function RevisionEnPanel({ ideacionId }: { ideacionId: string }) {
             type="button"
             onClick={() => decidir(true)}
             disabled={ocupado}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className={BOTON_AGENTE.aprobar}
           >
             {pendiente ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
             {comentario.trim() ? "Aprobar con nota" : "Aprobar idea"}
@@ -655,9 +486,9 @@ function RevisionEnPanel({ ideacionId }: { ideacionId: string }) {
             rows={3}
             maxLength={3000}
             disabled={ocupado}
-            className={cn(CAMPO_PANEL, pulsoCampo && "ring-2 ring-blue-400/70 dark:ring-blue-500/50")}
+            className={cn(CAMPO_AGENTE, pulsoCampo && "ring-2 ring-blue-400/70 dark:ring-blue-500/50")}
           />
-          {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
+          {error && <ErrorAgente>{error}</ErrorAgente>}
           <div className="flex justify-end">
             <button
               type="button"
