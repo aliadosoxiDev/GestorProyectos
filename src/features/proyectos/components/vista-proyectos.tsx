@@ -3,7 +3,7 @@
 import { Info, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { ProyectoResumen } from "../types";
@@ -110,7 +110,7 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
                   : "border-blue-200/90 bg-white text-slate-700 ring-1 ring-blue-500/10 hover:border-blue-300 hover:bg-blue-50/40 dark:border-blue-400/25 dark:bg-[#121824] dark:text-slate-200 dark:ring-blue-400/10 dark:hover:border-blue-400/40"
               }`}
             >
-              <OrbeOxia animado={false} className="size-4" />
+              <OrbeHugo animado={false} className="size-4" />
               <ThoughtLine
                 label={hugoTrabajando === 1 ? "Hugo trabaja en 1 proyecto" : `Hugo trabaja en ${hugoTrabajando} proyectos`}
                 working
@@ -134,7 +134,7 @@ export function VistaProyectos({ proyectos, actual }: { proyectos: ProyectoResum
                   : "border-amber-300/80 bg-amber-50/50 text-amber-900 hover:border-amber-400 hover:bg-amber-50 dark:border-amber-500/35 dark:bg-amber-500/[0.08] dark:text-amber-200 dark:hover:border-amber-400/55"
               }`}
             >
-              <OrbeOxia animado={false} className="size-4" />
+              <OrbeHugo animado={false} className="size-4" />
               <span>{hugoPreguntas === 1 ? "Hugo tiene preguntas (1)" : `Hugo tiene preguntas (${hugoPreguntas})`}</span>
             </button>
           )}

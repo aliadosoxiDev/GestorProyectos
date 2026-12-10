@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { ChatOxia } from "@/features/chat/components/chat-oxia";
+import { ChatHugo } from "@/features/chat/components/chat-hugo";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
@@ -30,7 +30,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
         <div className="mx-auto w-full max-w-5xl pt-8 lg:px-6 lg:pb-8">{children}</div>
       </div>
       <aside className="h-[36rem] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white lg:h-auto lg:w-[26rem] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l xl:w-[30rem] dark:border-white/10 dark:bg-[#0d0e12]">
-        <ChatOxia
+        <ChatHugo
           key={proyecto.id}
           proyectoId={proyecto.id}
           inicial={{ id: crypto.randomUUID(), mensajes: [] }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { ActividadHugo } from "../actividad-hugo";
 
@@ -30,7 +30,7 @@ export function IndicadorHugo({
           : "border-amber-300/90 bg-amber-50/95 text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/80 dark:text-amber-200"
       }`}
     >
-      <OrbeOxia animado={false} className={compacto ? "size-3" : "size-3.5"} />
+      <OrbeHugo animado={false} className={compacto ? "size-3" : "size-3.5"} />
       {trabajando ? (
         <ThoughtLine
           label={actividad.etiqueta}

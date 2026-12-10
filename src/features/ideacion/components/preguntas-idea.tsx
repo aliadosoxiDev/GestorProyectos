@@ -5,7 +5,7 @@ import { Check, Loader2, MessageCircleQuestion, PenLine, Send, Sparkles } from "
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { CLASE_COMPOSITOR_HUGO, HaloHugo } from "@/components/hugo-identidad";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import type { PreguntaIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { responderPreguntasIdea } from "../actions";
@@ -66,7 +66,7 @@ export function PreguntasIdea({
         {enviado && <AutoRefresco activo cadaMs={1500} />}
 
         <div className="flex items-start gap-3.5">
-          <OrbeOxia className="mt-0.5 size-10" />
+          <OrbeHugo className="mt-0.5 size-10" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="flex items-center gap-2 text-[15px] font-medium text-slate-900 dark:text-slate-100">
               <MessageCircleQuestion size={16} className="shrink-0 text-blue-600 dark:text-blue-400" />

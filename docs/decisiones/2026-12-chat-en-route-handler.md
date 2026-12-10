@@ -49,4 +49,4 @@ proyecto. Sus conversaciones se guardan con `proyecto_id` nulo.
 - Respuesta y persistencia: `src/features/chat/server/responder.ts`
 - Contexto y herramientas de cartera: `src/features/chat/server/cartera.ts`
 - Esquema: `src/db/schema/conversaciones.ts`
-- Panel: `src/features/chat/components/chat-oxia.tsx`, y en el inicio `src/features/chat/components/chat-flotante.tsx`
+- Panel: `src/features/chat/components/chat-hugo.tsx`, y en el inicio `src/features/chat/components/chat-flotante.tsx`

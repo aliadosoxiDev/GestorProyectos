@@ -1,6 +1,6 @@
 "use client";
 
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { cn } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export function HaloHugo({
 export function MarcaHugo({ className, orbeClassName }: { className?: string; orbeClassName?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
-      <OrbeOxia className={orbeClassName ?? "size-6"} />
+      <OrbeHugo className={orbeClassName ?? "size-6"} />
       <StrokeText
         text="Hugo"
         fontSize={16}

@@ -164,7 +164,7 @@
  * (celeste, carmesí, azul y rojo) sobre un degradado durazno a naranja; donde
  * se cruzan aparecen los violetas. Las hebras de Strands se mezclan encima.
  */
-@utility fondo-logo-oxia {
+@utility fondo-logo-hugo {
   background-image:
     radial-gradient(circle at 63% 60%, rgb(64 110 214 / 0.82) 0 28%, rgb(64 110 214 / 0) 34%),
     radial-gradient(circle at 40% 62%, rgb(200 40 80 / 0.88) 0 29%, rgb(200 40 80 / 0) 35%),

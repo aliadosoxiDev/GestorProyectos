@@ -11,7 +11,7 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HaloHugo } from "@/components/hugo-identidad";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { EstadoTexto } from "@/db/schema";
@@ -149,7 +149,7 @@ export function DetalleDocumento({
                       key={l}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs dark:border-white/15 dark:bg-[#151923] dark:text-slate-100"
                     >
-                      <OrbeOxia animado={false} className="size-3.5" />
+                      <OrbeHugo animado={false} className="size-3.5" />
                       <span>{l}</span>
                     </span>
                   ) : (
@@ -171,7 +171,7 @@ export function DetalleDocumento({
         <div className="relative isolate overflow-hidden rounded-2xl border border-slate-200/90 bg-white px-4 py-3.5 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#0d0e12]">
           <HaloHugo className="opacity-35 dark:opacity-75" />
           <div className="flex items-start gap-3">
-            <OrbeOxia className="mt-0.5 size-6" />
+            <OrbeHugo className="mt-0.5 size-6" />
             <div className="min-w-0 flex-1 space-y-1">
               <ThoughtLine
                 label="Hugo está leyendo el archivo para ubicarlo en la biblioteca…"
@@ -192,7 +192,7 @@ export function DetalleDocumento({
 
       {(aviso || ubicacionProvisional) && (
         <div className="flex items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
-          <OrbeOxia animado={false} className="mt-0.5 size-5" />
+          <OrbeHugo animado={false} className="mt-0.5 size-5" />
           <div className="min-w-0 flex-1 space-y-1.5">
             {aviso && <p>{aviso}</p>}
             {ubicacionProvisional && (

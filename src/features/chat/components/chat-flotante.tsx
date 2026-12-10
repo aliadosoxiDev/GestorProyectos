@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { cn } from "@/lib/utils";
 import type { OpcionModelo } from "../types";
-import { ChatOxia } from "./chat-oxia";
+import { ChatHugo } from "./chat-hugo";
 
 /**
  * Hugo en la página de inicio: un botón flotante que abre el chat de cartera
@@ -51,7 +51,7 @@ export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
           abierto && "pointer-events-none translate-y-2 opacity-0",
         )}
       >
-        <OrbeOxia className="size-7" />
+        <OrbeHugo className="size-7" />
         Pregúntale a Hugo
       </button>
 
@@ -70,7 +70,7 @@ export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
           !abierto && "invisible translate-x-full",
         )}
       >
-        {montado && <ChatOxia proyectoId={null} modelos={modelos} onCerrar={cerrar} />}
+        {montado && <ChatHugo proyectoId={null} modelos={modelos} onCerrar={cerrar} />}
       </div>
     </>
   );

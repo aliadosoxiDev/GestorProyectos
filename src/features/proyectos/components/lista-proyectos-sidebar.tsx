@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { COLORES_PROYECTO } from "@/features/proyectos/colores";
 import type { ColorProyecto } from "@/db/schema";
 import type { ActividadHugo } from "../actividad-hugo";
@@ -57,7 +57,7 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
                   <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
                   {p.actividadHugo && (
                     <span title={p.actividadHugo.etiqueta} className="relative inline-flex shrink-0 items-center">
-                      <OrbeOxia
+                      <OrbeHugo
                         animado={false}
                         className={p.actividadHugo.estado === "trabajando" ? "size-3.5 animate-pulse" : "size-3.5"}
                       />

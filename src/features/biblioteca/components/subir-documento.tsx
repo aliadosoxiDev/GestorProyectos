@@ -4,7 +4,7 @@ import { ArrowUpIcon, FileUpIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
 import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ThoughtLine } from "@/components/ui/thought-line";
@@ -293,7 +293,7 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
           >
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={idNota} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                <OrbeOxia animado={false} className="size-4" />
+                <OrbeHugo animado={false} className="size-4" />
                 <span>Nota para Hugo</span>
               </label>
               <span className="text-[11px] text-slate-400 dark:text-slate-500">Opcional</span>

@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Check, Info } from "lucide-react";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -94,7 +94,7 @@ export function MarcaHugo({ fuente }: { fuente: string | undefined }) {
   if (fuente === undefined) return null;
   return (
     <p className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-      <OrbeOxia animado={false} className="size-3.5" />
+      <OrbeHugo animado={false} className="size-3.5" />
       <span className="truncate">{fuente ? `Lo llenó Hugo. Fuente: ${fuente}` : "Lo llenó Hugo"}</span>
     </p>
   );

@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, Circle, Globe, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { Ideacion } from "@/db/schema";
 import { cn } from "@/lib/utils";
@@ -172,7 +172,7 @@ function EnProceso({ ideacion, editable }: { ideacion: Ideacion; editable: boole
         <AutoRefresco activo />
 
         <div className="flex items-start gap-3.5">
-          <OrbeOxia className="mt-0.5 size-10" />
+          <OrbeHugo className="mt-0.5 size-10" />
           <div className="min-w-0 flex-1 space-y-1">
             <ThoughtLine
               working

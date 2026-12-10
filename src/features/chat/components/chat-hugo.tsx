@@ -120,7 +120,7 @@ function textoDeError(error: Error): string {
  * proyecto. Con null es el chat de cartera de la página de inicio, sobre
  * todos los proyectos.
  */
-export function ChatOxia({
+export function ChatHugo({
   proyectoId,
   inicial,
   tieneDocumentos = true,
@@ -216,7 +216,7 @@ export function ChatOxia({
 
   return (
     <section
-      data-chat-oxia=""
+      data-chat-hugo=""
       className={cn(
         "relative isolate flex flex-col overflow-hidden bg-white text-slate-900 [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:bg-[#0d0e12] dark:text-slate-100 dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]",
         pantallaCompleta ? "fixed inset-0 z-40 h-dvh min-h-0" : "h-full min-h-0",

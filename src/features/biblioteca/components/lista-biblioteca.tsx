@@ -4,7 +4,7 @@ import { DownloadIcon, SearchIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
-import { OrbeOxia } from "@/components/orbe-oxia";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
@@ -361,7 +361,7 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
             <p className="text-[13.5px] font-medium leading-snug text-slate-900 dark:text-slate-100">{a.titulo}</p>
             {estado === "ubicando" && (
               <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-2 py-0.5 shadow-2xs dark:border-white/15 dark:bg-[#1e2027]">
-                <OrbeOxia animado={false} className="size-3.5" />
+                <OrbeHugo animado={false} className="size-3.5" />
                 <ThoughtLine
                   label="Hugo lo está ubicando…"
                   working
@@ -375,7 +375,7 @@ function TarjetaArchivo({ archivo: a, href }: { archivo: ArchivoBiblioteca; href
             )}
             {estado === "no_lee" && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/20">
-                <OrbeOxia animado={false} className="size-3.5" />
+                <OrbeHugo animado={false} className="size-3.5" />
                 <span>Hugo no lo lee</span>
               </span>
             )}
