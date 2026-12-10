@@ -50,6 +50,7 @@ drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
 services/latex/             Servicio de compilación LaTeX (Docker, desplegado en Render): clase `hugo`, API y documento de prueba
+render.yaml                 Blueprint de Render para services/latex (solo cambios en esa carpeta lo redespliegan)
 infra/langfuse/             Langfuse local en Docker Compose (solo desarrollo)
 infra/searxng/              SearXNG local en Docker Compose: búsqueda en internet del worker local (solo desarrollo)
 ```

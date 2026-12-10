@@ -82,7 +82,9 @@ entrega el documento como datos (párrafos, listas, tablas y árboles) y la app 
 
 - Imágenes en el documento (mapas, fotos del expediente): la clase tiene `\figura`, pero el agente
   todavía no las usa.
-- El despliegue en Render. En el plan gratuito el servicio se duerme y tarda cerca de un minuto en
-  responder la primera solicitud.
+- El despliegue en Render. La configuración está en `render.yaml` (Blueprint, en la raíz del repo):
+  falta crear el servicio desde ese archivo y copiar su URL y su `LATEX_TOKEN` a Vercel
+  (`LATEX_URL` y `LATEX_TOKEN`). En el plan gratuito el servicio se duerme y tarda cerca de un
+  minuto en responder la primera solicitud.
 - La identidad visual definitiva (fuente y colores de Sara). La clase usa Lato y la paleta de la
   app.

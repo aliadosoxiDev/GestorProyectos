@@ -1,0 +1,19 @@
+# Blueprint de Render: el compilador LaTeX de Formulación (services/latex).
+# Ver docs/decisiones/2026-12-documentos-en-latex.md. La app sigue en Vercel y le
+# pide el PDF a este servicio con LATEX_URL y LATEX_TOKEN.
+services:
+  - type: web
+    name: gestor-proyectos-latex
+    runtime: docker
+    plan: free
+    # Solo los cambios dentro de rootDir disparan un despliegue. Las rutas de
+    # Docker son relativas a rootDir.
+    rootDir: services/latex
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /salud
+    autoDeployTrigger: commit
+    envVars:
+      # Render lo genera al crear el servicio. Se copia a LATEX_TOKEN en Vercel.
+      - key: LATEX_TOKEN
+        generateValue: true
