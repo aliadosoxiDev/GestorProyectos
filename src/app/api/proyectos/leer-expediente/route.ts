@@ -4,7 +4,7 @@ import { leerExpedienteSchema } from "@/features/proyectos/schemas";
 import { leerExpediente } from "@/features/proyectos/server/leer-expediente";
 import { requireUser } from "@/lib/auth";
 import { prefijoBorrador } from "@/lib/storage";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 
 // Excepción a "IA en Inngest": la persona espera frente al formulario a que se
 // llene. Ver docs/decisiones/2026-12-lectura-expediente-en-route-handler.md.

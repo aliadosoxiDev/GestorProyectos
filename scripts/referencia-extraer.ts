@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { extraerTexto } from "../src/lib/ai/extraer-texto";
+import { extraerTexto } from "../src/lib/documentos/extraer-texto";
 import { estimarTokens } from "../src/lib/ai/partes-documento";
 import { fuentesSchema, partirPorLineasDeInversion, type Fuente } from "./referencia";
 

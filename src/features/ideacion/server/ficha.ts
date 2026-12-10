@@ -1,14 +1,14 @@
 import "server-only";
 import type { Proyecto } from "@/db/schema";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { lineasIdentidad } from "@/features/proyectos/identidad";
-import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
-import { textoOrigen } from "@/features/proyectos/origenes";
-import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
-import { focalizacion, FUENTE_TERRITORIOS, textoFocalizacion, textoTablaTerritorios } from "@/features/proyectos/territorios-oxi";
-import { nombreTipologia } from "@/features/proyectos/tipologias";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { textoOrigen } from "@/features/catalogos/origenes";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import { focalizacion, FUENTE_TERRITORIOS, textoFocalizacion, textoTablaTerritorios } from "@/features/catalogos/territorios-oxi";
+import { nombreTipologia } from "@/features/catalogos/tipologias";
 
 /**
  * La tabla oficial de municipios ZOMAC y PDET y las reglas territoriales de

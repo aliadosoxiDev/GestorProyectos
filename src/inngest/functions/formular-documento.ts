@@ -23,7 +23,7 @@ import {
   observacionesDelGrupo,
 } from "@/features/formulacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { formulacionSolicitada } from "../events";
 

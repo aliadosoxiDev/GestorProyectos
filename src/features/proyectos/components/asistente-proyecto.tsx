@@ -8,16 +8,16 @@ import { olvidarRutaActual } from "@/components/layout/volver";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { actualizarProyecto, adjuntarBorrador, crearProyecto } from "../actions";
-import { claveCatalogo, type ClaveCatalogo } from "../catalogo";
-import { entidadesDe, municipiosDe } from "../divipola";
-import { FASES_PROYECTO } from "../fases";
+import { claveCatalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
+import { entidadesDe, municipiosDe } from "@/features/catalogos/divipola";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { buscarOpcion, claveComparacion, type CampoLectura, type ValorLectura } from "../lectura-expediente";
-import { entidadNacionalCompetente, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
-import { MODALIDADES_PROYECTO } from "../modalidades";
-import { OPCIONES_VINCULACION } from "../opciones-vinculacion";
+import { entidadNacionalCompetente, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { crearProyectoSchema } from "../schemas";
-import { nombreTipologia, tipologiasDe, type Tipologia } from "../tipologias";
-import { TIPOS_INTERVENCION } from "../tipos-intervencion";
+import { nombreTipologia, tipologiasDe, type Tipologia } from "@/features/catalogos/tipologias";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import type { DocumentoVisor } from "../types";
 import {
   DATOS_VACIOS,

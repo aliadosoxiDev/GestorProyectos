@@ -1,5 +1,5 @@
 import { Info } from "lucide-react";
-import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "../../divipola";
+import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
 import { SelectorMunicipios } from "../selector-municipios";
 import { CampoSeleccion, CampoTexto, MarcaHugo } from "./campos";
 import { OTRA_ENTIDAD, type CamposAsistente, type DatosAsistente } from "./formulario";

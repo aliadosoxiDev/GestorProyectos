@@ -2,17 +2,17 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { Output, streamText } from "ai";
 import { z } from "zod";
-import { extraerTexto } from "@/lib/ai/extraer-texto";
+import { extraerTexto } from "@/lib/documentos/extraer-texto";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
-import { recortarTexto } from "@/lib/ai/recortar-texto";
+import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { descargarDocumento } from "@/lib/storage";
-import { FASES, FASES_PROYECTO } from "../fases";
+import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
-import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "../lineas-inversion";
-import { MODALIDADES, MODALIDADES_PROYECTO } from "../modalidades";
-import { OPCIONES, OPCIONES_VINCULACION } from "../opciones-vinculacion";
-import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "../tipologias";
-import { TIPOS, TIPOS_INTERVENCION } from "../tipos-intervencion";
+import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
+import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 
 /** Caracteres de expediente que se mandan en total. Los datos del formulario están en las primeras páginas. */
 const MAX_CARACTERES = 120_000;

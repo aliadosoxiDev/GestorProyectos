@@ -1,5 +1,5 @@
 import type { DocumentoRequisito } from "@/db/schema";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 
 type Plantillas = string[] | ((catalogo: Catalogo) => string[]);
 

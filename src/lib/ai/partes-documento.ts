@@ -1,8 +1,8 @@
 import "server-only";
 import type { FilePart, TextPart } from "ai";
-import { esImagen, esPdf, type TextoExtraido } from "./extraer-texto";
-import { MAX_CARACTERES_TEXTO, recortarTexto } from "./recortar-texto";
-import { MIME_EXCEL, MIME_WORD } from "./texto-office";
+import { esImagen, esPdf, type TextoExtraido } from "@/lib/documentos/extraer-texto";
+import { MAX_CARACTERES_TEXTO, recortarTexto } from "@/lib/documentos/recortar-texto";
+import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
 
 /**
  * Un documento del expediente con su texto ya extraído. El archivo solo se

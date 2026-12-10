@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, proyectos, requisitos } from "@/db/schema";
-import { catalogoDe } from "@/features/proyectos/clasificacion";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
 
 /**
  * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su

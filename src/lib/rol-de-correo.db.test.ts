@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { accesos } from "@/db/schema";
-import { obtenerRolDeCorreo } from "./obtener-rol-de-correo";
+import { obtenerRolDeCorreo } from "./rol-de-correo";
 
 describe("tabla accesos contra Postgres", () => {
   it("devuelve el rol sin importar mayúsculas ni espacios del correo de la sesión", async () => {

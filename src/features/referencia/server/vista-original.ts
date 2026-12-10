@@ -1,7 +1,7 @@
 import "server-only";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
-import { MIME_EXCEL, MIME_WORD } from "@/lib/ai/texto-office";
+import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
 import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";

@@ -1,7 +1,7 @@
 import { AlertCircle, CheckCircle2, CircleDashed, Download, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
 import type { FormatoLlenado } from "@/db/schema";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { IconoDocumento } from "@/components/icono-documento";
 import { FORMATOS, type FormatoDiferido, type IdFormato } from "../catalogo";
 import { formatosEnProceso } from "../estados";
 import { LlenarFormatos } from "./llenar-formatos";

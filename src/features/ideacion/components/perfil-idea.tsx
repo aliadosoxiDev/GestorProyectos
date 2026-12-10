@@ -28,11 +28,11 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { RubberSegment, type RubberSegmentItem } from "@/components/ui/rubber-segment";
 import type { PerfilIdea } from "@/db/schema";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
-import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { nombreTipologia } from "@/features/proyectos/tipologias";
-import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { nombreTipologia } from "@/features/catalogos/tipologias";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { cn } from "@/lib/utils";
 
 type PestanaPerfil = "planteamiento" | "clasificacion" | "pendientes" | "evidencia";

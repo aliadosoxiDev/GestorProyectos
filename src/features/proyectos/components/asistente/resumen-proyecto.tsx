@@ -1,12 +1,12 @@
-import { textoMunicipios } from "../../divipola";
+import { textoMunicipios } from "@/features/catalogos/divipola";
 import { ETAPAS_INICIALES } from "../../estados";
-import { FASES_PROYECTO } from "../../fases";
-import { NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
-import { MODALIDADES_PROYECTO } from "../../modalidades";
-import { OPCIONES_VINCULACION } from "../../opciones-vinculacion";
-import { ORIGENES_PROYECTO } from "../../origenes";
-import { TIPOLOGIAS } from "../../tipologias";
-import { TIPOS_INTERVENCION } from "../../tipos-intervencion";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
+import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import type { CampoAsistente, DatosAsistente } from "./formulario";
 
 type CampoTexto = Exclude<CampoAsistente, "municipios">;

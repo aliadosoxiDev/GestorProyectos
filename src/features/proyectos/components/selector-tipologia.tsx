@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { cambiarTipologia } from "../actions";
-import { nombreTipologia, TIPOLOGIAS, tipologiasDe, type Tipologia } from "../tipologias";
+import { nombreTipologia, TIPOLOGIAS, tipologiasDe, type Tipologia } from "@/features/catalogos/tipologias";
 
 /**
  * La tipología del Anexo 1 en la ficha del proyecto. Se elige o se corrige en

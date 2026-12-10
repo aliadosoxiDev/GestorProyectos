@@ -1,7 +1,7 @@
 import "server-only";
 import { cache, Suspense, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CATALOGOS, claveCatalogo, type Catalogo, type ClaveCatalogo } from "@/features/proyectos/catalogo";
+import { CATALOGOS, claveCatalogo, type Catalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { requireUser } from "@/lib/auth";
 import { listarRequisitos } from "../data/listar-requisitos";
 import { RequisitosExpediente } from "../components/requisitos-expediente";

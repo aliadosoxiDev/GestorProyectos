@@ -7,12 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type { DocumentoRequisito } from "@/db/schema";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "../actions";
 import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../documentos";
 import type { ErroresRequisito } from "../schemas";
 import type { RequisitoCatalogo } from "../types";
-import type { Tipologia } from "@/features/proyectos/tipologias";
+import type { Tipologia } from "@/features/catalogos/tipologias";
 import { EditorComprobaciones, type ComprobacionEditable } from "./editor-comprobaciones";
 
 type Campos = {

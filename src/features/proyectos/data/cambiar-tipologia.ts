@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { proyectos } from "@/db/schema";
-import { TIPOLOGIAS, type Tipologia } from "../tipologias";
+import { TIPOLOGIAS, type Tipologia } from "@/features/catalogos/tipologias";
 
 /**
  * Elige o corrige la tipología en cualquier estado del proyecto: los creados

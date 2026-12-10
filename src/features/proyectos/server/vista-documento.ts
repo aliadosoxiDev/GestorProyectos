@@ -1,7 +1,7 @@
 import "server-only";
 import type { EstadoTexto } from "@/db/schema";
 import { avisoVista, vistaArchivoStorage, type ResultadoVista } from "@/features/referencia/server/vista-original";
-import { VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { crearUrlDeDescarga, descargarDocumento } from "@/lib/storage";
 import { extraerYGuardar } from "./textos-expediente";
 

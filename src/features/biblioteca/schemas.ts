@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
-import { FASES } from "@/features/proyectos/fases";
-import { MODALIDADES } from "@/features/proyectos/modalidades";
-import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
+import { FASES } from "@/features/catalogos/fases";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
 import { ORDEN_CATEGORIAS, ORIGENES, type OrigenBiblioteca } from "./categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */

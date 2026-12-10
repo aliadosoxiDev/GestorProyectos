@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "usuario-1" }) }));
-vi.mock("@/lib/telemetry", () => ({ flushTelemetria: async () => {} }));
+vi.mock("@/lib/telemetria/langfuse", () => ({ flushTelemetria: async () => {} }));
 vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@/features/chat/data/asegurar-conversacion", () => ({ asegurarConversacion: m.asegurarConversacion }));
 vi.mock("@/features/chat/data/guardar-mensaje", () => ({ guardarMensaje: m.guardarMensaje }));

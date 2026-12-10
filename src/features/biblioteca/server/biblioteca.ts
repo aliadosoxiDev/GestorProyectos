@@ -1,8 +1,8 @@
 import "server-only";
 import type { EstadoTexto, FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/referencia/server/indice";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/documentos";

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
-import { catalogoDe } from "@/features/proyectos/clasificacion";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ComprobacionConsolidada, SalidaConsolidada } from "../consolidar";
 
 type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };

@@ -10,7 +10,7 @@ import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { MAX_RONDAS, textoObservaciones } from "@/features/ideacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
 

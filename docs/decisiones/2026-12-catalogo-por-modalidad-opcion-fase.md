@@ -39,7 +39,7 @@ financiación 100 % con Obras por Impuestos, van en la MGA porque ahí los revis
 
 En la modalidad ordinaria, la opción también limita las líneas de inversión: con Fiducia solo se
 ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas` en
-`src/features/proyectos/lineas-inversion.ts`).
+`src/features/catalogos/lineas-inversion.ts`).
 
 ## Por qué
 

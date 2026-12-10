@@ -6,7 +6,7 @@ import { AnimatedList } from "@/components/ui/animated-list";
 import { Button } from "@/components/ui/button";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor } from "../types";
-import { IconoDocumento } from "./icono-documento";
+import { IconoDocumento } from "@/components/icono-documento";
 import { QuitarDocumento } from "./quitar-documento";
 import { VisorDocumentoModal } from "./visor-documento-modal";
 

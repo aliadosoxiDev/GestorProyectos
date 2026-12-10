@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { FASES } from "@/features/proyectos/fases";
-import { LINEAS_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { MODALIDADES } from "@/features/proyectos/modalidades";
-import { TIPOLOGIAS_IDS } from "@/features/proyectos/tipologias";
-import { TIPOS } from "@/features/proyectos/tipos-intervencion";
+import { FASES } from "@/features/catalogos/fases";
+import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
+import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);

@@ -32,7 +32,7 @@ export const proyectos = pgTable(
     /** Null en proyectos creados antes de pedirlo. */
     tipoIntervencion: tipoIntervencion("tipo_intervencion"),
     /**
-     * Tipología del Anexo 1 dentro de la línea (ver `features/proyectos/tipologias.ts`).
+     * Tipología del Anexo 1 dentro de la línea (ver `features/catalogos/tipologias.ts`).
      * Texto y no enum: el catálogo crece línea por línea. Null si la línea no
      * las distingue o el proyecto se creó antes de pedirla.
      */

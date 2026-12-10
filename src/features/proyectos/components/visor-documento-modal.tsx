@@ -16,7 +16,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "../types";
-import { IconoDocumento } from "./icono-documento";
+import { IconoDocumento } from "@/components/icono-documento";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
 const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "xlsx", "csv", "txt", "md", "json"]);

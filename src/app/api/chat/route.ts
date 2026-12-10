@@ -8,7 +8,7 @@ import { leerTurnoChat } from "@/features/chat/server/leer-turno";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { MAX_HISTORIAL, responder } from "@/features/chat/server/responder";
 import { requireUser } from "@/lib/auth";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 
 // Chat de cartera de la página de inicio: sin proyecto, sobre todos. Corre en
 // un route handler por la misma razón que el del proyecto. Ver

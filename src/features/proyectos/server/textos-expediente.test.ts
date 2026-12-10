@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { huellaArchivo, VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
+import { huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { INDICE } from "@/features/referencia/server/referencia";
 import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConTexto } from "./textos-expediente";
 

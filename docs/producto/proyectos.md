@@ -24,7 +24,7 @@ Lo primero que pide el asistente es la etapa, y de ella depende el resto del for
   clasificación normativa (modalidad, opción, fase de presentación, línea, tipo de intervención y
   tipología) y la entidad beneficiaria son opcionales y en la BD quedan en null.
 - **Estructuración** y **Formulación** exigen todo eso: el expediente se evalúa contra el catálogo
-  de la modalidad, la opción y la fase (`features/proyectos/clasificacion.ts`).
+  de la modalidad, la opción y la fase (`features/catalogos/clasificacion.ts`).
 
 Para pasar de Ideación a Estructuración, desde el tablero o desde el aviso del proyecto, se abre
 el asistente con los datos ya cargados (`/proyectos/[id]/estructurar`) para completar la

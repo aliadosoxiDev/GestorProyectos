@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { prepararSubidaBorrador, quitarArchivoBorrador } from "../actions";
 import type { CampoLectura, EventoLectura, ValorLectura } from "../lectura-expediente";
 import { archivoBorradorSchema, type archivoLeidoSchema, TIPOS_PERMITIDOS } from "../schemas";
-import { IconoDocumento } from "./icono-documento";
+import { IconoDocumento } from "@/components/icono-documento";
 import { archivosSoltados, esDeSistema } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;

@@ -21,7 +21,7 @@ const SRC = path.join(RAIZ, "src");
 
 const PROHIBIDOS = /[—–;·]/;
 
-const FUERA = [/\/data\//, /\/server\//, /^src\/db\//, /^src\/inngest\//, /^src\/lib\/ai\//, /\.test\.tsx?$/, /\.glsl\.ts$/];
+const FUERA = [/\/data\//, /\/server\//, /^src\/db\//, /^src\/inngest\//, /^src\/lib\/ai\//, /^src\/lib\/documentos\//, /\.test\.tsx?$/, /\.glsl\.ts$/];
 
 /** Atributos JSX que no se muestran: sus valores son clases, rutas o claves. */
 const ATRIBUTOS_TECNICOS = new Set([

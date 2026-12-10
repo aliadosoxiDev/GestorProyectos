@@ -1,13 +1,13 @@
 import { AlertTriangle, Building2, Info } from "lucide-react";
 import type { Modalidad, OpcionVinculacion } from "@/db/schema";
 import { ESTADOS_INICIALES, ETAPAS_INICIALES } from "../../estados";
-import { avisoFase, FASES, FASES_PROYECTO } from "../../fases";
-import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "../../lineas-inversion";
-import { MODALIDADES, MODALIDADES_PROYECTO } from "../../modalidades";
-import { OPCIONES, OPCIONES_VINCULACION } from "../../opciones-vinculacion";
-import { ORIGENES, ORIGENES_PROYECTO } from "../../origenes";
-import { TIPOLOGIAS, tipologiaPorNombre, tipologiasDe } from "../../tipologias";
-import { TIPOS, TIPOS_INTERVENCION } from "../../tipos-intervencion";
+import { avisoFase, FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
+import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { ORIGENES, ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
+import { TIPOLOGIAS, tipologiaPorNombre, tipologiasDe } from "@/features/catalogos/tipologias";
+import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { CampoSeleccion, CampoTarjetas, CampoTexto, MarcaHugo } from "./campos";
 import type { CamposAsistente } from "./formulario";
 

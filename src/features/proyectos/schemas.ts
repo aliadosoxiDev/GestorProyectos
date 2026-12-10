@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
+import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
 import { ESTADOS_INICIALES } from "./estados";
-import { FASES } from "./fases";
-import { LINEAS_INVERSION, lineasAdmitidas } from "./lineas-inversion";
-import { MODALIDADES } from "./modalidades";
-import { OPCIONES } from "./opciones-vinculacion";
-import { ORIGENES } from "./origenes";
-import { TIPOLOGIAS_IDS, tipologiasDe } from "./tipologias";
-import { TIPOS } from "./tipos-intervencion";
+import { FASES } from "@/features/catalogos/fases";
+import { LINEAS_INVERSION, lineasAdmitidas } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
+import { ORIGENES } from "@/features/catalogos/origenes";
+import { TIPOLOGIAS_IDS, tipologiasDe } from "@/features/catalogos/tipologias";
+import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 
 export const MAX_TAMANO_DOCUMENTO = 50 * 1024 * 1024; // 50 MB
 

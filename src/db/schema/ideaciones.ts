@@ -26,7 +26,7 @@ export type ClasificacionSugerida = {
   modalidad: Modalidad | null;
   lineaInversion: LineaInversion | null;
   tipoIntervencion: TipoIntervencion | null;
-  /** Id de `TIPOLOGIAS` (ver `features/proyectos/tipologias.ts`). */
+  /** Id de `TIPOLOGIAS` (ver `features/catalogos/tipologias.ts`). */
   tipologia: string | null;
   fase: FaseProyecto | null;
   justificacion: string;

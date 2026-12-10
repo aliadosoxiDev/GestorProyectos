@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { requisitos } from "@/db/schema";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 import type { DatosRequisito } from "../schemas";
 
 /**

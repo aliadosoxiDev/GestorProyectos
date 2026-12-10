@@ -3,7 +3,7 @@ import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, Origen
 import type { EstadoInicial } from "../../estados";
 import type { CampoLectura } from "../../lectura-expediente";
 import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, type crearProyectoSchema } from "../../schemas";
-import type { Tipologia } from "../../tipologias";
+import type { Tipologia } from "@/features/catalogos/tipologias";
 
 /** Etapa, origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
 export type DatosAsistente = Omit<

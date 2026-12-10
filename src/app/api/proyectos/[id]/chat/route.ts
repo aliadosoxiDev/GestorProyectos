@@ -8,7 +8,7 @@ import { leerTurnoChat } from "@/features/chat/server/leer-turno";
 import { MAX_HISTORIAL, prepararExpediente, responder } from "@/features/chat/server/responder";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { requireUser } from "@/lib/auth";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 
 // Excepción a "IA en Inngest": un chat necesita respuesta en vivo. Ver
 // docs/decisiones/2026-12-chat-en-route-handler.md.

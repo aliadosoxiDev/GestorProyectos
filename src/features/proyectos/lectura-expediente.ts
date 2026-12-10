@@ -1,10 +1,10 @@
-import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "./divipola";
-import { FASES } from "./fases";
-import { LINEAS_INVERSION } from "./lineas-inversion";
-import { MODALIDADES } from "./modalidades";
-import { OPCIONES } from "./opciones-vinculacion";
-import { TIPOLOGIAS_IDS } from "./tipologias";
-import { TIPOS } from "./tipos-intervencion";
+import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
+import { FASES } from "@/features/catalogos/fases";
+import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
+import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
+import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 
 /**
  * Lo que Hugo puede llenar del formulario de nuevo proyecto leyendo el

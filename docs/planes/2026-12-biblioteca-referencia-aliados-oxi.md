@@ -198,7 +198,7 @@ fuera el Anexo 1 y la normativa común.
   Anexo 1 tiene sección para esa línea. Hoy se ofrece solo con Convenio. ¿Es elegible?
 - Vivienda VIS y VIP es línea de OxI-R (artículo 4 del Decreto 1389), pero el Anexo 1 no tiene
   sección para ella. ¿Con qué requisitos sectoriales se evalúa? Hasta saberlo no se ofrece al
-  crear el proyecto (`lineasAdmitidas` en `src/features/proyectos/lineas-inversion.ts`).
+  crear el proyecto (`lineasAdmitidas` en `src/features/catalogos/lineas-inversion.ts`).
 - Los municipios PDET que no son ZOMAC son elegibles en la modalidad ordinaria solo en Convenio
   (Anexos 20 y 21). En Fiducia, los Anexos 7 y 10 piden ZOMAC.
 

@@ -4,7 +4,7 @@ import { LangfuseSpanProcessor } from "@langfuse/otel";
 import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
 import { registerTelemetry } from "ai";
 
-import { esLangfuseLocal, sinContenido } from "@/lib/telemetry-sin-contenido";
+import { esLangfuseLocal, sinContenido } from "@/lib/telemetria/sin-contenido";
 
 const langfuseActivo = Boolean(process.env.LANGFUSE_PUBLIC_KEY && process.env.LANGFUSE_SECRET_KEY);
 

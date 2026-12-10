@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
-import { catalogoDe } from "@/features/proyectos/clasificacion";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";

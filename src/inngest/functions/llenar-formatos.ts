@@ -6,7 +6,7 @@ import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos
 import { prepararFormatos } from "@/features/formatos/data/preparar-formatos";
 import { llenarFormato } from "@/features/formatos/server/llenar-formato";
 import { originalesSubidos } from "@/features/formatos/server/originales";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { documentoRegistrado, formatosSolicitados } from "../events";
 

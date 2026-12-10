@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FoldText } from "@/components/ui/fold-text";
-import { CATALOGOS, type Catalogo } from "@/features/proyectos/catalogo";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { CATALOGOS, type Catalogo } from "@/features/catalogos/catalogo";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { CatalogoRequisitos } from "@/features/requisitos/components/catalogo-requisitos";
 import { EspacioRequisitos } from "@/features/requisitos/components/espacio-requisitos";
 import { SelectorCatalogo } from "@/features/requisitos/components/selector-catalogo";

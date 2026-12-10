@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MODALIDADES } from "./modalidades";
-import { FASES } from "./fases";
-import { OPCIONES } from "./opciones-vinculacion";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { FASES } from "@/features/catalogos/fases";
+import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
 import { diasRevision, etapasRevision, seguimientoRevision } from "./plazos";
 
 const iso = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;

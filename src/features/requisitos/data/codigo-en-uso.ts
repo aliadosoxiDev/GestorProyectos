@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { requisitos } from "@/db/schema";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 
 /** ¿Otro requisito de la misma lista ya usa el código? `excepto` deja fuera al que se edita. */
 export async function codigoEnUso({ modalidad, opcion, fase }: Catalogo, codigo: string, excepto?: string) {

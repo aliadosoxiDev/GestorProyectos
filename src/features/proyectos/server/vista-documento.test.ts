@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
-import { MIME_EXCEL } from "@/lib/ai/texto-office";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
+import { MIME_EXCEL } from "@/lib/documentos/texto-office";
 
 const mocks = vi.hoisted(() => ({
   crearUrlDeVista: vi.fn(async (path: string) => `https://storage.local/vista/${path}`),

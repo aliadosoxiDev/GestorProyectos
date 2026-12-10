@@ -1,13 +1,13 @@
 import "server-only";
 import type { FilePart, TextPart } from "ai";
 import type { Proyecto } from "@/db/schema";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { lineasIdentidad } from "@/features/proyectos/identidad";
-import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
-import { TIPOS_INTERVENCION } from "@/features/proyectos/tipos-intervencion";
-import { nombreTipologia } from "@/features/proyectos/tipologias";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import {
   INDICE,

@@ -1,6 +1,6 @@
 import "server-only";
 import type { DocumentoTecnico, Proyecto } from "@/db/schema";
-import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { subirArchivo } from "@/lib/storage";
 import { documentoLatex, type DatosPortada } from "../documento-latex";
 import { compilarPdf } from "./compilador-latex";

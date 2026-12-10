@@ -3,10 +3,10 @@
 import { SlidersHorizontalIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
-import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
-import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES, OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { IconoDocumento } from "@/components/icono-documento";
+import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import type { FiltroBiblioteca, FiltroServidor } from "../schemas";
 
 const TODAS = "todas";

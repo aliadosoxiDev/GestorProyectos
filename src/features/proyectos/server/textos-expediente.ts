@@ -1,7 +1,7 @@
 import "server-only";
 import type { TextoDocumento } from "@/db/schema";
 import { documentoDeReferencia, nombreReferencia } from "@/features/referencia/server/referencia";
-import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/ai/extraer-texto";
+import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
 

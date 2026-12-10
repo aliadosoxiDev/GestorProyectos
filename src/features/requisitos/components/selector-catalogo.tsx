@@ -4,10 +4,10 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useTransition } from "react";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { RubberSegment } from "@/components/ui/rubber-segment";
-import type { Catalogo } from "@/features/proyectos/catalogo";
-import { FASES, FASES_PROYECTO } from "@/features/proyectos/fases";
-import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES, OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import type { Catalogo } from "@/features/catalogos/catalogo";
+import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
+import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 
 const MODALIDAD_OPCIONES = MODALIDADES.map((m) => ({ value: m, label: MODALIDADES_PROYECTO[m].nombre }));
 const OPCION_ITEMS = OPCIONES.map((o) => ({ value: o, label: OPCIONES_VINCULACION[o].nombre }));

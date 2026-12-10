@@ -23,33 +23,34 @@ const SRC = path.join(RAIZ, "src");
  */
 const DEPENDENCIAS: Record<string, readonly string[]> = {
   auth: [],
+  // Listas fijas de la normativa y del territorio (modalidades, opciones, fases,
+  // líneas de inversión, tipologías, DIVIPOLA). No depende de nadie.
+  catalogos: [],
   // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
-  proyectos: ["referencia"],
+  proyectos: ["catalogos", "referencia"],
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
-  // el texto extraído de los documentos y la biblioteca de referencia.
-  evaluaciones: ["proyectos", "referencia"],
+  // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
+  evaluaciones: ["catalogos", "proyectos", "referencia"],
   // Conversaciones con el asistente sobre el expediente de un proyecto o sobre
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
-  // proyectos y la biblioteca de referencia.
-  chat: ["proyectos", "referencia"],
+  // proyectos, los catálogos y la biblioteca de referencia.
+  chat: ["catalogos", "proyectos", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
-  ideacion: ["proyectos", "referencia"],
-  // Edición del catálogo de requisitos. Usa las modalidades, opciones y fases de
-  // los proyectos, y muestra los documentos de la biblioteca de donde salen.
-  requisitos: ["proyectos", "referencia"],
-  // Consulta de los archivos originales de la ART. Filtra con las modalidades,
-  // opciones y fases de los proyectos, nombra los entregables del expediente y
+  ideacion: ["catalogos", "proyectos", "referencia"],
+  // Edición del catálogo de requisitos: las listas de la ART por modalidad,
+  // opción y fase, con los documentos de la biblioteca de donde salen.
+  requisitos: ["catalogos", "referencia"],
+  // Consulta de los archivos originales de la ART. Filtra con los catálogos y
   // reutiliza el visor de texto de la pantalla de requisitos.
-  biblioteca: ["proyectos", "referencia", "requisitos"],
+  biblioteca: ["catalogos", "referencia", "requisitos"],
   // Agente formulador: lee la ficha y el expediente del proyecto, usa la
   // biblioteca de referencia y arma el documento técnico en LaTeX.
-  formulacion: ["proyectos", "referencia"],
+  formulacion: ["catalogos", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
-  // ficha de ideación, descarga los originales de la biblioteca de referencia
-  // y deja el resultado en el expediente del proyecto.
-  formatos: ["proyectos", "referencia", "ideacion"],
+  // ficha de ideación y descarga los originales de la biblioteca de referencia.
+  formatos: ["ideacion", "referencia"],
 };
 
 /**
@@ -97,8 +98,9 @@ const SERVIDOR_EN_LIB = [
   "src/db/index.ts",
   "src/env.ts",
   "src/lib/auth.ts",
+  "src/lib/rol-de-correo.ts",
   "src/lib/storage.ts",
-  "src/lib/telemetry.ts",
+  "src/lib/telemetria/langfuse.ts",
   "src/lib/supabase/server.ts",
   "src/lib/supabase/admin.ts",
 ];
@@ -327,6 +329,16 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("src/lib/ no depende de ninguna feature", () => {
+    // Código transversal: lo usan todas las features, así que no puede depender de una.
+    const violaciones = TODOS.filter((a) => rel(a).startsWith("src/lib/")).flatMap((archivo) =>
+      imports(archivo)
+        .filter((i) => featureDe(`${i.destino ?? ""}/`) !== null)
+        .map((i) => `${rel(archivo)} → ${i.especificador}`),
+    );
+    expect(violaciones).toEqual([]);
+  });
+
   it("src/app/ solo contiene rutas y convenciones de Next.js", () => {
     const fuera = TODOS.filter((a) => rel(a).startsWith("src/app/"))
       .filter((a) => !ARCHIVOS_DE_RUTA.has(path.basename(a)))
@@ -337,7 +349,9 @@ describe("arquitectura", () => {
   it("data/, server/ y los módulos de servidor en lib/ empiezan con import \"server-only\"", () => {
     const servidor = [
       ...DE_FEATURES.filter((a) => /\/(data|server)\//.test(rel(a)) && !/\.test\.tsx?$/.test(a)),
-      ...archivos(path.join(SRC, "lib", "ai")).filter((a) => !/\.test\.tsx?$/.test(a)),
+      ...["ai", "documentos"].flatMap((d) =>
+        archivos(path.join(SRC, "lib", d)).filter((a) => !/\.test\.tsx?$/.test(a)),
+      ),
       ...SERVIDOR_EN_LIB.map((r) => path.join(RAIZ, r)),
     ];
     const sinMarca = servidor.filter((a) => imports(a)[0]?.especificador !== "server-only").map(rel);

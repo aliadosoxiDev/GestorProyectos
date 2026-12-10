@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { catalogoDe } from "@/features/proyectos/clasificacion";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { obtenerClasificacion } from "@/features/proyectos/data/obtener-clasificacion";
 import { inngest } from "@/inngest/client";
 import { evaluacionRevisada, evaluacionSolicitada } from "@/inngest/events";

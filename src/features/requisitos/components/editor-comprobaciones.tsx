@@ -5,8 +5,8 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NOMBRES_LINEA_INVERSION } from "@/features/proyectos/lineas-inversion";
-import { TIPOLOGIAS, TIPOLOGIAS_IDS, type Tipologia } from "@/features/proyectos/tipologias";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { TIPOLOGIAS, TIPOLOGIAS_IDS, type Tipologia } from "@/features/catalogos/tipologias";
 
 /** Una comprobación mientras se edita. El id lo asigna el servidor al guardar. */
 export type ComprobacionEditable = { pregunta: string; fuente: string; condicion: string; tipologias: Tipologia[] };

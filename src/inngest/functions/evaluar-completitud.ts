@@ -8,7 +8,7 @@ import { registrarRevision } from "@/features/evaluaciones/data/registrar-revisi
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
-import { flushTelemetria } from "@/lib/telemetry";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { evaluacionRevisada, evaluacionSolicitada } from "../events";
 

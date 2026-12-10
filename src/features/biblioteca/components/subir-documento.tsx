@@ -8,7 +8,7 @@ import { OrbeOxia } from "@/components/orbe-oxia";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
+import { IconoDocumento } from "@/components/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";

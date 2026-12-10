@@ -97,4 +97,4 @@ Fase 1 implementada (dic. 2026). De la fase 2 está la 2a: subir archivos nuevos
 - Reemplazar el original de un archivo subido (hoy se retira y se vuelve a subir).
 - Decidir si un archivo subido puede ir también al evaluador, con un tope de tokens.
 - ¿Las líneas de inversión admitidas por opción (`lineasAdmitidas` en
-  `src/features/proyectos/lineas-inversion.ts`) también se editan en la app?
+  `src/features/catalogos/lineas-inversion.ts`) también se editan en la app?

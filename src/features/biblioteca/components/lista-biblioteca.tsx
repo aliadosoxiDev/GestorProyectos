@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { IconoDocumento } from "@/features/proyectos/components/icono-documento";
-import { FASES_PROYECTO } from "@/features/proyectos/fases";
-import { MODALIDADES_PROYECTO } from "@/features/proyectos/modalidades";
-import { OPCIONES_VINCULACION } from "@/features/proyectos/opciones-vinculacion";
+import { IconoDocumento } from "@/components/icono-documento";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { ORIGENES, type OrigenBiblioteca } from "../categorias";
 import {
   FORMATOS_FILTRO,

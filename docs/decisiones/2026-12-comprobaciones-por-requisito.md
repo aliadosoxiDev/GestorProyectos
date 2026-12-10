@@ -30,7 +30,7 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
   que se revisa en ese requisito. Un certificado solo cuenta si está en el expediente como
   documento propio: que la carta lo liste como anexo no basta.
 - **Tipología del proyecto** (`proyectos.tipologia`, catálogo en
-  `src/features/proyectos/tipologias.ts`). Dentro de una línea, el Anexo 1 separa los requisitos
+  `src/features/catalogos/tipologias.ts`). Dentro de una línea, el Anexo 1 separa los requisitos
   por tipología. Se pide al crear el proyecto (Hugo la deduce) y se corrige desde la ficha. Por
   ahora solo educación pública tiene tipologías.
 - **Se vota cada pregunta, no el veredicto.** Con las tres corridas, cada comprobación queda con la

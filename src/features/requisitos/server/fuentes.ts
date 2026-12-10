@@ -1,5 +1,5 @@
 import "server-only";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 import { fuentesDeCatalogo, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
 import { numeralDeRequisito } from "../fuente";

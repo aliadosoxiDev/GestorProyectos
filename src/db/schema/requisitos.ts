@@ -16,7 +16,7 @@ export type ComprobacionRequisito = {
   fuente: string;
   /** Cuándo aplica, si no siempre. Solo con condición se admite "no aplica". */
   condicion: string | null;
-  /** Tipologías del proyecto a las que aplica (ver `features/proyectos/tipologias.ts`). Vacío: a todas. */
+  /** Tipologías del proyecto a las que aplica (ver `features/catalogos/tipologias.ts`). Vacío: a todas. */
   tipologias: string[];
 };
 

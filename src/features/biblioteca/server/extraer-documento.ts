@@ -1,7 +1,7 @@
 import "server-only";
 import type { EstadoTexto } from "@/db/schema";
 import { estimarTokens } from "@/lib/ai/partes-documento";
-import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/ai/extraer-texto";
+import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { guardarClasificacionBiblioteca } from "../data/guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";

@@ -1,6 +1,6 @@
 import type { ClasificacionSugerida } from "@/db/schema";
 import type { DatosAsistente } from "@/features/proyectos/components/asistente/formulario";
-import { TIPOLOGIAS, type Tipologia } from "@/features/proyectos/tipologias";
+import { TIPOLOGIAS, type Tipologia } from "@/features/catalogos/tipologias";
 
 /**
  * Completa los datos del asistente con la clasificación que propuso la idea

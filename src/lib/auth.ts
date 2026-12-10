@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { env } from "@/env";
-import { obtenerRolDeCorreo } from "@/features/auth/data/obtener-rol-de-correo";
+import { obtenerRolDeCorreo } from "@/lib/rol-de-correo";
 import { type Acceso, resolverAcceso } from "@/lib/correos";
 import { createClient } from "@/lib/supabase/server";
 

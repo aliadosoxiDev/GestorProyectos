@@ -4,9 +4,9 @@ import { isIP } from "node:net";
 import { tool } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
-import { recortarTexto } from "./recortar-texto";
-import { htmlATexto } from "./texto-office";
-import { leerPdf } from "./texto-pdf";
+import { recortarTexto } from "@/lib/documentos/recortar-texto";
+import { htmlATexto } from "@/lib/documentos/texto-office";
+import { leerPdf } from "@/lib/documentos/texto-pdf";
 
 /**
  * Búsqueda en internet para el worker local (Splash con Qwen u otro modelo).

@@ -4,7 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon, ClipboardList, EyeOffIcon, FileTextIcon, Pe
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { DocumentoRequisito } from "@/db/schema";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 import { cambiarActivo, moverRequisito } from "../actions";
 import { DOCUMENTOS, DOCUMENTOS_REQUISITO, plantillasDe } from "../documentos";
 import type { RequisitoCatalogo } from "../types";

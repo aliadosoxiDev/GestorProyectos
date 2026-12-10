@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { FASES } from "@/features/proyectos/fases";
-import { MODALIDADES } from "@/features/proyectos/modalidades";
-import { OPCIONES } from "@/features/proyectos/opciones-vinculacion";
-import { TIPOLOGIAS_IDS } from "@/features/proyectos/tipologias";
+import { FASES } from "@/features/catalogos/fases";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
+import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { DOCUMENTOS } from "./documentos";
 
 /** Una lista de verificación: modalidad, opción de vinculación y fase. */

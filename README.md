@@ -31,11 +31,13 @@ src/
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
-    ai/                     Modelos por rol (`models.ts`) y extractores de texto de documentos
+    ai/                     Modelos por rol (`models.ts`), búsqueda en internet y reparto del expediente
+    documentos/             Extracción de texto de PDF, Word, Excel, CSV y texto plano
     auth.ts                 requireUser(): sesión + lista de correos autorizados
+    rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)
     storage.ts              Bucket privado de documentos
     supabase/               Clientes server / browser / admin
-    telemetry.ts            Langfuse + OpenTelemetry
+    telemetria/             Langfuse + OpenTelemetry y el filtro de contenido para un Langfuse remoto
     rutas-publicas.ts       Única lista de rutas accesibles sin sesión
   proxy.ts                  Refresco de sesión y redirección a /login
 test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
@@ -51,6 +53,10 @@ langfuse/                   Langfuse local en Docker Compose
 searxng/                    SearXNG local en Docker Compose: búsqueda en internet del worker local
 latex/                      Servicio de compilación LaTeX (Docker): clase `hugo`, API y documento de prueba
 ```
+
+`src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
+opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,
+DIVIPOLA y los municipios ZOMAC. No depende de ninguna otra feature, así que cualquiera puede usarla.
 
 `src/features/biblioteca/` gestiona la pantalla `/biblioteca` y la carga, extracción,
 clasificación y edición de los documentos que sube el equipo. Sus operaciones de gestión
@@ -108,7 +114,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `pnpm supabase:stop && pnpm supabase:start`.
 - **Langfuse local** recibe el contenido completo de prompts y documentos. Un Langfuse remoto
   solo recibe la medición (modelo, tokens, tiempos y errores sin su mensaje): lo filtra
-  `src/lib/telemetry-sin-contenido.ts` según `LANGFUSE_BASE_URL`. `pnpm langfuse:env` se
+  `src/lib/telemetria/sin-contenido.ts` según `LANGFUSE_BASE_URL`. `pnpm langfuse:env` se
   niega a escribir en `.env.local` si la base o Supabase no son locales, y `pnpm langfuse:env:off`
   quita sus variables.
 - **Tests contra Postgres**: `pnpm test:db` corre los `*.db.test.ts` en una base desechable del

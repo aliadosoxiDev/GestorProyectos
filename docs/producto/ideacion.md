@@ -34,7 +34,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      los efectos. El ideador y el validador aplican la misma regla, para que la alternativa
      resuelva el problema entero sin que el validador lo lea como un cambio de problema.
    - **Territorio**: si un municipio es ZOMAC o PDET lo dice la tabla de
-     `features/proyectos/territorios-oxi.ts` (344 municipios ZOMAC del Decreto 1650 de 2017 y
+     `features/catalogos/territorios-oxi.ts` (344 municipios ZOMAC del Decreto 1650 de 2017 y
      170 PDET del listado de la ART), nunca la memoria del modelo. El ideador y el validador la
      reciben completa por departamento, y la ficha trae la focalización de los municipios que
      eligió el equipo. Un municipio fuera de la tabla queda con la elegibilidad por sustentar

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } fr
 import { BloqueDocumento } from "@/components/bloque-documento";
 import { Button } from "@/components/ui/button";
 import { RubberSegment } from "@/components/ui/rubber-segment";
-import type { Catalogo } from "@/features/proyectos/catalogo";
+import type { Catalogo } from "@/features/catalogos/catalogo";
 import type { Bloque } from "@/lib/bloques-de-texto";
 import type { FuenteVisor } from "../server/fuentes";
 import { useFuente, type Seleccion } from "./espacio-requisitos";

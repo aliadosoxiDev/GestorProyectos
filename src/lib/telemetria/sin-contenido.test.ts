@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-node';
-import { dejarSoloMedicion, esLangfuseLocal, limpiarSpan, sinContenido } from "./telemetry-sin-contenido";
+import { dejarSoloMedicion, esLangfuseLocal, limpiarSpan, sinContenido } from "./sin-contenido";
 
 function spanCon(
   atributos: Record<string, unknown>,

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import * as XLSX from "xlsx";
 import { describe, expect, it, vi } from "vitest";
-import { extraerTexto } from "./extraer-texto";
+import { extraerTexto } from "@/lib/documentos/extraer-texto";
 import {
   errorDeContexto,
   ExpedienteDemasiadoGrandeError,
@@ -10,9 +10,9 @@ import {
   type DocumentoEntrada,
   type Presupuesto,
 } from "./partes-documento";
-import { recortarTexto } from "./recortar-texto";
-import { resumirCsv } from "./resumir-csv";
-import { MIME_EXCEL, MIME_WORD } from "./texto-office";
+import { recortarTexto } from "@/lib/documentos/recortar-texto";
+import { resumirCsv } from "@/lib/documentos/resumir-csv";
+import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
 
 /** Un archivo como llega de Storage. */
 type Archivo = { nombre: string; mimeType: string; contenido: Uint8Array };
