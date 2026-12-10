@@ -3,9 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Lock } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { EstadoPasoIdeacion } from "@/features/ideacion/estados";
 import { cn } from "@/lib/utils";
-
-export type EstadoPasoIdeacion = "hecho" | "actual" | "pendiente" | "alerta";
 
 /**
  * Sección numerada para la etapa de ideación, con línea conectora continua

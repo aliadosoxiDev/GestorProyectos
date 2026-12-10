@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatosEnProceso } from "./estados";
+import { estadoPasoFormatos, formatosEnProceso } from "./estados";
 
 const AHORA = Date.parse("2026-12-08T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA - minutos * 60_000);
@@ -12,5 +12,38 @@ describe("formatosEnProceso", () => {
 
   it("da por caído un llenado que no avanza hace más de 20 minutos", () => {
     expect(formatosEnProceso([{ estado: "pendiente", updatedAt: hace(25) }], AHORA)).toBe(false);
+  });
+});
+
+describe("estadoPasoFormatos", () => {
+  const formato = (estado: "pendiente" | "llenando" | "listo" | "fallido", pendientes: string[] = [], minutos = 1) => ({
+    estado,
+    pendientes,
+    updatedAt: hace(minutos),
+  });
+
+  it("espera la idea aprobada", () => {
+    expect(estadoPasoFormatos(false, [formato("listo")], AHORA)).toEqual({ estado: "pendiente", detalle: "Al aprobar la idea" });
+  });
+
+  it("pide generarlos si aún no hay ninguno", () => {
+    expect(estadoPasoFormatos(true, [], AHORA)).toEqual({ estado: "actual", detalle: "Pendiente de generar" });
+  });
+
+  it("muestra que Hugo está llenando mientras el llenado avance", () => {
+    expect(estadoPasoFormatos(true, [formato("listo"), formato("llenando")], AHORA).detalle).toBe("Hugo está llenando");
+  });
+
+  it("cuenta los completos y los que quedan con pendientes", () => {
+    expect(estadoPasoFormatos(true, [formato("listo"), formato("listo")], AHORA)).toEqual({ estado: "hecho", detalle: "2 completos" });
+    expect(estadoPasoFormatos(true, [formato("listo"), formato("listo", ["Firma"])], AHORA)).toEqual({
+      estado: "hecho",
+      detalle: "2 en el expediente",
+    });
+  });
+
+  it("alerta si alguno falló o su llenado se cayó", () => {
+    expect(estadoPasoFormatos(true, [formato("listo"), formato("fallido")], AHORA).estado).toBe("alerta");
+    expect(estadoPasoFormatos(true, [formato("llenando", [], 25)], AHORA).estado).toBe("alerta");
   });
 });

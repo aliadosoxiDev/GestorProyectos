@@ -1,4 +1,4 @@
-import type { EstadoIdeacion } from "@/db/schema";
+import type { EstadoIdeacion, Ideacion } from "@/db/schema";
 
 /** Estados en que los agentes todavía trabajan, o esperan al equipo para seguir. */
 const EN_PROCESO: ReadonlySet<EstadoIdeacion> = new Set(["pendiente", "investigando", "esperando_respuestas", "ideando", "validando"]);
@@ -29,3 +29,28 @@ export const PASOS_EN_PROCESO: Record<"pendiente" | "investigando" | "ideando" |
   ideando: "Hugo arma el perfil de la idea",
   validando: "El validador revisa la idea",
 };
+
+/** Cómo se pinta un paso de la etapa de ideación. */
+export type EstadoPasoIdeacion = "hecho" | "actual" | "pendiente" | "alerta";
+
+/** Estado de un paso con el texto corto que lo acompaña. */
+export type PasoConEstado = { estado: EstadoPasoIdeacion; detalle: string };
+
+/** Estado del paso de la idea según la última ideación del proyecto. */
+export function estadoPasoIdea(
+  ideacion: Pick<Ideacion, "estado" | "updatedAt" | "perfil" | "validacion"> | undefined,
+  ahora = new Date(),
+): PasoConEstado {
+  if (!ideacion) return { estado: "actual", detalle: "Lista para idear" };
+  if (ideacion.estado === "esperando_respuestas") return { estado: "actual", detalle: "Hugo tiene preguntas" };
+  if (ideacionVencida(ideacion, ahora)) return { estado: "alerta", detalle: "Sin avance, intenta de nuevo" };
+  if (ideacionEnProceso(ideacion.estado)) {
+    return { estado: "actual", detalle: PASOS_EN_PROCESO[ideacion.estado as keyof typeof PASOS_EN_PROCESO] ?? "Trabajando" };
+  }
+  if (ideacion.estado === "fallida" || !ideacion.perfil || !ideacion.validacion) {
+    return { estado: "alerta", detalle: "Falló, intenta de nuevo" };
+  }
+  if (ideacion.estado === "esperando_revision") return { estado: "actual", detalle: "Espera tu revisión" };
+  if (ideacion.estado === "rechazada") return { estado: "alerta", detalle: "Ajustes solicitados" };
+  return { estado: "hecho", detalle: "Aprobada" };
+}
