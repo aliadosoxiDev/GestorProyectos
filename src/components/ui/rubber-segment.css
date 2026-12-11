@@ -58,7 +58,8 @@
   font: inherit;
   font-size: var(--rs-font);
   font-weight: 500;
-  line-height: 1;
+  /* Con 1 las letras con descendente (g, p, y) se recortan si la etiqueta usa truncate. */
+  line-height: 1.25;
   white-space: nowrap;
   cursor: pointer;
   outline: none;
