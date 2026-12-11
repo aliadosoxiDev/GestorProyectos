@@ -20,3 +20,12 @@ export type ResumenConversacion = {
  * los niveles que el modelo distingue, de menor a mayor.
  */
 export type OpcionModelo = { id: string; nombre: string; logo: string | null; esfuerzos: Esfuerzo[] };
+
+/** Resumen de estado del agente de una etapa para la pestaña del panel lateral. */
+export type MetaAgenteEtapa = {
+  titulo: string;
+  estado: string;
+  tono: "neutro" | "trabajando" | "accion" | "exito" | "alerta" | "error";
+  requiereAccion: boolean;
+  enProceso: boolean;
+};

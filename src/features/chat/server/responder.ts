@@ -27,11 +27,13 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
+import type { EstadoEtapaChat } from "../acciones-etapa";
 import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
+import { herramientasEtapa } from "./herramientas-etapa";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "./herramientas-referencia";
 import { modeloChat } from "./modelos-chat";
 import { pasoFinal } from "./paso-final";
@@ -45,9 +47,17 @@ export const MAX_HISTORIAL = 20;
  */
 export const MAX_PASOS = 6;
 
-const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
+const INSTRUCCIONES = `Eres Hugo, el asistente de consulta de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
 Respondes preguntas del equipo sobre UN proyecto: su ficha, su propuesta de ideación (si ya existe) y los documentos de su expediente (si ya se cargaron). Todo va al inicio de la conversación.
+
+Alcance de este chat vs el agente de la etapa:
+- Este chat es solo para consultar, analizar y preparar ideas o criterios en tiempo real. Desde aquí NO modificas directamente el perfil MGA, NO apruebas etapas y NO generas ni descargas archivos (formatos Word/Excel ni documento técnico en PDF).
+- Los entregables oficiales los produce o actualiza el agente de la etapa correspondiente (Agente ideador, Agente evaluador o Agente formulador), que corre en segundo plano y requiere confirmación humana.
+- Cuando la persona te pida generar, corregir, mejorar o regenerar la ideación, aprobar la idea, generar los formatos ART o documentos, evaluar el expediente o redactar/ajustar el documento técnico:
+  1. Nunca digas solamente "no puedo" ni finjas que ya aplicaste el cambio o generaste el archivo.
+  2. Ayúdala en tu respuesta aterrizando el contenido (por ejemplo, redactando la mejora exacta del problema, las indicaciones concretas o explicando qué paso sigue según el estado actual del proyecto).
+  3. Llama a la herramienta proponerAccionEtapa con las indicaciones concretas listas para que la persona pase al agente de la etapa en un clic.
 
 Cómo responder:
 - Para los datos concretos del proyecto, básate solo en la ficha, la ideación y los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
@@ -255,13 +265,22 @@ export function soloTexto(m: UIMessage): UIMessage {
   return { ...m, parts: m.parts.filter((p) => p.type === "text") };
 }
 
-/** De qué es el chat: un proyecto (con su modalidad) o la cartera completa. */
-export type AmbitoChat = { tipo: "proyecto"; modalidad: Modalidad | null } | { tipo: "cartera" };
+/** De qué es el chat: un proyecto (con su modalidad y estado de etapa) o la cartera completa. */
+export type AmbitoChat =
+  | { tipo: "proyecto"; modalidad: Modalidad | null; estadoEtapa?: EstadoEtapaChat }
+  | { tipo: "cartera" };
 
 /** Instrucciones, herramientas y nombre de la traza según el ámbito. */
 function configuracion(ambito: AmbitoChat) {
   return ambito.tipo === "proyecto"
-    ? { funcion: "chat-proyecto", instrucciones: INSTRUCCIONES, herramientas: herramientasReferencia({ modalidad: ambito.modalidad }) }
+    ? {
+        funcion: "chat-proyecto",
+        instrucciones: INSTRUCCIONES,
+        herramientas: {
+          ...herramientasReferencia({ modalidad: ambito.modalidad }),
+          ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
+        },
+      }
     : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, herramientas: herramientasCartera() };
 }
 

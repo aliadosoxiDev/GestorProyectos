@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, Circle, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,11 +25,22 @@ export const BOTON_AGENTE = {
     "cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-200/60 disabled:opacity-60 dark:text-slate-400 dark:hover:bg-white/10",
 } as const;
 
-/** Lo que el panel de Hugo le cuenta a los agentes: si ya hay una conversación en curso. */
-const ContextoPanelHugo = createContext<{ conversando: boolean }>({ conversando: false });
+/** Lo que el panel de Hugo le cuenta a los agentes: si ya hay una conversación en curso o si vive en pestaña propia. */
+const ContextoPanelHugo = createContext<{ conversando: boolean; enPestana: boolean }>({
+  conversando: false,
+  enPestana: false,
+});
 
-export function PanelHugoProvider({ conversando, children }: { conversando: boolean; children: ReactNode }) {
-  return <ContextoPanelHugo.Provider value={{ conversando }}>{children}</ContextoPanelHugo.Provider>;
+export function PanelHugoProvider({
+  conversando,
+  enPestana = false,
+  children,
+}: {
+  conversando: boolean;
+  enPestana?: boolean;
+  children: ReactNode;
+}) {
+  return <ContextoPanelHugo.Provider value={{ conversando, enPestana }}>{children}</ContextoPanelHugo.Provider>;
 }
 
 export type TonoAgente = "neutro" | "trabajando" | "accion" | "exito" | "alerta" | "error";
@@ -44,29 +55,56 @@ const PUNTO_TONO: Record<TonoAgente, string> = {
 };
 
 /**
- * Tarjeta de un agente en el panel de Hugo. Se despliega sola cuando el agente
- * necesita al equipo o cuando todavía no hay conversación, y se reduce a una
- * línea con su estado mientras se conversa. Lo que el usuario abra o cierre a
- * mano se respeta hasta que cambie esa situación.
+ * Tarjeta de un agente en el panel de Hugo. En modo pestaña propia permanece
+ * siempre desplegada con su descripción. En modo apilado se repliega mientras se
+ * conversa salvo que requiera acción del equipo.
  */
 export function TarjetaAgente({
   titulo,
+  descripcion,
   estado,
   tono,
   requiereAccion,
   children,
 }: {
   titulo: string;
+  descripcion?: string;
   estado: string;
   tono: TonoAgente;
   /** El agente espera una decisión o un dato del equipo. */
   requiereAccion: boolean;
   children: ReactNode;
 }) {
-  const { conversando } = useContext(ContextoPanelHugo);
+  const { conversando, enPestana } = useContext(ContextoPanelHugo);
   const automatico = requiereAccion || !conversando;
   const [manual, setManual] = useState<{ abierto: boolean; base: boolean } | null>(null);
-  const abierto = manual && manual.base === automatico ? manual.abierto : automatico;
+  const abierto = enPestana ? true : manual && manual.base === automatico ? manual.abierto : automatico;
+
+  const insigniaEstado = (
+    <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
+      {tono === "trabajando" ? (
+        <Loader2 size={10} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+      ) : (
+        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PUNTO_TONO[tono], tono === "accion" && "animate-pulse")} />
+      )}
+      <span className="truncate">{estado}</span>
+    </span>
+  );
+
+  if (enPestana) {
+    return (
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h3>
+            {insigniaEstado}
+          </div>
+          {descripcion && <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{descripcion}</p>}
+        </div>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2.5">
@@ -78,14 +116,7 @@ export function TarjetaAgente({
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{titulo}</span>
-          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200/80 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
-            {tono === "trabajando" ? (
-              <Loader2 size={10} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
-            ) : (
-              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", PUNTO_TONO[tono], tono === "accion" && "animate-pulse")} />
-            )}
-            <span className="truncate">{estado}</span>
-          </span>
+          {insigniaEstado}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
           {abierto ? "Ocultar" : "Mostrar"}
@@ -163,6 +194,7 @@ export function LanzadorAgente({
   errorPorDefecto,
   sugerencias = [],
   colapsable = false,
+  registrarReceptor,
 }: {
   onLanzar: (indicaciones: string | null) => Promise<unknown>;
   etiquetaBoton: string;
@@ -172,11 +204,38 @@ export function LanzadorAgente({
   /** Frases que se agregan a las indicaciones con un clic. */
   sugerencias?: readonly string[];
   colapsable?: boolean;
+  /** Conecta el campo con sugerencias o ajustes enviados desde el chat o el artefacto. */
+  registrarReceptor?: (receptor: ((texto?: string) => void) | null) => void;
 }) {
   const [abierto, setAbierto] = useState(!colapsable);
   const [indicaciones, setIndicaciones] = useState("");
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pulso, setPulso] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!registrarReceptor) return;
+    registrarReceptor((texto) => {
+      setAbierto(true);
+      setError(null);
+      const limpio = texto?.trim();
+      if (limpio) {
+        setIndicaciones((actual) => {
+          const base = actual.trim();
+          if (!base) return limpio;
+          if (base.includes(limpio)) return actual;
+          return `${base}\n${limpio}`;
+        });
+      }
+      setPulso(true);
+      setTimeout(() => {
+        areaRef.current?.focus();
+        setPulso(false);
+      }, 300);
+    });
+    return () => registrarReceptor(null);
+  }, [registrarReceptor]);
 
   const agregarSugerencia = (sugerencia: string) => {
     setIndicaciones((actual) => {
@@ -228,14 +287,15 @@ export function LanzadorAgente({
         </div>
       )}
       <textarea
+        ref={areaRef}
         value={indicaciones}
         onChange={(e) => setIndicaciones(e.target.value)}
         placeholder={placeholder}
-        rows={2}
+        rows={3}
         maxLength={3000}
         disabled={pendiente}
         aria-label={ariaLabel}
-        className={CAMPO_AGENTE}
+        className={cn(CAMPO_AGENTE, pulso && "ring-2 ring-blue-400/70 dark:ring-blue-500/50")}
       />
       {error && <ErrorAgente>{error}</ErrorAgente>}
       <div className="flex items-center justify-end gap-2">

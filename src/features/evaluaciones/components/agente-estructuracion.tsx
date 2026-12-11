@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, CheckCircle2, RotateCcw, Sparkles, X, XCircle } from "lucide-react";
+import { Check, CheckCircle2, Loader2, RotateCcw, Sparkles, X, XCircle } from "lucide-react";
 import {
   AvisoAgente,
   BOTON_AGENTE,
@@ -9,13 +9,13 @@ import {
   ErrorAgente,
   PasosAgente,
   TarjetaAgente,
-  type TonoAgente,
 } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { revisarEvaluacion, solicitarEvaluacion } from "@/features/evaluaciones/actions";
-import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
+import { estadoAgenteEstructuracion, evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/pasos";
 import type { EvaluacionDetalle } from "@/features/evaluaciones/types";
+import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 
 /**
  * Controles del flujo de Estructuración integrados en el panel derecho de Hugo.
@@ -33,9 +33,15 @@ export function AgenteEstructuracion({
   desactualizada: boolean;
   editable: boolean;
 }) {
-  const { estado, tono, requiereAccion } = estadoAgente(evaluacion, tieneDocumentos, desactualizada, editable);
+  const { estado, tono, requiereAccion } = estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, editable);
   return (
-    <TarjetaAgente titulo="Agente evaluador" estado={estado} tono={tono} requiereAccion={requiereAccion}>
+    <TarjetaAgente
+      titulo="Agente evaluador"
+      descripcion="Contrasta los soportes del expediente contra el catálogo de requisitos y registra la aprobación para pasar a formulación."
+      estado={estado}
+      tono={tono}
+      requiereAccion={requiereAccion}
+    >
       <ContenidoEstructuracion
         proyectoId={proyectoId}
         evaluacion={evaluacion}
@@ -45,30 +51,6 @@ export function AgenteEstructuracion({
       />
     </TarjetaAgente>
   );
-}
-
-function estadoAgente(
-  evaluacion: EvaluacionDetalle | undefined,
-  tieneDocumentos: boolean,
-  desactualizada: boolean,
-  editable: boolean,
-): { estado: string; tono: TonoAgente; requiereAccion: boolean } {
-  if (evaluacion && evaluacionEnProceso(evaluacion.estado)) return { estado: "Evaluando", tono: "trabajando", requiereAccion: false };
-  if (!tieneDocumentos) return { estado: "Sin soportes", tono: "neutro", requiereAccion: false };
-  if (!evaluacion) return { estado: "Lista para evaluar", tono: editable ? "accion" : "neutro", requiereAccion: editable };
-  if (desactualizada) return { estado: "Desactualizada", tono: "alerta", requiereAccion: editable };
-  switch (evaluacion.estado) {
-    case "esperando_revision":
-      return { estado: "Espera decisión", tono: "accion", requiereAccion: editable };
-    case "aprobada":
-      return { estado: "Aprobada", tono: "exito", requiereAccion: false };
-    case "rechazada":
-      return { estado: "Rechazada", tono: "error", requiereAccion: false };
-    case "fallida":
-      return { estado: "Con error", tono: "error", requiereAccion: editable };
-    default:
-      return { estado: "Lista", tono: "neutro", requiereAccion: false };
-  }
 }
 
 function ContenidoEstructuracion({
@@ -288,6 +270,40 @@ function RevisionEstructuracion({ evaluacion }: { evaluacion: EvaluacionDetalle 
           {enviada === "aprobar" ? "Registrando…" : "Aprobar"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Disparo directo de la evaluación desde la columna central de la etapa. */
+export function BotonEvaluarHugo({ proyectoId }: { proyectoId: string }) {
+  const espacio = useEspacioProyecto();
+  const [pendiente, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const evaluar = () => {
+    setError(null);
+    iniciar(async () => {
+      try {
+        await solicitarEvaluacion(proyectoId, { forzar: false });
+        espacio?.abrirPanelHugo("agente");
+      } catch {
+        setError("No se pudo iniciar la evaluación. Intenta de nuevo.");
+      }
+    });
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={evaluar}
+        disabled={pendiente}
+        className="boton-marca inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {pendiente ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+        {pendiente ? "Iniciando…" : "Evaluar completitud"}
+      </button>
+      {error && <ErrorAgente>{error}</ErrorAgente>}
     </div>
   );
 }

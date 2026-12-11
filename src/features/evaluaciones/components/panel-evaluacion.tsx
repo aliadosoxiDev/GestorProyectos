@@ -14,9 +14,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { EstadoBadge } from "@/components/estado-badge";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
+import { BotonEvaluarHugo } from "./agente-estructuracion";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
 import { CORRIDAS_POR_EVALUACION } from "../consolidar";
@@ -118,24 +121,38 @@ function RiesgoItem({ riesgo, corridas }: { riesgo: RiesgoEvaluacion; corridas: 
 
 /** Resultado de la última evaluación: resumen en grilla bento, detalle por requisito y carta. */
 export function PanelEvaluacion({
+  proyectoId,
   evaluacion,
   tieneDocumentos = true,
 }: {
+  proyectoId?: string;
   evaluacion?: EvaluacionDetalle;
   tieneDocumentos?: boolean;
 }) {
   if (!evaluacion) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 dark:border-white/15 dark:bg-[#121824] dark:text-slate-300">
-        <div className="flex items-start gap-3">
-          <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
-          <p>
-            {tieneDocumentos
-              ? "Todo listo para evaluar. Pide a Hugo evaluar la completitud desde el panel de la derecha."
-              : "Disponible cuando subas al menos un documento al expediente."}
-          </p>
+    if (!tieneDocumentos) {
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600 dark:border-white/15 dark:bg-[#121824] dark:text-slate-300">
+          <div className="flex items-start gap-3">
+            <Sparkles size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+            <p>Disponible cuando subas al menos un documento al expediente.</p>
+          </div>
         </div>
-        {tieneDocumentos && <BotonAbrirHugo etiqueta="Evaluar en Hugo" />}
+      );
+    }
+    return (
+      <div className={`${CLASE_TARJETA_HUGO} flex flex-wrap items-center justify-between gap-4 p-5 text-sm`}>
+        <HaloHugo className="opacity-35 dark:opacity-75" />
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <OrbeHugo className="mt-0.5 size-6 shrink-0" />
+          <div className="space-y-1">
+            <p className="font-semibold text-slate-900 dark:text-slate-100">Agente evaluador de Hugo</p>
+            <p className="text-slate-600 dark:text-slate-300">
+              Todo listo para contrastar los soportes del expediente contra el catálogo de requisitos de la modalidad.
+            </p>
+          </div>
+        </div>
+        {proyectoId ? <BotonEvaluarHugo proyectoId={proyectoId} /> : <BotonAbrirHugo etiqueta="Evaluar en Agente evaluador" variante="marca" conOrbe />}
       </div>
     );
   }
@@ -407,7 +424,7 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
               </li>
             </ul>
           </div>
-          <BotonAbrirHugo etiqueta="Decidir en Hugo" />
+          <BotonAbrirHugo etiqueta="Decidir en Agente evaluador" variante="marca" conOrbe />
         </div>
       </div>
     );

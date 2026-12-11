@@ -11,13 +11,12 @@ import {
   LanzadorAgente,
   PasosAgente,
   TarjetaAgente,
-  type TonoAgente,
 } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
-import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
+import { estadoAgenteIdeacion, ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
 
 const SUGERENCIAS = [
   "Enfocarse en la zona rural",
@@ -41,37 +40,18 @@ export function AgenteIdeacion({
   editable: boolean;
   accionFormatos?: ReactNode;
 }) {
-  const { estado, tono, requiereAccion } = estadoAgente(ideacion, editable);
+  const { estado, tono, requiereAccion } = estadoAgenteIdeacion(ideacion, editable);
   return (
-    <TarjetaAgente titulo="Agente ideador" estado={estado} tono={tono} requiereAccion={requiereAccion}>
+    <TarjetaAgente
+      titulo="Agente ideador"
+      descripcion="Genera y actualiza el perfil MGA oficial en el panel izquierdo, hace preguntas si falta enfoque y prepara los formatos ART al aprobar."
+      estado={estado}
+      tono={tono}
+      requiereAccion={requiereAccion}
+    >
       <ContenidoIdeacion proyectoId={proyectoId} ideacion={ideacion} editable={editable} accionFormatos={accionFormatos} />
     </TarjetaAgente>
   );
-}
-
-function estadoAgente(
-  ideacion: Ideacion | undefined,
-  editable: boolean,
-): { estado: string; tono: TonoAgente; requiereAccion: boolean } {
-  if (!ideacion) return { estado: "Sin iniciar", tono: editable ? "accion" : "neutro", requiereAccion: editable };
-  if (ideacionVencida(ideacion)) return { estado: "Detenida", tono: "alerta", requiereAccion: editable };
-  switch (ideacion.estado) {
-    case "pendiente":
-    case "investigando":
-    case "ideando":
-    case "validando":
-      return { estado: "En proceso", tono: "trabajando", requiereAccion: false };
-    case "esperando_respuestas":
-      return { estado: "Espera respuestas", tono: "accion", requiereAccion: editable };
-    case "esperando_revision":
-      return { estado: "Lista para revisar", tono: "accion", requiereAccion: editable };
-    case "aprobada":
-      return { estado: "Aprobada", tono: "exito", requiereAccion: false };
-    case "rechazada":
-      return { estado: "Ajustes pedidos", tono: "alerta", requiereAccion: false };
-    case "fallida":
-      return { estado: "Con error", tono: "error", requiereAccion: editable };
-  }
 }
 
 const lanzar = (proyectoId: string) => (indicaciones: string | null) => solicitarIdea({ proyectoId, indicaciones });
@@ -94,11 +74,21 @@ function ContenidoIdeacion({
   editable: boolean;
   accionFormatos?: ReactNode;
 }) {
+  const espacio = useEspacioProyecto();
+  const registrarReceptor = editable ? espacio?.registrarReceptorAjustes : undefined;
+
   if (!ideacion) {
     if (!editable) {
       return <p className="text-xs text-slate-500 dark:text-slate-400">Este proyecto no pasó por el agente de ideación.</p>;
     }
-    return <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Idear con Hugo" {...TEXTOS_LANZADOR} />;
+    return (
+      <LanzadorAgente
+        onLanzar={lanzar(proyectoId)}
+        etiquetaBoton="Idear con Hugo"
+        registrarReceptor={registrarReceptor}
+        {...TEXTOS_LANZADOR}
+      />
+    );
   }
 
   if (ideacion.estado === "esperando_respuestas" && ideacion.preguntas) {
@@ -109,7 +99,14 @@ function ContenidoIdeacion({
     return (
       <div className="space-y-2.5">
         <AvisoAgente tono="alerta">Hugo dejó de avanzar hace más de una hora. Vuelve a pedir la idea para reiniciar.</AvisoAgente>
-        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
+        {editable && (
+          <LanzadorAgente
+            onLanzar={lanzar(proyectoId)}
+            etiquetaBoton="Volver a idear"
+            registrarReceptor={registrarReceptor}
+            {...TEXTOS_LANZADOR}
+          />
+        )}
       </div>
     );
   }
@@ -122,7 +119,14 @@ function ContenidoIdeacion({
     return (
       <div className="space-y-2.5">
         <AvisoAgente tono="error">La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}</AvisoAgente>
-        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Reintentar ideación" {...TEXTOS_LANZADOR} />}
+        {editable && (
+          <LanzadorAgente
+            onLanzar={lanzar(proyectoId)}
+            etiquetaBoton="Reintentar ideación"
+            registrarReceptor={registrarReceptor}
+            {...TEXTOS_LANZADOR}
+          />
+        )}
       </div>
     );
   }
@@ -141,7 +145,15 @@ function ContenidoIdeacion({
           </span>
           {editable && accionFormatos}
         </div>
-        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} colapsable etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
+        {editable && (
+          <LanzadorAgente
+            onLanzar={lanzar(proyectoId)}
+            colapsable
+            etiquetaBoton="Volver a idear"
+            registrarReceptor={registrarReceptor}
+            {...TEXTOS_LANZADOR}
+          />
+        )}
       </div>
     );
   }
@@ -151,7 +163,15 @@ function ContenidoIdeacion({
       <p className="text-xs text-slate-600 dark:text-slate-300">
         {editable ? "Puedes solicitar una nueva propuesta cuando quieras." : "Etapa cerrada. Solo lectura."}
       </p>
-      {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} colapsable etiquetaBoton="Volver a idear" {...TEXTOS_LANZADOR} />}
+      {editable && (
+        <LanzadorAgente
+          onLanzar={lanzar(proyectoId)}
+          colapsable
+          etiquetaBoton="Volver a idear"
+          registrarReceptor={registrarReceptor}
+          {...TEXTOS_LANZADOR}
+        />
+      )}
     </div>
   );
 }

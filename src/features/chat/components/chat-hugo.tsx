@@ -1,20 +1,35 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
-import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, PanelRightCloseIcon, XIcon } from "lucide-react";
+import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  HistoryIcon,
+  Loader2Icon,
+  Maximize2Icon,
+  MessageCircleIcon,
+  MessageSquarePlus,
+  Minimize2Icon,
+  PanelRightCloseIcon,
+  SparklesIcon,
+  XIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PanelHugoProvider } from "@/components/agente-hugo";
 import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { Button } from "@/components/ui/button";
+import { RubberSegment } from "@/components/ui/rubber-segment";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { useEspacioProyecto, type ModoPanelHugo } from "@/features/proyectos/components/espacio-proyecto";
 import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
+import { leerPropuestaAccion, type PropuestaAccionEtapa } from "../acciones-etapa";
 import { abrirConversacion } from "../actions";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
-import type { ConversacionInicial, OpcionModelo } from "../types";
+import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
 import { PromptBar, type PromptBarComando } from "./prompt-bar";
 
@@ -57,8 +72,8 @@ const SUGERENCIAS_SIN_DOCUMENTOS = [
   {
     key: "planteamiento",
     name: "/planteamiento",
-    description: "Pulir problema y alternativa",
-    text: "Ayúdame a precisar el problema central, las causas y la alternativa en la MGA.",
+    description: "Analizar problema y alternativa",
+    text: "Analicemos el problema central, las causas y la alternativa antes de lanzar la ideación.",
   },
   {
     key: "territorio",
@@ -185,11 +200,11 @@ function textosDe(proyectoId: string | null, tieneDocumentos: boolean, etapa?: I
         leyo: "Leyó el expediente en",
         // El expediente va en el contexto: lo leyó aunque no consultara nada más.
         sinConsultas: "Leyó el expediente en",
-        ariaPregunta: "Pregunta sobre el expediente",
+        ariaPregunta: "Consulta sobre el expediente",
         placeholder:
           etapa === "formulacion"
-            ? "Pregunta sobre el documento técnico o el expediente, o usa /"
-            : "Escribe tu pregunta o / para ver sugerencias",
+            ? "Consulta sobre el documento técnico o el expediente, o usa /"
+            : "Escribe tu consulta o / para ver sugerencias",
       }
     : {
         api: `/api/proyectos/${proyectoId}/chat`,
@@ -197,8 +212,8 @@ function textosDe(proyectoId: string | null, tieneDocumentos: boolean, etapa?: I
         leyendo: "Consultando el proyecto y la norma…",
         leyo: "Consultó proyecto y norma en",
         sinConsultas: "Pensó durante",
-        ariaPregunta: "Pregunta sobre el proyecto o la normativa",
-        placeholder: "Pregunta sobre la idea, el territorio o la norma, o usa /",
+        ariaPregunta: "Consulta sobre el proyecto o la normativa",
+        placeholder: "Consulta sobre la idea, el territorio o la norma, o usa /",
       };
 }
 
@@ -222,6 +237,25 @@ const textoDe = (m: UIMessage) =>
     })
     .join("\n\n");
 
+/** Tarjetas de acción hacia el agente de etapa propuestas durante el turno. */
+function propuestasDe(m: UIMessage): PropuestaAccionEtapa[] {
+  if (m.role !== "assistant") return [];
+  return m.parts.flatMap((p) => {
+    if (!isToolUIPart(p) || getToolName(p) !== "proponerAccionEtapa" || p.state !== "output-available") return [];
+    const propuesta = leerPropuestaAccion(p.output);
+    return propuesta ? [propuesta] : [];
+  });
+}
+
+const PUNTO_TONO_PESTANA: Record<MetaAgenteEtapa["tono"], string> = {
+  neutro: "bg-slate-400 dark:bg-slate-500",
+  trabajando: "bg-blue-500",
+  accion: "bg-blue-600 dark:bg-blue-400",
+  exito: "bg-emerald-500",
+  alerta: "bg-amber-500",
+  error: "bg-rose-500",
+};
+
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
 function textoDeError(error: Error): string {
   const propio = error.message && !/^(failed|network|load failed)/i.test(error.message) && error.message.length < 300;
@@ -240,6 +274,7 @@ export function ChatHugo({
   tieneDocumentos = true,
   etapa,
   slotEtapa,
+  metaEtapa,
   modelos,
   onCerrar,
   onColapsar,
@@ -250,8 +285,10 @@ export function ChatHugo({
   tieneDocumentos?: boolean;
   /** Etapa actual del proyecto cuando el chat vive dentro de un proyecto. */
   etapa?: IdEtapa;
-  /** Controles y estado propios de la etapa activa, integrados arriba del chat. */
+  /** Controles y estado propios de la etapa activa, en su pestaña dedicada. */
   slotEtapa?: ReactNode;
+  /** Estado resumido del agente de la etapa activa para la pestaña superior. */
+  metaEtapa?: MetaAgenteEtapa;
   /** Modelos que se pueden elegir. El primero es el de por defecto. */
   modelos: OpcionModelo[];
   /** Si el panel se puede cerrar (el flotante del inicio), muestra el botón y Escape lo cierra. */
@@ -259,6 +296,7 @@ export function ChatHugo({
   /** Si el panel lateral del proyecto se puede plegar, muestra el botón en la cabecera. */
   onColapsar?: () => void;
 }) {
+  const espacio = useEspacioProyecto();
   // Conversaciones montadas: la visible y las que siguen respondiendo en
   // segundo plano. Desmontar una a media respuesta perdía el stream y el
   // indicador de lo que Hugo estaba haciendo.
@@ -270,9 +308,20 @@ export function ChatHugo({
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
   const [hayMensajes, setHayMensajes] = useState(() => (inicial?.mensajes.length ?? 0) > 0);
+  const [modoLocal, setModoLocal] = useState<ModoPanelHugo>("agente");
   // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
+
+  const conAgente = Boolean(slotEtapa) && !pantallaCompleta;
+  const modo: ModoPanelHugo = conAgente ? (espacio?.modoPanel ?? modoLocal) : "chat";
+  const cambiarModo = useCallback(
+    (siguiente: ModoPanelHugo) => {
+      if (espacio) espacio.setModoPanel(siguiente);
+      else setModoLocal(siguiente);
+    },
+    [espacio],
+  );
 
   useEffect(() => {
     if (!pantallaCompleta && !onCerrar) return;
@@ -334,10 +383,22 @@ export function ChatHugo({
 
   // Hay una respuesta en curso en otra conversación: el historial lo avisa.
   const otraEnCurso = [...enCurso].some((id) => id !== activaId);
+  const algunaEnCurso = enCurso.size > 0;
+  const mostrarChat = modo === "chat" || !conAgente;
+  const mostrarHalo = mostrarChat && vista === "chat" && !hayMensajes;
 
-  // El agente de la etapa se ve en el chat, no en pantalla completa ni en el historial.
-  const conAgente = Boolean(slotEtapa) && vista === "chat" && !pantallaCompleta;
-  const mostrarHalo = vista === "chat" && !hayMensajes;
+  const aplicarPropuesta = useCallback(
+    (propuesta: PropuestaAccionEtapa) => {
+      setPantallaCompleta(false);
+      if (!espacio) return;
+      if (propuesta.llevaIndicaciones && propuesta.indicaciones) {
+        espacio.enviarAAjustes(propuesta.indicaciones);
+      } else {
+        espacio.abrirPanelHugo("agente");
+      }
+    },
+    [espacio],
+  );
 
   return (
     <section
@@ -354,49 +415,59 @@ export function ChatHugo({
           <MarcaHugo subtitulo={etapa ? ETIQUETA_ETAPA[etapa] : undefined} />
         </h2>
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="relative text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-            onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
-            aria-label={
-              vista === "chat"
-                ? otraEnCurso
-                  ? "Ver historial. Hugo está respondiendo en otra conversación"
-                  : "Ver historial"
-                : "Volver a la conversación"
-            }
-            title={vista === "chat" ? (otraEnCurso ? "Historial. Hugo está respondiendo en otra conversación" : "Historial") : "Volver a la conversación"}
-            aria-pressed={vista === "historial"}
-          >
-            {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
-            {vista === "chat" && otraEnCurso && (
-              <span
-                aria-hidden
-                className="absolute top-1 right-1 size-2 animate-pulse rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-[#0d0e12]"
-              />
-            )}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-white/10 dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/14 dark:hover:text-white"
-            onClick={nueva}
-          >
-            <MessageSquarePlus />
-            Nueva conversación
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-            onClick={() => setPantallaCompleta((v) => !v)}
-            aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-            title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-            aria-pressed={pantallaCompleta}
-          >
-            {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
-          </Button>
+          {mostrarChat && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="relative text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+                onClick={() => setVista(vista === "chat" ? "historial" : "chat")}
+                aria-label={
+                  vista === "chat"
+                    ? otraEnCurso
+                      ? "Ver historial. Hugo está respondiendo en otra conversación"
+                      : "Ver historial"
+                    : "Volver a la conversación"
+                }
+                title={
+                  vista === "chat"
+                    ? otraEnCurso
+                      ? "Historial. Hugo está respondiendo en otra conversación"
+                      : "Historial"
+                    : "Volver a la conversación"
+                }
+                aria-pressed={vista === "historial"}
+              >
+                {vista === "chat" ? <HistoryIcon /> : <ArrowLeftIcon />}
+                {vista === "chat" && otraEnCurso && (
+                  <span
+                    aria-hidden
+                    className="absolute top-1 right-1 size-2 animate-pulse rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-[#0d0e12]"
+                  />
+                )}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="border border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900 dark:border-white/10 dark:bg-white/8 dark:text-slate-200 dark:hover:bg-white/14 dark:hover:text-white"
+                onClick={nueva}
+              >
+                <MessageSquarePlus />
+                Nueva conversación
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+                onClick={() => setPantallaCompleta((v) => !v)}
+                aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+                title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+                aria-pressed={pantallaCompleta}
+              >
+                {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
+              </Button>
+            </>
+          )}
           {onColapsar && !pantallaCompleta && (
             <Button
               variant="ghost"
@@ -423,54 +494,115 @@ export function ChatHugo({
           )}
         </div>
       </div>
+
       {conAgente && (
-        <div
-          className={cn(
-            "scroll-sutil max-h-[50%] shrink-0 overflow-y-auto px-4 py-3",
-            // Sin mensajes va transparente: el halo de Hugo se ve detrás del agente.
-            hayMensajes && "border-b border-slate-200/80 bg-slate-50/75 dark:border-white/10 dark:bg-white/[0.025]",
-          )}
-        >
-          <PanelHugoProvider conversando={hayMensajes}>{slotEtapa}</PanelHugoProvider>
+        <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]">
+          <RubberSegment
+            aria-label="Modo del panel de Hugo"
+            value={modo}
+            onChange={(valor) => cambiarModo(valor)}
+            size="sm"
+            equalSlots
+            className="w-full"
+            items={[
+              {
+                value: "agente",
+                label: (
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    {metaEtapa?.enProceso ? (
+                      <Loader2Icon className="size-3 shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-hidden />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          PUNTO_TONO_PESTANA[metaEtapa?.tono ?? "neutro"],
+                          metaEtapa?.requiereAccion && "animate-pulse",
+                        )}
+                      />
+                    )}
+                    <span className="truncate">{metaEtapa?.titulo ?? "Agente de etapa"}</span>
+                  </span>
+                ),
+              },
+              {
+                value: "chat",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageCircleIcon className="size-3.5 shrink-0" aria-hidden />
+                    <span>Consultas</span>
+                    {algunaEnCurso && (
+                      <span
+                        aria-hidden
+                        className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400"
+                      />
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
-      {vista === "historial" && (
-        <HistorialChat
-          proyectoId={proyectoId}
-          activaId={activaId}
-          enCurso={enCurso}
-          pantallaCompleta={pantallaCompleta}
-          onAbrir={abrir}
-          onBorrada={(id) => {
-            setMontadas((lista) => lista.filter((c) => c.id !== id));
-            if (id === activaId) nueva();
-          }}
-        />
-      )}
-      {/* Ocultas y no desmontadas: una respuesta en curso sigue llegando mientras se mira el historial u otra conversación. */}
-      {montadas.map((c) => {
-        const visible = vista === "chat" && c.id === activaId;
-        return (
-          <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Conversacion
-              proyectoId={proyectoId}
-              tieneDocumentos={tieneDocumentos}
-              etapa={etapa}
-              conversacionId={c.id}
-              mensajesIniciales={c.mensajes}
-              activa={c.id === activaId}
-              modelos={modelos}
-              modelo={modelo}
-              onModelo={setModelo}
-              esfuerzo={esfuerzo}
-              onEsfuerzo={setEsfuerzo}
-              pantallaCompleta={pantallaCompleta}
-              onTieneMensajes={setHayMensajes}
-              onOcupado={alCambiarOcupado}
-            />
+
+      {conAgente && (
+        <div className={cn("scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4", modo !== "agente" && "hidden")}>
+          <PanelHugoProvider conversando={hayMensajes} enPestana>
+            {slotEtapa}
+          </PanelHugoProvider>
+          <div className="mt-5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+            <span>¿Tienes dudas sobre la normativa, el territorio o qué enfoque elegir antes de ejecutar? </span>
+            <button
+              type="button"
+              onClick={() => cambiarModo("chat")}
+              className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400"
+            >
+              Ir a Consultas
+            </button>
           </div>
-        );
-      })}
+        </div>
+      )}
+
+      <div className={mostrarChat ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+        {vista === "historial" && (
+          <HistorialChat
+            proyectoId={proyectoId}
+            activaId={activaId}
+            enCurso={enCurso}
+            pantallaCompleta={pantallaCompleta}
+            onAbrir={abrir}
+            onBorrada={(id) => {
+              setMontadas((lista) => lista.filter((c) => c.id !== id));
+              if (id === activaId) nueva();
+            }}
+          />
+        )}
+        {/* Ocultas y no desmontadas: una respuesta en curso sigue llegando mientras se mira el historial u otra conversación. */}
+        {montadas.map((c) => {
+          const visible = vista === "chat" && c.id === activaId;
+          return (
+            <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+              <Conversacion
+                proyectoId={proyectoId}
+                tieneDocumentos={tieneDocumentos}
+                etapa={etapa}
+                conversacionId={c.id}
+                mensajesIniciales={c.mensajes}
+                activa={c.id === activaId}
+                modelos={modelos}
+                modelo={modelo}
+                onModelo={setModelo}
+                esfuerzo={esfuerzo}
+                onEsfuerzo={setEsfuerzo}
+                pantallaCompleta={pantallaCompleta}
+                onTieneMensajes={setHayMensajes}
+                onOcupado={alCambiarOcupado}
+                onAplicarPropuesta={espacio ? aplicarPropuesta : undefined}
+              />
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -490,6 +622,7 @@ function Conversacion({
   pantallaCompleta,
   onTieneMensajes,
   onOcupado,
+  onAplicarPropuesta,
 }: {
   proyectoId: string | null;
   tieneDocumentos: boolean;
@@ -506,6 +639,7 @@ function Conversacion({
   pantallaCompleta: boolean;
   onTieneMensajes: (tiene: boolean) => void;
   onOcupado: (conversacionId: string, ocupado: boolean) => void;
+  onAplicarPropuesta?: (propuesta: PropuestaAccionEtapa) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
   const textos = textosDe(proyectoId, tieneDocumentos, etapa);
@@ -588,19 +722,19 @@ function Conversacion({
                   pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
                 )}
               >
-                ¿Por dónde empezamos?
+                {proyectoId ? "Consultas sobre el proyecto" : "¿Por dónde empezamos?"}
               </h3>
               {proyectoId && (
                 <p className="mx-auto max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                   {!tieneDocumentos
                     ? etapa === "ideacion"
-                      ? "No necesitas documentos para conversar. Pregunta sobre la idea, el territorio o la normativa."
+                      ? "Pregunta sobre la idea, el territorio o la normativa. Para generar o ajustar el perfil MGA, usa la pestaña Agente ideador."
                       : "Aún no hay documentos en el expediente. Puedes consultar la ficha del proyecto o la normativa."
                     : etapa === "estructuracion"
-                      ? "Consulta sobre requisitos faltantes, vigencia de soportes o riesgos del expediente."
+                      ? "Consulta requisitos faltantes, vigencia de soportes o riesgos. Para evaluar o decidir, usa la pestaña Agente evaluador."
                       : etapa === "formulacion"
-                        ? "Consulta sobre el documento técnico, vacíos por confirmar u observaciones del validador."
-                        : "Conversa con Hugo sobre la idea, los documentos cargados o la normativa."}
+                        ? "Consulta el documento técnico, vacíos u observaciones. Para redactar o ajustar, usa la pestaña Agente formulador."
+                        : "Consulta sobre la idea, los documentos cargados o la normativa. Para generar entregables, usa el agente de la etapa."}
                 </p>
               )}
             </div>
@@ -608,6 +742,7 @@ function Conversacion({
 
           {messages.map((m, i) => {
             const texto = textoDe(m);
+            const propuestas = propuestasDe(m);
             if (m.role === "user") {
               return (
                 <div key={m.id} className="space-y-4">
@@ -631,7 +766,7 @@ function Conversacion({
             }
             // Terminó sin escribir (por ejemplo, se cortó en medio de una búsqueda):
             // se dice en vez de dejar el turno en blanco, como queda guardado.
-            if (!texto) {
+            if (!texto && propuestas.length === 0) {
               // El turno en curso, o uno que falló y ya muestra su error abajo.
               if ((ocupado || error) && i === messages.length - 1) return null;
               return (
@@ -642,8 +777,15 @@ function Conversacion({
             }
             const escribiendo = status === "streaming" && i === messages.length - 1;
             return (
-              <div key={m.id} className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">
-                <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
+              <div key={m.id} className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                {texto && <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>}
+                {propuestas.map((propuesta, idx) => (
+                  <TarjetaAccionEtapa
+                    key={`${m.id}-${idx}`}
+                    propuesta={propuesta}
+                    onAplicar={onAplicarPropuesta}
+                  />
+                ))}
               </div>
             );
           })}
@@ -717,6 +859,44 @@ function Conversacion({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Tarjeta generada desde el chat para llevar una solicitud o ajuste directo al agente de la etapa. */
+function TarjetaAccionEtapa({
+  propuesta,
+  onAplicar,
+}: {
+  propuesta: PropuestaAccionEtapa;
+  onAplicar?: (propuesta: PropuestaAccionEtapa) => void;
+}) {
+  return (
+    <div className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/55 p-3 text-xs dark:border-blue-500/25 dark:bg-blue-950/25">
+      <div className="flex items-start gap-2">
+        <SparklesIcon className="mt-0.5 size-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden />
+        <div className="min-w-0 space-y-1">
+          <p className="font-semibold text-slate-900 dark:text-slate-100">{propuesta.titulo}</p>
+          <p className="leading-relaxed text-slate-600 dark:text-slate-300">{propuesta.resumen}</p>
+        </div>
+      </div>
+      {propuesta.indicaciones && (
+        <p className="max-h-28 overflow-y-auto rounded-lg border border-blue-200/70 bg-white/85 px-2.5 py-2 whitespace-pre-wrap text-[11px] leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+          {propuesta.indicaciones}
+        </p>
+      )}
+      {onAplicar && (
+        <div className="flex justify-end pt-0.5">
+          <button
+            type="button"
+            onClick={() => onAplicar(propuesta)}
+            className="boton-marca inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
+          >
+            <span>{propuesta.etiquetaBoton}</span>
+            <ArrowRightIcon className="size-3" aria-hidden />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

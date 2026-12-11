@@ -1,3 +1,4 @@
+import type { TonoAgente } from "@/components/agente-hugo";
 import type { EstadoIdeacion, Ideacion } from "@/db/schema";
 
 /** Estados en que los agentes todavía trabajan, o esperan al equipo para seguir. */
@@ -53,4 +54,30 @@ export function estadoPasoIdea(
   if (ideacion.estado === "esperando_revision") return { estado: "actual", detalle: "Espera tu revisión" };
   if (ideacion.estado === "rechazada") return { estado: "alerta", detalle: "Ajustes solicitados" };
   return { estado: "hecho", detalle: "Aprobada" };
+}
+
+/** Estado del agente ideador para mostrarlo en la tarjeta y en la pestaña del panel. */
+export function estadoAgenteIdeacion(
+  ideacion: Pick<Ideacion, "estado" | "updatedAt"> | undefined,
+  editable: boolean,
+): { estado: string; tono: TonoAgente; requiereAccion: boolean; enProceso: boolean } {
+  if (!ideacion) return { estado: "Sin iniciar", tono: editable ? "accion" : "neutro", requiereAccion: editable, enProceso: false };
+  if (ideacionVencida(ideacion)) return { estado: "Detenida", tono: "alerta", requiereAccion: editable, enProceso: false };
+  switch (ideacion.estado) {
+    case "pendiente":
+    case "investigando":
+    case "ideando":
+    case "validando":
+      return { estado: "En proceso", tono: "trabajando", requiereAccion: false, enProceso: true };
+    case "esperando_respuestas":
+      return { estado: "Espera respuestas", tono: "accion", requiereAccion: editable, enProceso: false };
+    case "esperando_revision":
+      return { estado: "Lista para revisar", tono: "accion", requiereAccion: editable, enProceso: false };
+    case "aprobada":
+      return { estado: "Aprobada", tono: "exito", requiereAccion: false, enProceso: false };
+    case "rechazada":
+      return { estado: "Ajustes pedidos", tono: "alerta", requiereAccion: false, enProceso: false };
+    case "fallida":
+      return { estado: "Con error", tono: "error", requiereAccion: editable, enProceso: false };
+  }
 }

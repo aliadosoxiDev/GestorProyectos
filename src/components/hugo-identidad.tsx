@@ -25,6 +25,10 @@ export const FONDO_HALO_HUGO_COMPLETO = [
 export const CLASE_COMPOSITOR_HUGO =
   "rounded-[22px] bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:bg-[#1e2027] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]";
 
+/** Tarjeta de trabajo o llamado a la acción con la firma visual de Hugo. */
+export const CLASE_TARJETA_HUGO =
+  "relative isolate overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#0d0e12]";
+
 /** Resplandor ambiental detrás de paneles y tarjetas de Hugo. */
 export function HaloHugo({
   completo = false,

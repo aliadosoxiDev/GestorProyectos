@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { Check, CheckCircle2, PencilLine } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Check, CheckCircle2, Loader2, PencilLine, Sparkles } from "lucide-react";
 import type { Formulacion } from "@/db/schema";
 import {
   AvisoAgente,
@@ -11,11 +11,12 @@ import {
   LanzadorAgente,
   PasosAgente,
   TarjetaAgente,
-  type TonoAgente,
 } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { cn } from "@/lib/utils";
 import { revisarFormulacion, solicitarFormulacion } from "../actions";
-import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
+import { estadoAgenteFormulacion, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 
 /**
  * Controles del flujo de Formulación integrados en el panel derecho de Hugo.
@@ -29,33 +30,18 @@ export function AgenteFormulacion({
   formulacion: Formulacion | undefined;
   editable: boolean;
 }) {
-  const { estado, tono, requiereAccion } = estadoAgente(formulacion, editable);
+  const { estado, tono, requiereAccion } = estadoAgenteFormulacion(formulacion, editable);
   return (
-    <TarjetaAgente titulo="Agente formulador" estado={estado} tono={tono} requiereAccion={requiereAccion}>
+    <TarjetaAgente
+      titulo="Agente formulador"
+      descripcion="Redacta el documento técnico en PDF por capítulos y valida su coherencia con el expediente."
+      estado={estado}
+      tono={tono}
+      requiereAccion={requiereAccion}
+    >
       <ContenidoFormulacion proyectoId={proyectoId} formulacion={formulacion} editable={editable} />
     </TarjetaAgente>
   );
-}
-
-function estadoAgente(
-  formulacion: Formulacion | undefined,
-  editable: boolean,
-): { estado: string; tono: TonoAgente; requiereAccion: boolean } {
-  if (!formulacion) return { estado: "Sin redactar", tono: editable ? "accion" : "neutro", requiereAccion: editable };
-  if (formulacionVencida(formulacion)) return { estado: "Detenida", tono: "alerta", requiereAccion: editable };
-  if (formulacionEnProceso(formulacion.estado)) return { estado: "En proceso", tono: "trabajando", requiereAccion: false };
-  switch (formulacion.estado) {
-    case "esperando_revision":
-      return { estado: "Lista para revisar", tono: "accion", requiereAccion: editable };
-    case "aprobada":
-      return { estado: "Aprobada", tono: "exito", requiereAccion: false };
-    case "rechazada":
-      return { estado: "Ajustes pedidos", tono: "alerta", requiereAccion: false };
-    case "fallida":
-      return { estado: "Con error", tono: "error", requiereAccion: editable };
-    default:
-      return { estado: "Lista", tono: "neutro", requiereAccion: false };
-  }
 }
 
 const lanzar = (proyectoId: string) => (indicaciones: string | null) => solicitarFormulacion({ proyectoId, indicaciones });
@@ -75,18 +61,35 @@ function ContenidoFormulacion({
   formulacion: Formulacion | undefined;
   editable: boolean;
 }) {
+  const espacio = useEspacioProyecto();
+  const registrarReceptor = editable ? espacio?.registrarReceptorAjustes : undefined;
+
   if (!formulacion) {
     if (!editable) {
       return <p className="text-xs text-slate-500 dark:text-slate-400">Hugo no ha redactado el documento técnico de este proyecto.</p>;
     }
-    return <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Redactar con Hugo" {...TEXTOS_LANZADOR} />;
+    return (
+      <LanzadorAgente
+        onLanzar={lanzar(proyectoId)}
+        etiquetaBoton="Redactar con Hugo"
+        registrarReceptor={registrarReceptor}
+        {...TEXTOS_LANZADOR}
+      />
+    );
   }
 
   if (formulacionVencida(formulacion)) {
     return (
       <div className="space-y-2.5">
         <AvisoAgente tono="alerta">Hugo dejó de avanzar hace más de una hora. Vuelve a pedir el documento.</AvisoAgente>
-        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Volver a redactar" {...TEXTOS_LANZADOR} />}
+        {editable && (
+          <LanzadorAgente
+            onLanzar={lanzar(proyectoId)}
+            etiquetaBoton="Volver a redactar"
+            registrarReceptor={registrarReceptor}
+            {...TEXTOS_LANZADOR}
+          />
+        )}
       </div>
     );
   }
@@ -109,7 +112,14 @@ function ContenidoFormulacion({
     return (
       <div className="space-y-2.5">
         <AvisoAgente tono="error">La redacción falló: {formulacion.error ?? "ocurrió un error inesperado."}</AvisoAgente>
-        {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} etiquetaBoton="Reintentar redacción" {...TEXTOS_LANZADOR} />}
+        {editable && (
+          <LanzadorAgente
+            onLanzar={lanzar(proyectoId)}
+            etiquetaBoton="Reintentar redacción"
+            registrarReceptor={registrarReceptor}
+            {...TEXTOS_LANZADOR}
+          />
+        )}
       </div>
     );
   }
@@ -128,7 +138,15 @@ function ContenidoFormulacion({
             ? "Puedes solicitar una nueva redacción cuando lo necesites."
             : "Etapa cerrada. Solo lectura."}
       </p>
-      {editable && <LanzadorAgente onLanzar={lanzar(proyectoId)} colapsable etiquetaBoton="Volver a redactar" {...TEXTOS_LANZADOR} />}
+      {editable && (
+        <LanzadorAgente
+          onLanzar={lanzar(proyectoId)}
+          colapsable
+          etiquetaBoton="Volver a redactar"
+          registrarReceptor={registrarReceptor}
+          {...TEXTOS_LANZADOR}
+        />
+      )}
     </div>
   );
 }
@@ -138,7 +156,33 @@ function RevisionEnPanel({ formulacionId }: { formulacionId: string }) {
   const [comentario, setComentario] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
+  const [pulsoCampo, setPulsoCampo] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const espacio = useEspacioProyecto();
+  const registrarReceptor = espacio?.registrarReceptorAjustes;
   const ocupado = pendiente || enviada;
+
+  useEffect(() => {
+    if (!registrarReceptor) return;
+    registrarReceptor((texto) => {
+      setError(null);
+      const limpio = texto?.trim();
+      if (limpio) {
+        setComentario((prev) => {
+          const linea = `- ${limpio}`;
+          if (!prev.trim()) return linea;
+          if (prev.includes(limpio)) return prev;
+          return `${prev.trimEnd()}\n${linea}`;
+        });
+      }
+      setPulsoCampo(true);
+      setTimeout(() => {
+        areaRef.current?.focus();
+        setPulsoCampo(false);
+      }, 300);
+    });
+    return () => registrarReceptor(null);
+  }, [registrarReceptor]);
 
   const decidir = (aprobada: boolean) => {
     setError(null);
@@ -165,6 +209,7 @@ function RevisionEnPanel({ formulacionId }: { formulacionId: string }) {
         Revisa el PDF a la izquierda. Al aprobarlo, el proyecto queda listo para radicar.
       </p>
       <textarea
+        ref={areaRef}
         value={comentario}
         onChange={(e) => setComentario(e.target.value)}
         placeholder="Qué ajustar para pedir otra versión, o nota opcional al aprobar"
@@ -172,7 +217,7 @@ function RevisionEnPanel({ formulacionId }: { formulacionId: string }) {
         maxLength={3000}
         disabled={ocupado}
         aria-label="Comentario de revisión del documento"
-        className={CAMPO_AGENTE}
+        className={cn(CAMPO_AGENTE, pulsoCampo && "ring-2 ring-blue-400/70 dark:ring-blue-500/50")}
       />
       {error && <ErrorAgente>{error}</ErrorAgente>}
       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -185,6 +230,50 @@ function RevisionEnPanel({ formulacionId }: { formulacionId: string }) {
           Aprobar documento
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Disparo directo de la redacción desde la columna central de Formulación. */
+export function BotonRedactarHugo({ proyectoId }: { proyectoId: string }) {
+  const espacio = useEspacioProyecto();
+  const [pendiente, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const redactar = () => {
+    setError(null);
+    iniciar(async () => {
+      try {
+        await solicitarFormulacion({ proyectoId, indicaciones: null });
+        espacio?.abrirPanelHugo("agente");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "No se pudo iniciar la redacción. Intenta de nuevo.");
+      }
+    });
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => espacio?.abrirPanelHugo("agente")}
+          disabled={pendiente}
+          className={BOTON_AGENTE.secundario}
+        >
+          Agregar indicaciones
+        </button>
+        <button
+          type="button"
+          onClick={redactar}
+          disabled={pendiente}
+          className="boton-marca inline-flex cursor-pointer items-center gap-2 px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {pendiente ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+          {pendiente ? "Iniciando…" : "Redactar con Hugo"}
+        </button>
+      </div>
+      {error && <ErrorAgente>{error}</ErrorAgente>}
     </div>
   );
 }

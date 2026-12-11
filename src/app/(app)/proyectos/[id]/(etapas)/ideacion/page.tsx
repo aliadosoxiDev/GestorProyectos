@@ -78,7 +78,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           estado={pasoIdea.estado}
           detalleEstado={pasoIdea.detalle}
         >
-          <PanelIdea ideacion={ideacion} editable={enIdeacion} />
+          <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} editable={enIdeacion} />
         </PasoIdeacion>
 
         <PasoIdeacion

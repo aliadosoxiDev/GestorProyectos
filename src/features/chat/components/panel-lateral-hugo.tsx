@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
-import type { ConversacionInicial, OpcionModelo } from "../types";
+import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
 import { ChatHugo } from "./chat-hugo";
 
 function etapaDesdeRuta(pathname: string): IdEtapa {
@@ -19,7 +19,7 @@ function etapaDesdeRuta(pathname: string): IdEtapa {
 
 /**
  * Contenedor lateral único de Hugo en las etapas del proyecto.
- * Adapta los controles superiores a la fase que se está viendo sin desmontar la conversación.
+ * Adapta los controles a la fase que se está viendo sin desmontar la conversación.
  */
 export function PanelLateralHugo({
   proyectoId,
@@ -29,6 +29,9 @@ export function PanelLateralHugo({
   slotIdeacion,
   slotEstructuracion,
   slotFormulacion,
+  metaIdeacion,
+  metaEstructuracion,
+  metaFormulacion,
 }: {
   proyectoId: string;
   inicial: ConversacionInicial;
@@ -37,6 +40,9 @@ export function PanelLateralHugo({
   slotIdeacion?: ReactNode;
   slotEstructuracion?: ReactNode;
   slotFormulacion?: ReactNode;
+  metaIdeacion?: MetaAgenteEtapa;
+  metaEstructuracion?: MetaAgenteEtapa;
+  metaFormulacion?: MetaAgenteEtapa;
 }) {
   const pathname = usePathname();
   const etapa = etapaDesdeRuta(pathname);
@@ -46,6 +52,8 @@ export function PanelLateralHugo({
 
   const slotEtapa =
     etapa === "ideacion" ? slotIdeacion : etapa === "estructuracion" ? slotEstructuracion : slotFormulacion;
+  const metaEtapa =
+    etapa === "ideacion" ? metaIdeacion : etapa === "estructuracion" ? metaEstructuracion : metaFormulacion;
 
   return (
     <aside
@@ -91,6 +99,7 @@ export function PanelLateralHugo({
           tieneDocumentos={tieneDocumentos}
           etapa={etapa}
           slotEtapa={slotEtapa}
+          metaEtapa={metaEtapa}
           modelos={modelos}
           onColapsar={() => setColapsado?.(true)}
         />

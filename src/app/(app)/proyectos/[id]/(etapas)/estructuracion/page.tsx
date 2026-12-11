@@ -53,7 +53,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
               Subiste documentos después de esta evaluación. Vuelve a evaluar para que el resultado los tenga en cuenta.
             </p>
           )}
-          <PanelEvaluacion evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
+          <PanelEvaluacion proyectoId={proyecto.id} evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
         </div>
       </SeccionPaso>
 

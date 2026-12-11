@@ -1,7 +1,10 @@
 import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import type { Formulacion, SeveridadObservacion, ValidacionFormulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
+import { BotonRedactarHugo } from "./agente-formulacion";
 import { capituloPorId } from "../capitulos";
 import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 import { MAX_RONDAS } from "../validacion";
@@ -26,12 +29,21 @@ export function PanelFormulacion({
   if (!formulacion) {
     if (!editable) return <p className="text-sm text-slate-500 dark:text-slate-400">Hugo no ha redactado el documento técnico de este proyecto.</p>;
     return (
-      <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3`}>
-        <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-          Hugo redacta el documento técnico con la estructura de la plantilla de la MGA a partir del expediente, la idea aprobada y la
-          evaluación. Un segundo agente lo valida y arma el PDF. Inicia la redacción desde el panel derecho.
-        </p>
-        <BotonAbrirHugo etiqueta="Redactar en Hugo" />
+      <div className={`${CLASE_TARJETA_HUGO} space-y-4 p-5`}>
+        <HaloHugo className="opacity-35 dark:opacity-75" />
+        <div className="flex items-start gap-3">
+          <OrbeHugo className="mt-0.5 size-7 shrink-0" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Agente formulador de Hugo</p>
+            <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+              Redacta el documento técnico con la estructura de la plantilla de la MGA a partir del expediente, la idea aprobada y la
+              evaluación. Un segundo agente lo valida y arma el PDF.
+            </p>
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <BotonRedactarHugo proyectoId={proyectoId} />
+        </div>
       </div>
     );
   }
@@ -41,9 +53,9 @@ export function PanelFormulacion({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/40">
         <p className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>Hugo dejó de avanzar hace más de una hora. Vuelve a pedir el documento desde el panel derecho.</span>
+          <span>Hugo dejó de avanzar hace más de una hora. Reinicia la redacción para volver a intentarlo.</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Hugo" />}
+        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Agente formulador" conOrbe />}
       </div>
     );
   }
@@ -57,7 +69,7 @@ export function PanelFormulacion({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
           <span>La redacción falló: {formulacion.error ?? "ocurrió un error inesperado."}</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reintentar en Hugo" />}
+        {editable && <BotonAbrirHugo etiqueta="Reintentar en Agente formulador" conOrbe />}
       </div>
     );
   }
@@ -111,11 +123,15 @@ export function PanelFormulacion({
       )}
 
       {formulacion.estado === "esperando_revision" && editable && (
-        <div className={`${TARJETA} flex flex-wrap items-center justify-between gap-3 border-blue-200 dark:border-blue-500/30`}>
-          <p className="text-sm text-slate-700 dark:text-slate-200">
-            Documento listo para tu revisión. Aprueba o pide ajustes desde el panel derecho de Hugo.
-          </p>
-          <BotonAbrirHugo etiqueta="Revisar en Hugo" />
+        <div className={`${CLASE_TARJETA_HUGO} flex flex-wrap items-center justify-between gap-3 p-5`}>
+          <HaloHugo className="opacity-25 dark:opacity-55" />
+          <div className="flex items-center gap-2.5">
+            <OrbeHugo className="size-6 shrink-0" />
+            <p className="text-sm text-slate-700 dark:text-slate-200">
+              Documento listo para tu revisión. Aprueba o pide ajustes en el Agente formulador.
+            </p>
+          </div>
+          <BotonAbrirHugo etiqueta="Revisar en Agente formulador" variante="marca" conOrbe />
         </div>
       )}
     </div>

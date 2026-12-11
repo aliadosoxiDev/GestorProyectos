@@ -17,10 +17,16 @@ describe("pasosDe", () => {
           output: { titulo: "Manual Operativo OXI-R" },
         },
         { type: "tool-leerReferencia", toolCallId: "c", state: "input-available", input: { documento: "decreto-1389-2026" } },
+        { type: "tool-proponerAccionEtapa", toolCallId: "d", state: "output-available", input: { accion: "idear" }, output: {} },
         { type: "text", text: "Respuesta" },
       ]),
     );
-    expect(pasos).toEqual(['Buscando "autorretencion" en la biblioteca', "Leyendo Manual Operativo OXI-R", "Leyendo decreto-1389-2026"]);
+    expect(pasos).toEqual([
+      'Buscando "autorretencion" en la biblioteca',
+      "Leyendo Manual Operativo OXI-R",
+      "Leyendo decreto-1389-2026",
+      "Preparando acción para el agente de la etapa",
+    ]);
   });
 
   it("aguanta la entrada a medio llegar", () => {

@@ -4,14 +4,17 @@ import { z } from "zod";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { AgenteEstructuracion } from "@/features/evaluaciones/components/agente-estructuracion";
+import { estadoAgenteEstructuracion } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { formatosEnProceso } from "@/features/formatos/estados";
 import { AgenteFormulacion } from "@/features/formulacion/components/agente-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
+import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
+import { estadoAgenteIdeacion } from "@/features/ideacion/estados";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
@@ -45,13 +48,27 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
 
+  const metaIdeacion = { titulo: "Agente ideador", ...estadoAgenteIdeacion(ideacion, enIdeacion) };
+  const metaEstructuracion = {
+    titulo: "Agente evaluador",
+    ...estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, enEstructuracion),
+  };
+  const metaFormulacion = { titulo: "Agente formulador", ...estadoAgenteFormulacion(formulacion, enFormulacion) };
+
+  const modoInicial =
+    (enIdeacion && (metaIdeacion.requiereAccion || metaIdeacion.enProceso || formatosEnCurso)) ||
+    (enEstructuracion && (metaEstructuracion.requiereAccion || metaEstructuracion.enProceso)) ||
+    (enFormulacion && (metaFormulacion.requiereAccion || metaFormulacion.enProceso))
+      ? "agente"
+      : "chat";
+
   const accionFormatos =
     enIdeacion && ideacion?.estado === "aprobada" && !formatosEnCurso ? (
       <LlenarFormatos proyectoId={proyecto.id} primeraVez={formatos.length === 0} />
     ) : undefined;
 
   return (
-    <EspacioProyectoProvider>
+    <EspacioProyectoProvider modoInicial={modoInicial}>
       <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
         <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
           <FichaProyecto proyecto={proyecto} pie={<BarraEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
@@ -63,6 +80,9 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
           inicial={{ id: crypto.randomUUID(), mensajes: [] }}
           tieneDocumentos={tieneDocumentos}
           modelos={modelos}
+          metaIdeacion={metaIdeacion}
+          metaEstructuracion={metaEstructuracion}
+          metaFormulacion={metaFormulacion}
           slotIdeacion={
             <AgenteIdeacion
               proyectoId={proyecto.id}
