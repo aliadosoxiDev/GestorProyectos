@@ -1,0 +1,71 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output, type ModelMessage } from "ai";
+import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
+import { modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { textoDecisiones } from "../preguntas";
+import { respuestaHiloSchema, type RespuestaHilo } from "../schemas";
+import { textoFicha } from "./ficha";
+
+const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
+
+Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea. Decide qué hacer con cada mensaje:
+
+- "respuesta": el equipo pregunta, opina, pide que expliques algo o duda. Contesta en "texto" con lo que dice el perfil, el dictamen, la investigación y la ficha. No inventes datos: si algo no está, dilo.
+- "ajuste": el equipo pide un cambio concreto a la idea, aunque lo escriba como pregunta ("¿podemos enfocar el objetivo en las sedes rurales?") o elija una de las opciones que le diste antes. En "ajuste" escribe la instrucción para el agente que rehace el perfil: completa, concreta y entendible sin leer la conversación. En "texto", una o dos frases que confirmen qué vas a cambiar.
+- Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), es "respuesta": explica qué implica y propón de 2 a 3 versiones concretas para que elija. No lances un ajuste a ciegas.
+
+Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" es null cuando el tipo es "respuesta".`;
+
+/** Contesta el último mensaje del equipo sobre una idea ya propuesta, o lo convierte en un ajuste. */
+export async function responderEnHilo({
+  proyecto,
+  perfil,
+  validacion,
+  investigacion,
+  respuestas,
+  conversacion,
+}: {
+  proyecto: Proyecto;
+  perfil: PerfilIdea;
+  validacion: ValidacionIdea | null;
+  investigacion: string | null;
+  respuestas: RespuestaIdea[];
+  conversacion: MensajeIdea[];
+}): Promise<RespuestaHilo> {
+  const contexto = [
+    textoFicha(proyecto),
+    textoDecisiones(respuestas),
+    `=== PERFIL DE LA IDEA QUE PROPUSISTE ===\n${JSON.stringify(perfil, null, 2)}`,
+    validacion ? `=== DICTAMEN DEL VALIDADOR ===\n${JSON.stringify(validacion, null, 2)}` : "",
+    investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const mensajes: ModelMessage[] = [
+    { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.` },
+    { role: "assistant", content: "Listo, tengo la idea a la mano." },
+    ...conversacion.map(
+      (m): ModelMessage => (m.de === "equipo" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto }),
+    ),
+  ];
+
+  return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async () => {
+    const resultado = await generateText({
+      model: await modelo("asistente"),
+      instructions: INSTRUCCIONES,
+      messages: mensajes,
+      output: Output.object({ schema: respuestaHiloSchema }),
+      maxOutputTokens: 4_000,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "conversar-idea" },
+    });
+    if (resultado.finishReason !== "stop") {
+      throw new Error(`La respuesta en el hilo terminó con finishReason=${resultado.finishReason}`);
+    }
+    const { tipo, texto, ajuste } = resultado.output;
+    // Un ajuste sin instrucción no sirve para rehacer el perfil: queda como respuesta.
+    return tipo === "ajuste" && ajuste?.trim() ? { tipo, texto, ajuste: ajuste.trim() } : { tipo: "respuesta" as const, texto, ajuste: null };
+  });
+}

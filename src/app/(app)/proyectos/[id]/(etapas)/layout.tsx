@@ -13,7 +13,7 @@ import { AgenteFormulacion } from "@/features/formulacion/components/agente-form
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
-import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
+import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { estadoAgenteIdeacion } from "@/features/ideacion/estados";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
@@ -26,18 +26,19 @@ import { requireUser } from "@/lib/auth";
  * único panel de Hugo a la derecha adaptado a la etapa visible.
  */
 async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proyectos/[id]">["params"]; children: React.ReactNode }) {
-  await requireUser();
+  const usuario = await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, modelos, ideacion, formatos, formulacion] = await Promise.all([
+  const [proyecto, modelos, ideaciones, formatos, formulacion] = await Promise.all([
     obtenerProyecto(id),
     modelosChat(),
-    obtenerUltimaIdeacion(id),
+    listarIdeaciones(id),
     listarFormatos(id),
     obtenerUltimaFormulacion(id),
   ]);
   if (!proyecto) notFound();
+  const ideacion = ideaciones.at(-1);
 
   const tieneDocumentos = proyecto.documentos.length > 0;
   const evaluacion = proyecto.evaluaciones[0];
@@ -48,7 +49,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
 
-  const metaIdeacion = { titulo: "Agente ideador", ...estadoAgenteIdeacion(ideacion, enIdeacion) };
+  const metaIdeacion = { titulo: "Agente ideador", hilo: true, ...estadoAgenteIdeacion(ideacion, enIdeacion) };
   const metaEstructuracion = {
     titulo: "Agente evaluador",
     ...estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, enEstructuracion),
@@ -86,7 +87,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
           slotIdeacion={
             <AgenteIdeacion
               proyectoId={proyecto.id}
-              ideacion={ideacion}
+              ideaciones={ideaciones}
+              usuarioId={usuario.id}
               editable={enIdeacion}
               accionFormatos={accionFormatos}
             />

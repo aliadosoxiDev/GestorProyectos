@@ -1,0 +1,1 @@
+ALTER TABLE "ideaciones" ADD COLUMN "conversacion" jsonb DEFAULT '[]'::jsonb NOT NULL;

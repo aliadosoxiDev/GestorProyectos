@@ -49,6 +49,14 @@ export const ideacionRespondida = eventType("ideacion/respondida", {
   }),
 });
 
+/** El equipo le escribió a Hugo sobre una idea ya propuesta: Hugo responde o lanza un ajuste. */
+export const ideacionMensaje = eventType("ideacion/mensaje", {
+  schema: z.object({
+    ideacionId: z.uuid(),
+    mensajeId: z.uuid(),
+  }),
+});
+
 /** El equipo detuvo la ideación en curso antes de que terminara. */
 export const ideacionCancelada = eventType("ideacion/cancelada", {
   schema: z.object({

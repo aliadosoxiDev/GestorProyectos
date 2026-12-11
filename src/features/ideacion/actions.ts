@@ -5,8 +5,9 @@ import { z } from "zod";
 import type { RespuestaIdea } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { formatosSolicitados, ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
+import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { agregarMensajeIdea } from "./data/agregar-mensaje-idea";
 import { crearIdeacion } from "./data/crear-ideacion";
 import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
@@ -14,8 +15,8 @@ import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./estados";
-import { resolverRespuestas } from "./preguntas";
-import { cancelarIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
+import { conNota, resolverRespuestas } from "./preguntas";
+import { cancelarIdeaSchema, mensajeIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
@@ -126,7 +127,8 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
 
 /**
  * Responde las preguntas que hizo Hugo antes de armar el perfil. Una pregunta
- * sin respuesta (o todas, con "Que Hugo decida") la decide Hugo.
+ * sin respuesta (o todas, con "Que Hugo decida") la decide Hugo. Lo que el
+ * equipo escriba aparte queda como una decisión más.
  */
 export async function responderPreguntasIdea(input: z.input<typeof respuestasIdeaSchema>) {
   await requireUser();
@@ -137,10 +139,34 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
 
   const registrada = await registrarRespuestasIdea({
     ideacionId: ideacion.id,
-    respuestas: resolverRespuestas(ideacion.preguntas, datos.respuestas),
+    respuestas: conNota(resolverRespuestas(ideacion.preguntas, datos.respuestas), datos.nota),
   });
   if (!registrada) throw new Error("Las preguntas ya no están esperando respuesta");
 
   await inngest.send(ideacionRespondida.create({ ideacionId: ideacion.id }));
+  refresh();
+}
+
+/**
+ * El equipo le escribe a Hugo sobre una idea ya propuesta. Hugo contesta en
+ * Inngest: responde la pregunta o, si entiende un cambio concreto, lanza otra
+ * versión con ese ajuste.
+ */
+export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
+  const usuario = await requireUser();
+  const { ideacionId, texto } = mensajeIdeaSchema.parse(input);
+
+  const ideacion = await obtenerIdeacion(ideacionId);
+  if (!ideacion) throw new Error("Ideación no encontrada");
+  if ((await obtenerEstadoProyecto(ideacion.proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
+
+  const mensajeId = crypto.randomUUID();
+  const agregado = await agregarMensajeIdea({
+    ideacionId,
+    mensaje: { id: mensajeId, de: "equipo", texto, en: new Date().toISOString(), autor: usuario.id, ajuste: null },
+  });
+  if (!agregado) throw new Error("Hugo todavía está contestando o la idea ya no admite mensajes");
+
+  await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId }));
   refresh();
 }

@@ -545,7 +545,15 @@ export function ChatHugo({
         </div>
       )}
 
-      {conAgente && (
+      {conAgente && metaEtapa?.hilo && (
+        <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>
+          <PanelHugoProvider conversando={hayMensajes} enPestana>
+            {slotEtapa}
+          </PanelHugoProvider>
+        </div>
+      )}
+
+      {conAgente && !metaEtapa?.hilo && (
         <div
           className={cn(
             "scroll-sutil flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4",

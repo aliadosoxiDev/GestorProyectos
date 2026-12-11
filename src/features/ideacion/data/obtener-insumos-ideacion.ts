@@ -6,7 +6,8 @@ import { documentos, ideaciones, proyectos } from "@/db/schema";
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
  * que se hayan subido (sin el contenido, que está en Storage), lo que pidió la
- * persona, sus decisiones ante las preguntas de Hugo y, si se piden ajustes, la idea anterior con su revisión.
+ * persona, sus decisiones ante las preguntas de Hugo y, si se piden ajustes, la idea anterior con su revisión
+ * y su investigación.
  * Devuelve null si la ideación o el proyecto no existen.
  */
 export async function obtenerInsumosIdeacion(ideacionId: string) {
@@ -23,7 +24,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),
-          columns: { perfil: true, comentarioRevision: true },
+          columns: { perfil: true, comentarioRevision: true, investigacion: true, traza: true },
         })
       : undefined,
   ]);
@@ -37,5 +38,12 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     yaPregunto: ideacion.preguntas !== null,
     respuestas: ideacion.respuestas,
     anterior: anterior?.perfil ? { perfil: anterior.perfil, comentario: anterior.comentarioRevision } : null,
+    /** La investigación de la idea en que se basa: un ajuste no vuelve a buscar en internet. */
+    investigacionAnterior: anterior?.investigacion
+      ? {
+          informe: anterior.investigacion,
+          paginas: anterior.traza.flatMap((e) => (e.tipo === "investigacion" ? e.paginas : [])),
+        }
+      : null,
   };
 }

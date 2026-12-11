@@ -88,6 +88,56 @@ export type ValidacionIdea = {
 };
 
 /**
+ * Lo que hizo el agente en una corrida, en el orden en que pasó. Queda para
+ * que el equipo vea qué consultó y qué decidió, no solo el resultado.
+ * `en` es la fecha ISO en que se anotó.
+ */
+export type EventoIdea =
+  | {
+      tipo: "investigacion";
+      en: string;
+      /** Lo que buscó en internet, tal como lo escribió el agente. */
+      consultas: string[];
+      /** Páginas que trajeron las búsquedas o que leyó. */
+      paginas: { url: string; titulo: string | null }[];
+      hallazgos: boolean;
+      /** Si usó la investigación de la idea anterior en vez de buscar de nuevo. */
+      reutilizada?: boolean;
+    }
+  | {
+      tipo: "lectura";
+      en: string;
+      ronda: number;
+      /** Documentos del expediente que leyó. */
+      documentos: string[];
+      /** Documentos de la biblioteca de Aliados Oxi que leyó. */
+      referencia: string[];
+      /** Documentos que no cupieron y no leyó. */
+      omitidos: string[];
+    }
+  | { tipo: "preguntas"; en: string; cantidad: number }
+  | { tipo: "propuesta"; en: string; ronda: number; nombre: string }
+  | { tipo: "validacion"; en: string; ronda: number; pasa: boolean; resumen: string; altas: number; observaciones: number };
+
+/**
+ * Un mensaje del hilo sobre una idea ya propuesta: lo que escribió el equipo y
+ * lo que contestó Hugo. Si Hugo entendió un cambio concreto, `ajuste` trae la
+ * instrucción con que lanzó la nueva versión.
+ */
+export type MensajeIdea = {
+  id: string;
+  de: "equipo" | "hugo";
+  texto: string;
+  /** Fecha ISO. */
+  en: string;
+  /** Quién escribió, si fue el equipo. */
+  autor: string | null;
+  ajuste: string | null;
+  /** Hugo no pudo responder. */
+  error?: boolean;
+};
+
+/**
  * Una corrida del agente de ideación sobre un proyecto en ideación: investiga
  * en internet y en lo que se haya subido, propone el perfil de la idea y el
  * validador lo revisa antes de que una persona lo apruebe.
@@ -119,6 +169,10 @@ export const ideaciones = pgTable(
     /** Veces que el ideador propuso la idea: la primera y las que el validador devolvió. */
     rondas: integer("rondas").notNull().default(0),
     error: text("error"),
+    /** Conversación del equipo con Hugo sobre la idea ya propuesta (ver `MensajeIdea`). */
+    conversacion: jsonb("conversacion").$type<MensajeIdea[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Lo que hizo el agente en esta corrida (ver `EventoIdea`). */
+    traza: jsonb("traza").$type<EventoIdea[]>().notNull().default(sql`'[]'::jsonb`),
     /** Documentos del expediente que no cupieron en la llamada y el agente no leyó. */
     documentosOmitidos: jsonb("documentos_omitidos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 

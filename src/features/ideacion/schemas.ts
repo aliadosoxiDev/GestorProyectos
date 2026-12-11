@@ -42,7 +42,29 @@ export const respuestasIdeaSchema = z.object({
       }),
     )
     .max(MAX_PREGUNTAS),
+  /** Lo que el equipo escribió en el hilo al responder, aparte de las opciones. */
+  nota: z.string().trim().max(3000).nullish(),
 });
+
+/** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
+export const mensajeIdeaSchema = z.object({
+  ideacionId: z.uuid(),
+  texto: z.string().trim().min(1, "Escribe algo").max(3000),
+});
+
+/** Cómo contesta Hugo en el hilo: responde, o entiende un cambio concreto y lanza otra versión. */
+export const respuestaHiloSchema = z.object({
+  tipo: z
+    .enum(["respuesta", "ajuste"])
+    .describe("respuesta si pregunta, opina o el cambio es ambiguo. ajuste si pide un cambio concreto a la idea."),
+  texto: z.string().describe("Lo que Hugo le dice al equipo."),
+  ajuste: z
+    .string()
+    .nullable()
+    .describe("Si es ajuste, la instrucción completa para rehacer el perfil, entendible sin la conversación. null si es respuesta."),
+});
+
+export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;
 
 /* -------------------------------------------------------------------------- */
 /*                           Salida del investigador                           */

@@ -1,5 +1,6 @@
 import { NonRetriableError } from "inngest";
-import type { PerfilIdea, ValidacionIdea } from "@/db/schema";
+import type { EventoIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
+import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
 import { avanzarIdeacion } from "@/features/ideacion/data/avanzar-ideacion";
 import { guardarPreguntasIdea } from "@/features/ideacion/data/guardar-preguntas-idea";
 import { guardarIdea, type ConsumoIdeacion } from "@/features/ideacion/data/guardar-idea";
@@ -17,13 +18,15 @@ import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../ev
 /** Cuánto espera Hugo las respuestas del equipo antes de dar la ideación por vencida. */
 const ESPERA_RESPUESTAS = "7d";
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type Uso = Omit<ConsumoIdeacion, "busquedasWeb">;
 type Idea = Awaited<ReturnType<typeof idearConDocumentos>>;
 type Revision = Awaited<ReturnType<typeof validarPerfil>>;
 
 /**
  * Agente de ideación con validador:
- *   investigación en internet → ideador (que puede preguntar al equipo y
+ *   investigación en internet (o la de la idea anterior, si es un ajuste) →
+ *   ideador (que puede preguntar al equipo y
  *   esperar sus respuestas) → validador → (si no pasa, el ideador corrige con
  *   sus observaciones, una vez) → revisión humana.
  *
@@ -54,6 +57,12 @@ export const idearProyectoFn = inngest.createFunction(
       }
     };
 
+    /** Deja en la traza lo que acaba de hacer el agente, para que el equipo lo vea. */
+    const anotar = (...eventos: DistributiveOmit<EventoIdea, "en">[]) => {
+      const en = new Date().toISOString();
+      return anotarTrazaIdea({ ideacionId, eventos: eventos.map((e) => ({ ...e, en }) as EventoIdea) });
+    };
+
     const insumos = async () => {
       const datos = await obtenerInsumosIdeacion(ideacionId);
       if (!datos) throw new NonRetriableError(`La ideación ${ideacionId} o su proyecto no existen`);
@@ -61,10 +70,38 @@ export const idearProyectoFn = inngest.createFunction(
     };
 
     const investigacion = await step.run("investigar", async () => {
+      const { proyecto, documentos, indicaciones, investigacionAnterior } = await insumos();
+
+      // Un ajuste parte de una idea ya investigada: reusa ese informe en vez de volver a pagar las búsquedas.
+      if (investigacionAnterior) {
+        await anotar({
+          tipo: "investigacion",
+          consultas: [],
+          paginas: investigacionAnterior.paginas,
+          hallazgos: investigacionAnterior.informe.trim().length > 0,
+          reutilizada: true,
+        });
+        await avanzar({ estado: "ideando", investigacion: investigacionAnterior.informe });
+        return {
+          informe: investigacionAnterior.informe,
+          fuentes: investigacionAnterior.paginas,
+          busquedas: 0,
+          consultas: [],
+          usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 },
+        };
+      }
+
       await avanzar({ estado: "investigando" });
-      const { proyecto, documentos, indicaciones } = await insumos();
       try {
         const resultado = await investigarTerritorio(proyecto, { indicaciones, documentos: documentos.map((d) => d.nombre) });
+        if (resultado) {
+          await anotar({
+            tipo: "investigacion",
+            consultas: resultado.consultas,
+            paginas: resultado.fuentes,
+            hallazgos: resultado.informe.trim().length > 0,
+          });
+        }
         await avanzar({ estado: "ideando", investigacion: resultado?.informe || null });
         return resultado;
       } finally {
@@ -80,7 +117,7 @@ export const idearProyectoFn = inngest.createFunction(
         await avanzar({ estado: "ideando", rondas: numero });
         const { proyecto, documentos, indicaciones, anterior, respuestas, yaPregunto } = await insumos();
         try {
-          return await idearConDocumentos({
+          const resultado = await idearConDocumentos({
             proyecto,
             documentos,
             investigacion,
@@ -88,9 +125,17 @@ export const idearProyectoFn = inngest.createFunction(
             anterior,
             observaciones,
             respuestas,
-            puedePreguntar: numero === 1 && !yaPregunto,
+            // Un ajuste no pregunta: el equipo ya dijo qué cambiar.
+            puedePreguntar: numero === 1 && !yaPregunto && !anterior,
             ronda: numero,
           });
+          await anotar(
+            { tipo: "lectura", ronda: numero, ...resultado.leidos, omitidos: resultado.omitidos },
+            resultado.perfil
+              ? { tipo: "propuesta", ronda: numero, nombre: resultado.perfil.nombre }
+              : { tipo: "preguntas", cantidad: resultado.preguntas.length },
+          );
+          return resultado;
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;
@@ -141,7 +186,7 @@ export const idearProyectoFn = inngest.createFunction(
         await avanzar({ estado: "validando" });
         const { proyecto, documentos, respuestas } = await insumos();
         try {
-          return await validarPerfil({
+          const resultado = await validarPerfil({
             proyecto,
             perfil: propuesta.perfil!,
             investigacion,
@@ -149,6 +194,16 @@ export const idearProyectoFn = inngest.createFunction(
             respuestas,
             ronda: numero,
           });
+          const { pasa, resumen, observaciones } = resultado.validacion;
+          await anotar({
+            tipo: "validacion",
+            ronda: numero,
+            pasa,
+            resumen,
+            altas: observaciones.filter((o) => o.severidad === "alta").length,
+            observaciones: observaciones.length,
+          });
+          return resultado;
         } finally {
           await flushTelemetria();
         }

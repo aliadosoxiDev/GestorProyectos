@@ -105,7 +105,7 @@ export async function referenciaIdeacion(
   });
   const partes = await partesDeReferencia(seleccion, { avisoSinSeccion: false });
   partes.at(-1)!.providerOptions = CACHE_1H;
-  return { partes, tokens: seleccion.tokens };
+  return { partes, tokens: seleccion.tokens, titulos: seleccion.piezas.map((p) => p.titulo) };
 }
 
 export type EntradaIdeador = {
@@ -129,6 +129,8 @@ export type ResultadoIdeador = {
   preguntas: PreguntaIdea[];
   modelo: string;
   omitidos: string[];
+  /** Lo que leyó, para la traza: documentos del expediente y de la biblioteca. */
+  leidos: { documentos: string[]; referencia: string[] };
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
 };
 
@@ -158,8 +160,10 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   }
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
   cierre.push(
-    anterior || observaciones
+    observaciones
       ? "Propón el perfil corregido."
+      : anterior
+        ? "Propón el perfil ajustado: cambia lo que pide el equipo y lo que ese cambio arrastra, y deja el resto de la idea anterior igual."
       : puedePreguntar
         ? PEDIDO_CON_PREGUNTAS
         : "Propón el perfil de la idea.",
@@ -220,6 +224,10 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         preguntas,
         modelo: idModelo,
         omitidos,
+        leidos: {
+          documentos: documentos.map((d) => d.nombre).filter((n) => !omitidos.includes(n)),
+          referencia: [...new Set(referencia.titulos)],
+        },
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,
           salida: resultado.totalUsage.outputTokens ?? 0,

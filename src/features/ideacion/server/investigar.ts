@@ -59,6 +59,8 @@ export type Investigacion = {
   /** Páginas que trajo la búsqueda. */
   fuentes: { url: string; titulo: string | null }[];
   busquedas: number;
+  /** Lo que el agente buscó, en orden, para la traza. */
+  consultas: string[];
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
 };
 
@@ -89,6 +91,7 @@ export async function investigarTerritorio(
     const usage = { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 };
     const fuentes = new Map<string, string | null>();
     let busquedas = 0;
+    const consultas: string[] = [];
 
     const sumarUso = (u: { inputTokens?: number; outputTokens?: number; inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number } }) => {
       usage.entrada += u.inputTokens ?? 0;
@@ -117,6 +120,10 @@ export async function investigarTerritorio(
       busquedas += web.local ? 0 : resultado.steps
         .flatMap((s) => s.content)
         .filter((p) => p.type === "tool-call" && p.toolName === "web_search").length;
+      for (const parte of resultado.steps.flatMap((s) => s.content)) {
+        const consulta = parte.type === "tool-call" ? consultaDe(parte.input) : null;
+        if (consulta) consultas.push(consulta);
+      }
       for (const s of resultado.sources) if (s.sourceType === "url") fuentes.set(s.url, s.title ?? null);
       mensajes.push(...resultado.response.messages);
 
@@ -156,7 +163,15 @@ export async function investigarTerritorio(
       informe: textoInforme(informe),
       fuentes: [...fuentes].map(([url, titulo]) => ({ url, titulo })),
       busquedas,
+      consultas,
       usage,
     };
   });
+}
+
+/** La consulta de una llamada de búsqueda (`query` en Claude, `consulta` en el worker local). */
+function consultaDe(input: unknown): string | null {
+  if (!input || typeof input !== "object") return null;
+  const valor = (input as { query?: unknown; consulta?: unknown }).query ?? (input as { consulta?: unknown }).consulta;
+  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
 }

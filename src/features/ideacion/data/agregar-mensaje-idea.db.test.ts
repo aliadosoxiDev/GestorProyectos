@@ -1,0 +1,55 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { db } from "@/db";
+import { ideaciones, type MensajeIdea } from "@/db/schema";
+import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { agregarMensajeIdea } from "./agregar-mensaje-idea";
+import { crearIdeacion } from "./crear-ideacion";
+
+async function preparar(estado: (typeof ideaciones.$inferSelect)["estado"], conversacion: MensajeIdea[] = []) {
+  const usuario = await crearUsuario();
+  const proyecto = await crearProyecto({ estado: "ideacion" });
+  const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null, respuestas: [] });
+  await db.update(ideaciones).set({ estado, conversacion }).where(eq(ideaciones.id, ideacion.id));
+  return ideacion.id;
+}
+
+const mensaje = (de: MensajeIdea["de"], hace = 0): MensajeIdea => ({
+  id: crypto.randomUUID(),
+  de,
+  texto: de === "equipo" ? "¿De dónde sale la población?" : "Del DANE.",
+  en: new Date(Date.now() - hace).toISOString(),
+  autor: null,
+  ajuste: null,
+});
+
+const conversacion = async (id: string) => (await db.select().from(ideaciones).where(eq(ideaciones.id, id)))[0].conversacion;
+
+describe("agregarMensajeIdea contra Postgres", () => {
+  it("agrega el mensaje del equipo y la respuesta de Hugo en orden", async () => {
+    const id = await preparar("esperando_revision");
+    const pregunta = mensaje("equipo");
+    const respuesta = mensaje("hugo");
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: pregunta })).toBe(true);
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: respuesta })).toBe(true);
+
+    expect(await conversacion(id)).toEqual([pregunta, respuesta]);
+  });
+
+  it("no deja escribir mientras Hugo contesta el mensaje anterior", async () => {
+    const id = await preparar("aprobada", [mensaje("equipo")]);
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(false);
+    expect(await conversacion(id)).toHaveLength(1);
+  });
+
+  it("deja escribir de nuevo si la respuesta de Hugo se perdió", async () => {
+    const id = await preparar("esperando_revision", [mensaje("equipo", 10 * 60 * 1000)]);
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(true);
+  });
+
+  it("no admite mensajes del equipo en una idea que no está propuesta", async () => {
+    const id = await preparar("ideando");
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(false);
+  });
+});

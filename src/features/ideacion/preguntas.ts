@@ -69,6 +69,15 @@ export function resolverRespuestas(
   });
 }
 
+/** Cómo queda registrada la nota libre que el equipo escribió al responder. */
+export const PREGUNTA_NOTA = "Indicaciones del equipo al responder";
+
+/** Agrega a las respuestas la nota libre del equipo, si escribió algo. */
+export function conNota(respuestas: RespuestaIdea[], nota: string | null | undefined): RespuestaIdea[] {
+  const limpia = nota?.trim();
+  return limpia ? [...respuestas, { pregunta: PREGUNTA_NOTA, respuesta: limpia }] : respuestas;
+}
+
 /** Las decisiones del equipo como las leen el ideador y el validador. Vacío si no hay. */
 export function textoDecisiones(respuestas: RespuestaIdea[]): string {
   if (respuestas.length === 0) return "";

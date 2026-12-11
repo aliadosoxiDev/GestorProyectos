@@ -1,0 +1,94 @@
+import { NonRetriableError } from "inngest";
+import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
+import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
+import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
+import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
+import { responderEnHilo } from "@/features/ideacion/server/conversar";
+import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
+import { inngest } from "../client";
+import { ideacionMensaje, ideacionSolicitada } from "../events";
+
+/**
+ * Hugo contesta lo que el equipo escribió sobre una idea ya propuesta. Si es
+ * una pregunta, responde en el hilo. Si es un cambio concreto, deja la idea con
+ * ajustes pedidos (si estaba en revisión) y lanza otra ideación basada en ella,
+ * que reusa su investigación.
+ */
+export const conversarIdeaFn = inngest.createFunction(
+  {
+    id: "conversar-idea",
+    triggers: [ideacionMensaje],
+    concurrency: { key: "event.data.ideacionId", limit: 1 },
+    retries: 1,
+    onFailure: async ({ event }) => {
+      const { ideacionId } = event.data.event.data as { ideacionId: string };
+      await agregarMensajeIdea({
+        ideacionId,
+        mensaje: {
+          id: crypto.randomUUID(),
+          de: "hugo",
+          texto: "No pude contestar este mensaje. Escríbelo de nuevo.",
+          en: new Date().toISOString(),
+          autor: null,
+          ajuste: null,
+          error: true,
+        },
+      });
+    },
+  },
+  async ({ event, step }) => {
+    const { ideacionId, mensajeId } = event.data;
+
+    const respuesta = await step.run("responder", async () => {
+      const contexto = await obtenerContextoConversacionIdea(ideacionId);
+      if (!contexto) throw new NonRetriableError(`La ideación ${ideacionId} no existe o no tiene perfil`);
+      const { ideacion, proyecto } = contexto;
+      // La conversación hasta el mensaje que disparó esta corrida.
+      const hasta = ideacion.conversacion.findIndex((m) => m.id === mensajeId);
+      if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
+      const mensaje = ideacion.conversacion[hasta];
+
+      try {
+        const salida = await responderEnHilo({
+          proyecto,
+          perfil: ideacion.perfil,
+          validacion: ideacion.validacion,
+          investigacion: ideacion.investigacion,
+          respuestas: ideacion.respuestas,
+          conversacion: ideacion.conversacion.slice(0, hasta + 1),
+        });
+        await agregarMensajeIdea({
+          ideacionId,
+          mensaje: {
+            id: crypto.randomUUID(),
+            de: "hugo",
+            texto: salida.texto,
+            en: new Date().toISOString(),
+            autor: null,
+            ajuste: salida.ajuste,
+          },
+        });
+        return { ...salida, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
+      } finally {
+        await flushTelemetria();
+      }
+    });
+
+    if (!respuesta.ajuste || !respuesta.autor) return { ideacionId, tipo: respuesta.tipo };
+    const { ajuste, autor, proyectoId } = respuesta;
+
+    const nueva = await step.run("lanzar-ajuste", async () => {
+      if ((await obtenerEstadoProyecto(proyectoId)) !== "ideacion") return null;
+      if (respuesta.estado === "esperando_revision") {
+        const registrada = await registrarRevisionIdea({ ideacionId, aprobada: false, comentario: ajuste, revisorId: autor });
+        if (!registrada) return null;
+      }
+      return crearIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: ajuste, basadaEn: ideacionId, respuestas: respuesta.respuestas });
+    });
+    if (!nueva) return { ideacionId, tipo: "ajuste", lanzada: false };
+
+    await step.sendEvent("solicitar-ideacion", ideacionSolicitada.create({ ideacionId: nueva.id, proyectoId }));
+    return { ideacionId, tipo: "ajuste", lanzada: true };
+  },
+);

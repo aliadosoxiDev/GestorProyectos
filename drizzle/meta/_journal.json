@@ -253,6 +253,20 @@
       "when": 1796792198194,
       "tag": "0035_fuzzy_hammerhead",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796959107447,
+      "tag": "0036_sturdy_power_pack",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796959693092,
+      "tag": "0037_left_darkhawk",
+      "breakpoints": true
     }
   ]
 }

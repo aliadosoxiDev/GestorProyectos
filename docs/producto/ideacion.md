@@ -7,8 +7,9 @@ expediente, se crea en Estructuración y no pasa por aquí.
 
 ## Flujo
 
-1. En la página de Ideación (`/proyectos/[id]/ideacion`), *Idear con Hugo*, con indicaciones
-   opcionales. Solo en estado `ideacion` y con una sola ideación corriendo por proyecto.
+1. En la página de Ideación (`/proyectos/[id]/ideacion`), el equipo le escribe a Hugo en la
+   pestaña *Agente ideador* del panel derecho, o envía sin texto para idear con la ficha. Solo en
+   estado `ideacion` y con una sola ideación corriendo por proyecto. Ver [El hilo del agente](#el-hilo-del-agente).
 2. La función de Inngest `idear-proyecto` (`inngest/functions/idear-proyecto.ts`):
    - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`): la
      necesidad tal como la escribió el equipo y sus indicadores, población, planes de desarrollo,
@@ -46,8 +47,9 @@ expediente, se crea en Estructuración y no pasa por aquí.
      y de 2 a 4 opciones (`features/ideacion/preguntas.ts`). Solo pregunta lo que cambia el
      perfil de fondo y no resuelven la ficha, los documentos, la investigación ni la norma. La
      ideación queda en `esperando_respuestas` y la función se pausa con `step.waitForEvent`
-     hasta 7 días. En la página, cada pregunta se responde con una opción o con texto libre
-     (*Otra respuesta*). *Que Hugo decida* sigue sin responder. La Server Action
+     hasta 7 días. En el hilo, cada pregunta se responde eligiendo una opción o escribiendo en el
+     compositor: con una sola pregunta abierta, lo escrito es su respuesta, y si no, queda como una
+     indicación más del equipo (`PREGUNTA_NOTA`). *Que Hugo decida* sigue sin responder. La Server Action
      `responderPreguntasIdea` guarda las respuestas en `respuestas` y manda `ideacion/respondida`.
      Si nadie responde en 7 días, la ideación queda fallida. Las respuestas son decisiones del
      equipo: el ideador y el validador las leen como parte de la ficha y una ideación de ajustes
@@ -60,7 +62,10 @@ expediente, se crea en Estructuración y no pasa por aquí.
    - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
      lo sumo dos versiones (`MAX_RONDAS`). Si la segunda tampoco pasa, llega a revisión con las
      observaciones a la vista.
-3. La persona **aprueba** la idea o **pide ajustes** con un comentario. Pedir ajustes deja la
+3. La persona **aprueba** la idea (con una nota opcional, lo que haya escrito) o **pide ajustes**
+   escribiéndole a Hugo lo que debe cambiar. Una ideación basada en otra no vuelve a buscar en
+   internet: reusa el informe de la idea en que se basa. Tampoco pregunta, y el ideador cambia lo
+   pedido y lo que eso arrastra, sin rehacer el resto. Pedir ajustes deja la
    idea rechazada y lanza otra ideación que parte de ella (`basadaEn`) con el comentario como
    indicación. La revisión la registra la Server Action, no la función de Inngest, así que se ve
    de inmediato.
@@ -70,6 +75,44 @@ expediente, se crea en Estructuración y no pasa por aquí.
    aprobada llena lo que el equipo no eligió: modalidad, fase, línea, tipo de intervención y
    tipología si es de esa línea (`features/ideacion/clasificacion-sugerida.ts`). La opción de
    vinculación no se propone: la elige el contribuyente.
+
+## El hilo del agente
+
+La pestaña *Agente ideador* es un hilo, no un formulario por estado
+(`features/ideacion/components/agente-ideacion.tsx`, armado en `features/ideacion/hilo.ts`). Reúne
+todas las ideaciones del proyecto en orden: lo que pidió cada persona, lo que hizo Hugo, sus
+preguntas, la idea que propuso con el dictamen del validador y cada revisión. Así queda la
+trazabilidad de lo pedido y lo hecho aunque se haya ideado varias veces.
+
+Lo que hizo Hugo sale de la columna `traza` de `ideaciones`, que la función de Inngest llena paso a
+paso (`EventoIdea`): las consultas que hizo en internet y las páginas que trajeron, los documentos
+del expediente y de la biblioteca que leyó (y los que no cupieron), si propuso el perfil o preguntó,
+y cada dictamen del validador. Se muestra plegado en una línea con su resumen, y desplegado mientras
+trabaja. Las ideaciones anteriores a la traza muestran solo sus totales (búsquedas y versiones).
+
+Hay un solo compositor abajo y lo que se escribe depende del momento (`modoCompositor`): sin idea,
+o con la idea fallida, lanza una ideación con eso como indicaciones. Con preguntas abiertas,
+responde. Mientras Hugo trabaja, el botón de enviar lo detiene. Con la idea propuesta (en revisión
+o aprobada) el mensaje va a Hugo, y en revisión *Aprobar idea* queda como acción a la mano.
+
+### Conversar sobre la idea
+
+Lo que el equipo escribe sobre una idea propuesta no lanza de una vez otra versión. La Server Action
+`escribirAHugo` lo guarda en la columna `conversacion` de la ideación (`MensajeIdea`) y la función de
+Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
+`features/ideacion/server/conversar.ts`:
+
+- **Respuesta**: una pregunta, una opinión o un cambio sin decir cuál ("¿podemos cambiar el objetivo
+  general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
+  el cambio es ambiguo propone versiones para elegir. No lee los documentos del expediente: para
+  eso está Consultas.
+- **Ajuste**: un cambio concreto, aunque venga como pregunta o como la elección de una de sus
+  propuestas. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
+  revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones.
+
+Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
+Si a los 5 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Lo que se manda a ajustes desde el
+perfil de la izquierda o desde Consultas llega a este compositor.
 
 ## El perfil de la idea
 
@@ -85,6 +128,6 @@ sin fuente.
 
 Tabla `ideaciones`, una fila por corrida: estado (`pendiente`, `investigando`,
 `esperando_respuestas`, `ideando`, `validando`, `esperando_revision`, `aprobada`, `rechazada`,
-`fallida`), informe de la investigación, preguntas de Hugo y decisiones del equipo, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
+`fallida`), informe de la investigación, preguntas de Hugo y decisiones del equipo, traza de lo que hizo el agente, conversación sobre la idea, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
 búsquedas, y la revisión humana. Después de Ideación la idea se sigue viendo en esa página, solo
 para consulta.
