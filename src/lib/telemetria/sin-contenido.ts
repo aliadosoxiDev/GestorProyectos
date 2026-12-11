@@ -118,6 +118,16 @@ export function esLangfuseLocal(baseUrl: string | undefined): boolean {
 }
 
 /**
+ * Si los spans salen con prompts, documentos y respuestas. Siempre hacia un
+ * Langfuse local. Hacia uno remoto solo con `LANGFUSE_CONTENIDO=true`, una
+ * excepción explícita para depurar en producción que se apaga quitando la
+ * variable. Cualquier otro valor deja el filtro puesto.
+ */
+export function conservaContenido(baseUrl: string | undefined, bandera: string | undefined): boolean {
+  return esLangfuseLocal(baseUrl) || bandera === "true";
+}
+
+/**
  * Envuelve el procesador que exporta para que reciba cada span limpio, salvo
  * que `conservarContenido` diga lo contrario. Se filtra aquí, en un solo punto,
  * y no con `recordInputs: false` en cada llamada, para que una llamada nueva

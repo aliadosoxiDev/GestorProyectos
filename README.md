@@ -115,7 +115,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `pnpm supabase:stop && pnpm supabase:start`.
 - **Langfuse local** recibe el contenido completo de prompts y documentos. Un Langfuse remoto
   solo recibe la medición (modelo, tokens, tiempos y errores sin su mensaje): lo filtra
-  `src/lib/telemetria/sin-contenido.ts` según `LANGFUSE_BASE_URL`. `pnpm langfuse:env` se
+  `src/lib/telemetria/sin-contenido.ts` según `LANGFUSE_BASE_URL`. Para depurar en producción,
+  `LANGFUSE_CONTENIDO=true` manda también el contenido al remoto. Quitarla al terminar, porque
+  Langfuse guarda esos documentos según su retención. `pnpm langfuse:env` se
   niega a escribir en `.env.local` si la base o Supabase no son locales, y `pnpm langfuse:env:off`
   quita sus variables.
 - **Tests contra Postgres**: `pnpm test:db` corre los `*.db.test.ts` en una base desechable del

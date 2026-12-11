@@ -48,6 +48,9 @@ const schema = z.object({
   LANGFUSE_PUBLIC_KEY: z.string().optional(),
   LANGFUSE_SECRET_KEY: z.string().optional(),
   LANGFUSE_BASE_URL: z.url().optional(),
+  // `true` manda prompts, documentos y respuestas también a un Langfuse remoto.
+  // Sin ella, uno remoto solo recibe la medición. Ver src/lib/telemetria/sin-contenido.ts.
+  LANGFUSE_CONTENIDO: z.enum(["true", "false"]).optional(),
 }).superRefine((v, ctx) => {
   if (v.IA_PROVEEDOR === "anthropic" && !v.ANTHROPIC_API_KEY) {
     ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=anthropic" });

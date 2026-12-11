@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ReadableSpan, SpanProcessor } from '@opentelemetry/sdk-trace-node';
-import { dejarSoloMedicion, esLangfuseLocal, limpiarSpan, sinContenido } from "./sin-contenido";
+import { conservaContenido, dejarSoloMedicion, esLangfuseLocal, limpiarSpan, sinContenido } from "./sin-contenido";
 
 function spanCon(
   atributos: Record<string, unknown>,
@@ -129,5 +129,19 @@ describe('esLangfuseLocal', () => {
     [undefined, false],
   ])('%s → %s', (url, esperado) => {
     expect(esLangfuseLocal(url)).toBe(esperado);
+  });
+});
+
+describe('conservaContenido', () => {
+  it.each([
+    ['http://localhost:3033', undefined, true],
+    ['https://us.cloud.langfuse.com', undefined, false],
+    ['https://us.cloud.langfuse.com', 'true', true],
+    ['https://us.cloud.langfuse.com', 'false', false],
+    ['https://us.cloud.langfuse.com', '1', false],
+    ['https://us.cloud.langfuse.com', 'TRUE', false],
+    [undefined, 'true', true],
+  ])('%s con %s → %s', (url, bandera, esperado) => {
+    expect(conservaContenido(url, bandera)).toBe(esperado);
   });
 });
