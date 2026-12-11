@@ -77,8 +77,9 @@ export function MarcaHugo({
           hoverRedraw
           style={{ width: "var(--stroke-text-width)" }}
         />
+        {/* Ancho cero para no ensanchar la columna: así el porcentaje se mide sobre "Hugo" y el subtítulo arranca en la "u". */}
         {subtitulo && (
-          <span className="font-editorial -mt-0.5 text-[10px] leading-none font-normal tracking-[-0.01em] text-slate-500 dark:text-slate-400">
+          <span className="font-editorial -mt-0.5 ml-[29%] w-0 whitespace-nowrap text-[10px] leading-none font-normal tracking-[-0.01em] text-slate-500 dark:text-slate-400">
             {subtitulo}
           </span>
         )}
