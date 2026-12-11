@@ -108,7 +108,12 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   eso está Consultas.
 - **Ajuste**: un cambio concreto, aunque venga como pregunta o como la elección de una de sus
   propuestas. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
-  revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones.
+  revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
+  contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
+  aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
+
+Solo se le escribe sobre la última versión de la idea (`escribirAHugo` lo verifica), así nunca
+quedan dos ideaciones corriendo en el mismo proyecto.
 
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
 Si a los 5 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Lo que se manda a ajustes desde el

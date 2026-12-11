@@ -2,6 +2,7 @@ import { NonRetriableError } from "inngest";
 import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
+import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
 import { responderEnHilo } from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
@@ -80,13 +81,32 @@ export const conversarIdeaFn = inngest.createFunction(
 
     const nueva = await step.run("lanzar-ajuste", async () => {
       if ((await obtenerEstadoProyecto(proyectoId)) !== "ideacion") return null;
+      // Si mientras Hugo contestaba alguien lanzó otra versión, no se abre una corrida paralela.
+      if ((await obtenerUltimaIdeacion(proyectoId))?.id !== ideacionId) return null;
       if (respuesta.estado === "esperando_revision") {
         const registrada = await registrarRevisionIdea({ ideacionId, aprobada: false, comentario: ajuste, revisorId: autor });
         if (!registrada) return null;
       }
       return crearIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: ajuste, basadaEn: ideacionId, respuestas: respuesta.respuestas });
     });
-    if (!nueva) return { ideacionId, tipo: "ajuste", lanzada: false };
+    if (!nueva) {
+      // Hugo ya dijo que prepararía otra versión: el hilo aclara que no la lanzó.
+      await step.run("avisar-ajuste-no-lanzado", () =>
+        agregarMensajeIdea({
+          ideacionId,
+          mensaje: {
+            id: crypto.randomUUID(),
+            de: "hugo",
+            texto: "No preparé la nueva versión porque la idea cambió mientras te contestaba. Revisa la versión actual.",
+            en: new Date().toISOString(),
+            autor: null,
+            ajuste: null,
+            error: true,
+          },
+        }),
+      );
+      return { ideacionId, tipo: "ajuste", lanzada: false };
+    }
 
     await step.sendEvent("solicitar-ideacion", ideacionSolicitada.create({ ideacionId: nueva.id, proyectoId }));
     return { ideacionId, tipo: "ajuste", lanzada: true };

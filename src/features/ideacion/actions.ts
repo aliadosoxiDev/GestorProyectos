@@ -159,6 +159,10 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   const ideacion = await obtenerIdeacion(ideacionId);
   if (!ideacion) throw new Error("Ideación no encontrada");
   if ((await obtenerEstadoProyecto(ideacion.proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
+  // Solo se conversa sobre la última versión: un ajuste sobre una anterior abriría una corrida paralela.
+  if ((await obtenerUltimaIdeacion(ideacion.proyectoId))?.id !== ideacion.id) {
+    throw new Error("Hay una versión más reciente de la idea. Escríbele a Hugo sobre esa.");
+  }
 
   const mensajeId = crypto.randomUUID();
   const agregado = await agregarMensajeIdea({

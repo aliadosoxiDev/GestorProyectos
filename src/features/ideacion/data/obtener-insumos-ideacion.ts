@@ -24,7 +24,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),
-          columns: { perfil: true, comentarioRevision: true, investigacion: true, traza: true },
+          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true },
         })
       : undefined,
   ]);
@@ -37,7 +37,11 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     /** Hugo pregunta una sola vez por ideación. */
     yaPregunto: ideacion.preguntas !== null,
     respuestas: ideacion.respuestas,
-    anterior: anterior?.perfil ? { perfil: anterior.perfil, comentario: anterior.comentarioRevision } : null,
+    // El comentario de revisión solo es un pedido de ajuste si la idea se rechazó. En una aprobada es la
+    // nota de aprobación, y lo que se pide cambiar llega en las indicaciones.
+    anterior: anterior?.perfil
+      ? { perfil: anterior.perfil, comentario: anterior.estado === "rechazada" ? anterior.comentarioRevision : null }
+      : null,
     /** La investigación de la idea en que se basa: un ajuste no vuelve a buscar en internet. */
     investigacionAnterior: anterior?.investigacion
       ? {
