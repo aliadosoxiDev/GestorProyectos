@@ -1,5 +1,6 @@
 import { NonRetriableError } from "inngest";
 import type { CambioPerfil, MensajeIdea, PerfilIdea } from "@/db/schema";
+import { pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
 import { ajusteDesdeCambios, aplicarCambios } from "@/features/ideacion/edicion";
 import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
@@ -37,7 +38,7 @@ export const conversarIdeaFn = inngest.createFunction(
     retries: 1,
     onFailure: async ({ event }) => {
       const { ideacionId, mensajeId } = event.data.event.data as { ideacionId: string; mensajeId: string };
-      // Si el equipo ya escribió otra cosa, el aviso no aplica y no se agrega.
+      // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
       await agregarMensajeIdea({
         ideacionId,
         respondeA: mensajeId,
@@ -66,6 +67,15 @@ export const conversarIdeaFn = inngest.createFunction(
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
       const mensaje = ideacion.conversacion[hasta];
       const canal = canalHiloIdea(ideacionId);
+      const datos = { proyectoId: proyecto.id, autor: mensaje.autor, respuestas: ideacion.respuestas };
+
+      // Un reintento después de guardar la respuesta la reusa: no se le pregunta otra vez al modelo.
+      const previa = respuestaGuardada(ideacion.conversacion, mensajeId);
+      if (previa) {
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        const tipo = previa.edicion?.length ? "edicion" : previa.ajuste ? "ajuste" : "respuesta";
+        return { tipo, ajuste: previa.ajuste, guardada: true, ...datos };
+      }
 
       try {
         const salida = await responderEnHilo({
@@ -109,9 +119,10 @@ export const conversarIdeaFn = inngest.createFunction(
           guardada = await responder({ ajuste });
         }
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { tipo: salida.tipo, ajuste, guardada, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
+        return { tipo: salida.tipo, ajuste, guardada, ...datos };
       } finally {
-        await flushTelemetria();
+        // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
+        await flushTelemetria().catch((err) => console.warn("conversar-idea: no se pudo enviar la telemetría:", err));
       }
     });
 
@@ -122,9 +133,11 @@ export const conversarIdeaFn = inngest.createFunction(
 
     const nueva = await step.run("lanzar-ajuste", async () => {
       if ((await obtenerEstadoProyecto(proyectoId)) !== "ideacion") return null;
-      // Si mientras Hugo contestaba alguien lanzó otra versión, no se abre una corrida paralela.
-      if ((await obtenerUltimaIdeacion(proyectoId))?.id !== ideacionId) return null;
-      if (respuesta.estado === "esperando_revision") {
+      // La idea como está ahora: si mientras Hugo contestaba alguien lanzó otra
+      // versión, no se abre una corrida paralela, y si la aprobaron, no se revisa.
+      const paso = pasoDelAjuste(await obtenerUltimaIdeacion(proyectoId), ideacionId);
+      if (!paso) return null;
+      if (paso === "revisar") {
         const registrada = await registrarRevisionIdea({ ideacionId, aprobada: false, comentario: ajuste, revisorId: autor });
         if (!registrada) return null;
       }

@@ -60,6 +60,15 @@ describe("agregarMensajeIdea contra Postgres", () => {
     expect(await conversacion(id)).toEqual([viejo, nuevo, respuesta]);
   });
 
+  it("no agrega una segunda respuesta de Hugo al mismo mensaje", async () => {
+    const pregunta = mensaje("equipo");
+    const respuesta = mensaje("hugo");
+    const id = await preparar("esperando_revision", [pregunta, respuesta]);
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("hugo"), respondeA: pregunta.id })).toBe(false);
+    expect(await conversacion(id)).toEqual([pregunta, respuesta]);
+  });
+
   it("no admite mensajes del equipo en una idea que no está propuesta", async () => {
     const id = await preparar("ideando");
     expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(false);

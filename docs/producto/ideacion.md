@@ -123,7 +123,8 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   existe, sin agregar ni quitar. `aplicarCambios` descarta lo que no cambia nada o dejaría el
   campo sin contenido real. La edición solo se aplica si la idea sigue en revisión: sobre una
   aprobada, o si se aprueba mientras Hugo escribe, los mismos textos van como ajuste a otra
-  versión (`ajusteDesdeCambios`).
+  versión (`ajusteDesdeCambios`). Para lanzarlo se mira el estado de la idea en ese momento
+  (`pasoDelAjuste`), no el de cuando Hugo empezó a contestar.
 - **Ajuste**: un cambio que cambia el proyecto (alcance, población, alternativa, clasificación,
   cifras o fuentes, o agregar y quitar causas u objetivos), aunque venga como pregunta. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
   revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
@@ -157,7 +158,7 @@ La máquina que lo anima es pura (`features/ideacion/reproduccion.ts`) y la dibu
 se repite, y con movimiento reducido el texto nuevo aparece de una vez.
 
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
-Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Lo que se manda a ajustes desde el
+Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Si `conversar-idea` se reintenta después de guardar la respuesta, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
 perfil de la izquierda o desde Consultas llega a este compositor.
 
 ## El perfil de la idea

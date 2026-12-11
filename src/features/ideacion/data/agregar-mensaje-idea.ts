@@ -8,8 +8,9 @@ import { ESPERA_RESPUESTA_HUGO_MS } from "../conversacion";
  * Suma un mensaje al hilo de la idea. Uno del equipo solo entra si la idea ya
  * está propuesta (en revisión o aprobada) y Hugo no está contestando otro: así
  * cada mensaje tiene su respuesta. Uno de Hugo con `respondeA` solo entra si
- * ese sigue siendo el último mensaje del equipo: si el equipo escribió otro
- * mientras Hugo tardaba, la respuesta llegaría fuera de orden y se descarta.
+ * ese sigue siendo el último mensaje del hilo: si el equipo escribió otro
+ * mientras Hugo tardaba, la respuesta llegaría fuera de orden, y si Hugo ya lo
+ * contestó (un reintento), sería una respuesta doble. En los dos casos se descarta.
  * Si Hugo reescribió campos del perfil, `perfil` lo guarda en la misma
  * escritura, y solo si la idea sigue en revisión: una aprobada no se toca.
  * Devuelve si se agregó.
@@ -36,15 +37,7 @@ export async function agregarMensajeIdea({
         and(
           eq(ideaciones.id, ideacionId),
           perfil ? eq(ideaciones.estado, "esperando_revision") : undefined,
-          respondeA
-            ? sql`(
-                select m ->> 'id'
-                from jsonb_array_elements(${ideaciones.conversacion}) with ordinality as e(m, n)
-                where m ->> 'de' = 'equipo'
-                order by n desc
-                limit 1
-              ) = ${respondeA}`
-            : undefined,
+          respondeA ? sql`${ideaciones.conversacion} -> -1 ->> 'id' = ${respondeA}` : undefined,
         ),
       )
       .returning({ id: ideaciones.id });

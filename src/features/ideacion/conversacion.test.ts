@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeIdea } from "@/db/schema";
-import { cadenaDeVersiones, MAX_MENSAJES_HISTORIA, textoHistoria, type VersionEnCadena } from "./conversacion";
+import { cadenaDeVersiones, MAX_MENSAJES_HISTORIA, pasoDelAjuste, respuestaGuardada, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,
@@ -95,5 +95,47 @@ describe("textoHistoria", () => {
     expect(texto).toContain("(5 mensajes anteriores omitidos)");
     expect(texto).not.toContain("Equipo: m4\n");
     expect(texto).toContain(`Equipo: m${MAX_MENSAJES_HISTORIA + 4}`);
+  });
+});
+
+describe("respuestaGuardada", () => {
+  it("devuelve la respuesta de Hugo que sigue al mensaje", () => {
+    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
+    const respuesta = mensaje("hugo", "Del DANE.");
+    expect(respuestaGuardada([pregunta, respuesta], pregunta.id)).toBe(respuesta);
+  });
+
+  it("es null si Hugo todavía no contesta o el mensaje no está", () => {
+    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
+    expect(respuestaGuardada([pregunta], pregunta.id)).toBeNull();
+    expect(respuestaGuardada([pregunta, mensaje("hugo", "Del DANE.")], "otro")).toBeNull();
+  });
+
+  it("no cuenta un aviso de error como respuesta", () => {
+    const pregunta = mensaje("equipo", "¿De dónde sale la población?");
+    const aviso = { ...mensaje("hugo", "No me llegó tu mensaje."), error: true };
+    expect(respuestaGuardada([pregunta, aviso], pregunta.id)).toBeNull();
+  });
+
+  it("no toma la respuesta a un mensaje anterior", () => {
+    const viejo = mensaje("equipo", "¿De dónde sale la población?");
+    const nuevo = mensaje("equipo", "¿Y el costo?");
+    expect(respuestaGuardada([viejo, mensaje("hugo", "Del DANE."), nuevo], nuevo.id)).toBeNull();
+  });
+});
+
+describe("pasoDelAjuste", () => {
+  it("revisa la idea si sigue esperando revisión", () => {
+    expect(pasoDelAjuste({ id: "a", estado: "esperando_revision" }, "a")).toBe("revisar");
+  });
+
+  it("crea la versión sin revisar si la idea ya está aprobada, aunque la aprobaran mientras Hugo escribía", () => {
+    expect(pasoDelAjuste({ id: "a", estado: "aprobada" }, "a")).toBe("crear");
+  });
+
+  it("no lanza nada si hay una versión más reciente o la idea dejó de estar propuesta", () => {
+    expect(pasoDelAjuste({ id: "b", estado: "esperando_revision" }, "a")).toBeNull();
+    expect(pasoDelAjuste(undefined, "a")).toBeNull();
+    expect(pasoDelAjuste({ id: "a", estado: "rechazada" }, "a")).toBeNull();
   });
 });

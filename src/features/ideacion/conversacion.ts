@@ -15,6 +15,34 @@ export function hugoContestando(conversacion: MensajeIdea[], ahora = new Date())
   return ultimo?.de === "equipo" && new Date(ultimo.en).getTime() > ahora.getTime() - ESPERA_RESPUESTA_HUGO_MS;
 }
 
+/**
+ * La respuesta de Hugo a `mensajeId` que ya quedó guardada, si la hay. Si
+ * `conversar-idea` se reintenta después de guardarla, la reusa en vez de
+ * contestar dos veces.
+ */
+export function respuestaGuardada(conversacion: MensajeIdea[], mensajeId: string): MensajeIdea | null {
+  const i = conversacion.findIndex((m) => m.id === mensajeId);
+  const siguiente = i === -1 ? undefined : conversacion[i + 1];
+  return siguiente?.de === "hugo" && !siguiente.error ? siguiente : null;
+}
+
+/**
+ * Cómo lanzar el ajuste que Hugo decidió, según cómo está la idea ahora y no
+ * cuando empezó a contestar: si sigue en revisión, primero queda con ajustes
+ * pedidos. Si ya se aprobó (también mientras Hugo escribía), la nueva versión
+ * se crea sin tocar la aprobada. Null si ya no es la última versión o dejó de
+ * estar propuesta.
+ */
+export function pasoDelAjuste(
+  ultima: Pick<Ideacion, "id" | "estado"> | undefined,
+  ideacionId: string,
+): "revisar" | "crear" | null {
+  if (ultima?.id !== ideacionId) return null;
+  if (ultima.estado === "esperando_revision") return "revisar";
+  if (ultima.estado === "aprobada") return "crear";
+  return null;
+}
+
 /** Lo que Hugo necesita de una versión anterior de la idea para recordarla. */
 export type VersionAnterior = {
   id: string;
