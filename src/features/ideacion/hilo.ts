@@ -52,14 +52,13 @@ function respuestasDeLaCorrida(i: IdeacionHilo, preguntas: PreguntaIdea[]): Resp
 export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora = new Date()): ItemHilo[] {
   const items: ItemHilo[] = [];
   const porId = new Map(ideaciones.map((i) => [i.id, i]));
+  // Ideaciones de las que Hugo lanzó otra versión desde el hilo.
+  const ajustadasDesdeHilo = new Set(ideaciones.flatMap((i) => (i.origen === "hilo" && i.basadaEn ? [i.basadaEn] : [])));
 
   for (const [n, i] of ideaciones.entries()) {
     const base = i.basadaEn ? porId.get(i.basadaEn) : undefined;
-    // Los ajustes ya se ven en la revisión de la idea anterior: no se repiten como pedido.
-    const pedido = i.indicaciones?.trim();
-    const vieneDeAjustes =
-      (base?.estado === "rechazada" && base.comentarioRevision?.trim() === pedido) ||
-      Boolean(pedido && base?.conversacion.some((m) => m.ajuste === pedido));
+    // Los ajustes ya se ven en la revisión o en el hilo de la idea anterior: no se repiten como pedido.
+    const vieneDeAjustes = i.origen !== "equipo" && base !== undefined;
     if (!vieneDeAjustes) {
       items.push({
         tipo: "pedido",
@@ -118,8 +117,7 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
       propio: m.autor === usuarioId,
     }));
     // Un ajuste que Hugo lanzó desde el hilo ya se lee en su mensaje: la revisión no se repite.
-    const ajusteDesdeHilo = i.conversacion.some((m) => m.ajuste && m.ajuste === i.comentarioRevision);
-    if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajusteDesdeHilo))) {
+    if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajustadasDesdeHilo.has(i.id)))) {
       posteriores.push({
         tipo: "revision",
         id: `${i.id}:revision`,

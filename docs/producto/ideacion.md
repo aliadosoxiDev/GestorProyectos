@@ -117,6 +117,10 @@ conversación, y al contestar lee también las versiones de las que viene la ide
 `basadaEn`), con lo que se pidió, lo que se habló y los ajustes (`textoHistoria` en
 `features/ideacion/conversacion.ts`, con los 40 mensajes más recientes).
 
+Cada ideación guarda de dónde sale en `origen`: `equipo` (la pidió el equipo), `revision` (ajustes
+pedidos al revisar la anterior) o `hilo` (ajuste que Hugo lanzó desde el hilo). El hilo y la
+historia lo usan para no repetir un ajuste como pedido ni como revisión.
+
 Solo se le escribe sobre la última versión de la idea (`escribirAHugo` lo verifica), así nunca
 quedan dos ideaciones corriendo en el mismo proyecto.
 
@@ -126,7 +130,7 @@ de Inngest Realtime de la ideación (`features/ideacion/canal.ts`) y el hilo lo 
 publica `listo` y el hilo se refresca. Si el canal no conecta, el refresco periódico la trae igual.
 
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
-Si a los 5 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Lo que se manda a ajustes desde el
+Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Lo que se manda a ajustes desde el
 perfil de la izquierda o desde Consultas llega a este compositor.
 
 ## El perfil de la idea

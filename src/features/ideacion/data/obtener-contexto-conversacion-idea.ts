@@ -30,7 +30,7 @@ export async function obtenerContextoConversacionIdea(ideacionId: string) {
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     db.query.ideaciones.findMany({
       where: eq(ideaciones.proyectoId, ideacion.proyectoId),
-      columns: { id: true, basadaEn: true, estado: true, indicaciones: true, comentarioRevision: true, perfil: true, conversacion: true },
+      columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true, conversacion: true },
     }),
   ]);
   if (!proyecto) return null;

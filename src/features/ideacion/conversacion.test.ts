@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeIdea } from "@/db/schema";
-import { cadenaDeVersiones, MAX_MENSAJES_HISTORIA, textoHistoria, type VersionAnterior } from "./conversacion";
+import { cadenaDeVersiones, MAX_MENSAJES_HISTORIA, textoHistoria, type VersionEnCadena } from "./conversacion";
 
-const version = (valores: Partial<VersionAnterior> & Pick<VersionAnterior, "id">): VersionAnterior => ({
+const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,
   estado: "rechazada",
+  origen: "equipo",
+  ajustadaDesdeHilo: false,
   indicaciones: null,
   comentarioRevision: null,
   nombre: null,
@@ -30,6 +32,18 @@ describe("cadenaDeVersiones", () => {
       version({ id: "c", basadaEn: "b" }),
     ];
     expect(cadenaDeVersiones("c", versiones).map((v) => v.id)).toEqual(["a", "b"]);
+  });
+
+  it("marca las versiones de las que Hugo lanzó la siguiente desde el hilo", () => {
+    const versiones = [
+      version({ id: "a" }),
+      version({ id: "b", basadaEn: "a", origen: "hilo" }),
+      version({ id: "c", basadaEn: "b", origen: "revision" }),
+    ];
+    expect(cadenaDeVersiones("c", versiones).map((v) => [v.id, v.ajustadaDesdeHilo])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
   });
 
   it("no se cuelga con un ciclo", () => {
@@ -60,6 +74,7 @@ describe("textoHistoria", () => {
           mensaje("hugo", "Listo, lo cambio.", "Localizar el proyecto en Planadas"),
         ],
         comentarioRevision: "Localizar el proyecto en Planadas",
+        ajustadaDesdeHilo: true,
       }),
       version({ id: "b", basadaEn: "a", estado: "rechazada", comentarioRevision: "Bajar el alcance" }),
     ]);

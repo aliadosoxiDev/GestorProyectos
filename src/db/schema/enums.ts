@@ -123,6 +123,13 @@ export const estadoIdeacion = pgEnum("estado_ideacion", [
   "fallida",
 ]);
 
+/**
+ * De dónde sale una ideación: el equipo la pidió (la primera o una nueva desde
+ * cero), pidió ajustes al revisar la anterior, o Hugo la lanzó desde el hilo
+ * al entender un cambio concreto.
+ */
+export const origenIdeacion = pgEnum("origen_ideacion", ["equipo", "revision", "hilo"]);
+
 /** Estados en que los agentes trabajan activamente (sin esperar respuesta del equipo). */
 export const ESTADOS_IDEACION_TRABAJANDO = [
   "pendiente",
@@ -212,6 +219,7 @@ export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
  */
 export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as const satisfies readonly EstadoEvaluacion[];
 export type EstadoIdeacion = (typeof estadoIdeacion.enumValues)[number];
+export type OrigenIdeacion = (typeof origenIdeacion.enumValues)[number];
 export type EstadoFormulacion = (typeof estadoFormulacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];

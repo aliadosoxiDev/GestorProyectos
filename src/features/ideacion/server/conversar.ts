@@ -4,7 +4,7 @@ import { Output, streamText, type ModelMessage } from "ai";
 import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import type { Esfuerzo } from "@/features/chat/schemas";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { textoHistoria, type VersionAnterior } from "../conversacion";
+import { textoHistoria, type VersionEnCadena } from "../conversacion";
 import { textoDecisiones } from "../preguntas";
 import { respuestaHiloSchema, type EleccionModelo, type RespuestaHilo } from "../schemas";
 import { modeloElegido } from "./modelo-elegido";
@@ -54,7 +54,7 @@ export async function responderEnHilo({
   respuestas: RespuestaIdea[];
   conversacion: MensajeIdea[];
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
-  anteriores: VersionAnterior[];
+  anteriores: VersionEnCadena[];
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Modelo y esfuerzo que eligió el equipo. Sin elección, el del asistente con esfuerzo bajo. */

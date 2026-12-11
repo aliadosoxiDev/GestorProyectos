@@ -2,9 +2,12 @@ import type { Ideacion, MensajeIdea } from "@/db/schema";
 
 /**
  * Tiempo tras el que un mensaje del equipo sin respuesta se da por perdido
- * (la corrida falló sin avisar): el hilo deja de esperar y se puede escribir otra vez.
+ * (la corrida se perdió sin avisar): el hilo deja de esperar y se puede
+ * escribir otra vez. Cubre los dos intentos de `conversar-idea`, de hasta 5
+ * minutos cada uno (el `maxDuration` del endpoint de Inngest), más la cola.
+ * Si aun así Hugo contesta tarde, su respuesta se descarta (ver `agregarMensajeIdea`).
  */
-export const ESPERA_RESPUESTA_HUGO_MS = 5 * 60 * 1000;
+export const ESPERA_RESPUESTA_HUGO_MS = 12 * 60 * 1000;
 
 /** Si Hugo está contestando el último mensaje del equipo. */
 export function hugoContestando(conversacion: MensajeIdea[], ahora = new Date()) {
@@ -17,6 +20,7 @@ export type VersionAnterior = {
   id: string;
   basadaEn: string | null;
   estado: Ideacion["estado"];
+  origen: Ideacion["origen"];
   indicaciones: string | null;
   comentarioRevision: string | null;
   nombre: string | null;
@@ -27,20 +31,28 @@ export type VersionAnterior = {
 export const MAX_MENSAJES_HISTORIA = 40;
 const MAX_CARACTERES_MENSAJE = 1500;
 
+/** Una versión de la cadena, con lo que se sabe por la que vino después. */
+export type VersionEnCadena = VersionAnterior & {
+  /** Hugo lanzó la versión siguiente desde el hilo de esta. */
+  ajustadaDesdeHilo: boolean;
+};
+
 /**
  * Las versiones de las que viene la idea actual, de la más antigua a la más
  * reciente, siguiendo `basadaEn`. No incluye la actual.
  */
-export function cadenaDeVersiones(actualId: string, versiones: VersionAnterior[]): VersionAnterior[] {
+export function cadenaDeVersiones(actualId: string, versiones: VersionAnterior[]): VersionEnCadena[] {
   const porId = new Map(versiones.map((v) => [v.id, v]));
-  const cadena: VersionAnterior[] = [];
+  const cadena: VersionEnCadena[] = [];
   const vistas = new Set([actualId]);
-  let siguiente = porId.get(actualId)?.basadaEn ?? null;
+  let hija = porId.get(actualId);
+  let siguiente = hija?.basadaEn ?? null;
   while (siguiente && !vistas.has(siguiente)) {
     vistas.add(siguiente);
     const version = porId.get(siguiente);
     if (!version) break;
-    cadena.unshift(version);
+    cadena.unshift({ ...version, ajustadaDesdeHilo: hija?.origen === "hilo" });
+    hija = version;
     siguiente = version.basadaEn;
   }
   return cadena;
@@ -53,7 +65,7 @@ const recortar = (texto: string) =>
  * Lo que se pidió y se habló en las versiones anteriores, para que Hugo
  * recuerde la conversación aunque la idea se haya rehecho. Vacío si no hay.
  */
-export function textoHistoria(cadena: VersionAnterior[]): string {
+export function textoHistoria(cadena: VersionEnCadena[]): string {
   if (cadena.length === 0) return "";
   // Solo los mensajes más recientes: lo viejo pesa menos y llena el contexto.
   let restantes = MAX_MENSAJES_HISTORIA;
@@ -71,7 +83,7 @@ export function textoHistoria(cadena: VersionAnterior[]): string {
       lineas.push(`${m.de === "equipo" ? "Equipo" : "Hugo"}: ${recortar(m.texto)}`);
       if (m.ajuste) lineas.push(`(Hugo lanzó otra versión con este ajuste: ${recortar(m.ajuste)})`);
     }
-    if (v.estado === "rechazada" && v.comentarioRevision?.trim() && !v.conversacion.some((m) => m.ajuste === v.comentarioRevision)) {
+    if (v.estado === "rechazada" && v.comentarioRevision?.trim() && !v.ajustadaDesdeHilo) {
       lineas.push(`El equipo pidió ajustes: ${recortar(v.comentarioRevision.trim())}`);
     }
     if (v.estado === "aprobada") lineas.push("El equipo la aprobó.");

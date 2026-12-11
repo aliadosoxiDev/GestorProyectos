@@ -267,6 +267,20 @@
       "when": 1796959693092,
       "tag": "0037_left_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796962446433,
+      "tag": "0038_origen_ideacion",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796962446809,
+      "tag": "0039_rellenar_origen_ideacion",
+      "breakpoints": true
     }
   ]
 }

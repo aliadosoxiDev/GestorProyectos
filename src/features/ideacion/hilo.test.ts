@@ -13,6 +13,7 @@ const VALIDACION: ValidacionIdea = { pasa: true, resumen: "Pasa", observaciones:
 const ideacion = (valores: Partial<IdeacionHilo> & Pick<IdeacionHilo, "id" | "estado">): IdeacionHilo => ({
   proyectoId: "p",
   basadaEn: null,
+  origen: "equipo",
   indicaciones: null,
   modelo: null,
   preguntas: null,
@@ -61,7 +62,7 @@ describe("armarHilo", () => {
           revisadaPor: OTRA,
           comentarioRevision: "Más dotación",
         }),
-        ideacion({ id: "b", estado: "ideando", basadaEn: "a", indicaciones: "Más dotación" }),
+        ideacion({ id: "b", estado: "ideando", basadaEn: "a", origen: "revision", indicaciones: "Más dotación" }),
       ],
       YO,
       AHORA,
@@ -149,7 +150,8 @@ describe("conversación sobre la idea", () => {
           comentarioRevision: ajuste,
           conversacion: [mensaje("equipo", "Enfócalo en lo rural", 6), mensaje("hugo", "Listo.", 5, ajuste)],
         }),
-        ideacion({ id: "b", estado: "ideando", basadaEn: "a", indicaciones: ajuste }),
+        // El origen manda, aunque el texto no coincida letra por letra con el ajuste.
+        ideacion({ id: "b", estado: "ideando", basadaEn: "a", origen: "hilo", indicaciones: `${ajuste} ` }),
       ],
       YO,
       AHORA,

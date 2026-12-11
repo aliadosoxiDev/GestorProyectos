@@ -33,9 +33,11 @@ export const conversarIdeaFn = inngest.createFunction(
     concurrency: { key: "event.data.ideacionId", limit: 1 },
     retries: 1,
     onFailure: async ({ event }) => {
-      const { ideacionId } = event.data.event.data as { ideacionId: string };
+      const { ideacionId, mensajeId } = event.data.event.data as { ideacionId: string; mensajeId: string };
+      // Si el equipo ya escribió otra cosa, el aviso no aplica y no se agrega.
       await agregarMensajeIdea({
         ideacionId,
+        respondeA: mensajeId,
         mensaje: {
           id: crypto.randomUUID(),
           de: "hugo",
@@ -74,8 +76,9 @@ export const conversarIdeaFn = inngest.createFunction(
           eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
         });
-        await agregarMensajeIdea({
+        const guardada = await agregarMensajeIdea({
           ideacionId,
+          respondeA: mensajeId,
           mensaje: {
             id: crypto.randomUUID(),
             de: "hugo",
@@ -86,12 +89,14 @@ export const conversarIdeaFn = inngest.createFunction(
           },
         });
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { ...salida, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
+        return { ...salida, guardada, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
       } finally {
         await flushTelemetria();
       }
     });
 
+    // Una respuesta tardía que se descartó no lanza su ajuste: el mensaje nuevo del equipo manda.
+    if (!respuesta.guardada) return { ideacionId, tipo: respuesta.tipo, descartada: true };
     if (!respuesta.ajuste || !respuesta.autor) return { ideacionId, tipo: respuesta.tipo };
     const { ajuste, autor, proyectoId } = respuesta;
 
@@ -103,7 +108,7 @@ export const conversarIdeaFn = inngest.createFunction(
         const registrada = await registrarRevisionIdea({ ideacionId, aprobada: false, comentario: ajuste, revisorId: autor });
         if (!registrada) return null;
       }
-      return crearIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: ajuste, basadaEn: ideacionId, respuestas: respuesta.respuestas });
+      return crearIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: ajuste, basadaEn: ideacionId, respuestas: respuesta.respuestas, origen: "hilo" });
     });
     if (!nueva) {
       // Hugo ya dijo que prepararía otra versión: el hilo aclara que no la lanzó.

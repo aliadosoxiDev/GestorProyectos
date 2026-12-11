@@ -3,6 +3,7 @@ import { index, integer, jsonb, pgTable, text, timestamp, uuid, type AnyPgColumn
 import { timestamps, usuario } from "./columnas";
 import {
   estadoIdeacion,
+  origenIdeacion,
   type FaseProyecto,
   type LineaInversion,
   type Modalidad,
@@ -152,6 +153,8 @@ export const ideaciones = pgTable(
     estado: estadoIdeacion("estado").notNull().default("pendiente"),
     /** Ideación anterior que se ajusta con las indicaciones. Null en la primera. */
     basadaEn: uuid("basada_en").references((): AnyPgColumn => ideaciones.id, { onDelete: "set null" }),
+    /** De dónde sale: pedido del equipo, ajustes de la revisión o ajuste lanzado desde el hilo. */
+    origen: origenIdeacion("origen").notNull().default("equipo"),
     /** Qué pidió la persona al lanzar la ideación o al pedir ajustes. */
     indicaciones: text("indicaciones"),
     modelo: text("modelo"),

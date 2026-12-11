@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import type { RespuestaIdea } from "@/db/schema";
+import type { OrigenIdeacion, RespuestaIdea } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
@@ -35,6 +35,7 @@ async function lanzar(valores: {
   iniciadaPor: string;
   indicaciones: string | null;
   basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
+  origen: OrigenIdeacion;
   eleccion?: EleccionModelo;
 }) {
   const { eleccion, ...datos } = valores;
@@ -78,7 +79,7 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
   }
 
-  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null, eleccion: { modelo, esfuerzo } });
+  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null, origen: "equipo", eleccion: { modelo, esfuerzo } });
   refresh();
 }
 
@@ -131,7 +132,7 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   if (datos.aprobada) {
     await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
   } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
-    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion });
+    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion, origen: "revision" });
   }
   refresh();
 }

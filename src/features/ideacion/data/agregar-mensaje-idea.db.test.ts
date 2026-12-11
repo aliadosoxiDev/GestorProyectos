@@ -44,8 +44,19 @@ describe("agregarMensajeIdea contra Postgres", () => {
   });
 
   it("deja escribir de nuevo si la respuesta de Hugo se perdió", async () => {
-    const id = await preparar("esperando_revision", [mensaje("equipo", 10 * 60 * 1000)]);
+    const id = await preparar("esperando_revision", [mensaje("equipo", 20 * 60 * 1000)]);
     expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(true);
+  });
+
+  it("descarta la respuesta de Hugo si el equipo escribió otro mensaje mientras contestaba", async () => {
+    const viejo = mensaje("equipo", 20 * 60 * 1000);
+    const nuevo = mensaje("equipo");
+    const id = await preparar("aprobada", [viejo, nuevo]);
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("hugo"), respondeA: viejo.id })).toBe(false);
+    const respuesta = mensaje("hugo");
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: respuesta, respondeA: nuevo.id })).toBe(true);
+    expect(await conversacion(id)).toEqual([viejo, nuevo, respuesta]);
   });
 
   it("no admite mensajes del equipo en una idea que no está propuesta", async () => {
