@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import { BookmarkPlus, Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
@@ -18,6 +18,7 @@ import { cancelarIdea, deshacerEdicion, escribirAHugo, responderPreguntasIdea, r
 import { enumerar, etiquetaCambio } from "../edicion";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
 import { conNota, PREGUNTA_NOTA, resolverRespuestas } from "../preguntas";
+import { frasesDeTrabajo, resumenTrabajoMensaje } from "../trabajo-hilo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
 
 const SUGERENCIAS = [
@@ -541,11 +542,31 @@ function EntradaHilo({
       if (mensaje.error) return <AvisoAgente tono="alerta">{mensaje.texto}</AvisoAgente>;
       return (
         <MensajeHugo>
+          {mensaje.trabajo && mensaje.trabajo.pasos.length > 0 && (
+            <ThoughtLine
+              doneLabel={resumenTrabajoMensaje(mensaje.trabajo)}
+              steps={frasesDeTrabajo(mensaje.trabajo)}
+              working={false}
+              showTimer={false}
+              defaultOpen={false}
+              fontSize={13}
+              className="text-slate-500 dark:text-slate-400"
+            />
+          )}
           <MarkdownIA>{mensaje.texto}</MarkdownIA>
           {mensaje.ajuste && (
             <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <Sparkles size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
               <span>Preparo otra versión con este ajuste: {mensaje.ajuste}</span>
+            </p>
+          )}
+          {mensaje.hallazgos && mensaje.hallazgos.length > 0 && (
+            <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <BookmarkPlus size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>
+                Sumé {mensaje.hallazgos.length === 1 ? "un dato" : `${mensaje.hallazgos.length} datos`} con su fuente a la investigación de la
+                idea.
+              </span>
             </p>
           )}
           {mensaje.edicion && mensaje.edicion.length > 0 && (

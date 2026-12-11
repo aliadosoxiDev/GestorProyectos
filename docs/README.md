@@ -71,6 +71,7 @@ se crea con su primer documento.
 - [2026-12 Chat del expediente: siguientes fases y qué reutilizar de otro proyecto](planes/2026-12-chat-expediente-siguientes-fases.md)
 - [2026-12 Biblioteca de referencia con los formatos de Aliados Oxi](planes/2026-12-biblioteca-referencia-aliados-oxi.md)
 - [2026-12 Gestión de los datos de referencia desde la app](planes/2026-12-gestion-de-datos-desde-la-app.md)
+- [2026-12 Agentes de fase con hilos, herramientas y ficha viva](planes/2026-12-agentes-de-fase-con-hilos.md)
 
 ### Incidentes
 

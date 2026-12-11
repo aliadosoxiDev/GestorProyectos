@@ -113,8 +113,9 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
 
 - **Respuesta**: una pregunta, una opinión o un cambio sin decir cuál ("¿podemos cambiar el objetivo
   general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
-  el cambio es ambiguo propone versiones para elegir. No lee los documentos del expediente: para
-  eso está Consultas.
+  hace falta busca en internet o en la biblioteca (ver [Buscar y consultar sin volver a
+  idear](#buscar-y-consultar-sin-volver-a-idear)). Si el cambio es ambiguo propone versiones para
+  elegir. No lee los documentos del expediente: para eso está Consultas.
 - **Edición**: un cambio de redacción que no cambia el proyecto, como reescribir el problema
   central, precisar una causa o elegir una de las redacciones que Hugo propuso. Hugo reescribe él
   mismo esos campos (`cambios`, con el texto final de cada uno) y los que el cambio arrastra, como
@@ -139,6 +140,30 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
   contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
   aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
+
+### Buscar y consultar sin volver a idear
+
+En cualquier turno del hilo Hugo puede buscar en internet y consultar la biblioteca de Aliados Oxi,
+sin lanzar otra ideación (`features/ideacion/server/conversar.ts`). Usa la misma búsqueda que la
+investigación (`busquedaWeb`, con Claude la del servidor de Anthropic y con DeepSeek o el worker local
+`buscar_web` y `leer_pagina`), hasta 4 búsquedas por turno, y las herramientas `buscarEnReferencia` y
+`leerReferencia` del chat, con el índice de la biblioteca en el contexto. Un turno tiene hasta 12
+pasos y en el último ya no puede usar herramientas: tiene que contestar (sin eso, Qwen sigue buscando
+hasta agotar los pasos).
+
+- **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página y
+  consulta a la biblioteca en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
+  respuesta con su resumen ("2 búsquedas en internet y 1 consulta a la biblioteca"). Mientras contesta,
+  `conversar-idea` publica cada paso en el tópico `trabajo` del canal apenas Hugo pide la herramienta, y
+  `RespuestaEnVivo` lo muestra antes de que llegue el texto.
+- **Lo que encontró** con fuente va en `hallazgos` del mensaje, y además se suma al informe de la
+  investigación de la idea, en la sección *Encontrado al conversar con el equipo*
+  (`features/ideacion/trabajo-hilo.ts`). Así los turnos siguientes, el validador y una versión basada
+  en ella lo leen como cualquier otro hallazgo, y un ajuste hereda también esas páginas
+  (`obtenerInsumosIdeacion`). Un hallazgo cuya URL no salió en las búsquedas de ese turno se descarta
+  (`depurarHallazgos`).
+- Una cifra o una fuente nueva para el perfil sigue siendo un **ajuste**: Hugo la pone con su URL en
+  la instrucción, y como el hallazgo ya está en el informe, el ideador la puede citar.
 
 Cuando hay un siguiente paso claro (elegir una de las redacciones que propuso, confirmar lo que
 pregunta o pedir el cambio que sugiere), Hugo deja hasta 3 **respuestas sugeridas** en `opciones`

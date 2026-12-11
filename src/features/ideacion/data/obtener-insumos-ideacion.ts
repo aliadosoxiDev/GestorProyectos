@@ -24,7 +24,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),
-          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true },
+          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true, conversacion: true },
         })
       : undefined,
   ]);
@@ -42,12 +42,22 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     anterior: anterior?.perfil
       ? { perfil: anterior.perfil, comentario: anterior.estado === "rechazada" ? anterior.comentarioRevision : null }
       : null,
-    /** La investigación de la idea en que se basa: un ajuste no vuelve a buscar en internet. */
+    /**
+     * La investigación de la idea en que se basa: un ajuste no vuelve a buscar
+     * en internet. Trae también lo que Hugo encontró al conversar sobre ella.
+     */
     investigacionAnterior: anterior?.investigacion
       ? {
           informe: anterior.investigacion,
-          paginas: anterior.traza.flatMap((e) => (e.tipo === "investigacion" ? e.paginas : [])),
+          paginas: paginasSinRepetir([
+            ...anterior.traza.flatMap((e) => (e.tipo === "investigacion" ? e.paginas : [])),
+            ...anterior.conversacion.flatMap((m) => m.trabajo?.paginas ?? []),
+          ]),
         }
       : null,
   };
+}
+
+function paginasSinRepetir(paginas: { url: string; titulo: string | null }[]) {
+  return [...new Map(paginas.map((p) => [p.url, p])).values()];
 }

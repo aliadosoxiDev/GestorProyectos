@@ -2,6 +2,7 @@ import { NonRetriableError } from "inngest";
 import type { CambioPerfil, MensajeIdea, PerfilIdea } from "@/db/schema";
 import { pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
 import { ajusteDesdeCambios, aplicarCambios } from "@/features/ideacion/edicion";
+import { anexarHallazgos } from "@/features/ideacion/trabajo-hilo";
 import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
@@ -89,6 +90,7 @@ export const conversarIdeaFn = inngest.createFunction(
           eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
+          alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
         });
 
         // Una edición se aplica en esta misma versión si sigue en revisión. Si
@@ -105,12 +107,20 @@ export const conversarIdeaFn = inngest.createFunction(
 
         // Las respuestas sugeridas solo van si Hugo no lanza otra versión: con un ajuste, el hilo espera la nueva idea.
         const opciones = salida.tipo !== "ajuste" && salida.opciones.length > 0 ? { opciones: salida.opciones } : {};
+        // Lo que buscó y encontró va con el mensaje, y lo encontrado, también al informe de la investigación.
+        const trabajo = {
+          ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
+          ...(salida.hallazgos.length > 0 ? { hallazgos: salida.hallazgos } : {}),
+        };
+        const informe = anexarHallazgos(ideacion.investigacion, salida.hallazgos);
+        const investigacion = informe !== null && informe !== ideacion.investigacion ? informe : undefined;
         const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion" | "opciones">, perfil?: PerfilIdea) =>
           agregarMensajeIdea({
             ideacionId,
             respondeA: mensajeId,
             perfil,
-            mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra },
+            investigacion,
+            mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra, ...trabajo },
           });
         let guardada = edicion
           ? await responder({ ajuste: null, edicion: edicion.cambios, ...opciones }, edicion.perfil)

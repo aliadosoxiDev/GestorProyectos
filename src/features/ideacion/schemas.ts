@@ -111,6 +111,15 @@ export const respuestaHiloSchema = z.object({
     )
     .nullable()
     .describe("Hasta 3 respuestas que el equipo puede mandarte con un clic cuando hay un siguiente paso claro. null si no lo hay o si es ajuste."),
+  hallazgos: z
+    .array(
+      z.object({
+        dato: z.string().describe("El dato concreto, en una frase, con su cifra y su fecha si la tiene."),
+        url: z.string().describe("URL exacta de la página de donde sale, tal como apareció en tus búsquedas."),
+      }),
+    )
+    .nullable()
+    .describe("Datos nuevos que encontraste en internet en este turno y que sirven a la idea, cada uno con su URL. null si no buscaste o no encontraste nada con fuente."),
 });
 
 export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;

@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { canalHiloIdea, listoEnVivoSchema, textoEnVivoSchema } from "../canal";
+import { canalHiloIdea, listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
 
-const TOPICOS = ["texto", "listo"] as const;
+const TOPICOS = ["texto", "trabajo", "listo"] as const;
 
 /**
- * Lo que Hugo va escribiendo mientras contesta un mensaje del hilo. Cuando la
- * respuesta queda guardada, refresca la página para mostrarla como mensaje.
+ * Lo que Hugo va buscando, leyendo y escribiendo mientras contesta un mensaje
+ * del hilo. Cuando la respuesta queda guardada, refresca la página para
+ * mostrarla como mensaje.
  * Si el canal no conecta, se queda en "contestando" y el refresco periódico
  * del hilo trae la respuesta.
  */
@@ -24,11 +25,15 @@ export function RespuestaEnVivo({ ideacionId, mensajeId }: { ideacionId: string;
 
   // Solo cuenta lo que responde a este mensaje: el canal puede traer respuestas anteriores.
   let texto: string | undefined;
+  let pasos: string[] = [];
   let listo = false;
   for (const m of messages.all) {
     if (m.topic === "texto") {
       const dato = textoEnVivoSchema.safeParse(m.data);
       if (dato.success && dato.data.mensajeId === mensajeId) texto = dato.data.texto;
+    } else if (m.topic === "trabajo") {
+      const dato = trabajoEnVivoSchema.safeParse(m.data);
+      if (dato.success && dato.data.mensajeId === mensajeId) pasos = dato.data.pasos;
     } else if (m.topic === "listo") {
       listo ||= listoEnVivoSchema.safeParse(m.data).data?.mensajeId === mensajeId;
     }
@@ -38,11 +43,22 @@ export function RespuestaEnVivo({ ideacionId, mensajeId }: { ideacionId: string;
     if (listo) router.refresh();
   }, [listo, router]);
 
-  if (!texto) {
-    return <ThoughtLine label="Hugo está contestando…" working fontSize={13} showTimer={false} className="text-slate-500 dark:text-slate-400" />;
-  }
+  const linea = (
+    <ThoughtLine
+      label={pasos.length > 0 ? `${pasos.at(-1)}…` : "Hugo está contestando…"}
+      doneLabel={pasos.length === 1 ? "1 paso" : `${pasos.length} pasos`}
+      steps={pasos}
+      working={!texto}
+      defaultOpen={false}
+      fontSize={13}
+      showTimer={false}
+      className="text-slate-500 dark:text-slate-400"
+    />
+  );
+  if (!texto) return linea;
   return (
-    <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-200" aria-live="polite" aria-busy={!listo}>
+    <div className="space-y-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200" aria-live="polite" aria-busy={!listo}>
+      {pasos.length > 0 && linea}
       <MarkdownIA>{texto}</MarkdownIA>
     </div>
   );

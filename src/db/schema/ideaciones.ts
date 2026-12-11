@@ -133,6 +133,30 @@ export type CambioPerfil = { campo: string; indice: number | null; antes: string
  */
 export type OpcionHilo = { etiqueta: string; mensaje: string };
 
+/** Una herramienta que usó Hugo al contestar en el hilo, en el orden en que la usó. */
+export type PasoHugo =
+  /** Buscó en internet. */
+  | { tipo: "web"; consulta: string }
+  /** Leyó una página o un PDF de internet. */
+  | { tipo: "pagina"; url: string }
+  /** Buscó palabras en la biblioteca de Aliados Oxi. */
+  | { tipo: "biblioteca"; consulta: string }
+  /** Leyó un documento de la biblioteca (su título, o su id si no se encontró). */
+  | { tipo: "referencia"; documento: string };
+
+/**
+ * Lo que hizo Hugo para contestar un mensaje del hilo: los pasos en orden y
+ * las páginas que le trajeron las búsquedas o que leyó, que son las únicas
+ * que puede citar.
+ */
+export type TrabajoMensaje = {
+  pasos: PasoHugo[];
+  paginas: { url: string; titulo: string | null }[];
+};
+
+/** Un dato que Hugo encontró en internet al contestar, con la página de donde sale. */
+export type HallazgoHilo = { dato: string; url: string };
+
 /**
  * Un mensaje del hilo sobre una idea ya propuesta: lo que escribió el equipo y
  * lo que contestó Hugo. Si Hugo entendió un cambio concreto, `ajuste` trae la
@@ -155,6 +179,10 @@ export type MensajeIdea = {
   deshecha?: { en: string; por: string };
   /** Respuestas que Hugo sugiere para seguir la conversación con un clic. */
   opciones?: OpcionHilo[];
+  /** Lo que buscó y leyó Hugo para contestar. Sin esto, contestó con lo que ya tenía. */
+  trabajo?: TrabajoMensaje;
+  /** Datos nuevos que encontró en internet. También quedan en el informe de la investigación. */
+  hallazgos?: HallazgoHilo[];
   /** Hugo no pudo responder. */
   error?: boolean;
 };

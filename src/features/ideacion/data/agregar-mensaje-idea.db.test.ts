@@ -98,4 +98,29 @@ describe("agregarMensajeIdea contra Postgres", () => {
     expect(fila.perfil).toBeNull();
     expect(fila.conversacion).toEqual([pregunta]);
   });
+
+  it("guarda el informe con lo que Hugo encontró junto con su respuesta, también en una idea aprobada", async () => {
+    const pregunta = mensaje("equipo");
+    const id = await preparar("aprobada", [pregunta]);
+    const respuesta: MensajeIdea = {
+      ...mensaje("hugo"),
+      trabajo: { pasos: [{ tipo: "web", consulta: "población Mocoa" }], paginas: [{ url: "https://dane.gov.co/mocoa", titulo: null }] },
+      hallazgos: [{ dato: "Mocoa tiene 45.000 habitantes.", url: "https://dane.gov.co/mocoa" }],
+    };
+    const informe = "## Encontrado al conversar con el equipo\n- Mocoa tiene 45.000 habitantes. Fuente: https://dane.gov.co/mocoa";
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: respuesta, respondeA: pregunta.id, investigacion: informe })).toBe(true);
+    const [fila] = await db.select().from(ideaciones).where(eq(ideaciones.id, id));
+    expect(fila.investigacion).toBe(informe);
+    expect(fila.conversacion).toEqual([pregunta, respuesta]);
+  });
+
+  it("no guarda el informe si la respuesta de Hugo se descarta", async () => {
+    const viejo = mensaje("equipo", 20 * 60 * 1000);
+    const id = await preparar("aprobada", [viejo, mensaje("equipo")]);
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("hugo"), respondeA: viejo.id, investigacion: "## X" })).toBe(false);
+    const [fila] = await db.select().from(ideaciones).where(eq(ideaciones.id, id));
+    expect(fila.investigacion).toBeNull();
+  });
 });
