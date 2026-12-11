@@ -147,10 +147,14 @@ de Inngest Realtime de la ideación (`features/ideacion/canal.ts`) y el hilo lo 
 `RespuestaEnVivo`, que pide su token con la Server Action `tokenHiloIdea`. Al guardar la respuesta
 publica `listo` y el hilo se refresca. Si el canal no conecta, el refresco periódico la trae igual.
 
-Una edición también se ve en la ficha mientras Hugo la escribe: el canal publica los cambios
-parciales en el tópico `edicion` y el perfil de la izquierda (`useEdicionEnVivo` y `CampoVivo` en
-`features/ideacion/components/edicion-en-vivo.tsx`) muestra el texto nuevo resaltado en su campo,
-con el cursor de Hugo al final, y se lleva la vista a la pestaña y al campo que está escribiendo.
+Una edición también se ve en la ficha: el orbe de Hugo entra por el borde derecho, vuela hasta
+el campo, marca el texto anterior como seleccionado y escribe el nuevo a su ritmo, campo por campo,
+aunque el modelo lo haya mandado de golpe. Arranca con los cambios parciales que publica el canal en
+el tópico `edicion` o, si la respuesta se guardó antes, con su `edicion` (que trae el texto anterior).
+La máquina que lo anima es pura (`features/ideacion/reproduccion.ts`) y la dibujan
+`useReproduccionEdicion`, `CampoVivo` y `OrbeViajero` en
+`features/ideacion/components/edicion-en-vivo.tsx`. Una edición que ya estaba al abrir la página no
+se repite, y con movimiento reducido el texto nuevo aparece de una vez.
 
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
 Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Lo que se manda a ajustes desde el

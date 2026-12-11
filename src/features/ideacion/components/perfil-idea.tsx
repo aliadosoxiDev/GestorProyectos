@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -35,7 +35,8 @@ import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { cn } from "@/lib/utils";
 import type { CampoEditable } from "../edicion";
-import { CampoVivo, campoActivo, ProveedorEdicion, type EdicionEnVivo } from "./edicion-en-vivo";
+import type { VistaEdicion } from "../reproduccion";
+import { CampoVivo, OrbeViajero, ProveedorEdicion } from "./edicion-en-vivo";
 
 type PestanaPerfil = "planteamiento" | "clasificacion" | "pendientes" | "evidencia";
 
@@ -64,15 +65,16 @@ export function VistaPerfilIdea({
   busquedasWeb?: number;
   documentosOmitidos?: string[];
   onPedirAjusteDeDato?: (texto: string) => void;
-  /** Campos que Hugo está reescribiendo desde el hilo. */
-  edicion?: EdicionEnVivo;
+  /** Campos que Hugo está reescribiendo desde el hilo. Null si no edita. */
+  edicion?: VistaEdicion | null;
 }) {
   const [pestana, setPestana] = useState<PestanaPerfil>("planteamiento");
   const reducir = useReducedMotion();
   const c = perfil.clasificacion;
 
   // Si Hugo empieza a escribir en un campo de otra pestaña, la vista va hasta allá.
-  const activo = edicion ? campoActivo(edicion)?.campo : undefined;
+  const activo = edicion?.activo?.campo;
+  const contenedor = useRef<HTMLDivElement>(null);
   const [activoPrevio, setActivoPrevio] = useState(activo);
   if (activo !== activoPrevio) {
     setActivoPrevio(activo);
@@ -131,8 +133,9 @@ export function VistaPerfilIdea({
   ];
 
   return (
-    <ProveedorEdicion value={edicion ?? { cambios: [], escribiendo: false }}>
-    <div className="space-y-6">
+    <ProveedorEdicion value={edicion ?? null}>
+    <div ref={contenedor} className="relative space-y-6">
+      <OrbeViajero contenedor={contenedor} visible={Boolean(edicion && !edicion.cierre)} />
       {/* Cabecera ejecutiva */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
