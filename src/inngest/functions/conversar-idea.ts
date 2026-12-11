@@ -1,14 +1,14 @@
 import { NonRetriableError } from "inngest";
-import type { CambioPerfil, MensajeIdea, PerfilIdea } from "@/db/schema";
+import type { MensajeIdea } from "@/db/schema";
 import { pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
-import { ajusteDesdeCambios, aplicarCambios } from "@/features/ideacion/edicion";
+import { ajusteDesdeCambios } from "@/features/ideacion/edicion";
 import { anexarHallazgos } from "@/features/ideacion/trabajo-hilo";
 import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
-import { responderEnHilo } from "@/features/ideacion/server/conversar";
+import { responderEnHilo, type SalidaHilo } from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
@@ -26,10 +26,11 @@ async function enVivo(publicar: () => Promise<void>) {
 
 /**
  * Hugo contesta lo que el equipo escribió sobre una idea ya propuesta. Si es
- * una pregunta, responde en el hilo. Si es un cambio de redacción, reescribe
- * esos campos en la misma versión y se ven cambiar en vivo en la ficha. Si es
- * otro cambio concreto, deja la idea con ajustes pedidos (si estaba en
- * revisión) y lanza otra ideación basada en ella, que reusa su investigación.
+ * una pregunta, responde en el hilo, buscando lo que haga falta. Si es un
+ * cambio dentro de la misma idea, cambia la ficha con editarFicha en la misma
+ * versión (se ve cambiar en vivo) y puede pasarla por el validador. Si cambia
+ * el proyecto, deja la idea con ajustes pedidos (si estaba en revisión) y lanza
+ * otra ideación basada en ella, que reusa su investigación.
  */
 export const conversarIdeaFn = inngest.createFunction(
   {
@@ -62,7 +63,7 @@ export const conversarIdeaFn = inngest.createFunction(
     const respuesta = await step.run("responder", async () => {
       const contexto = await obtenerContextoConversacionIdea(ideacionId);
       if (!contexto) throw new NonRetriableError(`La ideación ${ideacionId} no existe o no tiene perfil`);
-      const { ideacion, proyecto, anteriores } = contexto;
+      const { ideacion, proyecto, anteriores, documentos } = contexto;
       // La conversación hasta el mensaje que disparó esta corrida.
       const hasta = ideacion.conversacion.findIndex((m) => m.id === mensajeId);
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
@@ -82,9 +83,11 @@ export const conversarIdeaFn = inngest.createFunction(
         const salida = await responderEnHilo({
           proyecto,
           perfil: ideacion.perfil,
+          editable: ideacion.estado === "esperando_revision",
           validacion: ideacion.validacion,
           investigacion: ideacion.investigacion,
           respuestas: ideacion.respuestas,
+          documentos,
           conversacion: ideacion.conversacion.slice(0, hasta + 1),
           anteriores,
           eleccion,
@@ -93,20 +96,10 @@ export const conversarIdeaFn = inngest.createFunction(
           alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
         });
 
-        // Una edición se aplica en esta misma versión si sigue en revisión. Si
-        // ya se aprobó, el cambio de redacción va como ajuste a otra versión.
         let texto = salida.texto;
-        let ajuste = salida.tipo === "ajuste" ? salida.ajuste : null;
-        let edicion: { perfil: PerfilIdea; cambios: CambioPerfil[] } | null = null;
-        if (salida.tipo === "edicion") {
-          const aplicada = aplicarCambios(ideacion.perfil, salida.cambios);
-          if (ideacion.estado !== "esperando_revision") ajuste = ajusteDesdeCambios(salida.cambios);
-          else if (aplicada.cambios.length > 0) edicion = aplicada;
-          else texto += "\n\nNo pude aplicar el cambio en la ficha. Dime el texto exacto que debe quedar.";
-        }
-
+        let ajuste = salida.ajuste;
         // Las respuestas sugeridas solo van si Hugo no lanza otra versión: con un ajuste, el hilo espera la nueva idea.
-        const opciones = salida.tipo !== "ajuste" && salida.opciones.length > 0 ? { opciones: salida.opciones } : {};
+        const opciones = !ajuste && salida.opciones.length > 0 ? { opciones: salida.opciones } : {};
         // Lo que buscó y encontró va con el mensaje, y lo encontrado, también al informe de la investigación.
         const trabajo = {
           ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
@@ -114,24 +107,30 @@ export const conversarIdeaFn = inngest.createFunction(
         };
         const informe = anexarHallazgos(ideacion.investigacion, salida.hallazgos);
         const investigacion = informe !== null && informe !== ideacion.investigacion ? informe : undefined;
-        const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion" | "opciones">, perfil?: PerfilIdea) =>
+        const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion" | "opciones" | "validacion">, ficha?: SalidaHilo["ficha"]) =>
           agregarMensajeIdea({
             ideacionId,
             respondeA: mensajeId,
-            perfil,
+            perfil: ficha?.perfil,
+            validacion: extra.validacion?.dictamen,
             investigacion,
             mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra, ...trabajo },
           });
-        let guardada = edicion
-          ? await responder({ ajuste: null, edicion: edicion.cambios, ...opciones }, edicion.perfil)
-          : await responder(ajuste ? { ajuste } : { ajuste, ...opciones });
-        // Si la idea se aprobó mientras Hugo escribía, la edición pasa a otra versión.
-        if (!guardada && edicion && salida.tipo === "edicion") {
-          ajuste = ajusteDesdeCambios(salida.cambios);
+
+        // La ficha editada (y el dictamen, si validó) se guarda con la respuesta, solo si la idea sigue en revisión.
+        const { ficha, validacion } = salida;
+        const edicion = ficha && ficha.cambios.length > 0 ? { edicion: ficha.cambios } : {};
+        let guardada = ficha
+          ? await responder({ ajuste, ...edicion, ...(validacion ? { validacion } : {}), ...opciones }, ficha)
+          : await responder({ ajuste, ...opciones });
+        // Si la idea se aprobó mientras Hugo la cambiaba, los cambios pasan a otra versión.
+        if (!guardada && ficha && ficha.cambios.length > 0 && !ajuste) {
+          ajuste = ajusteDesdeCambios(ficha.cambios);
+          texto += "\n\nLa idea se aprobó mientras hacía el cambio, así que preparo otra versión con él.";
           guardada = await responder({ ajuste });
         }
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { tipo: salida.tipo, ajuste, guardada, ...datos };
+        return { tipo: ajuste ? "ajuste" : salida.ficha?.cambios.length ? "edicion" : "respuesta", ajuste, guardada, ...datos };
       } finally {
         // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
         await flushTelemetria().catch((err) => console.warn("conversar-idea: no se pudo enviar la telemetría:", err));

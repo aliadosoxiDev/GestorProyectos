@@ -209,9 +209,15 @@ export function fuenteDeEdicion({
   const ultimo = conversacion.at(-1);
   const previo = conversacion.at(-2);
   if (ultimo?.de === "hugo" && previo?.de === "equipo" && !vistas.has(previo.id)) {
-    // Una edición deshecha ya no está en la ficha: no se anima.
-    const objetivos = (ultimo.deshecha ? [] : (ultimo.edicion ?? [])).flatMap((c): ObjetivoEdicion[] =>
-      esCampoEditable(c.campo) ? [{ campo: c.campo, indice: c.indice, texto: c.despues, antes: c.antes }] : [],
+    // Una edición deshecha ya no está en la ficha: no se anima. Solo se animan
+    // las reescrituras de texto, y no las de una lista a la que se le agregó o
+    // quitó algo en la misma edición: sus posiciones ya no son las de ahora.
+    const edicion = ultimo.deshecha ? [] : (ultimo.edicion ?? []);
+    const movidas = new Set(edicion.flatMap((c) => (c.operacion ? [c.campo] : [])));
+    const objetivos = edicion.flatMap((c): ObjetivoEdicion[] =>
+      !c.operacion && !movidas.has(c.campo) && esCampoEditable(c.campo)
+        ? [{ campo: c.campo, indice: c.indice, texto: c.despues, antes: c.antes }]
+        : [],
     );
     return { clave: previo.id, objetivos, final: true, confirmada: true };
   }

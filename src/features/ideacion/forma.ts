@@ -15,7 +15,7 @@ export function pareceMarcador(texto: string | null | undefined): boolean {
 }
 
 /** Un rango de costo que no es un orden de magnitud: "$0", "0", "COP 0". */
-const costoSinValor = (rango: string) => pareceMarcador(rango) || /^(?:cop|\$)?\s*0+(?:[.,]0+)*\s*(?:cop|pesos)?$/i.test(rango.trim());
+export const costoSinValor = (rango: string) => pareceMarcador(rango) || /^(?:cop|\$)?\s*0+(?:[.,]0+)*\s*(?:cop|pesos)?$/i.test(rango.trim());
 
 /** Campos de texto que cuentan el proyecto y necesitan una frase de verdad. */
 const CAMPOS_CON_FRASE: { etiqueta: string; valor: (p: PerfilIdea) => string }[] = [

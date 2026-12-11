@@ -46,9 +46,11 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
 1. **Herramientas en el hilo de ideación.** Hecho: Hugo busca en internet y consulta la biblioteca
    en cualquier turno, guarda lo que hizo en el mensaje y suma lo encontrado al informe (ver
    [Ideación](../producto/ideacion.md#buscar-y-consultar-sin-volver-a-idear)).
-2. **Escritura por herramientas.** Cambiar la clasificación `respuesta`/`edicion`/`ajuste` por
-   herramientas de escritura validadas, y permitir cifras y fuentes con la URL de un hallazgo, sin
-   pasar por un ajuste. El validador como herramienta sobre los campos tocados.
+2. **Escritura por herramientas.** Hecho: `editarFicha` cambia la ficha con operaciones que el
+   código revisa contra la plantilla (también listas, cifras, costo, fuentes, alineación y soportes)
+   y `validarFicha` pasa el borrador por el validador (ver
+   [Ideación](../producto/ideacion.md#cambiar-la-ficha-desde-el-hilo)). Pendiente: validar solo los
+   campos tocados, para que cueste menos que el validador completo.
 3. **Hilos y ficha versionada independientes de la corrida.** Tablas de hilos de fase, sus mensajes
    y las revisiones de la ficha. El pipeline de ideación pasa a ser una herramienta.
 4. **Formulación y Estructuración con el mismo motor**: editar un capítulo, revalidar uno solo,

@@ -121,11 +121,24 @@ export type EventoIdea =
   | { tipo: "validacion"; en: string; ronda: number; pasa: boolean; resumen: string; altas: number; observaciones: number };
 
 /**
- * Un campo del perfil que Hugo reescribió en el hilo sin lanzar otra versión.
- * `campo` es una clave de `CAMPOS_EDITABLES` y `indice`, la posición (desde 1)
- * del elemento si el campo es una lista.
+ * Un cambio que Hugo hizo en el perfil desde el hilo sin lanzar otra versión
+ * (ver `features/ideacion/edicion.ts`). Sin `operacion`, reescribió un campo:
+ * `campo` es una clave de `CAMPOS_EDITABLES` o de `CAMPOS_DE_VALOR` e
+ * `indice`, la posición (desde 1) si es una lista. Con `agregar` o `quitar`,
+ * sumó o sacó un elemento de una lista y `indice` es su posición. `antes` y
+ * `despues` son el texto que se muestra (vacío del lado que no existe), y
+ * `valorAntes` y `valorDespues`, el valor exacto cuando no es texto, para
+ * poder deshacerlo.
  */
-export type CambioPerfil = { campo: string; indice: number | null; antes: string; despues: string };
+export type CambioPerfil = {
+  campo: string;
+  indice: number | null;
+  antes: string;
+  despues: string;
+  operacion?: "agregar" | "quitar";
+  valorAntes?: unknown;
+  valorDespues?: unknown;
+};
 
 /**
  * Una respuesta que Hugo le sugiere al equipo para mandarle con un clic:
@@ -142,7 +155,11 @@ export type PasoHugo =
   /** Buscó palabras en la biblioteca de Aliados Oxi. */
   | { tipo: "biblioteca"; consulta: string }
   /** Leyó un documento de la biblioteca (su título, o su id si no se encontró). */
-  | { tipo: "referencia"; documento: string };
+  | { tipo: "referencia"; documento: string }
+  /** Cambió la ficha con editarFicha: las etiquetas de lo aplicado y cuántas operaciones rechazó el código. */
+  | { tipo: "edicion"; aplicados: string[]; rechazos: number }
+  /** Pasó la ficha por el validador. `pasa` es null si la llamada falló. */
+  | { tipo: "validacion"; pasa: boolean | null };
 
 /**
  * Lo que hizo Hugo para contestar un mensaje del hilo: los pasos en orden y
@@ -183,6 +200,12 @@ export type MensajeIdea = {
   trabajo?: TrabajoMensaje;
   /** Datos nuevos que encontró en internet. También quedan en el informe de la investigación. */
   hallazgos?: HallazgoHilo[];
+  /**
+   * Hugo pasó la ficha por el validador al contestar. `dictamen` reemplaza el
+   * de la ideación y `cambiosRevisados` dice cuántos cambios de `edicion` ya
+   * estaban hechos cuando se validó: los siguientes no los revisó.
+   */
+  validacion?: { dictamen: ValidacionIdea; cambiosRevisados: number };
   /** Hugo no pudo responder. */
   error?: boolean;
 };

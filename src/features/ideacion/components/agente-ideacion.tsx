@@ -569,6 +569,19 @@ function EntradaHilo({
               </span>
             </p>
           )}
+          {mensaje.validacion && (
+            <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+              {mensaje.validacion.dictamen.pasa ? (
+                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              )}
+              <span>
+                {mensaje.validacion.dictamen.pasa ? "El validador revisó la ficha y la dio por buena." : "El validador revisó la ficha y dejó observaciones graves."}{" "}
+                {mensaje.validacion.dictamen.resumen}
+              </span>
+            </p>
+          )}
           {mensaje.edicion && mensaje.edicion.length > 0 && (
             <CambiosEnFicha
               cambios={mensaje.edicion}
@@ -628,16 +641,18 @@ function CambiosEnFicha({
         <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
           <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>
-            Cambié en la ficha: {cambios.map((c) => etiquetaCambio(c.campo, c.indice)).join(", ")}.{" "}
+            Cambié en la ficha: {cambios.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion)).join(", ")}.{" "}
             <span className="text-blue-700 underline-offset-2 group-open:hidden hover:underline dark:text-blue-300">Ver antes y después</span>
           </span>
         </summary>
         <ul className="mt-2 space-y-2 pl-[18px]">
-          {cambios.map((c) => (
-            <li key={`${c.campo}-${c.indice}`} className="space-y-0.5">
-              <p className="font-medium text-slate-700 dark:text-slate-200">{etiquetaCambio(c.campo, c.indice)}</p>
-              <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{c.antes}</p>
-              <p className="text-slate-700 dark:text-slate-200">{c.despues}</p>
+          {cambios.map((c, n) => (
+            <li key={`${c.campo}-${c.indice}-${c.operacion ?? "reescribir"}-${n}`} className="space-y-0.5">
+              <p className="font-medium text-slate-700 dark:text-slate-200">{etiquetaCambio(c.campo, c.indice, c.operacion)}</p>
+              {c.antes && (
+                <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{c.antes}</p>
+              )}
+              {c.despues && <p className="text-slate-700 dark:text-slate-200">{c.despues}</p>}
             </li>
           ))}
         </ul>
@@ -646,7 +661,7 @@ function CambiosEnFicha({
         <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <Undo2 size={12} className="mt-0.5 shrink-0" />
           <span className="flex flex-wrap gap-x-1.5">
-            <span>{deshecha.propia ? "Deshiciste este cambio y la ficha volvió al texto anterior." : "El equipo deshizo este cambio y la ficha volvió al texto anterior."}</span>
+            <span>{deshecha.propia ? "Deshiciste este cambio y la ficha volvió a como estaba." : "El equipo deshizo este cambio y la ficha volvió a como estaba."}</span>
             <Hora en={deshecha.en} />
           </span>
         </p>

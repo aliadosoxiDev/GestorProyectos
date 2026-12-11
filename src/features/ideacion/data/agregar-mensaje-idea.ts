@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { ideaciones, type MensajeIdea, type PerfilIdea } from "@/db/schema";
+import { ideaciones, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "../conversacion";
 
 /**
@@ -11,8 +11,9 @@ import { ESPERA_RESPUESTA_HUGO_MS } from "../conversacion";
  * ese sigue siendo el último mensaje del hilo: si el equipo escribió otro
  * mientras Hugo tardaba, la respuesta llegaría fuera de orden, y si Hugo ya lo
  * contestó (un reintento), sería una respuesta doble. En los dos casos se descarta.
- * Si Hugo reescribió campos del perfil, `perfil` lo guarda en la misma
- * escritura, y solo si la idea sigue en revisión: una aprobada no se toca.
+ * Si Hugo cambió el perfil, `perfil` lo guarda en la misma escritura, y solo
+ * si la idea sigue en revisión: una aprobada no se toca. Lo mismo `validacion`,
+ * el dictamen si Hugo pasó la ficha por el validador, que solo va con `perfil`.
  * Si Hugo encontró datos en internet, `investigacion` trae el informe con
  * ellos y se guarda en la misma escritura, esté la idea en revisión o aprobada.
  * Devuelve si se agregó.
@@ -22,6 +23,7 @@ export async function agregarMensajeIdea({
   mensaje,
   respondeA,
   perfil,
+  validacion,
   investigacion,
 }: {
   ideacionId: string;
@@ -30,6 +32,8 @@ export async function agregarMensajeIdea({
   respondeA?: string;
   /** El perfil con los cambios que hizo Hugo en este mensaje. */
   perfil?: PerfilIdea;
+  /** El dictamen del validador sobre ese perfil. */
+  validacion?: ValidacionIdea;
   /** El informe de la investigación con lo que Hugo encontró en este mensaje. */
   investigacion?: string;
 }) {
@@ -37,7 +41,11 @@ export async function agregarMensajeIdea({
   if (mensaje.de === "hugo") {
     const filas = await db
       .update(ideaciones)
-      .set({ conversacion: nuevo, ...(perfil ? { perfil } : {}), ...(investigacion ? { investigacion } : {}) })
+      .set({
+        conversacion: nuevo,
+        ...(perfil ? { perfil, ...(validacion ? { validacion } : {}) } : {}),
+        ...(investigacion ? { investigacion } : {}),
+      })
       .where(
         and(
           eq(ideaciones.id, ideacionId),

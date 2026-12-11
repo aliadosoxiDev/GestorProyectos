@@ -116,30 +116,57 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   hace falta busca en internet o en la biblioteca (ver [Buscar y consultar sin volver a
   idear](#buscar-y-consultar-sin-volver-a-idear)). Si el cambio es ambiguo propone versiones para
   elegir. No lee los documentos del expediente: para eso está Consultas.
-- **Edición**: un cambio de redacción que no cambia el proyecto, como reescribir el problema
-  central, precisar una causa o elegir una de las redacciones que Hugo propuso. Hugo reescribe él
-  mismo esos campos (`cambios`, con el texto final de cada uno) y los que el cambio arrastra, como
-  el objetivo general si cambió el problema. No hay otra versión ni otra validación: el perfil se
-  actualiza en la misma ideación y el mensaje guarda en `edicion` cada campo con su texto anterior
-  y el nuevo, que el hilo muestra como *antes y después*. Solo se editan los campos de
-  `CAMPOS_EDITABLES` (`features/ideacion/edicion.ts`). En las listas se reescribe un elemento que
-  existe, sin agregar ni quitar. `aplicarCambios` descarta lo que no cambia nada o dejaría el
-  campo sin contenido real. La edición solo se aplica si la idea sigue en revisión: sobre una
-  aprobada, o si se aprueba mientras Hugo escribe, los mismos textos van como ajuste a otra
-  versión (`ajusteDesdeCambios`). Para lanzarlo se mira el estado de la idea en ese momento
-  (`pasoDelAjuste`), no el de cuando Hugo empezó a contestar.
-  Cada edición se puede **deshacer** desde el hilo mientras la idea está en revisión y Hugo no está
-  contestando (la Server Action `deshacerEdicion`, sin pasar por el modelo). Los campos vuelven a su
-  texto anterior, salvo los que se cambiaron otra vez después (`revertirEdicion`), y el mensaje
-  guarda en `deshecha` quién lo deshizo y cuándo. Hugo lo relee así en la conversación y no
-  vuelve a aplicar el cambio por su cuenta. Una edición no vuelve a pasar por el validador: el
-  resultado del hilo y el dictamen de la ficha dicen qué campos cambiaron después del dictamen
-  (`camposEditados`), para que quien apruebe sepa qué textos no revisó.
-- **Ajuste**: un cambio que cambia el proyecto (alcance, población, alternativa, clasificación,
-  cifras o fuentes, o agregar y quitar causas u objetivos), aunque venga como pregunta. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
-  revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
-  contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
-  aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
+- **Cambio en la ficha**: un cambio concreto dentro de la misma idea, o elegir una de las
+  redacciones que Hugo propuso. Hugo lo hace él mismo con la herramienta `editarFicha`, sin otra
+  versión (ver [Cambiar la ficha desde el hilo](#cambiar-la-ficha-desde-el-hilo)).
+- **Ajuste**: un cambio que cambia el proyecto y `editarFicha` no cubre: la modalidad, la línea, el
+  tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o
+  poner o quitar el vínculo con una emergencia. También cualquier cambio si la idea ya está
+  aprobada. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
+  revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Para
+  lanzarla se mira el estado de la idea en ese momento (`pasoDelAjuste`), no el de cuando Hugo
+  empezó a contestar. Si mientras contestaba la idea dejó de ser la última versión, no la lanza y lo
+  dice en el hilo. Sobre una idea aprobada, la aprobada sigue vigente para los formatos hasta que se
+  apruebe la nueva.
+
+### Cambiar la ficha desde el hilo
+
+Mientras la idea está en revisión, Hugo cambia la ficha con dos herramientas
+(`features/ideacion/server/herramientas-ficha.ts`) que trabajan sobre un borrador del perfil durante
+el turno. Al terminar, `conversar-idea` guarda el borrador junto con la respuesta en la misma
+escritura, y solo si la idea sigue en revisión.
+
+- **`editarFicha`** recibe una lista de operaciones (`operacionFichaSchema`): reescribir cualquier
+  campo de texto de `CAMPOS_EDITABLES` (o un elemento de una lista por su posición), agregar o
+  quitar causas, efectos, objetivos específicos, productos y datos por confirmar
+  (`LISTAS_DE_TEXTO`), poner o quitar la cifra de población con su fuente y el costo estimado con su
+  base, y agregar o quitar fuentes, alineación con planes y soportes. El código revisa cada operación
+  contra la plantilla (`aplicarOperaciones` en `features/ideacion/edicion.ts`): texto con contenido
+  real, listas dentro de sus topes (de 2 a 5 causas y efectos, por ejemplo), sin repetidos, y cada
+  cifra o fuente atada a una URL de la investigación, del perfil o de las búsquedas del turno, o al
+  nombre exacto de un documento del expediente o de la biblioteca. Lo que no pasa no se aplica y le
+  vuelve a Hugo con su motivo, para que lo corrija en el mismo turno. Los avisos le dicen lo que el
+  cambio arrastra (una causa nueva pide su objetivo específico, por ejemplo). Las reescrituras de
+  texto se ven escribirse en la ficha mientras Hugo las hace. Lo demás aparece al guardar la
+  respuesta.
+- **`validarFicha`** pasa el borrador por el validador de la ideación (`validarPerfil`), una vez por
+  turno, con las páginas que Hugo consultó como fuentes válidas. Hugo la usa después de cambiar
+  cifras, fuentes o listas, no por un cambio de redacción. El dictamen queda en el mensaje
+  (`validacion`, con cuántos cambios ya estaban hechos al validar) y reemplaza el de la ideación.
+
+El mensaje guarda en `edicion` cada cambio (`CambioPerfil`) con su antes y después, que el hilo
+muestra como *antes y después*. Un elemento agregado y quitado en el mismo turno no deja rastro
+(`sumarCambios`). Si la idea se aprueba mientras Hugo la cambia, los cambios van como ajuste a otra
+versión (`ajusteDesdeCambios`).
+
+Cada edición se puede **deshacer** desde el hilo mientras la idea está en revisión y Hugo no está
+contestando (la Server Action `deshacerEdicion`, sin pasar por el modelo). `revertirEdicion` deshace
+del último cambio al primero y solo toca lo que sigue como Hugo lo dejó: un campo que se volvió a
+cambiar después se queda con el cambio más reciente, un elemento agregado se busca por su contenido
+y uno quitado vuelve a su posición. El mensaje guarda en `deshecha` quién lo deshizo y cuándo, y
+Hugo lo relee así en la conversación para no volver a aplicarlo por su cuenta. El resultado del hilo
+y el dictamen de la ficha dicen qué campos cambiaron después del último dictamen (`camposEditados`),
+para que quien apruebe sepa qué no revisó el validador.
 
 ### Buscar y consultar sin volver a idear
 
@@ -147,12 +174,13 @@ En cualquier turno del hilo Hugo puede buscar en internet y consultar la bibliot
 sin lanzar otra ideación (`features/ideacion/server/conversar.ts`). Usa la misma búsqueda que la
 investigación (`busquedaWeb`, con Claude la del servidor de Anthropic y con DeepSeek o el worker local
 `buscar_web` y `leer_pagina`), hasta 4 búsquedas por turno, y las herramientas `buscarEnReferencia` y
-`leerReferencia` del chat, con el índice de la biblioteca en el contexto. Un turno tiene hasta 12
+`leerReferencia` del chat, con el índice de la biblioteca en el contexto. Un turno tiene hasta 16
 pasos y en el último ya no puede usar herramientas: tiene que contestar (sin eso, Qwen sigue buscando
-hasta agotar los pasos).
+hasta agotar los pasos). La búsqueda de Claude va sin país en la ubicación: la API rechaza
+`country: "CO"`.
 
-- **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página y
-  consulta a la biblioteca en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
+- **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
+  consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
   respuesta con su resumen ("2 búsquedas en internet y 1 consulta a la biblioteca"). Mientras contesta,
   `conversar-idea` publica cada paso en el tópico `trabajo` del canal apenas Hugo pide la herramienta, y
   `RespuestaEnVivo` lo muestra antes de que llegue el texto.
@@ -162,8 +190,7 @@ hasta agotar los pasos).
   en ella lo leen como cualquier otro hallazgo, y un ajuste hereda también esas páginas
   (`obtenerInsumosIdeacion`). Un hallazgo cuya URL no salió en las búsquedas de ese turno se descarta
   (`depurarHallazgos`).
-- Una cifra o una fuente nueva para el perfil sigue siendo un **ajuste**: Hugo la pone con su URL en
-  la instrucción, y como el hallazgo ya está en el informe, el ideador la puede citar.
+- Una cifra que encontró la puede poner en la ficha con `editarFicha`, con la URL como fuente.
 
 Cuando hay un siguiente paso claro (elegir una de las redacciones que propuso, confirmar lo que
 pregunta o pedir el cambio que sugiere), Hugo deja hasta 3 **respuestas sugeridas** en `opciones`

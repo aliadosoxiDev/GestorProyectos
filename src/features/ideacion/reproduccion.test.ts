@@ -139,6 +139,19 @@ describe("fuenteDeEdicion", () => {
     });
   });
 
+  it("solo anima reescrituras, y no las de una lista que cambió de tamaño en la misma edición", () => {
+    const edicion = [
+      cambio,
+      { campo: "causas", indice: 2, antes: "Causa vieja del problema", despues: "Causa nueva del problema" },
+      { campo: "causas", indice: 1, antes: "Otra causa", despues: "", operacion: "quitar" as const },
+      { campo: "poblacionCifra", indice: null, antes: "Sin cifra", despues: "800 personas", valorAntes: null, valorDespues: { cantidad: 800 } },
+    ];
+    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", edicion)];
+    expect(fuenteDeEdicion({ conversacion, vistas: new Set(), pendiente: null, enVivo })?.objetivos).toEqual([
+      { campo: "problema", indice: null, texto: NUEVO, antes: "problema_central" },
+    ]);
+  });
+
   it("no repite una edición que ya estaba al abrir la página", () => {
     const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio])];
     expect(clavesEditadas(conversacion)).toEqual(["e1"]);

@@ -230,5 +230,5 @@ export async function deshacerEdicion(input: z.input<typeof deshacerEdicionSchem
 export async function tokenHiloIdea(ideacionId: string) {
   await requireUser();
   const id = z.uuid().parse(ideacionId);
-  return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "edicion", "listo"] });
+  return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "trabajo", "edicion", "listo"] });
 }

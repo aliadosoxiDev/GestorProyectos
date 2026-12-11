@@ -115,6 +115,21 @@ describe("agregarMensajeIdea contra Postgres", () => {
     expect(fila.conversacion).toEqual([pregunta, respuesta]);
   });
 
+  it("guarda el dictamen del validador con la ficha si la idea sigue en revisión, y no si ya se aprobó", async () => {
+    const dictamen = { resumen: "La idea está lista.", observaciones: [], pasa: true };
+    const respuesta = (): MensajeIdea => ({ ...mensaje("hugo"), validacion: { dictamen, cambiosRevisados: 0 } });
+
+    const pregunta = mensaje("equipo");
+    const enRevision = await preparar("esperando_revision", [pregunta]);
+    expect(await agregarMensajeIdea({ ideacionId: enRevision, mensaje: respuesta(), respondeA: pregunta.id, perfil: perfilBase, validacion: dictamen })).toBe(true);
+    expect((await db.select().from(ideaciones).where(eq(ideaciones.id, enRevision)))[0].validacion).toEqual(dictamen);
+
+    const otra = mensaje("equipo");
+    const aprobada = await preparar("aprobada", [otra]);
+    expect(await agregarMensajeIdea({ ideacionId: aprobada, mensaje: respuesta(), respondeA: otra.id, perfil: perfilBase, validacion: dictamen })).toBe(false);
+    expect((await db.select().from(ideaciones).where(eq(ideaciones.id, aprobada)))[0].validacion).toBeNull();
+  });
+
   it("no guarda el informe si la respuesta de Hugo se descarta", async () => {
     const viejo = mensaje("equipo", 20 * 60 * 1000);
     const id = await preparar("aprobada", [viejo, mensaje("equipo")]);

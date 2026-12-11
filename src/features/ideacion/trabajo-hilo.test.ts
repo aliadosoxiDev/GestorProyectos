@@ -46,6 +46,25 @@ describe("pasosDeLlamadas", () => {
     ).toEqual([{ tipo: "web", consulta: "matrícula Mocoa" }]);
   });
 
+  it("anota las ediciones de la ficha y la validación con lo que devolvieron", () => {
+    const pasos = pasosDeLlamadas([
+      { toolName: "editarFicha", input: {}, output: { aplicados: ["Causa 3 (nueva)", "Objetivo específico 3 (nueva)"], rechazos: [{ operacion: 2 }] } },
+      { toolName: "editarFicha", input: {} },
+      { toolName: "validarFicha", input: {}, output: { pasa: false, dictamen: "..." } },
+    ]);
+    expect(pasos).toEqual([
+      { tipo: "edicion", aplicados: ["Causa 3 (nueva)", "Objetivo específico 3 (nueva)"], rechazos: 1 },
+      { tipo: "edicion", aplicados: [], rechazos: 0 },
+      { tipo: "validacion", pasa: false },
+    ]);
+    expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual([
+      "Cambió en la ficha Causa 3 (nueva) y Objetivo específico 3 (nueva). El código le devolvió 1 para corregir",
+      "Editó la ficha",
+      "El validador revisó la ficha y dejó observaciones graves",
+    ]);
+    expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("2 ediciones de la ficha y validación");
+  });
+
   it("ignora herramientas desconocidas y llamadas sin datos", () => {
     expect(pasosDeLlamadas([{ toolName: "otra", input: {} }, { toolName: "web_search", input: { query: " " } }])).toEqual([]);
   });

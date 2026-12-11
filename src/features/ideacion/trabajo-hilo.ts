@@ -1,4 +1,5 @@
 import type { HallazgoHilo, PasoHugo, TrabajoMensaje } from "@/db/schema";
+import { enumerar } from "./edicion";
 import { fraseVacia } from "./forma";
 import { claveUrl } from "./investigacion";
 
@@ -51,6 +52,22 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
     case "leerReferencia": {
       const documento = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "documento"));
       return documento ? [{ tipo: "referencia", documento }] : [];
+    }
+    case "editarFicha": {
+      // Sin salida todavía (en vivo) o si se negó: queda el intento sin detalle.
+      const aplicados = campo(l.output, "aplicados");
+      const rechazos = campo(l.output, "rechazos");
+      return [
+        {
+          tipo: "edicion",
+          aplicados: Array.isArray(aplicados) ? aplicados.filter((a): a is string => typeof a === "string") : [],
+          rechazos: Array.isArray(rechazos) ? rechazos.length : 0,
+        },
+      ];
+    }
+    case "validarFicha": {
+      const pasa = campo(l.output, "pasa");
+      return [{ tipo: "validacion", pasa: typeof pasa === "boolean" ? pasa : null }];
     }
     default:
       return [];
@@ -111,6 +128,16 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Buscó en la biblioteca «${p.consulta}»`;
       case "referencia":
         return `Leyó en la biblioteca ${p.documento}`;
+      case "edicion": {
+        const rechazos = p.rechazos > 0 ? `. El código le devolvió ${p.rechazos} para corregir` : "";
+        return p.aplicados.length > 0 ? `Cambió en la ficha ${enumerar(p.aplicados)}${rechazos}` : `Editó la ficha${rechazos}`;
+      }
+      case "validacion":
+        return p.pasa === null
+          ? "Pasó la ficha por el validador"
+          : p.pasa
+            ? "El validador revisó la ficha y la dio por buena"
+            : "El validador revisó la ficha y dejó observaciones graves";
     }
   });
 }
@@ -121,11 +148,13 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
   const web = contar(["web"]);
   const paginas = contar(["pagina"]);
   const biblioteca = contar(["biblioteca", "referencia"]);
+  const ediciones = contar(["edicion"]);
   const partes = [
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
+    ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
+    contar(["validacion"]) > 0 ? "validación" : null,
   ].filter((p) => p !== null);
-  if (partes.length <= 1) return partes[0] ?? "Contestó con lo que ya tenía";
-  return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+  return partes.length > 0 ? enumerar(partes) : "Contestó con lo que ya tenía";
 }

@@ -6,7 +6,7 @@ import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 import { MAX_TEXTO_MENSAJE } from "./conversacion";
-import { CLAVES_CAMPOS_EDITABLES } from "./edicion";
+import { CLAVES_CAMPOS_EDITABLES, CLAVES_LISTAS, CLAVES_LISTAS_DE_TEXTO, type OperacionFicha } from "./edicion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
@@ -75,27 +75,17 @@ export const deshacerEdicionSchema = z.object({
   mensajeId: z.uuid(),
 });
 
-/** Cómo contesta Hugo en el hilo: responde, edita la redacción del perfil o lanza otra versión. */
+/**
+ * Cómo contesta Hugo en el hilo: responde o lanza otra versión. Los cambios a
+ * la ficha no van aquí: los hace con la herramienta `editarFicha` durante el turno.
+ */
 export const respuestaHiloSchema = z.object({
   tipo: z
-    .enum(["respuesta", "edicion", "ajuste"])
+    .enum(["respuesta", "ajuste"])
     .describe(
-      "respuesta si pregunta, opina o el cambio es ambiguo. edicion si pide cambiar la redacción de campos de texto sin cambiar el alcance. ajuste si pide otro cambio concreto a la idea.",
+      "ajuste si el equipo pide un cambio que cambia el proyecto y no se puede hacer con editarFicha. respuesta en todo lo demás, también cuando ya cambiaste la ficha con editarFicha.",
     ),
   texto: z.string().describe("Lo que Hugo le dice al equipo."),
-  cambios: z
-    .array(
-      z.object({
-        campo: z.enum(CLAVES_CAMPOS_EDITABLES).describe("Campo del perfil que reescribes."),
-        indice: z
-          .number()
-          .nullable()
-          .describe("En causas, efectos, objetivosEspecificos y productos, la posición del elemento que reescribes (1 es el primero). null en los demás campos."),
-        texto: z.string().describe("El texto final y completo del campo o del elemento, listo para quedar en el perfil."),
-      }),
-    )
-    .nullable()
-    .describe("Si es edicion, cada campo que cambia con su texto final. null si es respuesta o ajuste."),
   ajuste: z
     .string()
     .nullable()
@@ -123,6 +113,50 @@ export const respuestaHiloSchema = z.object({
 });
 
 export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;
+
+const textoCompleto = z.string().describe("El texto final y completo, listo para quedar en la ficha.");
+
+/** Una operación de `editarFicha`. Lo que no cumple la plantilla lo rechaza el código (`aplicarOperaciones`). */
+export const operacionFichaSchema = z.discriminatedUnion("operacion", [
+  z.object({
+    operacion: z.literal("reescribir"),
+    campo: z.enum(CLAVES_CAMPOS_EDITABLES),
+    indice: z
+      .number()
+      .int()
+      .nullable()
+      .describe("En causas, efectos, objetivosEspecificos y productos, la posición del elemento (1 es el primero). null en los demás campos."),
+    texto: textoCompleto,
+  }),
+  z.object({ operacion: z.literal("agregar"), campo: z.enum(CLAVES_LISTAS_DE_TEXTO), texto: textoCompleto }),
+  z.object({
+    operacion: z.literal("quitar"),
+    campo: z.enum(CLAVES_LISTAS),
+    indice: z.number().int().describe("Posición del elemento que quitas (1 es el primero)."),
+  }),
+  z.object({
+    operacion: z.literal("cifraPoblacion"),
+    cantidad: z.number().int().nullable().describe("Personas beneficiarias. null para quitar la cifra."),
+    fuente: z.string().nullable().describe("De dónde sale la cifra: la entidad y la URL o el documento. null si quitas la cifra."),
+  }),
+  z.object({
+    operacion: z.literal("costo"),
+    rango: z.string().nullable().describe("Orden de magnitud en pesos colombianos, como rango. null si no hay base para estimarlo."),
+    base: z.string().nullable().describe("En qué se basa: proyectos similares, precios de referencia o cotizaciones."),
+  }),
+  z.object({
+    operacion: z.literal("agregarFuente"),
+    titulo: z.string(),
+    url: z.string().nullable().describe("URL exacta de una página de la investigación o de tus búsquedas. null si sale de un documento."),
+    documento: z.string().nullable().describe("Nombre exacto del documento del expediente o de la biblioteca. null si sale de internet."),
+    aporta: z.string().describe("Qué dato concreto de la idea sale de esta fuente."),
+  }),
+  z.object({ operacion: z.literal("agregarAlineacion"), instrumento: z.string(), como: z.string() }),
+  z.object({ operacion: z.literal("agregarSoporte"), documento: z.string(), expide: z.string(), motivo: z.string() }),
+]);
+
+// El esquema y el tipo de `edicion.ts` deben describir las mismas operaciones.
+true satisfies z.infer<typeof operacionFichaSchema> extends OperacionFicha ? true : false;
 
 /* -------------------------------------------------------------------------- */
 /*                           Salida del investigador                           */

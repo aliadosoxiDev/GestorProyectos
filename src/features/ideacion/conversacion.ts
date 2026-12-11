@@ -73,9 +73,9 @@ export function limpiarOpciones(opciones: OpcionHilo[] | null | undefined): Opci
 /** Nota que acompaña un mensaje de Hugo en lo que él relee: qué cambió en la ficha y si el equipo lo deshizo. */
 export function notaDeEdicion(m: MensajeIdea): string | null {
   if (!m.edicion?.length) return null;
-  const campos = enumerar(m.edicion.map((c) => etiquetaCambio(c.campo, c.indice)));
+  const campos = enumerar(m.edicion.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion)));
   return m.deshecha
-    ? `(Hugo cambió en la ficha: ${campos}. El equipo deshizo ese cambio y la ficha volvió al texto anterior.)`
+    ? `(Hugo cambió en la ficha: ${campos}. El equipo deshizo ese cambio y la ficha volvió a como estaba.)`
     : `(Hugo cambió en la ficha: ${campos}.)`;
 }
 
