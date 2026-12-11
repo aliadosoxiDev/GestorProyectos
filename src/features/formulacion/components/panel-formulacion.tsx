@@ -1,8 +1,9 @@
-import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { DictamenValidador } from "@/components/dictamen-validador";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
-import type { Formulacion, SeveridadObservacion, ValidacionFormulacion } from "@/db/schema";
+import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { BotonRedactarHugo } from "./agente-formulacion";
 import { capituloPorId } from "../capitulos";
@@ -78,7 +79,22 @@ export function PanelFormulacion({
   return (
     <div className="space-y-4">
       <Encabezado formulacion={formulacion} />
-      <Dictamen validacion={formulacion.validacion} rondas={formulacion.rondas} />
+      <DictamenValidador
+        pasa={formulacion.validacion.pasa}
+        etiquetaEstado={formulacion.validacion.pasa ? "Aprobado" : "No aprobado"}
+        titulo={
+          formulacion.validacion.pasa
+            ? "El validador aprobó el documento."
+            : `El validador no aprobó el documento después de ${formulacion.rondas} de ${MAX_RONDAS} versiones. Revisa sus observaciones antes de decidir.`
+        }
+        resumen={formulacion.validacion.resumen}
+        observaciones={formulacion.validacion.observaciones.map((o) => ({
+          severidad: o.severidad,
+          contexto: capituloPorId(o.capitulo)?.titulo ?? "General",
+          detalle: o.detalle,
+          sugerencia: o.sugerencia,
+        }))}
+      />
 
       <div className={`${TARJETA} space-y-4`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -198,49 +214,6 @@ function EnProceso({ formulacion }: { formulacion: Formulacion }) {
             ? "En cola."
             : "Redactar el documento completo toma varios minutos."}
       </p>
-    </div>
-  );
-}
-
-const ESTILO_SEVERIDAD: Record<SeveridadObservacion, string> = {
-  alta: "bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300",
-  media: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  baja: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300",
-};
-
-/** El dictamen del validador sobre la versión que llegó a revisión. */
-function Dictamen({ validacion, rondas }: { validacion: ValidacionFormulacion; rondas: number }) {
-  return (
-    <div className={`${TARJETA} space-y-3`}>
-      <div className="flex items-start gap-2">
-        {validacion.pasa ? (
-          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        ) : (
-          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
-        )}
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-            {validacion.pasa
-              ? "El validador aprobó el documento."
-              : `El validador no aprobó el documento después de ${rondas} de ${MAX_RONDAS} versiones. Revisa sus observaciones antes de decidir.`}
-          </p>
-          <p className="text-sm text-slate-600 dark:text-slate-300">{validacion.resumen}</p>
-        </div>
-      </div>
-      {validacion.observaciones.length > 0 && (
-        <ul className="space-y-2">
-          {validacion.observaciones.map((o, i) => (
-            <li key={i} className="rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-white/5">
-              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTILO_SEVERIDAD[o.severidad]}`}>{o.severidad}</span>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{capituloPorId(o.capitulo)?.titulo ?? "General"}</span>
-              </div>
-              <p className="text-slate-800 dark:text-slate-200">{o.detalle}</p>
-              <p className="mt-1 text-slate-500 dark:text-slate-400">{o.sugerencia}</p>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
