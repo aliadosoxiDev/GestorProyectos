@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
-import type { CambioPerfil, EventoIdea } from "@/db/schema";
+import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
@@ -17,7 +17,7 @@ import { MarkdownIA } from "@/components/markdown-ia";
 import { cancelarIdea, deshacerEdicion, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { enumerar, etiquetaCambio } from "../edicion";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
-import { PREGUNTA_NOTA } from "../preguntas";
+import { conNota, PREGUNTA_NOTA, resolverRespuestas } from "../preguntas";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
 
 const SUGERENCIAS = [
@@ -77,6 +77,8 @@ export function AgenteIdeacion({
   const [texto, setTexto] = useState("");
   const [elecciones, setElecciones] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState<string | null>(null);
+  // Las respuestas a las preguntas de Hugo se ven en su sitio mientras se envían, no como burbuja aparte.
+  const [respuestasEnVuelo, setRespuestasEnVuelo] = useState<RespuestaIdea[] | null>(null);
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [pulso, setPulso] = useState(false);
@@ -120,9 +122,10 @@ export function AgenteIdeacion({
   }, [firma]);
 
   /** Envía y, si sale bien, limpia el compositor. Con `limpiar` en false conserva lo que se estaba escribiendo. */
-  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
+  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null) => {
     setError(null);
     setEnviando(mostrar);
+    setRespuestasEnVuelo(enVuelo);
     iniciar(async () => {
       try {
         await accion();
@@ -134,6 +137,7 @@ export function AgenteIdeacion({
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
       } finally {
         setEnviando(null);
+        setRespuestasEnVuelo(null);
       }
     });
   };
@@ -166,15 +170,12 @@ export function AgenteIdeacion({
         ...Object.entries(elecciones).map(([preguntaId, opcionId]) => ({ preguntaId, opcionId, otra: null })),
         ...(comoRespuesta ? [{ preguntaId: comoRespuesta, opcionId: null, otra: limpio }] : []),
       ];
-      const resumen = [
-        ...preguntas.flatMap((p) => {
-          const opcion = p.opciones.find((o) => o.id === elecciones[p.id]);
-          return opcion ? [opcion.texto] : [];
-        }),
-        ...(limpio ? [limpio] : []),
-      ].join("\n");
-      ejecutar(resumen, () =>
-        responderPreguntasIdea({ ideacionId: ultima.id, respuestas, nota: comoRespuesta ? null : limpio || null, ...eleccion }),
+      const nota = comoRespuesta ? null : limpio || null;
+      ejecutar(
+        null,
+        () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas, nota, ...eleccion }),
+        true,
+        conNota(resolverRespuestas(preguntas, respuestas), nota),
       );
     }
   };
@@ -200,8 +201,13 @@ export function AgenteIdeacion({
   };
 
   const queHugoDecida = () => {
-    if (!ultima) return;
-    ejecutar("Que Hugo decida", () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas: [], nota: null, ...eleccion }));
+    if (!ultima?.preguntas) return;
+    ejecutar(
+      null,
+      () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas: [], nota: null, ...eleccion }),
+      true,
+      resolverRespuestas(ultima.preguntas, []),
+    );
   };
 
   const detener = () => {
@@ -231,6 +237,7 @@ export function AgenteIdeacion({
                 key={item.id}
                 item={item}
                 elecciones={elecciones}
+                respuestasEnVuelo={respuestasEnVuelo}
                 onOpcion={conversa && !pendiente ? elegirOpcion : undefined}
                 onDeshacer={editable && !pendiente ? deshacer : undefined}
                 onElegir={
@@ -388,12 +395,15 @@ function MensajeHugo({ children }: { children: ReactNode }) {
 function EntradaHilo({
   item,
   elecciones,
+  respuestasEnVuelo,
   onElegir,
   onOpcion,
   onDeshacer,
 }: {
   item: ItemHilo;
   elecciones: Record<string, string>;
+  /** Lo que se está enviando a las preguntas abiertas, para mostrarlo ya respondido. */
+  respuestasEnVuelo: RespuestaIdea[] | null;
   onElegir?: (preguntaId: string, opcionId: string) => void;
   /** Manda a Hugo una de las respuestas que sugirió. */
   onOpcion?: (mensaje: string) => void;
@@ -424,7 +434,9 @@ function EntradaHilo({
         />
       );
 
-    case "preguntas":
+    case "preguntas": {
+      // Solo las preguntas abiertas toman lo que va en camino. Las ya respondidas traen lo suyo.
+      const respuestas = item.respuestas ?? respuestasEnVuelo;
       return (
         <MensajeHugo>
           <p>
@@ -434,12 +446,12 @@ function EntradaHilo({
           </p>
           <ol className="space-y-3">
             {item.preguntas.map((p) => {
-              const respuesta = item.respuestas?.find((r) => r.pregunta === p.pregunta)?.respuesta;
+              const respuesta = respuestas?.find((r) => r.pregunta === p.pregunta)?.respuesta;
               return (
                 <li key={p.id} className="space-y-1.5">
                   <p className="font-medium text-slate-900 dark:text-slate-100">{p.pregunta}</p>
                   {p.porQue && <p className="text-xs text-slate-500 dark:text-slate-400">{p.porQue}</p>}
-                  {item.respuestas === null ? (
+                  {respuestas === null ? (
                     <div className="flex flex-wrap gap-1.5">
                       {p.opciones.map((o) => {
                         const activa = elecciones[p.id] === o.id;
@@ -471,13 +483,14 @@ function EntradaHilo({
               );
             })}
           </ol>
-          {item.respuestas?.some((r) => r.pregunta === PREGUNTA_NOTA) && (
+          {respuestas?.some((r) => r.pregunta === PREGUNTA_NOTA) && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Indicación del equipo: {item.respuestas.find((r) => r.pregunta === PREGUNTA_NOTA)?.respuesta}
+              Indicación del equipo: {respuestas.find((r) => r.pregunta === PREGUNTA_NOTA)?.respuesta}
             </p>
           )}
         </MensajeHugo>
       );
+    }
 
     case "resultado": {
       const altas = item.validacion.observaciones.filter((o) => o.severidad === "alta").length;
