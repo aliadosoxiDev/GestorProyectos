@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, EllipsisVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { useTransition } from "react";
 import type { ColorProyecto } from "@/db/schema";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,10 @@ export function AccionesProyecto({
       try {
         const resultado = await eliminarProyecto(proyectoId);
         if (resultado?.error) window.alert(resultado.error);
-      } catch {
+      } catch (err) {
+        // Al borrar, la acción redirige al tablero y Next rechaza la promesa
+        // con un error de redirección: hay que dejarlo pasar, no es un fallo.
+        unstable_rethrow(err);
         window.alert(`No se pudo eliminar "${nombre}". Inténtalo de nuevo.`);
       }
     });
