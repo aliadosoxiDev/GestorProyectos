@@ -31,7 +31,7 @@ import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca }
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
 import { HistorialChat } from "./historial-chat";
-import { PromptBar, type PromptBarComando } from "./prompt-bar";
+import { PromptBar, type PromptBarComando } from "@/components/ui/prompt-bar";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */
 const SUGERENCIAS_PROYECTO = [

@@ -18,7 +18,14 @@ import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./estados";
 import { conNota, resolverRespuestas } from "./preguntas";
-import { cancelarIdeaSchema, mensajeIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
+import {
+  cancelarIdeaSchema,
+  mensajeIdeaSchema,
+  respuestasIdeaSchema,
+  revisionIdeaSchema,
+  solicitudIdeaSchema,
+  type EleccionModelo,
+} from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
@@ -28,14 +35,16 @@ async function lanzar(valores: {
   iniciadaPor: string;
   indicaciones: string | null;
   basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
+  eleccion?: EleccionModelo;
 }) {
+  const { eleccion, ...datos } = valores;
   const ideacion = await crearIdeacion({
-    ...valores,
+    ...datos,
     basadaEn: valores.basadaEn?.id ?? null,
     respuestas: valores.basadaEn?.respuestas ?? [],
   });
   try {
-    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId }));
+    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId, ...eleccion }));
   } catch (err) {
     await marcarIdeacionFallida({
       ideacionId: ideacion.id,
@@ -51,7 +60,7 @@ async function lanzar(valores: {
  */
 export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, indicaciones } = solicitudIdeaSchema.parse(input);
+  const { proyectoId, indicaciones, modelo, esfuerzo } = solicitudIdeaSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   if (!estado) throw new Error("Proyecto no encontrado");
@@ -69,7 +78,7 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
   }
 
-  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null });
+  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null, eleccion: { modelo, esfuerzo } });
   refresh();
 }
 
@@ -145,7 +154,7 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
   });
   if (!registrada) throw new Error("Las preguntas ya no están esperando respuesta");
 
-  await inngest.send(ideacionRespondida.create({ ideacionId: ideacion.id }));
+  await inngest.send(ideacionRespondida.create({ ideacionId: ideacion.id, modelo: datos.modelo, esfuerzo: datos.esfuerzo }));
   refresh();
 }
 
@@ -156,7 +165,7 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
  */
 export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   const usuario = await requireUser();
-  const { ideacionId, texto } = mensajeIdeaSchema.parse(input);
+  const { ideacionId, texto, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
 
   const ideacion = await obtenerIdeacion(ideacionId);
   if (!ideacion) throw new Error("Ideación no encontrada");
@@ -173,7 +182,7 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   });
   if (!agregado) throw new Error("Hugo todavía está contestando o la idea ya no admite mensajes");
 
-  await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId }));
+  await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId, modelo, esfuerzo }));
   refresh();
 }
 

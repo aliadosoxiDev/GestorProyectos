@@ -2,10 +2,11 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { Output, streamText, type ModelMessage } from "ai";
 import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
-import { modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { opcionesAnthropic } from "@/lib/ai/models";
 import { textoHistoria, type VersionAnterior } from "../conversacion";
 import { textoDecisiones } from "../preguntas";
-import { respuestaHiloSchema, type RespuestaHilo } from "../schemas";
+import { respuestaHiloSchema, type EleccionModelo, type RespuestaHilo } from "../schemas";
+import { modeloElegido } from "./modelo-elegido";
 import { textoFicha } from "./ficha";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
@@ -31,6 +32,7 @@ export async function responderEnHilo({
   conversacion,
   anteriores,
   alEscribir,
+  eleccion,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -42,7 +44,10 @@ export async function responderEnHilo({
   anteriores: VersionAnterior[];
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
+  /** Modelo y esfuerzo que eligió el equipo. Sin elección, el del asistente con esfuerzo bajo. */
+  eleccion?: EleccionModelo;
 }): Promise<RespuestaHilo> {
+  const elegido = await modeloElegido("asistente", eleccion, "low");
   const contexto = [
     textoFicha(proyecto),
     textoDecisiones(respuestas),
@@ -65,12 +70,13 @@ export async function responderEnHilo({
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async () => {
     let fallo: unknown = null;
     const resultado = streamText({
-      model: await modelo("asistente"),
+      model: elegido.modelo,
       instructions: INSTRUCCIONES,
       messages: mensajes,
       output: Output.object({ schema: respuestaHiloSchema }),
       maxOutputTokens: 4_000,
-      providerOptions: opcionesAnthropic({ effort: "low" }),
+      reasoning: elegido.esfuerzo,
+      providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
       telemetry: { functionId: "conversar-idea" },
       onError: ({ error }) => {
         fallo = error;

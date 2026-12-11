@@ -1,5 +1,6 @@
 import { eventType } from "inngest";
 import { z } from "zod";
+import { eleccionModeloSchema } from "@/features/ideacion/schemas";
 
 /** Se pide una evaluación de completitud del expediente. */
 export const evaluacionSolicitada = eventType("evaluacion/solicitada", {
@@ -39,6 +40,7 @@ export const ideacionSolicitada = eventType("ideacion/solicitada", {
   schema: z.object({
     ideacionId: z.uuid(),
     proyectoId: z.uuid(),
+    ...eleccionModeloSchema.shape,
   }),
 });
 
@@ -46,6 +48,7 @@ export const ideacionSolicitada = eventType("ideacion/solicitada", {
 export const ideacionRespondida = eventType("ideacion/respondida", {
   schema: z.object({
     ideacionId: z.uuid(),
+    ...eleccionModeloSchema.shape,
   }),
 });
 
@@ -54,6 +57,7 @@ export const ideacionMensaje = eventType("ideacion/mensaje", {
   schema: z.object({
     ideacionId: z.uuid(),
     mensajeId: z.uuid(),
+    ...eleccionModeloSchema.shape,
   }),
 });
 

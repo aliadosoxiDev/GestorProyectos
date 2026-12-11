@@ -49,6 +49,8 @@ export const idearProyectoFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { ideacionId } = event.data;
+    // Modelo y esfuerzo para el ideador. Al responder las preguntas el equipo puede cambiarlos.
+    let eleccion = { modelo: event.data.modelo, esfuerzo: event.data.esfuerzo };
 
     // Si la ideación ya no está trabajando (se canceló o se dio por vencida), la corrida para.
     const avanzar = async (valores: Omit<Parameters<typeof avanzarIdeacion>[0], "ideacionId">) => {
@@ -128,6 +130,7 @@ export const idearProyectoFn = inngest.createFunction(
             // Un ajuste no pregunta: el equipo ya dijo qué cambiar.
             puedePreguntar: numero === 1 && !yaPregunto && !anterior,
             ronda: numero,
+            eleccion,
           });
           await anotar(
             { tipo: "lectura", ronda: numero, ...resultado.leidos, omitidos: resultado.omitidos },
@@ -170,6 +173,9 @@ export const idearProyectoFn = inngest.createFunction(
           }),
         );
         return { ideacionId, rondas: 0, pasa: false };
+      }
+      if (respondida.data.modelo || respondida.data.esfuerzo) {
+        eleccion = { modelo: respondida.data.modelo, esfuerzo: respondida.data.esfuerzo };
       }
       idea = await idear("idear-1-con-respuestas", 1, null);
     }

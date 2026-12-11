@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ESFUERZOS } from "@/features/chat/schemas";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
@@ -8,9 +9,21 @@ import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
 
+/**
+ * Modelo y esfuerzo que eligió el equipo en la barra del agente, para el
+ * ideador y las respuestas en el hilo. El servidor los valida contra los
+ * permitidos y cae a los de por defecto si no sirven.
+ */
+export const eleccionModeloSchema = z.object({
+  modelo: z.string().max(200).optional(),
+  esfuerzo: z.enum(Object.values(ESFUERZOS)).optional(),
+});
+export type EleccionModelo = z.infer<typeof eleccionModeloSchema>;
+
 export const solicitudIdeaSchema = z.object({
   proyectoId: z.uuid(),
   indicaciones: indicaciones.nullable(),
+  ...eleccionModeloSchema.shape,
 });
 
 export const cancelarIdeaSchema = z.object({
@@ -44,12 +57,14 @@ export const respuestasIdeaSchema = z.object({
     .max(MAX_PREGUNTAS),
   /** Lo que el equipo escribió en el hilo al responder, aparte de las opciones. */
   nota: z.string().trim().max(3000).nullish(),
+  ...eleccionModeloSchema.shape,
 });
 
 /** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
 export const mensajeIdeaSchema = z.object({
   ideacionId: z.uuid(),
   texto: z.string().trim().min(1, "Escribe algo").max(3000),
+  ...eleccionModeloSchema.shape,
 });
 
 /** Cómo contesta Hugo en el hilo: responde, o entiende un cambio concreto y lanza otra versión. */

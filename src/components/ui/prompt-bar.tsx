@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Check, ChevronDown, CircleHelp, File, Mic, Plus, Sparkles, X, type LucideIcon } from "lucide-react";
 import Image from "next/image";
@@ -23,6 +24,9 @@ import "./prompt-bar.css";
  * son opcionales: cada uno aparece solo si se le pasan datos o un callback.
  *
  * El botón de enviar se transforma en detener mientras `busy` está activo.
+ *
+ * Con `value` el texto lo controla quien la usa: al enviar no se borra solo,
+ * así puede conservarlo si el envío falla.
  */
 
 export type PromptBarFuente = {
@@ -58,12 +62,21 @@ export type PromptBarProps = {
   commands?: PromptBarComando[];
   models?: PromptBarModelo[];
   defaultModel?: string;
+  onModelChange?: (modelo: PromptBarModelo) => void;
   efforts?: string[];
   defaultEffort?: string;
   onEffortChange?: (effort: string) => void;
   busy?: boolean;
   onSend?: (texto: string, envio: PromptBarEnvio) => void;
   onStop?: () => void;
+  /** Texto controlado. Sin él, la barra guarda su propio borrador. */
+  value?: string;
+  onValueChange?: (texto: string) => void;
+  /** Bloquea la escritura y el envío. */
+  disabled?: boolean;
+  /** Permite enviar con el campo vacío. */
+  allowEmpty?: boolean;
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** Devuelve el nombre de los archivos adjuntados. */
   onAttach?: () => Promise<string | string[] | null | undefined> | string | string[] | null | undefined;
   /** Devuelve el texto dictado. */
@@ -204,12 +217,18 @@ export function PromptBar({
   commands = [],
   models = [],
   defaultModel = "",
+  onModelChange,
   efforts = [],
   defaultEffort = "",
   onEffortChange,
   busy = false,
   onSend,
   onStop,
+  value,
+  onValueChange,
+  disabled = false,
+  allowEmpty = false,
+  inputRef: inputRefExterno,
   onAttach,
   onDictate,
   maxLength,
@@ -230,7 +249,8 @@ export function PromptBar({
 }: PromptBarProps) {
   const reduce = useMovimientoReducido();
   const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRefPropio = useRef<HTMLTextAreaElement>(null);
+  const inputRef = inputRefExterno ?? inputRefPropio;
   const glowRef = useRef<HTMLSpanElement>(null);
   const sparkRef = useRef<HTMLCanvasElement>(null);
   const typing = useRef({ energy: 0, strokes: 0 });
@@ -239,7 +259,20 @@ export function PromptBar({
   const lastOpen = useRef<Menu | null>(null);
   const dictation = useRef(0);
 
-  const [draft, setDraft] = useState("");
+  const [borrador, setBorrador] = useState("");
+  const controlado = value !== undefined;
+  const draft = controlado ? value : borrador;
+  // El último texto, para actualizarlo desde callbacks asíncronos (dictado).
+  const draftRef = useRef(draft);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  const setDraft = (siguiente: string | ((d: string) => string)) => {
+    const texto = typeof siguiente === "function" ? siguiente(draftRef.current) : siguiente;
+    draftRef.current = texto;
+    if (!controlado) setBorrador(texto);
+    onValueChange?.(texto);
+  };
   const [attachments, setAttachments] = useState<string[]>([]);
   const [modelKey, setModelKey] = useState(defaultModel);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -271,7 +304,7 @@ export function PromptBar({
   /** Cambia solo cuando cambian las filas visibles, para recolocar el resaltado. */
   const filas = list.map((f) => f.key).join(" ");
   const cursor = Math.min(active, Math.max(0, list.length - 1));
-  const canSend = draft.trim().length > 0 || attachments.length > 0;
+  const canSend = !disabled && (allowEmpty || draft.trim().length > 0 || attachments.length > 0);
   const armed = busy || canSend;
   const level = efforts[effortIndex] ?? "";
   const maxed = efforts.length > 1 && effortIndex === efforts.length - 1;
@@ -333,7 +366,7 @@ export function PromptBar({
     const max = LINE * maxRows;
     el.style.height = `${Math.max(LINE, Math.min(el.scrollHeight, max))}px`;
     el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
-  }, [draft, maxRows]);
+  }, [draft, maxRows, inputRef]);
 
   // Al desmontar se descarta cualquier dictado en curso.
   useEffect(
@@ -496,6 +529,7 @@ export function PromptBar({
   const pick = (row: Fila) => {
     if (open === "model") {
       setModelKey(row.key);
+      onModelChange?.(row as PromptBarModelo);
       setModelOpen(false);
       focusInput();
       return;
@@ -522,7 +556,7 @@ export function PromptBar({
   const send = () => {
     if (!canSend || busy) return;
     onSend?.(draft.trim(), { attachments, model, effort: level });
-    setDraft("");
+    if (!controlado) setDraft("");
     setAttachments([]);
     setDismissed(false);
     closeMenus();
@@ -591,6 +625,7 @@ export function PromptBar({
       ref={rootRef}
       className={`prompt-bar${className ? ` ${className}` : ""}`}
       data-busy={busy ? "" : undefined}
+      data-disabled={disabled ? "" : undefined}
       data-max={maxed ? "" : undefined}
       style={
         {
@@ -736,6 +771,7 @@ export function PromptBar({
           rows={1}
           value={draft}
           maxLength={maxLength}
+          disabled={disabled}
           placeholder={listening ? "Escuchando…" : placeholder}
           aria-label={ariaLabel}
           onChange={(e) => {

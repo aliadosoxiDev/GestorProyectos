@@ -38,7 +38,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   chat: ["catalogos", "proyectos", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
-  ideacion: ["catalogos", "proyectos", "referencia"],
+  // Corre con el modelo y el esfuerzo que se eligen como en el chat.
+  ideacion: ["catalogos", "chat", "proyectos", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],

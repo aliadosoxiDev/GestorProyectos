@@ -91,6 +91,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               usuarioId={usuario.id}
               editable={enIdeacion}
               accionFormatos={accionFormatos}
+              modelos={modelos}
             />
           }
           slotEstructuracion={

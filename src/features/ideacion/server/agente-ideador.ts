@@ -9,12 +9,13 @@ import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { normalizarPreguntas, textoDecisiones } from "../preguntas";
-import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
+import { perfilIdeaSchema, planteamientoIdeaSchema, type EleccionModelo } from "../schemas";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
+import { modeloElegido } from "./modelo-elegido";
 
 export const INSTRUCCIONES = `Eres el agente de ideación de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). El proyecto lo presenta un contribuyente con Aliados Oxi y lo recibe una entidad territorial.
 
@@ -121,6 +122,8 @@ export type EntradaIdeador = {
   /** Si Hugo puede devolver preguntas en vez del perfil. */
   puedePreguntar: boolean;
   ronda: number;
+  /** Modelo y esfuerzo que eligió el equipo. Sin elección, el modelo del rol con esfuerzo alto. */
+  eleccion?: EleccionModelo;
 };
 
 export type ResultadoIdeador = {
@@ -135,7 +138,7 @@ export type ResultadoIdeador = {
 };
 
 export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda } = entrada;
+  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion } = entrada;
 
   // La referencia ocupa hasta el 30 % del presupuesto y lo subido el resto.
   const presupuesto = await presupuestoExpediente();
@@ -181,13 +184,14 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
     },
   ];
 
-  const idModelo = await nombreModelo("ideador");
+  const elegido = await modeloElegido("ideador", eleccion, "high");
+  const idModelo = elegido.id;
 
   return propagateAttributes(
     { traceName: "idear-perfil", sessionId: proyecto.id, tags: ["ideador", `ronda-${ronda}`] },
     async () => {
       const resultado = await generateText({
-        model: await modelo("ideador"),
+        model: elegido.modelo,
         instructions: INSTRUCCIONES,
         messages: [
           {
@@ -204,7 +208,8 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
           schema: puedePreguntar ? planteamientoIdeaSchema : perfilIdeaSchema,
         }),
         maxOutputTokens: 16_000,
-        providerOptions: opcionesAnthropic({ effort: "high" }),
+        reasoning: elegido.esfuerzo,
+        providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
         telemetry: { functionId: "agente-ideador" },
       }).catch((err: unknown) => {
         throw errorDeContexto(err, "una ideación") ?? err;

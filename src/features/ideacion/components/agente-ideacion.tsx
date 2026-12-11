@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { ArrowUp, Check, Loader2, ShieldAlert, ShieldCheck, Sparkles, Square } from "lucide-react";
+import { Check, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import type { EventoIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
-import { CLASE_COMPOSITOR_HUGO, HaloHugo } from "@/components/hugo-identidad";
+import { HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
+import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
+import type { OpcionModelo } from "@/features/chat/types";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
@@ -31,6 +34,16 @@ const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
   conversar: "Pregúntale a Hugo o dile qué cambiar",
 };
 
+type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
+const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
+const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
+const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
+
+/** El ideador arranca en alto, como corría antes de poder elegirlo. */
+const ESFUERZO_IDEADOR: Esfuerzo = "high";
+const esfuerzoInicial = (esfuerzos: readonly Esfuerzo[]) =>
+  esfuerzos.includes(ESFUERZO_IDEADOR) ? ESFUERZO_IDEADOR : esfuerzoPorDefecto(esfuerzos);
+
 const CHIP =
   "inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/15 dark:hover:text-blue-300";
 
@@ -46,12 +59,15 @@ export function AgenteIdeacion({
   usuarioId,
   editable,
   accionFormatos,
+  modelos,
 }: {
   proyectoId: string;
   ideaciones: IdeacionHilo[];
   usuarioId: string;
   editable: boolean;
   accionFormatos?: ReactNode;
+  /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
+  modelos: OpcionModelo[];
 }) {
   const items = useMemo(() => armarHilo(ideaciones, usuarioId), [ideaciones, usuarioId]);
   const ultima = ideaciones.at(-1);
@@ -64,6 +80,12 @@ export function AgenteIdeacion({
   const [error, setError] = useState<string | null>(null);
   const [pulso, setPulso] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const [modelo, setModelo] = useState(modelos[0]?.id);
+  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoInicial(modelos[0]?.esfuerzos ?? []));
+  // Solo los niveles que distingue el modelo elegido.
+  const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
+  const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoInicial(esfuerzos);
+  const eleccion = { modelo, esfuerzo: esfuerzoVigente };
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Lo que se envía desde el perfil de la izquierda o desde Consultas llega al compositor.
@@ -112,12 +134,12 @@ export function AgenteIdeacion({
     });
   };
 
-  const enviar = () => {
+  const enviar = (escrito: string) => {
     if (pendiente) return;
-    const limpio = texto.trim();
+    const limpio = escrito.trim();
     if (modo === "idear") {
       ejecutar(limpio || "Idear con lo que hay en la ficha", () =>
-        solicitarIdea({ proyectoId, indicaciones: limpio || null }),
+        solicitarIdea({ proyectoId, indicaciones: limpio || null, ...eleccion }),
       );
     } else if ((modo === "revision" || modo === "conversar") && ultima) {
       // Hugo decide si es una pregunta (responde) o un cambio concreto (lanza otra versión).
@@ -126,7 +148,7 @@ export function AgenteIdeacion({
         areaRef.current?.focus();
         return;
       }
-      ejecutar(limpio, () => escribirAHugo({ ideacionId: ultima.id, texto: limpio }));
+      ejecutar(limpio, () => escribirAHugo({ ideacionId: ultima.id, texto: limpio, ...eleccion }));
     } else if (modo === "preguntas" && ultima?.preguntas) {
       const preguntas = ultima.preguntas;
       const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
@@ -148,7 +170,7 @@ export function AgenteIdeacion({
         ...(limpio ? [limpio] : []),
       ].join("\n");
       ejecutar(resumen, () =>
-        responderPreguntasIdea({ ideacionId: ultima.id, respuestas, nota: comoRespuesta ? null : limpio || null }),
+        responderPreguntasIdea({ ideacionId: ultima.id, respuestas, nota: comoRespuesta ? null : limpio || null, ...eleccion }),
       );
     }
   };
@@ -163,11 +185,11 @@ export function AgenteIdeacion({
 
   const queHugoDecida = () => {
     if (!ultima) return;
-    ejecutar("Que Hugo decida", () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas: [], nota: null }));
+    ejecutar("Que Hugo decida", () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas: [], nota: null, ...eleccion }));
   };
 
   const detener = () => {
-    if (!ultima) return;
+    if (!ultima || pendiente) return;
     setError(null);
     iniciar(async () => {
       try {
@@ -179,7 +201,9 @@ export function AgenteIdeacion({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative isolate flex min-h-0 flex-1 flex-col">
+      {/* El halo cubre todo el panel, como en Consultas, y no solo la bienvenida. */}
+      {items.length === 0 && !enviando && <HaloHugo className="opacity-55 dark:opacity-90" />}
       <AutoRefresco activo={modo === "trabajando" || modo === "pensando"} cadaMs={modo === "pensando" ? 5000 : 3000} />
       <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {items.length === 0 && !enviando ? (
@@ -257,51 +281,41 @@ export function AgenteIdeacion({
 
           {error && <ErrorAgente>{error}</ErrorAgente>}
 
-          <div className={cn(CLASE_COMPOSITOR_HUGO, "flex items-end gap-2 px-3.5 py-2", pulso && "ring-2 ring-blue-400/70")}>
-            <textarea
-              ref={areaRef}
-              value={texto}
-              onChange={(e) => {
-                setTexto(e.target.value);
-                if (error) setError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  enviar();
-                }
-              }}
-              placeholder={PLACEHOLDER[modo]}
-              aria-label="Mensaje para el agente ideador"
-              rows={1}
-              maxLength={3000}
-              disabled={modo === "trabajando" || modo === "pensando" || pendiente}
-              className="field-sizing-content max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed dark:text-slate-100 dark:placeholder:text-slate-500"
-            />
-            {modo === "trabajando" ? (
-              <button
-                type="button"
-                onClick={detener}
-                disabled={pendiente}
-                aria-label="Detener ideación"
-                title="Detener ideación"
-                className="mb-0.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-slate-900 text-white transition-opacity hover:opacity-85 disabled:opacity-60 dark:bg-white dark:text-slate-900"
-              >
-                {pendiente ? <Loader2 size={14} className="animate-spin" /> : <Square size={11} className="fill-current" />}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={enviar}
-                disabled={pendiente || modo === "pensando"}
-                aria-label="Enviar a Hugo"
-                title="Enviar a Hugo"
-                className="boton-marca mb-0.5 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full disabled:opacity-60"
-              >
-                {pendiente ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={15} />}
-              </button>
+          <PromptBar
+            width="100%"
+            background="var(--pb-tema-bg)"
+            color="var(--pb-tema-ink)"
+            menuBackground="var(--pb-tema-menu)"
+            sparkColor="#e5533a"
+            radius={22}
+            className={cn(
+              "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
+              pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
             )}
-          </div>
+            value={texto}
+            onValueChange={(valor) => {
+              setTexto(valor);
+              if (error) setError(null);
+            }}
+            inputRef={areaRef}
+            onSend={(escrito) => enviar(escrito)}
+            // Visible aunque haya un solo modelo: así se sabe cuál va a trabajar.
+            models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
+            defaultModel={modelo}
+            onModelChange={(m) => setModelo(m.key)}
+            efforts={esfuerzos.map(etiquetaDe)}
+            defaultEffort={etiquetaDe(esfuerzoVigente)}
+            onEffortChange={(e) => {
+              if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
+            }}
+            busy={modo === "trabajando"}
+            onStop={detener}
+            disabled={modo === "trabajando" || modo === "pensando" || pendiente}
+            allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
+            maxLength={3000}
+            placeholder={PLACEHOLDER[modo]}
+            ariaLabel="Mensaje para el agente ideador"
+          />
         </div>
       )}
     </div>
@@ -310,8 +324,7 @@ export function AgenteIdeacion({
 
 function Bienvenida({ editable }: { editable: boolean }) {
   return (
-    <div className="relative isolate flex h-full flex-col items-center justify-center px-2 text-center">
-      <HaloHugo className="opacity-55 dark:opacity-90" />
+    <div className="flex h-full flex-col items-center justify-center px-2 text-center">
       <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
       <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">Agente ideador</h3>
       <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">

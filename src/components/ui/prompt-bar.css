@@ -250,6 +250,10 @@
   overflow-wrap: anywhere;
 }
 
+.prompt-bar__input:disabled {
+  cursor: not-allowed;
+}
+
 .prompt-bar__input::placeholder {
   color: color-mix(in srgb, var(--pb-ink) 45%, transparent);
 }

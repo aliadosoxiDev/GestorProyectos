@@ -49,7 +49,8 @@ export const conversarIdeaFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { ideacionId, mensajeId } = event.data;
+    const { ideacionId, mensajeId, modelo, esfuerzo } = event.data;
+    const eleccion = { modelo, esfuerzo };
 
     const respuesta = await step.run("responder", async () => {
       const contexto = await obtenerContextoConversacionIdea(ideacionId);
@@ -70,6 +71,7 @@ export const conversarIdeaFn = inngest.createFunction(
           respuestas: ideacion.respuestas,
           conversacion: ideacion.conversacion.slice(0, hasta + 1),
           anteriores,
+          eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
         });
         await agregarMensajeIdea({
@@ -122,7 +124,7 @@ export const conversarIdeaFn = inngest.createFunction(
       return { ideacionId, tipo: "ajuste", lanzada: false };
     }
 
-    await step.sendEvent("solicitar-ideacion", ideacionSolicitada.create({ ideacionId: nueva.id, proyectoId }));
+    await step.sendEvent("solicitar-ideacion", ideacionSolicitada.create({ ideacionId: nueva.id, proyectoId, ...eleccion }));
     return { ideacionId, tipo: "ajuste", lanzada: true };
   },
 );
