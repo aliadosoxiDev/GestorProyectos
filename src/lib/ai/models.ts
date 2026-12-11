@@ -173,7 +173,10 @@ export function busquedaWeb({ maxUses }: { maxUses: number }) {
   const herramientas: ToolSet = {
     web_search: anthropic.tools.webSearch_20260318({
       maxUses,
-      userLocation: { type: "approximate", country: "CO", timezone: "America/Bogota" },
+      // Sin país: la API rechaza `country: "CO"` con 400 ("Country code CO is
+      // not supported") y la búsqueda entera falla. La zona horaria basta para
+      // que priorice resultados de Colombia.
+      userLocation: { type: "approximate", timezone: "America/Bogota" },
     }),
   };
   return { herramientas, local: null };
