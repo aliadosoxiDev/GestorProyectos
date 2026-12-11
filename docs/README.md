@@ -76,6 +76,7 @@ se crea con su primer documento.
 
 - [2026-12 Subida de documentos falla con `42P10` en Supabase local](incidentes/2026-12-storage-subida-42p10.md)
 - [2026-12 La revisión humana de una evaluación no se refleja hasta recargar](incidentes/2026-12-revision-evaluacion-estado-desfasado.md)
+- [2026-12 En producción ninguna función de Inngest corre: la app nunca se sincronizó](incidentes/2026-12-inngest-sin-sincronizar-en-produccion.md)
 
 ### Archivo
 
