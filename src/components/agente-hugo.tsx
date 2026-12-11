@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, Circle, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -91,17 +93,23 @@ export function TarjetaAgente({
     </span>
   );
 
+  // Pestaña propia: misma firma que el inicio de Consultas (halo, orbe y título
+  // centrado) y el trabajo del agente en una superficie elevada como el compositor.
   if (enPestana) {
     return (
-      <div className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</h3>
-            {insigniaEstado}
-          </div>
-          {descripcion && <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{descripcion}</p>}
+      <div className="space-y-4">
+        <div className="relative isolate px-2 pt-4 pb-1 text-center">
+          <HaloHugo className="opacity-55 dark:opacity-90" />
+          <OrbeHugo className="mx-auto size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
+          <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">{titulo}</h3>
+          {descripcion && (
+            <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {descripcion}
+            </p>
+          )}
+          <div className="mt-3 flex justify-center">{insigniaEstado}</div>
         </div>
-        {children}
+        <div className={cn(CLASE_TARJETA_HUGO, "p-4")}>{children}</div>
       </div>
     );
   }

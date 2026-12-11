@@ -546,20 +546,36 @@ export function ChatHugo({
       )}
 
       {conAgente && (
-        <div className={cn("scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4", modo !== "agente" && "hidden")}>
-          <PanelHugoProvider conversando={hayMensajes} enPestana>
-            {slotEtapa}
-          </PanelHugoProvider>
-          <div className="mt-5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-            <span>¿Tienes dudas sobre la normativa, el territorio o qué enfoque elegir antes de ejecutar? </span>
-            <button
-              type="button"
-              onClick={() => cambiarModo("chat")}
-              className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400"
-            >
-              Ir a Consultas
-            </button>
+        <div
+          className={cn(
+            "scroll-sutil flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4",
+            modo !== "agente" && "hidden",
+          )}
+        >
+          <div className="pb-6">
+            <PanelHugoProvider conversando={hayMensajes} enPestana>
+              {slotEtapa}
+            </PanelHugoProvider>
           </div>
+          <button
+            type="button"
+            onClick={() => cambiarModo("chat")}
+            className="group mt-auto flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20 dark:hover:bg-white/[0.06]"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-blue-600 ring-1 ring-slate-200 dark:bg-white/5 dark:text-blue-400 dark:ring-white/10">
+              <MessageCircleIcon className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-medium text-slate-900 dark:text-slate-100">¿Dudas antes de ejecutar?</span>
+              <span className="block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Pregunta en Consultas por la normativa, el territorio o el enfoque.
+              </span>
+            </span>
+            <ArrowRightIcon
+              className="size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700 dark:group-hover:text-slate-200"
+              aria-hidden
+            />
+          </button>
         </div>
       )}
 
