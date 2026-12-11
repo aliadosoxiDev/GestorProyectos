@@ -1,10 +1,10 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { Output, streamText, type ModelMessage } from "ai";
-import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
+import type { MensajeIdea, OpcionHilo, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import type { Esfuerzo } from "@/features/chat/schemas";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { textoHistoria, type VersionEnCadena } from "../conversacion";
+import { limpiarOpciones, notaDeEdicion, textoHistoria, type VersionEnCadena } from "../conversacion";
 import { esCampoEditable, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
 import { respuestaHiloSchema, type EleccionModelo } from "../schemas";
@@ -19,6 +19,10 @@ Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El 
 - "edicion": el equipo pide cambiar la redacción de partes del perfil sin cambiar el proyecto, o elige una redacción que le propusiste ("la 1"). Por ejemplo: reescribir el problema central, precisar una causa o un efecto, corregir el nombre o el resumen. Tú mismo reescribes el perfil, sin rehacerlo: en "cambios" pon cada campo que cambia con su texto final y completo, tal como debe quedar. Si cambias el problema central, revisa que el objetivo general siga siendo ese problema en positivo y que el nombre cuente lo mismo, y reescríbelos también si hace falta. En las listas (causas, efectos, objetivosEspecificos, productos) solo puedes reescribir un elemento que ya existe, indicando su posición. En "texto", una o dos frases que digan qué cambias. El cambio se ve en la ficha mientras lo escribes.
 - "ajuste": el equipo pide un cambio que cambia el proyecto: el alcance, la población, la alternativa, la clasificación, la modalidad, las cifras o las fuentes, o agregar o quitar causas, efectos u objetivos. También si lo escribe como pregunta ("¿podemos enfocar el objetivo en las sedes rurales?"). En "ajuste" escribe la instrucción para el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación. En "texto", una o dos frases que confirmen qué vas a cambiar.
 - Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), es "respuesta": explica qué implica y propón de 2 a 3 versiones concretas para que elija. No cambies nada a ciegas.
+
+En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en "texto" una lista de botones.
+
+Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió al texto anterior: no lo vuelvas a aplicar salvo que te lo pida.
 
 Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un campo ("problema_central"), dice "null" o no tiene sentido, es un error del perfil: dilo así y ofrece arreglarlo. No le inventes una explicación.
 
@@ -41,8 +45,8 @@ const MAX_SALIDA: Record<Esfuerzo, number> = {
 
 /** Lo que decidió Hugo: contestar, reescribir campos del perfil o lanzar otra versión. */
 export type SalidaHilo =
-  | { tipo: "respuesta"; texto: string }
-  | { tipo: "edicion"; texto: string; cambios: CambioPedido[] }
+  | { tipo: "respuesta"; texto: string; opciones: OpcionHilo[] }
+  | { tipo: "edicion"; texto: string; cambios: CambioPedido[]; opciones: OpcionHilo[] }
   | { tipo: "ajuste"; texto: string; ajuste: string };
 
 /** Los cambios que ya trae una salida parcial, con campo válido y algo de texto. */
@@ -100,9 +104,12 @@ export async function responderEnHilo({
   const mensajes: ModelMessage[] = [
     { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
     { role: "assistant", content: "Listo, tengo la idea a la mano." },
-    ...conversacion.map(
-      (m): ModelMessage => (m.de === "equipo" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto }),
-    ),
+    ...conversacion.map((m): ModelMessage => {
+      if (m.de === "equipo") return { role: "user", content: m.texto };
+      // Hugo relee qué cambió en la ficha con ese mensaje y si el equipo lo deshizo.
+      const nota = notaDeEdicion(m);
+      return { role: "assistant", content: nota ? `${m.texto}\n\n${nota}` : m.texto };
+    }),
   ];
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
@@ -152,10 +159,11 @@ export async function responderEnHilo({
     if (alEscribir && salida.texto !== publicado) await alEscribir(salida.texto);
     const { tipo, texto, ajuste } = salida;
     const cambios = cambiosValidos(salida.cambios);
+    const opciones = limpiarOpciones(salida.opciones);
     if (alEditar && tipo === "edicion" && cambios.length > 0 && JSON.stringify(cambios) !== editado) await alEditar(cambios);
     // Un ajuste sin instrucción o una edición sin cambios no sirven: quedan como respuesta.
     if (tipo === "ajuste" && ajuste?.trim()) return { tipo, texto, ajuste: ajuste.trim() };
-    if (tipo === "edicion" && cambios.length > 0) return { tipo, texto, cambios };
-    return { tipo: "respuesta" as const, texto };
+    if (tipo === "edicion" && cambios.length > 0) return { tipo, texto, cambios, opciones };
+    return { tipo: "respuesta" as const, texto, opciones };
   });
 }

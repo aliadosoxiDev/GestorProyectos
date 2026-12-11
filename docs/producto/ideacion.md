@@ -125,11 +125,25 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   aprobada, o si se aprueba mientras Hugo escribe, los mismos textos van como ajuste a otra
   versión (`ajusteDesdeCambios`). Para lanzarlo se mira el estado de la idea en ese momento
   (`pasoDelAjuste`), no el de cuando Hugo empezó a contestar.
+  Cada edición se puede **deshacer** desde el hilo mientras la idea está en revisión y Hugo no está
+  contestando (la Server Action `deshacerEdicion`, sin pasar por el modelo). Los campos vuelven a su
+  texto anterior, salvo los que se cambiaron otra vez después (`revertirEdicion`), y el mensaje
+  guarda en `deshecha` quién lo deshizo y cuándo. Hugo lo relee así en la conversación y no
+  vuelve a aplicar el cambio por su cuenta. Una edición no vuelve a pasar por el validador: el
+  resultado del hilo y el dictamen de la ficha dicen qué campos cambiaron después del dictamen
+  (`camposEditados`), para que quien apruebe sepa qué textos no revisó.
 - **Ajuste**: un cambio que cambia el proyecto (alcance, población, alternativa, clasificación,
   cifras o fuentes, o agregar y quitar causas u objetivos), aunque venga como pregunta. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
   revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
   contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
   aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
+
+Cuando hay un siguiente paso claro (elegir una de las redacciones que propuso, confirmar lo que
+pregunta o pedir el cambio que sugiere), Hugo deja hasta 3 **respuestas sugeridas** en `opciones`
+del mensaje: una etiqueta corta para el botón y el mensaje completo que se le manda al tocarlo. Se
+muestran bajo su última respuesta y, al tocarlas, van por `escribirAHugo` como si se hubieran
+escrito, sin borrar lo que haya en el compositor. Un ajuste no lleva opciones. `limpiarOpciones`
+descarta las vacías, las repetidas y las que no caben en un botón o en un mensaje.
 
 Hugo recuerda lo hablado aunque la idea se haya rehecho: cada ideación guarda su propia
 conversación, y al contestar lee también las versiones de las que viene la idea (siguiendo

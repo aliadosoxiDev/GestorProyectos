@@ -11,6 +11,7 @@ import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespon
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeIdea } from "./data/agregar-mensaje-idea";
 import { crearIdeacion } from "./data/crear-ideacion";
+import { deshacerEdicionIdea } from "./data/deshacer-edicion-idea";
 import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
@@ -20,6 +21,7 @@ import { ideacionEnProceso, limiteVencimiento } from "./estados";
 import { conNota, resolverRespuestas } from "./preguntas";
 import {
   cancelarIdeaSchema,
+  deshacerEdicionSchema,
   mensajeIdeaSchema,
   respuestasIdeaSchema,
   revisionIdeaSchema,
@@ -202,6 +204,25 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
     refresh();
     throw err;
   }
+  refresh();
+}
+
+/**
+ * Deshace los cambios que Hugo hizo en la ficha con un mensaje del hilo: los
+ * campos vuelven a su texto anterior y el mensaje queda marcado. No pasa por
+ * el modelo.
+ */
+export async function deshacerEdicion(input: z.input<typeof deshacerEdicionSchema>) {
+  const usuario = await requireUser();
+  const { ideacionId, mensajeId } = deshacerEdicionSchema.parse(input);
+
+  const ideacion = await obtenerIdeacion(ideacionId);
+  if (!ideacion) throw new Error("Ideación no encontrada");
+  if ((await obtenerEstadoProyecto(ideacion.proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
+
+  const resultado = await deshacerEdicionIdea({ ideacionId, mensajeId, usuarioId: usuario.id });
+  if (resultado === "reemplazada") throw new Error("Esos textos ya cambiaron después. Dile a Hugo cómo deben quedar.");
+  if (resultado === "no-aplica") throw new Error("Este cambio ya no se puede deshacer. Espera a que Hugo conteste o pídele el cambio.");
   refresh();
 }
 

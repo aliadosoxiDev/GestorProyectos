@@ -5,6 +5,7 @@ import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
+import { MAX_TEXTO_MENSAJE } from "./conversacion";
 import { CLAVES_CAMPOS_EDITABLES } from "./edicion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
@@ -64,8 +65,14 @@ export const respuestasIdeaSchema = z.object({
 /** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
 export const mensajeIdeaSchema = z.object({
   ideacionId: z.uuid(),
-  texto: z.string().trim().min(1, "Escribe algo").max(3000),
+  texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,
+});
+
+export const deshacerEdicionSchema = z.object({
+  ideacionId: z.uuid(),
+  /** El mensaje de Hugo con la edición que se deshace. */
+  mensajeId: z.uuid(),
 });
 
 /** Cómo contesta Hugo en el hilo: responde, edita la redacción del perfil o lanza otra versión. */
@@ -93,6 +100,17 @@ export const respuestaHiloSchema = z.object({
     .string()
     .nullable()
     .describe("Si es ajuste, la instrucción completa para rehacer el perfil, entendible sin la conversación. null si es respuesta o edicion."),
+  opciones: z
+    .array(
+      z.object({
+        etiqueta: z.string().describe("Texto corto del botón, de hasta 6 palabras. Por ejemplo «Usar la versión 2»."),
+        mensaje: z
+          .string()
+          .describe("Lo que el equipo te manda al tocar el botón, completo y entendible solo. Por ejemplo «Usa esta redacción para el objetivo general: ...»."),
+      }),
+    )
+    .nullable()
+    .describe("Hasta 3 respuestas que el equipo puede mandarte con un clic cuando hay un siguiente paso claro. null si no lo hay o si es ajuste."),
 });
 
 export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;

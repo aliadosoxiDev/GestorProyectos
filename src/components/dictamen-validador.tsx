@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { OrbeHugo } from "@/components/orbe-hugo";
@@ -32,6 +32,7 @@ export function DictamenValidador({
   etiquetaEstado,
   observaciones,
   onAgregarAjuste,
+  nota,
 }: {
   pasa: boolean;
   titulo: string;
@@ -39,6 +40,8 @@ export function DictamenValidador({
   etiquetaEstado: string;
   observaciones: ObservacionDictamen[];
   onAgregarAjuste?: (texto: string) => void;
+  /** Aclaración bajo el resumen, por ejemplo si el texto cambió después del dictamen. */
+  nota?: ReactNode;
 }) {
   const tieneObservaciones = observaciones.length > 0;
   const [abierto, setAbierto] = useState(!pasa);
@@ -100,6 +103,7 @@ export function DictamenValidador({
 
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{titulo}</p>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{resumen}</p>
+            {nota && <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{nota}</p>}
           </div>
         </div>
 

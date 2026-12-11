@@ -209,7 +209,8 @@ export function fuenteDeEdicion({
   const ultimo = conversacion.at(-1);
   const previo = conversacion.at(-2);
   if (ultimo?.de === "hugo" && previo?.de === "equipo" && !vistas.has(previo.id)) {
-    const objetivos = (ultimo.edicion ?? []).flatMap((c): ObjetivoEdicion[] =>
+    // Una edición deshecha ya no está en la ficha: no se anima.
+    const objetivos = (ultimo.deshecha ? [] : (ultimo.edicion ?? [])).flatMap((c): ObjetivoEdicion[] =>
       esCampoEditable(c.campo) ? [{ campo: c.campo, indice: c.indice, texto: c.despues, antes: c.antes }] : [],
     );
     return { clave: previo.id, objetivos, final: true, confirmada: true };

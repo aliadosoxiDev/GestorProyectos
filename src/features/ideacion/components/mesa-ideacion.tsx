@@ -7,6 +7,7 @@ import { DictamenValidador } from "@/components/dictamen-validador";
 import type { Ideacion, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
+import { camposEditados, enumerar } from "../edicion";
 import { normalizarPerfil } from "../forma";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../validacion";
@@ -43,6 +44,9 @@ export function MesaIdeacion({
     estado: ideacion.estado,
   });
 
+  // El dictamen es del perfil que propuso Hugo: lo que cambió después en el hilo no lo revisó el validador.
+  const editados = camposEditados(ideacion.conversacion);
+
   const agregarAlAjuste = (texto: string) => {
     espacio?.enviarAAjustes(texto);
   };
@@ -67,6 +71,11 @@ export function MesaIdeacion({
           sugerencia: o.sugerencia,
         }))}
         onAgregarAjuste={enRevision ? agregarAlAjuste : undefined}
+        nota={
+          editados.length > 0
+            ? `Después de este dictamen Hugo cambió desde el hilo ${enumerar(editados)}. El validador no revisó esos textos.`
+            : undefined
+        }
       />
 
       <div className={TARJETA}>

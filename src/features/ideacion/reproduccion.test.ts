@@ -129,6 +129,16 @@ describe("fuenteDeEdicion", () => {
     });
   });
 
+  it("suelta una edición que el equipo deshizo, aunque sea nueva", () => {
+    const deshecha = { ...mensaje("hugo", "h1", [cambio]), deshecha: { en: new Date().toISOString(), por: "u" } };
+    expect(fuenteDeEdicion({ conversacion: [mensaje("equipo", "e1"), deshecha], vistas: new Set(), pendiente: null, enVivo })).toEqual({
+      clave: "e1",
+      objetivos: [],
+      final: true,
+      confirmada: true,
+    });
+  });
+
   it("no repite una edición que ya estaba al abrir la página", () => {
     const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio])];
     expect(clavesEditadas(conversacion)).toEqual(["e1"]);

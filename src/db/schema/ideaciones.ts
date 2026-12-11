@@ -128,10 +128,17 @@ export type EventoIdea =
 export type CambioPerfil = { campo: string; indice: number | null; antes: string; despues: string };
 
 /**
+ * Una respuesta que Hugo le sugiere al equipo para mandarle con un clic:
+ * `etiqueta` es el texto del botón y `mensaje`, lo que se le manda.
+ */
+export type OpcionHilo = { etiqueta: string; mensaje: string };
+
+/**
  * Un mensaje del hilo sobre una idea ya propuesta: lo que escribió el equipo y
  * lo que contestó Hugo. Si Hugo entendió un cambio concreto, `ajuste` trae la
  * instrucción con que lanzó la nueva versión. Si el cambio era de redacción,
- * `edicion` trae lo que cambió en el perfil de esta misma versión.
+ * `edicion` trae lo que cambió en el perfil de esta misma versión, y
+ * `deshecha`, si el equipo devolvió esos campos a su texto anterior.
  */
 export type MensajeIdea = {
   id: string;
@@ -144,6 +151,10 @@ export type MensajeIdea = {
   ajuste: string | null;
   /** Campos del perfil que Hugo reescribió con este mensaje. */
   edicion?: CambioPerfil[];
+  /** El equipo deshizo los cambios de `edicion`: cuándo (fecha ISO) y quién. */
+  deshecha?: { en: string; por: string };
+  /** Respuestas que Hugo sugiere para seguir la conversación con un clic. */
+  opciones?: OpcionHilo[];
   /** Hugo no pudo responder. */
   error?: boolean;
 };

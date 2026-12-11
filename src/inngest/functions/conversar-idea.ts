@@ -103,7 +103,9 @@ export const conversarIdeaFn = inngest.createFunction(
           else texto += "\n\nNo pude aplicar el cambio en la ficha. Dime el texto exacto que debe quedar.";
         }
 
-        const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion">, perfil?: PerfilIdea) =>
+        // Las respuestas sugeridas solo van si Hugo no lanza otra versión: con un ajuste, el hilo espera la nueva idea.
+        const opciones = salida.tipo !== "ajuste" && salida.opciones.length > 0 ? { opciones: salida.opciones } : {};
+        const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion" | "opciones">, perfil?: PerfilIdea) =>
           agregarMensajeIdea({
             ideacionId,
             respondeA: mensajeId,
@@ -111,8 +113,8 @@ export const conversarIdeaFn = inngest.createFunction(
             mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra },
           });
         let guardada = edicion
-          ? await responder({ ajuste: null, edicion: edicion.cambios }, edicion.perfil)
-          : await responder({ ajuste });
+          ? await responder({ ajuste: null, edicion: edicion.cambios, ...opciones }, edicion.perfil)
+          : await responder(ajuste ? { ajuste } : { ajuste, ...opciones });
         // Si la idea se aprobó mientras Hugo escribía, la edición pasa a otra versión.
         if (!guardada && edicion && salida.tipo === "edicion") {
           ajuste = ajusteDesdeCambios(salida.cambios);

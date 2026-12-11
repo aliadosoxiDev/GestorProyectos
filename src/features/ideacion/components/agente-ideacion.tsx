@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import type { CambioPerfil, EventoIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
@@ -14,8 +14,8 @@ import type { OpcionModelo } from "@/features/chat/types";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
-import { cancelarIdea, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
-import { etiquetaCambio } from "../edicion";
+import { cancelarIdea, deshacerEdicion, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
+import { enumerar, etiquetaCambio } from "../edicion";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
 import { PREGUNTA_NOTA } from "../preguntas";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
@@ -119,14 +119,17 @@ export function AgenteIdeacion({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [firma]);
 
-  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>) => {
+  /** Envía y, si sale bien, limpia el compositor. Con `limpiar` en false conserva lo que se estaba escribiendo. */
+  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
     setError(null);
     setEnviando(mostrar);
     iniciar(async () => {
       try {
         await accion();
-        setTexto("");
-        setElecciones({});
+        if (limpiar) {
+          setTexto("");
+          setElecciones({});
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
       } finally {
@@ -184,6 +187,18 @@ export function AgenteIdeacion({
     );
   };
 
+  // Una respuesta sugerida va a Hugo como si se hubiera escrito, sin borrar lo que haya en el compositor.
+  const conversa = modo === "revision" || modo === "conversar";
+  const elegirOpcion = (mensaje: string) => {
+    if (!ultima || pendiente) return;
+    ejecutar(mensaje, () => escribirAHugo({ ideacionId: ultima.id, texto: mensaje, ...eleccion }), false);
+  };
+
+  const deshacer = (ideacionId: string, mensajeId: string) => {
+    if (pendiente) return;
+    ejecutar(null, () => deshacerEdicion({ ideacionId, mensajeId }), false);
+  };
+
   const queHugoDecida = () => {
     if (!ultima) return;
     ejecutar("Que Hugo decida", () => responderPreguntasIdea({ ideacionId: ultima.id, respuestas: [], nota: null, ...eleccion }));
@@ -216,6 +231,8 @@ export function AgenteIdeacion({
                 key={item.id}
                 item={item}
                 elecciones={elecciones}
+                onOpcion={conversa && !pendiente ? elegirOpcion : undefined}
+                onDeshacer={editable && !pendiente ? deshacer : undefined}
                 onElegir={
                   modo === "preguntas" && !pendiente
                     ? (preguntaId, opcionId) =>
@@ -369,10 +386,15 @@ function EntradaHilo({
   item,
   elecciones,
   onElegir,
+  onOpcion,
+  onDeshacer,
 }: {
   item: ItemHilo;
   elecciones: Record<string, string>;
   onElegir?: (preguntaId: string, opcionId: string) => void;
+  /** Manda a Hugo una de las respuestas que sugirió. */
+  onOpcion?: (mensaje: string) => void;
+  onDeshacer?: (ideacionId: string, mensajeId: string) => void;
 }) {
   switch (item.tipo) {
     case "pedido":
@@ -475,6 +497,12 @@ function EntradaHilo({
               {item.validacion.resumen}
             </span>
           </p>
+          {item.editados.length > 0 && (
+            <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span>Después del dictamen cambié en la ficha {enumerar(item.editados)}. El validador no revisó esos textos.</span>
+            </p>
+          )}
           {item.enRevision && (
             <p className="text-xs text-slate-500 dark:text-slate-400">Puedes aprobarla, preguntarme lo que quieras o decirme qué cambiar.</p>
           )}
@@ -504,7 +532,22 @@ function EntradaHilo({
               <span>Preparo otra versión con este ajuste: {mensaje.ajuste}</span>
             </p>
           )}
-          {mensaje.edicion && mensaje.edicion.length > 0 && <CambiosEnFicha cambios={mensaje.edicion} />}
+          {mensaje.edicion && mensaje.edicion.length > 0 && (
+            <CambiosEnFicha
+              cambios={mensaje.edicion}
+              deshecha={item.deshecha}
+              onDeshacer={item.deshacible && onDeshacer ? () => onDeshacer(item.ideacionId, mensaje.id) : undefined}
+            />
+          )}
+          {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {mensaje.opciones.map((o) => (
+                <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o.mensaje)} className={CHIP}>
+                  {o.etiqueta}
+                </button>
+              ))}
+            </div>
+          )}
         </MensajeHugo>
       );
     }
@@ -533,26 +576,55 @@ function EntradaHilo({
 }
 
 /** Lo que Hugo reescribió en la ficha con un mensaje, con el texto anterior a mano. */
-function CambiosEnFicha({ cambios }: { cambios: CambioPerfil[] }) {
+function CambiosEnFicha({
+  cambios,
+  deshecha,
+  onDeshacer,
+}: {
+  cambios: CambioPerfil[];
+  deshecha: { en: Date; propia: boolean } | null;
+  onDeshacer?: () => void;
+}) {
   return (
-    <details className="group text-xs text-slate-500 dark:text-slate-400">
-      <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
-        <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
-        <span>
-          Cambié en la ficha: {cambios.map((c) => etiquetaCambio(c.campo, c.indice)).join(", ")}.{" "}
-          <span className="text-blue-700 underline-offset-2 group-open:hidden hover:underline dark:text-blue-300">Ver antes y después</span>
-        </span>
-      </summary>
-      <ul className="mt-2 space-y-2 pl-[18px]">
-        {cambios.map((c) => (
-          <li key={`${c.campo}-${c.indice}`} className="space-y-0.5">
-            <p className="font-medium text-slate-700 dark:text-slate-200">{etiquetaCambio(c.campo, c.indice)}</p>
-            <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{c.antes}</p>
-            <p className="text-slate-700 dark:text-slate-200">{c.despues}</p>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div className="space-y-1.5">
+      <details className="group text-xs text-slate-500 dark:text-slate-400">
+        <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
+          <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>
+            Cambié en la ficha: {cambios.map((c) => etiquetaCambio(c.campo, c.indice)).join(", ")}.{" "}
+            <span className="text-blue-700 underline-offset-2 group-open:hidden hover:underline dark:text-blue-300">Ver antes y después</span>
+          </span>
+        </summary>
+        <ul className="mt-2 space-y-2 pl-[18px]">
+          {cambios.map((c) => (
+            <li key={`${c.campo}-${c.indice}`} className="space-y-0.5">
+              <p className="font-medium text-slate-700 dark:text-slate-200">{etiquetaCambio(c.campo, c.indice)}</p>
+              <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{c.antes}</p>
+              <p className="text-slate-700 dark:text-slate-200">{c.despues}</p>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {deshecha && (
+        <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Undo2 size={12} className="mt-0.5 shrink-0" />
+          <span className="flex flex-wrap gap-x-1.5">
+            <span>{deshecha.propia ? "Deshiciste este cambio y la ficha volvió al texto anterior." : "El equipo deshizo este cambio y la ficha volvió al texto anterior."}</span>
+            <Hora en={deshecha.en} />
+          </span>
+        </p>
+      )}
+      {onDeshacer && (
+        <button
+          type="button"
+          onClick={onDeshacer}
+          className="ml-[18px] inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
+        >
+          <Undo2 size={12} />
+          Deshacer
+        </button>
+      )}
+    </div>
   );
 }
 

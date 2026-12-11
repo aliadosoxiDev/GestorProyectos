@@ -1,4 +1,4 @@
-import type { CambioPerfil, PerfilIdea } from "@/db/schema";
+import type { CambioPerfil, MensajeIdea, PerfilIdea } from "@/db/schema";
 import { fraseVacia, pareceMarcador } from "./forma";
 
 /**
@@ -115,4 +115,39 @@ export function aplicarCambios(perfil: PerfilIdea, pedidos: CambioPedido[]): { p
 export function ajusteDesdeCambios(pedidos: CambioPedido[]): string {
   const lineas = pedidos.map((c) => `- ${etiquetaCambio(c.campo, c.indice)}: «${c.texto.trim()}»`);
   return `Cambia la redacción de estos campos del perfil y usa los textos tal cual. Ajusta solo lo que el cambio arrastra y deja el resto de la idea igual.\n${lineas.join("\n")}`;
+}
+
+/**
+ * Devuelve a su texto anterior los campos de una edición de Hugo. Solo toca
+ * los que siguen como Hugo los dejó: si un campo se volvió a cambiar después,
+ * se queda con el cambio más reciente.
+ */
+export function revertirEdicion(perfil: PerfilIdea, cambios: CambioPerfil[]): { perfil: PerfilIdea; revertidos: CambioPerfil[] } {
+  let resultado = perfil;
+  const revertidos: CambioPerfil[] = [];
+  for (const cambio of cambios) {
+    if (!esCampoEditable(cambio.campo)) continue;
+    const posicion = CAMPOS_EDITABLES[cambio.campo].lista ? cambio.indice : null;
+    if (leerCampo(resultado, cambio.campo, posicion) !== cambio.despues) continue;
+    resultado = escribirCampo(resultado, cambio.campo, posicion, cambio.antes);
+    revertidos.push(cambio);
+  }
+  return { perfil: resultado, revertidos };
+}
+
+/**
+ * Los campos que Hugo cambió en la ficha desde el hilo y nadie deshizo, como
+ * etiquetas y sin repetir. El validador revisó el perfil antes de esos cambios.
+ */
+export function camposEditados(conversacion: MensajeIdea[]): string[] {
+  const etiquetas = conversacion.flatMap((m) =>
+    m.de === "hugo" && !m.deshecha ? (m.edicion ?? []).map((c) => etiquetaCambio(c.campo, c.indice)) : [],
+  );
+  return [...new Set(etiquetas)];
+}
+
+/** "Problema central", "Problema central y Causa 2", "Nombre, Resumen y Causa 2". */
+export function enumerar(partes: string[]): string {
+  if (partes.length <= 1) return partes.join("");
+  return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { ajusteDesdeCambios, aplicarCambios, etiquetaCambio } from "./edicion";
+import type { MensajeIdea } from "@/db/schema";
+import { ajusteDesdeCambios, aplicarCambios, camposEditados, enumerar, etiquetaCambio, revertirEdicion } from "./edicion";
 
 describe("aplicarCambios", () => {
   it("reescribe campos de texto y guarda el antes y el después", () => {
@@ -61,5 +62,62 @@ describe("ajusteDesdeCambios", () => {
     const texto = ajusteDesdeCambios([{ campo: "causas", indice: 1, texto: "Daño estructural de las sedes" }]);
     expect(texto).toContain("tal cual");
     expect(texto).toContain("- Causa 1: «Daño estructural de las sedes»");
+  });
+});
+
+describe("revertirEdicion", () => {
+  it("devuelve cada campo a su texto anterior", () => {
+    const { perfil: editado, cambios } = aplicarCambios(perfilBase, [
+      { campo: "problema", indice: null, texto: "Sedes con daño estructural que las deja inservibles" },
+      { campo: "causas", indice: 2, texto: "El municipio no tiene recursos para repararlas" },
+    ]);
+    const { perfil, revertidos } = revertirEdicion(editado, cambios);
+    expect(perfil).toEqual(perfilBase);
+    expect(revertidos).toEqual(cambios);
+  });
+
+  it("no toca un campo que se volvió a cambiar después", () => {
+    const primera = aplicarCambios(perfilBase, [
+      { campo: "problema", indice: null, texto: "Sedes con daño estructural que las deja inservibles" },
+      { campo: "resumen", indice: null, texto: "Se reparan las sedes para que vuelvan las clases." },
+    ]);
+    const segunda = aplicarCambios(primera.perfil, [{ campo: "problema", indice: null, texto: "Sedes inseguras para las clases presenciales" }]);
+    const { perfil, revertidos } = revertirEdicion(segunda.perfil, primera.cambios);
+    expect(perfil.problema).toBe("Sedes inseguras para las clases presenciales");
+    expect(perfil.resumen).toBe(perfilBase.resumen);
+    expect(revertidos.map((c) => c.campo)).toEqual(["resumen"]);
+  });
+});
+
+describe("camposEditados", () => {
+  const hugo = (edicion: MensajeIdea["edicion"], deshecha?: MensajeIdea["deshecha"]): MensajeIdea => ({
+    id: crypto.randomUUID(),
+    de: "hugo",
+    texto: "Listo.",
+    en: "2026-12-10T17:00:00Z",
+    autor: null,
+    ajuste: null,
+    edicion,
+    deshecha,
+  });
+
+  it("lista los campos que siguen cambiados, sin repetir y sin los deshechos", () => {
+    const conversacion = [
+      hugo([{ campo: "problema", indice: null, antes: "a", despues: "b" }]),
+      hugo([{ campo: "causas", indice: 2, antes: "a", despues: "b" }], { en: "2026-12-10T17:05:00Z", por: "u" }),
+      hugo([
+        { campo: "problema", indice: null, antes: "b", despues: "c" },
+        { campo: "efectos", indice: 1, antes: "a", despues: "b" },
+      ]),
+    ];
+    expect(camposEditados(conversacion)).toEqual(["Problema central", "Efecto 1"]);
+  });
+});
+
+describe("enumerar", () => {
+  it("une con comas y la última con y", () => {
+    expect(enumerar([])).toBe("");
+    expect(enumerar(["Nombre"])).toBe("Nombre");
+    expect(enumerar(["Nombre", "Resumen", "Causa 2"])).toBe("Nombre, Resumen y Causa 2");
   });
 });

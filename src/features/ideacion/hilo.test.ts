@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PerfilIdea, ValidacionIdea } from "@/db/schema";
+import type { MensajeIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo } from "./hilo";
 import { PREGUNTA_NOTA } from "./preguntas";
 
@@ -157,6 +157,83 @@ describe("conversación sobre la idea", () => {
       AHORA,
     );
     expect(tipos(items)).toEqual(["pedido", "trabajo", "resultado", "mensaje", "mensaje", "trabajo"]);
+  });
+
+  const edicion = [{ campo: "problema", indice: null, antes: "Antes", despues: "Después" }];
+  const conEdicion = (valores: Partial<ReturnType<typeof mensaje>> & { edicion?: MensajeIdea["edicion"]; deshecha?: MensajeIdea["deshecha"] }) => ({
+    ...mensaje("hugo", "Cambio el problema.", 4),
+    edicion,
+    ...valores,
+  });
+  const delHilo = (items: ItemHilo[]) => items.filter((i): i is Extract<ItemHilo, { tipo: "mensaje" }> => i.tipo === "mensaje");
+
+  it("avisa en el resultado qué cambió Hugo después del dictamen y deja deshacerlo en revisión", () => {
+    const items = armarHilo(
+      [
+        ideacion({
+          id: "a",
+          estado: "esperando_revision",
+          perfil: { nombre: "Idea A" } as PerfilIdea,
+          validacion: VALIDACION,
+          conversacion: [mensaje("equipo", "Reescribe el problema", 5), conEdicion({})],
+        }),
+      ],
+      YO,
+      AHORA,
+    );
+    expect(items.find((i) => i.tipo === "resultado")).toMatchObject({ editados: ["Problema central"] });
+    expect(delHilo(items).at(-1)).toMatchObject({ deshacible: true, deshecha: null, vigente: true });
+  });
+
+  it("no cuenta como editado lo que se deshizo y marca quién lo deshizo", () => {
+    const items = armarHilo(
+      [
+        ideacion({
+          id: "a",
+          estado: "esperando_revision",
+          perfil: { nombre: "Idea A" } as PerfilIdea,
+          validacion: VALIDACION,
+          conversacion: [mensaje("equipo", "Reescribe el problema", 5), conEdicion({ deshecha: { en: hace(2).toISOString(), por: YO } })],
+        }),
+      ],
+      YO,
+      AHORA,
+    );
+    expect(items.find((i) => i.tipo === "resultado")).toMatchObject({ editados: [] });
+    expect(delHilo(items).at(-1)).toMatchObject({ deshacible: false, deshecha: { en: hace(2), propia: true } });
+  });
+
+  it("no deja deshacer mientras Hugo contesta, ni en una idea aprobada, y solo la última respuesta queda vigente", () => {
+    const contestando = armarHilo(
+      [
+        ideacion({
+          id: "a",
+          estado: "esperando_revision",
+          perfil: { nombre: "Idea A" } as PerfilIdea,
+          validacion: VALIDACION,
+          conversacion: [mensaje("equipo", "Reescribe el problema", 5), conEdicion({}), mensaje("equipo", "¿Y el costo?", 1)],
+        }),
+      ],
+      YO,
+      AHORA,
+    );
+    expect(delHilo(contestando)[1]).toMatchObject({ deshacible: false, vigente: false });
+
+    const aprobada = armarHilo(
+      [
+        ideacion({
+          id: "a",
+          estado: "aprobada",
+          perfil: { nombre: "Idea A" } as PerfilIdea,
+          validacion: VALIDACION,
+          conversacion: [mensaje("equipo", "Reescribe el problema", 5), conEdicion({})],
+        }),
+        ideacion({ id: "b", estado: "ideando", basadaEn: "a" }),
+      ],
+      YO,
+      AHORA,
+    );
+    expect(delHilo(aprobada).at(-1)).toMatchObject({ deshacible: false, vigente: false });
   });
 });
 

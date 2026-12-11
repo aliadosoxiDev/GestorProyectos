@@ -1,5 +1,6 @@
 import type { EstadoIdeacion, EventoIdea, MensajeIdea, Ideacion, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
+import { camposEditados } from "./edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./estados";
 import { PREGUNTA_NOTA } from "./preguntas";
 
@@ -33,10 +34,32 @@ export type ItemHilo =
       /** Null mientras esperan respuesta. Vacío si nunca se respondieron. */
       respuestas: RespuestaIdea[] | null;
     }
-  | { tipo: "resultado"; id: string; nombre: string; validacion: ValidacionIdea; rondas: number; enRevision: boolean }
+  | {
+      tipo: "resultado";
+      id: string;
+      nombre: string;
+      validacion: ValidacionIdea;
+      rondas: number;
+      enRevision: boolean;
+      /** Campos que Hugo cambió después del dictamen, sin pasar otra vez por el validador. */
+      editados: string[];
+    }
   | { tipo: "error"; id: string; texto: string; detenida: boolean }
   | { tipo: "revision"; id: string; en: Date; propio: boolean; aprobada: boolean; comentario: string | null }
-  | { tipo: "mensaje"; id: string; en: Date; mensaje: MensajeIdea; propio: boolean }
+  | {
+      tipo: "mensaje";
+      id: string;
+      ideacionId: string;
+      en: Date;
+      mensaje: MensajeIdea;
+      propio: boolean;
+      /** Se pueden deshacer los cambios que hizo en la ficha. */
+      deshacible: boolean;
+      /** Quién deshizo esos cambios y cuándo. */
+      deshecha: { en: Date; propia: boolean } | null;
+      /** Es la última palabra del hilo: sus respuestas sugeridas siguen a la mano. */
+      vigente: boolean;
+    }
   /** Hugo está contestando el último mensaje del equipo. */
   | { tipo: "pensando"; id: string; ideacionId: string; mensajeId: string };
 
@@ -105,16 +128,24 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
         validacion: i.validacion,
         rondas: i.rondas,
         enRevision: i.estado === "esperando_revision",
+        editados: camposEditados(i.conversacion),
       });
     }
 
     // Mensajes y revisión van por fecha: se puede conversar antes y después de aprobar.
-    const posteriores: Extract<ItemHilo, { tipo: "mensaje" | "revision" }>[] = i.conversacion.map((m) => ({
+    const contestando = hugoContestando(i.conversacion, ahora);
+    const ultimaIdeacion = n === ideaciones.length - 1;
+    const posteriores: Extract<ItemHilo, { tipo: "mensaje" | "revision" }>[] = i.conversacion.map((m, k) => ({
       tipo: "mensaje",
       id: m.id,
+      ideacionId: i.id,
       en: new Date(m.en),
       mensaje: m,
       propio: m.autor === usuarioId,
+      // Mientras Hugo contesta no se deshace: su respuesta reescribe el perfil entero.
+      deshacible: i.estado === "esperando_revision" && !contestando && Boolean(m.edicion?.length) && !m.deshecha,
+      deshecha: m.deshecha ? { en: new Date(m.deshecha.en), propia: m.deshecha.por === usuarioId } : null,
+      vigente: ultimaIdeacion && k === i.conversacion.length - 1 && m.de === "hugo" && !m.error,
     }));
     // Un ajuste que Hugo lanzó desde el hilo ya se lee en su mensaje: la revisión no se repite.
     if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajustadasDesdeHilo.has(i.id)))) {
@@ -129,7 +160,7 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
     }
     items.push(...posteriores.sort((a, b) => a.en.getTime() - b.en.getTime()));
     const pendiente = i.conversacion.at(-1);
-    if (pendiente && hugoContestando(i.conversacion, ahora)) {
+    if (pendiente && contestando) {
       items.push({ tipo: "pensando", id: `${i.id}:pensando`, ideacionId: i.id, mensajeId: pendiente.id });
     }
   }

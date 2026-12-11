@@ -1,4 +1,5 @@
-import type { Ideacion, MensajeIdea } from "@/db/schema";
+import type { Ideacion, MensajeIdea, OpcionHilo } from "@/db/schema";
+import { enumerar, etiquetaCambio } from "./edicion";
 
 /**
  * Tiempo tras el que un mensaje del equipo sin respuesta se da por perdido
@@ -41,6 +42,41 @@ export function pasoDelAjuste(
   if (ultima.estado === "esperando_revision") return "revisar";
   if (ultima.estado === "aprobada") return "crear";
   return null;
+}
+
+/** Largo máximo de un mensaje al hilo, escrito o sugerido por Hugo. */
+export const MAX_TEXTO_MENSAJE = 3000;
+
+/** Respuestas sugeridas que se muestran bajo un mensaje de Hugo. */
+export const MAX_OPCIONES = 3;
+const MAX_ETIQUETA = 60;
+
+/**
+ * Las respuestas sugeridas que propuso Hugo, listas para mostrar: sin vacías,
+ * sin etiquetas repetidas ni demasiado largas para un botón, sin mensajes que
+ * no cabrían en el hilo, y a lo sumo `MAX_OPCIONES`.
+ */
+export function limpiarOpciones(opciones: OpcionHilo[] | null | undefined): OpcionHilo[] {
+  const vistas = new Set<string>();
+  return (opciones ?? [])
+    .map((o) => ({ etiqueta: o.etiqueta.trim(), mensaje: o.mensaje.trim() }))
+    .filter((o) => {
+      const clave = o.etiqueta.toLowerCase();
+      if (!o.etiqueta || !o.mensaje || o.etiqueta.length > MAX_ETIQUETA || o.mensaje.length > MAX_TEXTO_MENSAJE) return false;
+      if (vistas.has(clave)) return false;
+      vistas.add(clave);
+      return true;
+    })
+    .slice(0, MAX_OPCIONES);
+}
+
+/** Nota que acompaña un mensaje de Hugo en lo que él relee: qué cambió en la ficha y si el equipo lo deshizo. */
+export function notaDeEdicion(m: MensajeIdea): string | null {
+  if (!m.edicion?.length) return null;
+  const campos = enumerar(m.edicion.map((c) => etiquetaCambio(c.campo, c.indice)));
+  return m.deshecha
+    ? `(Hugo cambió en la ficha: ${campos}. El equipo deshizo ese cambio y la ficha volvió al texto anterior.)`
+    : `(Hugo cambió en la ficha: ${campos}.)`;
 }
 
 /** Lo que Hugo necesita de una versión anterior de la idea para recordarla. */
@@ -110,6 +146,8 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
     for (const m of mensajes) {
       lineas.push(`${m.de === "equipo" ? "Equipo" : "Hugo"}: ${recortar(m.texto)}`);
       if (m.ajuste) lineas.push(`(Hugo lanzó otra versión con este ajuste: ${recortar(m.ajuste)})`);
+      const nota = notaDeEdicion(m);
+      if (nota) lineas.push(nota);
     }
     if (v.estado === "rechazada" && v.comentarioRevision?.trim() && !v.ajustadaDesdeHilo) {
       lineas.push(`El equipo pidió ajustes: ${recortar(v.comentarioRevision.trim())}`);

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeIdea } from "@/db/schema";
-import { cadenaDeVersiones, MAX_MENSAJES_HISTORIA, pasoDelAjuste, respuestaGuardada, textoHistoria, type VersionEnCadena } from "./conversacion";
+import {
+  cadenaDeVersiones,
+  limpiarOpciones,
+  MAX_MENSAJES_HISTORIA,
+  MAX_OPCIONES,
+  MAX_TEXTO_MENSAJE,
+  notaDeEdicion,
+  pasoDelAjuste,
+  respuestaGuardada,
+  textoHistoria,
+  type VersionEnCadena,
+} from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,
@@ -137,5 +148,50 @@ describe("pasoDelAjuste", () => {
     expect(pasoDelAjuste({ id: "b", estado: "esperando_revision" }, "a")).toBeNull();
     expect(pasoDelAjuste(undefined, "a")).toBeNull();
     expect(pasoDelAjuste({ id: "a", estado: "rechazada" }, "a")).toBeNull();
+  });
+});
+
+describe("limpiarOpciones", () => {
+  it("recorta, descarta las vacías, las repetidas y las que no caben, y deja a lo sumo MAX_OPCIONES", () => {
+    const opciones = limpiarOpciones([
+      { etiqueta: "  Usar la versión 1 ", mensaje: " Usa la versión 1 del objetivo general " },
+      { etiqueta: "usar la versión 1", mensaje: "Otra vez" },
+      { etiqueta: "", mensaje: "Sin botón" },
+      { etiqueta: "Muy largo ".repeat(10), mensaje: "No cabe en un botón" },
+      { etiqueta: "Mensaje enorme", mensaje: "x".repeat(MAX_TEXTO_MENSAJE + 1) },
+      { etiqueta: "Usar la versión 2", mensaje: "Usa la versión 2" },
+      { etiqueta: "Usar la versión 3", mensaje: "Usa la versión 3" },
+      { etiqueta: "Usar la versión 4", mensaje: "Usa la versión 4" },
+    ]);
+    expect(opciones).toHaveLength(MAX_OPCIONES);
+    expect(opciones[0]).toEqual({ etiqueta: "Usar la versión 1", mensaje: "Usa la versión 1 del objetivo general" });
+    expect(opciones.map((o) => o.etiqueta)).toEqual(["Usar la versión 1", "Usar la versión 2", "Usar la versión 3"]);
+  });
+
+  it("es vacía sin opciones", () => {
+    expect(limpiarOpciones(null)).toEqual([]);
+  });
+});
+
+describe("notaDeEdicion", () => {
+  const edicion = [
+    { campo: "problema", indice: null, antes: "a", despues: "b" },
+    { campo: "causas", indice: 2, antes: "a", despues: "b" },
+  ];
+
+  it("cuenta qué cambió Hugo en la ficha y si el equipo lo deshizo", () => {
+    expect(notaDeEdicion({ ...mensaje("hugo", "Listo."), edicion })).toBe("(Hugo cambió en la ficha: Problema central y Causa 2.)");
+    expect(notaDeEdicion({ ...mensaje("hugo", "Listo."), edicion, deshecha: { en: "2026-12-10T17:05:00Z", por: "u" } })).toContain(
+      "El equipo deshizo ese cambio",
+    );
+  });
+
+  it("es null en un mensaje sin edición", () => {
+    expect(notaDeEdicion(mensaje("hugo", "Del DANE."))).toBeNull();
+  });
+
+  it("queda en la historia de las versiones anteriores", () => {
+    const texto = textoHistoria([version({ id: "a", conversacion: [{ ...mensaje("hugo", "Listo."), edicion }] })]);
+    expect(texto).toContain("(Hugo cambió en la ficha: Problema central y Causa 2.)");
   });
 });
