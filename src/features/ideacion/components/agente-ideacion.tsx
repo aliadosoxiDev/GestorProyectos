@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
-import type { EventoIdea } from "@/db/schema";
+import { Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import type { CambioPerfil, EventoIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
@@ -15,6 +15,7 @@ import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proy
 import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { cancelarIdea, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
+import { etiquetaCambio } from "../edicion";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
 import { PREGUNTA_NOTA } from "../preguntas";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
@@ -503,6 +504,7 @@ function EntradaHilo({
               <span>Preparo otra versión con este ajuste: {mensaje.ajuste}</span>
             </p>
           )}
+          {mensaje.edicion && mensaje.edicion.length > 0 && <CambiosEnFicha cambios={mensaje.edicion} />}
         </MensajeHugo>
       );
     }
@@ -528,6 +530,30 @@ function EntradaHilo({
         />
       );
   }
+}
+
+/** Lo que Hugo reescribió en la ficha con un mensaje, con el texto anterior a mano. */
+function CambiosEnFicha({ cambios }: { cambios: CambioPerfil[] }) {
+  return (
+    <details className="group text-xs text-slate-500 dark:text-slate-400">
+      <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
+        <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+        <span>
+          Cambié en la ficha: {cambios.map((c) => etiquetaCambio(c.campo, c.indice)).join(", ")}.{" "}
+          <span className="text-blue-700 underline-offset-2 group-open:hidden hover:underline dark:text-blue-300">Ver antes y después</span>
+        </span>
+      </summary>
+      <ul className="mt-2 space-y-2 pl-[18px]">
+        {cambios.map((c) => (
+          <li key={`${c.campo}-${c.indice}`} className="space-y-0.5">
+            <p className="font-medium text-slate-700 dark:text-slate-200">{etiquetaCambio(c.campo, c.indice)}</p>
+            <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{c.antes}</p>
+            <p className="text-slate-700 dark:text-slate-200">{c.despues}</p>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 /** La traza como pasos legibles para la línea de trabajo de Hugo. */

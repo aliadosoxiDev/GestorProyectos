@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { ideaciones, type MensajeIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { perfilBase } from "@test/fixtures/perfil-idea";
 import { agregarMensajeIdea } from "./agregar-mensaje-idea";
 import { crearIdeacion } from "./crear-ideacion";
 
@@ -62,5 +63,30 @@ describe("agregarMensajeIdea contra Postgres", () => {
   it("no admite mensajes del equipo en una idea que no está propuesta", async () => {
     const id = await preparar("ideando");
     expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("equipo") })).toBe(false);
+  });
+
+  it("guarda el perfil editado junto con la respuesta de Hugo si la idea sigue en revisión", async () => {
+    const pregunta = mensaje("equipo");
+    const id = await preparar("esperando_revision", [pregunta]);
+    const editado = { ...perfilBase, problema: "Sedes con daño estructural que las deja inservibles" };
+    const respuesta: MensajeIdea = {
+      ...mensaje("hugo"),
+      edicion: [{ campo: "problema", indice: null, antes: perfilBase.problema, despues: editado.problema }],
+    };
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: respuesta, respondeA: pregunta.id, perfil: editado })).toBe(true);
+    const [fila] = await db.select().from(ideaciones).where(eq(ideaciones.id, id));
+    expect(fila.perfil).toEqual(editado);
+    expect(fila.conversacion).toEqual([pregunta, respuesta]);
+  });
+
+  it("no toca el perfil ni agrega la respuesta si la idea ya se aprobó", async () => {
+    const pregunta = mensaje("equipo");
+    const id = await preparar("aprobada", [pregunta]);
+
+    expect(await agregarMensajeIdea({ ideacionId: id, mensaje: mensaje("hugo"), respondeA: pregunta.id, perfil: perfilBase })).toBe(false);
+    const [fila] = await db.select().from(ideaciones).where(eq(ideaciones.id, id));
+    expect(fila.perfil).toBeNull();
+    expect(fila.conversacion).toEqual([pregunta]);
   });
 });

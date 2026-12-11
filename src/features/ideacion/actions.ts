@@ -209,5 +209,5 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
 export async function tokenHiloIdea(ideacionId: string) {
   await requireUser();
   const id = z.uuid().parse(ideacionId);
-  return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "listo"] });
+  return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "edicion", "listo"] });
 }

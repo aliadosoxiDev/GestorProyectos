@@ -5,8 +5,9 @@ import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea }
 import type { Esfuerzo } from "@/features/chat/schemas";
 import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { textoHistoria, type VersionEnCadena } from "../conversacion";
+import { esCampoEditable, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
-import { respuestaHiloSchema, type EleccionModelo, type RespuestaHilo } from "../schemas";
+import { respuestaHiloSchema, type EleccionModelo } from "../schemas";
 import { modeloElegido } from "./modelo-elegido";
 import { textoFicha } from "./ficha";
 
@@ -15,10 +16,13 @@ const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos
 Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea. Decide qué hacer con cada mensaje:
 
 - "respuesta": el equipo pregunta, opina, pide que expliques algo o duda. Contesta en "texto" con lo que dice el perfil, el dictamen, la investigación y la ficha. No inventes datos: si algo no está, dilo.
-- "ajuste": el equipo pide un cambio concreto a la idea, aunque lo escriba como pregunta ("¿podemos enfocar el objetivo en las sedes rurales?") o elija una de las opciones que le diste antes. En "ajuste" escribe la instrucción para el agente que rehace el perfil: completa, concreta y entendible sin leer la conversación. En "texto", una o dos frases que confirmen qué vas a cambiar.
-- Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), es "respuesta": explica qué implica y propón de 2 a 3 versiones concretas para que elija. No lances un ajuste a ciegas.
+- "edicion": el equipo pide cambiar la redacción de partes del perfil sin cambiar el proyecto, o elige una redacción que le propusiste ("la 1"). Por ejemplo: reescribir el problema central, precisar una causa o un efecto, corregir el nombre o el resumen. Tú mismo reescribes el perfil, sin rehacerlo: en "cambios" pon cada campo que cambia con su texto final y completo, tal como debe quedar. Si cambias el problema central, revisa que el objetivo general siga siendo ese problema en positivo y que el nombre cuente lo mismo, y reescríbelos también si hace falta. En las listas (causas, efectos, objetivosEspecificos, productos) solo puedes reescribir un elemento que ya existe, indicando su posición. En "texto", una o dos frases que digan qué cambias. El cambio se ve en la ficha mientras lo escribes.
+- "ajuste": el equipo pide un cambio que cambia el proyecto: el alcance, la población, la alternativa, la clasificación, la modalidad, las cifras o las fuentes, o agregar o quitar causas, efectos u objetivos. También si lo escribe como pregunta ("¿podemos enfocar el objetivo en las sedes rurales?"). En "ajuste" escribe la instrucción para el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación. En "texto", una o dos frases que confirmen qué vas a cambiar.
+- Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), es "respuesta": explica qué implica y propón de 2 a 3 versiones concretas para que elija. No cambies nada a ciegas.
 
-Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" es null cuando el tipo es "respuesta".`;
+Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un campo ("problema_central"), dice "null" o no tiene sentido, es un error del perfil: dilo así y ofrece arreglarlo. No le inventes una explicación.
+
+Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "cambios" solo va en una edicion y "ajuste" solo en un ajuste: en los demás casos van en null.`;
 
 /** Cada cuánto se publica el texto parcial de Hugo. */
 const INTERVALO_MS = 150;
@@ -35,7 +39,23 @@ const MAX_SALIDA: Record<Esfuerzo, number> = {
   max: 32_000,
 };
 
-/** Contesta el último mensaje del equipo sobre una idea ya propuesta, o lo convierte en un ajuste. */
+/** Lo que decidió Hugo: contestar, reescribir campos del perfil o lanzar otra versión. */
+export type SalidaHilo =
+  | { tipo: "respuesta"; texto: string }
+  | { tipo: "edicion"; texto: string; cambios: CambioPedido[] }
+  | { tipo: "ajuste"; texto: string; ajuste: string };
+
+/** Los cambios que ya trae una salida parcial, con campo válido y algo de texto. */
+function cambiosValidos(cambios: unknown): CambioPedido[] {
+  if (!Array.isArray(cambios)) return [];
+  return cambios.flatMap((c: Partial<CambioPedido> | undefined) =>
+    c && esCampoEditable(c.campo) && typeof c.texto === "string" && c.texto.length > 0
+      ? [{ campo: c.campo, indice: typeof c.indice === "number" ? c.indice : null, texto: c.texto }]
+      : [],
+  );
+}
+
+/** Contesta el último mensaje del equipo sobre una idea ya propuesta, reescribe campos o lo convierte en un ajuste. */
 export async function responderEnHilo({
   proyecto,
   perfil,
@@ -45,6 +65,7 @@ export async function responderEnHilo({
   conversacion,
   anteriores,
   alEscribir,
+  alEditar,
   eleccion,
 }: {
   proyecto: Proyecto;
@@ -57,9 +78,11 @@ export async function responderEnHilo({
   anteriores: VersionEnCadena[];
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
+  /** Recibe los cambios al perfil a medida que Hugo los escribe (acumulados). */
+  alEditar?: (cambios: CambioPedido[]) => Promise<void>;
   /** Modelo y esfuerzo que eligió el equipo. Sin elección, el del asistente con esfuerzo bajo. */
   eleccion?: EleccionModelo;
-}): Promise<RespuestaHilo> {
+}): Promise<SalidaHilo> {
   const elegido = await modeloElegido("asistente", eleccion, "low");
   const contexto = [
     textoFicha(proyecto),
@@ -100,15 +123,24 @@ export async function responderEnHilo({
       },
     });
 
-    // Publica el texto a medida que crece, sin saturar el canal: como mucho cada INTERVALO_MS.
+    // Publica el texto y los cambios a medida que crecen, sin saturar el canal: como mucho cada INTERVALO_MS.
     let publicado = "";
+    let editado = "";
     let ultimaVez = 0;
     for await (const parcial of resultado.partialOutputStream) {
+      if (Date.now() - ultimaVez < INTERVALO_MS) continue;
       const texto = parcial?.texto;
-      if (!alEscribir || !texto || texto === publicado || Date.now() - ultimaVez < INTERVALO_MS) continue;
-      publicado = texto;
-      ultimaVez = Date.now();
-      await alEscribir(texto);
+      const cambios = parcial?.tipo === "edicion" ? cambiosValidos(parcial.cambios) : [];
+      const firma = JSON.stringify(cambios);
+      if (alEditar && cambios.length > 0 && firma !== editado) {
+        editado = firma;
+        ultimaVez = Date.now();
+        await alEditar(cambios);
+      } else if (alEscribir && texto && texto !== publicado) {
+        publicado = texto;
+        ultimaVez = Date.now();
+        await alEscribir(texto);
+      }
     }
     if (fallo) throw fallo;
 
@@ -119,7 +151,11 @@ export async function responderEnHilo({
     const salida = await resultado.output;
     if (alEscribir && salida.texto !== publicado) await alEscribir(salida.texto);
     const { tipo, texto, ajuste } = salida;
-    // Un ajuste sin instrucción no sirve para rehacer el perfil: queda como respuesta.
-    return tipo === "ajuste" && ajuste?.trim() ? { tipo, texto, ajuste: ajuste.trim() } : { tipo: "respuesta" as const, texto, ajuste: null };
+    const cambios = cambiosValidos(salida.cambios);
+    if (alEditar && tipo === "edicion" && cambios.length > 0 && JSON.stringify(cambios) !== editado) await alEditar(cambios);
+    // Un ajuste sin instrucción o una edición sin cambios no sirven: quedan como respuesta.
+    if (tipo === "ajuste" && ajuste?.trim()) return { tipo, texto, ajuste: ajuste.trim() };
+    if (tipo === "edicion" && cambios.length > 0) return { tipo, texto, cambios };
+    return { tipo: "respuesta" as const, texto };
   });
 }

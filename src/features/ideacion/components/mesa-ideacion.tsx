@@ -7,8 +7,11 @@ import { DictamenValidador } from "@/components/dictamen-validador";
 import type { Ideacion, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
+import { hugoContestando } from "../conversacion";
+import { normalizarPerfil } from "../forma";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../validacion";
+import { useEdicionEnVivo } from "./edicion-en-vivo";
 import { VistaPerfilIdea } from "./perfil-idea";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
@@ -33,6 +36,9 @@ export function MesaIdeacion({
 }) {
   const espacio = useEspacioProyecto();
   const enRevision = ideacion.estado === "esperando_revision" && editable;
+  // Mientras Hugo contesta en el hilo, la ficha muestra los campos que esté reescribiendo.
+  const pendiente = ideacion.estado === "esperando_revision" && hugoContestando(ideacion.conversacion) ? ideacion.conversacion.at(-1)!.id : null;
+  const edicion = useEdicionEnVivo(ideacion.id, pendiente);
 
   const agregarAlAjuste = (texto: string) => {
     espacio?.enviarAAjustes(texto);
@@ -62,7 +68,8 @@ export function MesaIdeacion({
 
       <div className={TARJETA}>
         <VistaPerfilIdea
-          perfil={ideacion.perfil}
+          perfil={normalizarPerfil(ideacion.perfil)}
+          edicion={edicion}
           investigacion={ideacion.investigacion}
           busquedasWeb={ideacion.busquedasWeb}
           documentosOmitidos={ideacion.documentosOmitidos}

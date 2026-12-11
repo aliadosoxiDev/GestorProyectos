@@ -121,9 +121,17 @@ export type EventoIdea =
   | { tipo: "validacion"; en: string; ronda: number; pasa: boolean; resumen: string; altas: number; observaciones: number };
 
 /**
+ * Un campo del perfil que Hugo reescribió en el hilo sin lanzar otra versión.
+ * `campo` es una clave de `CAMPOS_EDITABLES` y `indice`, la posición (desde 1)
+ * del elemento si el campo es una lista.
+ */
+export type CambioPerfil = { campo: string; indice: number | null; antes: string; despues: string };
+
+/**
  * Un mensaje del hilo sobre una idea ya propuesta: lo que escribió el equipo y
  * lo que contestó Hugo. Si Hugo entendió un cambio concreto, `ajuste` trae la
- * instrucción con que lanzó la nueva versión.
+ * instrucción con que lanzó la nueva versión. Si el cambio era de redacción,
+ * `edicion` trae lo que cambió en el perfil de esta misma versión.
  */
 export type MensajeIdea = {
   id: string;
@@ -134,6 +142,8 @@ export type MensajeIdea = {
   /** Quién escribió, si fue el equipo. */
   autor: string | null;
   ajuste: string | null;
+  /** Campos del perfil que Hugo reescribió con este mensaje. */
+  edicion?: CambioPerfil[];
   /** Hugo no pudo responder. */
   error?: boolean;
 };

@@ -9,7 +9,8 @@ import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos
 import { validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
-import { MAX_RONDAS, textoObservaciones } from "@/features/ideacion/validacion";
+import { normalizarPerfil, revisarForma } from "@/features/ideacion/forma";
+import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -27,7 +28,7 @@ type Revision = Awaited<ReturnType<typeof validarPerfil>>;
  * Agente de ideación con validador:
  *   investigación en internet (o la de la idea anterior, si es un ajuste) →
  *   ideador (que puede preguntar al equipo y
- *   esperar sus respuestas) → validador → (si no pasa, el ideador corrige con
+ *   esperar sus respuestas) → revisión de forma por código → validador → (si no pasa, el ideador corrige con
  *   sus observaciones, una vez) → revisión humana.
  *
  * Cada `step.run` es durable: si un paso falla, Inngest reintenta solo ese y
@@ -138,7 +139,8 @@ export const idearProyectoFn = inngest.createFunction(
               ? { tipo: "propuesta", ronda: numero, nombre: resultado.perfil.nombre }
               : { tipo: "preguntas", cantidad: resultado.preguntas.length },
           );
-          return resultado;
+          // Los nulos escritos como texto ("null", "$0") quedan como null de verdad.
+          return { ...resultado, perfil: resultado.perfil && normalizarPerfil(resultado.perfil) };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;
@@ -190,6 +192,14 @@ export const idearProyectoFn = inngest.createFunction(
 
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
         await avanzar({ estado: "validando" });
+        // Un campo sin contenido real (el nombre del campo, "null") vuelve al
+        // ideador sin gastar el validador: el código lo detecta solo.
+        const forma = revisarForma(propuesta.perfil!);
+        if (forma.length > 0) {
+          const validacion = dictamen({ resumen: "La propuesta tiene campos sin contenido real.", observaciones: forma });
+          await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
+          return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
+        }
         const { proyecto, documentos, respuestas } = await insumos();
         try {
           const resultado = await validarPerfil({

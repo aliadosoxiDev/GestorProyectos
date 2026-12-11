@@ -5,6 +5,7 @@ import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
+import { CLAVES_CAMPOS_EDITABLES } from "./edicion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
@@ -67,16 +68,31 @@ export const mensajeIdeaSchema = z.object({
   ...eleccionModeloSchema.shape,
 });
 
-/** Cómo contesta Hugo en el hilo: responde, o entiende un cambio concreto y lanza otra versión. */
+/** Cómo contesta Hugo en el hilo: responde, edita la redacción del perfil o lanza otra versión. */
 export const respuestaHiloSchema = z.object({
   tipo: z
-    .enum(["respuesta", "ajuste"])
-    .describe("respuesta si pregunta, opina o el cambio es ambiguo. ajuste si pide un cambio concreto a la idea."),
+    .enum(["respuesta", "edicion", "ajuste"])
+    .describe(
+      "respuesta si pregunta, opina o el cambio es ambiguo. edicion si pide cambiar la redacción de campos de texto sin cambiar el alcance. ajuste si pide otro cambio concreto a la idea.",
+    ),
   texto: z.string().describe("Lo que Hugo le dice al equipo."),
+  cambios: z
+    .array(
+      z.object({
+        campo: z.enum(CLAVES_CAMPOS_EDITABLES).describe("Campo del perfil que reescribes."),
+        indice: z
+          .number()
+          .nullable()
+          .describe("En causas, efectos, objetivosEspecificos y productos, la posición del elemento que reescribes (1 es el primero). null en los demás campos."),
+        texto: z.string().describe("El texto final y completo del campo o del elemento, listo para quedar en el perfil."),
+      }),
+    )
+    .nullable()
+    .describe("Si es edicion, cada campo que cambia con su texto final. null si es respuesta o ajuste."),
   ajuste: z
     .string()
     .nullable()
-    .describe("Si es ajuste, la instrucción completa para rehacer el perfil, entendible sin la conversación. null si es respuesta."),
+    .describe("Si es ajuste, la instrucción completa para rehacer el perfil, entendible sin la conversación. null si es respuesta o edicion."),
 });
 
 export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;

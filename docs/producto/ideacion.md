@@ -54,6 +54,13 @@ expediente, se crea en Estructuración y no pasa por aquí.
      Si nadie responde en 7 días, la ideación queda fallida. Las respuestas son decisiones del
      equipo: el ideador y el validador las leen como parte de la ficha y una ideación de ajustes
      las hereda de la idea en que se basa.
+   - **Revisa la forma** por código (`features/ideacion/forma.ts`): un modelo pequeño a veces
+     llena un campo con el nombre del campo (`problema_central`) o escribe `"null"` o `$0` como
+     texto. `normalizarPerfil` deja como null de verdad los nulos escritos como texto (costo,
+     vínculo con la emergencia, fuentes) y `revisarForma` marca con severidad alta los campos que
+     cuentan el proyecto sin una frase real (nombre, resumen, problema, objetivo general,
+     alternativa, causas, efectos y objetivos). Si hay alguno, la versión vuelve al ideador sin
+     gastar el validador.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
      clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
      o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
@@ -106,8 +113,19 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
   el cambio es ambiguo propone versiones para elegir. No lee los documentos del expediente: para
   eso está Consultas.
-- **Ajuste**: un cambio concreto, aunque venga como pregunta o como la elección de una de sus
-  propuestas. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
+- **Edición**: un cambio de redacción que no cambia el proyecto, como reescribir el problema
+  central, precisar una causa o elegir una de las redacciones que Hugo propuso. Hugo reescribe él
+  mismo esos campos (`cambios`, con el texto final de cada uno) y los que el cambio arrastra, como
+  el objetivo general si cambió el problema. No hay otra versión ni otra validación: el perfil se
+  actualiza en la misma ideación y el mensaje guarda en `edicion` cada campo con su texto anterior
+  y el nuevo, que el hilo muestra como *antes y después*. Solo se editan los campos de
+  `CAMPOS_EDITABLES` (`features/ideacion/edicion.ts`). En las listas se reescribe un elemento que
+  existe, sin agregar ni quitar. `aplicarCambios` descarta lo que no cambia nada o dejaría el
+  campo sin contenido real. La edición solo se aplica si la idea sigue en revisión: sobre una
+  aprobada, o si se aprueba mientras Hugo escribe, los mismos textos van como ajuste a otra
+  versión (`ajusteDesdeCambios`).
+- **Ajuste**: un cambio que cambia el proyecto (alcance, población, alternativa, clasificación,
+  cifras o fuentes, o agregar y quitar causas u objetivos), aunque venga como pregunta. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
   revisión) y lanza otra ideación basada en ella con su instrucción como indicaciones. Si mientras
   contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
   aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
@@ -128,6 +146,11 @@ La respuesta se ve mientras Hugo la escribe: `conversar-idea` publica el texto p
 de Inngest Realtime de la ideación (`features/ideacion/canal.ts`) y el hilo lo muestra con
 `RespuestaEnVivo`, que pide su token con la Server Action `tokenHiloIdea`. Al guardar la respuesta
 publica `listo` y el hilo se refresca. Si el canal no conecta, el refresco periódico la trae igual.
+
+Una edición también se ve en la ficha mientras Hugo la escribe: el canal publica los cambios
+parciales en el tópico `edicion` y el perfil de la izquierda (`useEdicionEnVivo` y `CampoVivo` en
+`features/ideacion/components/edicion-en-vivo.tsx`) muestra el texto nuevo resaltado en su campo,
+con el cursor de Hugo al final, y se lleva la vista a la pestaña y al campo que está escribiendo.
 
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
 Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Lo que se manda a ajustes desde el

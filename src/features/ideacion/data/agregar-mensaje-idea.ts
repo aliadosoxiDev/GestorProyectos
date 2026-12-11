@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { ideaciones, type MensajeIdea } from "@/db/schema";
+import { ideaciones, type MensajeIdea, type PerfilIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "../conversacion";
 
 /**
@@ -10,26 +10,32 @@ import { ESPERA_RESPUESTA_HUGO_MS } from "../conversacion";
  * cada mensaje tiene su respuesta. Uno de Hugo con `respondeA` solo entra si
  * ese sigue siendo el último mensaje del equipo: si el equipo escribió otro
  * mientras Hugo tardaba, la respuesta llegaría fuera de orden y se descarta.
+ * Si Hugo reescribió campos del perfil, `perfil` lo guarda en la misma
+ * escritura, y solo si la idea sigue en revisión: una aprobada no se toca.
  * Devuelve si se agregó.
  */
 export async function agregarMensajeIdea({
   ideacionId,
   mensaje,
   respondeA,
+  perfil,
 }: {
   ideacionId: string;
   mensaje: MensajeIdea;
   /** Id del mensaje del equipo que contesta Hugo. */
   respondeA?: string;
+  /** El perfil con los cambios que hizo Hugo en este mensaje. */
+  perfil?: PerfilIdea;
 }) {
   const nuevo = sql`${ideaciones.conversacion} || ${JSON.stringify([mensaje])}::jsonb`;
   if (mensaje.de === "hugo") {
     const filas = await db
       .update(ideaciones)
-      .set({ conversacion: nuevo })
+      .set(perfil ? { conversacion: nuevo, perfil } : { conversacion: nuevo })
       .where(
         and(
           eq(ideaciones.id, ideacionId),
+          perfil ? eq(ideaciones.estado, "esperando_revision") : undefined,
           respondeA
             ? sql`(
                 select m ->> 'id'

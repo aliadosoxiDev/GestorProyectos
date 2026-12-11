@@ -34,6 +34,8 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { cn } from "@/lib/utils";
+import type { CampoEditable } from "../edicion";
+import { CampoVivo, campoActivo, ProveedorEdicion, type EdicionEnVivo } from "./edicion-en-vivo";
 
 type PestanaPerfil = "planteamiento" | "clasificacion" | "pendientes" | "evidencia";
 
@@ -55,16 +57,28 @@ export function VistaPerfilIdea({
   busquedasWeb = 0,
   documentosOmitidos = [],
   onPedirAjusteDeDato,
+  edicion,
 }: {
   perfil: PerfilIdea;
   investigacion?: string | null;
   busquedasWeb?: number;
   documentosOmitidos?: string[];
   onPedirAjusteDeDato?: (texto: string) => void;
+  /** Campos que Hugo está reescribiendo desde el hilo. */
+  edicion?: EdicionEnVivo;
 }) {
   const [pestana, setPestana] = useState<PestanaPerfil>("planteamiento");
   const reducir = useReducedMotion();
   const c = perfil.clasificacion;
+
+  // Si Hugo empieza a escribir en un campo de otra pestaña, la vista va hasta allá.
+  const activo = edicion ? campoActivo(edicion)?.campo : undefined;
+  const [activoPrevio, setActivoPrevio] = useState(activo);
+  if (activo !== activoPrevio) {
+    setActivoPrevio(activo);
+    const destino = activo && Object.hasOwn(PESTANA_DE_CAMPO, activo) ? PESTANA_DE_CAMPO[activo as CampoEditable] : null;
+    if (destino) setPestana(destino);
+  }
 
   const modalidadNombre = c.modalidad ? MODALIDADES_PROYECTO[c.modalidad].nombre : null;
   const lineaNombre = c.lineaInversion ? NOMBRES_LINEA_INVERSION[c.lineaInversion] : null;
@@ -117,6 +131,7 @@ export function VistaPerfilIdea({
   ];
 
   return (
+    <ProveedorEdicion value={edicion ?? { cambios: [], escribiendo: false }}>
     <div className="space-y-6">
       {/* Cabecera ejecutiva */}
       <div className="space-y-3">
@@ -138,8 +153,8 @@ export function VistaPerfilIdea({
         </div>
 
         <div className="space-y-1.5">
-          <h3 className="text-lg leading-snug font-semibold text-slate-900 dark:text-slate-100">{perfil.nombre}</h3>
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{perfil.resumen}</p>
+          <h3 className="text-lg leading-snug font-semibold text-slate-900 dark:text-slate-100"><CampoVivo campo="nombre">{perfil.nombre}</CampoVivo></h3>
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300"><CampoVivo campo="resumen">{perfil.resumen}</CampoVivo></p>
         </div>
 
         {/* Tira de métricas clave para escanear en 3 segundos */}
@@ -161,7 +176,7 @@ export function VistaPerfilIdea({
           <MetricaClave
             icono={<MapPin size={15} className="text-rose-600 dark:text-rose-400" />}
             etiqueta="Localización"
-            valor={perfil.localizacion}
+            valor={<CampoVivo campo="localizacion">{perfil.localizacion}</CampoVivo>}
             detalle={perfil.localizacion}
           />
           <MetricaClave
@@ -225,8 +240,26 @@ export function VistaPerfilIdea({
         </motion.div>
       </AnimatePresence>
     </div>
+    </ProveedorEdicion>
   );
 }
+
+/** Pestaña donde se ve cada campo editable. Null si está en la cabecera, que siempre se ve. */
+const PESTANA_DE_CAMPO: Record<CampoEditable, PestanaPerfil | null> = {
+  nombre: null,
+  resumen: null,
+  localizacion: null,
+  problema: "planteamiento",
+  objetivoGeneral: "planteamiento",
+  causas: "planteamiento",
+  efectos: "planteamiento",
+  objetivosEspecificos: "planteamiento",
+  alternativa: "planteamiento",
+  productos: "planteamiento",
+  poblacion: "planteamiento",
+  vinculoEmergencia: "planteamiento",
+  justificacion: "clasificacion",
+};
 
 function MetricaClave({
   icono,
@@ -237,7 +270,7 @@ function MetricaClave({
 }: {
   icono: ReactNode;
   etiqueta: string;
-  valor: string;
+  valor: ReactNode;
   detalle: string;
   apagado?: boolean;
 }) {
@@ -266,7 +299,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid items-stretch gap-2.5 md:grid-cols-[1fr_auto_1fr]">
         <div className="rounded-xl border border-amber-200/80 bg-amber-50/45 p-4 dark:border-amber-500/20 dark:bg-amber-950/15">
           <h4 className="text-xs font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-300">Problema central</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{perfil.problema}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="problema">{perfil.problema}</CampoVivo></p>
         </div>
 
         <div className="flex items-center justify-center text-slate-400 dark:text-slate-500" aria-hidden="true">
@@ -278,7 +311,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
 
         <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/45 p-4 dark:border-emerald-500/20 dark:bg-emerald-950/15">
           <h4 className="text-xs font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">Objetivo general</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{perfil.objetivoGeneral}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="objetivoGeneral">{perfil.objetivoGeneral}</CampoVivo></p>
         </div>
       </div>
 
@@ -286,11 +319,11 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Causas</h4>
-          <ListaNumerada items={perfil.causas} vacio="Sin causas registradas." />
+          <ListaNumerada campo="causas" items={perfil.causas} vacio="Sin causas registradas." />
         </div>
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Efectos</h4>
-          <ListaNumerada items={perfil.efectos} vacio="Sin efectos registrados." />
+          <ListaNumerada campo="efectos" items={perfil.efectos} vacio="Sin efectos registrados." />
         </div>
       </div>
 
@@ -298,12 +331,12 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Objetivos específicos</h4>
-          <ListaNumerada items={perfil.objetivosEspecificos} vacio="Sin objetivos específicos." />
+          <ListaNumerada campo="objetivosEspecificos" items={perfil.objetivosEspecificos} vacio="Sin objetivos específicos." />
         </div>
         <div className={cn(TARJETA_INTERNA, "space-y-3")}>
           <div>
             <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Alternativa propuesta</h4>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{perfil.alternativa.descripcion}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="alternativa">{perfil.alternativa.descripcion}</CampoVivo></p>
           </div>
           {perfil.alternativa.productos.length > 0 && (
             <div className="space-y-1.5 border-t border-slate-200/70 pt-3 dark:border-white/10">
@@ -312,7 +345,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
                 {perfil.alternativa.productos.map((producto, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-slate-800 dark:text-slate-200">
                     <PackageCheck size={15} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
-                    <span>{producto}</span>
+                    <span><CampoVivo campo="productos" indice={i + 1}>{producto}</CampoVivo></span>
                   </li>
                 ))}
               </ul>
@@ -325,7 +358,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Población beneficiaria</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{perfil.poblacion.descripcion}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="poblacion">{perfil.poblacion.descripcion}</CampoVivo></p>
           {perfil.poblacion.cantidad !== null && (
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               {formatoNumero.format(perfil.poblacion.cantidad)} personas
@@ -346,7 +379,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       {perfil.vinculoEmergencia && (
         <div className="rounded-xl border border-violet-200/80 bg-violet-50/45 p-4 dark:border-violet-500/20 dark:bg-violet-950/20">
           <h4 className="text-xs font-semibold tracking-wide text-violet-800 uppercase dark:text-violet-300">Vínculo con la emergencia</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{perfil.vinculoEmergencia}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="vinculoEmergencia">{perfil.vinculoEmergencia}</CampoVivo></p>
         </div>
       )}
 
@@ -367,7 +400,7 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
   );
 }
 
-function ListaNumerada({ items, vacio }: { items: string[]; vacio: string }) {
+function ListaNumerada({ campo, items, vacio }: { campo: CampoEditable; items: string[]; vacio: string }) {
   if (items.length === 0) return <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{vacio}</p>;
   return (
     <ol className="mt-2 space-y-2">
@@ -376,7 +409,9 @@ function ListaNumerada({ items, vacio }: { items: string[]; vacio: string }) {
           <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-white text-[11px] font-semibold tabular-nums text-slate-500 ring-1 ring-slate-200 dark:bg-white/5 dark:text-slate-300 dark:ring-white/10">
             {i + 1}
           </span>
-          <span>{item}</span>
+          <span>
+            <CampoVivo campo={campo} indice={i + 1}>{item}</CampoVivo>
+          </span>
         </li>
       ))}
     </ol>
@@ -437,7 +472,7 @@ function VistaClasificacion({
       <div className={TARJETA_INTERNA}>
         <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Justificación normativa</h4>
         <p className="mt-2 border-l-2 border-blue-500/40 pl-3.5 text-sm leading-relaxed text-slate-700 dark:border-blue-400/40 dark:text-slate-200">
-          {justificacion}
+          <CampoVivo campo="justificacion">{justificacion}</CampoVivo>
         </p>
       </div>
     </div>

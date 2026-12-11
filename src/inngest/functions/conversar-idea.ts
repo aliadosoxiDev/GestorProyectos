@@ -1,4 +1,6 @@
 import { NonRetriableError } from "inngest";
+import type { CambioPerfil, MensajeIdea, PerfilIdea } from "@/db/schema";
+import { ajusteDesdeCambios, aplicarCambios } from "@/features/ideacion/edicion";
 import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
@@ -22,9 +24,10 @@ async function enVivo(publicar: () => Promise<void>) {
 
 /**
  * Hugo contesta lo que el equipo escribió sobre una idea ya propuesta. Si es
- * una pregunta, responde en el hilo. Si es un cambio concreto, deja la idea con
- * ajustes pedidos (si estaba en revisión) y lanza otra ideación basada en ella,
- * que reusa su investigación.
+ * una pregunta, responde en el hilo. Si es un cambio de redacción, reescribe
+ * esos campos en la misma versión y se ven cambiar en vivo en la ficha. Si es
+ * otro cambio concreto, deja la idea con ajustes pedidos (si estaba en
+ * revisión) y lanza otra ideación basada en ella, que reusa su investigación.
  */
 export const conversarIdeaFn = inngest.createFunction(
   {
@@ -75,21 +78,38 @@ export const conversarIdeaFn = inngest.createFunction(
           anteriores,
           eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
+          alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
         });
-        const guardada = await agregarMensajeIdea({
-          ideacionId,
-          respondeA: mensajeId,
-          mensaje: {
-            id: crypto.randomUUID(),
-            de: "hugo",
-            texto: salida.texto,
-            en: new Date().toISOString(),
-            autor: null,
-            ajuste: salida.ajuste,
-          },
-        });
+
+        // Una edición se aplica en esta misma versión si sigue en revisión. Si
+        // ya se aprobó, el cambio de redacción va como ajuste a otra versión.
+        let texto = salida.texto;
+        let ajuste = salida.tipo === "ajuste" ? salida.ajuste : null;
+        let edicion: { perfil: PerfilIdea; cambios: CambioPerfil[] } | null = null;
+        if (salida.tipo === "edicion") {
+          const aplicada = aplicarCambios(ideacion.perfil, salida.cambios);
+          if (ideacion.estado !== "esperando_revision") ajuste = ajusteDesdeCambios(salida.cambios);
+          else if (aplicada.cambios.length > 0) edicion = aplicada;
+          else texto += "\n\nNo pude aplicar el cambio en la ficha. Dime el texto exacto que debe quedar.";
+        }
+
+        const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion">, perfil?: PerfilIdea) =>
+          agregarMensajeIdea({
+            ideacionId,
+            respondeA: mensajeId,
+            perfil,
+            mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra },
+          });
+        let guardada = edicion
+          ? await responder({ ajuste: null, edicion: edicion.cambios }, edicion.perfil)
+          : await responder({ ajuste });
+        // Si la idea se aprobó mientras Hugo escribía, la edición pasa a otra versión.
+        if (!guardada && edicion && salida.tipo === "edicion") {
+          ajuste = ajusteDesdeCambios(salida.cambios);
+          guardada = await responder({ ajuste });
+        }
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { ...salida, guardada, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
+        return { tipo: salida.tipo, ajuste, guardada, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
       } finally {
         await flushTelemetria();
       }
