@@ -27,7 +27,7 @@ const SUGERENCIAS = [
 ] as const;
 
 const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
-  idear: "Cuéntale a Hugo qué idea buscas o envía para idear con la ficha",
+  idear: "Indicaciones para la idea (opcional)",
   trabajando: "Hugo está trabajando en la idea",
   pensando: "Hugo está contestando",
   preguntas: "Responde con tus palabras o elige opciones arriba",
@@ -330,6 +330,9 @@ export function AgenteIdeacion({
             onStop={detener}
             disabled={modo === "trabajando" || modo === "pensando" || pendiente}
             allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
+            // Idear lanza la investigación y el perfil completos: solo con el botón, nunca con un Enter al saludar.
+            sendLabel={modo === "idear" ? "Idear" : undefined}
+            enterSends={modo !== "idear"}
             maxLength={3000}
             placeholder={PLACEHOLDER[modo]}
             ariaLabel="Mensaje para el agente ideador"
@@ -347,7 +350,7 @@ function Bienvenida({ editable }: { editable: boolean }) {
       <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">Agente ideador</h3>
       <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
         {editable
-          ? "Investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador. Cuéntale qué buscas o envía para que parta de la ficha."
+          ? "Investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador. Pulsa Idear para que parta de la ficha, con indicaciones si quieres. Para preguntarle algo a Hugo, usa Consultas."
           : "Este proyecto no pasó por el agente de ideación."}
       </p>
     </div>

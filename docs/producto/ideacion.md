@@ -98,7 +98,9 @@ y cada dictamen del validador. Se muestra plegado en una línea con su resumen, 
 trabaja. Las ideaciones anteriores a la traza muestran solo sus totales (búsquedas y versiones).
 
 Hay un solo compositor abajo y lo que se escribe depende del momento (`modoCompositor`): sin idea,
-o con la idea fallida, lanza una ideación con eso como indicaciones. Con preguntas abiertas,
+o con la idea fallida, lo escrito son indicaciones y la ideación solo arranca con el botón *Idear*.
+Enter ahí hace salto de línea, para que un saludo no lance la investigación. Antes de la primera
+idea no hay conversación: para preguntarle algo a Hugo está Consultas. Con preguntas abiertas,
 responde. Mientras Hugo trabaja, el botón de enviar lo detiene. Con la idea propuesta (en revisión
 o aprobada) el mensaje va a Hugo, y en revisión *Aprobar idea* queda como acción a la mano.
 

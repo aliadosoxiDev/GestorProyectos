@@ -490,6 +490,13 @@
     transform 160ms var(--pb-ease-out);
 }
 
+.prompt-bar__send[data-label] {
+  width: auto;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .prompt-bar__send:disabled {
   cursor: default;
 }

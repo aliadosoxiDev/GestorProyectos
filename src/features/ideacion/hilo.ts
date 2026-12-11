@@ -171,7 +171,7 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
 export type ModoCompositor = "idear" | "trabajando" | "pensando" | "preguntas" | "revision" | "conversar" | "cerrado";
 
 /**
- * - idear: lo escrito lanza una ideación (no hay idea, o falló).
+ * - idear: el botón Idear lanza una ideación con lo escrito como indicaciones (no hay idea, o falló). Enter no la lanza.
  * - revision y conversar: lo escrito va a Hugo, que responde o lanza un ajuste. En revisión además se puede aprobar.
  * - preguntas: lo escrito responde las preguntas de Hugo.
  * - trabajando y pensando: Hugo está en una corrida o contestando un mensaje.

@@ -76,6 +76,10 @@ export type PromptBarProps = {
   disabled?: boolean;
   /** Permite enviar con el campo vacío. */
   allowEmpty?: boolean;
+  /** Texto del botón de enviar en lugar de la flecha, para una acción concreta como "Idear". */
+  sendLabel?: string;
+  /** En false, Enter hace salto de línea y solo el botón envía. */
+  enterSends?: boolean;
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** Devuelve el nombre de los archivos adjuntados. */
   onAttach?: () => Promise<string | string[] | null | undefined> | string | string[] | null | undefined;
@@ -228,6 +232,8 @@ export function PromptBar({
   onValueChange,
   disabled = false,
   allowEmpty = false,
+  sendLabel,
+  enterSends = true,
   inputRef: inputRefExterno,
   onAttach,
   onDictate,
@@ -605,7 +611,7 @@ export function PromptBar({
       }
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (enterSends && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
     }
@@ -873,8 +879,9 @@ export function PromptBar({
             type="button"
             className="prompt-bar__send"
             disabled={!armed}
-            aria-label={busy ? "Detener" : "Enviar"}
+            aria-label={busy ? "Detener" : (sendLabel ?? "Enviar")}
             data-armed={armed ? "" : undefined}
+            data-label={sendLabel && !busy ? "" : undefined}
             data-pressed={pressed ? "" : undefined}
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={down}
@@ -886,7 +893,11 @@ export function PromptBar({
               else send();
             }}
           >
-            <SendGlyph busy={busy} morphDuration={morphDuration} squash={squash} tilt={tilt} />
+            {sendLabel && !busy ? (
+              sendLabel
+            ) : (
+              <SendGlyph busy={busy} morphDuration={morphDuration} squash={squash} tilt={tilt} />
+            )}
           </button>
         </div>
       </div>
