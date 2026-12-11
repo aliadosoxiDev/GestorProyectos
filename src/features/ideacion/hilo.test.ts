@@ -132,6 +132,8 @@ describe("conversación sobre la idea", () => {
       AHORA,
     );
     expect(tipos(items)).toEqual(["pedido", "trabajo", "resultado", "mensaje", "mensaje", "revision", "mensaje", "pensando"]);
+    // La respuesta en vivo se suscribe al mensaje que Hugo está contestando.
+    expect(items.at(-1)).toMatchObject({ tipo: "pensando", ideacionId: "a", mensajeId: "equipo-1" });
   });
 
   it("no repite como revisión ni como pedido un ajuste que Hugo lanzó desde el hilo", () => {

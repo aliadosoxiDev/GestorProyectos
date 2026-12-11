@@ -7,8 +7,18 @@ import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revisi
 import { responderEnHilo } from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
+import { canalHiloIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
 import { ideacionMensaje, ideacionSolicitada } from "../events";
+
+/** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
+async function enVivo(publicar: () => Promise<void>) {
+  try {
+    await publicar();
+  } catch (err) {
+    console.warn("conversar-idea: no se pudo publicar en vivo:", err);
+  }
+}
 
 /**
  * Hugo contesta lo que el equipo escribió sobre una idea ya propuesta. Si es
@@ -49,6 +59,7 @@ export const conversarIdeaFn = inngest.createFunction(
       const hasta = ideacion.conversacion.findIndex((m) => m.id === mensajeId);
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
       const mensaje = ideacion.conversacion[hasta];
+      const canal = canalHiloIdea(ideacionId);
 
       try {
         const salida = await responderEnHilo({
@@ -59,6 +70,7 @@ export const conversarIdeaFn = inngest.createFunction(
           respuestas: ideacion.respuestas,
           conversacion: ideacion.conversacion.slice(0, hasta + 1),
           anteriores,
+          alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
         });
         await agregarMensajeIdea({
           ideacionId,
@@ -71,6 +83,7 @@ export const conversarIdeaFn = inngest.createFunction(
             ajuste: salida.ajuste,
           },
         });
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         return { ...salida, proyectoId: proyecto.id, autor: mensaje.autor, estado: ideacion.estado, respuestas: ideacion.respuestas };
       } finally {
         await flushTelemetria();

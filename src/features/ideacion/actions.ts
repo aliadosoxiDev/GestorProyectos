@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import type { RespuestaIdea } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
+import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
+import { canalHiloIdea } from "./canal";
 import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeIdea } from "./data/agregar-mensaje-idea";
@@ -173,4 +175,11 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
 
   await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId }));
   refresh();
+}
+
+/** Token para ver en vivo lo que Hugo escribe en el hilo de una idea. */
+export async function tokenHiloIdea(ideacionId: string) {
+  await requireUser();
+  const id = z.uuid().parse(ideacionId);
+  return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "listo"] });
 }

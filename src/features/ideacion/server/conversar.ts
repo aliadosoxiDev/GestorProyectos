@@ -1,6 +1,6 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output, type ModelMessage } from "ai";
+import { Output, streamText, type ModelMessage } from "ai";
 import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { textoHistoria, type VersionAnterior } from "../conversacion";
@@ -18,6 +18,9 @@ Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El 
 
 Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" es null cuando el tipo es "respuesta".`;
 
+/** Cada cuánto se publica el texto parcial de Hugo. */
+const INTERVALO_MS = 150;
+
 /** Contesta el último mensaje del equipo sobre una idea ya propuesta, o lo convierte en un ajuste. */
 export async function responderEnHilo({
   proyecto,
@@ -27,6 +30,7 @@ export async function responderEnHilo({
   respuestas,
   conversacion,
   anteriores,
+  alEscribir,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -36,6 +40,8 @@ export async function responderEnHilo({
   conversacion: MensajeIdea[];
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
   anteriores: VersionAnterior[];
+  /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
+  alEscribir?: (texto: string) => Promise<void>;
 }): Promise<RespuestaHilo> {
   const contexto = [
     textoFicha(proyecto),
@@ -57,7 +63,8 @@ export async function responderEnHilo({
   ];
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async () => {
-    const resultado = await generateText({
+    let fallo: unknown = null;
+    const resultado = streamText({
       model: await modelo("asistente"),
       instructions: INSTRUCCIONES,
       messages: mensajes,
@@ -65,11 +72,30 @@ export async function responderEnHilo({
       maxOutputTokens: 4_000,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: "conversar-idea" },
+      onError: ({ error }) => {
+        fallo = error;
+      },
     });
-    if (resultado.finishReason !== "stop") {
-      throw new Error(`La respuesta en el hilo terminó con finishReason=${resultado.finishReason}`);
+
+    // Publica el texto a medida que crece, sin saturar el canal: como mucho cada INTERVALO_MS.
+    let publicado = "";
+    let ultimaVez = 0;
+    for await (const parcial of resultado.partialOutputStream) {
+      const texto = parcial?.texto;
+      if (!alEscribir || !texto || texto === publicado || Date.now() - ultimaVez < INTERVALO_MS) continue;
+      publicado = texto;
+      ultimaVez = Date.now();
+      await alEscribir(texto);
     }
-    const { tipo, texto, ajuste } = resultado.output;
+    if (fallo) throw fallo;
+
+    const finishReason = await resultado.finishReason;
+    if (finishReason !== "stop") {
+      throw new Error(`La respuesta en el hilo terminó con finishReason=${finishReason}`);
+    }
+    const salida = await resultado.output;
+    if (alEscribir && salida.texto !== publicado) await alEscribir(salida.texto);
+    const { tipo, texto, ajuste } = salida;
     // Un ajuste sin instrucción no sirve para rehacer el perfil: queda como respuesta.
     return tipo === "ajuste" && ajuste?.trim() ? { tipo, texto, ajuste: ajuste.trim() } : { tipo: "respuesta" as const, texto, ajuste: null };
   });

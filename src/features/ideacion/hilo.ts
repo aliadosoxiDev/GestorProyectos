@@ -38,7 +38,7 @@ export type ItemHilo =
   | { tipo: "revision"; id: string; en: Date; propio: boolean; aprobada: boolean; comentario: string | null }
   | { tipo: "mensaje"; id: string; en: Date; mensaje: MensajeIdea; propio: boolean }
   /** Hugo está contestando el último mensaje del equipo. */
-  | { tipo: "pensando"; id: string };
+  | { tipo: "pensando"; id: string; ideacionId: string; mensajeId: string };
 
 /** Lo que respondió el equipo en esta corrida: va al final de `respuestas`, después de lo heredado. */
 function respuestasDeLaCorrida(i: IdeacionHilo, preguntas: PreguntaIdea[]): RespuestaIdea[] {
@@ -130,7 +130,10 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
       });
     }
     items.push(...posteriores.sort((a, b) => a.en.getTime() - b.en.getTime()));
-    if (hugoContestando(i.conversacion, ahora)) items.push({ tipo: "pensando", id: `${i.id}:pensando` });
+    const pendiente = i.conversacion.at(-1);
+    if (pendiente && hugoContestando(i.conversacion, ahora)) {
+      items.push({ tipo: "pensando", id: `${i.id}:pensando`, ideacionId: i.id, mensajeId: pendiente.id });
+    }
   }
   return items;
 }

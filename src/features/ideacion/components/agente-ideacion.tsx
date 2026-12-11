@@ -14,6 +14,7 @@ import { MarkdownIA } from "@/components/markdown-ia";
 import { cancelarIdea, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
 import { PREGUNTA_NOTA } from "../preguntas";
+import { RespuestaEnVivo } from "./respuesta-en-vivo";
 
 const SUGERENCIAS = [
   "Enfocarse en la zona rural",
@@ -179,7 +180,7 @@ export function AgenteIdeacion({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <AutoRefresco activo={modo === "trabajando" || modo === "pensando"} cadaMs={modo === "pensando" ? 1500 : 3000} />
+      <AutoRefresco activo={modo === "trabajando" || modo === "pensando"} cadaMs={modo === "pensando" ? 5000 : 3000} />
       <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {items.length === 0 && !enviando ? (
           <Bienvenida editable={editable} />
@@ -494,9 +495,7 @@ function EntradaHilo({
     }
 
     case "pensando":
-      return (
-        <ThoughtLine label="Hugo está contestando…" working fontSize={13} showTimer={false} className="text-slate-500 dark:text-slate-400" />
-      );
+      return <RespuestaEnVivo ideacionId={item.ideacionId} mensajeId={item.mensajeId} />;
 
     case "revision":
       return (

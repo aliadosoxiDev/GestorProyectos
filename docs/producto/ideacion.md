@@ -120,6 +120,11 @@ conversación, y al contestar lee también las versiones de las que viene la ide
 Solo se le escribe sobre la última versión de la idea (`escribirAHugo` lo verifica), así nunca
 quedan dos ideaciones corriendo en el mismo proyecto.
 
+La respuesta se ve mientras Hugo la escribe: `conversar-idea` publica el texto parcial en el canal
+de Inngest Realtime de la ideación (`features/ideacion/canal.ts`) y el hilo lo muestra con
+`RespuestaEnVivo`, que pide su token con la Server Action `tokenHiloIdea`. Al guardar la respuesta
+publica `listo` y el hilo se refresca. Si el canal no conecta, el refresco periódico la trae igual.
+
 Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
 Si a los 5 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Lo que se manda a ajustes desde el
 perfil de la izquierda o desde Consultas llega a este compositor.
