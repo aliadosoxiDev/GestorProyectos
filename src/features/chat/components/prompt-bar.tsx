@@ -323,13 +323,15 @@ export function PromptBar({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [plusOpen, modelOpen, effortOpen]);
 
-  // El área de texto crece con el contenido hasta `maxRows` líneas.
+  // El área de texto crece con el contenido hasta `maxRows` líneas. Si la barra
+  // se monta oculta (p. ej. en una pestaña inactiva), `scrollHeight` vale 0, por
+  // eso el alto nunca baja de una línea.
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "0px";
     const max = LINE * maxRows;
-    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+    el.style.height = `${Math.max(LINE, Math.min(el.scrollHeight, max))}px`;
     el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
   }, [draft, maxRows]);
 
