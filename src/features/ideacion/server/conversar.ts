@@ -2,7 +2,8 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { Output, streamText, type ModelMessage } from "ai";
 import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
-import { opcionesAnthropic } from "@/lib/ai/models";
+import type { Esfuerzo } from "@/features/chat/schemas";
+import { CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { textoHistoria, type VersionAnterior } from "../conversacion";
 import { textoDecisiones } from "../preguntas";
 import { respuestaHiloSchema, type EleccionModelo, type RespuestaHilo } from "../schemas";
@@ -21,6 +22,18 @@ Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Ma
 
 /** Cada cuánto se publica el texto parcial de Hugo. */
 const INTERVALO_MS = 150;
+
+/**
+ * Tope de salida según el esfuerzo: en Claude el razonamiento cuenta dentro
+ * del tope, y con esfuerzo alto 4000 tokens cortan la respuesta a medias.
+ */
+const MAX_SALIDA: Record<Esfuerzo, number> = {
+  low: 4_000,
+  medium: 8_000,
+  high: 16_000,
+  xhigh: 32_000,
+  max: 32_000,
+};
 
 /** Contesta el último mensaje del equipo sobre una idea ya propuesta, o lo convierte en un ajuste. */
 export async function responderEnHilo({
@@ -59,13 +72,17 @@ export async function responderEnHilo({
     .filter(Boolean)
     .join("\n\n");
 
+  // Dos puntos de caché: el contexto (igual en todos los turnos) y el último
+  // mensaje, para que el turno siguiente lea del caché toda la conversación previa.
   const mensajes: ModelMessage[] = [
-    { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.` },
+    { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
     { role: "assistant", content: "Listo, tengo la idea a la mano." },
     ...conversacion.map(
       (m): ModelMessage => (m.de === "equipo" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto }),
     ),
   ];
+  const ultimo = mensajes.at(-1);
+  if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async () => {
     let fallo: unknown = null;
@@ -74,7 +91,7 @@ export async function responderEnHilo({
       instructions: INSTRUCCIONES,
       messages: mensajes,
       output: Output.object({ schema: respuestaHiloSchema }),
-      maxOutputTokens: 4_000,
+      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,
       providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
       telemetry: { functionId: "conversar-idea" },

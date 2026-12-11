@@ -182,7 +182,25 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   });
   if (!agregado) throw new Error("Hugo todavía está contestando o la idea ya no admite mensajes");
 
-  await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId, modelo, esfuerzo }));
+  try {
+    await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId, modelo, esfuerzo }));
+  } catch (err) {
+    // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
+    await agregarMensajeIdea({
+      ideacionId,
+      mensaje: {
+        id: crypto.randomUUID(),
+        de: "hugo",
+        texto: "No me llegó tu mensaje. Escríbelo de nuevo.",
+        en: new Date().toISOString(),
+        autor: null,
+        ajuste: null,
+        error: true,
+      },
+    });
+    refresh();
+    throw err;
+  }
   refresh();
 }
 
