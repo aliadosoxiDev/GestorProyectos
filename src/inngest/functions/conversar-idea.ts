@@ -44,7 +44,7 @@ export const conversarIdeaFn = inngest.createFunction(
     const respuesta = await step.run("responder", async () => {
       const contexto = await obtenerContextoConversacionIdea(ideacionId);
       if (!contexto) throw new NonRetriableError(`La ideación ${ideacionId} no existe o no tiene perfil`);
-      const { ideacion, proyecto } = contexto;
+      const { ideacion, proyecto, anteriores } = contexto;
       // La conversación hasta el mensaje que disparó esta corrida.
       const hasta = ideacion.conversacion.findIndex((m) => m.id === mensajeId);
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
@@ -58,6 +58,7 @@ export const conversarIdeaFn = inngest.createFunction(
           investigacion: ideacion.investigacion,
           respuestas: ideacion.respuestas,
           conversacion: ideacion.conversacion.slice(0, hasta + 1),
+          anteriores,
         });
         await agregarMensajeIdea({
           ideacionId,

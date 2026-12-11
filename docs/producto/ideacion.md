@@ -112,6 +112,11 @@ Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
   contestaba la idea dejó de ser la última versión, no la lanza y lo dice en el hilo. Sobre una idea
   aprobada, la aprobada sigue vigente para los formatos hasta que se apruebe la nueva.
 
+Hugo recuerda lo hablado aunque la idea se haya rehecho: cada ideación guarda su propia
+conversación, y al contestar lee también las versiones de las que viene la idea (siguiendo
+`basadaEn`), con lo que se pidió, lo que se habló y los ajustes (`textoHistoria` en
+`features/ideacion/conversacion.ts`, con los 40 mensajes más recientes).
+
 Solo se le escribe sobre la última versión de la idea (`escribirAHugo` lo verifica), así nunca
 quedan dos ideaciones corriendo en el mismo proyecto.
 

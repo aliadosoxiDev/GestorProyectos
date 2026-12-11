@@ -3,6 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type ModelMessage } from "ai";
 import type { MensajeIdea, PerfilIdea, Proyecto, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { textoHistoria, type VersionAnterior } from "../conversacion";
 import { textoDecisiones } from "../preguntas";
 import { respuestaHiloSchema, type RespuestaHilo } from "../schemas";
 import { textoFicha } from "./ficha";
@@ -25,6 +26,7 @@ export async function responderEnHilo({
   investigacion,
   respuestas,
   conversacion,
+  anteriores,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -32,6 +34,8 @@ export async function responderEnHilo({
   investigacion: string | null;
   respuestas: RespuestaIdea[];
   conversacion: MensajeIdea[];
+  /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
+  anteriores: VersionAnterior[];
 }): Promise<RespuestaHilo> {
   const contexto = [
     textoFicha(proyecto),
@@ -39,6 +43,7 @@ export async function responderEnHilo({
     `=== PERFIL DE LA IDEA QUE PROPUSISTE ===\n${JSON.stringify(perfil, null, 2)}`,
     validacion ? `=== DICTAMEN DEL VALIDADOR ===\n${JSON.stringify(validacion, null, 2)}` : "",
     investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",
+    textoHistoria(anteriores),
   ]
     .filter(Boolean)
     .join("\n\n");
