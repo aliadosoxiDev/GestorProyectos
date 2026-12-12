@@ -201,6 +201,13 @@ pasos y en el último ya no puede usar herramientas: tiene que contestar (sin es
 hasta agotar los pasos). La búsqueda de Claude va sin país en la ubicación: la API rechaza
 `country: "CO"`.
 
+El turno va en dos llamadas, como la investigación. En la primera Hugo trabaja con las herramientas
+y escribe su respuesta en texto libre. En la segunda, ya sin herramientas (`toolChoice: "none"`),
+la entrega en `respuestaHiloSchema` a partir de esa conversación, y esa es la que se ve en vivo. No
+van juntas porque con `response_format` estricto DeepInfra obliga a DeepSeek a escribir el JSON y
+no deja pedir herramientas: Hugo planeaba buscar y contestaba "Lo reviso" sin haber buscado. Una
+respuesta sin texto falla el turno, que se reintenta una vez y si no deja el aviso de error.
+
 - **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
   consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la
   respuesta con su resumen ("2 búsquedas en internet y 1 consulta a la biblioteca"). Mientras contesta,

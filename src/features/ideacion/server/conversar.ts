@@ -55,16 +55,26 @@ Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como 
 
 Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un campo ("problema_central"), dice "null" o no tiene sentido, es un error del perfil: dilo así y ofrece arreglarlo. No le inventes una explicación.
 
-Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" solo va en un ajuste: en los demás casos va en null. "hallazgos" puede ir en cualquiera.`;
+Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" solo va en un ajuste: en los demás casos va en null. "hallazgos" puede ir en cualquiera.
+
+El turno va en dos partes. Primero haces el trabajo: buscas, consultas, cuentas, cambias la ficha y validas lo que haga falta, y al terminar le escribes al equipo tu respuesta en texto normal. No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste. Después se te pide la respuesta en el formato con "tipo", "texto", "ajuste", "opciones" y "hallazgos".`;
+
+/**
+ * Lo que se pide al cerrar el turno, ya sin herramientas: la respuesta
+ * estructurada a partir de lo que Hugo hizo y escribió en la primera parte.
+ */
+const PEDIDO_RESPUESTA =
+  'Terminaste el trabajo de este turno. Entrega tu respuesta al equipo en el formato pedido. En "texto", lo que le escribiste, con lo que encontraste y sus fuentes, sin prometer revisiones que no hiciste. En "hallazgos", solo datos de las páginas que consultaste en este turno, con su URL exacta. No agregues datos de memoria.';
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
 
 /**
- * Pasos por turno. Con Claude cada búsqueda corre en su servidor y cabe en un
- * paso. Con el worker local cada búsqueda y cada página leída es uno, igual que
- * cada consulta a la biblioteca, cada cuenta, cada edición de la ficha y la validación. El
- * último paso es la respuesta estructurada.
+ * Pasos del trabajo de un turno. Con Claude cada búsqueda corre en su servidor
+ * y cabe en un paso. Con DeepSeek o el worker local cada búsqueda y cada página
+ * leída es uno, igual que cada consulta a la biblioteca, cada cuenta, cada
+ * edición de la ficha y la validación. En el último paso ya no hay
+ * herramientas: Hugo escribe su respuesta. La respuesta estructurada va aparte.
  */
 const MAX_PASOS = 16;
 
@@ -227,14 +237,27 @@ export async function responderEnHilo({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
-    let fallo: unknown = null;
-    const enCurso: LlamadaHerramienta[] = [];
-    const resultado = streamText({
+    const instrucciones = `${INSTRUCCIONES}\n\n${estado}`;
+    const comunes = {
       model: elegido.modelo,
-      instructions: `${INSTRUCCIONES}\n\n${estado}`,
-      messages: mensajes,
+      instructions: instrucciones,
       tools: herramientas,
       abortSignal,
+      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+      reasoning: elegido.esfuerzo,
+      providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
+    };
+
+    // 1. Trabajo: busca, consulta, cambia la ficha y valida, y escribe su
+    //    respuesta en texto libre. Va sin salida estructurada porque con
+    //    `response_format` estricto (DeepSeek en DeepInfra) el proveedor obliga
+    //    a escribir el JSON y el modelo no puede pedir herramientas: planeaba
+    //    buscar y contestaba sin haberlo hecho.
+    let fallo: unknown = null;
+    const enCurso: LlamadaHerramienta[] = [];
+    const trabajoTurno = streamText({
+      ...comunes,
+      messages: mensajes,
       stopWhen: isStepCount(MAX_PASOS),
       // El último paso ya no puede usar herramientas: tiene que contestar.
       prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
@@ -249,11 +272,32 @@ export async function responderEnHilo({
         enCurso.push({ toolName: chunk.toolName, input: chunk.input });
         await alTrabajar(frasesDeTrabajo({ pasos: pasosDeLlamadas(enCurso), paginas: [] }));
       },
-      output: Output.object({ schema: respuestaHiloSchema }),
-      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
-      reasoning: elegido.esfuerzo,
-      providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
       telemetry: { functionId: "conversar-idea" },
+      onError: ({ error }) => {
+        fallo = error;
+      },
+    });
+    await trabajoTurno.consumeStream();
+    // Detenida: lo que alcanzó a hacer no se guarda.
+    abortSignal?.throwIfAborted();
+    if (fallo) throw fallo;
+
+    const finTrabajo = await trabajoTurno.finishReason;
+    if (finTrabajo !== "stop" || (await trabajoTurno.rawFinishReason) === "pause_turn") {
+      throw new Error(`El trabajo del turno en el hilo terminó con finishReason=${finTrabajo}`);
+    }
+    for (const s of await trabajoTurno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+    anotarPaginas();
+
+    // 2. Respuesta: la estructura a partir de lo que hizo y escribió. Las
+    //    herramientas siguen declaradas porque la conversación trae sus
+    //    llamadas, pero el modelo ya no puede usarlas.
+    const resultado = streamText({
+      ...comunes,
+      messages: [...mensajes, ...(await trabajoTurno.responseMessages), { role: "user", content: PEDIDO_RESPUESTA }],
+      toolChoice: "none",
+      output: Output.object({ schema: respuestaHiloSchema }),
+      telemetry: { functionId: "conversar-idea-respuesta" },
       onError: ({ error }) => {
         fallo = error;
       },
@@ -271,21 +315,18 @@ export async function responderEnHilo({
         await alEscribir(texto);
       }
     }
-    // Detenida: lo que alcanzó a hacer no se guarda.
     abortSignal?.throwIfAborted();
     if (fallo) throw fallo;
 
     const finishReason = await resultado.finishReason;
-    if (finishReason !== "stop" || (await resultado.rawFinishReason) === "pause_turn") {
-      throw new Error(`La respuesta en el hilo terminó con finishReason=${finishReason}`);
-    }
+    if (finishReason !== "stop") throw new Error(`La respuesta en el hilo terminó con finishReason=${finishReason}`);
     const salida = await resultado.output;
+    // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
+    if (!salida.texto.trim()) throw new Error("La respuesta en el hilo llegó sin texto");
     if (alEscribir && salida.texto !== publicado) await alEscribir(salida.texto);
 
-    for (const s of await resultado.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
-    anotarPaginas();
     // Al final, con lo que devolvió cada herramienta (el título del documento leído, por ejemplo).
-    const llamadas = (await resultado.steps).flatMap(llamadasDelPaso);
+    const llamadas = (await trabajoTurno.steps).flatMap(llamadasDelPaso);
     const trabajo: TrabajoMensaje = {
       pasos: pasosDeLlamadas(llamadas),
       paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })),
