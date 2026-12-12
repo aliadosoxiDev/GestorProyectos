@@ -1,4 +1,5 @@
 import type { ObservacionIdea, PerfilIdea } from "@/db/schema";
+import { citasFueraDeRango, quitarCitas, textosCitables } from "./citas";
 
 /**
  * Revisión de forma del perfil, hecha por código y no por un modelo: un modelo
@@ -62,17 +63,31 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
       });
     }
   }
+
+  const fuera = [...new Set(textosCitables(perfil).flatMap((t) => citasFueraDeRango(t.texto, perfil.fuentes.length)))];
+  if (fuera.length > 0) {
+    observaciones.push({
+      aspecto: "evidencia",
+      severidad: "alta",
+      detalle: `El perfil cita fuentes que no existen en la lista de fuentes: [${fuera.join(", ")}] (hay ${perfil.fuentes.length}).`,
+      sugerencia: "Agrega cada fuente citada a la lista de fuentes o ajusta los números [n] a su posición desde 1.",
+    });
+  }
+
   return observaciones;
 }
 
 /**
  * Limpia los nulos escritos como texto en los campos que admiten null, para
- * que la pantalla no muestre "null" ni "$0" como costo. No toca el resto.
+ * que la pantalla no muestre "null" ni "$0" como costo, y quita corchetes [n]
+ * si el modelo los puso en el nombre o la localización.
  */
 export function normalizarPerfil(perfil: PerfilIdea): PerfilIdea {
   const nulo = (texto: string | null) => (texto === null || pareceMarcador(texto) ? null : texto);
   return {
     ...perfil,
+    nombre: quitarCitas(perfil.nombre),
+    localizacion: quitarCitas(perfil.localizacion),
     poblacion: { ...perfil.poblacion, fuente: nulo(perfil.poblacion.fuente) },
     vinculoEmergencia: nulo(perfil.vinculoEmergencia),
     costoEstimado: perfil.costoEstimado && !costoSinValor(perfil.costoEstimado.rango) ? perfil.costoEstimado : null,

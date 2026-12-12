@@ -1,4 +1,5 @@
 import type { CambioPerfil, FuenteIdea, MensajeIdea, PerfilIdea, SoporteIdea } from "@/db/schema";
+import { citasEnTexto, citasFueraDeRango, dondeSeCita, renumerarCitas } from "./citas";
 import { costoSinValor, fraseVacia, pareceMarcador } from "./forma";
 import { claveUrl } from "./investigacion";
 
@@ -225,6 +226,13 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
     const clave = claveUrl(url);
     return clave !== null && urls.has(clave);
   };
+  const errorCitas = (texto: string, totalFuentes: number) => {
+    const fuera = citasFueraDeRango(texto, totalFuentes);
+    if (fuera.length === 0) return null;
+    return totalFuentes === 0
+      ? "El texto incluye citas [n], pero la lista de fuentes está vacía. Agrega la fuente primero con agregarFuente."
+      : `La cita [${fuera.join(", ")}] no existe en fuentes (hay ${totalFuentes}). Agrega la fuente primero con agregarFuente o usa su posición actual.`;
+  };
 
   let resultado = perfil;
   const cambios: CambioPerfil[] = [];
@@ -257,6 +265,15 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
           rechazar(`El texto de ${etiqueta} no tiene contenido real.`);
           break;
         }
+        if ((op.campo === "nombre" || op.campo === "localizacion") && citasEnTexto(despues).length > 0) {
+          rechazar(`${etiqueta} no lleva citas [n].`);
+          break;
+        }
+        const citaInvalida = errorCitas(despues, resultado.fuentes.length);
+        if (citaInvalida) {
+          rechazar(citaInvalida);
+          break;
+        }
         resultado = escribirCampo(resultado, op.campo, posicion, despues);
         // Si Hugo reescribe el mismo campo dos veces, cuenta el último texto.
         const previo = cambios.findIndex((c) => !c.operacion && c.campo === op.campo && c.indice === posicion);
@@ -283,6 +300,11 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
           rechazar(`La plantilla admite hasta ${max} en ${etiqueta.toLowerCase()}: quita o une una antes de agregar.`);
           break;
         }
+        const citaInvalida = errorCitas(texto, resultado.fuentes.length);
+        if (citaInvalida) {
+          rechazar(citaInvalida);
+          break;
+        }
         resultado = escribirLista(resultado, op.campo, [...lista, texto]);
         cambios.push({ campo: op.campo, indice: lista.length + 1, antes: "", despues: texto, operacion: "agregar" });
         if (op.campo === "causas") avisos.add("Agregaste una causa: agrega el objetivo específico que la ataca.");
@@ -302,7 +324,17 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
           rechazar(`La plantilla pide al menos ${min} en ${etiqueta.toLowerCase()}: reescribe en vez de quitar.`);
           break;
         }
+        const citadaEn = op.campo === "fuentes" ? dondeSeCita(resultado, op.indice) : [];
+        if (citadaEn.length > 0) {
+          rechazar(
+            `La fuente ${op.indice} está citada como [${op.indice}] en ${enumerar(citadaEn)}. Reescribe esos textos sin el dato, ` +
+              "con otra fuente o pasa el dato a vacíos, y después quítala.",
+          );
+          break;
+        }
         resultado = escribirLista(resultado, op.campo, lista.filter((_, n) => n !== op.indice - 1));
+        // Las fuentes que seguían bajan una posición: sus citas también.
+        if (op.campo === "fuentes") resultado = renumerarCitas(resultado, (n) => (n > op.indice ? n - 1 : n));
         const registro = typeof elemento !== "string";
         cambios.push({
           campo: op.campo,
@@ -313,7 +345,9 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
           ...(registro ? { valorAntes: elemento } : {}),
         });
         if (op.campo === "causas") avisos.add("Quitaste una causa: quita o reescribe el objetivo específico que la atacaba.");
-        if (op.campo === "fuentes") avisos.add("Quitaste una fuente: el dato que aportaba queda sin fuente, pásalo a vacíos o quítalo.");
+        if (op.campo === "fuentes") {
+          avisos.add("Quitaste una fuente: las que seguían bajaron una posición y sus citas [n] en los textos se renumeraron. Usa las posiciones nuevas.");
+        }
         break;
       }
 
@@ -351,6 +385,11 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
           rechazar("El costo estimado lleva su base: proyectos similares, precios de referencia o cotizaciones.");
           break;
         }
+        const citaBaseInvalida = rango !== null ? errorCitas(base, resultado.fuentes.length) : null;
+        if (citaBaseInvalida) {
+          rechazar(citaBaseInvalida);
+          break;
+        }
         cambiarValor("costoEstimado", rango === null ? null : { rango, base });
         break;
       }
@@ -386,6 +425,11 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
         const registro = { instrumento: op.instrumento.trim(), como: op.como.trim() };
         if (pareceMarcador(registro.instrumento) || fraseVacia(registro.como)) {
           rechazar("La alineación lleva el instrumento (plan de desarrollo, plan sectorial...) y cómo se alinea.");
+          break;
+        }
+        const citaComoInvalida = errorCitas(registro.como, resultado.fuentes.length);
+        if (citaComoInvalida) {
+          rechazar(citaComoInvalida);
           break;
         }
         agregarRegistro("alineacion", registro);
@@ -486,7 +530,8 @@ export function ajusteDesdeCambios(cambios: CambioPerfil[]): string {
  * toca lo que sigue como Hugo lo dejó: si un campo se volvió a cambiar
  * después, se queda con el cambio más reciente. Un elemento agregado se busca
  * por su contenido, porque otro cambio pudo moverlo de posición, y uno
- * quitado vuelve a su posición si todavía cabe ahí.
+ * quitado vuelve a su posición si todavía cabe ahí. Al devolver o sacar una
+ * fuente, las citas `[n]` de los textos se corren con ella.
  */
 export function revertirEdicion(perfil: PerfilIdea, cambios: CambioPerfil[]): { perfil: PerfilIdea; revertidos: CambioPerfil[] } {
   let resultado = perfil;
@@ -500,11 +545,16 @@ export function revertirEdicion(perfil: PerfilIdea, cambios: CambioPerfil[]): { 
         const agregado = cambio.valorDespues ?? cambio.despues;
         const posicion = lista.findLastIndex((v) => igual(v, agregado));
         if (posicion === -1) continue;
+        // Una fuente que un texto posterior cita se queda: quitarla dejaría ese dato sin fuente.
+        if (campo === "fuentes" && dondeSeCita(resultado, posicion + 1).length > 0) continue;
         resultado = escribirLista(resultado, campo as Lista, lista.filter((_, n) => n !== posicion));
+        if (campo === "fuentes") resultado = renumerarCitas(resultado, (n) => (n > posicion + 1 ? n - 1 : n));
       } else {
         const quitado = cambio.valorAntes ?? cambio.antes;
         if (lista.some((v) => igual(v, quitado))) continue;
         const posicion = Math.min((cambio.indice ?? lista.length + 1) - 1, lista.length);
+        // Las citas a las fuentes que quedan detrás de la devuelta suben una posición.
+        if (campo === "fuentes") resultado = renumerarCitas(resultado, (n) => (n > posicion ? n + 1 : n));
         resultado = escribirLista(resultado, campo as Lista, [...lista.slice(0, posicion), quitado, ...lista.slice(posicion)]);
       }
     } else if (Object.hasOwn(CAMPOS_DE_VALOR, campo)) {

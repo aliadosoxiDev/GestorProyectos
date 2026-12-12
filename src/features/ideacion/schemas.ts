@@ -272,7 +272,11 @@ export const perfilIdeaSchema = z.object({
     )
     .describe("Soportes que exigirá la clasificación propuesta y que no están en el expediente."),
   vacios: z.array(z.string()).describe("Datos que no pudiste confirmar con una fuente y que el equipo debe conseguir."),
-  fuentes: z.array(fuenteSchema).describe("Cada dato con cifra o hecho verificable lleva su fuente aquí."),
+  fuentes: z
+    .array(fuenteSchema)
+    .describe(
+      "Cada dato con cifra o hecho verificable lleva su fuente aquí. En los textos del perfil cítala por su posición desde 1 entre corchetes, como [1] o [1, 2].",
+    ),
 });
 
 /**

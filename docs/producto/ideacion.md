@@ -279,9 +279,22 @@ Sigue la identificación de la MGA: nombre (proceso, objeto y localización), pr
 causas y efectos, población, objetivo general y específicos, alternativa con sus productos,
 localización, vínculo con la emergencia (en Reconstrucción), alineación con planes, costo
 estimado, clasificación propuesta con su justificación, soportes por conseguir, datos por
-confirmar y fuentes. Cada cifra lleva su fuente: la URL de la investigación o el documento. Lo
-que no tiene fuente va a *Datos por confirmar* y el validador marca como severidad alta un dato
-sin fuente.
+confirmar y fuentes. Cada cifra o hecho verificable lleva su fuente en `fuentes` (la URL de la
+investigación o el nombre exacto del documento) y su marca `[1]`, `[2]` junto al dato en los
+textos del perfil, nunca en `nombre` ni en `localizacion`. `revisarForma` y `aplicarOperaciones`
+rechazan citas `[n]` que apunten fuera de `fuentes`, y `perfilSinCitas` limpia esos corchetes antes
+de llenar los formatos oficiales de la ART. Hugo no puede quitar una fuente que algún texto todavía
+cita: primero reescribe ese dato. Al quitarla, las citas de las fuentes que seguían bajan una
+posición, y deshacer la edición las vuelve a subir.
+
+En la vista del perfil (`features/ideacion/components/perfil-idea.tsx` y
+`features/ideacion/components/cita-fuente.tsx`), `features/ideacion/citas.ts` convierte cada marca
+`[n]` en una pastilla interactiva junto al dato. Los perfiles anteriores a las citas no traen marcas:
+sus fuentes quedan en la pestaña *Evidencia* y no se adivina a qué dato respalda cada una. Al pasar
+el cursor, la pastilla muestra el título de la fuente y qué aporta. Al hacer clic abre la página web
+en otra pestaña, el documento del expediente en `VisorDocumentoModal`, el archivo de la biblioteca
+en `/biblioteca/[id]` o la tarjeta correspondiente en la pestaña *Evidencia*. Lo que no tiene fuente va a *Datos por
+confirmar* y el validador marca como severidad alta un dato sin fuente.
 
 ## Dónde queda
 

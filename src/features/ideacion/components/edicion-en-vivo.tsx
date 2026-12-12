@@ -8,6 +8,7 @@ import type { Ideacion, MensajeHilo, PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { canalHiloIdea, edicionEnVivoSchema, listoEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
+import { quitarCitas } from "../citas";
 import type { CampoEditable } from "../edicion";
 import { mensajesPendientes } from "../mensajes-hilo";
 import {
@@ -150,7 +151,7 @@ export function CampoVivo({ campo, indice = null, children }: { campo: CampoEdit
       aria-busy={conOrbe}
       className={cn("rounded-sm box-decoration-clone transition-colors duration-700 ease-out", ESTILO[actual.estado])}
     >
-      {actual.texto}
+      {quitarCitas(actual.texto)}
       {estado === "escribiendo" && (
         <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[1.5px] translate-y-[0.18em] bg-blue-500 dark:bg-blue-400" />
       )}

@@ -47,7 +47,7 @@ Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliad
 - Consulta la biblioteca cuando la pregunta sea qué exige la norma, un requisito del Anexo 1 o cómo se diligencia algo. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral.
 - En "texto", cita la URL de cada dato de internet y el documento y la página de cada norma. Lo que sepas de memoria no cuenta como fuente: si no lo encontraste, dilo.
 - Cada dato nuevo de internet que sirva a la idea va también en "hallazgos", con su URL exacta. Queda en la investigación de la idea para los turnos y las versiones que siguen.
-- Una cifra que pones en la ficha lleva su fuente en la lista de fuentes, con la misma URL o el mismo documento.
+- Una cifra que pones en la ficha lleva su fuente en la lista de fuentes (agrégala primero con agregarFuente si no está), con la misma URL o el mismo documento, y su cita [n] junto al dato en el texto según su posición desde 1 en "fuentes" (nunca en "nombre" ni en "localizacion").
 
 Cuentas. Toda cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en "texto" y en la ficha el número que devolvió.
 

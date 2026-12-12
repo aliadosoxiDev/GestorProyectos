@@ -47,7 +47,7 @@ function textoAntecedentes({ idea, evaluacion }: Pick<InsumosFormulacion, "idea"
   const partes: string[] = [];
   partes.push(
     idea
-      ? `=== IDEA APROBADA EN IDEACIÓN ===\nEl equipo aprobó este perfil. Es el hilo del documento: problema, causas, objetivos y alternativa salen de aquí, salvo que el expediente traiga datos más precisos.\n${JSON.stringify(idea, null, 2)}`
+      ? `=== IDEA APROBADA EN IDEACIÓN ===\nEl equipo aprobó este perfil. Es el hilo del documento: problema, causas, objetivos y alternativa salen de aquí, salvo que el expediente traiga datos más precisos. Los marcadores [1], [2] en los textos apuntan a su posición en fuentes: no copies esos corchetes al documento técnico.\n${JSON.stringify(idea, null, 2)}`
       : "=== IDEA APROBADA EN IDEACIÓN ===\nEl proyecto llegó con expediente y no pasó por ideación. El problema, los objetivos y la alternativa salen del expediente (MGA, documento técnico o estudios de la entidad).",
   );
   if (evaluacion) {

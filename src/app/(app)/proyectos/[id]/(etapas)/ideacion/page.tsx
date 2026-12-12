@@ -17,6 +17,7 @@ import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-p
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
 import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { obtenerIndice } from "@/features/referencia/server/indice";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Ideación" };
@@ -27,12 +28,13 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, ideacion, aprobada, formatos, subidos] = await Promise.all([
+  const [proyecto, ideacion, aprobada, formatos, subidos, indice] = await Promise.all([
     obtenerProyecto(id),
     obtenerUltimaIdeacion(id),
     obtenerIdeaAprobada(id),
     listarFormatos(id),
     originalesSubidos(),
+    obtenerIndice(),
   ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("ideacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
@@ -40,6 +42,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
 
   const enIdeacion = proyecto.estado === "ideacion";
   const docs = documentosExpediente(proyecto);
+  const biblioteca = indice.documentos.map((d) => ({ id: d.id, titulo: d.titulo, archivo: d.archivo }));
   const hayAprobada = Boolean(aprobada);
   const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil, new Set(subidos.keys())).diferidos : [];
 
@@ -88,7 +91,14 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           detalleEstado={pasoIdea.detalle}
           trabajando={ideaTrabajando}
         >
-          <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} mensajes={mensajes} editable={enIdeacion} />
+          <PanelIdea
+            proyectoId={proyecto.id}
+            ideacion={ideacion}
+            mensajes={mensajes}
+            editable={enIdeacion}
+            documentos={docs}
+            biblioteca={biblioteca}
+          />
         </PasoIdeacion>
 
         <PasoIdeacion

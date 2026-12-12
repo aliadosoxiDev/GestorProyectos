@@ -7,8 +7,10 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import type { Ideacion, MensajeHilo } from "@/db/schema";
 import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
 import { solicitarIdea } from "../actions";
+import type { ReferenciaCitable } from "../citas";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../estados";
 import { MesaIdeacion } from "./mesa-ideacion";
 
@@ -27,12 +29,16 @@ export function PanelIdea({
   ideacion,
   mensajes,
   editable,
+  documentos = [],
+  biblioteca = [],
 }: {
   proyectoId: string;
   ideacion: Ideacion | undefined;
   /** Lo que se habló sobre la idea en todos los hilos, en orden. */
   mensajes: MensajeHilo[];
   editable: boolean;
+  documentos?: DocumentoVisor[];
+  biblioteca?: ReferenciaCitable[];
 }) {
   if (!ideacion) {
     if (!editable) {
@@ -126,6 +132,8 @@ export function PanelIdea({
       ideacion={{ ...ideacion, perfil: ideacion.perfil, validacion: ideacion.validacion }}
       mensajes={mensajes}
       editable={editable}
+      documentos={documentos}
+      biblioteca={biblioteca}
     />
   );
 }

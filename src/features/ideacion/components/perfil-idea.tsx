@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   ArrowDown,
@@ -33,17 +33,18 @@ import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import { VisorDocumentoModal } from "@/features/proyectos/components/visor-documento-modal";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
+import { quitarCitas, resolverFuentesIdea, type FuenteResuelta, type ReferenciaCitable } from "../citas";
 import type { CampoEditable } from "../edicion";
 import type { VistaEdicion } from "../reproduccion";
+import { PastillasDeFuenteLibre, ProveedorCitasIdea, TextoConCitas } from "./cita-fuente";
 import { CampoVivo, OrbeViajero, ProveedorEdicion } from "./edicion-en-vivo";
 
 type PestanaPerfil = "planteamiento" | "clasificacion" | "pendientes" | "evidencia";
 
 const formatoNumero = new Intl.NumberFormat("es-CO");
-
-/** La URL la escribe el modelo: solo se enlaza si es http o https. */
-const enlazable = (url: string | null): url is string => Boolean(url && /^https?:\/\//i.test(url));
 
 const TARJETA_INTERNA = "rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.03]";
 
@@ -54,6 +55,9 @@ const TARJETA_INTERNA = "rounded-xl border border-slate-200/80 bg-slate-50/60 p-
  */
 export function VistaPerfilIdea({
   perfil,
+  proyectoId,
+  documentos = [],
+  biblioteca = [],
   investigacion,
   busquedasWeb = 0,
   documentosOmitidos = [],
@@ -61,6 +65,9 @@ export function VistaPerfilIdea({
   edicion,
 }: {
   perfil: PerfilIdea;
+  proyectoId?: string;
+  documentos?: DocumentoVisor[];
+  biblioteca?: ReferenciaCitable[];
   investigacion?: string | null;
   busquedasWeb?: number;
   documentosOmitidos?: string[];
@@ -69,8 +76,27 @@ export function VistaPerfilIdea({
   edicion?: VistaEdicion | null;
 }) {
   const [pestana, setPestana] = useState<PestanaPerfil>("planteamiento");
+  const [indiceVisor, setIndiceVisor] = useState<number | null>(null);
+  const [fuenteResaltada, setFuenteResaltada] = useState<number | null>(null);
   const reducir = useReducedMotion();
   const c = perfil.clasificacion;
+
+  const fuentesResueltas = useMemo(
+    () => resolverFuentesIdea({ fuentes: perfil.fuentes, documentos, biblioteca }),
+    [perfil.fuentes, documentos, biblioteca],
+  );
+
+  const abrirFuente = useCallback(
+    (fuente: FuenteResuelta) => {
+      if (fuente.destino.tipo === "expediente" && proyectoId) {
+        setIndiceVisor(fuente.destino.documentoIndice);
+        return;
+      }
+      setPestana("evidencia");
+      setFuenteResaltada(fuente.numero);
+    },
+    [proyectoId],
+  );
 
   // Si Hugo empieza a escribir en un campo de otra pestaña, la vista va hasta allá.
   const activo = edicion?.activo?.campo;
@@ -134,6 +160,12 @@ export function VistaPerfilIdea({
 
   return (
     <ProveedorEdicion value={edicion ?? null}>
+    <ProveedorCitasIdea
+      fuentes={fuentesResueltas}
+      documentos={documentos}
+      biblioteca={biblioteca}
+      onAbrirFuente={abrirFuente}
+    >
     <div ref={contenedor} className="relative space-y-6">
       <OrbeViajero contenedor={contenedor} visible={Boolean(edicion && !edicion.cierre)} />
       {/* Cabecera ejecutiva */}
@@ -157,7 +189,9 @@ export function VistaPerfilIdea({
 
         <div className="space-y-1.5">
           <h3 className="text-lg leading-snug font-semibold text-slate-900 dark:text-slate-100"><CampoVivo campo="nombre">{perfil.nombre}</CampoVivo></h3>
-          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300"><CampoVivo campo="resumen">{perfil.resumen}</CampoVivo></p>
+          <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <CampoVivo campo="resumen"><TextoConCitas texto={perfil.resumen} /></CampoVivo>
+          </p>
         </div>
 
         {/* Tira de métricas clave para escanear en 3 segundos */}
@@ -166,14 +200,16 @@ export function VistaPerfilIdea({
             icono={<Users size={15} className="text-blue-600 dark:text-blue-400" />}
             etiqueta="Población"
             valor={perfil.poblacion.cantidad !== null ? `${formatoNumero.format(perfil.poblacion.cantidad)} personas` : "Cifra por confirmar"}
-            detalle={perfil.poblacion.fuente ? `Fuente: ${perfil.poblacion.fuente}` : perfil.poblacion.descripcion}
+            detalle={perfil.poblacion.fuente ? `Fuente: ${quitarCitas(perfil.poblacion.fuente)}` : quitarCitas(perfil.poblacion.descripcion)}
+            pie={perfil.poblacion.cantidad !== null ? <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ?? perfil.poblacion.descripcion} /> : null}
             apagado={perfil.poblacion.cantidad === null}
           />
           <MetricaClave
             icono={<Coins size={15} className="text-emerald-600 dark:text-emerald-400" />}
             etiqueta="Costo estimado"
             valor={perfil.costoEstimado ? perfil.costoEstimado.rango : "Sin estimar"}
-            detalle={perfil.costoEstimado?.base ?? "Requiere cotizaciones o precios de referencia"}
+            detalle={perfil.costoEstimado ? quitarCitas(perfil.costoEstimado.base) : "Requiere cotizaciones o precios de referencia"}
+            pie={perfil.costoEstimado ? <PastillasDeFuenteLibre texto={perfil.costoEstimado.base} /> : null}
             apagado={!perfil.costoEstimado}
           />
           <MetricaClave
@@ -234,7 +270,9 @@ export function VistaPerfilIdea({
           )}
           {pestana === "evidencia" && (
             <VistaEvidencia
-              fuentes={perfil.fuentes}
+              fuentes={fuentesResueltas}
+              resaltada={fuenteResaltada}
+              onAbrirFuente={abrirFuente}
               investigacion={investigacion ?? null}
               busquedasWeb={busquedasWeb}
               documentosOmitidos={documentosOmitidos}
@@ -242,7 +280,17 @@ export function VistaPerfilIdea({
           )}
         </motion.div>
       </AnimatePresence>
+
+      {proyectoId && documentos.length > 0 && (
+        <VisorDocumentoModal
+          proyectoId={proyectoId}
+          documentos={documentos}
+          indice={indiceVisor}
+          onIndiceChange={setIndiceVisor}
+        />
+      )}
     </div>
+    </ProveedorCitasIdea>
     </ProveedorEdicion>
   );
 }
@@ -269,12 +317,14 @@ function MetricaClave({
   etiqueta,
   valor,
   detalle,
+  pie,
   apagado = false,
 }: {
   icono: ReactNode;
   etiqueta: string;
   valor: ReactNode;
   detalle: string;
+  pie?: ReactNode;
   apagado?: boolean;
 }) {
   return (
@@ -283,26 +333,35 @@ function MetricaClave({
         {icono}
         <span>{etiqueta}</span>
       </dt>
-      <dd
-        className={cn(
-          "line-clamp-2 text-sm leading-snug font-semibold tabular-nums",
-          apagado ? "font-normal text-slate-500 dark:text-slate-400" : "text-slate-900 dark:text-slate-100",
-        )}
-      >
-        {valor}
+      <dd className="space-y-1.5">
+        <div
+          className={cn(
+            "line-clamp-2 text-sm leading-snug font-semibold tabular-nums",
+            apagado ? "font-normal text-slate-500 dark:text-slate-400" : "text-slate-900 dark:text-slate-100",
+          )}
+        >
+          {valor}
+        </div>
+        {pie}
       </dd>
     </div>
   );
 }
 
 function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
+  const textoFuentePoblacion = perfil.poblacion.fuente
+    ? quitarCitas(perfil.poblacion.fuente.replace(/,?\s*https?:\/\/[^\s)]+/gi, "").trim())
+    : "";
+
   return (
     <div className="space-y-5">
       {/* Transformación Problema -> Objetivo */}
       <div className="grid items-stretch gap-2.5 md:grid-cols-[1fr_auto_1fr]">
         <div className="rounded-xl border border-amber-200/80 bg-amber-50/45 p-4 dark:border-amber-500/20 dark:bg-amber-950/15">
           <h4 className="text-xs font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-300">Problema central</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="problema">{perfil.problema}</CampoVivo></p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <CampoVivo campo="problema"><TextoConCitas texto={perfil.problema} /></CampoVivo>
+          </p>
         </div>
 
         <div className="flex items-center justify-center text-slate-400 dark:text-slate-500" aria-hidden="true">
@@ -314,7 +373,9 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
 
         <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/45 p-4 dark:border-emerald-500/20 dark:bg-emerald-950/15">
           <h4 className="text-xs font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">Objetivo general</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="objetivoGeneral">{perfil.objetivoGeneral}</CampoVivo></p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <CampoVivo campo="objetivoGeneral"><TextoConCitas texto={perfil.objetivoGeneral} /></CampoVivo>
+          </p>
         </div>
       </div>
 
@@ -339,7 +400,9 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
         <div className={cn(TARJETA_INTERNA, "space-y-3")}>
           <div>
             <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Alternativa propuesta</h4>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="alternativa">{perfil.alternativa.descripcion}</CampoVivo></p>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+              <CampoVivo campo="alternativa"><TextoConCitas texto={perfil.alternativa.descripcion} /></CampoVivo>
+            </p>
           </div>
           {perfil.alternativa.productos.length > 0 && (
             <div className="space-y-1.5 border-t border-slate-200/70 pt-3 dark:border-white/10">
@@ -348,7 +411,9 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
                 {perfil.alternativa.productos.map((producto, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm text-slate-800 dark:text-slate-200">
                     <PackageCheck size={15} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
-                    <span><CampoVivo campo="productos" indice={i + 1}>{producto}</CampoVivo></span>
+                    <span>
+                      <CampoVivo campo="productos" indice={i + 1}><TextoConCitas texto={producto} /></CampoVivo>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -361,12 +426,17 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Población beneficiaria</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="poblacion">{perfil.poblacion.descripcion}</CampoVivo></p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <CampoVivo campo="poblacion"><TextoConCitas texto={perfil.poblacion.descripcion} /></CampoVivo>
+          </p>
           {perfil.poblacion.cantidad !== null && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              {formatoNumero.format(perfil.poblacion.cantidad)} personas
-              {perfil.poblacion.fuente ? `, según ${perfil.poblacion.fuente}` : ""}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <span>
+                {formatoNumero.format(perfil.poblacion.cantidad)} personas
+                {textoFuentePoblacion ? `, según ${textoFuentePoblacion}` : ""}
+              </span>
+              <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ?? perfil.poblacion.descripcion} />
+            </div>
           )}
         </div>
 
@@ -374,7 +444,9 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
           <div className={TARJETA_INTERNA}>
             <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Base del costo estimado</h4>
             <p className="mt-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">{perfil.costoEstimado.rango}</p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{perfil.costoEstimado.base}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              <TextoConCitas texto={perfil.costoEstimado.base} />
+            </p>
           </div>
         )}
       </div>
@@ -382,7 +454,9 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       {perfil.vinculoEmergencia && (
         <div className="rounded-xl border border-violet-200/80 bg-violet-50/45 p-4 dark:border-violet-500/20 dark:bg-violet-950/20">
           <h4 className="text-xs font-semibold tracking-wide text-violet-800 uppercase dark:text-violet-300">Vínculo con la emergencia</h4>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200"><CampoVivo campo="vinculoEmergencia">{perfil.vinculoEmergencia}</CampoVivo></p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+            <CampoVivo campo="vinculoEmergencia"><TextoConCitas texto={perfil.vinculoEmergencia} /></CampoVivo>
+          </p>
         </div>
       )}
 
@@ -392,8 +466,10 @@ function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
           <ul className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             {perfil.alineacion.map((a, i) => (
               <li key={i} className="rounded-lg border border-slate-200/70 bg-white p-3 text-sm dark:border-white/10 dark:bg-[#121824]">
-                <p className="font-medium text-slate-900 dark:text-slate-100">{a.instrumento}</p>
-                <p className="mt-1 text-slate-600 dark:text-slate-300">{a.como}</p>
+                <p className="font-medium text-slate-900 dark:text-slate-100">{quitarCitas(a.instrumento)}</p>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">
+                  <TextoConCitas texto={a.como} />
+                </p>
               </li>
             ))}
           </ul>
@@ -413,7 +489,7 @@ function ListaNumerada({ campo, items, vacio }: { campo: CampoEditable; items: s
             {i + 1}
           </span>
           <span>
-            <CampoVivo campo={campo} indice={i + 1}>{item}</CampoVivo>
+            <CampoVivo campo={campo} indice={i + 1}><TextoConCitas texto={item} /></CampoVivo>
           </span>
         </li>
       ))}
@@ -475,7 +551,7 @@ function VistaClasificacion({
       <div className={TARJETA_INTERNA}>
         <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Justificación normativa</h4>
         <p className="mt-2 border-l-2 border-blue-500/40 pl-3.5 text-sm leading-relaxed text-slate-700 dark:border-blue-400/40 dark:text-slate-200">
-          <CampoVivo campo="justificacion">{justificacion}</CampoVivo>
+          <CampoVivo campo="justificacion"><TextoConCitas texto={justificacion} /></CampoVivo>
         </p>
       </div>
     </div>
@@ -656,15 +732,28 @@ function VistaPendientes({
 
 function VistaEvidencia({
   fuentes,
+  resaltada,
+  onAbrirFuente,
   investigacion,
   busquedasWeb,
   documentosOmitidos,
 }: {
-  fuentes: PerfilIdea["fuentes"];
+  fuentes: FuenteResuelta[];
+  resaltada: number | null;
+  onAbrirFuente: (fuente: FuenteResuelta) => void;
   investigacion: string | null;
   busquedasWeb: number;
   documentosOmitidos: string[];
 }) {
+  const reducir = useReducedMotion();
+
+  useEffect(() => {
+    if (!resaltada) return;
+    document
+      .getElementById(`fuente-perfil-${resaltada}`)
+      ?.scrollIntoView({ block: "center", behavior: reducir ? "auto" : "smooth" });
+  }, [resaltada, reducir]);
+
   return (
     <div className="space-y-4">
       {documentosOmitidos.length > 0 && (
@@ -678,30 +767,57 @@ function VistaEvidencia({
         <div className="space-y-2">
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Fuentes citadas en el perfil</h4>
           <ul className="grid gap-2.5 sm:grid-cols-2">
-            {fuentes.map((f, i) => {
-              const esWeb = enlazable(f.url);
+            {fuentes.map((f) => {
+              const { destino } = f;
+              const activa = resaltada === f.numero;
+              const tituloVisible = destino.tipo === "web" ? f.titulo : (f.documento ?? f.titulo);
+
               return (
-                <li key={i} className={cn(TARJETA_INTERNA, "flex flex-col gap-1.5 p-3.5 text-sm")}>
-                  <div className="flex items-start gap-2">
-                    {esWeb ? (
-                      <Globe size={14} className="mt-1 shrink-0 text-blue-600 dark:text-blue-400" />
-                    ) : (
-                      <FileText size={14} className="mt-1 shrink-0 text-slate-400" />
-                    )}
+                <li
+                  key={f.numero}
+                  id={`fuente-perfil-${f.numero}`}
+                  className={cn(
+                    TARJETA_INTERNA,
+                    "flex flex-col gap-1.5 p-3.5 text-sm transition-shadow",
+                    activa && "ring-2 ring-blue-500/60 dark:ring-blue-400/60",
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-blue-50 text-[11px] font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                      {f.numero}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      {esWeb && f.url ? (
-                        <a
-                          href={f.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400"
-                        >
-                          <span className="break-words">{f.titulo}</span>
-                          <ExternalLink size={12} className="shrink-0" />
-                        </a>
-                      ) : (
-                        <span className="font-medium text-slate-900 dark:text-slate-100">{f.documento ?? f.titulo}</span>
-                      )}
+                      <div className="flex items-start gap-1.5">
+                        {destino.tipo === "web" ? (
+                          <Globe size={14} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                        ) : destino.tipo === "biblioteca" ? (
+                          <BookOpen size={14} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                        ) : (
+                          <FileText size={14} className="mt-0.5 shrink-0 text-slate-400" />
+                        )}
+                        {destino.tipo === "web" || destino.tipo === "biblioteca" ? (
+                          <a
+                            href={destino.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400"
+                          >
+                            <span className="break-words">{tituloVisible}</span>
+                            <ExternalLink size={12} className="shrink-0" />
+                          </a>
+                        ) : destino.tipo === "expediente" ? (
+                          <button
+                            type="button"
+                            onClick={() => onAbrirFuente(f)}
+                            className="inline-flex cursor-pointer items-center gap-1 text-left font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-400"
+                          >
+                            <span className="break-words">{tituloVisible}</span>
+                            <ExternalLink size={12} className="shrink-0" />
+                          </button>
+                        ) : (
+                          <span className="font-medium text-slate-900 dark:text-slate-100">{tituloVisible}</span>
+                        )}
+                      </div>
                       <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{f.aporta}</p>
                     </div>
                   </div>

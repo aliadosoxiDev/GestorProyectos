@@ -45,16 +45,24 @@ describe("aplicarOperaciones: reescribir", () => {
     expect(cambios.map((c) => etiquetaCambio(c.campo, c.indice))).toEqual(["Efecto 2", "Producto 1"]);
   });
 
-  it("descarta posiciones que no existen, textos iguales y textos sin contenido", () => {
-    const { perfil, cambios } = aplicarCambios(perfilBase, [
+  it("descarta posiciones que no existen, textos iguales, textos sin contenido y citas inválidas", () => {
+    const { perfil, cambios, rechazos } = aplicarCambios(perfilBase, [
       { campo: "causas", indice: 5, texto: "Una causa nueva que no existe" },
       { campo: "causas", indice: null, texto: "Sin posición en una lista" },
       { campo: "nombre", indice: null, texto: perfilBase.nombre },
       { campo: "problema", indice: null, texto: "problema_central" },
       { campo: "objetivoGeneral", indice: null, texto: "Restablecer" },
+      { campo: "nombre", indice: null, texto: "Reparación de sedes oficiales de Pereira [1]" },
+      { campo: "problema", indice: null, texto: "Daño estructural en 165 colegios oficiales [4]" },
     ]);
     expect(cambios).toEqual([]);
     expect(perfil).toEqual(perfilBase);
+    expect(rechazos.map((r) => r.motivo)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Nombre no lleva citas [n]"),
+        expect.stringContaining("[4] no existe en fuentes"),
+      ]),
+    );
   });
 
   it("no pone un vínculo con la emergencia donde no lo había", () => {
@@ -157,6 +165,27 @@ describe("aplicarOperaciones: listas, valores y fuentes", () => {
     expect(rechazos.map((r) => r.n)).toEqual([3]);
   });
 
+  it("al quitar una fuente renumera las citas de las que seguían y no quita una que siga citada", () => {
+    const fuente = (titulo: string) => ({ titulo, url: null, documento: `${titulo}.pdf`, aporta: `Dato de ${titulo}` });
+    const conCitas: PerfilIdea = {
+      ...perfilBase,
+      problema: "Daño en 165 colegios [1] y 58.000 estudiantes afectados [3].",
+      causas: ["Sismo de 7,4 Mw [1, 3]", "Falta de recursos municipales"],
+      fuentes: [fuente("UNGRD"), fuente("Alcaldía"), fuente("DANE")],
+    };
+
+    const { perfil, rechazos, avisos } = aplicar([{ operacion: "quitar", campo: "fuentes", indice: 2 }], conCitas);
+    expect(rechazos).toEqual([]);
+    expect(perfil.fuentes.map((f) => f.titulo)).toEqual(["UNGRD", "DANE"]);
+    expect(perfil.problema).toBe("Daño en 165 colegios [1] y 58.000 estudiantes afectados [2].");
+    expect(perfil.causas[0]).toBe("Sismo de 7,4 Mw [1, 2]");
+    expect(avisos.join(" ")).toContain("renumeraron");
+
+    const citada = aplicar([{ operacion: "quitar", campo: "fuentes", indice: 3 }], conCitas);
+    expect(citada.perfil).toEqual(conCitas);
+    expect(citada.rechazos[0].motivo).toContain("Problema central y Causa 1");
+  });
+
   it("no pone un vínculo con la emergencia donde no lo había y lo dice", () => {
     const { rechazos } = aplicar([{ operacion: "reescribir", campo: "vinculoEmergencia", indice: null, texto: "Responde a la ola invernal de 2026." }], {
       ...perfilBase,
@@ -243,6 +272,36 @@ describe("revertirEdicion con operaciones", () => {
     const { perfil, revertidos } = revertirEdicion(editado, cambios);
     expect(perfil).toEqual(conMas);
     expect(revertidos).toEqual(cambios);
+  });
+
+  it("al deshacer devuelve la fuente quitada a su posición y sus citas vuelven a apuntarle", () => {
+    const fuente = (titulo: string) => ({ titulo, url: null, documento: `${titulo}.pdf`, aporta: `Dato de ${titulo}` });
+    const conCitas: PerfilIdea = {
+      ...perfilBase,
+      problema: "Daño en 165 colegios [1] y 58.000 estudiantes afectados [3].",
+      fuentes: [fuente("UNGRD"), fuente("Alcaldía"), fuente("DANE")],
+    };
+    const contexto: ContextoEdicion = { urls: [], documentos: ["Censo.pdf"] };
+    const { perfil: editado, cambios } = aplicarOperaciones(
+      conCitas,
+      [
+        { operacion: "quitar", campo: "fuentes", indice: 2 },
+        { operacion: "agregarFuente", ...fuente("Censo") },
+        { operacion: "reescribir", campo: "resumen", indice: null, texto: "Se reparan las sedes de 58.000 estudiantes [3]." },
+      ],
+      contexto,
+    );
+    expect(editado.problema).toBe("Daño en 165 colegios [1] y 58.000 estudiantes afectados [2].");
+
+    const { perfil, revertidos } = revertirEdicion(editado, cambios);
+    expect(perfil).toEqual(conCitas);
+    expect(revertidos).toEqual(cambios);
+
+    // Si un texto que no se deshace cita la fuente agregada, esa fuente se queda.
+    const parcial = revertirEdicion(editado, cambios.slice(0, 2));
+    expect(parcial.perfil.fuentes.map((f) => f.titulo)).toEqual(["UNGRD", "Alcaldía", "DANE", "Censo"]);
+    expect(parcial.perfil.resumen).toBe("Se reparan las sedes de 58.000 estudiantes [4].");
+    expect(parcial.revertidos).toEqual(cambios.slice(0, 1));
   });
 
   it("no devuelve un valor que se volvió a cambiar después", () => {

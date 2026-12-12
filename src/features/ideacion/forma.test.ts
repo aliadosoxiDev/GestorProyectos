@@ -31,6 +31,20 @@ describe("revisarForma", () => {
       "La lista de efectos tiene elementos sin contenido real.",
     ]);
   });
+
+  it("marca con severidad alta las citas [n] que apuntan a fuentes inexistentes", () => {
+    const observaciones = revisarForma({
+      ...perfilBase,
+      problema: "Daño en 165 colegios oficiales [1] y 58.000 estudiantes afectados [3].",
+    });
+    expect(observaciones).toEqual([
+      expect.objectContaining({
+        aspecto: "evidencia",
+        severidad: "alta",
+        detalle: expect.stringContaining("[3]"),
+      }),
+    ]);
+  });
 });
 
 describe("normalizarPerfil", () => {
@@ -38,8 +52,16 @@ describe("normalizarPerfil", () => {
     expect(normalizarPerfil({ ...perfilBase, costoEstimado: { rango, base: "No hay base" } }).costoEstimado).toBeNull();
   });
 
-  it("convierte los nulos escritos como texto y conserva lo demás", () => {
-    const perfil = normalizarPerfil({ ...perfilBase, vinculoEmergencia: "null", poblacion: { ...perfilBase.poblacion, fuente: "null" } });
+  it("convierte los nulos escritos como texto, limpia citas en nombre y localización, y conserva lo demás", () => {
+    const perfil = normalizarPerfil({
+      ...perfilBase,
+      nombre: "Reparación de las sedes oficiales [1]",
+      localizacion: "Pereira, Risaralda [1]",
+      vinculoEmergencia: "null",
+      poblacion: { ...perfilBase.poblacion, fuente: "null" },
+    });
+    expect(perfil.nombre).toBe("Reparación de las sedes oficiales");
+    expect(perfil.localizacion).toBe("Pereira, Risaralda");
     expect(perfil.vinculoEmergencia).toBeNull();
     expect(perfil.poblacion.fuente).toBeNull();
     expect(perfil.fuentes[0]).toMatchObject({ url: "https://ungrd.gov.co", documento: null });

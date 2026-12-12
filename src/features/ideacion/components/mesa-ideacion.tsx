@@ -6,7 +6,9 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { DictamenValidador } from "@/components/dictamen-validador";
 import type { Ideacion, MensajeHilo, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
+import type { ReferenciaCitable } from "../citas";
 import { camposEditados, enumerar } from "../edicion";
 import { normalizarPerfil } from "../forma";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
@@ -29,11 +31,15 @@ export function MesaIdeacion({
   ideacion,
   mensajes,
   editable,
+  documentos = [],
+  biblioteca = [],
 }: {
   ideacion: IdeacionConPerfil;
   /** Lo que se habló sobre esta versión en todos los hilos, en orden. */
   mensajes: MensajeHilo[];
   editable: boolean;
+  documentos?: DocumentoVisor[];
+  biblioteca?: ReferenciaCitable[];
 }) {
   const espacio = useEspacioProyecto();
   const enRevision = ideacion.estado === "esperando_revision" && editable;
@@ -82,6 +88,9 @@ export function MesaIdeacion({
       <div className={TARJETA}>
         <VistaPerfilIdea
           perfil={normalizarPerfil(ideacion.perfil)}
+          proyectoId={ideacion.proyectoId}
+          documentos={documentos}
+          biblioteca={biblioteca}
           edicion={edicion}
           investigacion={ideacion.investigacion}
           busquedasWeb={ideacion.busquedasWeb}
