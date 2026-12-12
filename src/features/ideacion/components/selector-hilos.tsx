@@ -5,6 +5,7 @@ import type { Hilo } from "@/db/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -67,23 +68,25 @@ export function SelectorHilos({
           <ChevronDown size={13} className="shrink-0 text-slate-400" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuLabel>Hilos del equipo</DropdownMenuLabel>
-          {hilos.map((h) => (
-            <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
-              <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
-              {ocupados.has(h.id) && (
-                <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
-              )}
-              <time
-                dateTime={h.updatedAt.toISOString()}
-                suppressHydrationWarning
-                className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500"
-              >
-                {cuando(h.updatedAt)}
-              </time>
-              <Check size={13} className={cn("shrink-0", h.id === activoId && !hiloNuevo ? "opacity-100" : "opacity-0")} aria-hidden />
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Hilos del equipo</DropdownMenuLabel>
+            {hilos.map((h) => (
+              <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
+                <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
+                {ocupados.has(h.id) && (
+                  <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
+                )}
+                <time
+                  dateTime={h.updatedAt.toISOString()}
+                  suppressHydrationWarning
+                  className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500"
+                >
+                  {cuando(h.updatedAt)}
+                </time>
+                <Check size={13} className={cn("shrink-0", h.id === activoId && !hiloNuevo ? "opacity-100" : "opacity-0")} aria-hidden />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
           {puedeAbrir && (
             <>
               <DropdownMenuSeparator />
