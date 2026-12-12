@@ -202,11 +202,17 @@ hasta agotar los pasos). La búsqueda de Claude va sin país en la ubicación: l
 `country: "CO"`.
 
 El turno va en dos llamadas, como la investigación. En la primera Hugo trabaja con las herramientas
-y escribe su respuesta en texto libre. En la segunda, ya sin herramientas (`toolChoice: "none"`),
-la entrega en `respuestaHiloSchema` a partir de esa conversación, y esa es la que se ve en vivo. No
-van juntas porque con `response_format` estricto DeepInfra obliga a DeepSeek a escribir el JSON y
-no deja pedir herramientas: Hugo planeaba buscar y contestaba "Lo reviso" sin haber buscado. Una
-respuesta sin texto falla el turno, que se reintenta una vez y si no deja el aviso de error.
+y escribe su respuesta en texto libre, que se ve crecer en vivo. Lo que escribe antes de una
+herramienta ("voy a buscar") se descarta: la respuesta es lo escrito después de la última. En la
+segunda, ya sin herramientas (`toolChoice: "none"`) y con el menor esfuerzo del modelo, entrega en
+`cierreHiloSchema` el tipo, el ajuste, las opciones y los hallazgos, sin reescribir el texto. Si la
+primera terminó sin texto, la segunda pide la respuesta completa en `respuestaHiloSchema`. No van
+juntas porque con `response_format` estricto DeepInfra obliga a DeepSeek a escribir el JSON y no
+deja pedir herramientas: Hugo planeaba buscar y contestaba "Lo reviso" sin haber buscado. Una
+respuesta sin texto falla el turno, que se reintenta una vez y si no deja el aviso de error. Una
+respuesta cortada por el tope de salida no se reintenta (repetiría las búsquedas para cortarse
+igual): el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada. Lo mismo vale
+para el dictamen del validador, con tope de 16.000 tokens.
 
 - **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
   consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la

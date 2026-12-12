@@ -1,6 +1,6 @@
 import "server-only";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
-import { esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
 import { modelo, modeloPorId, nombreModelo, type RolAgente } from "@/lib/ai/models";
 import type { EleccionModelo } from "../schemas";
 
@@ -12,7 +12,8 @@ import type { EleccionModelo } from "../schemas";
  */
 export async function modeloElegido(rol: RolAgente, eleccion: EleccionModelo | undefined, porDefecto: Esfuerzo) {
   const opcion = eleccion?.modelo || eleccion?.esfuerzo ? await elegible(eleccion.modelo) : null;
-  if (!opcion) return { id: await nombreModelo(rol), modelo: await modelo(rol), esfuerzo: porDefecto };
+  // Claude y DeepSeek en DeepInfra aceptan "low".
+  if (!opcion) return { id: await nombreModelo(rol), modelo: await modelo(rol), esfuerzo: porDefecto, esfuerzoMinimo: "low" as Esfuerzo };
 
   const { esfuerzos } = opcion;
   const esfuerzo =
@@ -21,8 +22,12 @@ export async function modeloElegido(rol: RolAgente, eleccion: EleccionModelo | u
       : esfuerzos.includes(porDefecto)
         ? porDefecto
         : esfuerzoPorDefecto(esfuerzos);
-  return { id: opcion.id, modelo: modeloPorId(opcion.id), esfuerzo };
+  // El nivel más bajo que ofrece el modelo, para los pasos que solo pasan a limpio.
+  const esfuerzoMinimo = ORDEN.find((e) => esfuerzos.includes(e)) ?? esfuerzo;
+  return { id: opcion.id, modelo: modeloPorId(opcion.id), esfuerzo, esfuerzoMinimo };
 }
+
+const ORDEN = Object.values(ESFUERZOS);
 
 async function elegible(id: string | undefined) {
   const opciones = await modelosChat();

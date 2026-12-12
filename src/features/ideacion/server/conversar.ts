@@ -19,10 +19,11 @@ import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
+import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { limpiarOpciones, textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
-import { respuestaHiloSchema, type EleccionModelo } from "../schemas";
+import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type EleccionModelo, type RespuestaHilo } from "../schemas";
 import { depurarHallazgos, frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "../trabajo-hilo";
 import { validarPerfil } from "./agente-validador";
 import { herramientasFicha } from "./herramientas-ficha";
@@ -34,22 +35,22 @@ const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos
 Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea en uno de varios hilos de trabajo: cada hilo es una conversación aparte, pero todos trabajan sobre la misma ficha, que puede haber cambiado desde otro hilo. Lo que vale es el perfil de abajo, no lo que diga un mensaje anterior. Los mensajes marcados como de una versión anterior hablan de una idea que ya se rehizo. En cada mensaje decides qué hacer:
 
 - Contestar: el equipo pregunta, opina, pide que expliques algo o duda. Contesta con lo que dice el perfil, el dictamen, la investigación y la ficha, y busca lo que falte. No inventes datos: si algo no está, dilo.
-- Cambiar la ficha con editarFicha, si la idea está en revisión: el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Haz también lo que el cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En "texto", una o dos frases que digan qué cambiaste.
-- Lanzar un ajuste (tipo "ajuste"): el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También cualquier cambio si la idea ya está aprobada. En "ajuste" escribe la instrucción para el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. En "texto", una o dos frases que confirmen qué vas a cambiar.
+- Cambiar la ficha con editarFicha, si la idea está en revisión: el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Haz también lo que el cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En tu respuesta, una o dos frases que digan qué cambiaste.
+- Lanzar un ajuste (tipo "ajuste"): el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También cualquier cambio si la idea ya está aprobada. En "ajuste" escribe la instrucción para el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. En tu respuesta, una o dos frases que confirmen qué vas a cambiar.
 - Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), contesta: explica qué implica y propón de 2 a 3 versiones concretas para que elija. No cambies nada a ciegas.
 
 Validar. Después de cambiar cifras, fuentes o la lista de causas, efectos u objetivos, llama a validarFicha una vez, al final. Para cambios de redacción no hace falta. Si el dictamen deja observaciones graves, cuéntaselas al equipo y propón cómo resolverlas.
 
-En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en "texto" una lista de botones.
+En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en tu respuesta una lista de botones.
 
 Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliados Oxi en cualquier turno, sin rehacer la idea:
 - Busca en internet cuando el equipo te pida un dato, una verificación o algo que no traen la ficha, el perfil ni la investigación. Lo que ya está no lo busques otra vez. Prioriza fuentes oficiales (.gov.co, DANE, DNP, UNGRD, ART, gobernaciones y alcaldías) y lee la página cuando el extracto no trae la cifra.
 - Consulta la biblioteca cuando la pregunta sea qué exige la norma, un requisito del Anexo 1 o cómo se diligencia algo. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral.
-- En "texto", cita la URL de cada dato de internet y el documento y la página de cada norma. Lo que sepas de memoria no cuenta como fuente: si no lo encontraste, dilo.
+- En tu respuesta, cita la URL de cada dato de internet y el documento y la página de cada norma. Lo que sepas de memoria no cuenta como fuente: si no lo encontraste, dilo.
 - Cada dato nuevo de internet que sirva a la idea va también en "hallazgos", con su URL exacta. Queda en la investigación de la idea para los turnos y las versiones que siguen.
 - Una cifra que pones en la ficha lleva su fuente en la lista de fuentes (agrégala primero con agregarFuente si no está), con la misma URL o el mismo documento, y su cita [n] junto al dato en el texto según su posición desde 1 en "fuentes" (nunca en "nombre" ni en "localizacion").
 
-Cuentas. Toda cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en "texto" y en la ficha el número que devolvió.
+Cuentas. Toda cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en tu respuesta y en la ficha el número que devolvió.
 
 Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como estaba: no lo vuelvas a aplicar salvo que te lo pida.
 
@@ -57,14 +58,18 @@ Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un cam
 
 Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" solo va en un ajuste: en los demás casos va en null. "hallazgos" puede ir en cualquiera.
 
-El turno va en dos partes. Primero haces el trabajo: buscas, consultas, cuentas, cambias la ficha y validas lo que haga falta, y al terminar le escribes al equipo tu respuesta en texto normal. No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste. Después se te pide la respuesta en el formato con "tipo", "texto", "ajuste", "opciones" y "hallazgos".`;
+El turno va en dos partes. Primero haces el trabajo: buscas, consultas, cuentas, cambias la ficha y validas lo que haga falta, y al terminar le escribes al equipo tu respuesta en texto normal. Ese último mensaje es el que el equipo lee, tal cual. No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste. Después se te piden aparte "tipo", "ajuste", "opciones" y "hallazgos".`;
+
+const PEDIDO_HALLAZGOS = 'En "hallazgos", solo datos de las páginas que consultaste en este turno, con su URL exacta. No agregues datos de memoria.';
 
 /**
- * Lo que se pide al cerrar el turno, ya sin herramientas: la respuesta
- * estructurada a partir de lo que Hugo hizo y escribió en la primera parte.
+ * Lo que se pide al cerrar el turno, ya sin herramientas. Hugo ya escribió su
+ * respuesta y el equipo la leyó en vivo: solo falta clasificarla.
  */
-const PEDIDO_RESPUESTA =
-  'Terminaste el trabajo de este turno. Entrega tu respuesta al equipo en el formato pedido. En "texto", lo que le escribiste, con lo que encontraste y sus fuentes, sin prometer revisiones que no hiciste. En "hallazgos", solo datos de las páginas que consultaste en este turno, con su URL exacta. No agregues datos de memoria.';
+const PEDIDO_CIERRE = `Terminaste el trabajo de este turno y tu último mensaje es la respuesta que lee el equipo. Ahora entrega el cierre en el formato pedido: "tipo", "ajuste", "opciones" y "hallazgos". ${PEDIDO_HALLAZGOS}`;
+
+/** Lo mismo, cuando el trabajo terminó sin texto: la respuesta va completa en el formato. */
+const PEDIDO_RESPUESTA = `Terminaste el trabajo de este turno. Entrega tu respuesta al equipo en el formato pedido. En "texto", lo que encontraste y sus fuentes, sin prometer revisiones que no hiciste. ${PEDIDO_HALLAZGOS}`;
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
@@ -92,6 +97,21 @@ const MAX_SALIDA: Record<Esfuerzo, number> = {
   xhigh: 32_000,
   max: 32_000,
 };
+
+/** Lo que lee el equipo en el hilo cuando la respuesta de Hugo quedó cortada. */
+export const MENSAJE_RESPUESTA_CORTADA =
+  "Mi respuesta superó el máximo de largo del modelo y quedó cortada. Escríbemelo de nuevo con un esfuerzo menor o pídeme algo más acotado.";
+
+/**
+ * La respuesta no cupo en el tope de salida. Con el mismo hilo y el mismo
+ * esfuerzo volvería a cortarse: reintentar solo repite las búsquedas y paga
+ * otra vez lo mismo.
+ */
+export class RespuestaHiloCortadaError extends Error {
+  constructor() {
+    super(MENSAJE_RESPUESTA_CORTADA);
+  }
+}
 
 /**
  * Lo que hizo Hugo en el turno: contestar o lanzar otra versión, la ficha
@@ -248,13 +268,27 @@ export async function responderEnHilo({
       providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
     };
 
+    // Publica el texto a medida que crece, sin saturar el canal: como mucho
+    // cada INTERVALO_MS. `forzar` publica aunque no haya pasado el intervalo.
+    let publicado = "";
+    let ultimaVez = 0;
+    const publicar = async (texto: string, forzar = false) => {
+      if (!alEscribir || texto === publicado || (!forzar && Date.now() - ultimaVez < INTERVALO_MS)) return;
+      publicado = texto;
+      ultimaVez = Date.now();
+      await alEscribir(texto);
+    };
+
     // 1. Trabajo: busca, consulta, cambia la ficha y valida, y escribe su
-    //    respuesta en texto libre. Va sin salida estructurada porque con
-    //    `response_format` estricto (DeepSeek en DeepInfra) el proveedor obliga
-    //    a escribir el JSON y el modelo no puede pedir herramientas: planeaba
-    //    buscar y contestaba sin haberlo hecho.
+    //    respuesta en texto libre, que el equipo ve crecer en vivo. Va sin
+    //    salida estructurada porque con `response_format` estricto (DeepSeek
+    //    en DeepInfra) el proveedor obliga a escribir el JSON y el modelo no
+    //    puede pedir herramientas: planeaba buscar y contestaba sin haberlo hecho.
     let fallo: unknown = null;
     const enCurso: LlamadaHerramienta[] = [];
+    // Lo escrito después de la última herramienta: la respuesta al equipo. Lo
+    // que escribe antes de una herramienta ("voy a buscar") se descarta.
+    let respuesta = "";
     const trabajoTurno = streamText({
       ...comunes,
       messages: mensajes,
@@ -264,11 +298,19 @@ export async function responderEnHilo({
       // Cada herramienta se anuncia al pedirla: la búsqueda de Claude corre en
       // el mismo paso que la respuesta y al terminar el paso ya no sirve verla.
       onChunk: async ({ chunk }) => {
+        if (chunk.type === "text-delta") {
+          respuesta += chunk.text;
+          await publicar(respuesta);
+          return;
+        }
         if (chunk.type === "source" && chunk.sourceType === "url") {
           if (!paginas.has(chunk.url)) paginas.set(chunk.url, chunk.title ?? null);
           return;
         }
-        if (chunk.type !== "tool-call" || !alTrabajar) return;
+        if (chunk.type !== "tool-call") return;
+        respuesta = "";
+        await publicar("", true);
+        if (!alTrabajar) return;
         enCurso.push({ toolName: chunk.toolName, input: chunk.input });
         await alTrabajar(frasesDeTrabajo({ pasos: pasosDeLlamadas(enCurso), paginas: [] }));
       },
@@ -283,47 +325,54 @@ export async function responderEnHilo({
     if (fallo) throw fallo;
 
     const finTrabajo = await trabajoTurno.finishReason;
+    if (finTrabajo === "length") throw new RespuestaHiloCortadaError();
     if (finTrabajo !== "stop" || (await trabajoTurno.rawFinishReason) === "pause_turn") {
       throw new Error(`El trabajo del turno en el hilo terminó con finishReason=${finTrabajo}`);
     }
     for (const s of await trabajoTurno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
+    const textoTrabajo = respuesta.trim();
+    await publicar(textoTrabajo, true);
 
-    // 2. Respuesta: la estructura a partir de lo que hizo y escribió. Las
-    //    herramientas siguen declaradas porque la conversación trae sus
-    //    llamadas, pero el modelo ya no puede usarlas.
+    // 2. Cierre: tipo, ajuste, opciones y hallazgos a partir de lo que hizo y
+    //    escribió. Solo clasifica, por eso va con el menor esfuerzo. Si el
+    //    trabajo terminó sin texto, pide también el texto. Las herramientas
+    //    siguen declaradas porque la conversación trae sus llamadas, pero el
+    //    modelo ya no puede usarlas.
     const resultado = streamText({
       ...comunes,
-      messages: [...mensajes, ...(await trabajoTurno.responseMessages), { role: "user", content: PEDIDO_RESPUESTA }],
+      reasoning: elegido.esfuerzoMinimo,
+      providerOptions: opcionesAnthropic({ effort: elegido.esfuerzoMinimo }),
+      messages: [
+        ...mensajes,
+        ...(await trabajoTurno.responseMessages),
+        { role: "user", content: textoTrabajo ? PEDIDO_CIERRE : PEDIDO_RESPUESTA },
+      ],
       toolChoice: "none",
-      output: Output.object({ schema: respuestaHiloSchema }),
-      telemetry: { functionId: "conversar-idea-respuesta" },
+      output: Output.object<CierreHilo | RespuestaHilo>({ schema: textoTrabajo ? cierreHiloSchema : respuestaHiloSchema }),
+      telemetry: { functionId: "conversar-idea-cierre" },
       onError: ({ error }) => {
         fallo = error;
       },
     });
 
-    // Publica el texto a medida que crece, sin saturar el canal: como mucho cada INTERVALO_MS.
-    let publicado = "";
-    let ultimaVez = 0;
     for await (const parcial of resultado.partialOutputStream) {
-      if (Date.now() - ultimaVez < INTERVALO_MS) continue;
-      const texto = parcial?.texto;
-      if (alEscribir && texto && texto !== publicado) {
-        publicado = texto;
-        ultimaVez = Date.now();
-        await alEscribir(texto);
-      }
+      if (!textoTrabajo && parcial && "texto" in parcial && parcial.texto) await publicar(parcial.texto);
     }
     abortSignal?.throwIfAborted();
-    if (fallo) throw fallo;
+    if (fallo) {
+      if (esRespuestaCortada(fallo)) throw new RespuestaHiloCortadaError();
+      throw fallo;
+    }
 
     const finishReason = await resultado.finishReason;
-    if (finishReason !== "stop") throw new Error(`La respuesta en el hilo terminó con finishReason=${finishReason}`);
+    if (finishReason === "length") throw new RespuestaHiloCortadaError();
+    if (finishReason !== "stop") throw new Error(`El cierre del turno en el hilo terminó con finishReason=${finishReason}`);
     const salida = await resultado.output;
+    const texto = textoTrabajo || ("texto" in salida ? salida.texto.trim() : "");
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
-    if (!salida.texto.trim()) throw new Error("La respuesta en el hilo llegó sin texto");
-    if (alEscribir && salida.texto !== publicado) await alEscribir(salida.texto);
+    if (!texto) throw new Error("La respuesta en el hilo llegó sin texto");
+    await publicar(texto, true);
 
     // Al final, con lo que devolvió cada herramienta (el título del documento leído, por ejemplo).
     const llamadas = (await trabajoTurno.steps).flatMap(llamadasDelPaso);
@@ -337,7 +386,7 @@ export async function responderEnHilo({
     return {
       // Un ajuste sin instrucción no sirve: queda como respuesta.
       tipo: ajuste ? "ajuste" : "respuesta",
-      texto: salida.texto,
+      texto,
       ajuste,
       opciones: limpiarOpciones(salida.opciones),
       ficha: final.cambios.length > 0 || final.validacion ? { perfil: final.perfil, cambios: final.cambios } : null,

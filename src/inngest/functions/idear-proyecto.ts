@@ -6,7 +6,7 @@ import { guardarPreguntasIdea } from "@/features/ideacion/data/guardar-preguntas
 import { guardarIdea, type ConsumoIdeacion } from "@/features/ideacion/data/guardar-idea";
 import { marcarIdeacionFallida } from "@/features/ideacion/data/marcar-ideacion-fallida";
 import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos-ideacion";
-import { validarPerfil } from "@/features/ideacion/server/agente-validador";
+import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { IdeaCortadaError } from "@/features/ideacion/server/agente-ideador";
 import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
@@ -223,6 +223,9 @@ export const idearProyectoFn = inngest.createFunction(
             observaciones: observaciones.length,
           });
           return resultado;
+        } catch (err) {
+          if (err instanceof ValidacionCortadaError) throw new NonRetriableError(err.message);
+          throw err;
         } finally {
           await flushTelemetria();
         }

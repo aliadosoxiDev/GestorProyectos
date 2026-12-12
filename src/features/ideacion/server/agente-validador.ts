@@ -3,6 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type { ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { textoDecisiones } from "../preguntas";
 import { salidaValidadorSchema } from "../schemas";
 import { dictamen } from "../validacion";
@@ -24,6 +25,23 @@ Revisa, en este orden:
 Severidad alta solo si la idea no puede seguir así: dato inventado, territorio o línea no elegible, problema mal planteado o alternativa que no resuelve el problema. Un dato que falta y está declarado en "vacios" no es alto. No repitas una observación con otras palabras. Si la idea está lista, no inventes observaciones.
 
 Escribe en español formal de Colombia, sin rayas ni punto y coma.`;
+
+/**
+ * Tope de salida del validador. Corre con esfuerzo alto y el razonamiento
+ * cuenta dentro del tope: con 8000 tokens el dictamen podía quedar cortado,
+ * igual que le pasó a la propuesta del ideador.
+ */
+const MAX_SALIDA = 16_000;
+
+/**
+ * El dictamen no cupo en el tope de salida. Con la misma idea volvería a
+ * cortarse: reintentar solo paga otra vez lo mismo.
+ */
+export class ValidacionCortadaError extends Error {
+  constructor() {
+    super("El dictamen del validador superó el máximo de respuesta del modelo y quedó cortado.");
+  }
+}
 
 export async function validarPerfil({
   proyecto,
@@ -75,12 +93,16 @@ export async function validarPerfil({
           },
         ],
         output: Output.object({ schema: salidaValidadorSchema }),
-        maxOutputTokens: 8_000,
+        maxOutputTokens: MAX_SALIDA,
         ...muestreoDeterminista(),
         providerOptions: opcionesAnthropic({ effort: "high" }),
         telemetry: { functionId: "agente-validador-idea" },
+      }).catch((err: unknown) => {
+        if (esRespuestaCortada(err)) throw new ValidacionCortadaError();
+        throw err;
       });
 
+      if (resultado.finishReason === "length") throw new ValidacionCortadaError();
       if (resultado.finishReason !== "stop") {
         throw new Error(`El validador terminó con finishReason=${resultado.finishReason}`);
       }

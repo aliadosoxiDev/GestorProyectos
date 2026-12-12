@@ -87,6 +87,10 @@ Commit `f8aa296`, `fix(ideacion): que Hugo pueda usar herramientas en el hilo co
 3. Una respuesta con `texto` vacío falla el turno. `conversar-idea` lo reintenta una vez y, si
    vuelve a fallar, deja "No pude contestar este mensaje" en el hilo.
 
+Después, la segunda llamada dejó de reescribir el texto: el de la primera se publica en vivo y la
+segunda solo entrega el tipo, el ajuste, las opciones y los hallazgos, con el menor esfuerzo. Así
+el turno no paga dos veces la respuesta ni espera a la segunda llamada para mostrarla.
+
 El comportamiento vigente está en [Ideación](../producto/ideacion.md#buscar-y-consultar-sin-volver-a-idear).
 
 ## Relacionado en la misma sesión

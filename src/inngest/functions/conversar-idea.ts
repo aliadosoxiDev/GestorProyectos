@@ -10,7 +10,12 @@ import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "@/features/ideacion/data/obtener-ultimo-mensaje-hilo";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
-import { responderEnHilo, type SalidaHilo } from "@/features/ideacion/server/conversar";
+import {
+  MENSAJE_RESPUESTA_CORTADA,
+  RespuestaHiloCortadaError,
+  responderEnHilo,
+  type SalidaHilo,
+} from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
@@ -62,7 +67,7 @@ export const conversarIdeaFn = inngest.createFunction(
     triggers: [ideacionMensaje],
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     retries: 1,
-    onFailure: async ({ event }) => {
+    onFailure: async ({ event, error }) => {
       const { ideacionId, hiloId, mensajeId } = event.data.event.data as { ideacionId: string; hiloId: string; mensajeId: string };
       // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
       await agregarMensajeHilo({
@@ -71,7 +76,8 @@ export const conversarIdeaFn = inngest.createFunction(
         mensaje: {
           id: crypto.randomUUID(),
           de: "hugo",
-          texto: "No pude contestar este mensaje. Escríbelo de nuevo.",
+          // El corte trae su propio aviso: qué pasó y cómo pedirlo para que quepa.
+          texto: error.message === MENSAJE_RESPUESTA_CORTADA ? MENSAJE_RESPUESTA_CORTADA : "No pude contestar este mensaje. Escríbelo de nuevo.",
           en: new Date().toISOString(),
           autor: null,
           respondeA: mensajeId,
@@ -128,6 +134,8 @@ export const conversarIdeaFn = inngest.createFunction(
           abortSignal: detencion.signal,
         }).catch((err: unknown) => {
           if (detencion.signal.aborted) return null;
+          // Con el mismo hilo y el mismo esfuerzo volvería a cortarse.
+          if (err instanceof RespuestaHiloCortadaError) throw new NonRetriableError(err.message);
           throw err;
         });
         if (!salida) {

@@ -131,6 +131,14 @@ export const respuestaHiloSchema = z.object({
 
 export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;
 
+/**
+ * El cierre de un turno cuando Hugo ya escribió su respuesta en texto libre:
+ * todo menos el texto, que queda tal como lo escribió.
+ */
+export const cierreHiloSchema = respuestaHiloSchema.omit({ texto: true });
+
+export type CierreHilo = z.infer<typeof cierreHiloSchema>;
+
 const textoCompleto = z.string().describe("El texto final y completo, listo para quedar en la ficha.");
 
 /** Una operación de `editarFicha`. Lo que no cumple la plantilla lo rechaza el código (`aplicarOperaciones`). */
