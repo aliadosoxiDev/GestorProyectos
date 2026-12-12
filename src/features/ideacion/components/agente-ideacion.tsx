@@ -299,11 +299,11 @@ export function AgenteIdeacion({
           onNuevo={() => abrirHilo(crypto.randomUUID())}
         />
       )}
-      <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4">
         {items.length === 0 && !enviando ? (
           <Bienvenida editable={editable} hiloAparte={!hilo.principal} />
         ) : (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4 wrap-anywhere">
             {items.map((item) => (
               <EntradaHilo
                 key={item.id}

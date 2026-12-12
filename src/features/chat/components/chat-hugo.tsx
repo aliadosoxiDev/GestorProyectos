@@ -556,7 +556,7 @@ export function ChatHugo({
       {conAgente && !metaEtapa?.hilo && (
         <div
           className={cn(
-            "scroll-sutil flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4",
+            "scroll-sutil flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 py-4",
             modo !== "agente" && "hidden",
           )}
         >
@@ -727,13 +727,13 @@ function Conversacion({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "scroll-sutil min-h-0 flex-1 overflow-y-auto p-4",
+          "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4",
           heroVacio && "flex flex-col items-center justify-end pb-5",
         )}
       >
         <div
           className={cn(
-            "space-y-4",
+            "min-w-0 space-y-4 wrap-anywhere",
             pantallaCompleta && !heroVacio && "mx-auto w-full max-w-4xl space-y-6 py-4",
             heroVacio && cn("w-full", pantallaCompleta && "max-w-2xl"),
           )}
