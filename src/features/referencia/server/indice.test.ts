@@ -5,13 +5,15 @@ const m = vi.hoisted(() => ({
   listar: vi.fn(),
   obtener: vi.fn(),
   texto: vi.fn(),
+  textos: vi.fn(),
 }));
 
 vi.mock("../data/listar-documentos-biblioteca", () => ({ listarDocumentosBiblioteca: m.listar }));
 vi.mock("../data/obtener-documento-subido-por-slug", () => ({ obtenerDocumentoSubidoPorSlug: m.obtener }));
 vi.mock("../data/obtener-texto-biblioteca", () => ({ obtenerTextoBiblioteca: m.texto }));
+vi.mock("../data/obtener-textos-biblioteca", () => ({ obtenerTextosBiblioteca: m.textos }));
 
-const { buscarDocumento, leerTexto, obtenerIndice, obtenerIndiceCompleto, unirIndice } = await import("./indice");
+const { buscarDocumento, leerTexto, leerTextos, obtenerIndice, obtenerIndiceCompleto, unirIndice } = await import("./indice");
 const { INDICE } = await import("./referencia");
 const { indiceParaPrompt, resolverPieza } = await import("./consulta-referencia");
 
@@ -120,6 +122,19 @@ describe("índice unido de la biblioteca", () => {
     expect(await leerTexto("app/6f0e3c2d")).toBe("La autorretención...");
     expect(m.texto).toHaveBeenCalledWith("6f0e3c2d");
     await expect(leerTexto("app/6f0e3c2d")).rejects.toThrow("ya no tiene texto");
+  });
+
+  it("lee varios textos con una sola consulta para los subidos y salta los que ya no están", async () => {
+    const delRepositorio = INDICE.documentos.find((d) => d.ruta)!.ruta!;
+    m.textos.mockResolvedValueOnce(new Map([["a1", "Proyecto ejecutado en Mocoa"]]));
+
+    const textos = await leerTextos([delRepositorio, "app/a1", "app/b2"]);
+
+    expect(m.textos).toHaveBeenCalledTimes(1);
+    expect(m.textos).toHaveBeenCalledWith(["a1", "b2"]);
+    expect(textos.get("app/a1")).toBe("Proyecto ejecutado en Mocoa");
+    expect(textos.has("app/b2")).toBe(false);
+    expect(textos.get(delRepositorio)?.length).toBeGreaterThan(0);
   });
 
   it("busca primero en el repositorio y después en la base", async () => {

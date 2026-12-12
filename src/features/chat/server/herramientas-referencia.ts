@@ -3,7 +3,11 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { Modalidad } from "@/db/schema";
 import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "@/features/referencia/server/consulta-referencia";
-import { leerTexto, obtenerIndice } from "@/features/referencia/server/indice";
+import { leerTexto, leerTextos, obtenerIndice } from "@/features/referencia/server/indice";
+import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
+
+/** Tipos de documento por los que se puede filtrar una búsqueda, en el orden del índice. */
+const TIPOS_REFERENCIA = ["normativa", "lista", "plantilla", "ejemplo", "concepto"] as const satisfies readonly DocumentoReferencia["tipo"][];
 
 /**
  * Herramientas para que el chat lea la biblioteca de referencia bajo demanda,
@@ -60,29 +64,40 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
       description:
         "Busca palabras en toda la biblioteca de referencia de Aliados Oxi y devuelve los fragmentos donde aparecen, con documento y página. " +
         "Úsala cuando no sepas en qué documento o numeral está algo (por ejemplo 'certificado uso del suelo' o 'póliza de cumplimiento'). " +
-        "Busca palabras literales sin tildes: usa los términos que usaría la norma. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento.",
+        "Busca palabras literales sin tildes: usa los términos que usaría la norma. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
+        "Si la pregunta es qué exige la norma, filtra con `tipos` (por ejemplo ['normativa', 'lista', 'concepto']): así los ejemplos de proyectos no ocupan los resultados.",
       inputSchema: z.object({
         consulta: z.string().describe("Palabras a buscar, como aparecerían en la norma."),
         documento: z.string().optional().describe("Id de un documento o sección del índice para buscar solo ahí."),
+        tipos: z
+          .array(z.enum(TIPOS_REFERENCIA))
+          .optional()
+          .describe(
+            "Busca solo en estos tipos de documento: normativa, lista (de verificación), plantilla, ejemplo (proyectos y diagnósticos diligenciados) o concepto (de asesores y del equipo). Sin este campo busca en todos.",
+          ),
       }),
-      execute: async ({ consulta, documento }) => {
+      execute: async ({ consulta, documento, tipos }) => {
         const indice = await obtenerIndice();
         const piezas = documento
           ? [resolverPieza(indice, { ...opciones, id: documento })].filter((p) => p !== null)
-          : piezasConsultables(indice, opciones.uso, modalidad);
+          : piezasConsultables(indice, opciones.uso, modalidad).filter((p) => !tipos?.length || tipos.includes(p.tipo));
         // Un id de documento partido (el Anexo 1 sin sección) busca en todas sus secciones.
         const objetivo =
           documento && piezas.length === 0
             ? piezasConsultables(indice, opciones.uso, modalidad).filter((p) => p.id.startsWith(`${documento.trim()}/`))
             : piezas;
         if (objetivo.length === 0) {
-          return { encontrados: 0, resultados: [], aviso: "Ese id no está en el índice de la biblioteca para la modalidad del proyecto." };
+          const aviso = documento
+            ? "Ese id no está en el índice de la biblioteca para la modalidad del proyecto."
+            : "No hay documentos de esos tipos en el índice para la modalidad del proyecto. Busca sin `tipos`.";
+          return { encontrados: 0, resultados: [], aviso };
         }
-        // Un archivo retirado entre leer el índice y su texto se salta: no tumba la búsqueda en los demás.
-        const leidos = await Promise.all(
-          objetivo.map(async (pieza) => ({ pieza, texto: await leerTexto(pieza.ruta).catch(() => null) })),
-        );
-        const textos = leidos.filter((t): t is { pieza: (typeof t)["pieza"]; texto: string } => t.texto !== null);
+        // Un archivo retirado entre leer el índice y su texto no viene en el mapa: se salta sin tumbar la búsqueda.
+        const porRuta = await leerTextos(objetivo.map((p) => p.ruta));
+        const textos = objetivo.flatMap((pieza) => {
+          const texto = porRuta.get(pieza.ruta);
+          return texto === undefined ? [] : [{ pieza, texto }];
+        });
         const resultados = buscarEnTextos(textos, consulta);
         return {
           encontrados: resultados.length,

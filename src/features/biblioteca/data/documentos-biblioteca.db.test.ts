@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-documentos-biblioteca";
 import { obtenerDocumentoSubidoPorSlug } from "@/features/referencia/data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
+import { obtenerTextosBiblioteca } from "@/features/referencia/data/obtener-textos-biblioteca";
 import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
 import { buscarPorHuella } from "./buscar-por-huella";
 import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
@@ -48,6 +49,17 @@ describe("documentos de la biblioteca contra Postgres", () => {
     const [fila] = await listarDocumentosBiblioteca();
     expect(fila).toMatchObject({ slug, estado: "texto", paginas: 3, tokens: 7, sha256: "abc" });
     expect(fila).not.toHaveProperty("texto");
+  });
+
+  it("trae los textos de varios archivos en una consulta, sin los que aún no tienen texto", async () => {
+    const conTexto = await nuevo("concepto-con-texto");
+    const sinTexto = await nuevo("concepto-sin-texto");
+    await guardarTextoBiblioteca(conTexto.id, { estado: "texto", versionExtraccion: 3, paginas: 1, texto: "Pólizas", tokens: 2, sha256: "a" });
+
+    const textos = await obtenerTextosBiblioteca([conTexto.id, sinTexto.id, crypto.randomUUID()]);
+
+    expect([...textos]).toEqual([[conTexto.id, "Pólizas"]]);
+    expect((await obtenerTextosBiblioteca([])).size).toBe(0);
   });
 
   it("si el slug ya está tomado no inserta y devuelve null, para que la acción elija otro", async () => {

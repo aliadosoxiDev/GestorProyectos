@@ -3,6 +3,7 @@ import type { CategoriaBiblioteca } from "@/db/schema";
 import { listarDocumentosBiblioteca, type FilaBiblioteca } from "../data/listar-documentos-biblioteca";
 import { obtenerDocumentoSubidoPorSlug } from "../data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "../data/obtener-texto-biblioteca";
+import { obtenerTextosBiblioteca } from "../data/obtener-textos-biblioteca";
 import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia, type IndiceReferencia } from "./referencia";
 
 /**
@@ -109,4 +110,23 @@ export async function leerTexto(ruta: string): Promise<string> {
   const texto = await obtenerTextoBiblioteca(id);
   if (texto === null) throw new Error(`El archivo ${id} de la biblioteca ya no tiene texto`);
   return texto;
+}
+
+/**
+ * Textos de varias piezas a la vez, por ruta: los del repositorio salen del
+ * caché en memoria y los subidos desde la app, de una sola consulta (no una
+ * por archivo, que con decenas de subidos agota el pool de conexiones). Una
+ * pieza retirada entre leer el índice y su texto no viene en el mapa.
+ */
+export async function leerTextos(rutas: string[]): Promise<Map<string, string>> {
+  const delRepositorio = rutas.filter((r) => !r.startsWith(PREFIJO_APP));
+  const ids = rutas.filter((r) => r.startsWith(PREFIJO_APP)).map((r) => r.slice(PREFIJO_APP.length));
+  const [repositorio, subidos] = await Promise.all([
+    Promise.all(delRepositorio.map(async (ruta) => [ruta, await leerTextoReferencia(ruta).catch(() => null)] as const)),
+    obtenerTextosBiblioteca(ids),
+  ]);
+  const textos = new Map<string, string>();
+  for (const [ruta, texto] of repositorio) if (texto !== null) textos.set(ruta, texto);
+  for (const [id, texto] of subidos) textos.set(`${PREFIJO_APP}${id}`, texto);
+  return textos;
 }
