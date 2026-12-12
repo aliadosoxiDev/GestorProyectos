@@ -6,9 +6,11 @@ import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { AgenteEstructuracion } from "@/features/evaluaciones/components/agente-estructuracion";
 import { estadoAgenteEstructuracion } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
+import { aprobarIdea } from "@/features/formatos/actions";
+import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
-import { formatosEnProceso } from "@/features/formatos/estados";
+import { formatosArrancando, formatosEnProceso } from "@/features/formatos/estados";
 import { AgenteFormulacion } from "@/features/formulacion/components/agente-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
@@ -47,13 +49,22 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const tieneDocumentos = proyecto.documentos.length > 0;
   const evaluacion = proyecto.evaluaciones[0];
   const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
-  const formatosEnCurso = formatosEnProceso(formatos);
+  const aprobada = ideaciones.findLast((i) => i.estado === "aprobada");
+  const formatosEnCurso = formatosEnProceso(formatos) || formatosArrancando(aprobada, formatos);
+  const formatosTerminados = formatos.filter((f) => f.estado === "listo" || f.estado === "fallido").length;
 
   const enIdeacion = proyecto.estado === "ideacion";
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
 
-  const metaIdeacion = { titulo: "Agente ideador", hilo: true, ...estadoAgenteIdeacion(ideacion, enIdeacion) };
+  const baseIdeacion = estadoAgenteIdeacion(ideacion, enIdeacion);
+  const metaIdeacion = {
+    titulo: "Agente ideador",
+    hilo: true,
+    ...(formatosEnCurso && !baseIdeacion.enProceso && !baseIdeacion.requiereAccion
+      ? { estado: "Llenando formatos", tono: "trabajando" as const, requiereAccion: false, enProceso: true }
+      : baseIdeacion),
+  };
   const metaEstructuracion = {
     titulo: "Agente evaluador",
     ...estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, enEstructuracion),
@@ -68,8 +79,12 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
       : "chat";
 
   const accionFormatos =
-    enIdeacion && ideacion?.estado === "aprobada" && !formatosEnCurso ? (
-      <LlenarFormatos proyectoId={proyecto.id} primeraVez={formatos.length === 0} />
+    enIdeacion && ideacion?.estado === "aprobada" ? (
+      formatosEnCurso ? (
+        <EstadoFormatosHugo terminados={formatosTerminados} total={formatos.length} />
+      ) : (
+        <LlenarFormatos proyectoId={proyecto.id} primeraVez={formatos.length === 0} />
+      )
     ) : undefined;
 
   return (
@@ -97,6 +112,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               usuarioId={usuario.id}
               editable={enIdeacion}
               accionFormatos={accionFormatos}
+              onAprobar={aprobarIdea}
               modelos={modelos}
             />
           }

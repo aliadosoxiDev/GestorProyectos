@@ -76,6 +76,7 @@ export function AgenteIdeacion({
   usuarioId,
   editable,
   accionFormatos,
+  onAprobar,
   modelos,
 }: {
   proyectoId: string;
@@ -87,6 +88,8 @@ export function AgenteIdeacion({
   usuarioId: string;
   editable: boolean;
   accionFormatos?: ReactNode;
+  /** Acción que aprueba la idea y deja preparados los formatos de inmediato. */
+  onAprobar?: (input: { ideacionId: string; comentario?: string | null }) => Promise<unknown>;
   /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
   modelos: OpcionModelo[];
 }) {
@@ -226,9 +229,16 @@ export function AgenteIdeacion({
   const aprobar = () => {
     if (!ultima) return;
     const nota = texto.trim();
-    ejecutar(nota ? `Apruebo la idea. ${nota}` : "Apruebo la idea", () =>
-      revisarIdea({ ideacionId: ultima.id, aprobada: true, comentario: nota || null }),
-    );
+    ejecutar(nota ? `Apruebo la idea. ${nota}` : "Apruebo la idea", async () => {
+      if (onAprobar) {
+        await onAprobar({ ideacionId: ultima.id, comentario: nota || null });
+      } else {
+        await revisarIdea({ ideacionId: ultima.id, aprobada: true, comentario: nota || null });
+      }
+      requestAnimationFrame(() => {
+        document.getElementById("formatos")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
   };
 
   // Una respuesta sugerida va a Hugo como si se hubiera escrito, sin borrar lo que haya en el compositor.

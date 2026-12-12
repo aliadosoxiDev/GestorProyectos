@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Lock } from "lucide-react";
+import { Check, ChevronDown, Loader2, Lock } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { OrbeHugo } from "@/components/orbe-hugo";
 import type { EstadoPasoIdeacion } from "@/features/ideacion/estados";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export function PasoIdeacion({
   descripcion,
   estado,
   detalleEstado,
+  trabajando = false,
   accion,
   plegable = false,
   abiertoPorDefecto = true,
@@ -30,6 +32,7 @@ export function PasoIdeacion({
   descripcion: string;
   estado: EstadoPasoIdeacion;
   detalleEstado: string;
+  trabajando?: boolean;
   accion?: ReactNode;
   plegable?: boolean;
   abiertoPorDefecto?: boolean;
@@ -37,6 +40,11 @@ export function PasoIdeacion({
   children: ReactNode;
 }) {
   const [abierto, setAbierto] = useState(abiertoPorDefecto);
+  const [porDefectoPrevio, setPorDefectoPrevio] = useState(abiertoPorDefecto);
+  if (porDefectoPrevio !== abiertoPorDefecto) {
+    setPorDefectoPrevio(abiertoPorDefecto);
+    if (abiertoPorDefecto) setAbierto(true);
+  }
   const reducir = useReducedMotion();
 
   return (
@@ -47,6 +55,7 @@ export function PasoIdeacion({
             "grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-300",
             estado === "hecho" && "bg-emerald-600 text-white",
             estado === "actual" && "bg-blue-600 text-white ring-4 ring-blue-100 dark:ring-blue-500/25",
+            estado === "actual" && trabajando && "animate-pulse",
             estado === "alerta" && "bg-amber-500 text-white ring-4 ring-amber-100 dark:ring-amber-500/25",
             estado === "pendiente" &&
               "border border-slate-300 bg-white text-slate-400 dark:border-white/15 dark:bg-[#121824] dark:text-slate-500",
@@ -67,21 +76,27 @@ export function PasoIdeacion({
       <div className={cn("min-w-0 flex-1 space-y-3", !ultimo && "pb-6")}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1 pt-0.5">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 id={`${id}-titulo`} className="text-lg leading-tight font-semibold text-slate-900 dark:text-slate-100">
                 <span className="sr-only">Paso {numero}. </span>
                 {titulo}
               </h2>
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
                   estado === "hecho" && "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
                   estado === "actual" && "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
                   estado === "alerta" && "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
                   estado === "pendiente" && "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400",
                 )}
               >
-                {detalleEstado}
+                {trabajando && (
+                  <>
+                    <OrbeHugo animado={false} className="size-3.5" />
+                    <Loader2 size={11} className="shrink-0 animate-spin" />
+                  </>
+                )}
+                <span>{detalleEstado}</span>
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{descripcion}</p>

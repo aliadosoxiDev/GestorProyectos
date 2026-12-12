@@ -29,13 +29,11 @@ export function MesaIdeacion({
   ideacion,
   mensajes,
   editable,
-  fechaTexto,
 }: {
   ideacion: IdeacionConPerfil;
   /** Lo que se habló sobre esta versión en todos los hilos, en orden. */
   mensajes: MensajeHilo[];
   editable: boolean;
-  fechaTexto: string;
 }) {
   const espacio = useEspacioProyecto();
   const enRevision = ideacion.estado === "esperando_revision" && editable;
@@ -56,7 +54,7 @@ export function MesaIdeacion({
 
   return (
     <div className="space-y-4">
-      <Encabezado ideacion={ideacion} fechaTexto={fechaTexto} />
+      <Encabezado ideacion={ideacion} />
 
       <DictamenValidador
         pasa={ideacion.validacion.pasa}
@@ -97,13 +95,21 @@ export function MesaIdeacion({
   );
 }
 
-function Encabezado({ ideacion, fechaTexto }: { ideacion: IdeacionConPerfil; fechaTexto: string }) {
+function Encabezado({ ideacion }: { ideacion: IdeacionConPerfil }) {
+  const fecha = ideacion.revisadaEn ?? ideacion.createdAt;
+  const fechaTexto = fecha.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" });
+  const marcaFecha = (
+    <time dateTime={fecha.toISOString()} suppressHydrationWarning>
+      {fechaTexto}
+    </time>
+  );
+
   if (ideacion.estado === "aprobada") {
     return (
       <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-950/30 dark:text-emerald-200">
         <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <span>
-          Idea aprobada el {fechaTexto}.{ideacion.comentarioRevision ? ` Comentario: ${ideacion.comentarioRevision}` : ""}
+          Idea aprobada el {marcaFecha}.{ideacion.comentarioRevision ? ` Comentario: ${ideacion.comentarioRevision}` : ""}
         </span>
       </div>
     );
@@ -113,7 +119,7 @@ function Encabezado({ ideacion, fechaTexto }: { ideacion: IdeacionConPerfil; fec
       <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-sm text-amber-900 dark:border-amber-500/25 dark:bg-amber-950/30 dark:text-amber-200">
         <PencilLine size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <span>
-          Se pidieron ajustes el {fechaTexto}: {ideacion.comentarioRevision}
+          Se pidieron ajustes el {marcaFecha}: {ideacion.comentarioRevision}
         </span>
       </div>
     );

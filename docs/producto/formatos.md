@@ -30,9 +30,11 @@ de costos y certificado de precios unitarios.
 
 ## Flujo
 
-1. Aprobar la idea (`revisarIdea`) manda el evento `formatos/solicitados`. El botón *Volver a llenar*
-   de la sección *Formatos del expediente* (`llenarFormatos`) hace lo mismo con la última idea
-   aprobada, p. ej. después de elegir la opción para que salga la carta.
+1. Aprobar la idea (`aprobarIdea`, o `revisarIdea`) deja los formatos del proyecto en cola
+   (`pendiente`) de inmediato para que la sección *Formatos del expediente* los muestre sin esperar
+   al worker y manda el evento `formatos/solicitados`. El botón *Volver a llenar* (`llenarFormatos`)
+   hace lo mismo con la última idea aprobada, p. ej. después de elegir la opción para que salga la
+   carta.
 2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
    en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda
    `fallido` sin detener a los demás.

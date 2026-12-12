@@ -5,14 +5,14 @@ import { datosFormatos, formatosDelProyecto } from "@/features/formatos/catalogo
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { originalesSubidos } from "@/features/formatos/server/originales";
-import { estadoPasoFormatos } from "@/features/formatos/estados";
+import { estadoPasoFormatos, formatosArrancando, formatosEnProceso } from "@/features/formatos/estados";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { PasoIdeacion } from "@/features/ideacion/components/paso-ideacion";
 import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
-import { estadoPasoIdea } from "@/features/ideacion/estados";
+import { estadoPasoIdea, ideacionEnProceso, ideacionVencida } from "@/features/ideacion/estados";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
@@ -43,8 +43,15 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const hayAprobada = Boolean(aprobada);
   const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil, new Set(subidos.keys())).diferidos : [];
 
+  const recienAprobada = ideacion?.estado === "aprobada" ? ideacion : null;
+  const arrancandoFormatos = formatosArrancando(recienAprobada, formatos);
+  const formatosTrabajando = arrancandoFormatos || formatosEnProceso(formatos);
+  const ideaTrabajando = Boolean(
+    ideacion && ideacionEnProceso(ideacion.estado) && ideacion.estado !== "esperando_respuestas" && !ideacionVencida(ideacion),
+  );
+
   const pasoIdea = estadoPasoIdea(ideacion);
-  const pasoFormatos = estadoPasoFormatos(hayAprobada, formatos);
+  const pasoFormatos = estadoPasoFormatos(hayAprobada, formatos, undefined, arrancandoFormatos);
   const detalleExpediente =
     docs.length === 0 ? "Opcional para empezar" : docs.length === 1 ? "1 documento cargado" : `${docs.length} documentos cargados`;
 
@@ -79,6 +86,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           descripcion="Perfil MGA propuesto por Hugo, validado por un segundo agente y listo para tu revisión."
           estado={pasoIdea.estado}
           detalleEstado={pasoIdea.detalle}
+          trabajando={ideaTrabajando}
         >
           <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} mensajes={mensajes} editable={enIdeacion} />
         </PasoIdeacion>
@@ -90,11 +98,19 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           descripcion="Plantilla MGA, matriz de riesgos, carta y certificados que Hugo prepara a partir de la idea aprobada."
           estado={pasoFormatos.estado}
           detalleEstado={pasoFormatos.detalle}
+          trabajando={formatosTrabajando}
           plegable={!hayAprobada}
           abiertoPorDefecto={hayAprobada}
           ultimo
         >
-          <PanelFormatos proyectoId={proyecto.id} formatos={formatos} diferidos={diferidos} ideaAprobada={hayAprobada} mostrarAccion={false} />
+          <PanelFormatos
+            proyectoId={proyecto.id}
+            formatos={formatos}
+            diferidos={diferidos}
+            ideaAprobada={hayAprobada}
+            arrancando={arrancandoFormatos}
+            mostrarAccion={false}
+          />
         </PasoIdeacion>
       </div>
     </div>

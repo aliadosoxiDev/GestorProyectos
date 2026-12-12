@@ -121,17 +121,11 @@ export function PanelIdea({
     );
   }
 
-  const fechaTexto = (ideacion.revisadaEn ?? ideacion.createdAt).toLocaleString("es-CO", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
   return (
     <MesaIdeacion
       ideacion={{ ...ideacion, perfil: ideacion.perfil, validacion: ideacion.validacion }}
       mensajes={mensajes}
       editable={editable}
-      fechaTexto={fechaTexto}
     />
   );
 }

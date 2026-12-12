@@ -3,15 +3,39 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
+import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
+import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
+import { revisionIdeaSchema } from "@/features/ideacion/schemas";
 import { inngest } from "@/inngest/client";
 import { formatosSolicitados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
-import { datosFormatos, formatosDelProyecto } from "./catalogo";
 import { listarFormatos } from "./data/listar-formatos";
-import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
-import { prepararFormatos } from "./data/preparar-formatos";
 import { formatosEnProceso } from "./estados";
-import { originalesSubidos } from "./server/originales";
+import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
+
+/**
+ * Aprueba la idea en revisión, deja listos en cola los formatos del expediente
+ * para que aparezcan de inmediato en el paso 3 y dispara su llenado en Inngest.
+ */
+export async function aprobarIdea(input: { ideacionId: string; comentario?: string | null }) {
+  const usuario = await requireUser();
+  const datos = revisionIdeaSchema.parse({ ...input, aprobada: true });
+
+  const ideacion = await obtenerIdeacion(datos.ideacionId);
+  if (!ideacion) throw new Error("Ideación no encontrada");
+
+  const registrada = await registrarRevisionIdea({
+    ideacionId: ideacion.id,
+    aprobada: true,
+    comentario: datos.comentario || null,
+    revisorId: usuario.id,
+  });
+  if (!registrada) throw new Error("La idea ya no está esperando revisión");
+
+  await prepararFormatosIdea({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id });
+  await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
+  refresh();
+}
 
 /**
  * Vuelve a llenar los formatos del expediente con la última idea aprobada,
@@ -27,15 +51,7 @@ export async function llenarFormatos(proyectoId: string) {
   if (!idea) throw new Error("Primero aprueba la idea del proyecto");
   if (formatosEnProceso(await listarFormatos(id))) throw new Error("Hugo ya está llenando los formatos de este proyecto");
 
-  const insumos = await obtenerInsumosFormatos({ proyectoId: id, ideacionId: idea.id });
-  if (!insumos) throw new Error("Proyecto no encontrado");
-  const { formatos } = formatosDelProyecto(
-    datosFormatos(insumos.proyecto, insumos.perfil),
-    insumos.perfil,
-    new Set((await originalesSubidos()).keys()),
-  );
-  await prepararFormatos({ proyectoId: id, ideacionId: idea.id, formatos: formatos.map((f) => f.id) });
-
+  await prepararFormatosIdea({ proyectoId: id, ideacionId: idea.id });
   await inngest.send(formatosSolicitados.create({ proyectoId: id, ideacionId: idea.id }));
   refresh();
 }

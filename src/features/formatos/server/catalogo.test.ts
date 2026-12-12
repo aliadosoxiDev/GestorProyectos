@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { documentoPorId } from "@/features/referencia/server/referencia";
-import { esOriginalDe, FORMATOS, formatosDelProyecto, type DatosFormatos } from "../catalogo";
+import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../catalogo";
 import { GUIAS } from "./guias";
 
 const perfil = (texto = "Estudiantes de secundaria de colegios públicos") =>
@@ -98,5 +98,22 @@ describe("formatosDelProyecto", () => {
   it("suma el certificado de etnodesarrollo si la idea habla de comunidades étnicas", () => {
     expect(ids({}, perfil("Niños del resguardo indígena de Mistrató"))).toContain("certificado-plan-etnodesarrollo");
     expect(ids({})).not.toContain("certificado-plan-etnodesarrollo");
+  });
+
+  it("mantiene el orden oficial de carpeta aunque las filas lleguen desordenadas", () => {
+    const desordenados = [
+      { formato: "certificado-secretaria-educacion" },
+      { formato: "anexo-8-matriz-riesgos" },
+      { formato: "anexo-9-oxi-r-carta-prefactibilidad" },
+      { formato: "plantilla-requerimientos-mga" },
+      { formato: "certificado-gobernador" },
+    ];
+    expect(ordenarFormatos(desordenados).map((f) => f.formato)).toEqual([
+      "anexo-9-oxi-r-carta-prefactibilidad",
+      "plantilla-requerimientos-mga",
+      "anexo-8-matriz-riesgos",
+      "certificado-gobernador",
+      "certificado-secretaria-educacion",
+    ]);
   });
 });

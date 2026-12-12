@@ -1,12 +1,14 @@
-import { AlertCircle, CheckCircle2, CircleDashed, Download, Loader2, PencilLine } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/auto-refresco";
-import type { FormatoLlenado } from "@/db/schema";
+import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
 import { IconoDocumento } from "@/components/icono-documento";
-import { FORMATOS, type FormatoDiferido, type IdFormato } from "../catalogo";
+import { OrbeHugo } from "@/components/orbe-hugo";
+import { ThoughtLine } from "@/components/ui/thought-line";
+import type { FormatoLlenado } from "@/db/schema";
+import { cn } from "@/lib/utils";
+import { FORMATOS, ordenarFormatos, type FormatoDiferido, type IdFormato } from "../catalogo";
 import { formatosEnProceso } from "../estados";
 import { LlenarFormatos } from "./llenar-formatos";
-
-const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
 
 type FormatoConDocumento = FormatoLlenado & { documento: { id: string; nombre: string } | null };
 
@@ -14,52 +16,137 @@ const nombreDe = (id: string) => FORMATOS[id as IdFormato]?.nombre ?? id;
 
 /**
  * Los formatos de la ART que Hugo llena con la idea aprobada para empezar el
- * expediente: cuáles quedaron completos, cuáles son borradores con datos por
- * conseguir y cuáles se llenan más adelante.
+ * expediente: muestra en vivo cuál está diligenciando, el avance total, cuáles
+ * quedaron completos y cuáles son borradores con datos por conseguir.
  */
 export function PanelFormatos({
   proyectoId,
   formatos,
   diferidos,
   ideaAprobada,
+  arrancando = false,
   mostrarAccion = true,
 }: {
   proyectoId: string;
   formatos: FormatoConDocumento[];
   diferidos: FormatoDiferido[];
   ideaAprobada: boolean;
+  arrancando?: boolean;
   mostrarAccion?: boolean;
 }) {
   if (!ideaAprobada) {
     return (
-      <p className="text-sm text-slate-500 dark:text-slate-400">
-        Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos,
-        carta y certificados) y los deja en el expediente.
-      </p>
+      <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+        <OrbeHugo animado={false} className="mt-0.5 size-4 shrink-0" />
+        <p>
+          Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos,
+          carta y certificados) y los deja en el expediente.
+        </p>
+      </div>
     );
   }
 
-  const enProceso = formatosEnProceso(formatos);
-  const completos = formatos.filter((f) => f.estado === "listo" && f.pendientes.length === 0).length;
-  const borradores = formatos.filter((f) => f.estado === "listo" && f.pendientes.length > 0).length;
+  const ordenados = ordenarFormatos(formatos);
+  const enProceso = formatosEnProceso(ordenados);
+  const activo = enProceso || arrancando;
+  const total = ordenados.length;
+  const listos = ordenados.filter((f) => f.estado === "listo").length;
+  const fallidos = ordenados.filter((f) => f.estado === "fallido").length;
+  const terminados = listos + fallidos;
+  const completos = ordenados.filter((f) => f.estado === "listo" && f.pendientes.length === 0).length;
+  const borradores = ordenados.filter((f) => f.estado === "listo" && f.pendientes.length > 0).length;
+  const llenando = ordenados.filter((f) => f.estado === "llenando");
+
+  const etiquetaActiva =
+    llenando.length === 1
+      ? `Hugo está diligenciando ${nombreDe(llenando[0].formato)}…`
+      : llenando.length > 1
+        ? `Hugo está diligenciando ${llenando.length} formatos a la vez…`
+        : "Hugo está preparando los formatos con la idea aprobada…";
+
+  const porcentaje =
+    total > 0 ? Math.min(100, Math.max(8, Math.round(((terminados + Math.max(1, llenando.length) * 0.35) / total) * 100))) : 12;
+
+  const permitirReintento = !activo && (mostrarAccion || total === 0 || listos < total);
 
   return (
-    <div className={`${TARJETA} space-y-4`}>
-      <AutoRefresco activo={enProceso} cadaMs={4000} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {formatos.length === 0
-            ? "Hugo todavía no ha llenado los formatos con la idea aprobada."
-            : enProceso
-              ? "Hugo está llenando los formatos con la idea aprobada. Cada uno queda en el expediente al terminar."
-              : `${completos} completos y ${borradores} borradores con datos por conseguir. Están en el expediente.`}
-        </p>
-        {mostrarAccion && !enProceso && <LlenarFormatos proyectoId={proyectoId} primeraVez={formatos.length === 0} />}
+    <div className={cn(CLASE_TARJETA_HUGO, "space-y-4 p-5")}>
+      <AutoRefresco activo={activo} cadaMs={2500} />
+      <HaloHugo visible className={activo ? "opacity-40 dark:opacity-80" : "opacity-20 dark:opacity-45"} />
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-2">
+            <MarcaHugo />
+            <span className="rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/8 dark:text-slate-300">
+              Formatos ART
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {activo ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
+                <Loader2 size={12} className="animate-spin" />
+                {total > 0 ? `${terminados} de ${total} listos` : "Preparando cola"}
+              </span>
+            ) : (
+              total > 0 &&
+              listos === total && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25">
+                  <CheckCircle2 size={12} />
+                  {listos} en el expediente
+                </span>
+              )
+            )}
+            {permitirReintento && <LlenarFormatos proyectoId={proyectoId} primeraVez={total === 0} />}
+          </div>
+        </div>
+
+        {activo ? (
+          <div className="space-y-2.5">
+            <div className="space-y-1">
+              <ThoughtLine
+                label={etiquetaActiva}
+                working
+                glyph="sparkle"
+                glyphColor="#cf4931"
+                showTimer
+                collapsible={false}
+                fontSize={14}
+                className="font-medium text-slate-900 dark:text-slate-100"
+              />
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Cada documento se habilita para descargar apenas termina y queda guardado en el expediente.
+              </p>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={total || 1}
+              aria-valuenow={terminados}
+              aria-label="Avance del llenado de formatos"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/75 dark:bg-white/10"
+            >
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#cf4931] via-[#6a4ab0] to-[#2563eb] transition-all duration-700 ease-out"
+                style={{ width: `${porcentaje}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {total === 0
+              ? "Hugo todavía no ha llenado los formatos con la idea aprobada."
+              : listos === total
+                ? `${completos} ${completos === 1 ? "completo" : "completos"} y ${borradores} ${borradores === 1 ? "borrador" : "borradores"} con datos por conseguir. Están en el expediente.`
+                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes volver a llenar para reintentar los pendientes.`}
+          </p>
+        )}
       </div>
 
-      {formatos.length > 0 && (
-        <ul className="divide-y divide-slate-100 dark:divide-white/5">
-          {formatos.map((f) => (
+      {ordenados.length > 0 && (
+        <ul className="space-y-1.5 pt-1">
+          {ordenados.map((f) => (
             <FilaFormato key={f.id} proyectoId={proyectoId} formato={f} />
           ))}
         </ul>
@@ -86,8 +173,17 @@ export function PanelFormatos({
 
 function FilaFormato({ proyectoId, formato }: { proyectoId: string; formato: FormatoConDocumento }) {
   const archivo = FORMATOS[formato.formato as IdFormato]?.archivo ?? "docx";
+  const llenando = formato.estado === "llenando";
+
   return (
-    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
+    <li
+      className={cn(
+        "space-y-2 rounded-xl px-3 py-2.5 transition-colors",
+        llenando
+          ? "border border-blue-200/80 bg-blue-50/60 shadow-2xs dark:border-blue-400/25 dark:bg-blue-500/10"
+          : "border border-slate-200/70 bg-white/80 dark:border-white/8 dark:bg-white/[0.03]",
+      )}
+    >
       <div className="flex items-center gap-3">
         <IconoDocumento nombre={`x.${archivo}`} />
         <div className="min-w-0 flex-1">
@@ -97,7 +193,7 @@ function FilaFormato({ proyectoId, formato }: { proyectoId: string; formato: For
         {formato.documento && (
           <a
             href={`/api/proyectos/${proyectoId}/documentos/${formato.documento.id}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
             title={`Descargar ${formato.documento.nombre}`}
           >
             <Download size={13} />
@@ -125,11 +221,18 @@ function Estado({ formato }: { formato: FormatoConDocumento }) {
   const clase = "mt-0.5 flex items-center gap-1.5 text-xs";
   switch (formato.estado) {
     case "pendiente":
-    case "llenando":
       return (
         <p className={`${clase} text-slate-500 dark:text-slate-400`}>
-          <Loader2 size={12} className="animate-spin" />
-          {formato.estado === "pendiente" ? "En cola" : "Hugo lo está llenando"}
+          <Clock size={12} className="shrink-0 text-slate-400 dark:text-slate-500" />
+          En cola
+        </p>
+      );
+    case "llenando":
+      return (
+        <p className={`${clase} font-medium text-blue-700 dark:text-blue-300`}>
+          <OrbeHugo animado={false} className="size-3.5" />
+          <Loader2 size={11} className="shrink-0 animate-spin" />
+          Hugo lo está llenando…
         </p>
       );
     case "fallido":

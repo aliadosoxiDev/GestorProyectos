@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoPasoFormatos, formatosEnProceso } from "./estados";
+import { estadoPasoFormatos, formatosArrancando, formatosEnProceso } from "./estados";
 
 const AHORA = Date.parse("2026-12-08T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA - minutos * 60_000);
@@ -15,6 +15,18 @@ describe("formatosEnProceso", () => {
   });
 });
 
+describe("formatosArrancando", () => {
+  it("detecta cuando la idea acaba de aprobarse y aún no tiene filas propias", () => {
+    expect(formatosArrancando({ id: "idea-2", revisadaEn: hace(0.5) }, [], AHORA)).toBe(true);
+    expect(formatosArrancando({ id: "idea-2", revisadaEn: hace(0.5) }, [{ ideacionId: "idea-1" }], AHORA)).toBe(true);
+    expect(formatosArrancando({ id: "idea-2", revisadaEn: hace(0.5) }, [{ ideacionId: "idea-2" }], AHORA)).toBe(false);
+  });
+
+  it("expira pasada la ventana de arranque", () => {
+    expect(formatosArrancando({ id: "idea-2", revisadaEn: hace(5) }, [], AHORA)).toBe(false);
+  });
+});
+
 describe("estadoPasoFormatos", () => {
   const formato = (estado: "pendiente" | "llenando" | "listo" | "fallido", pendientes: string[] = [], minutos = 1) => ({
     estado,
@@ -26,11 +38,12 @@ describe("estadoPasoFormatos", () => {
     expect(estadoPasoFormatos(false, [formato("listo")], AHORA)).toEqual({ estado: "pendiente", detalle: "Al aprobar la idea" });
   });
 
-  it("pide generarlos si aún no hay ninguno", () => {
+  it("pide generarlos si aún no hay ninguno y no está arrancando", () => {
     expect(estadoPasoFormatos(true, [], AHORA)).toEqual({ estado: "actual", detalle: "Pendiente de generar" });
   });
 
-  it("muestra que Hugo está llenando mientras el llenado avance", () => {
+  it("muestra que Hugo está llenando mientras arranca o mientras el llenado avance", () => {
+    expect(estadoPasoFormatos(true, [], AHORA, true)).toEqual({ estado: "actual", detalle: "Hugo está llenando" });
     expect(estadoPasoFormatos(true, [formato("listo"), formato("llenando")], AHORA).detalle).toBe("Hugo está llenando");
   });
 

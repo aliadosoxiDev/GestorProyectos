@@ -147,6 +147,33 @@ export const FORMATOS = {
 
 export type IdFormato = keyof typeof FORMATOS;
 
+/** Orden oficial de carpeta para que la lista no salte cuando los estados cambian en paralelo. */
+const ORDEN_CARPETA: readonly IdFormato[] = [
+  "anexo-6-carta-prefactibilidad-fiducia",
+  "anexo-19-carta-prefactibilidad-convenio",
+  "carta-presentacion-factibilidad",
+  "anexo-22-carta-factibilidad-convenio",
+  "anexo-9-oxi-r-carta-prefactibilidad",
+  "anexo-10-oxi-r-carta-factibilidad",
+  "plantilla-requerimientos-mga",
+  "anexo-8-matriz-riesgos",
+  "certificado-alcalde",
+  "certificado-gobernador",
+  "certificado-planeacion-municipal",
+  "certificado-planeacion-departamental",
+  "certificado-secretaria-educacion",
+  "certificado-plan-etnodesarrollo",
+  "encuesta-diagnostico-dotacion-ie",
+  "cuadros-diagnostico-educacion",
+];
+
+const INDICE_CARPETA = new Map<string, number>(ORDEN_CARPETA.map((id, i) => [id, i]));
+
+/** Ordena formatos según la estructura oficial del expediente. */
+export function ordenarFormatos<T extends { formato: string }>(lista: readonly T[]): T[] {
+  return [...lista].sort((a, b) => (INDICE_CARPETA.get(a.formato) ?? 999) - (INDICE_CARPETA.get(b.formato) ?? 999));
+}
+
 /** Lo que se mira de un archivo de la biblioteca para saber si es el original de un formato. */
 type ArchivoCandidato = {
   titulo: string;
