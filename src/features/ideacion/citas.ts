@@ -39,6 +39,8 @@ export type SegmentoCitado =
 const CITA_EXPLICITA = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
 const URL_HTTP = /^https?:\/\//i;
 const URL_EN_TEXTO = /https?:\/\/[^\s)>\]]+/g;
+/** "Anexo 1" sin confundirlo con el Anexo 10, 12 o cualquier otro que empiece por 1. */
+const ANEXO_1 = /\banexo 1(?!\d)/;
 
 const normalizarTexto = (texto: string) =>
   texto
@@ -73,7 +75,7 @@ function etiquetaCorta(fuente: Pick<FuenteIdea, "titulo" | "documento">, destino
   if (destino.tipo === "web") return destino.dominio;
   const base = fuente.documento?.trim() || fuente.titulo.trim();
   const norm = normalizarTexto(base);
-  if (norm.startsWith("anexo 1")) return "Anexo 1";
+  if (/^anexo 1(?!\d)/.test(norm)) return "Anexo 1";
   if (norm.includes("tabla zomac y pdet")) return "Tabla ZOMAC y PDET";
   if (norm.includes("decreto") && norm.includes("1389")) return "Decreto 1389";
   if (norm.includes("manual operativo") && (norm.includes("reconstruccion") || norm.includes("oxi-r") || norm.includes("oxir"))) {
@@ -221,7 +223,7 @@ function buscarEnBiblioteca(candidatos: string[], biblioteca: ReferenciaCitable[
   for (const texto of candidatos) {
     const norm = normalizarTexto(texto);
     if (!norm) continue;
-    if (norm.includes("anexo 1") && !norm.includes("anexo 10") && !norm.includes("anexo 11") && !norm.includes("anexo 13") && !norm.includes("anexo 19")) {
+    if (ANEXO_1.test(norm)) {
       const anexo1 = biblioteca.find((b) => b.id === "anexo-1-requisitos-viabilidad" || normalizarTexto(b.titulo).startsWith("anexo 1."));
       if (anexo1) return anexo1;
     }

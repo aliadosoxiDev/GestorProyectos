@@ -95,6 +95,21 @@ describe("citas de ideación", () => {
     expect(resueltas[3].etiqueta).toBe("Tabla ZOMAC y PDET");
   });
 
+  it("no confunde el Anexo 12 con el Anexo 1", () => {
+    const [anexo12, anexo1] = resolverFuentesIdea({
+      fuentes: [
+        { titulo: "Anexo 12", url: null, documento: "Anexo 12. Lineamientos de interventoría", aporta: "Requisitos de interventoría." },
+        { titulo: "Anexo 1", url: null, documento: "Anexo 1 Educación", aporta: "Tipología de infraestructura educativa." },
+      ],
+      biblioteca: BIBLIOTECA,
+    });
+
+    expect(anexo12.destino).toEqual({ tipo: "evidencia" });
+    expect(anexo12.etiqueta).toMatch(/^Anexo 12\b/);
+    expect(anexo1.destino).toMatchObject({ tipo: "biblioteca", href: "/biblioteca/anexo-1-requisitos-viabilidad" });
+    expect(anexo1.etiqueta).toBe("Anexo 1");
+  });
+
   it("parsea citas explícitas [1], [1, 2] y une corchetes consecutivos", () => {
     const resueltas = resolverFuentesIdea({
       fuentes: [
