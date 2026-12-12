@@ -9,6 +9,7 @@ import { agregarMensajeHilo } from "./agregar-mensaje-hilo";
 import { asegurarHiloPrincipal } from "./asegurar-hilo-principal";
 import { crearHilo } from "./crear-hilo";
 import { crearIdeacion } from "./crear-ideacion";
+import { obtenerUltimoMensajeHilo } from "./obtener-ultimo-mensaje-hilo";
 
 // Cada mensaje un segundo después del anterior, para que el orden del hilo no dependa del azar.
 let reloj = Date.now() - 5 * 60 * 1000;
@@ -145,6 +146,26 @@ describe("agregarMensajeHilo contra Postgres", () => {
       await agregarMensajeHilo({ hiloId: cambiada.hiloId, ideacionId: cambiada.id, mensaje: conEdicion(otra.id), perfil: { base: perfilBase, nuevo: editado } }),
     ).toBe("ficha-cambio");
     expect((await idea(cambiada.id)).perfil?.nombre).toBe("Otro nombre");
+  });
+
+  it("una respuesta detenida libera el hilo y descarta lo que Hugo alcanzó a hacer", async () => {
+    const pregunta = mensaje("equipo");
+    const { id, hiloId } = await preparar("esperando_revision", [pregunta], perfilBase);
+    expect(await obtenerUltimoMensajeHilo(hiloId)).toMatchObject({ id: pregunta.id, de: "equipo", ideacionId: id });
+
+    // Lo que deja detenerRespuestaHugo.
+    const detenida: MensajeIdea = { ...mensaje("hugo", { respondeA: pregunta.id }), error: true };
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: detenida })).toBe("agregado");
+    // El turno en curso ve que su mensaje ya no es el último y corta.
+    expect((await obtenerUltimoMensajeHilo(hiloId))?.id).toBe(detenida.id);
+
+    // Si Hugo alcanza a guardar antes de cortar, no entra ni cambia la ficha.
+    expect(
+      await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: conEdicion(pregunta.id), perfil: { base: perfilBase, nuevo: editado } }),
+    ).toBe("descartado");
+    expect((await idea(id)).perfil).toEqual(perfilBase);
+    // El hilo queda libre para escribir otra vez.
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: mensaje("equipo") })).toBe("agregado");
   });
 
   it("guarda el dictamen del validador solo con la ficha", async () => {

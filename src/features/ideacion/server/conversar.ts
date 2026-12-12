@@ -17,6 +17,7 @@ import { herramientasReferencia } from "@/features/chat/server/herramientas-refe
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
+import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { limpiarOpciones, textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../edicion";
@@ -48,6 +49,8 @@ Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliad
 - Cada dato nuevo de internet que sirva a la idea va también en "hallazgos", con su URL exacta. Queda en la investigación de la idea para los turnos y las versiones que siguen.
 - Una cifra que pones en la ficha lleva su fuente en la lista de fuentes, con la misma URL o el mismo documento.
 
+Cuentas. Toda cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en "texto" y en la ficha el número que devolvió.
+
 Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como estaba: no lo vuelvas a aplicar salvo que te lo pida.
 
 Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un campo ("problema_central"), dice "null" o no tiene sentido, es un error del perfil: dilo así y ofrece arreglarlo. No le inventes una explicación.
@@ -60,7 +63,7 @@ const MAX_BUSQUEDAS = 4;
 /**
  * Pasos por turno. Con Claude cada búsqueda corre en su servidor y cabe en un
  * paso. Con el worker local cada búsqueda y cada página leída es uno, igual que
- * cada consulta a la biblioteca, cada edición de la ficha y la validación. El
+ * cada consulta a la biblioteca, cada cuenta, cada edición de la ficha y la validación. El
  * último paso es la respuesta estructurada.
  */
 const MAX_PASOS = 16;
@@ -121,6 +124,7 @@ export async function responderEnHilo({
   alEditar,
   alTrabajar,
   eleccion,
+  abortSignal,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -143,6 +147,8 @@ export async function responderEnHilo({
   alTrabajar?: (pasos: string[]) => Promise<void>;
   /** Modelo y esfuerzo que eligió el equipo. Sin elección, el del asistente con esfuerzo bajo. */
   eleccion?: EleccionModelo;
+  /** Corta el turno: el equipo detuvo la respuesta. */
+  abortSignal?: AbortSignal;
 }): Promise<SalidaHilo> {
   const [elegido, indice] = await Promise.all([modeloElegido("asistente", eleccion, "low"), obtenerIndice()]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
@@ -181,6 +187,7 @@ export async function responderEnHilo({
   const herramientas: ToolSet = {
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
+    calcular: herramientaCalcular,
     ...ficha.herramientas,
   };
 
@@ -227,6 +234,7 @@ export async function responderEnHilo({
       instructions: `${INSTRUCCIONES}\n\n${estado}`,
       messages: mensajes,
       tools: herramientas,
+      abortSignal,
       stopWhen: isStepCount(MAX_PASOS),
       // El último paso ya no puede usar herramientas: tiene que contestar.
       prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
@@ -263,6 +271,8 @@ export async function responderEnHilo({
         await alEscribir(texto);
       }
     }
+    // Detenida: lo que alcanzó a hacer no se guarda.
+    abortSignal?.throwIfAborted();
     if (fallo) throw fallo;
 
     const finishReason = await resultado.finishReason;

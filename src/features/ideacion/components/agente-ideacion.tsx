@@ -14,7 +14,7 @@ import type { OpcionModelo } from "@/features/chat/types";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
-import { cancelarIdea, deshacerEdicion, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
+import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { enumerar, etiquetaCambio } from "../edicion";
 import {
   armarHilo,
@@ -253,9 +253,23 @@ export function AgenteIdeacion({
     );
   };
 
+  // En este hilo, Hugo está contestando el último mensaje del equipo.
+  const contestando = modo === "pensando" ? delHilo.at(-1) : undefined;
   const detener = () => {
-    if (!ultima || pendiente) return;
+    if (pendiente) return;
     setError(null);
+    if (contestando) {
+      const { hiloId, id: mensajeId } = contestando;
+      iniciar(async () => {
+        try {
+          await detenerRespuestaHugo({ hiloId, mensajeId });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "No se pudo detener la respuesta.");
+        }
+      });
+      return;
+    }
+    if (!ultima) return;
     iniciar(async () => {
       try {
         await cancelarIdea({ ideacionId: ultima.id });
@@ -407,7 +421,7 @@ export function AgenteIdeacion({
             onEffortChange={(e) => {
               if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
             }}
-            busy={modo === "trabajando"}
+            busy={modo === "trabajando" || contestando !== undefined}
             onStop={detener}
             disabled={modo === "trabajando" || modo === "pensando" || modo === "preguntas_en_otro_hilo" || pendiente}
             allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}

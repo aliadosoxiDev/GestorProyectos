@@ -80,6 +80,12 @@ export const mensajeIdeaSchema = z.object({
   ...eleccionModeloSchema.shape,
 });
 
+export const detenerRespuestaSchema = z.object({
+  hiloId: z.uuid(),
+  /** El mensaje del equipo que Hugo está contestando. */
+  mensajeId: z.uuid(),
+});
+
 export const deshacerEdicionSchema = z.object({
   ideacionId: z.uuid(),
   /** El mensaje de Hugo con la edición que se deshace. */

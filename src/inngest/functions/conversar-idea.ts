@@ -8,6 +8,7 @@ import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
+import { obtenerUltimoMensajeHilo } from "@/features/ideacion/data/obtener-ultimo-mensaje-hilo";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
 import { responderEnHilo, type SalidaHilo } from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
@@ -23,6 +24,26 @@ async function enVivo(publicar: () => Promise<void>) {
   } catch (err) {
     console.warn("conversar-idea: no se pudo publicar en vivo:", err);
   }
+}
+
+/** Cada cuánto el turno mira si el equipo detuvo la respuesta. */
+const INTERVALO_DETENER_MS = 2000;
+
+/**
+ * Corta el turno cuando el mensaje deja de esperar respuesta: el equipo la
+ * detuvo (ver `detenerRespuestaHugo`) o ya tiene otra. Mira la base cada
+ * `INTERVALO_DETENER_MS`. Si la consulta falla, sigue: detener es un extra.
+ */
+function vigilarDetencion(hiloId: string, mensajeId: string) {
+  const corte = new AbortController();
+  const reloj = setInterval(() => {
+    obtenerUltimoMensajeHilo(hiloId)
+      .then((ultimo) => {
+        if (ultimo?.id !== mensajeId) corte.abort();
+      })
+      .catch((err) => console.warn("conversar-idea: no se pudo revisar si detuvieron la respuesta:", err));
+  }, INTERVALO_DETENER_MS);
+  return { signal: corte.signal, parar: () => clearInterval(reloj) };
 }
 
 /**
@@ -82,7 +103,13 @@ export const conversarIdeaFn = inngest.createFunction(
         const tipo = previa.edicion?.length ? "edicion" : previa.ajuste ? "ajuste" : "respuesta";
         return { tipo, ajuste: previa.ajuste, guardada: true, ...datos };
       }
+      // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
+      if (mensajes.at(-1)?.id !== mensajeId) {
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        return { tipo: "respuesta", ajuste: null, guardada: false, ...datos };
+      }
 
+      const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
         const salida = await responderEnHilo({
           proyecto,
@@ -98,7 +125,16 @@ export const conversarIdeaFn = inngest.createFunction(
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
           alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
+          abortSignal: detencion.signal,
+        }).catch((err: unknown) => {
+          if (detencion.signal.aborted) return null;
+          throw err;
         });
+        if (!salida) {
+          // El equipo la detuvo: el hilo ya tiene la respuesta detenida y la ficha queda como estaba.
+          await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+          return { tipo: "respuesta", ajuste: null, guardada: false, ...datos };
+        }
 
         let texto = salida.texto;
         let ajuste = salida.ajuste;
@@ -153,6 +189,7 @@ export const conversarIdeaFn = inngest.createFunction(
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         return { tipo: ajuste ? "ajuste" : salida.ficha?.cambios.length ? "edicion" : "respuesta", ajuste, guardada, ...datos };
       } finally {
+        detencion.parar();
         // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
         await flushTelemetria().catch((err) => console.warn("conversar-idea: no se pudo enviar la telemetría:", err));
       }

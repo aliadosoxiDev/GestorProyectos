@@ -46,6 +46,19 @@ describe("pasosDeLlamadas", () => {
     ).toEqual([{ tipo: "web", consulta: "matrícula Mocoa" }]);
   });
 
+  it("anota las cuentas de la calculadora por su etiqueta", () => {
+    const pasos = pasosDeLlamadas([
+      {
+        toolName: "calcular",
+        input: { expresiones: [{ etiqueta: "costo total", expresion: "1 + 1" }, { etiqueta: " costo por estudiante ", expresion: "{costo total} / 2" }] },
+      },
+      { toolName: "calcular", input: { expresiones: [] } },
+    ]);
+    expect(pasos).toEqual([{ tipo: "calculo", etiquetas: ["costo total", "costo por estudiante"] }]);
+    expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Calculó costo total y costo por estudiante"]);
+    expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("2 cuentas");
+  });
+
   it("anota las ediciones de la ficha y la validación con lo que devolvieron", () => {
     const pasos = pasosDeLlamadas([
       { toolName: "editarFicha", input: {}, output: { aplicados: ["Causa 3 (nueva)", "Objetivo específico 3 (nueva)"], rechazos: [{ operacion: 2 }] } },

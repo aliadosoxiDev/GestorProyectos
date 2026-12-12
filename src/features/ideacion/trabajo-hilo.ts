@@ -53,6 +53,11 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const documento = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "documento"));
       return documento ? [{ tipo: "referencia", documento }] : [];
     }
+    case "calcular": {
+      const expresiones = campo(l.input, "expresiones");
+      const etiquetas = Array.isArray(expresiones) ? expresiones.map((e) => texto(campo(e, "etiqueta"))).filter((e) => e !== null) : [];
+      return etiquetas.length > 0 ? [{ tipo: "calculo", etiquetas }] : [];
+    }
     case "editarFicha": {
       // Sin salida todavía (en vivo) o si se negó: queda el intento sin detalle.
       const aplicados = campo(l.output, "aplicados");
@@ -128,6 +133,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Buscó en la biblioteca «${p.consulta}»`;
       case "referencia":
         return `Leyó en la biblioteca ${p.documento}`;
+      case "calculo":
+        return `Calculó ${enumerar(p.etiquetas)}`;
       case "edicion": {
         const rechazos = p.rechazos > 0 ? `. El código le devolvió ${p.rechazos} para corregir` : "";
         return p.aplicados.length > 0 ? `Cambió en la ficha ${enumerar(p.aplicados)}${rechazos}` : `Editó la ficha${rechazos}`;
@@ -149,10 +156,12 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
   const paginas = contar(["pagina"]);
   const biblioteca = contar(["biblioteca", "referencia"]);
   const ediciones = contar(["edicion"]);
+  const cuentas = trabajo.pasos.reduce((n, p) => n + (p.tipo === "calculo" ? p.etiquetas.length : 0), 0);
   const partes = [
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
+    cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
     contar(["validacion"]) > 0 ? "validación" : null,
   ].filter((p) => p !== null);

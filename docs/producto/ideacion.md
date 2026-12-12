@@ -213,6 +213,11 @@ hasta agotar los pasos). La búsqueda de Claude va sin país en la ubicación: l
   (`obtenerInsumosIdeacion`). Un hallazgo cuya URL no salió en las búsquedas de ese turno se descarta
   (`depurarHallazgos`).
 - Una cifra que encontró la puede poner en la ficha con `editarFicha`, con la URL como fuente.
+- **Las cuentas** (totales, porcentajes, costo por beneficiario) las hace con la herramienta
+  `calcular` (`lib/ai/calculadora.ts`), nunca de memoria: el modelo escribe la expresión con
+  etiqueta y el código la resuelve con un parser propio, sin `eval`. Una cuenta puede usar el
+  resultado de otra por su etiqueta (`{costo total} / 340`). Viene de la calculadora del chat de
+  Licitarus. En el trabajo del mensaje queda como "Calculó costo total y costo por estudiante".
 
 Cuando hay un siguiente paso claro (elegir una de las redacciones que propuso, confirmar lo que
 pregunta o pedir el cambio que sugiere), Hugo deja hasta 3 **respuestas sugeridas** en `opciones`
@@ -259,6 +264,14 @@ mensaje en el hilo, esa respuesta tardía se descarta y Hugo contesta el mensaje
 respuesta guarda en `respondeA` el mensaje que contesta: si `conversar-idea` se reintenta después de
 guardarla, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
 perfil de la izquierda o desde Consultas llega a este compositor.
+
+Mientras Hugo contesta en el hilo abierto, el botón de enviar se vuelve **Detener**. La Server
+Action `detenerRespuestaHugo` deja en el hilo una respuesta de error a ese mensaje ("Respuesta
+detenida…", `RESPUESTA_DETENIDA`), así el hilo queda libre de inmediato. `conversar-idea` mira cada
+2 segundos si el mensaje que contesta sigue siendo el último del hilo (`vigilarDetencion`) y, si
+no, corta el modelo con `abortSignal` y no guarda nada de lo que alcanzó a hacer: ni la respuesta,
+ni los cambios a la ficha, ni el ajuste. Un turno que estaba en cola detrás de otro del proyecto y
+ya no espera respuesta termina sin llamar al modelo.
 
 ## El perfil de la idea
 

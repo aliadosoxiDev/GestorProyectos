@@ -18,14 +18,16 @@ import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerHilo } from "./data/obtener-hilo";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
+import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./estados";
-import { tituloDeHilo } from "./mensajes-hilo";
+import { RESPUESTA_DETENIDA, tituloDeHilo } from "./mensajes-hilo";
 import { conNota, resolverRespuestas } from "./preguntas";
 import {
   cancelarIdeaSchema,
   deshacerEdicionSchema,
+  detenerRespuestaSchema,
   mensajeIdeaSchema,
   respuestasIdeaSchema,
   revisionIdeaSchema,
@@ -146,6 +148,37 @@ export async function cancelarIdea(input: z.input<typeof cancelarIdeaSchema>) {
   } catch (err) {
     console.warn("cancelarIdea: no se pudo avisar a Inngest:", err);
   }
+  refresh();
+}
+
+/**
+ * Detiene la respuesta que Hugo está escribiendo en un hilo. Deja en el hilo
+ * una respuesta "detenida" a ese mensaje: el turno en curso la ve, corta el
+ * modelo y no guarda nada de lo que hizo (ni cambios a la ficha ni ajuste), y
+ * el hilo queda libre para escribir otra vez.
+ */
+export async function detenerRespuestaHugo(input: z.input<typeof detenerRespuestaSchema>) {
+  await requireUser();
+  const { hiloId, mensajeId } = detenerRespuestaSchema.parse(input);
+
+  const ultimo = await obtenerUltimoMensajeHilo(hiloId);
+  if (ultimo?.id !== mensajeId || ultimo.de !== "equipo") throw new Error("Hugo ya terminó de contestar ese mensaje");
+
+  const resultado = await agregarMensajeHilo({
+    hiloId,
+    ideacionId: ultimo.ideacionId,
+    mensaje: {
+      id: crypto.randomUUID(),
+      de: "hugo",
+      texto: RESPUESTA_DETENIDA,
+      en: new Date().toISOString(),
+      autor: null,
+      respondeA: mensajeId,
+      ajuste: null,
+      error: true,
+    },
+  });
+  if (resultado !== "agregado") throw new Error("Hugo ya terminó de contestar ese mensaje");
   refresh();
 }
 

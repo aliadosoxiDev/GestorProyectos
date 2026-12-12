@@ -157,6 +157,8 @@ export type PasoHugo =
   | { tipo: "biblioteca"; consulta: string }
   /** Leyó un documento de la biblioteca (su título, o su id si no se encontró). */
   | { tipo: "referencia"; documento: string }
+  /** Hizo cuentas con la calculadora: las etiquetas de cada una. */
+  | { tipo: "calculo"; etiquetas: string[] }
   /** Cambió la ficha con editarFicha: las etiquetas de lo aplicado y cuántas operaciones rechazó el código. */
   | { tipo: "edicion"; aplicados: string[]; rechazos: number }
   /** Pasó la ficha por el validador. `pasa` es null si la llamada falló. */
