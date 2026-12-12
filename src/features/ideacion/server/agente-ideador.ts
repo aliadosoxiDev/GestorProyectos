@@ -11,6 +11,8 @@ import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
+import type { Esfuerzo } from "@/features/chat/schemas";
 import { normalizarPreguntas, textoDecisiones } from "../preguntas";
 import { perfilIdeaSchema, planteamientoIdeaSchema, type EleccionModelo } from "../schemas";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
@@ -63,6 +65,29 @@ Ejemplo:
   porQue: "La investigación muestra dos causas que Obras por Impuestos puede financiar. Cada una lleva a una alternativa y una línea distintas."
   opciones: ["Aulas y laboratorios en mal estado en las sedes de educación media", "Falta de conectividad y equipos de cómputo en las sedes oficiales"]
 Si preguntas, devuelve las preguntas y el perfil en null. Si no hace falta, devuelve las preguntas vacías y el perfil completo. Preguntar de más demora el proyecto: en la duda menor, decide tú y dilo en la justificación.`;
+
+/**
+ * Tope de salida según el esfuerzo: el razonamiento cuenta dentro del tope y
+ * después viene el perfil completo con sus citas. Con esfuerzo alto, 16.000
+ * tokens cortaron la propuesta a medias.
+ */
+const MAX_SALIDA: Record<Esfuerzo, number> = {
+  low: 16_000,
+  medium: 24_000,
+  high: 32_000,
+  xhigh: 64_000,
+  max: 64_000,
+};
+
+/**
+ * La propuesta no cupo en el tope de salida. Con la misma entrada y el mismo
+ * esfuerzo volvería a cortarse: reintentar solo paga otra vez lo mismo.
+ */
+export class IdeaCortadaError extends Error {
+  constructor() {
+    super("La propuesta de Hugo superó el máximo de respuesta del modelo y quedó cortada. Prueba con un esfuerzo menor.");
+  }
+}
 
 /** Valores válidos de la clasificación, para que la propuesta use los ids del sistema. */
 const CATALOGO_CLASIFICACION = [
@@ -207,14 +232,16 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({
           schema: puedePreguntar ? planteamientoIdeaSchema : perfilIdeaSchema,
         }),
-        maxOutputTokens: 16_000,
+        maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
         reasoning: elegido.esfuerzo,
         providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
         telemetry: { functionId: "agente-ideador" },
       }).catch((err: unknown) => {
+        if (esRespuestaCortada(err)) throw new IdeaCortadaError();
         throw errorDeContexto(err, "una ideación") ?? err;
       });
 
+      if (resultado.finishReason === "length") throw new IdeaCortadaError();
       if (resultado.finishReason !== "stop") {
         throw new Error(`El ideador terminó con finishReason=${resultado.finishReason}`);
       }

@@ -7,6 +7,7 @@ import { guardarIdea, type ConsumoIdeacion } from "@/features/ideacion/data/guar
 import { marcarIdeacionFallida } from "@/features/ideacion/data/marcar-ideacion-fallida";
 import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos-ideacion";
 import { validarPerfil } from "@/features/ideacion/server/agente-validador";
+import { IdeaCortadaError } from "@/features/ideacion/server/agente-ideador";
 import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { normalizarPerfil, revisarForma } from "@/features/ideacion/forma";
@@ -142,7 +143,9 @@ export const idearProyectoFn = inngest.createFunction(
           // Los nulos escritos como texto ("null", "$0") quedan como null de verdad.
           return { ...resultado, perfil: resultado.perfil && normalizarPerfil(resultado.perfil) };
         } catch (err) {
-          if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
+          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof IdeaCortadaError) {
+            throw new NonRetriableError(err.message);
+          }
           throw err;
         } finally {
           await flushTelemetria();
