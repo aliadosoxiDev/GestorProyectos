@@ -41,7 +41,9 @@
 
 .prompt-bar__menu[data-kind='model'] {
   right: auto;
-  width: 200px;
+  width: max-content;
+  min-width: 200px;
+  max-width: 100%;
   transform-origin: bottom left;
 }
 
@@ -104,6 +106,14 @@
   flex: none;
   font-size: 13px;
   font-weight: 500;
+}
+
+.prompt-bar__menu[data-kind='model'] .prompt-bar__row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .prompt-bar__row-desc {
@@ -268,6 +278,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
 }
 
 .prompt-bar__spacer {
@@ -318,9 +329,27 @@
   color: color-mix(in srgb, var(--pb-ink) 70%, transparent);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   transition:
     background-color 150ms ease,
     color 150ms ease;
+}
+
+.prompt-bar__pick[data-kind='model'] {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.prompt-bar__pick-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.prompt-bar__pick-chevron {
+  flex: none;
 }
 
 .prompt-bar__tool[data-on],

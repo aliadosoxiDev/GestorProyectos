@@ -709,6 +709,7 @@ export function PromptBar({
                   type="button"
                   role="option"
                   aria-selected={i === cursor}
+                  title={open === "model" ? row.name : undefined}
                   className="prompt-bar__row"
                   onMouseDown={(e) => e.preventDefault()}
                   onPointerEnter={() => setActive(i)}
@@ -728,7 +729,7 @@ export function PromptBar({
                   ) : null}
                   {open === "model" ? (
                     <>
-                      <span className="prompt-bar__row-tag">{"tag" in row ? row.tag : null}</span>
+                      {"tag" in row && row.tag ? <span className="prompt-bar__row-tag">{row.tag}</span> : null}
                       <span className="prompt-bar__row-check" data-on={row.key === model?.key ? "" : undefined}>
                         <Check size={13} strokeWidth={2.5} />
                       </span>
@@ -816,6 +817,8 @@ export function PromptBar({
             <button
               type="button"
               className="prompt-bar__pick"
+              data-kind="model"
+              title={model.name}
               aria-label="Elegir modelo"
               aria-expanded={modelOpen}
               data-on={modelOpen ? "" : undefined}
@@ -829,8 +832,8 @@ export function PromptBar({
               }}
             >
               {model.logo ? <LogoModelo src={model.logo} /> : null}
-              <span>{model.name}</span>
-              <ChevronDown size={12} strokeWidth={2.4} />
+              <span className="prompt-bar__pick-label">{model.name}</span>
+              <ChevronDown className="prompt-bar__pick-chevron" size={12} strokeWidth={2.4} />
             </button>
           ) : null}
           {efforts.length > 0 ? (
