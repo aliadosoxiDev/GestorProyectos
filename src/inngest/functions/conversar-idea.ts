@@ -1,11 +1,12 @@
 import { NonRetriableError } from "inngest";
 import type { MensajeIdea } from "@/db/schema";
-import { pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
+import { mensajesParaHugo, pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
 import { ajusteDesdeCambios } from "@/features/ideacion/edicion";
 import { anexarHallazgos } from "@/features/ideacion/trabajo-hilo";
-import { agregarMensajeIdea } from "@/features/ideacion/data/agregar-mensaje-idea";
+import { agregarMensajeHilo } from "@/features/ideacion/data/agregar-mensaje-hilo";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
+import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
 import { responderEnHilo, type SalidaHilo } from "@/features/ideacion/server/conversar";
@@ -25,7 +26,9 @@ async function enVivo(publicar: () => Promise<void>) {
 }
 
 /**
- * Hugo contesta lo que el equipo escribió sobre una idea ya propuesta. Si es
+ * Hugo contesta lo que el equipo escribió en un hilo sobre una idea ya
+ * propuesta. Los turnos de un proyecto van de a uno aunque lleguen de hilos
+ * distintos: todos cambian la misma ficha. Si es
  * una pregunta, responde en el hilo, buscando lo que haga falta. Si es un
  * cambio dentro de la misma idea, cambia la ficha con editarFicha en la misma
  * versión (se ve cambiar en vivo) y puede pasarla por el validador. Si cambia
@@ -36,20 +39,21 @@ export const conversarIdeaFn = inngest.createFunction(
   {
     id: "conversar-idea",
     triggers: [ideacionMensaje],
-    concurrency: { key: "event.data.ideacionId", limit: 1 },
+    concurrency: { key: "event.data.proyectoId", limit: 1 },
     retries: 1,
     onFailure: async ({ event }) => {
-      const { ideacionId, mensajeId } = event.data.event.data as { ideacionId: string; mensajeId: string };
+      const { ideacionId, hiloId, mensajeId } = event.data.event.data as { ideacionId: string; hiloId: string; mensajeId: string };
       // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
-      await agregarMensajeIdea({
+      await agregarMensajeHilo({
+        hiloId,
         ideacionId,
-        respondeA: mensajeId,
         mensaje: {
           id: crypto.randomUUID(),
           de: "hugo",
           texto: "No pude contestar este mensaje. Escríbelo de nuevo.",
           en: new Date().toISOString(),
           autor: null,
+          respondeA: mensajeId,
           ajuste: null,
           error: true,
         },
@@ -57,22 +61,22 @@ export const conversarIdeaFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { ideacionId, mensajeId, modelo, esfuerzo } = event.data;
+    const { ideacionId, hiloId, mensajeId, modelo, esfuerzo } = event.data;
     const eleccion = { modelo, esfuerzo };
 
     const respuesta = await step.run("responder", async () => {
-      const contexto = await obtenerContextoConversacionIdea(ideacionId);
+      const contexto = await obtenerContextoConversacionIdea(ideacionId, hiloId);
       if (!contexto) throw new NonRetriableError(`La ideación ${ideacionId} no existe o no tiene perfil`);
-      const { ideacion, proyecto, anteriores, documentos } = contexto;
-      // La conversación hasta el mensaje que disparó esta corrida.
-      const hasta = ideacion.conversacion.findIndex((m) => m.id === mensajeId);
+      const { ideacion, proyecto, anteriores, nombres, documentos, mensajes } = contexto;
+      // El hilo hasta el mensaje que disparó esta corrida.
+      const hasta = mensajes.findIndex((m) => m.id === mensajeId);
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
-      const mensaje = ideacion.conversacion[hasta];
+      const mensaje = mensajes[hasta];
       const canal = canalHiloIdea(ideacionId);
       const datos = { proyectoId: proyecto.id, autor: mensaje.autor, respuestas: ideacion.respuestas };
 
       // Un reintento después de guardar la respuesta la reusa: no se le pregunta otra vez al modelo.
-      const previa = respuestaGuardada(ideacion.conversacion, mensajeId);
+      const previa = respuestaGuardada(mensajes, mensajeId);
       if (previa) {
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         const tipo = previa.edicion?.length ? "edicion" : previa.ajuste ? "ajuste" : "respuesta";
@@ -88,7 +92,7 @@ export const conversarIdeaFn = inngest.createFunction(
           investigacion: ideacion.investigacion,
           respuestas: ideacion.respuestas,
           documentos,
-          conversacion: ideacion.conversacion.slice(0, hasta + 1),
+          historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), ideacionId, nombres),
           anteriores,
           eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
@@ -108,27 +112,44 @@ export const conversarIdeaFn = inngest.createFunction(
         const informe = anexarHallazgos(ideacion.investigacion, salida.hallazgos);
         const investigacion = informe !== null && informe !== ideacion.investigacion ? informe : undefined;
         const responder = (extra: Pick<MensajeIdea, "ajuste" | "edicion" | "opciones" | "validacion">, ficha?: SalidaHilo["ficha"]) =>
-          agregarMensajeIdea({
+          agregarMensajeHilo({
+            hiloId,
             ideacionId,
-            respondeA: mensajeId,
-            perfil: ficha?.perfil,
+            perfil: ficha ? { base: ideacion.perfil, nuevo: ficha.perfil } : undefined,
             validacion: extra.validacion?.dictamen,
             investigacion,
-            mensaje: { id: crypto.randomUUID(), de: "hugo", texto, en: new Date().toISOString(), autor: null, ...extra, ...trabajo },
+            mensaje: {
+              id: crypto.randomUUID(),
+              de: "hugo",
+              texto,
+              en: new Date().toISOString(),
+              autor: null,
+              respondeA: mensajeId,
+              ...extra,
+              ...trabajo,
+            },
           });
 
-        // La ficha editada (y el dictamen, si validó) se guarda con la respuesta, solo si la idea sigue en revisión.
+        // La ficha editada (y el dictamen, si validó) se guarda con la respuesta, solo si la idea sigue en
+        // revisión y nadie la cambió desde otro hilo mientras Hugo contestaba.
         const { ficha, validacion } = salida;
         const edicion = ficha && ficha.cambios.length > 0 ? { edicion: ficha.cambios } : {};
-        let guardada = ficha
+        let resultado = ficha
           ? await responder({ ajuste, ...edicion, ...(validacion ? { validacion } : {}), ...opciones }, ficha)
           : await responder({ ajuste, ...opciones });
-        // Si la idea se aprobó mientras Hugo la cambiaba, los cambios pasan a otra versión.
-        if (!guardada && ficha && ficha.cambios.length > 0 && !ajuste) {
-          ajuste = ajusteDesdeCambios(ficha.cambios);
-          texto += "\n\nLa idea se aprobó mientras hacía el cambio, así que preparo otra versión con él.";
-          guardada = await responder({ ajuste });
+        if (resultado === "ficha-cambio" && ficha && ficha.cambios.length > 0 && !ajuste) {
+          if ((await obtenerIdeacion(ideacionId))?.estado === "esperando_revision") {
+            // La ficha cambió por debajo: los cambios no se aplican sobre algo que Hugo no leyó.
+            texto += "\n\nLa ficha cambió mientras te contestaba, así que no apliqué estos cambios. Pídemelo de nuevo y los hago sobre la ficha como está ahora.";
+            resultado = await responder({ ajuste });
+          } else {
+            // Si la idea se aprobó mientras Hugo la cambiaba, los cambios pasan a otra versión.
+            ajuste = ajusteDesdeCambios(ficha.cambios);
+            texto += "\n\nLa idea se aprobó mientras hacía el cambio, así que preparo otra versión con él.";
+            resultado = await responder({ ajuste });
+          }
         }
+        const guardada = resultado === "agregado";
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         return { tipo: ajuste ? "ajuste" : salida.ficha?.cambios.length ? "edicion" : "respuesta", ajuste, guardada, ...datos };
       } finally {
@@ -152,12 +173,21 @@ export const conversarIdeaFn = inngest.createFunction(
         const registrada = await registrarRevisionIdea({ ideacionId, aprobada: false, comentario: ajuste, revisorId: autor });
         if (!registrada) return null;
       }
-      return crearIdeacion({ proyectoId, iniciadaPor: autor, indicaciones: ajuste, basadaEn: ideacionId, respuestas: respuesta.respuestas, origen: "hilo" });
+      return crearIdeacion({
+        proyectoId,
+        iniciadaPor: autor,
+        indicaciones: ajuste,
+        basadaEn: ideacionId,
+        respuestas: respuesta.respuestas,
+        origen: "hilo",
+        hiloId,
+      });
     });
     if (!nueva) {
       // Hugo ya dijo que prepararía otra versión: el hilo aclara que no la lanzó.
       await step.run("avisar-ajuste-no-lanzado", () =>
-        agregarMensajeIdea({
+        agregarMensajeHilo({
+          hiloId,
           ideacionId,
           mensaje: {
             id: crypto.randomUUID(),

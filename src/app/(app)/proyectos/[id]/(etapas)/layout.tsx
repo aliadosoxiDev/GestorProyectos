@@ -13,7 +13,9 @@ import { AgenteFormulacion } from "@/features/formulacion/components/agente-form
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
+import { listarHilos } from "@/features/ideacion/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
+import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
 import { estadoAgenteIdeacion } from "@/features/ideacion/estados";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
@@ -30,10 +32,12 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, modelos, ideaciones, formatos, formulacion] = await Promise.all([
+  const [proyecto, modelos, ideaciones, hilos, mensajes, formatos, formulacion] = await Promise.all([
     obtenerProyecto(id),
     modelosChat(),
     listarIdeaciones(id),
+    listarHilos(id, "ideacion"),
+    listarMensajesHilos(id),
     listarFormatos(id),
     obtenerUltimaFormulacion(id),
   ]);
@@ -88,6 +92,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
             <AgenteIdeacion
               proyectoId={proyecto.id}
               ideaciones={ideaciones}
+              hilos={hilos}
+              mensajes={mensajes}
               usuarioId={usuario.id}
               editable={enIdeacion}
               accionFormatos={accionFormatos}

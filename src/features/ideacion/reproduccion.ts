@@ -180,46 +180,46 @@ export function vistaDe(m: Maquina): VistaEdicion {
 }
 
 /** Ids de los mensajes del equipo que Hugo contestó con una edición. */
-export function clavesEditadas(conversacion: MensajeIdea[]): string[] {
-  return conversacion.flatMap((m, k) => {
-    const previo = conversacion[k - 1];
-    return m.de === "hugo" && m.edicion?.length && previo?.de === "equipo" ? [previo.id] : [];
-  });
+export function clavesEditadas(mensajes: MensajeIdea[]): string[] {
+  return mensajes.flatMap((m) => (m.de === "hugo" && m.edicion?.length && m.respondeA ? [m.respondeA] : []));
 }
 
 /**
- * La edición que hay que mostrar ahora: la respuesta guardada de Hugo si es
- * nueva (no estaba al abrir la página), o lo que va escribiendo en vivo. Una
- * respuesta guardada sin cambios llega con objetivos vacíos para soltar la
- * edición que se estaba mostrando.
+ * La edición que hay que mostrar ahora: lo que Hugo va escribiendo en vivo
+ * para el mensaje que contesta, o su respuesta guardada más reciente si es
+ * nueva (no estaba al abrir la página). Una respuesta guardada sin cambios
+ * llega con objetivos vacíos para soltar la edición que se estaba mostrando.
+ * `mensajes` son los de la idea en todos los hilos, en orden.
  */
 export function fuenteDeEdicion({
-  conversacion,
+  mensajes,
   vistas,
   pendiente,
   enVivo,
 }: {
-  conversacion: MensajeIdea[];
+  mensajes: MensajeIdea[];
   /** Ediciones que ya estaban al abrir la página: no se repiten. */
   vistas: ReadonlySet<string>;
   /** Mensaje del equipo que Hugo está contestando. */
   pendiente: string | null;
   enVivo: { cambios: { campo: string; indice: number | null; texto: string }[]; listo: boolean };
 }): FuenteEdicion | null {
-  const ultimo = conversacion.at(-1);
-  const previo = conversacion.at(-2);
-  if (ultimo?.de === "hugo" && previo?.de === "equipo" && !vistas.has(previo.id)) {
+  const ultima = mensajes.findLast((m) => m.de === "hugo" && m.respondeA);
+  const guardada = ultima?.respondeA && !vistas.has(ultima.respondeA) ? { respuesta: ultima, clave: ultima.respondeA } : null;
+  // Lo que se escribe en vivo manda mientras su respuesta no se haya guardado.
+  const enCurso = pendiente !== null && pendiente !== guardada?.clave && enVivo.cambios.length > 0;
+  if (guardada && !enCurso) {
     // Una edición deshecha ya no está en la ficha: no se anima. Solo se animan
     // las reescrituras de texto, y no las de una lista a la que se le agregó o
     // quitó algo en la misma edición: sus posiciones ya no son las de ahora.
-    const edicion = ultimo.deshecha ? [] : (ultimo.edicion ?? []);
+    const edicion = guardada.respuesta.deshecha ? [] : (guardada.respuesta.edicion ?? []);
     const movidas = new Set(edicion.flatMap((c) => (c.operacion ? [c.campo] : [])));
     const objetivos = edicion.flatMap((c): ObjetivoEdicion[] =>
       !c.operacion && !movidas.has(c.campo) && esCampoEditable(c.campo)
         ? [{ campo: c.campo, indice: c.indice, texto: c.despues, antes: c.antes }]
         : [],
     );
-    return { clave: previo.id, objetivos, final: true, confirmada: true };
+    return { clave: guardada.clave, objetivos, final: true, confirmada: true };
   }
   if (!pendiente || enVivo.cambios.length === 0) return null;
   const objetivos = enVivo.cambios.flatMap((c): ObjetivoEdicion[] =>

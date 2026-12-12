@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { BookmarkPlus, Check, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
-import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
+import { BookmarkPlus, Check, MessagesSquare, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import type { CambioPerfil, EventoIdea, Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
@@ -16,10 +16,22 @@ import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { cancelarIdea, deshacerEdicion, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { enumerar, etiquetaCambio } from "../edicion";
-import { armarHilo, modoCompositor, resumenTrabajo, type IdeacionHilo, type ItemHilo, type ModoCompositor } from "../hilo";
+import {
+  armarHilo,
+  corridaEnHilo,
+  mensajesDelHilo,
+  modoCompositor,
+  resumenTrabajo,
+  type HiloActual,
+  type IdeacionHilo,
+  type ItemHilo,
+  type ModoCompositor,
+} from "../hilo";
+import { mensajesPendientes, TITULO_HILO_PRINCIPAL } from "../mensajes-hilo";
 import { conNota, PREGUNTA_NOTA, resolverRespuestas } from "../preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "../trabajo-hilo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
+import { SelectorHilos } from "./selector-hilos";
 
 const SUGERENCIAS = [
   "Enfocarse en la zona rural",
@@ -32,6 +44,7 @@ const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
   trabajando: "Hugo está trabajando en la idea",
   pensando: "Hugo está contestando",
   preguntas: "Responde con tus palabras o elige opciones arriba",
+  preguntas_en_otro_hilo: "Hugo espera tus respuestas en otro hilo",
   revision: "Pregúntale a Hugo o dile qué cambiar",
   conversar: "Pregúntale a Hugo o dile qué cambiar",
 };
@@ -58,6 +71,8 @@ const CHIP =
 export function AgenteIdeacion({
   proyectoId,
   ideaciones,
+  hilos,
+  mensajes,
   usuarioId,
   editable,
   accionFormatos,
@@ -65,15 +80,42 @@ export function AgenteIdeacion({
 }: {
   proyectoId: string;
   ideaciones: IdeacionHilo[];
+  /** Los hilos de ideación del proyecto: el principal primero. */
+  hilos: Hilo[];
+  /** Los mensajes de todos esos hilos, en orden. */
+  mensajes: MensajeHilo[];
   usuarioId: string;
   editable: boolean;
   accionFormatos?: ReactNode;
   /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
   modelos: OpcionModelo[];
 }) {
-  const items = useMemo(() => armarHilo(ideaciones, usuarioId), [ideaciones, usuarioId]);
+  // El hilo abierto: null es el principal, que existe desde el primer envío. Un
+  // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
+  const principal = hilos.find((h) => h.principal);
+  const [elegido, setElegido] = useState<string | null>(null);
+  const abrirHilo = (id: string | null) => {
+    setElegido(id);
+    setElecciones({});
+    setError(null);
+  };
+  const activoId = elegido ?? principal?.id ?? null;
+  const existente = hilos.find((h) => h.id === activoId);
+  const hiloNuevo = activoId !== null && !existente;
+  const hilo: HiloActual = useMemo(
+    () => ({ id: activoId, principal: elegido === null || Boolean(existente?.principal) }),
+    [activoId, elegido, existente?.principal],
+  );
+  const destino = { hiloId: activoId, hiloNuevo };
+
+  const items = useMemo(() => armarHilo({ ideaciones, mensajes, hilo, usuarioId }), [ideaciones, mensajes, hilo, usuarioId]);
   const ultima = ideaciones.at(-1);
-  const modo = modoCompositor(ultima, editable);
+  const delHilo = useMemo(() => mensajesDelHilo(mensajes, hilo), [mensajes, hilo]);
+  const modo = modoCompositor({ ultima, mensajes: delHilo, hilo, editable });
+  const pendientes = mensajesPendientes(mensajes);
+  // Si Hugo trabaja en la idea desde otro hilo, aquí se avisa dónde.
+  const corridaAparte = ultima && !corridaEnHilo(ultima, hilo) ? (hilos.find((h) => h.id === ultima.hiloId) ?? principal) : undefined;
+  const tituloAparte = corridaAparte?.titulo ?? TITULO_HILO_PRINCIPAL;
 
   const [texto, setTexto] = useState("");
   const [elecciones, setElecciones] = useState<Record<string, string>>({});
@@ -116,7 +158,7 @@ export function AgenteIdeacion({
   }, [registrarReceptor, editable]);
 
   // El hilo arranca y sigue al final, como una conversación.
-  const firma = `${items.length}:${ultima?.estado ?? ""}:${ultima?.traza.length ?? 0}:${enviando ?? ""}`;
+  const firma = `${activoId}:${items.length}:${ultima?.estado ?? ""}:${ultima?.traza.length ?? 0}:${enviando ?? ""}`;
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
@@ -148,7 +190,7 @@ export function AgenteIdeacion({
     const limpio = escrito.trim();
     if (modo === "idear") {
       ejecutar(limpio || "Idear con lo que hay en la ficha", () =>
-        solicitarIdea({ proyectoId, indicaciones: limpio || null, ...eleccion }),
+        solicitarIdea({ proyectoId, indicaciones: limpio || null, ...destino, ...eleccion }),
       );
     } else if ((modo === "revision" || modo === "conversar") && ultima) {
       // Hugo decide si es una pregunta (responde) o un cambio concreto (lanza otra versión).
@@ -157,7 +199,7 @@ export function AgenteIdeacion({
         areaRef.current?.focus();
         return;
       }
-      ejecutar(limpio, () => escribirAHugo({ ideacionId: ultima.id, texto: limpio, ...eleccion }));
+      ejecutar(limpio, () => escribirAHugo({ ideacionId: ultima.id, texto: limpio, ...destino, ...eleccion }));
     } else if (modo === "preguntas" && ultima?.preguntas) {
       const preguntas = ultima.preguntas;
       const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
@@ -193,7 +235,7 @@ export function AgenteIdeacion({
   const conversa = modo === "revision" || modo === "conversar";
   const elegirOpcion = (mensaje: string) => {
     if (!ultima || pendiente) return;
-    ejecutar(mensaje, () => escribirAHugo({ ideacionId: ultima.id, texto: mensaje, ...eleccion }), false);
+    ejecutar(mensaje, () => escribirAHugo({ ideacionId: ultima.id, texto: mensaje, ...destino, ...eleccion }), false);
   };
 
   const deshacer = (ideacionId: string, mensajeId: string) => {
@@ -227,10 +269,25 @@ export function AgenteIdeacion({
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
       {/* El halo cubre todo el panel, como en Consultas, y no solo la bienvenida. */}
       {items.length === 0 && !enviando && <HaloHugo className="opacity-55 dark:opacity-90" />}
-      <AutoRefresco activo={modo === "trabajando" || modo === "pensando"} cadaMs={modo === "pensando" ? 5000 : 3000} />
+      {/* Lo que pasa en otro hilo también refresca: la ficha y la lista de hilos cambian. */}
+      <AutoRefresco
+        activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0}
+        cadaMs={modo === "trabajando" ? 3000 : 5000}
+      />
+      {(hilos.length > 0 || hiloNuevo) && (
+        <SelectorHilos
+          hilos={hilos}
+          activoId={activoId}
+          hiloNuevo={hiloNuevo}
+          ocupados={new Set(pendientes.map((m) => m.hiloId))}
+          puedeAbrir={editable && Boolean(ultima?.perfil)}
+          onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
+          onNuevo={() => abrirHilo(crypto.randomUUID())}
+        />
+      )}
       <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {items.length === 0 && !enviando ? (
-          <Bienvenida editable={editable} />
+          <Bienvenida editable={editable} hiloAparte={!hilo.principal} />
         ) : (
           <div className="space-y-4">
             {items.map((item) => (
@@ -305,6 +362,22 @@ export function AgenteIdeacion({
             {modo === "conversar" && accionFormatos}
           </div>
 
+          {corridaAparte !== undefined && (modo === "trabajando" || modo === "preguntas_en_otro_hilo") && (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <MessagesSquare size={12} className="shrink-0" aria-hidden />
+              <span>
+                {modo === "trabajando" ? "Hugo está ideando una versión nueva" : "Hugo espera tus respuestas"} en «{tituloAparte}».
+              </span>
+              <button
+                type="button"
+                onClick={() => abrirHilo(corridaAparte.principal ? null : corridaAparte.id)}
+                className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+              >
+                Ir al hilo
+              </button>
+            </p>
+          )}
+
           {error && <ErrorAgente>{error}</ErrorAgente>}
 
           <PromptBar
@@ -336,7 +409,7 @@ export function AgenteIdeacion({
             }}
             busy={modo === "trabajando"}
             onStop={detener}
-            disabled={modo === "trabajando" || modo === "pensando" || pendiente}
+            disabled={modo === "trabajando" || modo === "pensando" || modo === "preguntas_en_otro_hilo" || pendiente}
             allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
             // Idear lanza la investigación y el perfil completos: solo con el botón, nunca con un Enter al saludar.
             sendLabel={modo === "idear" ? "Idear" : undefined}
@@ -351,15 +424,19 @@ export function AgenteIdeacion({
   );
 }
 
-function Bienvenida({ editable }: { editable: boolean }) {
+function Bienvenida({ editable, hiloAparte }: { editable: boolean; hiloAparte: boolean }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-2 text-center">
       <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
-      <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">Agente ideador</h3>
+      <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">
+        {hiloAparte ? "Hilo nuevo" : "Agente ideador"}
+      </h3>
       <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-        {editable
-          ? "Investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador. Pulsa Idear para que parta de la ficha, con indicaciones si quieres. Para preguntarle algo a Hugo, usa Consultas."
-          : "Este proyecto no pasó por el agente de ideación."}
+        {!editable
+          ? "Este proyecto no pasó por el agente de ideación."
+          : hiloAparte
+            ? "Pregúntale a Hugo, pídele que busque un dato o que cambie algo puntual de la ficha. Lo que hablen queda en este hilo y todo el equipo lo ve."
+            : "Investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador. Pulsa Idear para que parta de la ficha, con indicaciones si quieres."}
       </p>
     </div>
   );
@@ -604,6 +681,17 @@ function EntradaHilo({
 
     case "pensando":
       return <RespuestaEnVivo ideacionId={item.ideacionId} mensajeId={item.mensajeId} />;
+
+    case "version":
+      return (
+        <p className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+          <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden />
+          <span className="max-w-[80%] truncate">
+            Desde aquí, sobre la versión nueva{item.nombre ? ` «${item.nombre}»` : ""}
+          </span>
+          <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden />
+        </p>
+      );
 
     case "revision":
       return (

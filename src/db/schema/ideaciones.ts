@@ -9,6 +9,7 @@ import {
   type Modalidad,
   type TipoIntervencion,
 } from "./enums";
+import { hilos } from "./hilos";
 import { proyectos } from "./proyectos";
 
 /** De dónde sale un dato de la idea: una página web, un documento del expediente o la biblioteca. */
@@ -189,6 +190,8 @@ export type MensajeIdea = {
   en: string;
   /** Quién escribió, si fue el equipo. */
   autor: string | null;
+  /** En una respuesta de Hugo, el mensaje del equipo que contesta. */
+  respondeA?: string | null;
   ajuste: string | null;
   /** Campos del perfil que Hugo reescribió con este mensaje. */
   edicion?: CambioPerfil[];
@@ -225,6 +228,11 @@ export const ideaciones = pgTable(
     estado: estadoIdeacion("estado").notNull().default("pendiente"),
     /** Ideación anterior que se ajusta con las indicaciones. Null en la primera. */
     basadaEn: uuid("basada_en").references((): AnyPgColumn => ideaciones.id, { onDelete: "set null" }),
+    /**
+     * Hilo donde se lanzó la corrida: ahí se ven su trabajo, sus preguntas y su
+     * resultado. Null si se borró el hilo (se muestra en el principal).
+     */
+    hiloId: uuid("hilo_id").references((): AnyPgColumn => hilos.id, { onDelete: "set null" }),
     /** De dónde sale: pedido del equipo, ajustes de la revisión o ajuste lanzado desde el hilo. */
     origen: origenIdeacion("origen").notNull().default("equipo"),
     /** Qué pidió la persona al lanzar la ideación o al pedir ajustes. */
@@ -244,8 +252,6 @@ export const ideaciones = pgTable(
     /** Veces que el ideador propuso la idea: la primera y las que el validador devolvió. */
     rondas: integer("rondas").notNull().default(0),
     error: text("error"),
-    /** Conversación del equipo con Hugo sobre la idea ya propuesta (ver `MensajeIdea`). */
-    conversacion: jsonb("conversacion").$type<MensajeIdea[]>().notNull().default(sql`'[]'::jsonb`),
     /** Lo que hizo el agente en esta corrida (ver `EventoIdea`). */
     traza: jsonb("traza").$type<EventoIdea[]>().notNull().default(sql`'[]'::jsonb`),
     /** Documentos del expediente que no cupieron en la llamada y el agente no leyó. */

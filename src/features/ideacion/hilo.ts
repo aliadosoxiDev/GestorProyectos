@@ -1,7 +1,8 @@
-import type { EstadoIdeacion, EventoIdea, MensajeIdea, Ideacion, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
+import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./estados";
+import { mensajesDeIdeacion, mensajesPendientes } from "./mensajes-hilo";
 import { PREGUNTA_NOTA } from "./preguntas";
 
 /** Lo que el hilo necesita de cada ideación: todo menos el informe de la investigación. */
@@ -45,13 +46,15 @@ export type ItemHilo =
       editados: string[];
     }
   | { tipo: "error"; id: string; texto: string; detenida: boolean }
+  /** La conversación sigue sobre una versión nueva de la idea, ideada en otro hilo. */
+  | { tipo: "version"; id: string; nombre: string | null }
   | { tipo: "revision"; id: string; en: Date; propio: boolean; aprobada: boolean; comentario: string | null }
   | {
       tipo: "mensaje";
       id: string;
       ideacionId: string;
       en: Date;
-      mensaje: MensajeIdea;
+      mensaje: MensajeHilo;
       propio: boolean;
       /** Se pueden deshacer los cambios que hizo en la ficha. */
       deshacible: boolean;
@@ -71,19 +74,57 @@ function respuestasDeLaCorrida(i: IdeacionHilo, preguntas: PreguntaIdea[]): Resp
   return respondio ? cola : [];
 }
 
-/** El hilo completo del agente ideador a partir de las ideaciones del proyecto, de la más antigua a la más reciente. */
-export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora = new Date()): ItemHilo[] {
-  const items: ItemHilo[] = [];
+/** El hilo que se arma: su id (null si el principal todavía no existe) y si es el principal. */
+export type HiloActual = { id: string | null; principal: boolean };
+
+/** Si la corrida se lanzó en este hilo. Las que no tienen hilo se ven en el principal. */
+export function corridaEnHilo(i: Pick<IdeacionHilo, "hiloId">, hilo: HiloActual): boolean {
+  return i.hiloId === null ? hilo.principal : i.hiloId === hilo.id;
+}
+
+/** Los mensajes de un hilo, en orden. */
+export function mensajesDelHilo<M extends MensajeHilo>(mensajes: readonly M[], hilo: HiloActual): M[] {
+  return hilo.id === null ? [] : mensajes.filter((m) => m.hiloId === hilo.id);
+}
+
+/**
+ * Un hilo del agente ideador: las corridas que se lanzaron en él (lo que pidió
+ * el equipo, lo que hizo Hugo y lo que salió) y sus mensajes, en el orden en
+ * que pasó. `ideaciones` son todas las del proyecto y `mensajes`, los de todos
+ * sus hilos, de lo más antiguo a lo más reciente: lo que pasa en otro hilo
+ * decide si se puede deshacer o si una respuesta sigue vigente.
+ */
+export function armarHilo({
+  ideaciones,
+  mensajes,
+  hilo,
+  usuarioId,
+  ahora = new Date(),
+}: {
+  ideaciones: IdeacionHilo[];
+  mensajes: MensajeHilo[];
+  hilo: HiloActual;
+  usuarioId: string;
+  ahora?: Date;
+}): ItemHilo[] {
   const porId = new Map(ideaciones.map((i) => [i.id, i]));
-  // Ideaciones de las que Hugo lanzó otra versión desde el hilo.
+  const ultimaId = ideaciones.at(-1)?.id;
+  // Ideaciones de las que Hugo lanzó otra versión desde un hilo.
   const ajustadasDesdeHilo = new Set(ideaciones.flatMap((i) => (i.origen === "hilo" && i.basadaEn ? [i.basadaEn] : [])));
+  // Mientras Hugo contesta en cualquier hilo no se deshace: su respuesta guarda la ficha que leyó.
+  const alguienContestando = mensajesPendientes(mensajes, ahora).length > 0;
+
+  // Cada entrada lleva su fecha y se ordena al final. Una corrida es un bloque: sus partes van juntas.
+  const entradas: { en: Date; items: ItemHilo[] }[] = [];
 
   for (const [n, i] of ideaciones.entries()) {
+    if (!corridaEnHilo(i, hilo)) continue;
+    const bloque: ItemHilo[] = [];
     const base = i.basadaEn ? porId.get(i.basadaEn) : undefined;
-    // Los ajustes ya se ven en la revisión o en el hilo de la idea anterior: no se repiten como pedido.
+    // Los ajustes ya se ven en la revisión o en el mensaje de Hugo que los lanzó: no se repiten como pedido.
     const vieneDeAjustes = i.origen !== "equipo" && base !== undefined;
     if (!vieneDeAjustes) {
-      items.push({
+      bloque.push({
         tipo: "pedido",
         id: `${i.id}:pedido`,
         en: i.createdAt,
@@ -95,7 +136,7 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
 
     const vencida = ideacionVencida(i, ahora);
     const activo = ideacionEnProceso(i.estado) && i.estado !== "esperando_respuestas" && !vencida;
-    items.push({
+    bloque.push({
       tipo: "trabajo",
       id: `${i.id}:trabajo`,
       activo,
@@ -107,7 +148,7 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
     });
 
     if (i.preguntas && i.preguntas.length > 0) {
-      items.push({
+      bloque.push({
         tipo: "preguntas",
         id: `${i.id}:preguntas`,
         ideacionId: i.id,
@@ -117,76 +158,115 @@ export function armarHilo(ideaciones: IdeacionHilo[], usuarioId: string, ahora =
     }
 
     if (vencida) {
-      items.push({ tipo: "error", id: `${i.id}:error`, texto: "Hugo dejó de avanzar hace más de una hora.", detenida: true });
+      bloque.push({ tipo: "error", id: `${i.id}:error`, texto: "Hugo dejó de avanzar hace más de una hora.", detenida: true });
     } else if (i.estado === "fallida") {
-      items.push({ tipo: "error", id: `${i.id}:error`, texto: i.error ?? "Ocurrió un error inesperado.", detenida: false });
+      bloque.push({ tipo: "error", id: `${i.id}:error`, texto: i.error ?? "Ocurrió un error inesperado.", detenida: false });
     } else if (i.perfil && i.validacion) {
-      items.push({
+      bloque.push({
         tipo: "resultado",
         id: `${i.id}:resultado`,
         nombre: i.perfil.nombre,
         validacion: i.validacion,
         rondas: i.rondas,
         enRevision: i.estado === "esperando_revision",
-        editados: camposEditados(i.conversacion),
+        editados: camposEditados(mensajesDeIdeacion(mensajes, i.id)),
       });
     }
+    entradas.push({ en: i.createdAt, items: bloque });
 
-    // Mensajes y revisión van por fecha: se puede conversar antes y después de aprobar.
-    const contestando = hugoContestando(i.conversacion, ahora);
-    const ultimaIdeacion = n === ideaciones.length - 1;
-    const posteriores: Extract<ItemHilo, { tipo: "mensaje" | "revision" }>[] = i.conversacion.map((m, k) => ({
-      tipo: "mensaje",
-      id: m.id,
-      ideacionId: i.id,
-      en: new Date(m.en),
-      mensaje: m,
-      propio: m.autor === usuarioId,
-      // Mientras Hugo contesta no se deshace: su respuesta reescribe el perfil entero.
-      deshacible: i.estado === "esperando_revision" && !contestando && Boolean(m.edicion?.length) && !m.deshecha,
-      deshecha: m.deshecha ? { en: new Date(m.deshecha.en), propia: m.deshecha.por === usuarioId } : null,
-      vigente: ultimaIdeacion && k === i.conversacion.length - 1 && m.de === "hugo" && !m.error,
-    }));
-    // Un ajuste que Hugo lanzó desde el hilo ya se lee en su mensaje: la revisión no se repite.
+    // Un ajuste que Hugo lanzó desde un hilo ya se lee en su mensaje: la revisión no se repite.
     if (i.revisadaEn && (i.estado === "aprobada" || (i.estado === "rechazada" && !ajustadasDesdeHilo.has(i.id)))) {
-      posteriores.push({
-        tipo: "revision",
-        id: `${i.id}:revision`,
+      entradas.push({
         en: i.revisadaEn,
-        propio: i.revisadaPor === usuarioId,
-        aprobada: i.estado === "aprobada",
-        comentario: i.comentarioRevision,
+        items: [
+          {
+            tipo: "revision",
+            id: `${i.id}:revision`,
+            en: i.revisadaEn,
+            propio: i.revisadaPor === usuarioId,
+            aprobada: i.estado === "aprobada",
+            comentario: i.comentarioRevision,
+          },
+        ],
       });
     }
-    items.push(...posteriores.sort((a, b) => a.en.getTime() - b.en.getTime()));
-    const pendiente = i.conversacion.at(-1);
-    if (pendiente && contestando) {
-      items.push({ tipo: "pensando", id: `${i.id}:pensando`, ideacionId: i.id, mensajeId: pendiente.id });
+  }
+
+  const propios = mensajesDelHilo(mensajes, hilo);
+  let versionAnterior: string | null = null;
+  for (const m of propios) {
+    const i = porId.get(m.ideacionId);
+    // Si la conversación pasa a otra versión que no se ideó en este hilo, se dice cuál.
+    if (versionAnterior !== null && m.ideacionId !== versionAnterior && i && !corridaEnHilo(i, hilo)) {
+      entradas.push({ en: new Date(m.en), items: [{ tipo: "version", id: `${m.id}:version`, nombre: i.perfil?.nombre ?? null }] });
     }
+    versionAnterior = m.ideacionId;
+    entradas.push({
+      en: new Date(m.en),
+      items: [
+        {
+          tipo: "mensaje",
+          id: m.id,
+          ideacionId: m.ideacionId,
+          en: new Date(m.en),
+          mensaje: m,
+          propio: m.autor === usuarioId,
+          deshacible: i?.estado === "esperando_revision" && !alguienContestando && Boolean(m.edicion?.length) && !m.deshecha,
+          deshecha: m.deshecha ? { en: new Date(m.deshecha.en), propia: m.deshecha.por === usuarioId } : null,
+          vigente: false,
+        },
+      ],
+    });
+  }
+
+  // Orden estable por fecha: lo que pasó a la vez queda como se agregó.
+  const items = entradas
+    .map((e, k) => ({ ...e, k }))
+    .sort((a, b) => a.en.getTime() - b.en.getTime() || a.k - b.k)
+    .flatMap((e) => e.items);
+
+  // Las respuestas sugeridas siguen a la mano si la última palabra del hilo es de Hugo sobre la idea actual.
+  const ultimo = items.at(-1);
+  if (ultimo?.tipo === "mensaje" && ultimo.mensaje.de === "hugo" && !ultimo.mensaje.error && ultimo.ideacionId === ultimaId) {
+    ultimo.vigente = true;
+  }
+
+  const pendiente = propios.at(-1);
+  if (pendiente && hugoContestando(propios, ahora)) {
+    items.push({ tipo: "pensando", id: `${pendiente.id}:pensando`, ideacionId: pendiente.ideacionId, mensajeId: pendiente.id });
   }
   return items;
 }
 
 /** Qué hace el compositor del hilo según la última ideación. */
-export type ModoCompositor = "idear" | "trabajando" | "pensando" | "preguntas" | "revision" | "conversar" | "cerrado";
+export type ModoCompositor = "idear" | "trabajando" | "pensando" | "preguntas" | "preguntas_en_otro_hilo" | "revision" | "conversar" | "cerrado";
 
 /**
  * - idear: el botón Idear lanza una ideación con lo escrito como indicaciones (no hay idea, o falló). Enter no la lanza.
  * - revision y conversar: lo escrito va a Hugo, que responde o lanza un ajuste. En revisión además se puede aprobar.
- * - preguntas: lo escrito responde las preguntas de Hugo.
- * - trabajando y pensando: Hugo está en una corrida o contestando un mensaje.
+ * - preguntas: lo escrito responde las preguntas de Hugo. Si las hizo en otro hilo, se responden allá.
+ * - trabajando y pensando: Hugo está en una corrida o contestando un mensaje de este hilo.
  */
-export function modoCompositor(
-  ultima: Pick<IdeacionHilo, "estado" | "updatedAt" | "preguntas" | "perfil" | "conversacion"> | undefined,
-  editable: boolean,
+export function modoCompositor({
+  ultima,
+  mensajes,
+  hilo,
+  editable,
   ahora = new Date(),
-): ModoCompositor {
+}: {
+  ultima: Pick<IdeacionHilo, "estado" | "updatedAt" | "preguntas" | "perfil" | "hiloId"> | undefined;
+  /** Los mensajes de este hilo. */
+  mensajes: MensajeIdea[];
+  hilo: HiloActual;
+  editable: boolean;
+  ahora?: Date;
+}): ModoCompositor {
   if (!editable) return "cerrado";
   if (!ultima || ideacionVencida(ultima, ahora)) return "idear";
   const estado: EstadoIdeacion = ultima.estado;
-  if (estado === "esperando_respuestas" && ultima.preguntas) return "preguntas";
+  if (estado === "esperando_respuestas" && ultima.preguntas) return corridaEnHilo(ultima, hilo) ? "preguntas" : "preguntas_en_otro_hilo";
   if (ideacionEnProceso(estado)) return "trabajando";
-  if (hugoContestando(ultima.conversacion, ahora)) return "pensando";
+  if (hugoContestando(mensajes, ahora)) return "pensando";
   if (estado === "esperando_revision") return "revision";
   if (estado === "aprobada" && ultima.perfil) return "conversar";
   return "idear";

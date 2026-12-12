@@ -37,9 +37,9 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
    `revisarForma`, tabla de territorios, fuente obligatoria): si falla, la herramienta le devuelve el
    error al agente y él corrige en el mismo turno. El validador (modelo) a pedido y siempre antes de
    aprobar: no se aprueba con campos cambiados después del último dictamen sin verlos.
-5. **Dónde corre.** Cada turno en Inngest con Realtime, como `conversar-idea`. Un turno por hilo a la
-   vez. Si dos hilos tocan el mismo campo, gana la versión: editar falla si el campo cambió desde que
-   el agente lo leyó.
+5. **Dónde corre.** Cada turno en Inngest con Realtime, como `conversar-idea`. Un turno por proyecto a
+   la vez, aunque lleguen de hilos distintos. Si la ficha cambió desde que el agente la leyó (un
+   deshacer, por ejemplo), sus cambios no se guardan y lo dice.
 
 ## Pasos
 
@@ -51,15 +51,23 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
    y `validarFicha` pasa el borrador por el validador (ver
    [Ideación](../producto/ideacion.md#cambiar-la-ficha-desde-el-hilo)). Pendiente: validar solo los
    campos tocados, para que cueste menos que el validador completo.
-3. **Hilos y ficha versionada independientes de la corrida.** Tablas de hilos de fase, sus mensajes
-   y las revisiones de la ficha. El pipeline de ideación pasa a ser una herramienta.
+3. **Hilos de fase.** Hecho: varios hilos de ideación por proyecto, compartidos por el equipo
+   (tablas `hilos` y `mensajes_hilo`), cada corrida en el hilo donde se lanzó y todos sobre la misma
+   ficha. Los turnos de un proyecto van de a uno y la ficha solo se guarda si nadie la cambió
+   mientras Hugo contestaba (ver [Ideación](../producto/ideacion.md#varios-hilos-una-ficha)).
+   Pendiente: la ficha como documento versionado aparte de la corrida, con sus revisiones, y el
+   pipeline de ideación como herramienta que Hugo llama desde el hilo. Hoy la ficha sigue en la
+   última versión de `ideaciones` y otra versión se lanza con un ajuste.
 4. **Formulación y Estructuración con el mismo motor**: editar un capítulo, revalidar uno solo,
    reevaluar un requisito.
 
+## Decidido
+
+- Los hilos son compartidos por el equipo, no de cada persona: la ficha es de todos y la
+  trazabilidad importa.
+
 ## Por decidir
 
-- Si los hilos son compartidos por el equipo o de cada persona. La recomendación es compartidos: la
-  ficha es de todos y la trazabilidad importa.
 - Si Consultas queda como el chat de solo lectura entre fases o se disuelve en los hilos de fase.
 - Si el validador corre después de cada edición o a pedido. La recomendación es a pedido, con la
   regla obligatoria antes de aprobar.

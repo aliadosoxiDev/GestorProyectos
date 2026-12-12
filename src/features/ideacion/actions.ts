@@ -9,15 +9,19 @@ import { inngest } from "@/inngest/client";
 import { canalHiloIdea } from "./canal";
 import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
-import { agregarMensajeIdea } from "./data/agregar-mensaje-idea";
+import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
+import { asegurarHiloPrincipal } from "./data/asegurar-hilo-principal";
+import { crearHilo } from "./data/crear-hilo";
 import { crearIdeacion } from "./data/crear-ideacion";
 import { deshacerEdicionIdea } from "./data/deshacer-edicion-idea";
 import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
+import { obtenerHilo } from "./data/obtener-hilo";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./estados";
+import { tituloDeHilo } from "./mensajes-hilo";
 import { conNota, resolverRespuestas } from "./preguntas";
 import {
   cancelarIdeaSchema,
@@ -31,6 +35,31 @@ import {
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
+/**
+ * El hilo de ideación donde se escribe: el principal si no se dice cuál (se
+ * crea la primera vez), uno nuevo que abre este envío con `texto` como título
+ * o uno que ya existe, que tiene que ser del proyecto.
+ */
+async function resolverHilo({
+  proyectoId,
+  hiloId,
+  hiloNuevo,
+  texto,
+  usuarioId,
+}: {
+  proyectoId: string;
+  hiloId: string | null;
+  hiloNuevo: boolean;
+  texto: string;
+  usuarioId: string;
+}) {
+  if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase: "ideacion", creadoPor: usuarioId })).id;
+  if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase: "ideacion", titulo: tituloDeHilo(texto), creadoPor: usuarioId });
+  const hilo = await obtenerHilo(hiloId);
+  if (hilo?.proyectoId !== proyectoId || hilo.fase !== "ideacion") throw new Error("Ese hilo no es de este proyecto");
+  return hilo.id;
+}
+
 /** Una ideación nueva hereda las decisiones del equipo de la idea en que se basa. */
 async function lanzar(valores: {
   proyectoId: string;
@@ -38,6 +67,7 @@ async function lanzar(valores: {
   indicaciones: string | null;
   basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
   origen: OrigenIdeacion;
+  hiloId: string;
   eleccion?: EleccionModelo;
 }) {
   const { eleccion, ...datos } = valores;
@@ -63,7 +93,7 @@ async function lanzar(valores: {
  */
 export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, indicaciones, modelo, esfuerzo } = solicitudIdeaSchema.parse(input);
+  const { proyectoId, indicaciones, hiloId, hiloNuevo, modelo, esfuerzo } = solicitudIdeaSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   if (!estado) throw new Error("Proyecto no encontrado");
@@ -81,7 +111,16 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
   }
 
-  await lanzar({ proyectoId, iniciadaPor: usuario.id, indicaciones: indicaciones || null, basadaEn: ultima?.perfil ? ultima : null, origen: "equipo", eleccion: { modelo, esfuerzo } });
+  const hilo = await resolverHilo({ proyectoId, hiloId, hiloNuevo, texto: indicaciones || "Idear", usuarioId: usuario.id });
+  await lanzar({
+    proyectoId,
+    iniciadaPor: usuario.id,
+    indicaciones: indicaciones || null,
+    basadaEn: ultima?.perfil ? ultima : null,
+    origen: "equipo",
+    hiloId: hilo,
+    eleccion: { modelo, esfuerzo },
+  });
   refresh();
 }
 
@@ -134,7 +173,9 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   if (datos.aprobada) {
     await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
   } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
-    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion, origen: "revision" });
+    // La versión nueva sigue en el hilo donde se ideó la rechazada.
+    const hiloId = ideacion.hiloId ?? (await resolverHilo({ proyectoId: ideacion.proyectoId, hiloId: null, hiloNuevo: false, texto: "", usuarioId: usuario.id }));
+    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion, origen: "revision", hiloId });
   }
   refresh();
 }
@@ -168,7 +209,7 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
  */
 export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   const usuario = await requireUser();
-  const { ideacionId, texto, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
+  const { ideacionId, texto, hiloId: destino, hiloNuevo, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
 
   const ideacion = await obtenerIdeacion(ideacionId);
   if (!ideacion) throw new Error("Ideación no encontrada");
@@ -178,18 +219,21 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
     throw new Error("Hay una versión más reciente de la idea. Escríbele a Hugo sobre esa.");
   }
 
+  const hiloId = await resolverHilo({ proyectoId: ideacion.proyectoId, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
   const mensajeId = crypto.randomUUID();
-  const agregado = await agregarMensajeIdea({
+  const resultado = await agregarMensajeHilo({
+    hiloId,
     ideacionId,
     mensaje: { id: mensajeId, de: "equipo", texto, en: new Date().toISOString(), autor: usuario.id, ajuste: null },
   });
-  if (!agregado) throw new Error("Hugo todavía está contestando o la idea ya no admite mensajes");
+  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo o la idea ya no admite mensajes");
 
   try {
-    await inngest.send(ideacionMensaje.create({ ideacionId, mensajeId, modelo, esfuerzo }));
+    await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId: ideacion.proyectoId, hiloId, mensajeId, modelo, esfuerzo }));
   } catch (err) {
     // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
-    await agregarMensajeIdea({
+    await agregarMensajeHilo({
+      hiloId,
       ideacionId,
       mensaje: {
         id: crypto.randomUUID(),
@@ -197,6 +241,7 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
         texto: "No me llegó tu mensaje. Escríbelo de nuevo.",
         en: new Date().toISOString(),
         autor: null,
+        respondeA: mensajeId,
         ajuste: null,
         error: true,
       },

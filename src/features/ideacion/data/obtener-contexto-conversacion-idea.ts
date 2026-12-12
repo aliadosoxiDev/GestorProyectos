@@ -1,17 +1,19 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, ideaciones, proyectos } from "@/db/schema";
+import { documentos, ideaciones, mensajesHilo, proyectos } from "@/db/schema";
 import { cadenaDeVersiones, type VersionAnterior } from "../conversacion";
+import { filaAMensaje } from "../mensajes-hilo";
 
 /**
- * Lo que Hugo necesita para contestar sobre una idea ya propuesta: la ficha
- * del proyecto, el perfil, el dictamen del validador, la investigación, las
- * decisiones del equipo, lo que ya se habló, las versiones de las que viene
- * la idea (para recordar lo hablado antes de rehacerla) y los nombres de los
- * documentos del expediente (para comprobar las fuentes). Null si algo no existe.
+ * Lo que Hugo necesita para contestar en un hilo sobre una idea ya propuesta:
+ * la ficha del proyecto, el perfil, el dictamen del validador, la
+ * investigación, las decisiones del equipo, lo que se habló en el hilo, las
+ * versiones de las que viene la idea (con el nombre de cada una, para marcar
+ * los mensajes que hablan de ellas) y los nombres de los documentos del
+ * expediente (para comprobar las fuentes). Null si algo no existe.
  */
-export async function obtenerContextoConversacionIdea(ideacionId: string) {
+export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId: string) {
   const ideacion = await db.query.ideaciones.findFirst({
     where: eq(ideaciones.id, ideacionId),
     columns: {
@@ -22,18 +24,18 @@ export async function obtenerContextoConversacionIdea(ideacionId: string) {
       validacion: true,
       investigacion: true,
       respuestas: true,
-      conversacion: true,
     },
   });
   if (!ideacion?.perfil) return null;
 
-  const [proyecto, delProyecto, docs] = await Promise.all([
+  const [proyecto, delProyecto, docs, filas] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     db.query.ideaciones.findMany({
       where: eq(ideaciones.proyectoId, ideacion.proyectoId),
-      columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true, conversacion: true },
+      columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true },
     }),
     db.query.documentos.findMany({ where: eq(documentos.proyectoId, ideacion.proyectoId), columns: { nombre: true } }),
+    db.select().from(mensajesHilo).where(eq(mensajesHilo.hiloId, hiloId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
   ]);
   if (!proyecto) return null;
 
@@ -42,6 +44,8 @@ export async function obtenerContextoConversacionIdea(ideacionId: string) {
     ideacion: { ...ideacion, perfil: ideacion.perfil },
     proyecto,
     anteriores: cadenaDeVersiones(ideacion.id, versiones),
+    nombres: new Map(versiones.map((v) => [v.id, v.nombre])),
     documentos: docs.map((d) => d.nombre),
+    mensajes: filas.map(filaAMensaje),
   };
 }

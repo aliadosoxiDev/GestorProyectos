@@ -22,9 +22,19 @@ export const eleccionModeloSchema = z.object({
 });
 export type EleccionModelo = z.infer<typeof eleccionModeloSchema>;
 
+/**
+ * En qué hilo se escribe: uno que ya existe, uno nuevo que abre este envío
+ * (con el id que generó el navegador) o, con `hiloId` null, el principal.
+ */
+export const hiloDestinoSchema = z.object({
+  hiloId: z.uuid().nullable(),
+  hiloNuevo: z.boolean().default(false),
+});
+
 export const solicitudIdeaSchema = z.object({
   proyectoId: z.uuid(),
   indicaciones: indicaciones.nullable(),
+  ...hiloDestinoSchema.shape,
   ...eleccionModeloSchema.shape,
 });
 
@@ -65,6 +75,7 @@ export const respuestasIdeaSchema = z.object({
 /** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
 export const mensajeIdeaSchema = z.object({
   ideacionId: z.uuid(),
+  ...hiloDestinoSchema.shape,
   texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,
 });

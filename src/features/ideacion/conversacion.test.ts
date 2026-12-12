@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { MensajeIdea } from "@/db/schema";
+import type { MensajeHilo, MensajeIdea } from "@/db/schema";
 import {
   cadenaDeVersiones,
   limpiarOpciones,
-  MAX_MENSAJES_HISTORIA,
+  MAX_MENSAJES_HILO,
+  mensajesParaHugo,
   MAX_OPCIONES,
   MAX_TEXTO_MENSAJE,
   notaDeEdicion,
@@ -21,7 +22,6 @@ const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">
   indicaciones: null,
   comentarioRevision: null,
   nombre: null,
-  conversacion: [],
   ...valores,
 });
 
@@ -72,66 +72,89 @@ describe("textoHistoria", () => {
     expect(textoHistoria([])).toBe("");
   });
 
-  it("cuenta lo pedido, lo hablado y los ajustes de cada versión", () => {
+  it("cuenta lo pedido en cada versión y cómo terminó", () => {
     const texto = textoHistoria([
       version({
         id: "a",
         nombre: "Dotación de sedes rurales",
         indicaciones: "Enfocarse en la zona rural",
-        conversacion: [
-          mensaje("equipo", "¿De dónde sale la población?"),
-          mensaje("hugo", "Del DANE."),
-          mensaje("equipo", "Cámbialo a Planadas"),
-          mensaje("hugo", "Listo, lo cambio.", "Localizar el proyecto en Planadas"),
-        ],
         comentarioRevision: "Localizar el proyecto en Planadas",
         ajustadaDesdeHilo: true,
       }),
       version({ id: "b", basadaEn: "a", estado: "rechazada", comentarioRevision: "Bajar el alcance" }),
+      version({ id: "c", basadaEn: "b", estado: "aprobada" }),
     ]);
 
     expect(texto).toContain("Versión 1: «Dotación de sedes rurales»");
     expect(texto).toContain("Pedido con que se ideó: Enfocarse en la zona rural");
-    expect(texto).toContain("Equipo: ¿De dónde sale la población?");
-    expect(texto).toContain("Hugo: Del DANE.");
-    expect(texto).toContain("(Hugo lanzó otra versión con este ajuste: Localizar el proyecto en Planadas)");
-    // El ajuste lanzado desde el hilo no se repite como revisión.
+    expect(texto).toContain("Hugo lanzó la versión siguiente desde un hilo con un ajuste.");
+    // El ajuste lanzado desde un hilo no se repite como revisión.
     expect(texto).not.toContain("El equipo pidió ajustes: Localizar");
     expect(texto).toContain("Versión 2\nEl equipo pidió ajustes: Bajar el alcance");
+    expect(texto).toContain("Versión 3\nEl equipo la aprobó.");
+  });
+});
+
+describe("mensajesParaHugo", () => {
+  const enHilo = (m: MensajeIdea, ideacionId = "actual"): MensajeHilo => ({ ...m, hiloId: "h", ideacionId });
+
+  it("marca los mensajes de una versión anterior con su nombre", () => {
+    const nombres = new Map([["vieja", "Dotación de sedes"]]);
+    const mensajes = mensajesParaHugo(
+      [enHilo(mensaje("equipo", "¿De dónde sale la población?"), "vieja"), enHilo(mensaje("equipo", "¿Y ahora?"))],
+      "actual",
+      nombres,
+    );
+    expect(mensajes).toEqual([
+      { de: "equipo", texto: "[Sobre una versión anterior de la idea, «Dotación de sedes»] ¿De dónde sale la población?" },
+      { de: "equipo", texto: "¿Y ahora?" },
+    ]);
   });
 
-  it("se queda con los mensajes más recientes y avisa cuántos omitió", () => {
-    const muchos = Array.from({ length: MAX_MENSAJES_HISTORIA + 5 }, (_, n) => mensaje("equipo", `m${n}`));
-    const texto = textoHistoria([version({ id: "a", conversacion: muchos })]);
-    expect(texto).toContain("(5 mensajes anteriores omitidos)");
-    expect(texto).not.toContain("Equipo: m4\n");
-    expect(texto).toContain(`Equipo: m${MAX_MENSAJES_HISTORIA + 4}`);
+  it("le recuerda qué cambió en la ficha y qué ajuste lanzó", () => {
+    const edicion = [{ campo: "problema", indice: null, antes: "a", despues: "b" }];
+    const [editado, ajuste] = mensajesParaHugo(
+      [enHilo({ ...mensaje("hugo", "Listo."), edicion }), enHilo(mensaje("hugo", "Preparo otra versión.", "Localizar en Planadas"))],
+      "actual",
+      new Map(),
+    );
+    expect(editado.texto).toBe("Listo.\n\n(Hugo cambió en la ficha: Problema central.)");
+    expect(ajuste.texto).toContain("(Lanzaste otra versión de la idea con este ajuste: Localizar en Planadas)");
+  });
+
+  it("se queda con los mensajes más recientes", () => {
+    const muchos = Array.from({ length: MAX_MENSAJES_HILO + 5 }, (_, n) => enHilo(mensaje("equipo", `m${n}`)));
+    const mensajes = mensajesParaHugo(muchos, "actual", new Map());
+    expect(mensajes).toHaveLength(MAX_MENSAJES_HILO);
+    expect(mensajes[0].texto).toBe("m5");
   });
 });
 
 describe("respuestaGuardada", () => {
-  it("devuelve la respuesta de Hugo que sigue al mensaje", () => {
+  const contesta = (pregunta: MensajeIdea, texto: string): MensajeIdea => ({ ...mensaje("hugo", texto), respondeA: pregunta.id });
+
+  it("devuelve la respuesta de Hugo a ese mensaje", () => {
     const pregunta = mensaje("equipo", "¿De dónde sale la población?");
-    const respuesta = mensaje("hugo", "Del DANE.");
+    const respuesta = contesta(pregunta, "Del DANE.");
     expect(respuestaGuardada([pregunta, respuesta], pregunta.id)).toBe(respuesta);
   });
 
   it("es null si Hugo todavía no contesta o el mensaje no está", () => {
     const pregunta = mensaje("equipo", "¿De dónde sale la población?");
     expect(respuestaGuardada([pregunta], pregunta.id)).toBeNull();
-    expect(respuestaGuardada([pregunta, mensaje("hugo", "Del DANE.")], "otro")).toBeNull();
+    expect(respuestaGuardada([pregunta, contesta(pregunta, "Del DANE.")], "otro")).toBeNull();
   });
 
   it("no cuenta un aviso de error como respuesta", () => {
     const pregunta = mensaje("equipo", "¿De dónde sale la población?");
-    const aviso = { ...mensaje("hugo", "No me llegó tu mensaje."), error: true };
+    const aviso = { ...contesta(pregunta, "No me llegó tu mensaje."), error: true };
     expect(respuestaGuardada([pregunta, aviso], pregunta.id)).toBeNull();
   });
 
   it("no toma la respuesta a un mensaje anterior", () => {
     const viejo = mensaje("equipo", "¿De dónde sale la población?");
     const nuevo = mensaje("equipo", "¿Y el costo?");
-    expect(respuestaGuardada([viejo, mensaje("hugo", "Del DANE."), nuevo], nuevo.id)).toBeNull();
+    expect(respuestaGuardada([viejo, contesta(viejo, "Del DANE."), nuevo], nuevo.id)).toBeNull();
   });
 });
 
@@ -188,10 +211,5 @@ describe("notaDeEdicion", () => {
 
   it("es null en un mensaje sin edición", () => {
     expect(notaDeEdicion(mensaje("hugo", "Del DANE."))).toBeNull();
-  });
-
-  it("queda en la historia de las versiones anteriores", () => {
-    const texto = textoHistoria([version({ id: "a", conversacion: [{ ...mensaje("hugo", "Listo."), edicion }] })]);
-    expect(texto).toContain("(Hugo cambió en la ficha: Problema central y Causa 2.)");
   });
 });

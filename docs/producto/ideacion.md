@@ -87,9 +87,30 @@ expediente, se crea en Estructuración y no pasa por aquí.
 
 La pestaña *Agente ideador* es un hilo, no un formulario por estado
 (`features/ideacion/components/agente-ideacion.tsx`, armado en `features/ideacion/hilo.ts`). Reúne
-todas las ideaciones del proyecto en orden: lo que pidió cada persona, lo que hizo Hugo, sus
-preguntas, la idea que propuso con el dictamen del validador y cada revisión. Así queda la
-trazabilidad de lo pedido y lo hecho aunque se haya ideado varias veces.
+en orden lo que pidió cada persona, lo que hizo Hugo, sus preguntas, la idea que propuso con el
+dictamen del validador, cada revisión y lo que se habló. Así queda la trazabilidad de lo pedido y lo
+hecho aunque se haya ideado varias veces.
+
+### Varios hilos, una ficha
+
+Como los chats de un proyecto de Claude, el equipo puede abrir varios hilos de ideación en el mismo
+proyecto: uno para la población, otro para los costos, sin mezclar las conversaciones. Los hilos son
+del equipo, no de una persona: todos los ven y escriben en ellos (tabla `hilos`, con la fase). Todos
+trabajan sobre la misma ficha, la de la última versión de la idea, así que un cambio hecho en un hilo
+se ve en los demás.
+
+- El **hilo principal** existe en todo proyecto (se crea con la primera idea o el primer mensaje,
+  `asegurarHiloPrincipal`) y es donde se ideó la primera vez. Los hilos nuevos se abren desde el
+  selector de arriba del panel (`SelectorHilos`) una vez hay una idea propuesta, y toman como
+  título su primer mensaje.
+- Cada corrida de ideación queda en el hilo donde se lanzó (`ideaciones.hilo_id`): ahí se ven su
+  trabajo, sus preguntas y su resultado. Un ajuste que Hugo lanza desde un hilo sigue en ese hilo, y
+  uno pedido al revisar sigue en el hilo de la versión rechazada.
+- Un hilo sigue de una versión de la idea a la siguiente: cada mensaje guarda la versión sobre la
+  que se escribió (`mensajes_hilo.ideacion_id`). Si la conversación pasa a una versión ideada en
+  otro hilo, el hilo lo marca con una línea.
+- Si Hugo está ideando o espera respuestas en otro hilo, el compositor lo dice y lleva a ese hilo.
+  Las preguntas se responden donde Hugo las hizo.
 
 Lo que hizo Hugo sale de la columna `traza` de `ideaciones`, que la función de Inngest llena paso a
 paso (`EventoIdea`): las consultas que hizo en internet y las páginas que trajeron, los documentos
@@ -107,8 +128,8 @@ o aprobada) el mensaje va a Hugo, y en revisión *Aprobar idea* queda como acci�
 ### Conversar sobre la idea
 
 Lo que el equipo escribe sobre una idea propuesta no lanza de una vez otra versión. La Server Action
-`escribirAHugo` lo guarda en la columna `conversacion` de la ideación (`MensajeIdea`) y la función de
-Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
+`escribirAHugo` lo guarda como una fila de `mensajes_hilo` en el hilo abierto (o abre el hilo, si es
+nuevo) y la función de Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
 `features/ideacion/server/conversar.ts`:
 
 - **Respuesta**: una pregunta, una opinión o un cambio sin decir cuál ("¿podemos cambiar el objetivo
@@ -160,7 +181,8 @@ muestra como *antes y después*. Un elemento agregado y quitado en el mismo turn
 versión (`ajusteDesdeCambios`).
 
 Cada edición se puede **deshacer** desde el hilo mientras la idea está en revisión y Hugo no está
-contestando (la Server Action `deshacerEdicion`, sin pasar por el modelo). `revertirEdicion` deshace
+contestando en ningún hilo del proyecto (la Server Action `deshacerEdicion`, sin pasar por el
+modelo): su respuesta guardaría la ficha que leyó antes. `revertirEdicion` deshace
 del último cambio al primero y solo toca lo que sigue como Hugo lo dejó: un campo que se volvió a
 cambiar después se queda con el cambio más reciente, un elemento agregado se busca por su contenido
 y uno quitado vuelve a su posición. El mensaje guarda en `deshecha` quién lo deshizo y cuándo, y
@@ -199,10 +221,11 @@ muestran bajo su última respuesta y, al tocarlas, van por `escribirAHugo` como 
 escrito, sin borrar lo que haya en el compositor. Un ajuste no lleva opciones. `limpiarOpciones`
 descarta las vacías, las repetidas y las que no caben en un botón o en un mensaje.
 
-Hugo recuerda lo hablado aunque la idea se haya rehecho: cada ideación guarda su propia
-conversación, y al contestar lee también las versiones de las que viene la idea (siguiendo
-`basadaEn`), con lo que se pidió, lo que se habló y los ajustes (`textoHistoria` en
-`features/ideacion/conversacion.ts`, con los 40 mensajes más recientes).
+Al contestar, Hugo relee los 40 mensajes más recientes de su hilo, con lo que cambió en la ficha y
+los ajustes que lanzó, y los que hablan de una versión anterior van marcados con su nombre
+(`mensajesParaHugo` en `features/ideacion/conversacion.ts`). Lee también cómo se llegó a la idea
+actual: lo que se pidió en cada versión de la que viene (siguiendo `basadaEn`) y cómo terminó
+(`textoHistoria`). No lee los otros hilos: lo que se decidió en ellos ya está en la ficha.
 
 Cada ideación guarda de dónde sale en `origen`: `equipo` (la pidió el equipo), `revision` (ajustes
 pedidos al revisar la anterior) o `hilo` (ajuste que Hugo lanzó desde el hilo). El hilo y la
@@ -225,8 +248,16 @@ La máquina que lo anima es pura (`features/ideacion/reproduccion.ts`) y la dibu
 `features/ideacion/components/edicion-en-vivo.tsx`. Una edición que ya estaba al abrir la página no
 se repite, y con movimiento reducido el texto nuevo aparece de una vez.
 
-Mientras Hugo contesta no se puede escribir otro mensaje (`agregarMensajeIdea` lo impide en la base).
-Si a los 12 minutos no hay respuesta, el mensaje se da por perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro mensaje, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo con toda la conversación. Si `conversar-idea` se reintenta después de guardar la respuesta, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
+Mientras Hugo contesta en un hilo no se puede escribir otro mensaje en ese hilo
+(`agregarMensajeHilo` bloquea la fila del hilo y lo impide), pero sí en otro. Los turnos de un mismo
+proyecto van de a uno aunque lleguen de hilos distintos (la concurrencia de `conversar-idea` es por
+proyecto), porque todos cambian la misma ficha. Además, la ficha editada solo se guarda si es todavía
+la que Hugo leyó: si otro hilo o un deshacer la cambió mientras tanto, el mensaje se guarda sin los
+cambios y Hugo pide que se lo repitan. Si a los 12 minutos no hay respuesta, el mensaje se da por
+perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo escribió otro
+mensaje en el hilo, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo. Cada
+respuesta guarda en `respondeA` el mensaje que contesta: si `conversar-idea` se reintenta después de
+guardarla, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
 perfil de la izquierda o desde Consultas llega a este compositor.
 
 ## El perfil de la idea
@@ -243,6 +274,10 @@ sin fuente.
 
 Tabla `ideaciones`, una fila por corrida: estado (`pendiente`, `investigando`,
 `esperando_respuestas`, `ideando`, `validando`, `esperando_revision`, `aprobada`, `rechazada`,
-`fallida`), informe de la investigación, preguntas de Hugo y decisiones del equipo, traza de lo que hizo el agente, conversación sobre la idea, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
-búsquedas, y la revisión humana. Después de Ideación la idea se sigue viendo en esa página, solo
+`fallida`), el hilo donde se lanzó, informe de la investigación, preguntas de Hugo y decisiones del equipo, traza de lo que hizo el agente, perfil, último dictamen del validador, versiones (`rondas`), consumo de tokens y
+búsquedas, y la revisión humana. Los hilos van en `hilos` (proyecto, fase, título y si es el
+principal) y sus mensajes en `mensajes_hilo`, uno por fila con el hilo, la versión de la idea, quién
+lo escribió, el mensaje que contesta y en `datos` lo demás de `MensajeIdea` (edición, trabajo,
+hallazgos, dictamen, opciones). La migración `0041_mover_conversacion_a_hilos` pasó la conversación
+que cada ideación guardaba en jsonb al hilo principal de su proyecto. Después de Ideación la idea se sigue viendo en esa página, solo
 para consulta.

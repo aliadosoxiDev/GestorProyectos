@@ -18,7 +18,7 @@ import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import { limpiarOpciones, notaDeEdicion, textoHistoria, type VersionEnCadena } from "../conversacion";
+import { limpiarOpciones, textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
 import { respuestaHiloSchema, type EleccionModelo } from "../schemas";
@@ -30,7 +30,7 @@ import { textoFicha } from "./ficha";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
-Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea. En cada mensaje decides qué hacer:
+Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea en uno de varios hilos de trabajo: cada hilo es una conversación aparte, pero todos trabajan sobre la misma ficha, que puede haber cambiado desde otro hilo. Lo que vale es el perfil de abajo, no lo que diga un mensaje anterior. Los mensajes marcados como de una versión anterior hablan de una idea que ya se rehizo. En cada mensaje decides qué hacer:
 
 - Contestar: el equipo pregunta, opina, pide que expliques algo o duda. Contesta con lo que dice el perfil, el dictamen, la investigación y la ficha, y busca lo que falte. No inventes datos: si algo no está, dilo.
 - Cambiar la ficha con editarFicha, si la idea está en revisión: el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Haz también lo que el cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En "texto", una o dos frases que digan qué cambiaste.
@@ -115,7 +115,7 @@ export async function responderEnHilo({
   investigacion,
   respuestas,
   documentos,
-  conversacion,
+  historial,
   anteriores,
   alEscribir,
   alEditar,
@@ -131,7 +131,8 @@ export async function responderEnHilo({
   respuestas: RespuestaIdea[];
   /** Nombres de los documentos del expediente: fuentes que Hugo puede citar. */
   documentos: string[];
-  conversacion: MensajeIdea[];
+  /** Lo que se habló en el hilo hasta el mensaje que contesta (ver `mensajesParaHugo`). */
+  historial: { de: MensajeIdea["de"]; texto: string }[];
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
   anteriores: VersionEnCadena[];
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
@@ -212,12 +213,8 @@ export async function responderEnHilo({
   const mensajes: ModelMessage[] = [
     { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
     { role: "assistant", content: "Listo, tengo la idea a la mano." },
-    ...conversacion.map((m): ModelMessage => {
-      if (m.de === "equipo") return { role: "user", content: m.texto };
-      // Hugo relee qué cambió en la ficha con ese mensaje y si el equipo lo deshizo.
-      const nota = notaDeEdicion(m);
-      return { role: "assistant", content: nota ? `${m.texto}\n\n${nota}` : m.texto };
-    }),
+    // Hugo relee qué cambió en la ficha con cada mensaje y si el equipo lo deshizo.
+    ...historial.map((m): ModelMessage => ({ role: m.de === "equipo" ? "user" : "assistant", content: m.texto })),
   ];
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;

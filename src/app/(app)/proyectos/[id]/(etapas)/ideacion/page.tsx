@@ -9,6 +9,7 @@ import { estadoPasoFormatos } from "@/features/formatos/estados";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { PasoIdeacion } from "@/features/ideacion/components/paso-ideacion";
+import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { estadoPasoIdea } from "@/features/ideacion/estados";
@@ -35,6 +36,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("ideacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
+  const mensajes = ideacion ? await listarMensajesIdeacion(ideacion.id) : [];
 
   const enIdeacion = proyecto.estado === "ideacion";
   const docs = documentosExpediente(proyecto);
@@ -78,7 +80,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           estado={pasoIdea.estado}
           detalleEstado={pasoIdea.detalle}
         >
-          <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} editable={enIdeacion} />
+          <PanelIdea proyectoId={proyecto.id} ideacion={ideacion} mensajes={mensajes} editable={enIdeacion} />
         </PasoIdeacion>
 
         <PasoIdeacion

@@ -56,6 +56,9 @@ export const ideacionRespondida = eventType("ideacion/respondida", {
 export const ideacionMensaje = eventType("ideacion/mensaje", {
   schema: z.object({
     ideacionId: z.uuid(),
+    proyectoId: z.uuid(),
+    /** El hilo donde se escribió el mensaje: Hugo contesta ahí. */
+    hiloId: z.uuid(),
     mensajeId: z.uuid(),
     ...eleccionModeloSchema.shape,
   }),

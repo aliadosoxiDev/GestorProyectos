@@ -4,6 +4,7 @@ import { documentos } from "./documentos";
 import { evaluaciones, resultadosRequisito } from "./evaluaciones";
 import { formatosLlenados } from "./formatos";
 import { formulaciones } from "./formulaciones";
+import { hilos, mensajesHilo } from "./hilos";
 import { ideaciones } from "./ideaciones";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
@@ -21,6 +22,7 @@ export const proyectosRelations = relations(proyectos, ({ many }) => ({
   formulaciones: many(formulaciones),
   formatos: many(formatosLlenados),
   conversaciones: many(conversaciones),
+  hilos: many(hilos),
 }));
 
 export const documentosRelations = relations(documentos, ({ one }) => ({
@@ -37,8 +39,19 @@ export const evaluacionesRelations = relations(evaluaciones, ({ one, many }) => 
   resultados: many(resultadosRequisito),
 }));
 
-export const ideacionesRelations = relations(ideaciones, ({ one }) => ({
+export const ideacionesRelations = relations(ideaciones, ({ one, many }) => ({
   proyecto: one(proyectos, { fields: [ideaciones.proyectoId], references: [proyectos.id] }),
+  mensajes: many(mensajesHilo),
+}));
+
+export const hilosRelations = relations(hilos, ({ one, many }) => ({
+  proyecto: one(proyectos, { fields: [hilos.proyectoId], references: [proyectos.id] }),
+  mensajes: many(mensajesHilo),
+}));
+
+export const mensajesHiloRelations = relations(mensajesHilo, ({ one }) => ({
+  hilo: one(hilos, { fields: [mensajesHilo.hiloId], references: [hilos.id] }),
+  ideacion: one(ideaciones, { fields: [mensajesHilo.ideacionId], references: [ideaciones.id] }),
 }));
 
 export const formulacionesRelations = relations(formulaciones, ({ one }) => ({

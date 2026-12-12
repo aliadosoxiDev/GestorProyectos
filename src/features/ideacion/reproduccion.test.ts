@@ -94,7 +94,7 @@ describe("reproducción de una edición", () => {
   });
 });
 
-const mensaje = (de: MensajeIdea["de"], id: string, edicion?: MensajeIdea["edicion"]): MensajeIdea => ({
+const mensaje = (de: MensajeIdea["de"], id: string, edicion?: MensajeIdea["edicion"], respondeA?: string): MensajeIdea => ({
   id,
   de,
   texto: "Texto",
@@ -102,6 +102,7 @@ const mensaje = (de: MensajeIdea["de"], id: string, edicion?: MensajeIdea["edici
   autor: null,
   ajuste: null,
   ...(edicion && { edicion }),
+  ...(respondeA && { respondeA }),
 });
 
 const cambio = { campo: "problema", indice: null, antes: "problema_central", despues: NUEVO };
@@ -111,7 +112,7 @@ describe("fuenteDeEdicion", () => {
 
   it("toma lo que Hugo escribe en vivo mientras contesta", () => {
     const conversacion = [mensaje("equipo", "e1")];
-    expect(fuenteDeEdicion({ conversacion, vistas: new Set(), pendiente: "e1", enVivo })).toEqual({
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(), pendiente: "e1", enVivo })).toEqual({
       clave: "e1",
       objetivos: [{ campo: "problema", indice: null, texto: "Sedes", antes: null }],
       final: false,
@@ -120,8 +121,8 @@ describe("fuenteDeEdicion", () => {
   });
 
   it("prefiere la respuesta guardada, con su texto anterior", () => {
-    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio])];
-    expect(fuenteDeEdicion({ conversacion, vistas: new Set(), pendiente: null, enVivo })).toEqual({
+    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio], "e1")];
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(), pendiente: null, enVivo })).toEqual({
       clave: "e1",
       objetivos: [{ campo: "problema", indice: null, texto: NUEVO, antes: "problema_central" }],
       final: true,
@@ -130,8 +131,8 @@ describe("fuenteDeEdicion", () => {
   });
 
   it("suelta una edición que el equipo deshizo, aunque sea nueva", () => {
-    const deshecha = { ...mensaje("hugo", "h1", [cambio]), deshecha: { en: new Date().toISOString(), por: "u" } };
-    expect(fuenteDeEdicion({ conversacion: [mensaje("equipo", "e1"), deshecha], vistas: new Set(), pendiente: null, enVivo })).toEqual({
+    const deshecha = { ...mensaje("hugo", "h1", [cambio], "e1"), deshecha: { en: new Date().toISOString(), por: "u" } };
+    expect(fuenteDeEdicion({ mensajes: [mensaje("equipo", "e1"), deshecha], vistas: new Set(), pendiente: null, enVivo })).toEqual({
       clave: "e1",
       objetivos: [],
       final: true,
@@ -146,15 +147,30 @@ describe("fuenteDeEdicion", () => {
       { campo: "causas", indice: 1, antes: "Otra causa", despues: "", operacion: "quitar" as const },
       { campo: "poblacionCifra", indice: null, antes: "Sin cifra", despues: "800 personas", valorAntes: null, valorDespues: { cantidad: 800 } },
     ];
-    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", edicion)];
-    expect(fuenteDeEdicion({ conversacion, vistas: new Set(), pendiente: null, enVivo })?.objetivos).toEqual([
+    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", edicion, "e1")];
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(), pendiente: null, enVivo })?.objetivos).toEqual([
       { campo: "problema", indice: null, texto: NUEVO, antes: "problema_central" },
     ]);
   });
 
-  it("no repite una edición que ya estaba al abrir la página", () => {
-    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio])];
+  it("con varios hilos, empareja cada edición con el mensaje que contesta", () => {
+    // e2 se escribió en otro hilo después de e1, y Hugo contestó e1 al final.
+    const conversacion = [mensaje("equipo", "e1"), mensaje("equipo", "e2"), mensaje("hugo", "h1", [cambio], "e1")];
     expect(clavesEditadas(conversacion)).toEqual(["e1"]);
-    expect(fuenteDeEdicion({ conversacion, vistas: new Set(["e1"]), pendiente: null, enVivo })).toBeNull();
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(), pendiente: "e2", enVivo: { cambios: [], listo: false } })?.clave).toBe("e1");
+  });
+
+  it("lo que Hugo escribe en vivo para otro mensaje pasa por delante de una edición ya guardada", () => {
+    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio], "e1"), mensaje("equipo", "e2")];
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(), pendiente: "e2", enVivo })).toMatchObject({
+      clave: "e2",
+      confirmada: false,
+    });
+  });
+
+  it("no repite una edición que ya estaba al abrir la página", () => {
+    const conversacion = [mensaje("equipo", "e1"), mensaje("hugo", "h1", [cambio], "e1")];
+    expect(clavesEditadas(conversacion)).toEqual(["e1"]);
+    expect(fuenteDeEdicion({ mensajes: conversacion, vistas: new Set(["e1"]), pendiente: null, enVivo })).toBeNull();
   });
 });

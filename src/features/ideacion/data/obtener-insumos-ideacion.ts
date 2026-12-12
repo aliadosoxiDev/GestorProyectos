@@ -1,7 +1,7 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, ideaciones, proyectos } from "@/db/schema";
+import { documentos, ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
 
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
@@ -14,7 +14,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
   const ideacion = await db.query.ideaciones.findFirst({ where: eq(ideaciones.id, ideacionId) });
   if (!ideacion) return null;
 
-  const [proyecto, docs, anterior] = await Promise.all([
+  const [proyecto, docs, anterior, trabajos] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     db.query.documentos.findMany({
       where: eq(documentos.proyectoId, ideacion.proyectoId),
@@ -24,9 +24,17 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),
-          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true, conversacion: true },
+          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true },
         })
       : undefined,
+    // Lo que Hugo buscó al conversar sobre la idea anterior, en cualquier hilo.
+    ideacion.basadaEn
+      ? db
+          .select({ trabajo: sql<TrabajoMensaje>`${mensajesHilo.datos} -> 'trabajo'` })
+          .from(mensajesHilo)
+          .where(and(eq(mensajesHilo.ideacionId, ideacion.basadaEn), isNotNull(sql`${mensajesHilo.datos} -> 'trabajo'`)))
+          .orderBy(asc(mensajesHilo.createdAt))
+      : [],
   ]);
   if (!proyecto) return null;
 
@@ -51,7 +59,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
           informe: anterior.investigacion,
           paginas: paginasSinRepetir([
             ...anterior.traza.flatMap((e) => (e.tipo === "investigacion" ? e.paginas : [])),
-            ...anterior.conversacion.flatMap((m) => m.trabajo?.paginas ?? []),
+            ...trabajos.flatMap((t) => t.trabajo.paginas),
           ]),
         }
       : null,

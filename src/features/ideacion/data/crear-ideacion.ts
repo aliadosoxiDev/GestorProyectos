@@ -11,6 +11,8 @@ export async function crearIdeacion(valores: {
   respuestas: RespuestaIdea[];
   /** Por defecto, un pedido del equipo. */
   origen?: OrigenIdeacion;
+  /** El hilo donde se lanzó: ahí se ve la corrida. Sin hilo, se ve en el principal. */
+  hiloId?: string | null;
 }) {
   const [ideacion] = await db.insert(ideaciones).values(valores).returning({ id: ideaciones.id });
   return ideacion;

@@ -1,0 +1,1 @@
+ALTER TABLE "ideaciones" DROP COLUMN "conversacion";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, ChevronDown, MessageCircleQuestion, PencilLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { DictamenValidador } from "@/components/dictamen-validador";
-import type { Ideacion, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
+import type { Ideacion, MensajeHilo, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { camposEditados, enumerar } from "../edicion";
@@ -27,10 +27,13 @@ type IdeacionConPerfil = Ideacion & {
  */
 export function MesaIdeacion({
   ideacion,
+  mensajes,
   editable,
   fechaTexto,
 }: {
   ideacion: IdeacionConPerfil;
+  /** Lo que se habló sobre esta versión en todos los hilos, en orden. */
+  mensajes: MensajeHilo[];
   editable: boolean;
   fechaTexto: string;
 }) {
@@ -40,12 +43,12 @@ export function MesaIdeacion({
   const edicion = useReproduccionEdicion({
     ideacionId: ideacion.id,
     perfil: ideacion.perfil,
-    conversacion: ideacion.conversacion,
+    mensajes,
     estado: ideacion.estado,
   });
 
   // El dictamen es del perfil que propuso Hugo: lo que cambió después en el hilo no lo revisó el validador.
-  const editados = camposEditados(ideacion.conversacion);
+  const editados = camposEditados(mensajes);
 
   const agregarAlAjuste = (texto: string) => {
     espacio?.enviarAAjustes(texto);

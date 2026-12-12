@@ -5,7 +5,7 @@ import { AlertCircle, ChevronDown, Globe, Loader2, MessageCircleQuestion, Shield
 import { AutoRefresco } from "@/components/auto-refresco";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
-import type { Ideacion } from "@/db/schema";
+import type { Ideacion, MensajeHilo } from "@/db/schema";
 import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { solicitarIdea } from "../actions";
@@ -25,10 +25,13 @@ const SUGERENCIAS_INICIO = [
 export function PanelIdea({
   proyectoId,
   ideacion,
+  mensajes,
   editable,
 }: {
   proyectoId: string;
   ideacion: Ideacion | undefined;
+  /** Lo que se habló sobre la idea en todos los hilos, en orden. */
+  mensajes: MensajeHilo[];
   editable: boolean;
 }) {
   if (!ideacion) {
@@ -126,6 +129,7 @@ export function PanelIdea({
   return (
     <MesaIdeacion
       ideacion={{ ...ideacion, perfil: ideacion.perfil, validacion: ideacion.validacion }}
+      mensajes={mensajes}
       editable={editable}
       fechaTexto={fechaTexto}
     />
@@ -153,7 +157,8 @@ function LanzadorIdeaCentro({ proyectoId }: { proyectoId: string }) {
     setError(null);
     iniciar(async () => {
       try {
-        await solicitarIdea({ proyectoId, indicaciones: indicaciones.trim() || null });
+        // La primera idea se lanza en el hilo principal.
+        await solicitarIdea({ proyectoId, indicaciones: indicaciones.trim() || null, hiloId: null });
         espacio?.abrirPanelHugo("agente");
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo iniciar la ideación. Intenta de nuevo.");

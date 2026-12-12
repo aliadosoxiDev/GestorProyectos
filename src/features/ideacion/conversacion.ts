@@ -1,4 +1,4 @@
-import type { Ideacion, MensajeIdea, OpcionHilo } from "@/db/schema";
+import type { Ideacion, MensajeHilo, MensajeIdea, OpcionHilo } from "@/db/schema";
 import { enumerar, etiquetaCambio } from "./edicion";
 
 /**
@@ -21,10 +21,8 @@ export function hugoContestando(conversacion: MensajeIdea[], ahora = new Date())
  * `conversar-idea` se reintenta después de guardarla, la reusa en vez de
  * contestar dos veces.
  */
-export function respuestaGuardada(conversacion: MensajeIdea[], mensajeId: string): MensajeIdea | null {
-  const i = conversacion.findIndex((m) => m.id === mensajeId);
-  const siguiente = i === -1 ? undefined : conversacion[i + 1];
-  return siguiente?.de === "hugo" && !siguiente.error ? siguiente : null;
+export function respuestaGuardada<M extends MensajeIdea>(mensajes: readonly M[], mensajeId: string): M | null {
+  return mensajes.find((m) => m.de === "hugo" && m.respondeA === mensajeId && !m.error) ?? null;
 }
 
 /**
@@ -88,16 +86,15 @@ export type VersionAnterior = {
   indicaciones: string | null;
   comentarioRevision: string | null;
   nombre: string | null;
-  conversacion: MensajeIdea[];
 };
 
-/** Tope de mensajes de versiones anteriores que se le pasan a Hugo: los más recientes. */
-export const MAX_MENSAJES_HISTORIA = 40;
+/** Tope de mensajes del hilo que relee Hugo: los más recientes. */
+export const MAX_MENSAJES_HILO = 40;
 const MAX_CARACTERES_MENSAJE = 1500;
 
 /** Una versión de la cadena, con lo que se sabe por la que vino después. */
 export type VersionEnCadena = VersionAnterior & {
-  /** Hugo lanzó la versión siguiente desde el hilo de esta. */
+  /** Hugo lanzó la versión siguiente desde un hilo. */
   ajustadaDesdeHilo: boolean;
 };
 
@@ -126,35 +123,42 @@ const recortar = (texto: string) =>
   texto.length > MAX_CARACTERES_MENSAJE ? `${texto.slice(0, MAX_CARACTERES_MENSAJE)}…` : texto;
 
 /**
- * Lo que se pidió y se habló en las versiones anteriores, para que Hugo
- * recuerde la conversación aunque la idea se haya rehecho. Vacío si no hay.
+ * Cómo se llegó a la idea actual: lo que se pidió en cada versión anterior y
+ * cómo terminó. Lo que se habló está en los mensajes del hilo. Vacío si no hay.
  */
 export function textoHistoria(cadena: VersionEnCadena[]): string {
   if (cadena.length === 0) return "";
-  // Solo los mensajes más recientes: lo viejo pesa menos y llena el contexto.
-  let restantes = MAX_MENSAJES_HISTORIA;
-  const conMensajes = [...cadena].reverse().map((v) => {
-    const mensajes = restantes > 0 ? v.conversacion.slice(-restantes) : [];
-    restantes -= mensajes.length;
-    return { v, mensajes, omitidos: v.conversacion.length - mensajes.length };
-  });
-
-  const bloques = conMensajes.reverse().map(({ v, mensajes, omitidos }, n) => {
+  const bloques = cadena.map((v, n) => {
     const lineas = [`Versión ${n + 1}${v.nombre ? `: «${v.nombre}»` : ""}`];
     if (v.indicaciones?.trim()) lineas.push(`Pedido con que se ideó: ${recortar(v.indicaciones.trim())}`);
-    if (omitidos > 0) lineas.push(`(${omitidos} mensajes anteriores omitidos)`);
-    for (const m of mensajes) {
-      lineas.push(`${m.de === "equipo" ? "Equipo" : "Hugo"}: ${recortar(m.texto)}`);
-      if (m.ajuste) lineas.push(`(Hugo lanzó otra versión con este ajuste: ${recortar(m.ajuste)})`);
-      const nota = notaDeEdicion(m);
-      if (nota) lineas.push(nota);
-    }
-    if (v.estado === "rechazada" && v.comentarioRevision?.trim() && !v.ajustadaDesdeHilo) {
+    if (v.ajustadaDesdeHilo) lineas.push("Hugo lanzó la versión siguiente desde un hilo con un ajuste.");
+    else if (v.estado === "rechazada" && v.comentarioRevision?.trim()) {
       lineas.push(`El equipo pidió ajustes: ${recortar(v.comentarioRevision.trim())}`);
     }
     if (v.estado === "aprobada") lineas.push("El equipo la aprobó.");
     return lineas.join("\n");
   });
 
-  return `=== VERSIONES ANTERIORES DE LA IDEA Y LO QUE SE HABLÓ ===\nLa idea actual viene de estas versiones. Úsalo para recordar lo que el equipo ya pidió y decidió, pero responde sobre el perfil actual.\n\n${bloques.join("\n\n")}`;
+  return `=== VERSIONES ANTERIORES DE LA IDEA ===\nLa idea actual viene de estas versiones. Úsalo para recordar lo que el equipo ya pidió y decidió, pero responde sobre el perfil actual.\n\n${bloques.join("\n\n")}`;
+}
+
+/**
+ * Lo que Hugo relee del hilo: los mensajes más recientes, cada uno con lo que
+ * cambió en la ficha o el ajuste que lanzó, y una marca en los que se
+ * escribieron sobre una versión anterior de la idea.
+ */
+export function mensajesParaHugo(
+  mensajes: readonly MensajeHilo[],
+  ideacionId: string,
+  nombres: ReadonlyMap<string, string | null>,
+): { de: MensajeIdea["de"]; texto: string }[] {
+  return mensajes.slice(-MAX_MENSAJES_HILO).map((m) => {
+    const notas = [
+      m.de === "hugo" ? notaDeEdicion(m) : null,
+      m.ajuste ? `(Lanzaste otra versión de la idea con este ajuste: ${recortar(m.ajuste)})` : null,
+    ].filter(Boolean);
+    const nombre = nombres.get(m.ideacionId);
+    const marca = m.ideacionId === ideacionId ? "" : `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
+    return { de: m.de, texto: [`${marca}${recortar(m.texto)}`, ...notas].join("\n\n") };
+  });
 }

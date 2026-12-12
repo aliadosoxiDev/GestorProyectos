@@ -4,12 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AnimatePresence, motion, useReducedMotion, useSpring } from "motion/react";
 import { useRealtime } from "inngest/react";
 import { OrbeHugo } from "@/components/orbe-hugo";
-import type { Ideacion, MensajeIdea, PerfilIdea } from "@/db/schema";
+import type { Ideacion, MensajeHilo, PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { canalHiloIdea, edicionEnVivoSchema, listoEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
-import { hugoContestando } from "../conversacion";
 import type { CampoEditable } from "../edicion";
+import { mensajesPendientes } from "../mensajes-hilo";
 import {
   avanzar,
   clavesEditadas,
@@ -53,19 +53,21 @@ function useCambiosEnVivo(ideacionId: string, mensajeId: string | null) {
 export function useReproduccionEdicion({
   ideacionId,
   perfil,
-  conversacion,
+  mensajes,
   estado,
 }: {
   ideacionId: string;
   perfil: PerfilIdea;
-  conversacion: MensajeIdea[];
+  /** Lo que se habló sobre esta versión en todos los hilos, en orden. */
+  mensajes: MensajeHilo[];
   estado: Ideacion["estado"];
 }): VistaEdicion | null {
-  const pendiente = estado === "esperando_revision" && hugoContestando(conversacion) ? conversacion.at(-1)!.id : null;
+  // Hugo contesta de a un mensaje por proyecto: el más antiguo sin respuesta es el que está contestando.
+  const pendiente = estado === "esperando_revision" ? (mensajesPendientes(mensajes)[0]?.id ?? null) : null;
   const enVivo = useCambiosEnVivo(ideacionId, pendiente);
   // Las ediciones que ya estaban al abrir la página no se vuelven a animar.
-  const [vistas] = useState(() => new Set(clavesEditadas(conversacion)));
-  const fuente = fuenteDeEdicion({ conversacion, vistas, pendiente, enVivo });
+  const [vistas] = useState(() => new Set(clavesEditadas(mensajes)));
+  const fuente = fuenteDeEdicion({ mensajes, vistas, pendiente, enVivo });
   const firma = fuente ? JSON.stringify(fuente) : null;
 
   const reducir = useReducedMotion();

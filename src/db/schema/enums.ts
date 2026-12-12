@@ -130,6 +130,9 @@ export const estadoIdeacion = pgEnum("estado_ideacion", [
  */
 export const origenIdeacion = pgEnum("origen_ideacion", ["equipo", "revision", "hilo"]);
 
+/** Fase del proyecto a la que pertenece un hilo con el agente (ver `hilos`). */
+export const faseHilo = pgEnum("fase_hilo", ["ideacion", "estructuracion", "formulacion"]);
+
 /** Estados en que los agentes trabajan activamente (sin esperar respuesta del equipo). */
 export const ESTADOS_IDEACION_TRABAJANDO = [
   "pendiente",
@@ -220,6 +223,7 @@ export type EstadoEvaluacion = (typeof estadoEvaluacion.enumValues)[number];
 export const ESTADOS_EVALUACION_VIGENTE = ["esperando_revision", "aprobada"] as const satisfies readonly EstadoEvaluacion[];
 export type EstadoIdeacion = (typeof estadoIdeacion.enumValues)[number];
 export type OrigenIdeacion = (typeof origenIdeacion.enumValues)[number];
+export type FaseHilo = (typeof faseHilo.enumValues)[number];
 export type EstadoFormulacion = (typeof estadoFormulacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
