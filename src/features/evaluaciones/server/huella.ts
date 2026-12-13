@@ -7,7 +7,7 @@ import type { DocumentoConTexto } from "@/features/proyectos/server/textos-exped
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
 import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
-import { INSTRUCCIONES, type EntradaEvaluador } from "./agente-evaluador";
+import { INSTRUCCIONES, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
 
 const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
 
@@ -30,6 +30,7 @@ const HUELLA_AGENTE = sha256({
  * última evaluación terminada, volver a evaluar no tiene nada nuevo que leer y
  * solo daría otra muestra del mismo modelo, que puede diferir por azar.
  *
+ * El presupuesto de Estructuración entra por el texto que lee el modelo.
  * Los documentos entran por el SHA-256 del archivo (o, en textos de versiones
  * anteriores del extractor, por su ruta y tamaño: una ruta nueva es una subida
  * nueva) y por la versión del extractor, que cambia el texto que lee el modelo.
@@ -38,10 +39,12 @@ export async function huellaEvaluacion({
   proyecto,
   requisitos,
   documentos,
+  presupuesto,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
   documentos: DocumentoConTexto[];
+  presupuesto: EntradaEvaluador["presupuesto"];
 }): Promise<string> {
   return sha256({
     agente: HUELLA_AGENTE,
@@ -68,5 +71,7 @@ export async function huellaEvaluacion({
       d.texto?.version ?? null,
       d.texto?.estado ?? null,
     ]),
+    // El texto que lee el modelo: cambia si cambia una cifra, un origen o el cronograma.
+    presupuesto: seccionPresupuesto({ proyecto, presupuesto }),
   });
 }

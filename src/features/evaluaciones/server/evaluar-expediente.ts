@@ -14,16 +14,18 @@ export async function evaluarExpediente({
   proyecto,
   requisitos,
   documentos,
+  presupuesto,
   corrida,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
   documentos: DocumentoConTexto[];
+  presupuesto: EntradaEvaluador["presupuesto"];
   /** Número de la corrida dentro de la evaluación (ver `consolidarCorridas`). */
   corrida?: number;
 }) {
   const entradas = await entradasExpediente(documentos, descargarDocumento);
-  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: entradas }, { corrida });
+  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: entradas, presupuesto }, { corrida });
   if (resultado.finishReason !== "stop") {
     throw new Error(`El modelo terminó con finishReason=${resultado.finishReason}`);
   }

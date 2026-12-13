@@ -18,6 +18,7 @@ import {
 } from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
+import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 
@@ -39,6 +40,23 @@ export function textoProyecto(p: Proyecto): string {
     ...lineasIdentidad(p),
     `Necesidad o problema que atiende, según el equipo: ${p.descripcion?.trim() || "no la escribieron"}`,
     clasificacion.length > 0 ? `Clasificación normativa:\n${clasificacion.map((c) => `- ${c}`).join("\n")}` : "Clasificación normativa: sin elegir.",
+  ].join("\n");
+}
+
+/**
+ * El presupuesto y el cronograma de Estructuración. Las tablas de los dos
+ * capítulos y la duración las pone el código (ver `conDatosDeEstructuracion`):
+ * el modelo escribe el texto alrededor con las mismas cifras.
+ */
+export function textoPresupuestoFormulacion({ proyecto, idea, presupuesto }: Pick<InsumosFormulacion, "proyecto" | "idea" | "presupuesto">): string {
+  if (!presupuesto) {
+    return "=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\nNo se han armado. Toma el presupuesto y el cronograma del expediente si los trae, y si no, deja los valores por confirmar.";
+  }
+  return [
+    "=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===",
+    "Los armó Aliados Oxi y son los que se radican: el total, el valor de cada componente, la estructura de costos y la duración del documento son estos, en todos los capítulos. Los componentes son los productos del proyecto: usa sus nombres en la alternativa, la cadena de valor y los resultados.",
+    "Las tablas de los capítulos presupuesto y cronograma las pone el código con estos datos, después del texto que escribas en el capítulo: no escribas tablas en esos dos capítulos y no repitas en prosa cada fila. La duración del proyecto también la fija el cronograma.",
+    textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase, costoEstimado: idea?.costoEstimado?.rango ?? null }),
   ].join("\n");
 }
 
@@ -119,7 +137,11 @@ export async function contextoFormulacion(
             : "=== EXPEDIENTE DEL PROYECTO ===\nNo hay documentos en el expediente.",
       },
       ...expediente,
-      { type: "text", text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}`, providerOptions: CACHE },
+      {
+        type: "text",
+        text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}\n\n${textoPresupuestoFormulacion(insumos)}`,
+        providerOptions: CACHE,
+      },
     ],
     omitidos,
   };

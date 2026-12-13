@@ -15,8 +15,18 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    - **Contexto** (`features/formulacion/server/contexto.ts`): la biblioteca para el uso
      `formulador` (normativa de la modalidad, plantillas, sección del Anexo 1 de la línea y el
      ejemplo de documento técnico) hasta el 40 % del presupuesto de contexto, el expediente
-     completo, la ficha, la última idea aprobada y la última evaluación aprobada con los
-     requisitos que no se cumplen del todo. Va primero y con caché.
+     completo, la ficha, la última idea aprobada, la última evaluación aprobada con los
+     requisitos que no se cumplen del todo y el presupuesto y el cronograma de Estructuración
+     (`features/presupuesto/texto-agentes.ts`). Va primero y con caché.
+   - **Presupuesto y cronograma** (`features/formulacion/presupuesto.ts`): si se armaron en
+     Estructuración, el código pone las tablas de los capítulos `presupuesto` (costos directos por
+     componente y estructura de costos) y `cronograma` (actividades por etapa con sus meses) y
+     quita las que haya escrito el modelo en esos dos capítulos. También fija la duración del
+     planteamiento con la del cronograma y declara como vacío los ítems sin precio o sin
+     cantidad. El modelo escribe el texto alrededor con las mismas cifras, y el total en letras
+     se lo da el código. Así el documento dice lo mismo que el Excel que se radica. Un valor al
+     que le falta una cifra va como *por confirmar*, igual que el total. Sin presupuesto armado,
+     el modelo arma esas tablas con el expediente como antes.
    - **Redacta** (`server/agente-formulador.ts`) por grupos de capítulos
      (`features/formulacion/capitulos.ts`), cada uno en su paso. El *planteamiento*
      (introducción, política pública, justificación, problema y objetivos) va primero: escribe el
@@ -99,4 +109,7 @@ documento al descargarla.
   Inngest tiene `maxDuration = 300`: un grupo que tarde más fallará y se reintentará. Un grupo que
   llegue al máximo de salida falla sin reintentos (`RespuestaCortadaError`): con la misma entrada
   volvería a cortarse, y la salida es repartir sus capítulos en más grupos.
-- No genera todavía los anexos (MGA, presupuesto detallado, cronograma en Excel ni carta).
+- No genera todavía la MGA ni la carta. El presupuesto, el cronograma y el certificado de precios
+  se descargan en Estructuración.
+- Que el texto del modelo no contradiga las tablas (otro total, otra duración) lo revisa el
+  validador, no el código.

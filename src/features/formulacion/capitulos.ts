@@ -62,7 +62,7 @@ export const CAPITULOS = [
     id: "presupuesto",
     titulo: "Presupuesto general del proyecto",
     numerado: true,
-    guia: "Valor total en letras y en números si hay base, tabla por componente con valor y participación, y la estructura de costos de la modalidad (gerencia, interventoría, imprevistos, pólizas). Las funciones del equipo de trabajo, un apartado de nivel 3 por rol. Si no hay presupuesto en el expediente, deja los valores como por confirmar y no inventes cifras.",
+    guia: "Valor total en letras y en números, qué componentes pesan más y por qué, y la estructura de costos de la modalidad (gerencia, interventoría, pólizas, fiducia, contingente y gastos financieros). Las funciones del equipo de trabajo, un apartado de nivel 3 por rol. Con presupuesto de Estructuración, sus tablas las pone el código: tú escribes el texto. Sin él, tabla por componente con valor y participación si el expediente trae las cifras, y si no, por confirmar sin inventar cifras.",
   },
   {
     id: "cadena",
@@ -92,7 +92,7 @@ export const CAPITULOS = [
     id: "cronograma",
     titulo: "Cronograma",
     numerado: true,
-    guia: "Tabla de 4 a 5 columnas con las actividades por etapa (preoperativa, ejecución, cierre), su duración y el rango de meses en que ocurren (no una columna por mes). La duración total debe coincidir con la del proyecto.",
+    guia: "Cómo se organiza la ejecución: las etapas (preparación, gerencia, interventoría, ejecución y cierre), qué actividades van en la ruta crítica y la duración total. Con cronograma de Estructuración, su tabla la pone el código: tú escribes el texto. Sin él, tabla de 4 a 5 columnas con las actividades por etapa, su duración y el rango de meses en que ocurren (no una columna por mes). La duración total debe coincidir con la del proyecto.",
   },
   {
     id: "indicadores",

@@ -1,7 +1,16 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, Requisito, TipoIntervencion } from "@/db/schema";
+import type {
+  Cronograma,
+  FaseProyecto,
+  LineaInversion,
+  Modalidad,
+  OpcionVinculacion,
+  Presupuesto,
+  Requisito,
+  TipoIntervencion,
+} from "@/db/schema";
 import {
   CACHE,
   CACHE_1H,
@@ -20,6 +29,7 @@ import { nombreTipologia, TIPOLOGIAS, type Tipologia } from "@/features/catalogo
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
 import {
   aplicarComprobaciones,
   comprobacionesDelProyecto,
@@ -52,7 +62,24 @@ export type EntradaEvaluador = {
   };
   requisitos: Requisito[];
   documentos: DocumentoEntrada[];
+  /** Lo que se armó en Estructuración. Null si nadie lo ha armado. */
+  presupuesto: { presupuesto: Presupuesto; cronograma: Cronograma | null } | null;
 };
+
+/** Cómo lo cita el evaluador en los documentos de soporte. */
+export const NOMBRE_PRESUPUESTO = "Presupuesto de Estructuración";
+
+/**
+ * El presupuesto y el cronograma de Estructuración como los lee el evaluador.
+ * Entra también a la huella: si el equipo corrige una cifra, la evaluación
+ * tiene algo nuevo que leer.
+ */
+export function seccionPresupuesto({ proyecto, presupuesto }: Pick<EntradaEvaluador, "proyecto" | "presupuesto">): string {
+  if (!presupuesto) {
+    return "=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\nNo se han armado. Evalúa el presupuesto y el cronograma solo con el expediente.";
+  }
+  return `=== PRESUPUESTO Y CRONOGRAMA DE ESTRUCTURACIÓN ===\n${textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase })}`;
+}
 
 export const INSTRUCCIONES = `Eres el agente evaluador de completitud de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA).
 
@@ -77,6 +104,8 @@ Cómo trabajar:
 - La biblioteca no es parte del expediente: nunca cuentes un documento de referencia como soporte entregado ni lo pongas en documentosSoporte. Tampoco la copia de un documento de la biblioteca que alguien subió al expediente (viene marcada así).
 - Un documento marcado como no leído existe en el expediente pero no cupo en la llamada: no lo des por cumplido ni por faltante. Di en los requisitos que dependan de él que no se pudo verificar.
 - Señala riesgos de viabilidad, por ejemplo una justificación débil del vínculo con la emergencia o inconsistencias entre documentos. Ancla cada riesgo al código del requisito del catálogo que afecta, y deja el código en null solo si no toca ninguno. Un riesgo no puede contradecir el veredicto de su requisito: si dices que algo falta, ese requisito no es "cumple". Pon severidad "alta" solo si puede impedir la viabilidad del proyecto.
+- Después del expediente va el presupuesto y el cronograma que armó Aliados Oxi en Estructuración, con el origen de cada cifra. Son los que irán en el expediente: evalúa con ellos los requisitos de presupuesto y estructura de costos y la parte de cronograma del requisito del documento técnico, y cítalos en documentosSoporte como "${NOMBRE_PRESUPUESTO}". Si el expediente trae además un presupuesto o un cronograma recibidos, los de Estructuración ya los incorporan.
+- Un precio que calculó Hugo, aunque cite una página de internet, no es un soporte: mientras no lo respalde una cotización, un estudio de mercado o el certificado de precios unitarios de la entidad, el requisito de presupuesto es "parcial" como mucho, y en la acción requerida di qué ítems necesitan soporte. Un precio del expediente está soportado por el documento que cita. Uno que escribió el equipo, solo si un documento del expediente lo respalda. En factibilidad, una cantidad estimada con la ficha y no con los estudios también deja el requisito en "parcial". Un ítem sin precio o sin cantidad deja el presupuesto incompleto.
 - Si faltan soportes, redacta una carta formal y cordial dirigida a la entidad que liste lo que debe enviar.
 
 ${INSTRUCCIONES_COMPROBACIONES}
@@ -152,6 +181,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
               ...partesReferencia,
               { type: "text", text: "=== EXPEDIENTE DEL PROYECTO ===" },
               ...partesDocumentos,
+              { type: "text", text: seccionPresupuesto(entrada) },
               {
                 type: "text",
                 text:

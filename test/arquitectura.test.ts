@@ -31,7 +31,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
-  evaluaciones: ["catalogos", "proyectos", "referencia"],
+  // Lee el presupuesto y el cronograma que se armaron en Estructuración.
+  evaluaciones: ["catalogos", "presupuesto", "proyectos", "referencia"],
   // Conversaciones con el asistente sobre el expediente de un proyecto o sobre
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
   // proyectos, los catálogos y la biblioteca de referencia.
@@ -47,8 +48,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // reutiliza el visor de texto de la pantalla de requisitos.
   biblioteca: ["catalogos", "referencia", "requisitos"],
   // Agente formulador: lee la ficha y el expediente del proyecto, usa la
-  // biblioteca de referencia y arma el documento técnico en LaTeX.
-  formulacion: ["catalogos", "proyectos", "referencia"],
+  // biblioteca de referencia y arma el documento técnico en LaTeX. Las tablas de
+  // presupuesto y cronograma salen de los datos de Estructuración.
+  formulacion: ["catalogos", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   formatos: ["ideacion", "referencia"],

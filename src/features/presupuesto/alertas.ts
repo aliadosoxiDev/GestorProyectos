@@ -1,5 +1,5 @@
 import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
-import { calcularPresupuesto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
+import { calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
 import { leerRangoCosto } from "./rango-costo";
@@ -132,8 +132,7 @@ function alertasEstructura({ presupuesto, opcion }: DatosAlertas, calculado: Pre
     ["La interventoría", presupuesto.interventoria, calculado.interventoria?.total],
   ] as const) {
     if (!equipo) continue;
-    const falta = equipo.integrantes.length === 0 || equipo.factorMultiplicador === null || equipo.integrantes.some((i) => i.valorMensual === null || i.meses === null);
-    if (falta || !total) {
+    if (equipoIncompleto(equipo) || !total) {
       alertas.push({
         codigo: "equipo_incompleto",
         severidad: "alta",

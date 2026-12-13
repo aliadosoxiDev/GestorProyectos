@@ -12,6 +12,7 @@ import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
 import { revisarFuentes } from "@/features/formulacion/fuentes";
 import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
+import { conDatosDeEstructuracion } from "@/features/formulacion/presupuesto";
 import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
@@ -97,7 +98,8 @@ export const formularDocumentoFn = inngest.createFunction(
             ronda,
             hilo,
           });
-          return { ...r, omitidos: contexto.omitidos };
+          // Las tablas de presupuesto y cronograma y la duración salen de Estructuración, no del modelo.
+          return { ...r, salida: conDatosDeEstructuracion(r.salida, datos.presupuesto), omitidos: contexto.omitidos };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof RespuestaCortadaError) {
             throw new NonRetriableError(err.message);

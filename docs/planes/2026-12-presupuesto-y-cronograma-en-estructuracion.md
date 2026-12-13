@@ -141,7 +141,16 @@ Reglas:
    agrega meses si pasa de 16. El certificado cambia la secretaría, el proyecto y el lugar, deja la
    fecha para la firma y agrega la tabla de los precios que tienen valor, también los del
    personal. Los tests evalúan cada fórmula del libro contra el cálculo.
-6. Conectar evaluación y formulación.
+6. Hecho: evaluación y formulación leen el presupuesto y el cronograma con el mismo texto
+   (`texto-agentes.ts`): las cifras de `calculo.ts`, el origen de cada una, las alertas y el
+   cronograma por etapas. El evaluador los toma como el entregable de presupuesto y los cita
+   como "Presupuesto de Estructuración". Un precio que calculó Hugo, aunque cite una página,
+   deja el requisito en parcial hasta que lo respalde una cotización, un estudio de mercado o el
+   certificado. El texto entra a la huella, así que corregir una cifra habilita volver a evaluar.
+   En Formulación el código pone las tablas de los capítulos `presupuesto` y `cronograma` y la
+   duración (`features/formulacion/presupuesto.ts`), con los valores incompletos por confirmar,
+   y el validador revisa que el texto no diga otro total ni otra duración. No se probó con el
+   modelo: el proyecto de prueba no tiene expediente.
 
 ## Por decidir
 

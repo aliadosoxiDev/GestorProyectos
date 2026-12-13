@@ -1,12 +1,14 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, proyectos, requisitos } from "@/db/schema";
+import { documentos, presupuestos, proyectos, requisitos } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 
 /**
  * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su
- * modalidad, opción de vinculación y fase, y la lista de documentos (sin el contenido, que está en Storage).
+ * modalidad, opción de vinculación y fase, la lista de documentos (sin el
+ * contenido, que está en Storage) y el presupuesto y el cronograma armados en
+ * Estructuración, o null si nadie los ha armado.
  * Devuelve null si el proyecto no existe.
  */
 export async function obtenerInsumos(proyectoId: string) {
@@ -16,7 +18,7 @@ export async function obtenerInsumos(proyectoId: string) {
   // `solicitarEvaluacion` ya lo impide: un proyecto en ideación no se evalúa.
   if (!clasificacion || !proyecto.entidad) throw new Error(`El proyecto ${proyectoId} no tiene clasificación normativa ni entidad beneficiaria`);
 
-  const [catalogo, docs] = await Promise.all([
+  const [catalogo, docs, presupuesto] = await Promise.all([
     db.query.requisitos.findMany({
       where: and(
         eq(requisitos.modalidad, clasificacion.modalidad),
@@ -32,7 +34,17 @@ export async function obtenerInsumos(proyectoId: string) {
       orderBy: [asc(documentos.createdAt), asc(documentos.id)],
       with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
     }),
+    db.query.presupuestos.findFirst({
+      where: eq(presupuestos.proyectoId, proyectoId),
+      columns: { presupuesto: true, cronograma: true },
+    }),
   ]);
 
-  return { proyecto: { ...proyecto, ...clasificacion, entidad: proyecto.entidad }, requisitos: catalogo, documentos: docs };
+  return {
+    proyecto: { ...proyecto, ...clasificacion, entidad: proyecto.entidad },
+    requisitos: catalogo,
+    documentos: docs,
+    // Mientras Hugo arma por primera vez la fila existe sin presupuesto.
+    presupuesto: presupuesto?.presupuesto ? { presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma } : null,
+  };
 }

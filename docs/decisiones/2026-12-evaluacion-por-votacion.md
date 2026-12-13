@@ -40,7 +40,8 @@ Hubo tres causas:
 - **No se reevalúa lo que no cambió.** Cada evaluación guarda una huella (`huella` en
   `evaluaciones`, calculada en `src/features/evaluaciones/server/huella.ts`) de todo lo que lee el
   agente: modelo, instrucciones, esquema de salida, biblioteca de referencia, catálogo, datos del
-  proyecto y el SHA-256 de cada documento. Si "Volver a evaluar" llega con la misma huella que la
+  proyecto, el SHA-256 de cada documento y el texto del presupuesto y el cronograma de
+  Estructuración, que cambia si el equipo corrige una cifra. Si "Volver a evaluar" llega con la misma huella que la
   última evaluación terminada, no se repite: el resultado vigente ya es el de ese expediente. La
   persona puede forzarla. Es la misma idea de Licitarus (`ANALISIS_ETAPA2_REUSA`): sin ella, el
   veredicto cambia en silencio aunque nada haya cambiado.

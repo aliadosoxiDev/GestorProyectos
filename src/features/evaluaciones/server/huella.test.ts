@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Requisito } from "@/db/schema";
+import type { Presupuesto, Requisito } from "@/db/schema";
 import type { DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import type { EntradaEvaluador } from "./agente-evaluador";
 
@@ -39,7 +39,36 @@ const documento: DocumentoConTexto = {
   texto: { version: 3, estado: "texto", paginas: 1, texto: "hola", sha256: "abc" },
 } as DocumentoConTexto;
 
-const base = { proyecto, requisitos: [requisito], documentos: [documento] };
+const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null };
+
+const presupuesto: Presupuesto = {
+  componentes: [
+    {
+      id: "c1",
+      nombre: "Dotación",
+      partidas: [
+        {
+          id: "p1",
+          concepto: "Computador portátil",
+          unidad: "unidad",
+          valorUnitario: 2_500_000,
+          aplicaIva: true,
+          flete: 0,
+          cantidad: 40,
+          cantidadEstimada: false,
+          fuentePrecio: { origen: "calculado", referencia: "https://tienda.example/portatil", fecha: "2026-12-01" },
+          fuenteCantidad: { origen: "expediente", referencia: "estudios.pdf, pág. 4", fecha: "2026-12-01" },
+        },
+      ],
+    },
+  ],
+  gerencia: null,
+  interventoria: null,
+  polizas: null,
+  encargoFiduciario: null,
+  porcentajeContingente: 0.05,
+  fuenteContingente: null,
+};
 
 describe("huellaEvaluacion", () => {
   it("es la misma con los mismos insumos", async () => {
@@ -69,5 +98,18 @@ describe("huellaEvaluacion", () => {
     modeloActual.id = "modelo-b";
     expect(await huellaEvaluacion(base)).not.toBe(original);
     modeloActual.id = "modelo-a";
+  });
+
+  it("cambia si se arma el presupuesto de Estructuración o el equipo corrige una cifra", async () => {
+    const sinPresupuesto = await huellaEvaluacion(base);
+    const conPresupuesto = await huellaEvaluacion({ ...base, presupuesto: { presupuesto, cronograma: null } });
+    expect(conPresupuesto).not.toBe(sinPresupuesto);
+
+    const [componente] = presupuesto.componentes;
+    const corregido: Presupuesto = {
+      ...presupuesto,
+      componentes: [{ ...componente, partidas: [{ ...componente.partidas[0], cantidad: 41 }] }],
+    };
+    expect(await huellaEvaluacion({ ...base, presupuesto: { presupuesto: corregido, cronograma: null } })).not.toBe(conPresupuesto);
   });
 });

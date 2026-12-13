@@ -21,6 +21,13 @@ const valor = (n: number | null | undefined) => n ?? 0;
 
 export type PartidaCalculada = PartidaPresupuesto & { iva: number; total: number };
 
+/** Le falta el precio o la cantidad: su total cuenta como 0 y no es cierto. */
+export const partidaIncompleta = (p: PartidaPresupuesto) => p.valorUnitario === null || p.cantidad === null;
+
+/** Gerencia o interventoría sin personas o sin las cifras para costearlas (Anexos 13 y 23). */
+export const equipoIncompleto = (e: EquipoCosteado) =>
+  e.integrantes.length === 0 || e.factorMultiplicador === null || e.integrantes.some((i) => i.valorMensual === null || i.meses === null);
+
 /** IVA = valor unitario × 19 % y total = (valor unitario + IVA) × cantidad + flete. */
 export function calcularPartida(partida: PartidaPresupuesto): PartidaCalculada {
   const unitario = valor(partida.valorUnitario);
