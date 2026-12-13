@@ -569,10 +569,9 @@ export function ChatHugo({
 
       {conAgente && (
         <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>
-          {/* En pantalla completa el hilo va en una columna centrada, como Consultas. */}
-          <div className={cn("flex min-h-0 flex-1 flex-col", pantallaCompleta && "mx-auto w-full max-w-4xl")}>
-            <ProveedorCabeceraHugo ranura={ranuraAgente}>{slotEtapa}</ProveedorCabeceraHugo>
-          </div>
+          <ProveedorCabeceraHugo ranura={ranuraAgente} pantallaCompleta={pantallaCompleta}>
+            {slotEtapa}
+          </ProveedorCabeceraHugo>
         </div>
       )}
 

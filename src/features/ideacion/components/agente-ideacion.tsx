@@ -9,6 +9,7 @@ import { HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { usePantallaCompletaHugo } from "@/features/chat/components/cabecera-hugo";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
 import type { OpcionModelo } from "@/features/chat/types";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
@@ -238,6 +239,11 @@ export function AgenteIdeacion({
 
   // Una respuesta sugerida va a Hugo como si se hubiera escrito, sin borrar lo que haya en el compositor.
   const conversa = modo === "revision" || modo === "conversar";
+  // En pantalla completa se ve como Consultas: el hilo en una columna centrada
+  // y, vacío, el compositor en el centro con la bienvenida encima.
+  const completo = usePantallaCompletaHugo();
+  const vacio = items.length === 0 && !enviando;
+  const hero = completo && vacio && modo !== "cerrado";
   const elegirOpcion = (mensaje: string) => {
     if (!ultima || pendiente) return;
     ejecutar(mensaje, () => escribirAHugo({ ideacionId: ultima.id, texto: mensaje, ...destino, ...eleccion }), false);
@@ -287,7 +293,7 @@ export function AgenteIdeacion({
   return (
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
       {/* El halo cubre todo el panel, como en Consultas, y no solo la bienvenida. */}
-      {items.length === 0 && !enviando && <HaloHugo className="opacity-55 dark:opacity-90" />}
+      {vacio && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
       {/* Lo que pasa en otro hilo también refresca: la ficha y la lista de hilos cambian. */}
       <AutoRefresco
         activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0 || lanzandoVersion}
@@ -304,11 +310,17 @@ export function AgenteIdeacion({
           onNuevo={() => abrirHilo(crypto.randomUUID())}
         />
       )}
-      <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4">
-        {items.length === 0 && !enviando ? (
-          <Bienvenida editable={editable} hiloAparte={!hilo.principal} />
+      <div
+        ref={scrollRef}
+        className={cn(
+          "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4",
+          hero && "flex flex-col items-center justify-end pb-5",
+        )}
+      >
+        {vacio ? (
+          <Bienvenida editable={editable} hiloAparte={!hilo.principal} grande={hero} />
         ) : (
-          <div className="min-w-0 space-y-4 wrap-anywhere">
+          <div className={cn("min-w-0 space-y-4 wrap-anywhere", completo && "mx-auto w-full max-w-4xl space-y-6 py-4")}>
             {items.map((item) => (
               <EntradaHilo
                 key={item.id}
@@ -340,118 +352,144 @@ export function AgenteIdeacion({
           Etapa cerrada. El hilo queda como registro de lo que se pidió y lo que hizo Hugo.
         </p>
       ) : (
-        <div className="space-y-2 px-3 pt-1 pb-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {modo === "revision" && (
-              <button
-                type="button"
-                onClick={aprobar}
-                disabled={pendiente}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
-              >
-                <Check size={12} />
-                {texto.trim() ? "Aprobar con esta nota" : "Aprobar idea"}
-              </button>
-            )}
-            {modo === "preguntas" && (
-              <button type="button" onClick={queHugoDecida} disabled={pendiente} className={CHIP}>
-                <Sparkles size={11} />
-                Que Hugo decida
-              </button>
-            )}
-            {modo === "idear" &&
-              SUGERENCIAS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={pendiente}
-                  onClick={() =>
-                    setTexto((prev) => {
-                      const base = prev.trim();
-                      if (!base) return s;
-                      if (base.toLowerCase().includes(s.toLowerCase())) return prev;
-                      return `${base}. ${s}`;
-                    })
-                  }
-                  className={CHIP}
-                >
-                  + {s}
-                </button>
-              ))}
-            {modo === "conversar" && accionFormatos}
-          </div>
-
-          {corridaAparte !== undefined && (modo === "trabajando" || modo === "preguntas_en_otro_hilo") && (
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
-              <MessagesSquare size={12} className="shrink-0" aria-hidden />
-              <span>
-                {modo === "trabajando" ? "Hugo está ideando una versión nueva" : "Hugo espera tus respuestas"} en «{tituloAparte}».
-              </span>
-              <button
-                type="button"
-                onClick={() => abrirHilo(corridaAparte.principal ? null : corridaAparte.id)}
-                className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
-              >
-                Ir al hilo
-              </button>
-            </p>
+        <div
+          className={cn(
+            hero
+              ? "flex flex-1 flex-col items-center justify-start px-3 pt-1 pb-6"
+              : cn("px-3 pt-1 pb-3", completo && "px-4 pt-2 pb-5"),
           )}
+        >
+          {/* Vacío en pantalla completa, los atajos bajan debajo del compositor, como las sugerencias de Consultas.
+              Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
+          <div className={cn("flex w-full flex-col gap-2", hero && "max-w-2xl", completo && !hero && "mx-auto max-w-4xl")}>
+            <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
+              {modo === "revision" && (
+                <button
+                  type="button"
+                  onClick={aprobar}
+                  disabled={pendiente}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  <Check size={12} />
+                  {texto.trim() ? "Aprobar con esta nota" : "Aprobar idea"}
+                </button>
+              )}
+              {modo === "preguntas" && (
+                <button type="button" onClick={queHugoDecida} disabled={pendiente} className={CHIP}>
+                  <Sparkles size={11} />
+                  Que Hugo decida
+                </button>
+              )}
+              {modo === "idear" &&
+                SUGERENCIAS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={pendiente}
+                    onClick={() =>
+                      setTexto((prev) => {
+                        const base = prev.trim();
+                        if (!base) return s;
+                        if (base.toLowerCase().includes(s.toLowerCase())) return prev;
+                        return `${base}. ${s}`;
+                      })
+                    }
+                    className={CHIP}
+                  >
+                    + {s}
+                  </button>
+                ))}
+              {modo === "conversar" && accionFormatos}
+            </div>
 
-          {error && <ErrorAgente>{error}</ErrorAgente>}
-
-          <PromptBar
-            width="100%"
-            dictation
-            background="var(--pb-tema-bg)"
-            color="var(--pb-tema-ink)"
-            menuBackground="var(--pb-tema-menu)"
-            sparkColor="#e5533a"
-            radius={22}
-            className={cn(
-              "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
-              pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
+            {corridaAparte !== undefined && (modo === "trabajando" || modo === "preguntas_en_otro_hilo") && (
+              <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-[11px] text-slate-500 dark:text-slate-400", hero && "order-4 justify-center")}>
+                <MessagesSquare size={12} className="shrink-0" aria-hidden />
+                <span>
+                  {modo === "trabajando" ? "Hugo está ideando una versión nueva" : "Hugo espera tus respuestas"} en «{tituloAparte}».
+                </span>
+                <button
+                  type="button"
+                  onClick={() => abrirHilo(corridaAparte.principal ? null : corridaAparte.id)}
+                  className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
+                >
+                  Ir al hilo
+                </button>
+              </p>
             )}
-            value={texto}
-            onValueChange={(valor) => {
-              setTexto(valor);
-              if (error) setError(null);
-            }}
-            inputRef={areaRef}
-            onSend={(escrito) => enviar(escrito)}
-            // Visible aunque haya un solo modelo: así se sabe cuál va a trabajar.
-            models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
-            defaultModel={modelo}
-            onModelChange={(m) => setModelo(m.key)}
-            efforts={esfuerzos.map(etiquetaDe)}
-            defaultEffort={etiquetaDe(esfuerzoVigente)}
-            onEffortChange={(e) => {
-              if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
-            }}
-            busy={modo === "trabajando" || contestando !== undefined}
-            onStop={detener}
-            disabled={modo === "trabajando" || modo === "pensando" || modo === "preguntas_en_otro_hilo" || pendiente}
-            allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
-            // Idear lanza la investigación y el perfil completos: solo con el botón, nunca con un Enter al saludar.
-            sendLabel={modo === "idear" ? "Idear" : undefined}
-            enterSends={modo !== "idear"}
-            maxLength={3000}
-            placeholder={PLACEHOLDER[modo]}
-            ariaLabel="Mensaje para el agente ideador"
-          />
+
+            {error && <ErrorAgente>{error}</ErrorAgente>}
+
+            <div className={cn(hero && "order-2")}>
+              <PromptBar
+                width="100%"
+                dictation
+                background="var(--pb-tema-bg)"
+                color="var(--pb-tema-ink)"
+                menuBackground="var(--pb-tema-menu)"
+                sparkColor="#e5533a"
+                radius={22}
+                className={cn(
+                  "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
+                  pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
+                )}
+                value={texto}
+                onValueChange={(valor) => {
+                  setTexto(valor);
+                  if (error) setError(null);
+                }}
+                inputRef={areaRef}
+                onSend={(escrito) => enviar(escrito)}
+                // Visible aunque haya un solo modelo: así se sabe cuál va a trabajar.
+                models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
+                defaultModel={modelo}
+                onModelChange={(m) => setModelo(m.key)}
+                efforts={esfuerzos.map(etiquetaDe)}
+                defaultEffort={etiquetaDe(esfuerzoVigente)}
+                onEffortChange={(e) => {
+                  if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
+                }}
+                busy={modo === "trabajando" || contestando !== undefined}
+                onStop={detener}
+                disabled={modo === "trabajando" || modo === "pensando" || modo === "preguntas_en_otro_hilo" || pendiente}
+                allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
+                // Idear lanza la investigación y el perfil completos: solo con el botón, nunca con un Enter al saludar.
+                sendLabel={modo === "idear" ? "Idear" : undefined}
+                enterSends={modo !== "idear"}
+                maxLength={3000}
+                placeholder={PLACEHOLDER[modo]}
+                ariaLabel="Mensaje para el agente ideador"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function Bienvenida({ editable, hiloAparte }: { editable: boolean; hiloAparte: boolean }) {
+function Bienvenida({
+  editable,
+  hiloAparte,
+  grande = false,
+}: {
+  editable: boolean;
+  hiloAparte: boolean;
+  /** En pantalla completa: sin orbe y con el título grande, como Consultas. */
+  grande?: boolean;
+}) {
   return (
-    <div className="flex h-full flex-col items-center justify-center px-2 text-center">
-      <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
-      <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">
+    <div className={cn("flex flex-col items-center text-center", grande ? "w-full max-w-2xl space-y-1.5" : "h-full justify-center px-2")}>
+      {!grande && <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />}
+      <h3
+        className={cn(
+          "font-medium tracking-tight text-slate-900 dark:text-slate-100",
+          grande ? "text-2xl sm:text-3xl" : "mt-3 text-xl",
+        )}
+      >
         {hiloAparte ? "Hilo nuevo" : "Agente ideador"}
       </h3>
-      <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className={cn("text-xs leading-relaxed text-slate-500 dark:text-slate-400", grande ? "max-w-md" : "mt-1.5 max-w-xs")}>
         {!editable
           ? "Este proyecto no pasó por el agente de ideación."
           : hiloAparte

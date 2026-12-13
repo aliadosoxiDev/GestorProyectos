@@ -10,6 +10,7 @@ import { MarkdownIA } from "@/components/markdown-ia";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { usePantallaCompletaHugo } from "@/features/chat/components/cabecera-hugo";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
 import type { OpcionModelo } from "@/features/chat/types";
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
@@ -190,10 +191,14 @@ export function AgenteFase({
 
   const sinMensajes = items.length === 0 && !enviando;
   const atajos = sinMensajes && modo === "conversar" ? etapa.atajos : [];
+  // En pantalla completa se ve como Consultas: el hilo en una columna centrada
+  // y, vacío, el compositor en el centro con la bienvenida encima.
+  const completo = usePantallaCompletaHugo();
+  const hero = completo && sinMensajes && modo !== "cerrado";
 
   return (
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
-      {sinMensajes && <HaloHugo className="opacity-55 dark:opacity-90" />}
+      {sinMensajes && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
       <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
       {(hilos.length > 0 || hiloNuevo) && (
         <SelectorHilos
@@ -206,11 +211,17 @@ export function AgenteFase({
           onNuevo={() => abrirHilo(crypto.randomUUID())}
         />
       )}
-      <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4">
+      <div
+        ref={scrollRef}
+        className={cn(
+          "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4",
+          hero && "flex flex-col items-center justify-end pb-5",
+        )}
+      >
         {sinMensajes ? (
-          <Bienvenida fase={fase} editable={editable} hiloAparte={hiloNuevo} />
+          <Bienvenida fase={fase} editable={editable} hiloAparte={hiloNuevo} grande={hero} />
         ) : (
-          <div className="min-w-0 space-y-4 wrap-anywhere">
+          <div className={cn("min-w-0 space-y-4 wrap-anywhere", completo && "mx-auto w-full max-w-4xl space-y-6 py-4")}>
             {items.map((item) => (
               <EntradaHiloFase
                 key={item.id}
@@ -231,87 +242,117 @@ export function AgenteFase({
           Etapa cerrada. Los hilos quedan como registro de lo que se pidió y lo que hizo Hugo.
         </p>
       ) : (
-        <div className="space-y-2 px-3 pt-1 pb-3">
-          {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} />}
-
-          {(etapa.revision || atajos.length > 0) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {etapa.revision && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => decidir(true)}
-                    disabled={pendiente}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
-                  >
-                    <Check size={12} />
-                    {texto.trim() ? "Aprobar con esta nota" : etapa.revision.tipo === "evaluacion" ? "Aprobar y pasar a formulación" : "Aprobar documento"}
-                  </button>
-                  {etapa.revision.tipo === "evaluacion" && (
-                    <button type="button" onClick={() => decidir(false)} disabled={pendiente} className={CHIP}>
-                      <X size={11} />
-                      Rechazar
-                    </button>
-                  )}
-                </>
-              )}
-              {atajos.map((a) => (
-                <button key={a.etiqueta} type="button" title={a.mensaje} disabled={pendiente} onClick={() => mandar(a.mensaje, false)} className={CHIP}>
-                  <Sparkles size={11} />
-                  {a.etiqueta}
-                </button>
-              ))}
-            </div>
+        <div
+          className={cn(
+            hero
+              ? "flex flex-1 flex-col items-center justify-start px-3 pt-1 pb-6"
+              : cn("px-3 pt-1 pb-3", completo && "px-4 pt-2 pb-5"),
           )}
+        >
+          {/* Vacío en pantalla completa, lo de la etapa baja debajo del compositor, como las sugerencias de Consultas.
+              Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
+          <div className={cn("flex w-full flex-col gap-2", hero && "max-w-2xl", completo && !hero && "mx-auto max-w-4xl")}>
+            {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} centrada={hero} className={cn(hero && "order-4")} />}
 
-          {error && <ErrorAgente>{error}</ErrorAgente>}
-
-          <PromptBar
-            width="100%"
-            dictation
-            background="var(--pb-tema-bg)"
-            color="var(--pb-tema-ink)"
-            menuBackground="var(--pb-tema-menu)"
-            sparkColor="#e5533a"
-            radius={22}
-            className={cn(
-              "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
-              pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
+            {(etapa.revision || atajos.length > 0) && (
+              <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
+                {etapa.revision && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => decidir(true)}
+                      disabled={pendiente}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      <Check size={12} />
+                      {texto.trim() ? "Aprobar con esta nota" : etapa.revision.tipo === "evaluacion" ? "Aprobar y pasar a formulación" : "Aprobar documento"}
+                    </button>
+                    {etapa.revision.tipo === "evaluacion" && (
+                      <button type="button" onClick={() => decidir(false)} disabled={pendiente} className={CHIP}>
+                        <X size={11} />
+                        Rechazar
+                      </button>
+                    )}
+                  </>
+                )}
+                {atajos.map((a) => (
+                  <button key={a.etiqueta} type="button" title={a.mensaje} disabled={pendiente} onClick={() => mandar(a.mensaje, false)} className={CHIP}>
+                    <Sparkles size={11} />
+                    {a.etiqueta}
+                  </button>
+                ))}
+              </div>
             )}
-            value={texto}
-            onValueChange={(valor) => {
-              setTexto(valor);
-              if (error) setError(null);
-            }}
-            inputRef={areaRef}
-            onSend={(escrito) => mandar(escrito)}
-            models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
-            defaultModel={modelo}
-            onModelChange={(m) => setModelo(m.key)}
-            efforts={esfuerzos.map(etiquetaDe)}
-            defaultEffort={etiquetaDe(esfuerzoVigente)}
-            onEffortChange={(e) => {
-              if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
-            }}
-            busy={contestando !== undefined}
-            onStop={detener}
-            disabled={modo === "pensando" || pendiente}
-            maxLength={3000}
-            placeholder={modo === "pensando" ? "Hugo está contestando" : PLACEHOLDER[fase]}
-            ariaLabel={`Mensaje para el ${NOMBRE_AGENTE[fase].toLowerCase()}`}
-          />
+
+            {error && <ErrorAgente>{error}</ErrorAgente>}
+
+            <div className={cn(hero && "order-2")}>
+              <PromptBar
+                width="100%"
+                dictation
+                background="var(--pb-tema-bg)"
+                color="var(--pb-tema-ink)"
+                menuBackground="var(--pb-tema-menu)"
+                sparkColor="#e5533a"
+                radius={22}
+                className={cn(
+                  "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
+                  pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
+                )}
+                value={texto}
+                onValueChange={(valor) => {
+                  setTexto(valor);
+                  if (error) setError(null);
+                }}
+                inputRef={areaRef}
+                onSend={(escrito) => mandar(escrito)}
+                models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
+                defaultModel={modelo}
+                onModelChange={(m) => setModelo(m.key)}
+                efforts={esfuerzos.map(etiquetaDe)}
+                defaultEffort={etiquetaDe(esfuerzoVigente)}
+                onEffortChange={(e) => {
+                  if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
+                }}
+                busy={contestando !== undefined}
+                onStop={detener}
+                disabled={modo === "pensando" || pendiente}
+                maxLength={3000}
+                placeholder={modo === "pensando" ? "Hugo está contestando" : PLACEHOLDER[fase]}
+                ariaLabel={`Mensaje para el ${NOMBRE_AGENTE[fase].toLowerCase()}`}
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function Bienvenida({ fase, editable, hiloAparte }: { fase: FaseAgente; editable: boolean; hiloAparte: boolean }) {
+function Bienvenida({
+  fase,
+  editable,
+  hiloAparte,
+  grande = false,
+}: {
+  fase: FaseAgente;
+  editable: boolean;
+  hiloAparte: boolean;
+  /** En pantalla completa: sin orbe y con el título grande, como Consultas. */
+  grande?: boolean;
+}) {
   return (
-    <div className="flex h-full flex-col items-center justify-center px-2 text-center">
-      <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
-      <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">{hiloAparte ? "Hilo nuevo" : NOMBRE_AGENTE[fase]}</h3>
-      <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+    <div className={cn("flex flex-col items-center text-center", grande ? "w-full max-w-2xl space-y-1.5" : "h-full justify-center px-2")}>
+      {!grande && <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />}
+      <h3
+        className={cn(
+          "font-medium tracking-tight text-slate-900 dark:text-slate-100",
+          grande ? "text-2xl sm:text-3xl" : "mt-3 text-xl",
+        )}
+      >
+        {hiloAparte ? "Hilo nuevo" : NOMBRE_AGENTE[fase]}
+      </h3>
+      <p className={cn("text-xs leading-relaxed text-slate-500 dark:text-slate-400", grande ? "max-w-md" : "mt-1.5 max-w-xs")}>
         {editable ? BIENVENIDA[fase] : "El proyecto no está en esta etapa. Aquí quedan los hilos que se tuvieron con Hugo."}
       </p>
     </div>
@@ -319,9 +360,26 @@ function Bienvenida({ fase, editable, hiloAparte }: { fase: FaseAgente; editable
 }
 
 /** Lo que pasa ahora en la etapa, sobre el compositor. */
-function LineaEtapa({ texto, trabajando }: { texto: string; trabajando: boolean }) {
+function LineaEtapa({
+  texto,
+  trabajando,
+  centrada = false,
+  className,
+}: {
+  texto: string;
+  trabajando: boolean;
+  centrada?: boolean;
+  className?: string;
+}) {
   return (
-    <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+    <p
+      role="status"
+      className={cn(
+        "flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400",
+        centrada && "justify-center",
+        className,
+      )}
+    >
       {trabajando ? (
         <Loader2 size={12} className="mt-0.5 shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
       ) : (
