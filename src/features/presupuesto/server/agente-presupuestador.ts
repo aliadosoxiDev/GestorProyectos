@@ -48,10 +48,12 @@ Qué se presupuesta:
 - En prefactibilidad, los estudios y diseños que faltan para estructurar el proyecto (topografía, suelos, diseños, diagnósticos y lo que pida el Anexo 1 para la línea y la tipología), no la obra ni la dotación.
 - En factibilidad, el proyecto completo, ítem por ítem.
 - Los componentes son los productos de la alternativa de la ficha, con los mismos nombres, para que el presupuesto, la cadena de valor de la MGA y el documento técnico coincidan. Si el expediente trae un presupuesto con otros componentes, manda el expediente.
+- El concepto de un ítem es su nombre en una línea, como en la plantilla ("Estudio de suelos", "Diseño estructural", "Portátil 14 pulgadas"), no su alcance. El alcance y los supuestos van en observaciones.
+- Gerencia, interventoría, pólizas y encargo fiduciario van solo en sus secciones, nunca como ítems de un componente: el código los suma aparte y quedarían contados dos veces. Tampoco pongas como ítem la coordinación del equipo de gerencia.
 
 De dónde salen las cifras:
 - Lo que trae el expediente manda. Si hay un presupuesto recibido, APU, cotizaciones o estudios con cantidades, pásalos tal cual: mismos ítems, unidades, cantidades y valores unitarios. No los corrijas ni los recalcules. Si sus sumas no cuadran o le falta algo de la estructura de costos, dilo en observaciones.
-- Cada cifra del expediente lleva su referencia: el nombre exacto del documento con la hoja y la fila, o la página. Sin referencia, el código no la toma como del expediente.
+- Cada cifra del expediente lleva su referencia: el nombre exacto del documento con la hoja y la fila, o la página. El código solo la toma como del expediente si la referencia nombra un documento del expediente. Lo que sale de la norma cítalo igual, con su página.
 - Las cantidades que no estén en estudios ni en un presupuesto recibido sácalas de los productos de la ficha (sedes, unidades, metros, beneficiarios) y márcalas como estimadas. Si no hay de dónde sacarlas, déjalas en null.
 - Los valores unitarios y mensuales que no estén en el expediente déjalos en null: después se buscan en internet con su fuente. No pongas precios de memoria.
 - Los ejemplos de la biblioteca dan la forma, nunca los precios ni las cantidades: son de otro proyecto y otra región.

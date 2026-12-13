@@ -140,8 +140,27 @@ const fuente = (origen: FuenteCifra["origen"], ref: string | null, fecha: string
   fecha: origen === "calculado" ? fecha : null,
 });
 
-/** Una cifra del expediente necesita decir de qué documento sale, si no cuenta como de Hugo. */
-const origenDe = (ref: string | null) => (ref?.trim() ? "expediente" : "calculado") as FuenteCifra["origen"];
+const normalizar = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{2,5}$/i, "");
+
+/**
+ * Si una referencia nombra un documento del expediente. El modelo también
+ * cita la norma o la ficha, y eso no hace a una cifra del expediente: cuenta
+ * como de Hugo, con la cita.
+ */
+export function citaDelExpediente(documentos: readonly string[]) {
+  const nombres = documentos.map((d) => normalizar(sinExtension(d))).filter((n) => n.length >= 3);
+  return (ref: string | null) => {
+    if (!ref?.trim()) return false;
+    const texto = normalizar(ref);
+    return nombres.some((n) => texto.includes(n));
+  };
+}
+
+type Contexto = { fecha: string; nuevoId: () => string; delExpediente: (ref: string | null) => boolean };
+
+const origenDe = (ref: string | null, { delExpediente }: Contexto): FuenteCifra["origen"] =>
+  delExpediente(ref) ? "expediente" : "calculado";
 
 const noNegativo = (n: number | null) => (n === null || !Number.isFinite(n) || n < 0 ? null : n);
 const fraccion = (n: number | null) => {
@@ -154,13 +173,14 @@ const fraccion = (n: number | null) => {
 function convertirEquipo(
   equipo: z.infer<typeof equipoPropuestoSchema> | null,
   anterior: EquipoCosteado | null,
-  { fecha, nuevoId }: { fecha: string; nuevoId: () => string },
+  ctx: Contexto,
 ): EquipoCosteado | null {
   if (!equipo) return null;
-  const idDe = asignadorDeIds(anterior?.integrantes.map((i) => i.id) ?? [], nuevoId);
+  const { fecha } = ctx;
+  const idDe = asignadorDeIds(anterior?.integrantes.map((i) => i.id) ?? [], ctx.nuevoId);
   return {
     integrantes: equipo.integrantes.map((i): IntegranteEquipo => {
-      const valorMensual = i.referencia?.trim() ? noNegativo(i.valorMensual) : null;
+      const valorMensual = ctx.delExpediente(i.referencia) ? noNegativo(i.valorMensual) : null;
       return {
         id: idDe(i.id),
         rol: i.rol.trim() || "Sin rol",
@@ -168,7 +188,7 @@ function convertirEquipo(
         dedicacion: Math.min(Math.max(fraccion(i.dedicacion) ?? 1, 0.01), 1),
         valorMensual,
         meses: noNegativo(i.meses),
-        fuente: fuente(origenDe(i.referencia), i.referencia, fecha),
+        fuente: fuente(origenDe(i.referencia, ctx), i.referencia, fecha),
       };
     }),
     factorMultiplicador: noNegativo(equipo.factorMultiplicador),
@@ -179,21 +199,33 @@ function convertirEquipo(
     },
     porcentajeAdministracion: fraccion(equipo.porcentajeAdministracion),
     porcentajeUtilidad: fraccion(equipo.porcentajeUtilidad),
-    fuente: fuente(origenDe(equipo.referencia), equipo.referencia, fecha),
+    fuente: fuente(origenDe(equipo.referencia, ctx), equipo.referencia, fecha),
   };
 }
 
 /**
- * El presupuesto que sale de la propuesta del modelo. Los precios sin
- * documento quedan en null para buscarlos: en este paso solo cuentan los del
- * expediente. Los ids se reutilizan del presupuesto anterior cuando el modelo
+ * El presupuesto que sale de la propuesta del modelo. Los precios que no
+ * citan un documento del expediente quedan en null para buscarlos: en este
+ * paso solo cuentan los del expediente. Los ids se reutilizan del presupuesto anterior cuando el modelo
  * reconoce el mismo elemento, para que `conservarEdicionesDelEquipo` y
  * `reutilizarPreciosCalculados` los encuentren.
  */
 export function presupuestoDePropuesta(
   propuesta: PropuestaPresupuesto,
-  { anterior, fecha, nuevoId }: { anterior: Presupuesto | null; fecha: string; nuevoId: () => string },
+  {
+    anterior,
+    documentos,
+    fecha,
+    nuevoId,
+  }: {
+    anterior: Presupuesto | null;
+    /** Nombres de los documentos del expediente: solo lo que cita uno de ellos es del expediente. */
+    documentos: readonly string[];
+    fecha: string;
+    nuevoId: () => string;
+  },
 ): Presupuesto {
+  const ctx: Contexto = { fecha, nuevoId, delExpediente: citaDelExpediente(documentos) };
   const idComponente = asignadorDeIds(anterior?.componentes.map((c) => c.id) ?? [], nuevoId);
   const idPartida = asignadorDeIds(anterior?.componentes.flatMap((c) => c.partidas.map((p) => p.id)) ?? [], nuevoId);
 
@@ -203,8 +235,8 @@ export function presupuestoDePropuesta(
       nombre: c.nombre.trim() || "Sin nombre",
       partidas: c.partidas.map((p): PartidaPresupuesto => {
         const cantidad = noNegativo(p.cantidad);
-        const conDocumento = !p.cantidadEstimada && Boolean(p.referenciaCantidad?.trim());
-        const valorUnitario = p.referenciaPrecio?.trim() ? noNegativo(p.valorUnitario) : null;
+        const conDocumento = !p.cantidadEstimada && ctx.delExpediente(p.referenciaCantidad);
+        const valorUnitario = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
         return {
           id: idPartida(p.id),
           concepto: p.concepto.trim() || "Sin concepto",
@@ -222,25 +254,25 @@ export function presupuestoDePropuesta(
   );
 
   const polizas = propuesta.polizas
-    ? { valor: noNegativo(propuesta.polizas.valor), fuente: fuente(origenDe(propuesta.polizas.referencia), propuesta.polizas.referencia, fecha) }
+    ? { valor: noNegativo(propuesta.polizas.valor), fuente: fuente(origenDe(propuesta.polizas.referencia, ctx), propuesta.polizas.referencia, fecha) }
     : null;
   const fiducia = propuesta.encargoFiduciario;
   const encargoFiduciario = fiducia
     ? {
         valorMensual: noNegativo(fiducia.valorMensual),
         meses: noNegativo(fiducia.meses),
-        fuente: fuente(origenDe(fiducia.referencia), fiducia.referencia, fecha),
+        fuente: fuente(origenDe(fiducia.referencia, ctx), fiducia.referencia, fecha),
       }
     : null;
 
   return {
     componentes,
-    gerencia: convertirEquipo(propuesta.gerencia, anterior?.gerencia ?? null, { fecha, nuevoId }),
-    interventoria: convertirEquipo(propuesta.interventoria, anterior?.interventoria ?? null, { fecha, nuevoId }),
+    gerencia: convertirEquipo(propuesta.gerencia, anterior?.gerencia ?? null, ctx),
+    interventoria: convertirEquipo(propuesta.interventoria, anterior?.interventoria ?? null, ctx),
     polizas,
     encargoFiduciario,
     porcentajeContingente: fraccion(propuesta.porcentajeContingente) ?? 0,
-    fuenteContingente: fuente(origenDe(propuesta.referenciaContingente), propuesta.referenciaContingente, fecha),
+    fuenteContingente: fuente(origenDe(propuesta.referenciaContingente, ctx), propuesta.referenciaContingente, fecha),
   };
 }
 

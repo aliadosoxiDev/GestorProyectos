@@ -32,6 +32,7 @@ Cómo trabajar:
 - Busca antes de responder: lo que sepas de memoria no cuenta como fuente.
 - Cada precio va con la URL exacta de la página de donde sale y la fecha si la página la trae.
 - Di si el precio de la página incluye IVA. No lo quites tú: el código hace la cuenta.
+- Cada cargo tiene su propio valor según su perfil y su experiencia: un director no gana lo mismo que un profesional de apoyo. No repitas un mismo valor para cargos distintos salvo que la página los ponga en la misma categoría.
 - Si no encuentras un precio con fuente para un ítem, déjalo fuera. Un vacío sirve. Un precio inventado hunde el proyecto.
 
 Cuando termines de buscar, se te pedirá la lista de precios.`;

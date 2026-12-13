@@ -106,8 +106,9 @@ Reglas:
 2. Hecho: agente presupuestador (función de Inngest `armar-presupuesto`, acción `armarPresupuesto`).
    Un paso lee la biblioteca (norma de la modalidad, Anexos 13 o 23, plantilla, ejemplo y
    certificado de precios), el expediente y la ficha, y propone las partidas con la referencia de
-   cada cifra (`propuesta.ts`). El código pone ids, origen y fecha: una cifra sin documento no
-   cuenta como del expediente, y en este paso los precios sin documento quedan vacíos. Después,
+   cada cifra (`propuesta.ts`). El código pone ids, origen y fecha: una cifra cuenta como del
+   expediente solo si su referencia nombra un documento del expediente (lo que cita la norma queda
+   como de Hugo, con la cita), y en este paso los precios sin documento quedan vacíos. Después,
    por lotes de 15, Hugo busca en internet los que faltan, y solo entran los que citan una página
    que de verdad consultó. Si la página trae el IVA incluido, el código lo quita. Al volver a armar
    reutiliza los precios que ya había buscado y conserva lo del equipo, también el contingente,

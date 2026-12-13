@@ -10,6 +10,7 @@ import {
 import { presupuestoSchema } from "./schemas";
 
 const FECHA = "2026-12-12";
+const DOCUMENTOS = ["Estudio de necesidades.pdf", "Cotización Tecnoandina.pdf"];
 
 function generador() {
   let n = 0;
@@ -65,7 +66,7 @@ describe("presupuestoDePropuesta", () => {
           },
         ],
       }),
-      { anterior: null, fecha: FECHA, nuevoId: generador() },
+      { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() },
     );
 
     const [conSoporte, estimada] = p.componentes[0].partidas;
@@ -82,8 +83,31 @@ describe("presupuestoDePropuesta", () => {
     expect(presupuestoSchema.safeParse(p).success).toBe(true);
   });
 
+  it("una cita a la norma o a un documento que no está en el expediente no hace la cifra del expediente", () => {
+    const p = presupuestoDePropuesta(
+      propuesta({
+        componentes: [
+          {
+            id: null,
+            nombre: "Dotación",
+            partidas: [partida({ referenciaPrecio: "Cotización de otro proveedor.pdf" }), partida({ referenciaPrecio: "cotización  TECNOANDINA, fila 3" })],
+          },
+        ],
+        referenciaContingente: "Manual Operativo OXI-R, Tabla 3, pág. 22",
+      }),
+      { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() },
+    );
+    const [otra, propia] = p.componentes[0].partidas;
+    expect(otra).toMatchObject({ valorUnitario: null, fuentePrecio: null });
+    expect(propia.fuentePrecio?.origen).toBe("expediente");
+    expect(p.fuenteContingente).toEqual({ origen: "calculado", referencia: "Manual Operativo OXI-R, Tabla 3, pág. 22", fecha: FECHA });
+
+    const sinExpediente = presupuestoDePropuesta(propuesta(), { anterior: null, documentos: [], fecha: FECHA, nuevoId: generador() });
+    expect(sinExpediente.componentes[0].partidas[0]).toMatchObject({ valorUnitario: null, cantidadEstimada: true });
+  });
+
   it("reutiliza los ids del presupuesto anterior una sola vez y descarta los inventados", () => {
-    const primero = presupuestoDePropuesta(propuesta(), { anterior: null, fecha: FECHA, nuevoId: generador() });
+    const primero = presupuestoDePropuesta(propuesta(), { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() });
     const idComponente = primero.componentes[0].id;
     const idPartida = primero.componentes[0].partidas[0].id;
 
@@ -93,7 +117,7 @@ describe("presupuestoDePropuesta", () => {
           { id: idComponente, nombre: "Dotación tecnológica", partidas: [partida({ id: idPartida }), partida({ id: idPartida }), partida({ id: "inventado" })] },
         ],
       }),
-      { anterior: primero, fecha: FECHA, nuevoId: () => `otro-${Math.random()}` },
+      { anterior: primero, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: () => `otro-${Math.random()}` },
     );
     const ids = segundo.componentes[0].partidas.map((x) => x.id);
     expect(segundo.componentes[0].id).toBe(idComponente);
@@ -106,7 +130,7 @@ describe("presupuestoDePropuesta", () => {
 describe("precios", () => {
   const base = () => presupuestoDePropuesta(
     propuesta({ componentes: [{ id: null, nombre: "Dotación", partidas: [partida({ valorUnitario: null, referenciaPrecio: null })] }] }),
-    { anterior: null, fecha: FECHA, nuevoId: generador() },
+    { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() },
   );
 
   it("lista lo que falta por precio, ítems y personas", () => {
@@ -145,7 +169,7 @@ describe("precios", () => {
     const sinPrecio = reutilizarPreciosCalculados(anterior, base());
     expect(sinPrecio.componentes[0].partidas[0]).toMatchObject({ valorUnitario: 1_500_000, fuentePrecio: { origen: "calculado", fecha: "2026-12-01" } });
 
-    const conCotizacion = presupuestoDePropuesta(propuesta(), { anterior: null, fecha: FECHA, nuevoId: generador() });
+    const conCotizacion = presupuestoDePropuesta(propuesta(), { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() });
     expect(reutilizarPreciosCalculados(anterior, conCotizacion).componentes[0].partidas[0].fuentePrecio?.origen).toBe("expediente");
   });
 });

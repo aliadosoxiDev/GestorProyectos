@@ -21,6 +21,9 @@ import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { presupuestoSolicitado } from "../events";
 
+/** La fecha de hoy en Colombia (AAAA-MM-DD), para las consultas de precios. */
+const hoyEnColombia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+
 /** Veces que se vuelve a leer y a guardar si el equipo guardó mientras Hugo trabajaba. */
 const INTENTOS_GUARDADO = 3;
 
@@ -56,10 +59,15 @@ export const armarPresupuestoFn = inngest.createFunction(
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
         const resultado = await proponerPresupuesto(insumos);
-        const fecha = new Date().toISOString().slice(0, 10);
+        const fecha = hoyEnColombia();
         const presupuesto = reutilizarPreciosCalculados(
           insumos.anterior,
-          presupuestoDePropuesta(resultado.propuesta, { anterior: insumos.anterior, fecha, nuevoId: randomUUID }),
+          presupuestoDePropuesta(resultado.propuesta, {
+            anterior: insumos.anterior,
+            documentos: insumos.documentos.map((d) => d.nombre),
+            fecha,
+            nuevoId: randomUUID,
+          }),
         );
         return {
           presupuesto,
