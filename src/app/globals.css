@@ -176,6 +176,13 @@
 
 /* Franja bajo el canal de la barra de scroll a la altura de una cabecera fija
    (ver `cabecera-plegable.tsx`): sigue su color y su borde inferior. */
+/* No heredable: cambia en cada cuadro del pliegue y, si se heredara, el navegador
+   recalcularía los estilos de todo el contenido del contenedor. */
+@property --alto-cabecera {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 .canal-cabecera {
   --canal-fondo: var(--color-white);
   --canal-borde: var(--color-slate-200);

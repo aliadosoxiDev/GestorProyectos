@@ -78,8 +78,13 @@ export function CabeceraPlegable({
       const datos = 1 - acotar(avance / FIN_DATOS);
       const plegado = acotar((avance - INICIO_TITULO) / (RECORRIDO - INICIO_TITULO));
 
+      // Todas las medidas se leen antes de escribir estilos: leer después de
+      // escribir obliga al navegador a recalcular el diseño de la página entera
+      // en mitad del cuadro, y con mucho contenido debajo eso frena la animación.
       const contenidoDetalle = detalle.firstElementChild as HTMLElement | null;
+      const contenidoTitulo = titulo.firstElementChild as HTMLElement | null;
       const altoDetalle = contenidoDetalle?.getBoundingClientRect().height ?? 0;
+      const altoTituloMedido = contenidoTitulo?.getBoundingClientRect().height;
       detalle.style.maxHeight = datos === 1 ? "" : `${altoDetalle * datos}px`;
       detalle.style.overflow = datos < 1 ? "hidden" : "";
       detalle.style.opacity = String(datos);
@@ -94,8 +99,7 @@ export function CabeceraPlegable({
       const linea = mezclar(32, 26, plegado);
       titulo.style.fontSize = `${mezclar(24, 18, plegado)}px`;
       titulo.style.lineHeight = `${linea}px`;
-      const contenidoTitulo = titulo.firstElementChild as HTMLElement | null;
-      const altoTitulo = contenidoTitulo?.getBoundingClientRect().height ?? linea;
+      const altoTitulo = altoTituloMedido ?? linea;
       titulo.style.maxHeight = plegado === 0 ? "" : `${mezclar(altoTitulo, linea, plegado)}px`;
       cabecera.dataset.plegada = String(plegado === 1);
 
@@ -106,7 +110,9 @@ export function CabeceraPlegable({
 
     const actualizar = (tiempo = performance.now()) => {
       cuadro = 0;
-      const dt = ultimoTiempo ? Math.min(0.05, (tiempo - ultimoTiempo) / 1000) : 1 / 60;
+      // Se usa el tiempo real transcurrido: si un cuadro tarda, la cabecera salta
+      // a donde debía estar en vez de ir en cámara lenta.
+      const dt = ultimoTiempo ? Math.min(0.5, (tiempo - ultimoTiempo) / 1000) : 1 / 60;
       ultimoTiempo = tiempo;
       avance += (destino - avance) * (movimientoReducido.matches ? 1 : 1 - Math.pow(0.85, dt * 60));
       if (Math.abs(destino - avance) < 0.2) avance = destino;
@@ -179,7 +185,13 @@ export function CabeceraPlegable({
       programar();
     };
     // Al cambiar el ancho puede cambiar quién se desplaza y el alto de los datos.
-    const observador = new ResizeObserver(() => {
+    // Solo el ancho: el alto cambia en cada cuadro del pliegue y repintar aquí
+    // duplicaría el trabajo de toda la animación.
+    let anchoPrevio = -1;
+    const observador = new ResizeObserver(([entrada]) => {
+      const ancho = entrada?.contentRect.width ?? 0;
+      if (ancho === anchoPrevio) return;
+      anchoPrevio = ancho;
       limpiarCanal();
       scroller = contenedorConScroll(cabecera);
       pintar();
