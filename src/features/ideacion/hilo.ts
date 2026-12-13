@@ -2,7 +2,7 @@ import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, Pr
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./estados";
-import { mensajesDeIdeacion, mensajesPendientes } from "./mensajes-hilo";
+import { mensajesDeIdeacion, mensajesPendientes } from "@/features/conversaciones/mensajes-hilo";
 import { PREGUNTA_NOTA } from "./preguntas";
 
 /** Lo que el hilo necesita de cada ideación: todo menos el informe de la investigación. */

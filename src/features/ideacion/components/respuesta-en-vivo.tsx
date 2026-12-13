@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { canalHiloIdea, listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "../canal";
+import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
+import { canalHiloIdea } from "../canal";
 import { tokenHiloIdea } from "../actions";
 
 const TOPICOS = ["texto", "trabajo", "listo"] as const;

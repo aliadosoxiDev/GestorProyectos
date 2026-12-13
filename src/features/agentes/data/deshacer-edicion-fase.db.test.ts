@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { evaluaciones, formulaciones, mensajesFase, resultadosRequisito, type CapituloDocumento, type DocumentoTecnico, type EdicionFase, type MensajeFase } from "@/db/schema";
-import { asegurarHiloPrincipal } from "@/features/ideacion/data/asegurar-hilo-principal";
+import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearEvaluacion, crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
 import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
 import { agregarMensajeFase } from "./agregar-mensaje-fase";

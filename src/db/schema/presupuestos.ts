@@ -80,7 +80,7 @@ export type EquipoCosteado = {
  * El presupuesto con la estructura de la plantilla de Aliados Oxi
  * (`15. Plantilla Presupuesto.xlsx`): componentes, costos transversales y
  * gastos financieros. Solo guarda insumos: los valores los calcula
- * `features/presupuesto/calculo.ts`, nunca el modelo.
+ * `features/presupuesto/domain/calculo.ts`, nunca el modelo.
  */
 export type Presupuesto = {
   componentes: ComponentePresupuesto[];

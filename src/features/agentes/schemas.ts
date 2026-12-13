@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { MAX_TEXTO_MENSAJE } from "@/features/ideacion/conversacion";
-import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/ideacion/schemas";
+import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
+import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { FASES_AGENTE } from "./fases";
 
 /** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */

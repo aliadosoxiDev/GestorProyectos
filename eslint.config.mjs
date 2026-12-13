@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
       "src/components/**/*.{ts,tsx}",
       "src/features/*/*.{ts,tsx}",
       "src/features/*/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.{ts,tsx}",
+      "src/features/*/domain/**/*.{ts,tsx}",
       "src/features/*/hooks/**/*.{ts,tsx}",
     ],
     ignores: ["src/features/*/actions.ts"],

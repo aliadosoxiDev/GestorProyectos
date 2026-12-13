@@ -1,7 +1,7 @@
 import "server-only";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
-import { decodificarXml, escaparXml } from "@/features/formatos/server/xml";
+import { decodificarXml, escaparXml } from "@/lib/documentos/xml";
 
 /**
  * Escribe una hoja de Excel nueva a partir de las filas de una plantilla. El

@@ -2,7 +2,7 @@ import "server-only";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
 import { modelo, modeloPorId, nombreModelo, type RolAgente } from "@/lib/ai/models";
-import type { EleccionModelo } from "../schemas";
+import type { EleccionModelo } from "@/features/conversaciones/schemas";
 
 /**
  * Modelo y esfuerzo con que corre un agente de la ideación. Lo que eligió el

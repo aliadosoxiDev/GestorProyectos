@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cronogramaCompleto, partida, presupuestoCompleto } from "@test/fixtures/presupuesto";
-import { calcularPresupuesto } from "./calculo";
-import { pesos } from "./pesos";
+import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
+import { pesos } from "@/features/presupuesto/domain/pesos";
 import { duracionDelCronograma, origenCifra, textoPresupuesto } from "./texto-agentes";
 
 const datos = { presupuesto: presupuestoCompleto, cronograma: cronogramaCompleto, opcion: "fiducia", fase: "factibilidad" } as const;

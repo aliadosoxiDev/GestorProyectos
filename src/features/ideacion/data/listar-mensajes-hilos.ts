@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesHilo } from "@/db/schema";
-import { filaAMensaje } from "../mensajes-hilo";
+import { filaAMensaje } from "@/features/conversaciones/mensajes-hilo";
 
 /** Los mensajes de todos los hilos de ideación del proyecto, del más antiguo al más reciente. */
 export async function listarMensajesHilos(proyectoId: string) {

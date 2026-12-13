@@ -6,7 +6,7 @@ import { descargarDocumento, eliminarArchivos, rutaDocumento, subirArchivo } fro
 import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../catalogo";
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
-import { escribirDocx, parrafosDocx, textoParrafos } from "./docx";
+import { escribirDocx, parrafosDocx, textoParrafos } from "@/lib/documentos/docx";
 import { originalesSubidos } from "./originales";
 import { escribirXlsx, filtrarEscrituras, textoCuadricula } from "./xlsx";
 

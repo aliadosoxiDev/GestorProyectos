@@ -1,35 +1,15 @@
 import { z } from "zod";
-import { ESFUERZOS } from "@/features/chat/schemas";
+import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
-import { MAX_TEXTO_MENSAJE } from "./conversacion";
+import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { CLAVES_CAMPOS_EDITABLES, CLAVES_LISTAS, CLAVES_LISTAS_DE_TEXTO, type OperacionFicha } from "./edicion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
-
-/**
- * Modelo y esfuerzo que eligió el equipo en la barra del agente, para el
- * ideador y las respuestas en el hilo. El servidor los valida contra los
- * permitidos y cae a los de por defecto si no sirven.
- */
-export const eleccionModeloSchema = z.object({
-  modelo: z.string().max(200).optional(),
-  esfuerzo: z.enum(Object.values(ESFUERZOS)).optional(),
-});
-export type EleccionModelo = z.infer<typeof eleccionModeloSchema>;
-
-/**
- * En qué hilo se escribe: uno que ya existe, uno nuevo que abre este envío
- * (con el id que generó el navegador) o, con `hiloId` null, el principal.
- */
-export const hiloDestinoSchema = z.object({
-  hiloId: z.uuid().nullable(),
-  hiloNuevo: z.boolean().default(false),
-});
 
 export const solicitudIdeaSchema = z.object({
   proyectoId: z.uuid(),

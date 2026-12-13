@@ -7,7 +7,7 @@ import type {
   PartidaPresupuesto,
   Presupuesto,
 } from "@/db/schema";
-import { TARIFA_IVA } from "./calculo";
+import { TARIFA_IVA } from "@/features/presupuesto/domain/calculo";
 
 /**
  * Lo que propone el agente presupuestador y cómo se vuelve presupuesto. El

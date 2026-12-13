@@ -6,8 +6,8 @@ import type { FuenteCifra } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../edicion";
-import { pesos, porcentaje } from "../pesos";
-import { leerCifra } from "../leer-cifra";
+import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
+import { leerCifra } from "@/features/presupuesto/domain/leer-cifra";
 import { OrigenCifra } from "./origen-cifra";
 
 /** Qué cifra cambia la celda: la edición sin el valor, que pone la persona. */

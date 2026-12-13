@@ -15,8 +15,8 @@ import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/sc
 import type { OpcionModelo } from "@/features/chat/types";
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
-import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/ideacion/components/piezas-hilo";
-import { SelectorHilos } from "@/features/ideacion/components/selector-hilos";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";

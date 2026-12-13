@@ -2,7 +2,7 @@ import "server-only";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
 import type { HojaFormato } from "../catalogo";
-import { decodificarXml, escaparXml } from "./xml";
+import { decodificarXml, escaparXml } from "@/lib/documentos/xml";
 
 /**
  * Lectura y llenado de los formatos en Excel de la ART. Se lee con SheetJS,

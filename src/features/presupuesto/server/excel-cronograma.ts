@@ -1,7 +1,7 @@
 import "server-only";
 import type { ActividadCronograma, Cronograma } from "@/db/schema";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "../catalogo";
-import { finDe, mesDe, resumenCronograma, SEMANAS_EN_PLANTILLA, SEMANAS_POR_MES, type Tramo } from "../cronograma";
+import { finDe, mesDe, resumenCronograma, SEMANAS_EN_PLANTILLA, SEMANAS_POR_MES, type Tramo } from "@/features/presupuesto/domain/cronograma";
 import { abrirLibro, agregarRelleno, altoPara, cerrarLibro, letraColumna, rehacerHoja, type Celda, type FilaNueva } from "./hoja-xlsx";
 
 /**

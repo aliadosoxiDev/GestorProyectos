@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
-import { esQuitada } from "./conservar-ediciones";
+import { esQuitada } from "@/features/presupuesto/domain/conservar-ediciones";
 
 /**
  * Lo que el equipo cambia a mano en el presupuesto: una cifra a la vez, el

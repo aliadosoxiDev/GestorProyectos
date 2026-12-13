@@ -25,6 +25,7 @@ src/
     schema/                 Un archivo por entidad + relaciones.ts; index.ts los reúne
   features/<nombre>/
     actions.ts              Server Actions ("use server"): validan sesión y entrada, orquestan
+    domain/                 Reglas de negocio puras cuando la feature las necesita
     data/                   Consultas Drizzle, un archivo por operación (crear-proyecto.ts…)
     server/                 Terceros y orquestación: IA, Storage, servicios externos
     components/ hooks/      UI de la feature (puede ir al navegador)
@@ -32,7 +33,7 @@ src/
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
     ai/                     Modelos por rol (`models.ts`), búsqueda en internet y reparto del expediente
-    documentos/             Extracción de texto de PDF, Word, Excel, CSV y texto plano
+    documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV y texto plano
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)
     storage.ts              Bucket privado de documentos
@@ -54,6 +55,10 @@ render.yaml                 Blueprint de Render para services/latex (solo cambio
 infra/langfuse/             Langfuse local en Docker Compose (solo desarrollo)
 infra/searxng/              SearXNG local en Docker Compose: búsqueda en internet del worker local (solo desarrollo)
 ```
+
+`src/features/conversaciones/` reúne la creación y consulta de hilos, los mensajes,
+la selección de modelo y los componentes que comparten los agentes de las distintas fases.
+Las operaciones de edición y revisión de una idea siguen en `ideacion/`.
 
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
 opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,
@@ -171,6 +176,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `server/` habla con terceros (IA, Storage, Inngest) y compone pasos. Un módulo que
   lee la BD y luego llama a un proveedor va en `server/`. Las features solo dependen
   de las declaradas en `DEPENDENCIAS` de `test/arquitectura.test.ts`.
+- **Reglas de negocio.** En `domain/` van los cálculos y validaciones sin efectos externos.
+  En ejecución solo dependen de otros módulos de dominio y de Zod. Se permiten tipos
+  compartidos con `import type`. Ver `src/features/presupuesto/domain/`.
 - **Sesión en el punto de entrada.** Las páginas, route handlers y cada Server Action
   llaman a `requireUser()` antes de usar `data/`. Los módulos de `data/` no validan
   sesión para que Inngest pueda reutilizarlos. Las tablas tienen RLS activo sin

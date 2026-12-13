@@ -1,5 +1,5 @@
 import { channel } from "inngest/realtime";
-import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/ideacion/canal";
+import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
 
 /**
  * Lo que Hugo va escribiendo en un hilo de Estructuración o Formulación, para

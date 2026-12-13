@@ -1,5 +1,5 @@
 import type { DatosMensajeHilo, FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
-import { ESPERA_RESPUESTA_HUGO_MS } from "./conversacion";
+import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 
 /** Nombre del hilo que tiene todo proyecto: donde se ideó la primera vez. */
 export const TITULO_HILO_PRINCIPAL = "Hilo principal";

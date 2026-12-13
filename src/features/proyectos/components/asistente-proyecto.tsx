@@ -33,7 +33,7 @@ import { PasoEvaluar } from "./asistente/paso-evaluar";
 import { PasoExpediente } from "./asistente/paso-expediente";
 import { PasoUbicacion } from "./asistente/paso-ubicacion";
 import { ResumenProyecto } from "./asistente/resumen-proyecto";
-import { LectorExpediente, type ArchivoLeido, type Propuesta } from "./lector-expediente";
+import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
 
 const PASO_EXPEDIENTE = 3;
 

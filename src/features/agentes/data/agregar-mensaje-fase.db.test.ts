@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { hilos, mensajesFase, type MensajeFase } from "@/db/schema";
-import { asegurarHiloPrincipal } from "@/features/ideacion/data/asegurar-hilo-principal";
+import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { agregarMensajeFase } from "./agregar-mensaje-fase";
 import { anotarAccionMensaje } from "./anotar-accion-mensaje";

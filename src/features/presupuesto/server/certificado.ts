@@ -1,9 +1,9 @@
 import "server-only";
 import JSZip from "jszip";
 import type { Presupuesto } from "@/db/schema";
-import { escribirDocx, parrafosDocx } from "@/features/formatos/server/docx";
-import { escaparXml } from "@/features/formatos/server/xml";
-import { pesos } from "../pesos";
+import { escribirDocx, parrafosDocx } from "@/lib/documentos/docx";
+import { escaparXml } from "@/lib/documentos/xml";
+import { pesos } from "@/features/presupuesto/domain/pesos";
 
 /**
  * El certificado de precios unitarios (`CERT PRECIOS UNIT .docx`): la

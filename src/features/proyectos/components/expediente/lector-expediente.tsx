@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { prepararSubidaBorrador, quitarArchivoBorrador } from "../actions";
-import type { CampoLectura, EventoLectura, ValorLectura } from "../lectura-expediente";
-import { archivoBorradorSchema, type archivoLeidoSchema, TIPOS_PERMITIDOS } from "../schemas";
+import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
+import type { CampoLectura, EventoLectura, ValorLectura } from "@/features/proyectos/lectura-expediente";
+import { archivoBorradorSchema, type archivoLeidoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/icono-documento";
 import { archivosSoltados, esDeSistema } from "./subir-documentos";
 

@@ -1,4 +1,4 @@
-import type { DocumentoVisor } from "../types";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import { ListaExpediente } from "./lista-expediente";
 import { SubirDocumentos } from "./subir-documentos";
 

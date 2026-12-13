@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ActividadCronograma, Cronograma, EquipoCosteado, Presupuesto } from "@/db/schema";
 import { ETAPAS_CRONOGRAMA } from "./catalogo";
-import { finDe, resumenCronograma, SEMANAS_POR_MES } from "./cronograma";
+import { finDe, resumenCronograma, SEMANAS_POR_MES } from "@/features/presupuesto/domain/cronograma";
 import { asignadorDeIds, citaDelExpediente, fuenteCifra } from "./propuesta";
 
 /**

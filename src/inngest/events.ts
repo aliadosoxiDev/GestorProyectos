@@ -1,6 +1,6 @@
 import { eventType } from "inngest";
 import { z } from "zod";
-import { eleccionModeloSchema } from "@/features/ideacion/schemas";
+import { eleccionModeloSchema } from "@/features/conversaciones/schemas";
 
 /** Se pide una evaluación de completitud del expediente. */
 export const evaluacionSolicitada = eventType("evaluacion/solicitada", {

@@ -6,11 +6,12 @@ import { useRealtime } from "inngest/react";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import type { Ideacion, MensajeHilo, PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { canalHiloIdea, edicionEnVivoSchema, listoEnVivoSchema } from "../canal";
+import { listoEnVivoSchema } from "@/features/conversaciones/canal";
+import { canalHiloIdea, edicionEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
 import { quitarCitas } from "../citas";
 import type { CampoEditable } from "../edicion";
-import { mensajesPendientes } from "../mensajes-hilo";
+import { mensajesPendientes } from "@/features/conversaciones/mensajes-hilo";
 import {
   avanzar,
   clavesEditadas,

@@ -37,10 +37,12 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
   // proyectos, los catálogos y la biblioteca de referencia.
   chat: ["catalogos", "proyectos", "referencia"],
+  // Hilos, mensajes, elección del modelo y piezas de interfaz comunes a los agentes.
+  conversaciones: ["chat"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
   // Corre con el modelo y el esfuerzo que se eligen como en el chat.
-  ideacion: ["catalogos", "chat", "proyectos", "referencia"],
+  ideacion: ["catalogos", "chat", "conversaciones", "proyectos", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -57,12 +59,11 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
-  // Los Excel y el certificado se escriben con las herramientas de formatos.
-  presupuesto: ["catalogos", "formatos", "proyectos", "referencia"],
-  // Hilos de los agentes de Estructuración y Formulación: reutilizan el motor,
-  // los hilos y las piezas del ideador, leen el expediente, la evaluación, el
+  presupuesto: ["catalogos", "proyectos", "referencia"],
+  // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
+  // y las piezas de conversación, leen el expediente, la evaluación, el
   // presupuesto y el documento técnico, y lanzan sus corridas.
-  agentes: ["catalogos", "chat", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
+  agentes: ["catalogos", "chat", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
 };
 
 /**
@@ -320,6 +321,29 @@ describe("arquitectura", () => {
     expect(encontrarCiclo(DEPENDENCIAS)).toBeNull();
   });
 
+  it("no hay ciclos de ejecución entre archivos de src", () => {
+    const grafo: Record<string, string[]> = {};
+    for (const archivo of TODOS) {
+      if (/\.test\.tsx?$/.test(archivo)) continue;
+      grafo[rel(archivo)] = imports(archivo).flatMap((imp) => {
+        if (imp.soloTipos) return [];
+        const destino = resolverArchivo(archivo, imp.especificador);
+        return destino ? [rel(destino)] : [];
+      });
+    }
+    expect(encontrarCiclo(grafo)).toBeNull();
+  });
+
+  it("domain/ solo ejecuta reglas del dominio y validaciones de Zod", () => {
+    const violaciones = DE_FEATURES.filter((a) => rel(a).includes("/domain/") && !/\.test\.tsx?$/.test(a))
+      .flatMap((archivo) =>
+        imports(archivo)
+          .filter((i) => !i.soloTipos && i.especificador !== "zod" && !i.destino?.match(/^src\/features\/[^/]+\/domain\//))
+          .map((i) => `${rel(archivo)} → ${i.especificador}`),
+      );
+    expect(violaciones).toEqual([]);
+  });
+
   it("las features solo dependen de las declaradas", () => {
     const violaciones = DE_FEATURES.flatMap((archivo) => {
       const propia = featureDe(rel(archivo))!;
@@ -331,9 +355,9 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
-  it("src/components/ no depende de ninguna feature", () => {
+  it("src/components/ y src/hooks/ no dependen de ninguna feature", () => {
     // UI genérica: si necesita algo de una feature (aunque sea un tipo), es UI de esa feature.
-    const violaciones = TODOS.filter((a) => rel(a).startsWith("src/components/")).flatMap((archivo) =>
+    const violaciones = TODOS.filter((a) => /^src\/(components|hooks)\//.test(rel(a))).flatMap((archivo) =>
       imports(archivo)
         .filter((i) => featureDe(`${i.destino ?? ""}/`) !== null)
         .map((i) => `${rel(archivo)} → ${i.especificador}`),

@@ -20,14 +20,16 @@ import { obtenerIndice } from "@/features/referencia/server/indice";
 import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { limpiarOpciones, textoHistoria, type VersionEnCadena } from "../conversacion";
+import { limpiarOpciones } from "@/features/conversaciones/conversacion";
+import { textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
-import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type EleccionModelo, type RespuestaHilo } from "../schemas";
+import { type EleccionModelo } from "@/features/conversaciones/schemas";
+import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type RespuestaHilo } from "../schemas";
 import { depurarHallazgos, frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "../trabajo-hilo";
 import { validarPerfil } from "./agente-validador";
 import { herramientasFicha } from "./herramientas-ficha";
-import { modeloElegido } from "./modelo-elegido";
+import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).

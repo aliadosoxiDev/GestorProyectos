@@ -3,10 +3,10 @@
 import { refresh } from "next/cache";
 import { getClientSubscriptionToken } from "inngest/react";
 import { z } from "zod";
-import { asegurarHiloPrincipal } from "@/features/ideacion/data/asegurar-hilo-principal";
-import { crearHilo } from "@/features/ideacion/data/crear-hilo";
-import { obtenerHilo } from "@/features/ideacion/data/obtener-hilo";
-import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/ideacion/mensajes-hilo";
+import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
+import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
+import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
+import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/mensajes-hilo";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
 import { faseMensaje, formulacionEditada } from "@/inngest/events";

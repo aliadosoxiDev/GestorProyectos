@@ -82,7 +82,7 @@ Reglas:
 
 1. **Datos estructurados como fuente de verdad**, no el Excel: la tabla `presupuestos`, una fila
    por proyecto con el presupuesto y el cronograma en `jsonb` (tipos en `db/schema/presupuestos.ts`).
-   Solo guarda insumos, los valores los calcula `features/presupuesto/calculo.ts`. Cada guardado
+   Solo guarda insumos, los valores los calcula `features/presupuesto/domain/calculo.ts`. Cada guardado
    sube `version` y no se guarda si alguien guardó después de leer, así una corrida de Hugo y una
    edición del equipo no se pisan. Los Excel y el certificado se generan desde ahí al
    descargarlos, así llevan lo último que corrigió el equipo. No entran al expediente: Hugo lee el
@@ -100,7 +100,7 @@ Reglas:
 
 ## Pasos
 
-1. Hecho: esquema, cálculo con las fórmulas de la plantilla (`features/presupuesto/calculo.ts`),
+1. Hecho: esquema, cálculo con las fórmulas de la plantilla (`features/presupuesto/domain/calculo.ts`),
    alertas (`alertas.ts`), resumen del cronograma (`cronograma.ts`), lectura del rango de costo de
    la ficha (`rango-costo.ts`) y la regla de conservar lo que escribió el equipo al volver a armar
    (`conservar-ediciones.ts`), con tests.

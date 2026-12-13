@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
+import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";

@@ -4,9 +4,9 @@ import { db } from "@/db";
 import { ideaciones, mensajesHilo, type MensajeIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { filaAMensaje } from "../mensajes-hilo";
-import { asegurarHiloPrincipal } from "./asegurar-hilo-principal";
-import { crearHilo } from "./crear-hilo";
+import { filaAMensaje } from "@/features/conversaciones/mensajes-hilo";
+import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
+import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
 import { crearIdeacion } from "./crear-ideacion";
 import { deshacerEdicionIdea } from "./deshacer-edicion-idea";
 

@@ -10,30 +10,22 @@ import { canalHiloIdea } from "./canal";
 import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
-import { asegurarHiloPrincipal } from "./data/asegurar-hilo-principal";
-import { crearHilo } from "./data/crear-hilo";
+import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
+import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
 import { crearIdeacion } from "./data/crear-ideacion";
 import { deshacerEdicionIdea } from "./data/deshacer-edicion-idea";
 import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
-import { obtenerHilo } from "./data/obtener-hilo";
+import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
 import { obtenerIdeacion } from "./data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./estados";
-import { RESPUESTA_DETENIDA, tituloDeHilo } from "./mensajes-hilo";
+import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/mensajes-hilo";
 import { conNota, resolverRespuestas } from "./preguntas";
-import {
-  cancelarIdeaSchema,
-  deshacerEdicionSchema,
-  detenerRespuestaSchema,
-  mensajeIdeaSchema,
-  respuestasIdeaSchema,
-  revisionIdeaSchema,
-  solicitudIdeaSchema,
-  type EleccionModelo,
-} from "./schemas";
+import { type EleccionModelo } from "@/features/conversaciones/schemas";
+import { cancelarIdeaSchema, deshacerEdicionSchema, detenerRespuestaSchema, mensajeIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
 

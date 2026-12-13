@@ -1,7 +1,7 @@
 import type { FaseProyecto, FilaPresupuesto, OpcionVinculacion } from "@/db/schema";
-import { alertasPresupuesto } from "./alertas";
-import { calcularPresupuesto } from "./calculo";
-import { pesos } from "./pesos";
+import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
+import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
+import { pesos } from "@/features/presupuesto/domain/pesos";
 
 /** Cómo se ve el paso de presupuesto y cronograma en la ruta de Estructuración. */
 export type EstadoPasoPresupuesto = { estado: "hecho" | "actual" | "pendiente" | "alerta"; detalle: string };

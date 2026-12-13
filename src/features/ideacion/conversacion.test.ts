@@ -1,18 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
-import {
-  cadenaDeVersiones,
-  limpiarOpciones,
-  MAX_MENSAJES_HILO,
-  mensajesParaHugo,
-  MAX_OPCIONES,
-  MAX_TEXTO_MENSAJE,
-  notaDeEdicion,
-  pasoDelAjuste,
-  respuestaGuardada,
-  textoHistoria,
-  type VersionEnCadena,
-} from "./conversacion";
+import { limpiarOpciones, MAX_OPCIONES, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
+import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,

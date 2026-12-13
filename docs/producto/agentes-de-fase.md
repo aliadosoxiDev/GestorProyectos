@@ -14,7 +14,7 @@ en `features/agentes/`.
   Van en la tabla `hilos` con su fase y sus mensajes en `mensajes_fase`, aparte de `mensajes_hilo`
   porque no cuelgan de una versión de la idea.
 - El componente es `AgenteFase` (`features/agentes/components/agente-fase.tsx`) y usa las mismas
-  piezas que el ideador (`features/ideacion/components/piezas-hilo.tsx`): burbujas del equipo,
+  piezas que el ideador (`features/conversaciones/components/piezas-hilo.tsx`): burbujas del equipo,
   respuestas de Hugo en Markdown, la línea plegada con lo que hizo y las respuestas sugeridas bajo
   su última respuesta.
 - Sobre el compositor va el **estado de la etapa** en una línea (`features/agentes/etapa.ts`): lo

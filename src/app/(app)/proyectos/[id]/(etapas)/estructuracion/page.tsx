@@ -12,7 +12,7 @@ import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presup
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/paso";
-import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
+import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
 import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";

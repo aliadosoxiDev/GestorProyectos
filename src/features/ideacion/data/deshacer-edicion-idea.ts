@@ -3,7 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo } from "@/db/schema";
 import { revertirEdicion } from "../edicion";
-import { filaAMensaje, mensajesPendientes } from "../mensajes-hilo";
+import { filaAMensaje, mensajesPendientes } from "@/features/conversaciones/mensajes-hilo";
 
 /**
  * Devuelve a su texto anterior los campos que Hugo cambió con un mensaje del

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
 import { MarkdownIA } from "@/components/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/ideacion/canal";
+import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
 import { tokenHiloFase } from "../actions";
 import { canalHiloFase } from "../canal";
 

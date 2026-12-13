@@ -18,7 +18,7 @@ import { formatosArrancando, formatosEnProceso } from "@/features/formatos/estad
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
-import { listarHilos } from "@/features/ideacion/data/listar-hilos";
+import { listarHilos } from "@/features/conversaciones/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
 import { estadoAgenteIdeacion } from "@/features/ideacion/estados";

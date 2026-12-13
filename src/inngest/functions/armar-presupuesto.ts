@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/features/ideacion/investigacion";
-import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/conservar-ediciones";
+import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/estado";
-import { hoyEnColombia } from "@/features/presupuesto/fecha";
+import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
@@ -35,7 +35,7 @@ const INTENTOS_GUARDADO = 3;
  *   cronograma → guardado sin pisar lo que escribió el equipo.
  *
  * Las cuentas no las hace el modelo: el presupuesto solo guarda insumos y
- * `features/presupuesto/calculo.ts` saca los totales.
+ * `features/presupuesto/domain/calculo.ts` saca los totales.
  */
 export const armarPresupuestoFn = inngest.createFunction(
   {

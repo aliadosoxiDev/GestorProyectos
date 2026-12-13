@@ -14,7 +14,7 @@ import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { estadoPasoIdea, ideacionEnProceso, ideacionVencida } from "@/features/ideacion/estados";
-import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
+import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
 import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";

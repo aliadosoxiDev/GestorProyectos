@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { formatoTamano } from "@/lib/formato";
-import type { DocumentoVisor, TextoVisorDocumento } from "../types";
+import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/icono-documento";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);

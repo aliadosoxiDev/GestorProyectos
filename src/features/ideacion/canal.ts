@@ -1,10 +1,7 @@
 import { channel } from "inngest/realtime";
 import { z } from "zod";
+import { textoEnVivoSchema, listoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
 
-export const textoEnVivoSchema = z.object({ mensajeId: z.string(), texto: z.string() });
-export const listoEnVivoSchema = z.object({ mensajeId: z.string() });
-/** Los pasos de Hugo hasta ahora, como frases, para la línea de trabajo mientras contesta. */
-export const trabajoEnVivoSchema = z.object({ mensajeId: z.string(), pasos: z.array(z.string()) });
 export const edicionEnVivoSchema = z.object({
   mensajeId: z.string(),
   cambios: z.array(z.object({ campo: z.string(), indice: z.number().nullable(), texto: z.string() })),

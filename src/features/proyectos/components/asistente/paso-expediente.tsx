@@ -1,5 +1,5 @@
 import type { DocumentoVisor } from "../../types";
-import { SubirDocumentos } from "../subir-documentos";
+import { SubirDocumentos } from "@/features/proyectos/components/expediente/subir-documentos";
 import { ListaDocumentos } from "./lista-documentos";
 
 export function PasoExpediente({

@@ -1,8 +1,8 @@
 import type { ApartadoDocumento, BloqueDocumento, Cronograma, Presupuesto } from "@/db/schema";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, TARIFA_GMF } from "@/features/presupuesto/calculo";
+import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, TARIFA_GMF } from "@/features/presupuesto/domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "@/features/presupuesto/catalogo";
-import { finDe, mesDe, SEMANAS_POR_MES } from "@/features/presupuesto/cronograma";
-import { pesos, porcentaje } from "@/features/presupuesto/pesos";
+import { finDe, mesDe, SEMANAS_POR_MES } from "@/features/presupuesto/domain/cronograma";
+import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
 import type { SalidaGrupo } from "./schemas";
 
