@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/features/ideacion/investigacion";
-import { conservarEdicionesDelEquipo } from "@/features/presupuesto/conservar-ediciones";
+import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/conservar-ediciones";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
@@ -13,8 +13,9 @@ import {
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
 } from "@/features/presupuesto/propuesta";
-import { presupuestoSchema } from "@/features/presupuesto/schemas";
-import { proponerPresupuesto } from "@/features/presupuesto/server/agente-presupuestador";
+import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/propuesta-cronograma";
+import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
+import { proponerCronograma, proponerPresupuesto } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
@@ -28,14 +29,14 @@ const hoyEnColombia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Americ
 const INTENTOS_GUARDADO = 3;
 
 /**
- * Hugo arma el presupuesto de un proyecto en Estructuración:
- *   expediente y ficha → partidas con lo que trae el expediente → precios
- *   que faltan buscados en internet, por lotes → guardado sin pisar lo que
- *   escribió el equipo.
+ * Hugo arma el presupuesto y el cronograma de un proyecto en Estructuración:
+ *   expediente y ficha → partidas con lo que trae el expediente → a la par,
+ *   el cronograma con los componentes y los precios que faltan buscados en
+ *   internet, por lotes → meses de gerencia, interventoría y fiducia desde el
+ *   cronograma → guardado sin pisar lo que escribió el equipo.
  *
  * Las cuentas no las hace el modelo: el presupuesto solo guarda insumos y
- * `features/presupuesto/calculo.ts` saca los totales. El cronograma se arma
- * aparte (paso 3 del plan): aquí se conserva el que hubiera.
+ * `features/presupuesto/calculo.ts` saca los totales.
  */
 export const armarPresupuestoFn = inngest.createFunction(
   {
@@ -90,7 +91,28 @@ export const armarPresupuestoFn = inngest.createFunction(
     const lotes = Array.from({ length: Math.ceil(pendientes.length / PRECIOS_POR_LOTE) }, (_, i) =>
       pendientes.slice(i * PRECIOS_POR_LOTE, (i + 1) * PRECIOS_POR_LOTE),
     );
-    const buscados = await Promise.all(
+    // El cronograma necesita los componentes y corre a la par de la búsqueda de precios.
+    const cronogramaPropuesto = step.run("proponer-cronograma", async () => {
+      const insumos = await obtenerInsumosPresupuesto(proyectoId);
+      if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
+      try {
+        const resultado = await proponerCronograma(insumos, propuesto.presupuesto);
+        const cronograma = cronogramaDePropuesta(resultado.propuesta, {
+          anterior: insumos.cronogramaAnterior,
+          presupuesto: propuesto.presupuesto,
+          documentos: insumos.documentos.map((d) => d.nombre),
+          fecha: propuesto.fecha,
+          nuevoId: randomUUID,
+        });
+        return { cronograma, observaciones: resultado.propuesta.observaciones, usage: resultado.usage };
+      } catch (err) {
+        if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
+        throw err;
+      } finally {
+        await flushTelemetria();
+      }
+    });
+    const busquedas = Promise.all(
       lotes.map((lote, i) =>
         step.run(`buscar-precios-${i + 1}`, async () => {
           const insumos = await obtenerInsumosPresupuesto(proyectoId);
@@ -103,6 +125,7 @@ export const armarPresupuestoFn = inngest.createFunction(
         }),
       ),
     );
+    const [propuestaCronograma, buscados] = await Promise.all([cronogramaPropuesto, busquedas]);
 
     const consultadas = new Set(buscados.flatMap((b) => b?.fuentes ?? []).map(claveUrl).filter((u) => u !== null));
     const { presupuesto, descartados } = aplicarPrecios(
@@ -115,6 +138,7 @@ export const armarPresupuestoFn = inngest.createFunction(
     const sinBuscar = buscados.some((b) => b === null);
     const observaciones = [
       ...propuesto.observaciones,
+      ...propuestaCronograma.observaciones,
       ...(pendientes.length > 0 && sinBuscar
         ? ["Los precios que no trae el expediente no se buscaron: el proveedor de IA activo no busca en internet."]
         : []),
@@ -122,20 +146,25 @@ export const armarPresupuestoFn = inngest.createFunction(
 
     return step.run("guardar-presupuesto", async () => {
       const valido = presupuestoSchema.parse(presupuesto);
+      const cronogramaValido = cronogramaSchema.parse(propuestaCronograma.cronograma);
+      const usos = [propuesto.usage, propuestaCronograma.usage, ...buscados.map((b) => b?.usage ?? { entrada: 0, salida: 0 })];
       const corrida = {
         modelo: propuesto.modelo,
-        tokensEntrada: propuesto.usage.entrada + buscados.reduce((t, b) => t + (b?.usage.entrada ?? 0), 0),
-        tokensSalida: propuesto.usage.salida + buscados.reduce((t, b) => t + (b?.usage.salida ?? 0), 0),
+        tokensEntrada: usos.reduce((t, u) => t + u.entrada, 0),
+        tokensSalida: usos.reduce((t, u) => t + u.salida, 0),
         observaciones,
         documentosOmitidos: propuesto.omitidos,
       };
       // Si el equipo guardó mientras Hugo trabajaba, se vuelve a leer y se respeta su cambio.
       for (let intento = 0; intento < INTENTOS_GUARDADO; intento++) {
         const actual = await obtenerPresupuesto(proyectoId);
+        // Los meses vacíos se llenan con el cronograma que queda, con lo que el equipo haya cambiado.
+        const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
+        const nuevo = completarMeses(valido, cronograma);
         const guardado = await guardarPresupuesto({
           proyectoId,
-          presupuesto: actual?.presupuesto ? conservarEdicionesDelEquipo(actual.presupuesto, valido) : valido,
-          cronograma: actual?.cronograma ?? { actividades: [] },
+          presupuesto: actual?.presupuesto ? conservarEdicionesDelEquipo(actual.presupuesto, nuevo) : nuevo,
+          cronograma,
           version: actual?.version ?? 0,
           editadoPor: null,
           corrida,

@@ -1,4 +1,4 @@
-import type { ComponentePresupuesto, EquipoCosteado, FuenteCifra, PartidaPresupuesto, Presupuesto } from "@/db/schema";
+import type { ComponentePresupuesto, Cronograma, EquipoCosteado, FuenteCifra, PartidaPresupuesto, Presupuesto } from "@/db/schema";
 
 /**
  * Al volver a armar el presupuesto (por ejemplo, después de subir una
@@ -85,4 +85,24 @@ function conservarEquipo(anterior: EquipoCosteado | null, nuevo: EquipoCosteado 
       }
     : nuevo;
   return { ...base, integrantes };
+}
+
+/**
+ * Igual para el cronograma: una actividad que el equipo editó o agregó se
+ * queda como la dejó, en su lugar si Hugo la sigue proponiendo y al final de
+ * su sección si no. Las demás son las nuevas de Hugo.
+ */
+export function conservarCronogramaDelEquipo(anterior: Cronograma | null, nuevo: Cronograma): Cronograma {
+  const delEquipoPorId = new Map((anterior?.actividades ?? []).filter((a) => delEquipo(a.fuente)).map((a) => [a.id, a]));
+  if (delEquipoPorId.size === 0) return nuevo;
+
+  const actividades = nuevo.actividades.map((a) => delEquipoPorId.get(a.id) ?? a);
+  const presentes = new Set(nuevo.actividades.map((a) => a.id));
+  for (const a of delEquipoPorId.values()) {
+    if (presentes.has(a.id)) continue;
+    const ultimaDeSuEtapa = actividades.findLastIndex((x) => x.etapa === a.etapa);
+    if (ultimaDeSuEtapa === -1) actividades.push(a);
+    else actividades.splice(ultimaDeSuEtapa + 1, 0, a);
+  }
+  return { actividades };
 }

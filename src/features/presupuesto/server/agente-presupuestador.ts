@@ -1,7 +1,8 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type FilePart, type TextPart } from "ai";
-import type { PerfilIdea, Presupuesto, Proyecto } from "@/db/schema";
+import type { z } from "zod";
+import type { Cronograma, PerfilIdea, Presupuesto, Proyecto } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -17,12 +18,13 @@ import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosPresupuesto } from "../data/obtener-insumos-presupuesto";
 import { propuestaPresupuestoSchema } from "../propuesta";
+import { propuestaCronogramaSchema } from "../propuesta-cronograma";
 
 /**
  * Lo que lee el presupuestador de la biblioteca: la norma de la modalidad (el
  * Anexo 1 solo en la sección de la línea), la estructura de costos de la
- * opción, la plantilla y el ejemplo de presupuesto y el modelo de certificado
- * de precios unitarios. Los textos se filtran aquí y no en el índice para no
+ * opción, las plantillas y los ejemplos de presupuesto y de cronograma y el
+ * modelo de certificado de precios unitarios. Los textos se filtran aquí y no en el índice para no
  * tocar lo que reciben los demás agentes.
  */
 const REFERENCIA_PRESUPUESTO = new Set([
@@ -35,6 +37,8 @@ const REFERENCIA_PRESUPUESTO = new Set([
   "plantilla-presupuesto",
   "ejemplo-presupuesto",
   "certificado-precios-unitarios",
+  "plantilla-cronograma",
+  "ejemplo-cronograma",
 ]);
 
 /** Parte de la ventana que puede ocupar la biblioteca. El resto es para el expediente. */
@@ -42,7 +46,7 @@ const PROPORCION_REFERENCIA = 0.3;
 
 export const INSTRUCCIONES = `Eres el presupuestador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
-Tu trabajo es armar el presupuesto del proyecto con la estructura de la plantilla de Aliados Oxi: componentes con sus ítems, y los costos transversales (gerencia, pólizas, encargo fiduciario, interventoría y rubro contingente). No calculas totales: el código hace todas las cuentas con las fórmulas de la plantilla. Tú propones las partidas y dices de dónde sale cada cifra.
+Tu trabajo es armar el presupuesto y el cronograma del proyecto. El presupuesto lleva la estructura de la plantilla de Aliados Oxi: componentes con sus ítems, y los costos transversales (gerencia, pólizas, encargo fiduciario, interventoría y rubro contingente). No calculas totales: el código hace todas las cuentas con las fórmulas de la plantilla. Tú propones las partidas y dices de dónde sale cada cifra.
 
 Qué se presupuesta:
 - En prefactibilidad, los estudios y diseños que faltan para estructurar el proyecto (topografía, suelos, diseños, diagnósticos y lo que pida el Anexo 1 para la línea y la tipología), no la obra ni la dotación.
@@ -61,12 +65,20 @@ De dónde salen las cifras:
 
 Estructura de costos (Anexos 13 y 23):
 - Gerencia e interventoría se costean con su equipo de trabajo: cargo, perfil, dedicación, valor mensual y meses, más factor multiplicador, logísticos y porcentajes de administración (y de utilidad en interventoría). No como un porcentaje del proyecto.
-- Los meses de cada persona no pasan de lo que dura el proyecto. Si no hay cronograma, estímalos con lo que trae el expediente y dilo en observaciones.
+- Los meses de cada persona y los del encargo fiduciario salen del cronograma, que se arma después: déjalos en null salvo que el expediente los fije. El código los llena con lo que dura cada una en el cronograma.
 - El factor multiplicador y los porcentajes van solo si el expediente o la norma los fijan, con su referencia. Si no, déjalos en null.
 - En Fiducia, gerencia, interventoría y encargo fiduciario son obligatorios. En Convenio, gerencia e interventoría van solo si la entidad las pide en el expediente, y el encargo fiduciario solo si hay interventoría.
 - El rubro contingente es como máximo el 10 % de los costos directos. Si el expediente no lo fija, propón uno y explica en observaciones por qué ese.
 
 Si te dan el presupuesto anterior del proyecto, usa el mismo id para el mismo componente, ítem o persona, y null para lo nuevo. No copies sus cifras: vuelve a sacarlas del expediente.
+
+Cronograma (cuando se te pida, después del presupuesto):
+- Sigue la plantilla de cronograma de Aliados Oxi: semanas desde la semana 1 del mes 0, cuatro por mes, hasta el mes 15, y sus cinco secciones (preparación, gerencia, interventoría, ejecución y cierre) con sus actividades fijas y responsables.
+- La plantilla es de Fiducia. En Convenio, quita lo que es de la fiducia y adapta los responsables a lo que dice la norma.
+- En ejecución, además de las actividades fijas, van las actividades propias del proyecto: cada componente del presupuesto tiene al menos una, enlazada con su id. Las actividades fijas no se enlazan.
+- Las duraciones salen del expediente si trae un cronograma, y si no, del alcance del presupuesto y de los tiempos que fije la norma (por ejemplo, los plazos para contratar la interventoría). El ejemplo de cronograma da la forma, no las duraciones de este proyecto.
+- El contrato de gerencia ("Inicio contrato gerencia") va hasta el acta de liquidación de la gerencia, y el acompañamiento de la interventoría hasta su liquidación, como en la plantilla y el ejemplo: cubren la ejecución y el cierre. Los meses que se pagan de cada una salen de ahí, y los de la fiducia, de lo que dura todo el proyecto.
+- Si te dan el cronograma anterior, usa el mismo id para la misma actividad.
 
 Escribe en español formal de Colombia.`;
 
@@ -120,13 +132,15 @@ function textoAnterior(anterior: Presupuesto | null): string {
   return `=== PRESUPUESTO ANTERIOR (solo para los ids) ===\n${lineas.join("\n")}`;
 }
 
+/** La biblioteca, el expediente y la ficha: lo mismo en las dos llamadas, para que la segunda lo lea del caché. */
+type ContextoPresupuesto = { partes: Array<TextPart | FilePart>; omitidos: string[] };
+
 /**
- * Lee el expediente y la ficha y propone el presupuesto, sin los precios que
- * hay que buscar. Los binarios del expediente se descargan aquí: debe
- * llamarse dentro del mismo paso de Inngest que llama al modelo.
+ * Arma el contexto de las llamadas. Los binarios del expediente se descargan
+ * aquí: debe llamarse dentro del mismo paso de Inngest que llama al modelo.
  */
-export async function proponerPresupuesto(insumos: InsumosPresupuesto) {
-  const { proyecto, idea, anterior } = insumos;
+async function contextoPresupuesto(insumos: InsumosPresupuesto): Promise<ContextoPresupuesto> {
+  const { proyecto, idea } = insumos;
   const catalogo = catalogoDe(proyecto);
   if (!catalogo) throw new Error(`El proyecto ${proyecto.id} no tiene modalidad, opción y fase`);
 
@@ -143,46 +157,89 @@ export async function proponerPresupuesto(insumos: InsumosPresupuesto) {
     entradas.length > 0
       ? await partesDeExpediente(entradas, { ...presupuesto, maxTokens: presupuesto.maxTokens - seleccion.tokens }, "un presupuesto")
       : { partes: [], omitidos: [] };
-  const ultima = expediente.at(-1);
-  if (ultima) ultima.providerOptions = CACHE;
 
-  const contenido: Array<TextPart | FilePart> = [
-    ...referencia,
-    {
-      type: "text",
-      text:
-        entradas.length > 0
-          ? "=== EXPEDIENTE DEL PROYECTO ===\nLos soportes que reunió el equipo. Cítalos por su nombre exacto."
-          : "=== EXPEDIENTE DEL PROYECTO ===\nNo hay documentos en el expediente.",
-    },
-    ...expediente,
-    {
-      type: "text",
-      text: [textoProyecto(proyecto), textoIdea(idea), textoAnterior(anterior), "Arma el presupuesto del proyecto."].filter(Boolean).join("\n\n"),
-    },
-  ];
+  return {
+    partes: [
+      ...referencia,
+      {
+        type: "text",
+        text:
+          entradas.length > 0
+            ? "=== EXPEDIENTE DEL PROYECTO ===\nLos soportes que reunió el equipo. Cítalos por su nombre exacto."
+            : "=== EXPEDIENTE DEL PROYECTO ===\nNo hay documentos en el expediente.",
+      },
+      ...expediente,
+      // Punto de caché al final de lo común: la llamada del cronograma lo relee a una décima parte del precio.
+      { type: "text", text: [textoProyecto(proyecto), textoIdea(idea)].join("\n\n"), providerOptions: CACHE },
+    ],
+    omitidos,
+  };
+}
 
+/** Una llamada con salida estructurada sobre el contexto común. */
+async function llamar<T>(
+  contexto: ContextoPresupuesto,
+  { pedido, schema, funcion }: { pedido: string; schema: z.ZodType<T>; funcion: string },
+) {
+  const resultado = await generateText({
+    model: await modelo("presupuestador"),
+    instructions: INSTRUCCIONES,
+    messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: pedido }] }],
+    output: Output.object({ schema }),
+    maxOutputTokens: 32_000,
+    providerOptions: opcionesAnthropic({ effort: "high" }),
+    telemetry: { functionId: funcion },
+  }).catch((err: unknown) => {
+    throw errorDeContexto(err, "un presupuesto") ?? err;
+  });
+  if (resultado.finishReason !== "stop") {
+    throw new Error(`${funcion} terminó con finishReason=${resultado.finishReason}`);
+  }
+  return {
+    salida: resultado.output,
+    usage: { entrada: resultado.totalUsage.inputTokens ?? 0, salida: resultado.totalUsage.outputTokens ?? 0 },
+  };
+}
+
+/** Lee el expediente y la ficha y propone el presupuesto, sin los precios que hay que buscar. */
+export async function proponerPresupuesto(insumos: InsumosPresupuesto) {
+  const contexto = await contextoPresupuesto(insumos);
   const idModelo = await nombreModelo("presupuestador");
-  return propagateAttributes({ traceName: "armar-presupuesto", sessionId: proyecto.id, tags: ["presupuestador"] }, async () => {
-    const resultado = await generateText({
-      model: await modelo("presupuestador"),
-      instructions: INSTRUCCIONES,
-      messages: [{ role: "user", content: contenido }],
-      output: Output.object({ schema: propuestaPresupuestoSchema }),
-      maxOutputTokens: 32_000,
-      providerOptions: opcionesAnthropic({ effort: "high" }),
-      telemetry: { functionId: "agente-presupuestador" },
-    }).catch((err: unknown) => {
-      throw errorDeContexto(err, "un presupuesto") ?? err;
+  return propagateAttributes({ traceName: "armar-presupuesto", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
+    const { salida, usage } = await llamar(contexto, {
+      pedido: [textoAnterior(insumos.anterior), "Arma el presupuesto del proyecto."].filter(Boolean).join("\n\n"),
+      schema: propuestaPresupuestoSchema,
+      funcion: "agente-presupuestador",
     });
-    if (resultado.finishReason !== "stop") {
-      throw new Error(`El presupuestador terminó con finishReason=${resultado.finishReason}`);
-    }
-    return {
-      propuesta: resultado.output,
-      modelo: idModelo,
-      omitidos,
-      usage: { entrada: resultado.totalUsage.inputTokens ?? 0, salida: resultado.totalUsage.outputTokens ?? 0 },
-    };
+    return { propuesta: salida, modelo: idModelo, omitidos: contexto.omitidos, usage };
+  });
+}
+
+/** Los componentes del presupuesto ya armado y el cronograma anterior, para el pedido del cronograma. */
+function pedidoCronograma(presupuesto: Presupuesto, anterior: Cronograma | null): string {
+  const componentes = presupuesto.componentes.map(
+    (c) => `- Componente ${c.id}: ${c.nombre}\n${c.partidas.map((p) => `  - ${p.concepto} (${p.cantidad ?? "sin cantidad"} ${p.unidad})`).join("\n")}`,
+  );
+  const equipos = [
+    presupuesto.gerencia ? "Lleva gerencia." : "No lleva gerencia.",
+    presupuesto.interventoria ? "Lleva interventoría." : "No lleva interventoría.",
+    presupuesto.encargoFiduciario ? "Lleva encargo fiduciario." : "No lleva encargo fiduciario.",
+  ];
+  const previo = anterior?.actividades.length
+    ? `\n\n=== CRONOGRAMA ANTERIOR (solo para los ids) ===\n${anterior.actividades.map((a) => `- Actividad ${a.id}: ${a.nombre}`).join("\n")}`
+    : "";
+  return `=== PRESUPUESTO YA ARMADO ===\n${componentes.join("\n")}\n${equipos.join(" ")}${previo}\n\nArma el cronograma del proyecto.`;
+}
+
+/** Con el presupuesto ya armado, propone el cronograma sobre el mismo contexto. */
+export async function proponerCronograma(insumos: InsumosPresupuesto, presupuesto: Presupuesto) {
+  const contexto = await contextoPresupuesto(insumos);
+  return propagateAttributes({ traceName: "armar-cronograma", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
+    const { salida, usage } = await llamar(contexto, {
+      pedido: pedidoCronograma(presupuesto, insumos.cronogramaAnterior),
+      schema: propuestaCronogramaSchema,
+      funcion: "agente-cronograma",
+    });
+    return { propuesta: salida, usage };
   });
 }

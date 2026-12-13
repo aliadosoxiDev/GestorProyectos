@@ -77,6 +77,7 @@ export const actividadSchema = z.object({
   inicio: z.number().int().nonnegative(),
   semanas: z.number().int().positive(),
   componenteId: z.string().nullable(),
+  fuente: fuenteCifraSchema.nullable(),
 });
 
 export const cronogramaSchema = z

@@ -58,7 +58,7 @@ const integrantePropuestoSchema = z.object({
   perfil: z.string().describe("Formación y experiencia que pide el cargo."),
   dedicacion: z.number().describe("Fracción del tiempo, de 0 a 1. 0.5 es medio tiempo."),
   valorMensual: z.number().nullable().describe("Honorarios o salario mensual en pesos. Solo si está en el expediente. null si hay que buscarlo."),
-  meses: z.number().nullable().describe("Meses que trabaja en el proyecto."),
+  meses: z.number().nullable().describe("Meses que trabaja en el proyecto. null si el expediente no los fija: salen del cronograma."),
   referencia: referencia("el valor mensual y los meses"),
 });
 
@@ -93,7 +93,11 @@ export const propuestaPresupuestoSchema = z.object({
     .nullable()
     .describe("Pólizas de gerencia e interventoría. null si no van."),
   encargoFiduciario: z
-    .object({ valorMensual: z.number().nullable(), meses: z.number().nullable(), referencia: referencia("el valor") })
+    .object({
+      valorMensual: z.number().nullable(),
+      meses: z.number().nullable().describe("null si el expediente no los fija: salen del cronograma."),
+      referencia: referencia("el valor"),
+    })
     .nullable()
     .describe("Comisión de la fiducia. null si no va."),
   porcentajeContingente: z.number().describe("Rubro contingente en fracción de los costos directos: 0.05 es 5 %."),
@@ -125,7 +129,7 @@ export type PreciosEncontrados = z.infer<typeof preciosEncontradosSchema>;
 /* -------------------------------------------------------------------------- */
 
 /** Ids que ya existían: el modelo solo puede reutilizar estos, una vez cada uno. */
-function asignadorDeIds(validos: Iterable<string>, nuevoId: () => string) {
+export function asignadorDeIds(validos: Iterable<string>, nuevoId: () => string) {
   const libres = new Set(validos);
   return (propuesto: string | null) => {
     if (propuesto && libres.delete(propuesto)) return propuesto;
@@ -133,7 +137,7 @@ function asignadorDeIds(validos: Iterable<string>, nuevoId: () => string) {
   };
 }
 
-const fuente = (origen: FuenteCifra["origen"], ref: string | null, fecha: string): FuenteCifra => ({
+export const fuenteCifra = (origen: FuenteCifra["origen"], ref: string | null, fecha: string): FuenteCifra => ({
   origen,
   referencia: ref?.trim() || null,
   // La fecha de lo que trae el expediente es la del documento, que no se conoce aquí.
@@ -188,7 +192,7 @@ function convertirEquipo(
         dedicacion: Math.min(Math.max(fraccion(i.dedicacion) ?? 1, 0.01), 1),
         valorMensual,
         meses: noNegativo(i.meses),
-        fuente: fuente(origenDe(i.referencia, ctx), i.referencia, fecha),
+        fuente: fuenteCifra(origenDe(i.referencia, ctx), i.referencia, fecha),
       };
     }),
     factorMultiplicador: noNegativo(equipo.factorMultiplicador),
@@ -199,7 +203,7 @@ function convertirEquipo(
     },
     porcentajeAdministracion: fraccion(equipo.porcentajeAdministracion),
     porcentajeUtilidad: fraccion(equipo.porcentajeUtilidad),
-    fuente: fuente(origenDe(equipo.referencia, ctx), equipo.referencia, fecha),
+    fuente: fuenteCifra(origenDe(equipo.referencia, ctx), equipo.referencia, fecha),
   };
 }
 
@@ -246,22 +250,22 @@ export function presupuestoDePropuesta(
           flete: noNegativo(p.flete) ?? 0,
           cantidad,
           cantidadEstimada: cantidad !== null && !conDocumento,
-          fuentePrecio: valorUnitario === null ? null : fuente("expediente", p.referenciaPrecio, fecha),
-          fuenteCantidad: cantidad === null ? null : fuente(conDocumento ? "expediente" : "calculado", p.referenciaCantidad, fecha),
+          fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),
+          fuenteCantidad: cantidad === null ? null : fuenteCifra(conDocumento ? "expediente" : "calculado", p.referenciaCantidad, fecha),
         };
       }),
     }),
   );
 
   const polizas = propuesta.polizas
-    ? { valor: noNegativo(propuesta.polizas.valor), fuente: fuente(origenDe(propuesta.polizas.referencia, ctx), propuesta.polizas.referencia, fecha) }
+    ? { valor: noNegativo(propuesta.polizas.valor), fuente: fuenteCifra(origenDe(propuesta.polizas.referencia, ctx), propuesta.polizas.referencia, fecha) }
     : null;
   const fiducia = propuesta.encargoFiduciario;
   const encargoFiduciario = fiducia
     ? {
         valorMensual: noNegativo(fiducia.valorMensual),
         meses: noNegativo(fiducia.meses),
-        fuente: fuente(origenDe(fiducia.referencia, ctx), fiducia.referencia, fecha),
+        fuente: fuenteCifra(origenDe(fiducia.referencia, ctx), fiducia.referencia, fecha),
       }
     : null;
 
@@ -272,7 +276,7 @@ export function presupuestoDePropuesta(
     polizas,
     encargoFiduciario,
     porcentajeContingente: fraccion(propuesta.porcentajeContingente) ?? 0,
-    fuenteContingente: fuente(origenDe(propuesta.referenciaContingente, ctx), propuesta.referenciaContingente, fecha),
+    fuenteContingente: fuenteCifra(origenDe(propuesta.referenciaContingente, ctx), propuesta.referenciaContingente, fecha),
   };
 }
 

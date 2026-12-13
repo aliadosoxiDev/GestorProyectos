@@ -33,6 +33,7 @@ const actividad = (datos: Partial<ActividadCronograma>): ActividadCronograma => 
   inicio: 20,
   semanas: 8,
   componenteId: "c1",
+  fuente: null,
   ...datos,
 });
 

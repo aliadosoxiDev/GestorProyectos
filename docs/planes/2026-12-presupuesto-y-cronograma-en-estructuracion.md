@@ -113,9 +113,16 @@ Reglas:
    que de verdad consultó. Si la página trae el IVA incluido, el código lo quita. Al volver a armar
    reutiliza los precios que ya había buscado y conserva lo del equipo, también el contingente,
    que ahora guarda su origen. Las observaciones de Hugo y los documentos que no cupieron quedan
-   en la fila. El cronograma se conserva tal como estaba hasta el paso 3. Pendiente para el paso 4:
-   hoy un guardado del equipo deja el estado en `listo` aunque Hugo siga armando.
-3. Cronograma.
+   en la fila. Pendiente para el paso 4: hoy un guardado del equipo deja el estado en `listo`
+   aunque Hugo siga armando.
+3. Hecho: cronograma en la misma función, en un paso que corre a la par de la búsqueda de precios
+   y reutiliza del caché la biblioteca y el expediente de la llamada del presupuesto. El modelo da
+   mes, semana y duración de cada actividad con la plantilla y los componentes del presupuesto
+   (`propuesta-cronograma.ts`). El código calcula la semana de inicio, solo enlaza componentes que
+   existen, alarga hasta el cierre el contrato de gerencia y el acompañamiento de la interventoría
+   (como en la plantilla), conserva las actividades que editó el equipo y llena los meses de
+   gerencia, interventoría y fiducia con lo que duran en el cronograma. El presupuesto los deja
+   vacíos salvo que el expediente los fije, para que cuadren por construcción.
 4. Paso nuevo en la página de Estructuración con la tabla editable.
 5. Excel desde las plantillas y certificado de precios unitarios.
 6. Conectar evaluación y formulación.

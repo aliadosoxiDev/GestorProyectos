@@ -112,6 +112,8 @@ export type ActividadCronograma = {
   semanas: number;
   /** El componente del presupuesto que ejecuta. Solo en las actividades propias del proyecto. */
   componenteId: string | null;
+  /** De dónde salen las fechas: un cronograma del expediente, el equipo o Hugo. */
+  fuente: FuenteCifra | null;
 };
 
 export type Cronograma = { actividades: ActividadCronograma[] };

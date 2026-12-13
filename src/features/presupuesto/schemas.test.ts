@@ -18,7 +18,7 @@ describe("presupuestoSchema", () => {
 });
 
 describe("cronogramaSchema", () => {
-  const actividad = { id: "1.1", etapa: "preparacion", nombre: "Contrato de fiducia", responsable: "Contribuyente", inicio: 0, semanas: 4, componenteId: null };
+  const actividad = { id: "1.1", etapa: "preparacion", nombre: "Contrato de fiducia", responsable: "Contribuyente", inicio: 0, semanas: 4, componenteId: null, fuente: null };
 
   it("cuenta semanas enteras desde 0 y al menos una de duración", () => {
     expect(cronogramaSchema.safeParse({ actividades: [actividad] }).success).toBe(true);
