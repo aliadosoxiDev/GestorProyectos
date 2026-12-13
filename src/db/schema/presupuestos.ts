@@ -92,6 +92,8 @@ export type Presupuesto = {
   encargoFiduciario: { valorMensual: number | null; meses: number | null; fuente: FuenteCifra | null } | null;
   /** Fracción de los costos directos. Los Anexos 13 y 23 permiten hasta el 10 %. */
   porcentajeContingente: number;
+  /** De dónde sale el porcentaje: si lo fijó el equipo, volver a armar no lo cambia. */
+  fuenteContingente: FuenteCifra | null;
 };
 
 /** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/catalogo.ts`). */
@@ -137,6 +139,13 @@ export const presupuestos = pgTable(
     version: integer("version").notNull().default(0),
     /** Última persona que lo editó. Null si solo lo ha tocado Hugo. */
     editadoPor: usuario("editado_por"),
+    /**
+     * Lo que Hugo le dejó dicho al equipo en la última corrida: diferencias de
+     * un presupuesto recibido con sus propias sumas, supuestos, datos que faltan.
+     */
+    observaciones: text("observaciones").array().notNull().default([]),
+    /** Documentos del expediente que no cupieron en la última corrida. */
+    documentosOmitidos: text("documentos_omitidos").array().notNull().default([]),
     error: text("error"),
     modelo: text("modelo"),
     tokensEntrada: integer("tokens_entrada").notNull().default(0),

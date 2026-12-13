@@ -33,6 +33,7 @@ const sinTransversales: Presupuesto = {
   polizas: null,
   encargoFiduciario: null,
   porcentajeContingente: 0,
+  fuenteContingente: null,
 };
 
 /** Diferencia menor a un peso: el ejemplo redondea en las celdas intermedias. */
@@ -104,6 +105,7 @@ describe("calcularPresupuesto", () => {
       polizas: { valor: 10_000, fuente: null },
       encargoFiduciario: { valorMensual: 1000, meses: 15, fuente: null },
       porcentajeContingente: 0.1,
+      fuenteContingente: null,
     });
     expect(r.componentes.map((c) => c.subtotal)).toEqual([1_000_000, 100_000]);
     expect(r.costosDirectos).toBe(1_100_000);

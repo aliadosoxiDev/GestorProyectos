@@ -20,6 +20,8 @@ export const MODELOS = {
   validador: "claude-sonnet-5-5",
   /** Propone la idea de un proyecto en ideación, investigando en internet y en lo subido. */
   ideador: "claude-sonnet-5-5",
+  /** Arma el presupuesto desde el expediente y busca en internet los precios que faltan. */
+  presupuestador: "claude-sonnet-5-5",
   /** Responde preguntas sobre el expediente de un proyecto (chat). */
   asistente: "claude-sonnet-5-5",
   /** Tareas baratas y masivas: clasificar y resumir documentos. */

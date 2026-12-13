@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cronogramaSchema, presupuestoSchema } from "./schemas";
 
 const partida = { id: "1.1", concepto: "Portátil", unidad: "Unidad", valorUnitario: 1000, aplicaIva: true, flete: 0, cantidad: 10, cantidadEstimada: false, fuentePrecio: null, fuenteCantidad: null };
-const base = { componentes: [{ id: "c1", nombre: "Dotación", partidas: [partida] }], gerencia: null, interventoria: null, polizas: null, encargoFiduciario: null, porcentajeContingente: 0.1 };
+const base = { componentes: [{ id: "c1", nombre: "Dotación", partidas: [partida] }], gerencia: null, interventoria: null, polizas: null, encargoFiduciario: null, porcentajeContingente: 0.1, fuenteContingente: null };
 
 describe("presupuestoSchema", () => {
   it("acepta un borrador con cifras pendientes y un contingente sobre el tope (eso es una alerta)", () => {

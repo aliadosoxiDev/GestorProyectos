@@ -309,6 +309,13 @@
       "when": 1797127526088,
       "tag": "0043_cynical_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797128380755,
+      "tag": "0044_tan_pestilence",
+      "breakpoints": true
     }
   ]
 }

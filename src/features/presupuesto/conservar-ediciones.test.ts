@@ -48,6 +48,7 @@ const presupuesto = (datos: Partial<Presupuesto>): Presupuesto => ({
   polizas: null,
   encargoFiduciario: null,
   porcentajeContingente: 0.1,
+  fuenteContingente: null,
   ...datos,
 });
 
@@ -109,5 +110,12 @@ describe("conservarEdicionesDelEquipo", () => {
     const r = conservarEdicionesDelEquipo(presupuesto({ gerencia, polizas }), presupuesto({ polizas: { valor: 100, fuente: hugo } }));
     expect(r.gerencia).toEqual(gerencia);
     expect(r.polizas).toEqual(polizas);
+  });
+
+  it("el contingente que fijó el equipo se queda, y el de Hugo se reemplaza", () => {
+    const delEquipo = presupuesto({ porcentajeContingente: 0.05, fuenteContingente: paula });
+    const nuevo = presupuesto({ porcentajeContingente: 0.1, fuenteContingente: hugo });
+    expect(conservarEdicionesDelEquipo(delEquipo, nuevo)).toMatchObject({ porcentajeContingente: 0.05, fuenteContingente: paula });
+    expect(conservarEdicionesDelEquipo(presupuesto({ porcentajeContingente: 0.08, fuenteContingente: hugo }), nuevo)).toEqual(nuevo);
   });
 });

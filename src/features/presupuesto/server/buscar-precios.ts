@@ -1,0 +1,124 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, isStepCount, Output, type ModelMessage } from "ai";
+import type { Proyecto } from "@/db/schema";
+import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../propuesta";
+
+/** Elementos por búsqueda. Más, y el modelo deja ítems sin buscar. */
+export const PRECIOS_POR_LOTE = 15;
+
+/** Búsquedas por lote: cada una se cobra aparte de los tokens. */
+const MAX_BUSQUEDAS = 12;
+
+/** Pasos del loop con el worker local: cada búsqueda o página leída es uno, más holgura. */
+const MAX_PASOS = MAX_BUSQUEDAS * 3 + 2;
+
+/** Veces que se retoma un turno que la API pausó a mitad de las búsquedas. */
+const MAX_REANUDACIONES = 2;
+
+const INSTRUCCIONES = `Eres el analista de precios de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos.
+
+Te dan una lista de ítems de un presupuesto y de cargos de los equipos de gerencia e interventoría que no tienen precio. Busca en internet un precio para cada uno, en pesos colombianos y lo más cercano posible al territorio del proyecto.
+
+Dónde buscar, en este orden:
+- Listados oficiales de precios unitarios de la gobernación o del municipio, y los del INVÍAS o del sector.
+- Acuerdos marco y la Tienda Virtual del Estado Colombiano (Colombia Compra Eficiente) y procesos parecidos en SECOP.
+- Para los cargos, las tablas de honorarios o salarios de entidades públicas y los procesos de consultoría o interventoría en SECOP.
+- Solo si no hay nada oficial, tiendas o distribuidores colombianos con precio publicado.
+
+Cómo trabajar:
+- Busca antes de responder: lo que sepas de memoria no cuenta como fuente.
+- Cada precio va con la URL exacta de la página de donde sale y la fecha si la página la trae.
+- Di si el precio de la página incluye IVA. No lo quites tú: el código hace la cuenta.
+- Si no encuentras un precio con fuente para un ítem, déjalo fuera. Un vacío sirve. Un precio inventado hunde el proyecto.
+
+Cuando termines de buscar, se te pedirá la lista de precios.`;
+
+const PEDIDO_PRECIOS =
+  "Terminaste de buscar. Entrega los precios que encontraste: uno por ítem o cargo como máximo, con el id tal como venía en la lista, el valor como lo trae la página, si incluye IVA, la URL exacta y la fecha si la hay. Deja fuera lo que no encontraste con una página de tus búsquedas.";
+
+export type PreciosBuscados = {
+  precios: PreciosEncontrados["precios"];
+  /** Páginas que trajo la búsqueda. Un precio con otra URL no se acepta. */
+  fuentes: string[];
+  busquedas: number;
+  usage: { entrada: number; salida: number };
+};
+
+/**
+ * Busca en internet los precios de un lote de elementos. Devuelve null si el
+ * proveedor activo no busca en internet: los precios quedan pendientes para
+ * el equipo.
+ */
+export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendiente[]): Promise<PreciosBuscados | null> {
+  const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
+  if (!web) return null;
+
+  const lista = pendientes
+    .map((p) =>
+      p.tipo === "partida"
+        ? `- [${p.id}] ${p.nombre}. Unidad: ${p.detalle}. Componente: ${p.grupo}`
+        : `- [${p.id}] Cargo: ${p.nombre}${p.detalle ? `. Perfil: ${p.detalle}` : ""}. Equipo de ${p.grupo.toLowerCase()}. Valor mensual`,
+    )
+    .join("\n");
+  const mensajes: ModelMessage[] = [
+    {
+      role: "user",
+      content: `${lineasIdentidad(proyecto).join("\n")}\n\nElementos sin precio (${pendientes.length}):\n${lista}\n\nBusca sus precios.`,
+    },
+  ];
+
+  return propagateAttributes({ traceName: "buscar-precios", sessionId: proyecto.id, tags: ["presupuestador"] }, async () => {
+    const usage = { entrada: 0, salida: 0 };
+    const sumar = (u: { inputTokens?: number; outputTokens?: number }) => {
+      usage.entrada += u.inputTokens ?? 0;
+      usage.salida += u.outputTokens ?? 0;
+    };
+    const fuentes = new Set<string>();
+    let busquedas = 0;
+
+    for (let intento = 0; intento <= MAX_REANUDACIONES; intento++) {
+      const resultado = await generateText({
+        model: await modelo("presupuestador"),
+        instructions: INSTRUCCIONES,
+        messages: mensajes,
+        tools: web.herramientas,
+        stopWhen: isStepCount(MAX_PASOS),
+        maxOutputTokens: 12_000,
+        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        telemetry: { functionId: "buscar-precios" },
+      });
+      sumar(resultado.totalUsage);
+      if (!web.local) {
+        busquedas += resultado.steps.flatMap((s) => s.content).filter((p) => p.type === "tool-call" && p.toolName === "web_search").length;
+      }
+      for (const s of resultado.sources) if (s.sourceType === "url") fuentes.add(s.url);
+      mensajes.push(...resultado.response.messages);
+      if (resultado.rawFinishReason !== "pause_turn") break;
+    }
+    if (web.local) {
+      busquedas = web.local.busquedas;
+      for (const url of web.local.fuentes.keys()) fuentes.add(url);
+    }
+
+    const salida = await generateText({
+      model: await modelo("presupuestador"),
+      instructions: INSTRUCCIONES,
+      messages: [...mensajes, { role: "user", content: PEDIDO_PRECIOS }],
+      tools: web.herramientas,
+      toolChoice: "none",
+      output: Output.object({ schema: preciosEncontradosSchema }),
+      maxOutputTokens: 8_000,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "buscar-precios-lista" },
+    });
+    sumar(salida.totalUsage);
+    if (salida.finishReason !== "stop") {
+      throw new Error(`La lista de precios terminó con finishReason=${salida.finishReason}`);
+    }
+
+    return { precios: salida.output.precios, fuentes: [...fuentes], busquedas, usage };
+  });
+}

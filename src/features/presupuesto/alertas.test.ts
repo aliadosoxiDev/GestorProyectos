@@ -44,6 +44,7 @@ const presupuesto: Presupuesto = {
   polizas: { valor: 1_000_000, fuente: null },
   encargoFiduciario: { valorMensual: 1_000_000, meses: 12, fuente: null },
   porcentajeContingente: 0.1,
+  fuenteContingente: null,
 };
 
 const cronograma: Cronograma = {

@@ -1,0 +1,186 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, Output, type FilePart, type TextPart } from "ai";
+import type { PerfilIdea, Presupuesto, Proyecto } from "@/db/schema";
+import { catalogoDe } from "@/features/catalogos/clasificacion";
+import { FASES_PROYECTO } from "@/features/catalogos/fases";
+import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
+import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
+import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import { nombreTipologia } from "@/features/catalogos/tipologias";
+import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { descargarDocumento } from "@/lib/storage";
+import type { InsumosPresupuesto } from "../data/obtener-insumos-presupuesto";
+import { propuestaPresupuestoSchema } from "../propuesta";
+
+/**
+ * Lo que lee el presupuestador de la biblioteca: la norma de la modalidad (el
+ * Anexo 1 solo en la sección de la línea), la estructura de costos de la
+ * opción, la plantilla y el ejemplo de presupuesto y el modelo de certificado
+ * de precios unitarios. Los textos se filtran aquí y no en el índice para no
+ * tocar lo que reciben los demás agentes.
+ */
+const REFERENCIA_PRESUPUESTO = new Set([
+  "anexo-1-requisitos-viabilidad",
+  "manual-operativo-oxi",
+  "manual-operativo-oxi-r",
+  "decreto-1389-2026",
+  "anexo-13-estructura-costos-fiducia",
+  "anexo-23-estructura-costos-convenio",
+  "plantilla-presupuesto",
+  "ejemplo-presupuesto",
+  "certificado-precios-unitarios",
+]);
+
+/** Parte de la ventana que puede ocupar la biblioteca. El resto es para el expediente. */
+const PROPORCION_REFERENCIA = 0.3;
+
+export const INSTRUCCIONES = `Eres el presupuestador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
+
+Tu trabajo es armar el presupuesto del proyecto con la estructura de la plantilla de Aliados Oxi: componentes con sus ítems, y los costos transversales (gerencia, pólizas, encargo fiduciario, interventoría y rubro contingente). No calculas totales: el código hace todas las cuentas con las fórmulas de la plantilla. Tú propones las partidas y dices de dónde sale cada cifra.
+
+Qué se presupuesta:
+- En prefactibilidad, los estudios y diseños que faltan para estructurar el proyecto (topografía, suelos, diseños, diagnósticos y lo que pida el Anexo 1 para la línea y la tipología), no la obra ni la dotación.
+- En factibilidad, el proyecto completo, ítem por ítem.
+- Los componentes son los productos de la alternativa de la ficha, con los mismos nombres, para que el presupuesto, la cadena de valor de la MGA y el documento técnico coincidan. Si el expediente trae un presupuesto con otros componentes, manda el expediente.
+
+De dónde salen las cifras:
+- Lo que trae el expediente manda. Si hay un presupuesto recibido, APU, cotizaciones o estudios con cantidades, pásalos tal cual: mismos ítems, unidades, cantidades y valores unitarios. No los corrijas ni los recalcules. Si sus sumas no cuadran o le falta algo de la estructura de costos, dilo en observaciones.
+- Cada cifra del expediente lleva su referencia: el nombre exacto del documento con la hoja y la fila, o la página. Sin referencia, el código no la toma como del expediente.
+- Las cantidades que no estén en estudios ni en un presupuesto recibido sácalas de los productos de la ficha (sedes, unidades, metros, beneficiarios) y márcalas como estimadas. Si no hay de dónde sacarlas, déjalas en null.
+- Los valores unitarios y mensuales que no estén en el expediente déjalos en null: después se buscan en internet con su fuente. No pongas precios de memoria.
+- Los ejemplos de la biblioteca dan la forma, nunca los precios ni las cantidades: son de otro proyecto y otra región.
+- Los valores van en pesos colombianos, sin IVA, como números sin separadores de miles. Los porcentajes en fracción: 0.08 es 8 %.
+
+Estructura de costos (Anexos 13 y 23):
+- Gerencia e interventoría se costean con su equipo de trabajo: cargo, perfil, dedicación, valor mensual y meses, más factor multiplicador, logísticos y porcentajes de administración (y de utilidad en interventoría). No como un porcentaje del proyecto.
+- Los meses de cada persona no pasan de lo que dura el proyecto. Si no hay cronograma, estímalos con lo que trae el expediente y dilo en observaciones.
+- El factor multiplicador y los porcentajes van solo si el expediente o la norma los fijan, con su referencia. Si no, déjalos en null.
+- En Fiducia, gerencia, interventoría y encargo fiduciario son obligatorios. En Convenio, gerencia e interventoría van solo si la entidad las pide en el expediente, y el encargo fiduciario solo si hay interventoría.
+- El rubro contingente es como máximo el 10 % de los costos directos. Si el expediente no lo fija, propón uno y explica en observaciones por qué ese.
+
+Si te dan el presupuesto anterior del proyecto, usa el mismo id para el mismo componente, ítem o persona, y null para lo nuevo. No copies sus cifras: vuelve a sacarlas del expediente.
+
+Escribe en español formal de Colombia.`;
+
+/** La ficha de la idea aprobada: lo que le sirve al presupuesto. */
+function textoIdea(idea: PerfilIdea | null): string {
+  if (!idea) {
+    return "=== IDEA APROBADA EN IDEACIÓN ===\nEl proyecto no pasó por ideación. Los componentes salen del expediente (MGA, documento técnico o presupuesto recibido).";
+  }
+  return [
+    "=== IDEA APROBADA EN IDEACIÓN ===",
+    `Nombre: ${idea.nombre}`,
+    `Resumen: ${idea.resumen}`,
+    `Objetivo general: ${idea.objetivoGeneral}`,
+    `Objetivos específicos:\n${idea.objetivosEspecificos.map((o) => `- ${o}`).join("\n")}`,
+    `Alternativa: ${idea.alternativa.descripcion}`,
+    `Productos de la alternativa (los componentes):\n${idea.alternativa.productos.map((p) => `- ${p}`).join("\n")}`,
+    `Localización: ${idea.localizacion}`,
+    `Población: ${idea.poblacion.descripcion}${idea.poblacion.cantidad ? ` (${idea.poblacion.cantidad})` : ""}`,
+    idea.costoEstimado ? `Costo estimado en ideación: ${idea.costoEstimado.rango}. Base: ${idea.costoEstimado.base}` : "Costo estimado en ideación: no se estimó.",
+  ].join("\n");
+}
+
+function textoProyecto(p: Proyecto): string {
+  return [
+    "=== PROYECTO ===",
+    ...lineasIdentidad(p),
+    p.modalidad && `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}`,
+    p.opcion && `Opción de vinculación: ${OPCIONES_VINCULACION[p.opcion].nombre}`,
+    p.fase && `Fase de presentación: ${FASES_PROYECTO[p.fase].nombre}. ${FASES_PROYECTO[p.fase].descripcion}.`,
+    p.lineaInversion && `Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}`,
+    p.tipoIntervencion && `Tipo de intervención: ${TIPOS_INTERVENCION[p.tipoIntervencion].nombre}`,
+    nombreTipologia(p.tipologia) && `Tipología del Anexo 1: ${nombreTipologia(p.tipologia)}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** El presupuesto anterior, para que el modelo reconozca los ids. */
+function textoAnterior(anterior: Presupuesto | null): string {
+  if (!anterior) return "";
+  const lineas = anterior.componentes.flatMap((c) => [
+    `- Componente ${c.id}: ${c.nombre}`,
+    ...c.partidas.map((p) => `  - Ítem ${p.id}: ${p.concepto} (${p.unidad})`),
+  ]);
+  for (const [nombre, equipo] of [
+    ["Gerencia", anterior.gerencia],
+    ["Interventoría", anterior.interventoria],
+  ] as const) {
+    for (const i of equipo?.integrantes ?? []) lineas.push(`- ${nombre}, persona ${i.id}: ${i.rol}`);
+  }
+  return `=== PRESUPUESTO ANTERIOR (solo para los ids) ===\n${lineas.join("\n")}`;
+}
+
+/**
+ * Lee el expediente y la ficha y propone el presupuesto, sin los precios que
+ * hay que buscar. Los binarios del expediente se descargan aquí: debe
+ * llamarse dentro del mismo paso de Inngest que llama al modelo.
+ */
+export async function proponerPresupuesto(insumos: InsumosPresupuesto) {
+  const { proyecto, idea, anterior } = insumos;
+  const catalogo = catalogoDe(proyecto);
+  if (!catalogo) throw new Error(`El proyecto ${proyecto.id} no tiene modalidad, opción y fase`);
+
+  const presupuesto = await presupuestoExpediente();
+  const seleccion = seleccionarReferencia(
+    { documentos: INDICE.documentos.filter((d) => REFERENCIA_PRESUPUESTO.has(d.id)) },
+    { uso: "formulador", ...catalogo, linea: proyecto.lineaInversion, maxTokens: Math.floor(presupuesto.maxTokens * PROPORCION_REFERENCIA) },
+  );
+  const referencia = await partesDeReferencia(seleccion, { avisoSinSeccion: false });
+  referencia.at(-1)!.providerOptions = CACHE_1H;
+
+  const entradas = await entradasExpediente(insumos.documentos, descargarDocumento);
+  const { partes: expediente, omitidos } =
+    entradas.length > 0
+      ? await partesDeExpediente(entradas, { ...presupuesto, maxTokens: presupuesto.maxTokens - seleccion.tokens }, "un presupuesto")
+      : { partes: [], omitidos: [] };
+  const ultima = expediente.at(-1);
+  if (ultima) ultima.providerOptions = CACHE;
+
+  const contenido: Array<TextPart | FilePart> = [
+    ...referencia,
+    {
+      type: "text",
+      text:
+        entradas.length > 0
+          ? "=== EXPEDIENTE DEL PROYECTO ===\nLos soportes que reunió el equipo. Cítalos por su nombre exacto."
+          : "=== EXPEDIENTE DEL PROYECTO ===\nNo hay documentos en el expediente.",
+    },
+    ...expediente,
+    {
+      type: "text",
+      text: [textoProyecto(proyecto), textoIdea(idea), textoAnterior(anterior), "Arma el presupuesto del proyecto."].filter(Boolean).join("\n\n"),
+    },
+  ];
+
+  const idModelo = await nombreModelo("presupuestador");
+  return propagateAttributes({ traceName: "armar-presupuesto", sessionId: proyecto.id, tags: ["presupuestador"] }, async () => {
+    const resultado = await generateText({
+      model: await modelo("presupuestador"),
+      instructions: INSTRUCCIONES,
+      messages: [{ role: "user", content: contenido }],
+      output: Output.object({ schema: propuestaPresupuestoSchema }),
+      maxOutputTokens: 32_000,
+      providerOptions: opcionesAnthropic({ effort: "high" }),
+      telemetry: { functionId: "agente-presupuestador" },
+    }).catch((err: unknown) => {
+      throw errorDeContexto(err, "un presupuesto") ?? err;
+    });
+    if (resultado.finishReason !== "stop") {
+      throw new Error(`El presupuestador terminó con finishReason=${resultado.finishReason}`);
+    }
+    return {
+      propuesta: resultado.output,
+      modelo: idModelo,
+      omitidos,
+      usage: { entrada: resultado.totalUsage.inputTokens ?? 0, salida: resultado.totalUsage.outputTokens ?? 0 },
+    };
+  });
+}

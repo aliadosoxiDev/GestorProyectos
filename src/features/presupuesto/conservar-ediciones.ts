@@ -15,6 +15,9 @@ export function conservarEdicionesDelEquipo(anterior: Presupuesto, nuevo: Presup
     interventoria: conservarEquipo(anterior.interventoria, nuevo.interventoria),
     polizas: delEquipo(anterior.polizas?.fuente) ? anterior.polizas : nuevo.polizas,
     encargoFiduciario: delEquipo(anterior.encargoFiduciario?.fuente) ? anterior.encargoFiduciario : nuevo.encargoFiduciario,
+    ...(delEquipo(anterior.fuenteContingente)
+      ? { porcentajeContingente: anterior.porcentajeContingente, fuenteContingente: anterior.fuenteContingente }
+      : {}),
   };
 }
 

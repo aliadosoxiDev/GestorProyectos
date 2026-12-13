@@ -11,6 +11,8 @@ type Guardado = {
   version: number;
   /** Quién lo editó. Null cuando guarda Hugo, que no cambia el último editor. */
   editadoPor: string | null;
+  /** Cuando guarda Hugo: el modelo y los tokens de la corrida. */
+  corrida?: { modelo: string; tokensEntrada: number; tokensSalida: number; observaciones: string[]; documentosOmitidos: string[] };
 };
 
 /**
@@ -19,7 +21,7 @@ type Guardado = {
  * la versión nueva, o `guardado: false` si alguien guardó en el medio y hay
  * que volver a leer.
  */
-export async function guardarPresupuesto({ proyectoId, presupuesto, cronograma, version, editadoPor }: Guardado) {
+export async function guardarPresupuesto({ proyectoId, presupuesto, cronograma, version, editadoPor, corrida }: Guardado) {
   const cambios = {
     presupuesto,
     cronograma,
@@ -27,6 +29,7 @@ export async function guardarPresupuesto({ proyectoId, presupuesto, cronograma, 
     error: null,
     finalizadoEn: new Date(),
     ...(editadoPor ? { editadoPor } : {}),
+    ...corrida,
   };
 
   const [actualizado] = await db

@@ -54,7 +54,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   formatos: ["ideacion", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
-  presupuesto: [],
+  // El agente lee el expediente y la biblioteca de referencia como el formulador.
+  presupuesto: ["catalogos", "proyectos", "referencia"],
 };
 
 /**

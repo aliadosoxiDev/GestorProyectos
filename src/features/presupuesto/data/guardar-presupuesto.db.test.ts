@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Cronograma, Presupuesto } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { guardarPresupuesto } from "./guardar-presupuesto";
+import { marcarArmando } from "./marcar-armando";
+import { marcarFallido } from "./marcar-fallido";
 import { obtenerPresupuesto } from "./obtener-presupuesto";
 
 const presupuesto = (porcentajeContingente: number): Presupuesto => ({
@@ -11,6 +13,7 @@ const presupuesto = (porcentajeContingente: number): Presupuesto => ({
   polizas: null,
   encargoFiduciario: null,
   porcentajeContingente,
+  fuenteContingente: null,
 });
 
 const cronograma: Cronograma = { actividades: [] };
@@ -41,6 +44,26 @@ describe("presupuesto contra Postgres", () => {
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: paula });
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.1), cronograma, version: 1, editadoPor: null });
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ version: 2, editadoPor: paula });
+  });
+
+  it("Hugo marca que está armando sin tocar la versión, guarda su corrida y deja el error si falla", async () => {
+    const proyecto = await crearProyecto();
+    await marcarArmando(proyecto.id);
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 0, presupuesto: null });
+
+    const corrida = { modelo: "claude-sonnet-5-5", tokensEntrada: 100, tokensSalida: 20, observaciones: ["Sin cotizaciones"], documentosOmitidos: [] };
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null, corrida });
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "listo", version: 1, ...corrida });
+
+    // Volver a armar deja a la vista lo que había, y si falla también.
+    await marcarArmando(proyecto.id);
+    await marcarFallido({ proyectoId: proyecto.id, error: "Sin conexión" });
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({
+      estado: "fallido",
+      error: "Sin conexión",
+      version: 1,
+      presupuesto: { porcentajeContingente: 0.05 },
+    });
   });
 
   it("dos primeros guardados a la vez: solo entra uno", async () => {

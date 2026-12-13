@@ -102,9 +102,18 @@ Reglas:
 1. Hecho: esquema, cálculo con las fórmulas de la plantilla (`features/presupuesto/calculo.ts`),
    alertas (`alertas.ts`), resumen del cronograma (`cronograma.ts`), lectura del rango de costo de
    la ficha (`rango-costo.ts`) y la regla de conservar lo que escribió el equipo al volver a armar
-   (`conservar-ediciones.ts`), con tests. El contingente todavía no guarda su origen: una edición
-   del equipo a ese porcentaje la reemplazaría Hugo.
-2. Agente presupuestador con extracción desde el expediente y búsqueda de precios.
+   (`conservar-ediciones.ts`), con tests.
+2. Hecho: agente presupuestador (función de Inngest `armar-presupuesto`, acción `armarPresupuesto`).
+   Un paso lee la biblioteca (norma de la modalidad, Anexos 13 o 23, plantilla, ejemplo y
+   certificado de precios), el expediente y la ficha, y propone las partidas con la referencia de
+   cada cifra (`propuesta.ts`). El código pone ids, origen y fecha: una cifra sin documento no
+   cuenta como del expediente, y en este paso los precios sin documento quedan vacíos. Después,
+   por lotes de 15, Hugo busca en internet los que faltan, y solo entran los que citan una página
+   que de verdad consultó. Si la página trae el IVA incluido, el código lo quita. Al volver a armar
+   reutiliza los precios que ya había buscado y conserva lo del equipo, también el contingente,
+   que ahora guarda su origen. Las observaciones de Hugo y los documentos que no cupieron quedan
+   en la fila. El cronograma se conserva tal como estaba hasta el paso 3. Pendiente para el paso 4:
+   hoy un guardado del equipo deja el estado en `listo` aunque Hugo siga armando.
 3. Cronograma.
 4. Paso nuevo en la página de Estructuración con la tabla editable.
 5. Excel desde las plantillas y certificado de precios unitarios.

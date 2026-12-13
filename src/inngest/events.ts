@@ -86,3 +86,10 @@ export const formatosSolicitados = eventType("formatos/solicitados", {
     ideacionId: z.uuid(),
   }),
 });
+
+/** Se pide a Hugo que arme (o vuelva a armar) el presupuesto de un proyecto en Estructuración. */
+export const presupuestoSolicitado = eventType("presupuesto/solicitado", {
+  schema: z.object({
+    proyectoId: z.uuid(),
+  }),
+});
