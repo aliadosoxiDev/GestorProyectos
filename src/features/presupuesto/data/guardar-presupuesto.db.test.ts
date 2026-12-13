@@ -5,6 +5,11 @@ import { guardarPresupuesto } from "./guardar-presupuesto";
 import { marcarArmando } from "./marcar-armando";
 import { marcarFallido } from "./marcar-fallido";
 import { obtenerPresupuesto } from "./obtener-presupuesto";
+import { solicitarArmado } from "./solicitar-armado";
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import { presupuestos } from "@/db/schema";
+import { MINUTOS_ARMADO_VENCIDO } from "../estado";
 
 const presupuesto = (porcentajeContingente: number): Presupuesto => ({
   componentes: [],
@@ -73,6 +78,32 @@ describe("presupuesto contra Postgres", () => {
     await marcarArmando(proyecto.id);
     await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.08), cronograma, version: 1, editadoPor: paula });
     expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 2, editadoPor: paula });
+  });
+
+  it("pedir que lo arme lo deja armando de una vez, y un segundo pedido no entra", async () => {
+    const proyecto = await crearProyecto();
+    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 0, presupuesto: null });
+    expect(await solicitarArmado(proyecto.id)).toBe(false);
+
+    // Con una corrida terminada o fallida se puede volver a pedir, y conserva lo guardado.
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null });
+    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    await marcarFallido({ proyectoId: proyecto.id, error: "Sin conexión" });
+    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", error: null, version: 1, presupuesto: { porcentajeContingente: 0.05 } });
+  });
+
+  it("una corrida que pasó del tope se da por perdida y se puede volver a pedir", async () => {
+    const proyecto = await crearProyecto();
+    await solicitarArmado(proyecto.id);
+    await db
+      .update(presupuestos)
+      .set({ armandoDesde: sql`now() - make_interval(mins => ${MINUTOS_ARMADO_VENCIDO + 1})` })
+      .where(sql`${presupuestos.proyectoId} = ${proyecto.id}`);
+    expect(await solicitarArmado(proyecto.id)).toBe(true);
+    const fila = await obtenerPresupuesto(proyecto.id);
+    expect(Date.now() - fila!.armandoDesde!.getTime()).toBeLessThan(60_000);
   });
 
   it("dos primeros guardados a la vez: solo entra uno", async () => {

@@ -130,8 +130,12 @@ Reglas:
    los otros costos y el cronograma por meses. Las cifras se corrigen con un clic (`edicion.ts`,
    acción `editarPresupuesto`) y quedan como del equipo, igual que el IVA de un ítem y los ítems
    que el equipo agrega. Los que quita quedan en `quitadas`: Hugo los recibe para no proponerlos y
-   el código los filtra por id o por concepto. Un guardado del equipo ya no cambia el estado
-   mientras Hugo arma. Pendiente: cambiar el nombre o la unidad de un ítem, agregar o quitar
+   el código los filtra por id o por concepto dentro de su componente, sin tocar nunca un ítem que
+   el equipo corrigió. Un guardado del equipo ya no cambia el estado mientras Hugo arma. La acción
+   deja el presupuesto en `armando` antes de pedírselo a Hugo, así la página lo muestra de una vez
+   y un segundo clic no encola otra corrida. Una corrida dura como mucho 30 minutos, y una que
+   sigue en `armando` después de eso se muestra como fallida y se puede volver a armar
+   (`estado.ts`). Pendiente: cambiar el nombre o la unidad de un ítem, agregar o quitar
    componentes y mover actividades del cronograma.
 5. Hecho: descargas del paso (`server/generar-archivo.ts`, ruta
    `/api/proyectos/[id]/presupuesto/[archivo]`). El presupuesto y el cronograma rehacen las hojas

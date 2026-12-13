@@ -132,8 +132,12 @@ function textoAnterior(anterior: Presupuesto | null): string {
     for (const i of equipo?.integrantes ?? []) lineas.push(`- ${nombre}, persona ${i.id}: ${i.rol}`);
   }
   const quitadas = anterior.quitadas ?? [];
+  const enComponente = (id: string | undefined) => {
+    const nombre = anterior.componentes.find((c) => c.id === id)?.nombre;
+    return nombre ? ` (del componente ${nombre})` : "";
+  };
   const aviso = quitadas.length
-    ? `\n\nEl equipo quitó estos ítems: no los vuelvas a proponer.\n${quitadas.map((q) => `- ${q.concepto}`).join("\n")}`
+    ? `\n\nEl equipo quitó estos ítems: no los vuelvas a proponer.\n${quitadas.map((q) => `- ${q.concepto}${enComponente(q.componenteId)}`).join("\n")}`
     : "";
   return `=== PRESUPUESTO ANTERIOR (solo para los ids) ===\n${lineas.join("\n")}${aviso}`;
 }

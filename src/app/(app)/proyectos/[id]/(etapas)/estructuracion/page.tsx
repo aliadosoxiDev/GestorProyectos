@@ -9,6 +9,7 @@ import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto, type Paso } from "@/features/evaluaciones/pasos";
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
+import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
@@ -32,7 +33,9 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   if (!etapaAlcanzada("estructuracion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 
   const evaluacion = proyecto.evaluaciones[0];
-  const vistaPresupuesto = await obtenerVistaPresupuesto(proyecto.id);
+  const vista = await obtenerVistaPresupuesto(proyecto.id);
+  // Una corrida de Hugo que se perdió se muestra como fallida, y no refresca la página para siempre.
+  const vistaPresupuesto = { ...vista, fila: conEstadoVigente(vista.fila, new Date()) };
   const armandoPresupuesto = vistaPresupuesto.fila?.estado === "armando";
   const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado)) || armandoPresupuesto;
   const hayDocumentos = proyecto.documentos.length > 0;

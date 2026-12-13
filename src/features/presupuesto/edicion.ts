@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
+import { esQuitada } from "./conservar-ediciones";
 
 /**
  * Lo que el equipo cambia a mano en el presupuesto: una cifra a la vez, el
@@ -70,8 +71,8 @@ export function aplicarEdicion(
         fuentePrecio: fuente,
         fuenteCantidad: fuente,
       };
-      // Si el equipo lo había quitado antes con el mismo nombre, ya no está quitado.
-      const quitadas = (presupuesto.quitadas ?? []).filter((q) => q.concepto.trim().toLowerCase() !== edicion.concepto.toLowerCase());
+      // Si el equipo lo había quitado antes con el mismo nombre en este componente, ya no está quitado.
+      const quitadas = (presupuesto.quitadas ?? []).filter((q) => !esQuitada(q, edicion.componenteId, partida));
       return {
         ...presupuesto,
         componentes: presupuesto.componentes.map((c) => (c.id === edicion.componenteId ? { ...c, partidas: [...c.partidas, partida] } : c)),
@@ -79,12 +80,13 @@ export function aplicarEdicion(
       };
     }
     case "quitar_partida": {
-      const partida = presupuesto.componentes.flatMap((c) => c.partidas).find((p) => p.id === edicion.partidaId);
-      if (!partida) return null;
+      const componente = presupuesto.componentes.find((c) => c.partidas.some((p) => p.id === edicion.partidaId));
+      const partida = componente?.partidas.find((p) => p.id === edicion.partidaId);
+      if (!componente || !partida) return null;
       return {
         ...presupuesto,
         componentes: presupuesto.componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => p.id !== partida.id) })),
-        quitadas: [...(presupuesto.quitadas ?? []), { id: partida.id, concepto: partida.concepto }],
+        quitadas: [...(presupuesto.quitadas ?? []), { id: partida.id, concepto: partida.concepto, componenteId: componente.id }],
       };
     }
     case "partida_precio":

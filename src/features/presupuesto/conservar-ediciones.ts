@@ -23,14 +23,31 @@ export function conservarEdicionesDelEquipo(anterior: Presupuesto, nuevo: Presup
   };
 }
 
-const normalizar = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+/** Dos conceptos son el mismo ítem aunque cambien mayúsculas, espacios o la forma de las tildes. */
+export const normalizarConcepto = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
 
-/** Lo que el equipo quitó no vuelve, aunque Hugo lo proponga con otro id. */
-function sinQuitadas(componentes: ComponentePresupuesto[], quitadas: NonNullable<Presupuesto["quitadas"]>): ComponentePresupuesto[] {
+type Quitada = NonNullable<Presupuesto["quitadas"]>[number];
+
+/**
+ * Si un ítem es uno que el equipo quitó: por id, o por concepto dentro del
+ * mismo componente. Las quitadas de antes de guardar el componente se
+ * reconocen por concepto en cualquiera.
+ */
+export const esQuitada = (q: Quitada, componenteId: string, partida: { id: string; concepto: string }) =>
+  q.id === partida.id ||
+  ((q.componenteId === undefined || q.componenteId === componenteId) && normalizarConcepto(q.concepto) === normalizarConcepto(partida.concepto));
+
+/**
+ * Lo que el equipo quitó no vuelve, aunque Hugo lo proponga con otro id. Un
+ * ítem que el equipo tocó no se filtra nunca: si quitó "Transporte" de un
+ * componente, el "Transporte" que corrigió en otro se queda.
+ */
+function sinQuitadas(componentes: ComponentePresupuesto[], quitadas: Quitada[]): ComponentePresupuesto[] {
   if (quitadas.length === 0) return componentes;
-  const ids = new Set(quitadas.map((q) => q.id));
-  const conceptos = new Set(quitadas.map((q) => normalizar(q.concepto)));
-  return componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => !ids.has(p.id) && !conceptos.has(normalizar(p.concepto))) }));
+  return componentes.map((c) => ({
+    ...c,
+    partidas: c.partidas.filter((p) => partidaTocada(p) || !quitadas.some((q) => esQuitada(q, c.id, p))),
+  }));
 }
 
 const delEquipo = (fuente: FuenteCifra | null | undefined) => fuente?.origen === "equipo";

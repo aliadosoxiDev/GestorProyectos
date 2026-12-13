@@ -69,7 +69,7 @@ describe("aplicarEdicion", () => {
     expect(agregado.componentes[0].partidas.map((p) => p.id)).toEqual(["p1", "nuevo"]);
 
     const quitado = aplicarEdicion(agregado, { campo: "quitar_partida", partidaId: "p1" }, paula)!;
-    expect(quitado.quitadas).toEqual([{ id: "p1", concepto: "Portátil" }]);
+    expect(quitado.quitadas).toEqual([{ id: "p1", concepto: "Portátil", componenteId: "c1" }]);
 
     // Hugo vuelve a proponer el portátil, aun con otro id y otras mayúsculas, y no propone el cargador.
     const deHugo: Presupuesto = {
@@ -83,6 +83,10 @@ describe("aplicarEdicion", () => {
     // Si el equipo lo vuelve a agregar, ya no cuenta como quitado.
     const otraVez = aplicarEdicion(quitado, { campo: "agregar_partida", componenteId: "c1", concepto: "Portátil", unidad: "Unidad" }, paula, () => "p2")!;
     expect(otraVez.quitadas).toEqual([]);
+
+    // También si lo escribe con otros espacios: la comparación es la misma que al volver a armar.
+    const conEspacios = aplicarEdicion(quitado, { campo: "agregar_partida", componenteId: "c1", concepto: "Portátil  ", unidad: "Unidad" }, paula, () => "p3")!;
+    expect(conservarEdicionesDelEquipo(conEspacios, deHugo).componentes[0].partidas.map((p) => p.id)).toContain("p3");
   });
 
   it("el esquema rechaza porcentajes en escala de 100 y valores negativos", () => {

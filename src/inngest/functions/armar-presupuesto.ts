@@ -3,6 +3,7 @@ import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/features/ideacion/investigacion";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/conservar-ediciones";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
+import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/estado";
 import { hoyEnColombia } from "@/features/presupuesto/fecha";
 import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
@@ -42,6 +43,8 @@ export const armarPresupuestoFn = inngest.createFunction(
     triggers: [presupuestoSolicitado],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
+    // Una corrida que pasa del tope se cancela, y la página la da por perdida (`features/presupuesto/estado.ts`).
+    timeouts: { finish: `${MINUTOS_PARA_ARMAR}m` },
     onFailure: async ({ event, error }) => {
       const { proyectoId } = event.data.event.data as { proyectoId: string };
       await marcarFallido({ proyectoId, error: error.message });

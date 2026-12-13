@@ -96,9 +96,10 @@ export type Presupuesto = {
   fuenteContingente: FuenteCifra | null;
   /**
    * Ítems que el equipo quitó: Hugo no los vuelve a proponer al volver a
-   * armar. Se reconocen por id o por concepto. Sin el campo, ninguno.
+   * armar. Se reconocen por id o por concepto dentro de su componente. Sin el
+   * campo, ninguno. Las primeras se guardaron sin componente.
    */
-  quitadas?: { id: string; concepto: string }[];
+  quitadas?: { id: string; concepto: string; componenteId?: string }[];
 };
 
 /** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/catalogo.ts`). */
@@ -154,6 +155,12 @@ export const presupuestos = pgTable(
     /** Documentos del expediente que no cupieron en la última corrida. */
     documentosOmitidos: text("documentos_omitidos").array().notNull().default([]),
     error: text("error"),
+    /**
+     * Cuándo se pidió la última corrida de Hugo, o cuándo empezó. Una fila que
+     * sigue en `armando` mucho después es de una corrida que se perdió
+     * (ver `features/presupuesto/estado.ts`).
+     */
+    armandoDesde: timestamp("armando_desde", { withTimezone: true }),
     modelo: text("modelo"),
     tokensEntrada: integer("tokens_entrada").notNull().default(0),
     tokensSalida: integer("tokens_salida").notNull().default(0),

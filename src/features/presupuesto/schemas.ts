@@ -63,7 +63,7 @@ export const presupuestoSchema = z
     encargoFiduciario: z.object({ valorMensual: valor.nullable(), meses: valor.nullable(), fuente: fuenteCifraSchema.nullable() }).nullable(),
     porcentajeContingente: fraccion,
     fuenteContingente: fuenteCifraSchema.nullable(),
-    quitadas: z.array(z.object({ id, concepto: z.string() })).optional(),
+    quitadas: z.array(z.object({ id, concepto: z.string(), componenteId: id.optional() })).optional(),
   })
   .superRefine((p, ctx) => {
     const repetidos = repetidosDe([...p.componentes.map((c) => c.id), ...p.componentes.flatMap((c) => c.partidas.map((i) => i.id))]);

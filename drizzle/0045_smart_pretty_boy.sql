@@ -1,0 +1,1 @@
+ALTER TABLE "presupuestos" ADD COLUMN "armando_desde" timestamp with time zone;

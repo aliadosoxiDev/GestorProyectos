@@ -87,6 +87,34 @@ describe("conservarEdicionesDelEquipo", () => {
     expect(nuevo.componentes[0].partidas).toHaveLength(1);
   });
 
+  it("quitar un ítem no borra el del mismo nombre que el equipo corrigió, ni el de otro componente", () => {
+    const anterior = presupuesto({
+      componentes: [
+        { id: "c1", nombre: "Dotación", partidas: [partida({ id: "p1", concepto: "Portátil" })] },
+        { id: "c2", nombre: "Obra", partidas: [partida({ id: "t2", concepto: "Transporte", valorUnitario: 50, fuentePrecio: paula })] },
+        { id: "c3", nombre: "Capacitación", partidas: [partida({ id: "t3", concepto: "Transporte" })] },
+      ],
+      quitadas: [{ id: "t1", concepto: "Transporte", componenteId: "c1" }],
+    });
+    // Hugo vuelve a proponer el transporte en los tres componentes, con ids nuevos donde no lo reconoce.
+    const nuevo = presupuesto({
+      componentes: [
+        { id: "c1", nombre: "Dotación", partidas: [partida({ id: "p1", concepto: "Portátil" }), partida({ id: "nuevo", concepto: "transporte" })] },
+        { id: "c2", nombre: "Obra", partidas: [partida({ id: "t2", concepto: "Transporte" })] },
+        { id: "c3", nombre: "Capacitación", partidas: [partida({ id: "t3", concepto: "Transporte" })] },
+      ],
+    });
+    const r = conservarEdicionesDelEquipo(anterior, nuevo);
+    expect(r.componentes.map((c) => c.partidas.map((p) => p.id))).toEqual([["p1"], ["t2"], ["t3"]]);
+    expect(r.componentes[1].partidas[0]).toMatchObject({ valorUnitario: 50, fuentePrecio: paula });
+  });
+
+  it("una quitada sin componente, de antes de guardarlo, se reconoce por concepto en cualquiera", () => {
+    const anterior = presupuesto({ componentes: [], quitadas: [{ id: "t1", concepto: "Transporte" }] });
+    const nuevo = presupuesto({ componentes: [{ id: "c2", nombre: "Obra", partidas: [partida({ id: "t2", concepto: "Transporte" })] }] });
+    expect(conservarEdicionesDelEquipo(anterior, nuevo).componentes[0].partidas).toEqual([]);
+  });
+
   it("en gerencia e interventoría conserva a las personas y los porcentajes que tocó el equipo", () => {
     const anterior = presupuesto({
       gerencia: equipo({ integrantes: [integrante({ valorMensual: 9000, fuente: paula }), integrante({ id: "2", rol: "Abogado" })] }),
