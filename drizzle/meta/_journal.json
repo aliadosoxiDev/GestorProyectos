@@ -330,6 +330,13 @@
       "when": 1797173196421,
       "tag": "0046_flat_purple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797186675680,
+      "tag": "0047_fine_scrambler",
+      "breakpoints": true
     }
   ]
 }

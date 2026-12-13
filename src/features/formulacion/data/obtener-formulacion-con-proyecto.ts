@@ -7,7 +7,7 @@ import { formulaciones } from "@/db/schema";
 export async function obtenerFormulacionConProyecto(formulacionId: string) {
   return db.query.formulaciones.findFirst({
     where: eq(formulaciones.id, formulacionId),
-    columns: { id: true, estado: true, documento: true, createdAt: true },
+    columns: { id: true, estado: true, documento: true, createdAt: true, edicionesDocumento: true },
     with: { proyecto: true },
   });
 }

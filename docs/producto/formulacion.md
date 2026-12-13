@@ -106,7 +106,8 @@ La única marca que se permite en el texto es `**negrita**`.
 
 Tabla `formulaciones`, una fila por corrida: estado (`pendiente`, `redactando`, `validando`,
 `compilando`, `esperando_revision`, `aprobada`, `rechazada`, `fallida`), el documento
-estructurado, el último dictamen del validador, versiones (`rondas`), la ruta del PDF, el consumo
+estructurado, el último dictamen del validador, versiones (`rondas`), la ruta del PDF (con la edición de la que es, ver
+[cambiar en su sitio](agentes-de-fase.md#cambiar-en-su-sitio-y-deshacer)), el consumo
 de tokens y la revisión humana. La fuente `.tex` no se guarda: se vuelve a armar desde el
 documento al descargarla.
 

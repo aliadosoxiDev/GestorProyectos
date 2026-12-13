@@ -24,8 +24,13 @@ export function datosPortada(proyecto: Proyecto, fecha = new Date()): DatosPorta
   };
 }
 
-/** Ruta del PDF de una formulación en el bucket, dentro de la carpeta del proyecto. */
-export const rutaPdfFormulacion = (proyectoId: string, formulacionId: string) => `${proyectoId}/formulacion/${formulacionId}.pdf`;
+/**
+ * Ruta del PDF de una formulación en el bucket, dentro de la carpeta del
+ * proyecto. Cada edición en su sitio va a una ruta propia: así ningún caché
+ * sirve el PDF de antes del cambio.
+ */
+export const rutaPdfFormulacion = (proyectoId: string, formulacionId: string, edicion = 0) =>
+  `${proyectoId}/formulacion/${formulacionId}${edicion > 0 ? `-${edicion}` : ""}.pdf`;
 
 /** Arma la fuente LaTeX, la compila con el servicio y sube el PDF. Devuelve su ruta en Storage. */
 export async function armarPdf({
@@ -33,16 +38,19 @@ export async function armarPdf({
   formulacionId,
   documento,
   fecha,
+  edicion,
 }: {
   proyecto: Proyecto;
   formulacionId: string;
   documento: DocumentoTecnico;
   /** La de la portada. Por omisión, hoy. */
   fecha?: Date;
+  /** De qué edición en su sitio es el documento. Por omisión, la redacción original. */
+  edicion?: number;
 }): Promise<string> {
   const fuente = documentoLatex(datosPortada(proyecto, fecha), documento);
   const pdf = await compilarPdf({ "documento.tex": fuente });
-  const ruta = rutaPdfFormulacion(proyecto.id, formulacionId);
+  const ruta = rutaPdfFormulacion(proyecto.id, formulacionId, edicion);
   await subirArchivo(ruta, pdf, "application/pdf");
   return ruta;
 }

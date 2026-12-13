@@ -104,8 +104,15 @@ estado de la etapa cuenta los capítulos o requisitos que Hugo cambió y nadie d
 del validador es de antes de esos cambios.
 
 Después de un cambio en un capítulo o de deshacerlo, la función `recompilar-documento`
-(`inngest/functions/recompilar-documento.ts`) vuelve a armar el PDF en la misma ruta. Varios cambios
-seguidos se juntan en una compilación.
+(`inngest/functions/recompilar-documento.ts`) vuelve a armar el PDF. Varios cambios seguidos se
+juntan en una compilación. Cada cambio suma uno a `ediciones_documento` de la formulación y el PDF
+anota de qué edición es (`pdf_de_edicion`). Cada edición se sube a una ruta propia
+(`<id>-<edición>.pdf`) y la anterior se borra, así ningún caché muestra el PDF de antes.
+
+Mientras el PDF va atrasado, el documento no se puede aprobar: el panel avisa que se está volviendo
+a armar y `registrarRevisionFormulacion` rechaza la aprobación (pedir ajustes sí se puede). Si no
+compila o el servicio no responde, queda el motivo en `error_pdf`, el panel lo muestra con el botón
+**Volver a armar el PDF** (`rearmarPdfFormulacion`) y el equipo también puede deshacer el cambio.
 
 ## Pendiente
 

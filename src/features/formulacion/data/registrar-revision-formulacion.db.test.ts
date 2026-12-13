@@ -50,4 +50,19 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
     expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(true);
     expect(await estadoDe(proyectoId)).toBe("radicado");
   });
+
+  it("no aprueba mientras el PDF no refleja el documento, pero sí deja pedir ajustes", async () => {
+    const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision");
+    await db.update(formulaciones).set({ edicionesDocumento: 1 }).where(eq(formulaciones.id, formulacionId));
+
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(false);
+    expect(await estadoDe(proyectoId)).toBe("en_formulacion");
+
+    await db.update(formulaciones).set({ pdfDeEdicion: 1 }).where(eq(formulaciones.id, formulacionId));
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(true);
+
+    const otra = await preparar("esperando_revision");
+    await db.update(formulaciones).set({ edicionesDocumento: 1 }).where(eq(formulaciones.id, otra.formulacionId));
+    expect(await registrarRevisionFormulacion({ formulacionId: otra.formulacionId, aprobada: false, comentario: "Ajusta", revisorId: otra.usuario })).toBe(true);
+  });
 });

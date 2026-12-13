@@ -82,7 +82,18 @@ export function resumenFormulacion({
   editable,
   cambiados = 0,
 }: {
-  formulacion: { id: string; estado: EstadoFormulacion; updatedAt: Date; rondas: number; validacion: { pasa: boolean } | null } | undefined;
+  formulacion:
+    | {
+        id: string;
+        estado: EstadoFormulacion;
+        updatedAt: Date;
+        rondas: number;
+        validacion: { pasa: boolean } | null;
+        edicionesDocumento: number;
+        pdfDeEdicion: number;
+        errorPdf: string | null;
+      }
+    | undefined;
   editable: boolean;
   /** Capítulos de esta formulación que Hugo cambió desde el hilo y nadie deshizo. */
   cambiados?: number;
@@ -120,10 +131,17 @@ export function resumenFormulacion({
       const resumen = `${formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves."}${
         cambiados > 0 ? ` Después Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
       }`;
+      // Con el PDF atrasado no se aprueba: se aprobaría un PDF distinto del documento.
+      const pdfAtrasado = formulacion.pdfDeEdicion < formulacion.edicionesDocumento;
+      const fallo = pdfAtrasado && formulacion.errorPdf;
       return {
-        texto: `${resumen} Revisa el PDF a la izquierda.`,
-        trabajando: false,
-        revision: editable ? { tipo: "formulacion", id: formulacion.id, resumen } : null,
+        texto: fallo
+          ? `${resumen} No se pudo volver a armar el PDF con los cambios: ${formulacion.errorPdf} Reintenta desde el documento o deshaz el cambio para poder aprobar.`
+          : pdfAtrasado
+            ? `${resumen} El PDF se está volviendo a armar con los cambios.`
+            : `${resumen} Revisa el PDF a la izquierda.`,
+        trabajando: pdfAtrasado && !fallo,
+        revision: editable && !pdfAtrasado ? { tipo: "formulacion", id: formulacion.id, resumen } : null,
         atajos: editable
           ? [atajo("Resume las observaciones", "Resume las observaciones del validador y cómo las resolverías."), atajo("¿Qué quedó por confirmar?", "¿Qué datos quedaron por confirmar y quién los tiene?")]
           : [],

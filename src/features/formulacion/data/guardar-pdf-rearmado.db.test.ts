@@ -1,0 +1,49 @@
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { db } from "@/db";
+import { formulaciones, type EstadoFormulacion } from "@/db/schema";
+import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { anotarErrorPdf } from "./anotar-error-pdf";
+import { crearFormulacion } from "./crear-formulacion";
+import { guardarPdfRearmado } from "./guardar-pdf-rearmado";
+
+async function preparar({ estado = "esperando_revision", ediciones }: { estado?: EstadoFormulacion; ediciones: number }) {
+  const usuario = await crearUsuario();
+  const proyecto = await crearProyecto({ estado: "en_formulacion" });
+  const { id } = (await crearFormulacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null }))!;
+  await db.update(formulaciones).set({ estado, pdfPath: "p/formulacion/f.pdf", edicionesDocumento: ediciones }).where(eq(formulaciones.id, id));
+  return id;
+}
+
+const fila = async (id: string) => (await db.select().from(formulaciones).where(eq(formulaciones.id, id)))[0];
+
+describe("guardarPdfRearmado contra Postgres", () => {
+  it("deja vigente el PDF de la edición, borra el error y devuelve el anterior para borrarlo", async () => {
+    const id = await preparar({ ediciones: 1 });
+    await anotarErrorPdf({ formulacionId: id, edicion: 1, error: "No compiló" });
+
+    expect(await guardarPdfRearmado({ formulacionId: id, edicion: 1, pdfPath: "p/formulacion/f-1.pdf" })).toEqual({ guardado: true, sobra: "p/formulacion/f.pdf" });
+    expect(await fila(id)).toMatchObject({ pdfPath: "p/formulacion/f-1.pdf", pdfDeEdicion: 1, errorPdf: null });
+  });
+
+  it("no pisa un PDF más nuevo y en un reintento no manda a borrar el vigente", async () => {
+    const id = await preparar({ ediciones: 2 });
+    await guardarPdfRearmado({ formulacionId: id, edicion: 2, pdfPath: "p/formulacion/f-2.pdf" });
+
+    expect(await guardarPdfRearmado({ formulacionId: id, edicion: 1, pdfPath: "p/formulacion/f-1.pdf" })).toEqual({ guardado: false, sobra: "p/formulacion/f-1.pdf" });
+    expect(await guardarPdfRearmado({ formulacionId: id, edicion: 2, pdfPath: "p/formulacion/f-2.pdf" })).toEqual({ guardado: false, sobra: null });
+    expect((await fila(id)).pdfPath).toBe("p/formulacion/f-2.pdf");
+  });
+
+  it("no toca una formulación que ya no espera revisión", async () => {
+    const id = await preparar({ estado: "aprobada", ediciones: 1 });
+    expect(await guardarPdfRearmado({ formulacionId: id, edicion: 1, pdfPath: "p/formulacion/f-1.pdf" })).toEqual({ guardado: false, sobra: "p/formulacion/f-1.pdf" });
+    expect((await fila(id)).pdfPath).toBe("p/formulacion/f.pdf");
+  });
+
+  it("el error de una edición vieja no se anota si ya hay otra", async () => {
+    const id = await preparar({ ediciones: 2 });
+    await anotarErrorPdf({ formulacionId: id, edicion: 1, error: "No compiló" });
+    expect((await fila(id)).errorPdf).toBeNull();
+  });
+});

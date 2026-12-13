@@ -5,6 +5,7 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
+import { BotonRearmarPdf } from "./boton-rearmar-pdf";
 import { BotonRedactarHugo } from "./boton-redactar-hugo";
 import { capituloPorId } from "../capitulos";
 import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
@@ -76,9 +77,31 @@ export function PanelFormulacion({
   }
 
   const base = `/api/proyectos/${proyectoId}/formulaciones/${formulacion.id}`;
+  // Cada PDF rearmado cambia la URL: el visor lo vuelve a cargar en vez de mostrar el de antes.
+  const pdf = `${base}/pdf?v=${formulacion.pdfDeEdicion}`;
+  const pdfAtrasado = formulacion.estado === "esperando_revision" && formulacion.pdfDeEdicion < formulacion.edicionesDocumento;
   return (
     <div className="space-y-4">
       <Encabezado formulacion={formulacion} />
+      {pdfAtrasado &&
+        (formulacion.errorPdf ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
+            <p className="flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200">
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
+              <span>
+                No se pudo volver a armar el PDF con el último cambio desde el hilo: {formulacion.errorPdf} El PDF de abajo es de antes del cambio y el
+                documento no se puede aprobar hasta que coincidan. Reintenta o deshaz el cambio en el hilo.
+              </span>
+            </p>
+            {editable && <BotonRearmarPdf proyectoId={proyectoId} formulacionId={formulacion.id} />}
+          </div>
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+            <AutoRefresco activo />
+            <Loader2 size={16} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+            El documento cambió desde el hilo. El PDF se está volviendo a armar y se podrá aprobar cuando termine.
+          </p>
+        ))}
       <DictamenValidador
         pasa={formulacion.validacion.pasa}
         etiquetaEstado={formulacion.validacion.pasa ? "Aprobado" : "No aprobado"}
@@ -98,11 +121,11 @@ export function PanelFormulacion({
 
       <div className={`${TARJETA} space-y-4`}>
         <div className="flex flex-wrap items-center gap-2">
-          <a href={`${base}/pdf`} target="_blank" rel="noreferrer" className={BOTON}>
+          <a href={pdf} target="_blank" rel="noreferrer" className={BOTON}>
             <ExternalLink size={14} />
             Abrir PDF
           </a>
-          <a href={`${base}/pdf?descargar`} className={BOTON}>
+          <a href={`${pdf}&descargar`} className={BOTON}>
             <Download size={14} />
             Descargar PDF
           </a>
@@ -112,7 +135,7 @@ export function PanelFormulacion({
           </a>
         </div>
         <iframe
-          src={`${base}/pdf`}
+          src={pdf}
           title="Documento técnico"
           className="h-[75vh] w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-black/20"
         />

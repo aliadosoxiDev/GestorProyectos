@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { evaluaciones, formulaciones, resultadosRequisito, type EdicionFase } from "@/db/schema";
 import { mismoValor } from "../edicion";
@@ -12,6 +12,9 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * deshacerla. Solo si la formulación o la evaluación sigue en revisión y lo
  * que hay ahora es lo que se espera encontrar: si alguien lo cambió después,
  * no se pisa. Bloquea la fila de la formulación o la evaluación.
+ *
+ * Un capítulo cambiado deja el PDF desactualizado hasta que se vuelve a armar:
+ * mientras tanto el documento no se puede aprobar.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<boolean> {
   const esperado = hacia === "despues" ? edicion.antes : edicion.despues;
@@ -29,7 +32,7 @@ export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, haci
     const capitulos = fila.documento.capitulos.with(posicion, nuevo as typeof edicion.antes);
     await tx
       .update(formulaciones)
-      .set({ documento: { ...fila.documento, capitulos } })
+      .set({ documento: { ...fila.documento, capitulos }, edicionesDocumento: sql`${formulaciones.edicionesDocumento} + 1`, errorPdf: null })
       .where(eq(formulaciones.id, edicion.formulacionId));
     return true;
   }

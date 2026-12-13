@@ -15,8 +15,11 @@ export const revisionFormulacionSchema = z.discriminatedUnion("aprobada", [
   z.object({ formulacionId: z.uuid(), aprobada: z.literal(false), comentario: indicaciones.min(1, "Di qué ajustar") }),
 ]);
 
+/** Reintentar el PDF que no se pudo volver a armar después de un cambio de Hugo. */
+export const rearmarPdfSchema = z.object({ proyectoId: z.uuid(), formulacionId: z.uuid() });
+
 /* -------------------------------------------------------------------------- */
-/*                           Salida del formulador                             */
+/*                           Salida del formulador                            */
 /* -------------------------------------------------------------------------- */
 
 const texto = (descripcion: string) => z.string().describe(descripcion);

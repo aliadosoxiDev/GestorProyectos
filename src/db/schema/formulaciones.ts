@@ -85,6 +85,12 @@ export const formulaciones = pgTable(
     rondas: integer("rondas").notNull().default(0),
     /** PDF compilado en el bucket de documentos. */
     pdfPath: text("pdf_path"),
+    /** Veces que el documento cambió en su sitio desde el hilo (un cambio de Hugo o deshacerlo). */
+    edicionesDocumento: integer("ediciones_documento").notNull().default(0),
+    /** De qué edición es el PDF. Si es menor que `edicionesDocumento`, el PDF no refleja el documento. */
+    pdfDeEdicion: integer("pdf_de_edicion").notNull().default(0),
+    /** Por qué no se pudo volver a armar el PDF después de un cambio en su sitio. */
+    errorPdf: text("error_pdf"),
     error: text("error"),
     /** Documentos del expediente que no cupieron en la llamada y el agente no leyó. */
     documentosOmitidos: jsonb("documentos_omitidos").$type<string[]>().notNull().default(sql`'[]'::jsonb`),

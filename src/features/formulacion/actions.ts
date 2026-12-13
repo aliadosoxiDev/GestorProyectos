@@ -3,10 +3,13 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
+import { inngest } from "@/inngest/client";
+import { formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
-import { revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
+import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
 import { lanzarFormulacion, redactarDocumento } from "./server/lanzar-formulacion";
 
 /** La formulación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -33,6 +36,9 @@ export async function revisarFormulacion(input: z.input<typeof revisionFormulaci
 
   const formulacion = await obtenerFormulacion(datos.formulacionId);
   if (!formulacion) throw new Error("Formulación no encontrada");
+  if (datos.aprobada && formulacion.pdfDeEdicion < formulacion.edicionesDocumento) {
+    throw new Error("El PDF todavía no tiene los últimos cambios de Hugo. Espera a que se vuelva a armar para aprobar.");
+  }
 
   const registrada = await registrarRevisionFormulacion({
     formulacionId: formulacion.id,
@@ -45,5 +51,17 @@ export async function revisarFormulacion(input: z.input<typeof revisionFormulaci
   if (!datos.aprobada && (await obtenerEstadoProyecto(formulacion.proyectoId)) === "en_formulacion") {
     await lanzarFormulacion({ proyectoId: formulacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: formulacion.id });
   }
+  refresh();
+}
+
+/** Vuelve a armar el PDF después de que falló con un cambio de Hugo en su sitio. */
+export async function rearmarPdfFormulacion(input: z.input<typeof rearmarPdfSchema>) {
+  await requireUser();
+  const { proyectoId, formulacionId } = rearmarPdfSchema.parse(input);
+  const formulacion = await obtenerFormulacion(formulacionId, proyectoId);
+  if (formulacion?.estado !== "esperando_revision") throw new Error("El documento ya no está esperando revisión");
+  if (formulacion.pdfDeEdicion >= formulacion.edicionesDocumento) return;
+  await anotarErrorPdf({ formulacionId, edicion: formulacion.edicionesDocumento, error: null });
+  await inngest.send(formulacionEditada.create({ formulacionId }));
   refresh();
 }

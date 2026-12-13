@@ -47,12 +47,16 @@ describe("cambios de Hugo en su sitio contra Postgres", () => {
       fragmentos: [{ antes: "Hay 12.000 habitantes.", despues: "Hay 12.480 habitantes." }],
     };
     const { respuesta } = await par({ edicion: [edicion] });
-    const leer = async () => (await db.select().from(formulaciones).where(eq(formulaciones.id, formulacion.id)))[0].documento!.capitulos[0];
+    const fila = async () => (await db.select().from(formulaciones).where(eq(formulaciones.id, formulacion.id)))[0];
+    const leer = async () => (await fila()).documento!.capitulos[0];
     expect(await leer()).toEqual(edicion.despues);
+    // El PDF queda atrasado: no se aprueba hasta que se vuelva a armar.
+    expect(await fila()).toMatchObject({ edicionesDocumento: 1, pdfDeEdicion: 0 });
 
     const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario });
     expect(deshecho).toEqual({ resultado: "deshecha", revertidas: [edicion] });
     expect(await leer()).toEqual(edicion.antes);
+    expect((await fila()).edicionesDocumento).toBe(2);
     // Dos veces no: ya quedó deshecho.
     expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("no-aplica");
   });

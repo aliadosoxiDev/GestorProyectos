@@ -44,11 +44,29 @@ describe("resumenFormulacion", () => {
     updatedAt,
     rondas: 1,
     validacion: { pasa: false },
+    edicionesDocumento: 0,
+    pdfDeEdicion: 0,
+    errorPdf: null as string | null,
   });
 
   it("en revisión deja aprobar el documento", () => {
     const r = resumenFormulacion({ formulacion: formulacion("esperando_revision"), editable: true });
     expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", resumen: "El validador dejó observaciones graves." });
+  });
+
+  it("no deja aprobar mientras el PDF se vuelve a armar con un cambio de Hugo", () => {
+    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 2, pdfDeEdicion: 1 }, editable: true });
+    expect(r).toMatchObject({ revision: null, trabajando: true });
+    expect(r.texto).toContain("se está volviendo a armar");
+  });
+
+  it("si el PDF no se pudo volver a armar, lo dice y sigue sin dejar aprobar", () => {
+    const r = resumenFormulacion({
+      formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 1, errorPdf: "El PDF no compiló con el cambio." },
+      editable: true,
+    });
+    expect(r).toMatchObject({ revision: null, trabajando: false });
+    expect(r.texto).toContain("El PDF no compiló con el cambio.");
   });
 
   it("mientras redacta dice en qué paso va", () => {
