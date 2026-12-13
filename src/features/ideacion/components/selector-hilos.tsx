@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EnCabeceraHugo } from "@/features/chat/components/cabecera-hugo";
 import { cn } from "@/lib/utils";
 import { TITULO_HILO_PRINCIPAL } from "../mensajes-hilo";
 
@@ -49,8 +50,8 @@ export function SelectorHilos({
   const titulo = hiloNuevo ? "Hilo nuevo" : (activo?.titulo ?? TITULO_HILO_PRINCIPAL);
   const otroOcupado = hilos.some((h) => h.id !== activoId && ocupados.has(h.id));
 
-  return (
-    <div className="flex items-center gap-1 border-b border-slate-200/80 px-3 py-1.5 dark:border-white/10">
+  const controles = (
+    <>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -110,6 +111,15 @@ export function SelectorHilos({
           <Plus size={14} />
         </button>
       )}
-    </div>
+    </>
+  );
+
+  // En el panel de Hugo va en la cabecera, como el historial de Consultas, y no gasta una fila.
+  return (
+    <EnCabeceraHugo
+      enLinea={<div className="flex items-center gap-1 border-b border-slate-200/80 px-3 py-1.5 dark:border-white/10">{controles}</div>}
+    >
+      {controles}
+    </EnCabeceraHugo>
   );
 }

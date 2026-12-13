@@ -26,6 +26,7 @@ import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
 import { leerPropuestaAccion, type PropuestaAccionEtapa } from "../acciones-etapa";
 import { abrirConversacion } from "../actions";
+import { ProveedorCabeceraHugo } from "./cabecera-hugo";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
 import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
@@ -384,6 +385,8 @@ export function ChatHugo({
   const otraEnCurso = [...enCurso].some((id) => id !== activaId);
   const algunaEnCurso = enCurso.size > 0;
   const mostrarChat = modo === "chat" || !conAgente;
+  // Hueco de la cabecera donde el agente de etapa pone su selector de hilos.
+  const [ranuraAgente, setRanuraAgente] = useState<HTMLDivElement | null>(null);
   const mostrarHalo = mostrarChat && vista === "chat" && !hayMensajes;
 
   const aplicarPropuesta = useCallback(
@@ -410,10 +413,16 @@ export function ChatHugo({
     >
       <HaloHugo completo={pantallaCompleta} visible={mostrarHalo} />
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
-        <h2 className="min-w-0">
+        <h2 className="min-w-0 shrink-0">
           <MarcaHugo subtitulo={etapa ? ETIQUETA_ETAPA[etapa] : undefined} />
         </h2>
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
+          {conAgente && (
+            <div
+              ref={setRanuraAgente}
+              className={cn("min-w-0 max-w-60 items-center gap-1", mostrarChat ? "hidden" : "flex")}
+            />
+          )}
           {mostrarChat && (
             <>
               <Button
@@ -544,7 +553,11 @@ export function ChatHugo({
         </div>
       )}
 
-      {conAgente && <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>{slotEtapa}</div>}
+      {conAgente && (
+        <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>
+          <ProveedorCabeceraHugo ranura={ranuraAgente}>{slotEtapa}</ProveedorCabeceraHugo>
+        </div>
+      )}
 
       <div className={mostrarChat ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
         {vista === "historial" && (
