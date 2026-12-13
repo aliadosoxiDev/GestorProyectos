@@ -12,6 +12,7 @@ import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
 import { revisarFuentes } from "@/features/formulacion/fuentes";
 import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
+import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/huella-insumos";
 import { conDatosDeEstructuracion } from "@/features/formulacion/presupuesto";
 import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
 import {
@@ -69,9 +70,20 @@ export const formularDocumentoFn = inngest.createFunction(
       }
     };
 
-    const insumos = async () => {
+    const leerInsumos = async () => {
       const datos = await obtenerInsumosFormulacion(formulacionId);
       if (!datos) throw new NonRetriableError(`La formulación ${formulacionId} o su proyecto no existen`);
+      return datos;
+    };
+
+    // La versión de los insumos con la que se redacta toda la corrida. Cada paso vuelve a leer la
+    // base (las salidas de los pasos deben ser pequeñas), así que si algo cambió se detiene: seguir
+    // dejaría capítulos escritos con cifras distintas.
+    const fijadas = await step.run("fijar-insumos", async () => huellasInsumos(await leerInsumos()));
+    const insumos = async () => {
+      const datos = await leerInsumos();
+      const cambiados = insumosCambiados(fijadas, huellasInsumos(datos));
+      if (cambiados.length > 0) throw new NonRetriableError(mensajeInsumosCambiados(cambiados));
       return datos;
     };
 
@@ -187,7 +199,8 @@ export const formularDocumentoFn = inngest.createFunction(
     const final = documento;
     const pdfPath = await step.run("compilar", async () => {
       await avanzar({ estado: "compilando" });
-      const { proyecto } = await insumos();
+      // El documento ya quedó redactado con una sola versión: aquí no se compara.
+      const { proyecto } = await leerInsumos();
       try {
         return await armarPdf({ proyecto, formulacionId, documento: final });
       } catch (err) {

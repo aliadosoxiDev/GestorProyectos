@@ -68,6 +68,14 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      (`VENCE_SIN_AVANZAR_MS`) se muestra como vencida y `solicitarFormulacion` la marca fallida
      antes de lanzar la nueva. Avanzar, guardar y marcar fallida solo tocan formulaciones en
      proceso: una corrida vieja que despierte se detiene sin pisar la nueva.
+   - Cada paso vuelve a leer los insumos de la base, porque las salidas de los pasos deben ser
+     pequeñas. Para que todos los capítulos salgan de la misma versión, el primer paso
+     (`fijar-insumos`) guarda una huella de la ficha, el expediente, la idea, la evaluación y el
+     presupuesto (`features/formulacion/huella-insumos.ts`). Antes de redactar o validar, el
+     código la compara. Si algo cambió, la formulación falla sin reintentos y le dice al equipo
+     qué cambió para que vuelva a formular. Los documentos cuentan por su archivo y no por el
+     texto extraído, que el primer paso puede guardar sin que el documento cambie. Al compilar ya
+     no se compara: el documento quedó redactado con una sola versión.
    - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
      (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
