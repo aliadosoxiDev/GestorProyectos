@@ -401,6 +401,7 @@ export function AgenteIdeacion({
 
           <PromptBar
             width="100%"
+            dictation
             background="var(--pb-tema-bg)"
             color="var(--pb-tema-ink)"
             menuBackground="var(--pb-tema-menu)"

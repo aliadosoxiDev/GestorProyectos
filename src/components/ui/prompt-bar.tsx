@@ -16,12 +16,16 @@ import {
 import { Check, ChevronDown, CircleHelp, File, Mic, Plus, Sparkles, X, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 
+import { dictadoDisponible, dictar, ErrorDictado } from "./dictado";
 import "./prompt-bar.css";
 
 /**
  * Barra de entrada para todos los chatbots de la app. Escribir `/` abre la
  * lista de comandos y `@` la de fuentes. Modelos, esfuerzo, adjuntos y dictado
  * son opcionales: cada uno aparece solo si se le pasan datos o un callback.
+ *
+ * Con `dictation` el micrófono transcribe en el navegador: el texto aparece
+ * mientras se habla y queda en el campo al pulsar de nuevo o al callar.
  *
  * El botón de enviar se transforma en detener mientras `busy` está activo.
  *
@@ -83,8 +87,10 @@ export type PromptBarProps = {
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** Devuelve el nombre de los archivos adjuntados. */
   onAttach?: () => Promise<string | string[] | null | undefined> | string | string[] | null | undefined;
-  /** Devuelve el texto dictado. */
-  onDictate?: () => Promise<string | null | undefined> | string | null | undefined;
+  /** Muestra el micrófono si el navegador sabe transcribir. */
+  dictation?: boolean;
+  /** Idioma del dictado, BCP 47. */
+  dictationLang?: string;
   maxLength?: number;
   ariaLabel?: string;
   background?: string;
@@ -135,6 +141,12 @@ const renderIcon = (icon: LucideIcon | ReactNode, size: number) => {
   const Icono = icon as LucideIcon;
   return <Icono size={size} strokeWidth={1.8} />;
 };
+
+/** Solo en el cliente se sabe si el navegador transcribe. */
+const sinSuscripcion = () => () => {};
+function useDictadoDisponible() {
+  return useSyncExternalStore(sinSuscripcion, dictadoDisponible, () => false);
+}
 
 const QUERY_MOVIMIENTO = "(prefers-reduced-motion: reduce)";
 function useMovimientoReducido() {
@@ -236,7 +248,8 @@ export function PromptBar({
   enterSends = true,
   inputRef: inputRefExterno,
   onAttach,
-  onDictate,
+  dictation = false,
+  dictationLang = "es-CO",
   maxLength,
   ariaLabel = "Mensaje",
   background = "#27272a",
@@ -263,7 +276,8 @@ export function PromptBar({
   const boost = useRef(sparkBoost);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lastOpen = useRef<Menu | null>(null);
-  const dictation = useRef(0);
+  const dictado = useRef<{ seq: number; detener: AbortController | null }>({ seq: 0, detener: null });
+  const puedeDictar = useDictadoDisponible() && dictation;
 
   const [borrador, setBorrador] = useState("");
   const controlado = value !== undefined;
@@ -291,6 +305,7 @@ export function PromptBar({
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const [listening, setListening] = useState(false);
+  const [avisoVoz, setAvisoVoz] = useState<string | null>(null);
   const [pressed, setPressed] = useState(false);
 
   const model = models.find((m) => m.key === modelKey) ?? models[0];
@@ -375,12 +390,13 @@ export function PromptBar({
   }, [draft, maxRows, inputRef]);
 
   // Al desmontar se descarta cualquier dictado en curso.
-  useEffect(
-    () => () => {
-      dictation.current += 1;
-    },
-    [],
-  );
+  useEffect(() => {
+    const d = dictado.current;
+    return () => {
+      d.seq += 1;
+      d.detener?.abort();
+    };
+  }, []);
 
   // Chispas en el fondo cuando el esfuerzo está al máximo. Escribir las acelera.
   useEffect(() => {
@@ -559,8 +575,21 @@ export function PromptBar({
     focusInput();
   };
 
+  /** Detiene el dictado y deja en el campo lo transcrito hasta ahora. */
+  const stopListen = () => dictado.current.detener?.abort();
+  /** Corta el dictado sin tocar el campo, cuando otro lo cambia (teclear, enviar). */
+  const cancelListen = () => {
+    const d = dictado.current;
+    if (!d.detener) return;
+    d.seq += 1;
+    d.detener.abort();
+    d.detener = null;
+    setListening(false);
+  };
+
   const send = () => {
     if (!canSend || busy) return;
+    cancelListen();
     onSend?.(draft.trim(), { attachments, model, effort: level });
     if (!controlado) setDraft("");
     setAttachments([]);
@@ -571,21 +600,41 @@ export function PromptBar({
 
   const toggleListen = () => {
     if (listening) {
-      dictation.current += 1;
-      setListening(false);
+      stopListen();
       return;
     }
-    const seq = ++dictation.current;
+    const d = dictado.current;
+    const seq = ++d.seq;
+    const detener = new AbortController();
+    d.detener = detener;
+    // Lo dictado se suma a lo que ya estaba escrito.
+    const base = draftRef.current.trimEnd();
+    const unir = (texto: string) => {
+      const junto = base && texto ? `${base} ${texto}` : base || texto;
+      return maxLength ? junto.slice(0, maxLength) : junto;
+    };
+    setAvisoVoz(null);
     setListening(true);
-    Promise.resolve(onDictate?.()).then(
-      (text) => {
-        if (seq !== dictation.current) return;
+    dictar({
+      idioma: dictationLang,
+      signal: detener.signal,
+      onParcial: (texto) => {
+        if (seq === d.seq) setDraft(unir(texto));
+      },
+    }).then(
+      (texto) => {
+        if (seq !== d.seq) return;
+        d.detener = null;
         setListening(false);
-        if (text) setDraft((d) => (d.trim() ? `${d.trimEnd()} ${text}` : text));
+        setDraft(unir(texto));
         focusInput();
       },
-      () => {
-        if (seq === dictation.current) setListening(false);
+      (error: unknown) => {
+        if (seq !== d.seq) return;
+        d.detener = null;
+        setListening(false);
+        setDraft(base);
+        setAvisoVoz(error instanceof ErrorDictado ? error.message : "No se pudo dictar");
       },
     );
   };
@@ -779,9 +828,12 @@ export function PromptBar({
           value={draft}
           maxLength={maxLength}
           disabled={disabled}
-          placeholder={listening ? "Escuchando…" : placeholder}
+          placeholder={listening ? "Escuchando…" : (avisoVoz ?? placeholder)}
           aria-label={ariaLabel}
           onChange={(e) => {
+            // Escribir a mano cierra el dictado para no pisar lo tecleado.
+            cancelListen();
+            setAvisoVoz(null);
             setDraft(e.target.value);
             typing.current.energy = Math.min(1.5, typing.current.energy + 0.24);
             typing.current.strokes = Math.min(4, typing.current.strokes + 1);
@@ -857,7 +909,7 @@ export function PromptBar({
             </button>
           ) : null}
           <span className="prompt-bar__spacer" />
-          {onDictate ? (
+          {puedeDictar ? (
             <button
               type="button"
               className="prompt-bar__tool"

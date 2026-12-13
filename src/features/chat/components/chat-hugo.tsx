@@ -801,6 +801,7 @@ function Conversacion({
         <div className={cn("w-full", heroVacio && pantallaCompleta && "max-w-2xl", !heroVacio && pantallaCompleta && "mx-auto max-w-4xl")}>
           <PromptBar
             width="100%"
+            dictation
             background="var(--pb-tema-bg)"
             color="var(--pb-tema-ink)"
             menuBackground="var(--pb-tema-menu)"
