@@ -2,16 +2,18 @@ import { z } from "zod";
 import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
 
 /**
- * Lo que el equipo cambia a mano en el presupuesto: una cifra a la vez. Cada
- * cambio deja la cifra con origen `equipo`, así Hugo no la toca al volver a
- * armar (`conservarEdicionesDelEquipo`). Borrar una cifra la deja vacía, y
- * vacía también la conserva: el equipo decidió que no va.
+ * Lo que el equipo cambia a mano en el presupuesto: una cifra a la vez, el
+ * IVA de un ítem, o un ítem que agrega o quita. Cada cambio deja la cifra con
+ * origen `equipo`, así Hugo no la toca al volver a armar
+ * (`conservarEdicionesDelEquipo`). Borrar una cifra la deja vacía, y vacía
+ * también la conserva: el equipo decidió que no va.
  */
 
 const id = z.string().trim().min(1);
 const valor = z.number().finite().nonnegative().nullable();
 const fraccion = z.number().finite().min(0).max(1).nullable();
 const equipo = z.enum(["gerencia", "interventoria"]);
+const texto = (max: number) => z.string().trim().min(1).max(max);
 
 export const edicionCifraSchema = z.discriminatedUnion("campo", [
   z.object({ campo: z.literal("partida_precio"), partidaId: id, valor }),
@@ -25,13 +27,66 @@ export const edicionCifraSchema = z.discriminatedUnion("campo", [
   z.object({ campo: z.literal("polizas"), valor }),
   z.object({ campo: z.literal("fiducia_valor"), valor }),
   z.object({ campo: z.literal("fiducia_meses"), valor }),
+  z.object({ campo: z.literal("partida_iva"), partidaId: id, aplicaIva: z.boolean() }),
+  z.object({ campo: z.literal("agregar_partida"), componenteId: id, concepto: texto(300), unidad: texto(40) }),
+  z.object({ campo: z.literal("quitar_partida"), partidaId: id }),
 ]);
 
 export type EdicionCifra = z.infer<typeof edicionCifraSchema>;
 
 /** El presupuesto con el cambio aplicado, o null si lo que se quiere cambiar ya no está. */
-export function aplicarEdicion(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: FuenteCifra): Presupuesto | null {
+export function aplicarEdicion(
+  presupuesto: Presupuesto,
+  edicion: EdicionCifra,
+  fuente: FuenteCifra,
+  nuevoId: () => string = () => crypto.randomUUID(),
+): Presupuesto | null {
   switch (edicion.campo) {
+    case "partida_iva": {
+      // El IVA es parte del precio: el precio queda como del equipo, que lo revisó.
+      let encontrada = false;
+      const componentes = presupuesto.componentes.map((c) => ({
+        ...c,
+        partidas: c.partidas.map((p) => {
+          if (p.id !== edicion.partidaId) return p;
+          encontrada = true;
+          return { ...p, aplicaIva: edicion.aplicaIva, fuentePrecio: fuente };
+        }),
+      }));
+      return encontrada ? { ...presupuesto, componentes } : null;
+    }
+    case "agregar_partida": {
+      if (!presupuesto.componentes.some((c) => c.id === edicion.componenteId)) return null;
+      const partida = {
+        id: nuevoId(),
+        concepto: edicion.concepto,
+        unidad: edicion.unidad,
+        valorUnitario: null,
+        aplicaIva: true,
+        flete: 0,
+        cantidad: null,
+        cantidadEstimada: false,
+        // Del equipo desde que nace: al volver a armar se queda aunque Hugo no lo proponga.
+        fuentePrecio: fuente,
+        fuenteCantidad: fuente,
+      };
+      // Si el equipo lo había quitado antes con el mismo nombre, ya no está quitado.
+      const quitadas = (presupuesto.quitadas ?? []).filter((q) => q.concepto.trim().toLowerCase() !== edicion.concepto.toLowerCase());
+      return {
+        ...presupuesto,
+        componentes: presupuesto.componentes.map((c) => (c.id === edicion.componenteId ? { ...c, partidas: [...c.partidas, partida] } : c)),
+        quitadas,
+      };
+    }
+    case "quitar_partida": {
+      const partida = presupuesto.componentes.flatMap((c) => c.partidas).find((p) => p.id === edicion.partidaId);
+      if (!partida) return null;
+      return {
+        ...presupuesto,
+        componentes: presupuesto.componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => p.id !== partida.id) })),
+        quitadas: [...(presupuesto.quitadas ?? []), { id: partida.id, concepto: partida.concepto }],
+      };
+    }
     case "partida_precio":
     case "partida_cantidad": {
       let encontrada = false;

@@ -94,6 +94,11 @@ export type Presupuesto = {
   porcentajeContingente: number;
   /** De dónde sale el porcentaje: si lo fijó el equipo, volver a armar no lo cambia. */
   fuenteContingente: FuenteCifra | null;
+  /**
+   * Ítems que el equipo quitó: Hugo no los vuelve a proponer al volver a
+   * armar. Se reconocen por id o por concepto. Sin el campo, ninguno.
+   */
+  quitadas?: { id: string; concepto: string }[];
 };
 
 /** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/catalogo.ts`). */

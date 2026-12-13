@@ -36,15 +36,15 @@ export async function armarPresupuesto(proyectoId: string) {
 /** Veces que se vuelve a leer si alguien guardó en el medio (otra persona o Hugo). */
 const INTENTOS_EDICION = 3;
 
-const editarCifraSchema = z.object({ proyectoId: z.uuid(), edicion: edicionCifraSchema });
+const editarPresupuestoSchema = z.object({ proyectoId: z.uuid(), edicion: edicionCifraSchema });
 
 /**
- * El equipo cambia una cifra del presupuesto. Se aplica sobre lo último que
+ * El equipo cambia el presupuesto: una cifra, el IVA o un ítem. Se aplica sobre lo último que
  * hay guardado y queda como del equipo, con su nombre y la fecha.
  */
-export async function editarCifra(input: z.input<typeof editarCifraSchema>) {
+export async function editarPresupuesto(input: z.input<typeof editarPresupuestoSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, edicion } = editarCifraSchema.parse(input);
+  const { proyectoId, edicion } = editarPresupuestoSchema.parse(input);
   const fuente = { origen: "equipo" as const, referencia: usuario.nombre, fecha: hoyEnColombia() };
 
   for (let intento = 0; intento < INTENTOS_EDICION; intento++) {

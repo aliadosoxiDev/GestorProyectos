@@ -8,9 +8,10 @@ import type { ComponentePresupuesto, Cronograma, EquipoCosteado, FuenteCifra, Pa
  * que el equipo tocó y Hugo ya no propone vuelve a su lugar. Se cruzan por id.
  */
 export function conservarEdicionesDelEquipo(anterior: Presupuesto, nuevo: Presupuesto): Presupuesto {
+  const quitadas = anterior.quitadas ?? [];
   return {
     ...nuevo,
-    componentes: conservarComponentes(anterior.componentes, nuevo.componentes),
+    componentes: sinQuitadas(conservarComponentes(anterior.componentes, nuevo.componentes), quitadas),
     gerencia: conservarEquipo(anterior.gerencia, nuevo.gerencia),
     interventoria: conservarEquipo(anterior.interventoria, nuevo.interventoria),
     polizas: delEquipo(anterior.polizas?.fuente) ? anterior.polizas : nuevo.polizas,
@@ -18,7 +19,18 @@ export function conservarEdicionesDelEquipo(anterior: Presupuesto, nuevo: Presup
     ...(delEquipo(anterior.fuenteContingente)
       ? { porcentajeContingente: anterior.porcentajeContingente, fuenteContingente: anterior.fuenteContingente }
       : {}),
+    ...(quitadas.length > 0 ? { quitadas } : {}),
   };
+}
+
+const normalizar = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Lo que el equipo quitó no vuelve, aunque Hugo lo proponga con otro id. */
+function sinQuitadas(componentes: ComponentePresupuesto[], quitadas: NonNullable<Presupuesto["quitadas"]>): ComponentePresupuesto[] {
+  if (quitadas.length === 0) return componentes;
+  const ids = new Set(quitadas.map((q) => q.id));
+  const conceptos = new Set(quitadas.map((q) => normalizar(q.concepto)));
+  return componentes.map((c) => ({ ...c, partidas: c.partidas.filter((p) => !ids.has(p.id) && !conceptos.has(normalizar(p.concepto))) }));
 }
 
 const delEquipo = (fuente: FuenteCifra | null | undefined) => fuente?.origen === "equipo";

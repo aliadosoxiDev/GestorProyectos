@@ -4,7 +4,7 @@ import { useState, useTransition, type KeyboardEvent } from "react";
 import { Loader2 } from "lucide-react";
 import type { FuenteCifra } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { editarCifra } from "../actions";
+import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../edicion";
 import { pesos, porcentaje } from "../pesos";
 import { leerCifra } from "../leer-cifra";
@@ -79,7 +79,7 @@ export function CeldaCifra({
     if (nuevo === valor) return;
     iniciar(async () => {
       try {
-        await editarCifra({ proyectoId, edicion: { ...destino, valor: nuevo } as EdicionCifra });
+        await editarPresupuesto({ proyectoId, edicion: { ...destino, valor: nuevo } as EdicionCifra });
       } catch {
         setError("No se pudo guardar");
       }

@@ -7,6 +7,7 @@ import { calcularPresupuesto, TARIFA_GMF, type EquipoCalculado, type Presupuesto
 import { resumenCronograma } from "../cronograma";
 import { pesos, porcentaje } from "../pesos";
 import type { VistaPresupuesto } from "../data/obtener-vista-presupuesto";
+import { AgregarPartida, CeldaIva, QuitarPartida } from "./acciones-partida";
 import { BotonArmarPresupuesto } from "./boton-armar";
 import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
@@ -98,6 +99,9 @@ function TablaComponentes({
             <th className={cn(TH, "text-right")}>Valor unitario</th>
             <th className={cn(TH, "text-right")}>IVA</th>
             <th className={cn(TH, "text-right")}>Total</th>
+            <th className="w-10">
+              <span className="sr-only">Quitar</span>
+            </th>
           </tr>
         </thead>
         {calculado.componentes.map((c) => (
@@ -107,6 +111,7 @@ function TablaComponentes({
                 {c.nombre}
               </th>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">{pesos(c.subtotal)}</td>
+              <td />
             </tr>
             {c.partidas.map((p) => (
               <tr key={p.id} className="border-t border-slate-100 dark:border-white/5">
@@ -138,10 +143,20 @@ function TablaComponentes({
                     falta={conAlerta.has(`${p.id}:sin_precio`)}
                   />
                 </td>
-                <td className={cn(TD, "text-right tabular-nums text-slate-500 dark:text-slate-400")}>{p.aplicaIva ? pesos(p.iva) : "No aplica"}</td>
+                <td className={cn(TD, "text-right")}>
+                  <CeldaIva proyectoId={proyectoId} partidaId={p.id} aplicaIva={p.aplicaIva} iva={p.iva} />
+                </td>
                 <td className={cn(TD, "text-right font-medium tabular-nums")}>{pesos(p.total)}</td>
+                <td className={cn(TD, "text-right")}>
+                  <QuitarPartida proyectoId={proyectoId} partidaId={p.id} concepto={p.concepto} />
+                </td>
               </tr>
             ))}
+            <tr className="border-t border-slate-100 dark:border-white/5">
+              <td colSpan={7} className="px-3 py-2">
+                <AgregarPartida proyectoId={proyectoId} componenteId={c.id} />
+              </td>
+            </tr>
           </tbody>
         ))}
       </table>
@@ -408,7 +423,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
         <OtrosCostos proyectoId={proyecto.id} presupuesto={presupuesto} calculado={calculado} />
         <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <OrigenCifra fuente={{ origen: "equipo", referencia: null, fecha: null }} />
-          Haz clic en una cifra para corregirla. Queda como del equipo y Hugo no la cambia al volver a armar.
+          Haz clic en una cifra o en el IVA para corregirlos. Lo que cambies, agregues o quites queda como del equipo y Hugo lo respeta al volver a armar.
         </p>
       </Seccion>
 

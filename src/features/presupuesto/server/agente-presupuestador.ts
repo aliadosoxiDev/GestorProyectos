@@ -131,7 +131,11 @@ function textoAnterior(anterior: Presupuesto | null): string {
   ] as const) {
     for (const i of equipo?.integrantes ?? []) lineas.push(`- ${nombre}, persona ${i.id}: ${i.rol}`);
   }
-  return `=== PRESUPUESTO ANTERIOR (solo para los ids) ===\n${lineas.join("\n")}`;
+  const quitadas = anterior.quitadas ?? [];
+  const aviso = quitadas.length
+    ? `\n\nEl equipo quitó estos ítems: no los vuelvas a proponer.\n${quitadas.map((q) => `- ${q.concepto}`).join("\n")}`
+    : "";
+  return `=== PRESUPUESTO ANTERIOR (solo para los ids) ===\n${lineas.join("\n")}${aviso}`;
 }
 
 /** La biblioteca, el expediente y la ficha: lo mismo en las dos llamadas, para que la segunda lo lea del caché. */

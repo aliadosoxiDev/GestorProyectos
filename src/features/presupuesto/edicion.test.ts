@@ -59,6 +59,32 @@ describe("aplicarEdicion", () => {
     expect(conservarEdicionesDelEquipo(deHugo, nuevo).porcentajeContingente).toBe(0.05);
   });
 
+  it("cambiar el IVA deja el precio como del equipo", () => {
+    const r = aplicarEdicion(presupuesto, { campo: "partida_iva", partidaId: "p1", aplicaIva: false }, paula)!;
+    expect(r.componentes[0].partidas[0]).toMatchObject({ aplicaIva: false, valorUnitario: 1000, fuentePrecio: paula });
+  });
+
+  it("un ítem que agrega el equipo se queda al volver a armar, y uno que quita no vuelve", () => {
+    const agregado = aplicarEdicion(presupuesto, { campo: "agregar_partida", componenteId: "c1", concepto: "Cargador", unidad: "Unidad" }, paula, () => "nuevo")!;
+    expect(agregado.componentes[0].partidas.map((p) => p.id)).toEqual(["p1", "nuevo"]);
+
+    const quitado = aplicarEdicion(agregado, { campo: "quitar_partida", partidaId: "p1" }, paula)!;
+    expect(quitado.quitadas).toEqual([{ id: "p1", concepto: "Portátil" }]);
+
+    // Hugo vuelve a proponer el portátil, aun con otro id y otras mayúsculas, y no propone el cargador.
+    const deHugo: Presupuesto = {
+      ...presupuesto,
+      componentes: [{ ...presupuesto.componentes[0], partidas: [{ ...presupuesto.componentes[0].partidas[0], id: "otro", concepto: "portátil " }] }],
+    };
+    const r = conservarEdicionesDelEquipo(quitado, deHugo);
+    expect(r.componentes[0].partidas.map((p) => p.concepto)).toEqual(["Cargador"]);
+    expect(r.quitadas).toEqual(quitado.quitadas);
+
+    // Si el equipo lo vuelve a agregar, ya no cuenta como quitado.
+    const otraVez = aplicarEdicion(quitado, { campo: "agregar_partida", componenteId: "c1", concepto: "Portátil", unidad: "Unidad" }, paula, () => "p2")!;
+    expect(otraVez.quitadas).toEqual([]);
+  });
+
   it("el esquema rechaza porcentajes en escala de 100 y valores negativos", () => {
     expect(edicionCifraSchema.safeParse({ campo: "contingente", valor: 8 }).success).toBe(false);
     expect(edicionCifraSchema.safeParse({ campo: "partida_precio", partidaId: "p1", valor: -1 }).success).toBe(false);

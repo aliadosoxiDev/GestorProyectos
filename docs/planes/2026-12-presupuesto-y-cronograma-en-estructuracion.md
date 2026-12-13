@@ -127,9 +127,11 @@ Reglas:
    Muestra el total, los costos directos y transversales y la duración, las alertas, lo que Hugo le
    dejó al equipo, la tabla con el origen de cada cifra, los equipos de gerencia e interventoría,
    los otros costos y el cronograma por meses. Las cifras se corrigen con un clic (`edicion.ts`,
-   acción `editarCifra`) y quedan como del equipo. Un guardado del equipo ya no cambia el estado
-   mientras Hugo arma. Pendiente: editar el IVA de un ítem, agregar o quitar ítems y mover
-   actividades del cronograma.
+   acción `editarPresupuesto`) y quedan como del equipo, igual que el IVA de un ítem y los ítems
+   que el equipo agrega. Los que quita quedan en `quitadas`: Hugo los recibe para no proponerlos y
+   el código los filtra por id o por concepto. Un guardado del equipo ya no cambia el estado
+   mientras Hugo arma. Pendiente: cambiar el nombre o la unidad de un ítem, agregar o quitar
+   componentes y mover actividades del cronograma.
 5. Excel desde las plantillas y certificado de precios unitarios.
 6. Conectar evaluación y formulación.
 
