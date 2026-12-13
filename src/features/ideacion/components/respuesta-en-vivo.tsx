@@ -50,14 +50,14 @@ export function RespuestaEnVivo({ ideacionId, mensajeId }: { ideacionId: string;
       steps={pasos}
       working={!texto}
       defaultOpen={false}
-      fontSize={13}
+      fontSize={14}
       showTimer={false}
       className="text-slate-500 dark:text-slate-400"
     />
   );
   if (!texto) return linea;
   return (
-    <div className="space-y-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200" aria-live="polite" aria-busy={!listo}>
+    <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100" aria-live="polite" aria-busy={!listo}>
       {pasos.length > 0 && linea}
       <MarkdownIA>{texto}</MarkdownIA>
     </div>

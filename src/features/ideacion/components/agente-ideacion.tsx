@@ -492,9 +492,13 @@ function Hora({ en }: { en: Date }) {
   );
 }
 
+/** Un turno de Hugo con la misma tipografía que sus respuestas en Consultas. */
 function MensajeHugo({ children }: { children: ReactNode }) {
-  return <div className="space-y-2 text-sm leading-relaxed text-slate-800 dark:text-slate-200">{children}</div>;
+  return <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">{children}</div>;
 }
+
+/** Destacado como el negrito de Markdown en las respuestas del chat. */
+const DESTACADO = "font-semibold text-slate-900 dark:text-slate-50";
 
 function EntradaHilo({
   item,
@@ -533,7 +537,7 @@ function EntradaHilo({
           showTimer={false}
           collapseOnSettle
           defaultOpen={item.activo}
-          fontSize={13}
+          fontSize={14}
           className="text-slate-500 dark:text-slate-400"
         />
       );
@@ -548,13 +552,13 @@ function EntradaHilo({
               ? "Antes de armar el perfil necesito que me aclares algo."
               : "Antes de armar el perfil necesito que me aclares unas cosas."}
           </p>
-          <ol className="space-y-3">
+          <ol className="list-decimal space-y-4 ps-5 marker:font-semibold marker:text-slate-900 dark:marker:text-slate-50">
             {item.preguntas.map((p) => {
               const respuesta = respuestas?.find((r) => r.pregunta === p.pregunta)?.respuesta;
               return (
-                <li key={p.id} className="space-y-1.5">
-                  <p className="font-medium text-slate-900 dark:text-slate-100">{p.pregunta}</p>
-                  {p.porQue && <p className="text-xs text-slate-500 dark:text-slate-400">{p.porQue}</p>}
+                <li key={p.id} className="space-y-2 ps-1">
+                  <p className={DESTACADO}>{p.pregunta}</p>
+                  {p.porQue && <p>{p.porQue}</p>}
                   {respuestas === null ? (
                     <div className="flex flex-wrap gap-1.5">
                       {p.opciones.map((o) => {
@@ -579,8 +583,14 @@ function EntradaHilo({
                       })}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {respuesta ? `Respuesta del equipo: ${respuesta}` : "Sin respuesta."}
+                    <p>
+                      {respuesta ? (
+                        <>
+                          <span className={DESTACADO}>Respuesta del equipo:</span> {respuesta}
+                        </>
+                      ) : (
+                        <span className="text-slate-500 dark:text-slate-400">Sin respuesta.</span>
+                      )}
                     </p>
                   )}
                 </li>
@@ -588,8 +598,8 @@ function EntradaHilo({
             })}
           </ol>
           {respuestas?.some((r) => r.pregunta === PREGUNTA_NOTA) && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Indicación del equipo: {respuestas.find((r) => r.pregunta === PREGUNTA_NOTA)?.respuesta}
+            <p>
+              <span className={DESTACADO}>Indicación del equipo:</span> {respuestas.find((r) => r.pregunta === PREGUNTA_NOTA)?.respuesta}
             </p>
           )}
         </MensajeHugo>
@@ -601,14 +611,13 @@ function EntradaHilo({
       return (
         <MensajeHugo>
           <p>
-            Propuse <span className="font-medium text-slate-900 dark:text-slate-100">{item.nombre}</span>. El perfil está en el panel
-            izquierdo.
+            Propuse <span className={DESTACADO}>{item.nombre}</span>. El perfil está en el panel izquierdo.
           </p>
-          <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <p className="flex items-start gap-1.5">
             {item.validacion.pasa ? (
-              <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <ShieldCheck size={15} className="mt-[3px] shrink-0 text-emerald-600 dark:text-emerald-400" />
             ) : (
-              <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <ShieldAlert size={15} className="mt-[3px] shrink-0 text-amber-600 dark:text-amber-400" />
             )}
             <span>
               {item.validacion.pasa
@@ -623,9 +632,7 @@ function EntradaHilo({
               <span>Después del dictamen cambié en la ficha {enumerar(item.editados)}. El validador no revisó esos textos.</span>
             </p>
           )}
-          {item.enRevision && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">Puedes aprobarla, preguntarme lo que quieras o decirme qué cambiar.</p>
-          )}
+          {item.enRevision && <p>Puedes aprobarla, preguntarme lo que quieras o decirme qué cambiar.</p>}
         </MensajeHugo>
       );
     }
@@ -652,7 +659,7 @@ function EntradaHilo({
               working={false}
               showTimer={false}
               defaultOpen={false}
-              fontSize={13}
+              fontSize={14}
               className="text-slate-500 dark:text-slate-400"
             />
           )}
