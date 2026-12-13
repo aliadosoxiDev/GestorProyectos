@@ -7,7 +7,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cambiarColorProyecto } from "../actions";
 import { COLORES, COLORES_PROYECTO } from "../colores";
 
-/** Muestra del color del proyecto. Al pulsarla ofrece la paleta. */
+/**
+ * Muestra del color del proyecto. Al pulsarla ofrece la paleta. El borde va por
+ * dentro del círculo: la cabecera recorta el título al plegarse y un anillo
+ * exterior quedaría mordido.
+ */
 export function SelectorColor({ proyectoId, color }: { proyectoId: string; color: ColorProyecto }) {
   const [actual, setActual] = useOptimistic(color);
   const [, iniciar] = useTransition();
@@ -30,7 +34,7 @@ export function SelectorColor({ proyectoId, color }: { proyectoId: string; color
       <DropdownMenuTrigger
         aria-label={`Color del proyecto: ${COLORES_PROYECTO[actual].nombre}. Cambiar`}
         title="Cambiar color"
-        className="size-5 shrink-0 translate-y-0.5 rounded-full ring-2 ring-white ring-offset-1 ring-offset-slate-200 outline-none transition-transform hover:scale-110 focus-visible:ring-offset-slate-500 dark:ring-[#101622] dark:ring-offset-white/20 dark:focus-visible:ring-offset-slate-400"
+        className="size-5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgb(15_23_42/0.12)] outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-slate-500 dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.2)] dark:focus-visible:ring-slate-400"
         style={{ backgroundColor: COLORES_PROYECTO[actual].fondo }}
       />
       <DropdownMenuContent align="start" className="w-auto">

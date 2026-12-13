@@ -67,9 +67,12 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
     <CabeceraPlegable
       pie={pie}
       titulo={
-        <div className="flex items-start gap-x-3">
-          {/* Alineado a la primera línea: al plegarse el título queda en una sola. */}
-          <span className="flex h-[1lh] shrink-0 items-center">
+        <div className="flex items-start gap-x-3 sm:gap-x-4">
+          {/* Alineado a la primera línea: al plegarse el título queda en una sola. Ocupa
+              el mismo ancho que los círculos de los pasos y con la misma separación, así
+              el color, las pestañas y la línea de tiempo comparten eje y el nombre arranca
+              donde los títulos de los pasos. */}
+          <span className="flex h-[1lh] w-7 shrink-0 items-center justify-center">
             <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
           </span>
           <h1 className="min-w-0 font-semibold">

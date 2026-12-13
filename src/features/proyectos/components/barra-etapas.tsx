@@ -17,7 +17,9 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
   const actual = ETAPAS.indexOf(etapaDe(estado));
 
   return (
-    <nav aria-label="Etapas del proyecto" className="-mb-px">
+    // El corrimiento a la izquierda centra el círculo de la primera pestaña en el
+    // mismo eje que el color del proyecto y los pasos de la etapa (14 px del borde).
+    <nav aria-label="Etapas del proyecto" className="-mb-px -ml-2">
       <ol className="flex gap-x-1 overflow-x-auto">
         {ETAPAS.map((etapa, i) => {
           const href = rutaEtapa(proyectoId, etapa.id);
