@@ -1,0 +1,89 @@
+import { z } from "zod";
+import type { Cronograma, Presupuesto } from "@/db/schema";
+import { ETAPAS_CRONOGRAMA, ORIGENES_CIFRA } from "./catalogo";
+
+/**
+ * Forma válida del presupuesto y el cronograma, para lo que proponga Hugo y
+ * lo que edite el equipo. Las reglas de la estructura de costos (tope del
+ * contingente, gerencia en Fiducia) no van aquí: son alertas (`alertas.ts`),
+ * porque el equipo puede guardar un borrador que todavía no las cumple.
+ */
+
+const id = z.string().trim().min(1);
+const texto = z.string().trim().min(1);
+const valor = z.number().finite().nonnegative();
+const fraccion = z.number().finite().min(0).max(1);
+
+export const fuenteCifraSchema = z.object({
+  origen: z.enum(ORIGENES_CIFRA),
+  referencia: z.string().trim().min(1).nullable(),
+  fecha: z.string().nullable(),
+});
+
+export const partidaSchema = z.object({
+  id,
+  concepto: texto,
+  unidad: texto,
+  valorUnitario: valor.nullable(),
+  aplicaIva: z.boolean(),
+  flete: valor,
+  cantidad: valor.nullable(),
+  cantidadEstimada: z.boolean(),
+  fuentePrecio: fuenteCifraSchema.nullable(),
+  fuenteCantidad: fuenteCifraSchema.nullable(),
+});
+
+export const componenteSchema = z.object({ id, nombre: texto, partidas: z.array(partidaSchema) });
+
+export const integranteSchema = z.object({
+  id,
+  rol: texto,
+  perfil: z.string().trim(),
+  dedicacion: fraccion.positive(),
+  valorMensual: valor.nullable(),
+  meses: valor.nullable(),
+  fuente: fuenteCifraSchema.nullable(),
+});
+
+export const equipoSchema = z.object({
+  integrantes: z.array(integranteSchema),
+  factorMultiplicador: valor.nullable(),
+  logisticos: z.object({ concepto: z.string().trim(), valorUnitario: valor.nullable(), cantidad: valor.nullable() }),
+  porcentajeAdministracion: fraccion.nullable(),
+  porcentajeUtilidad: fraccion.nullable(),
+  fuente: fuenteCifraSchema.nullable(),
+});
+
+export const presupuestoSchema = z
+  .object({
+    componentes: z.array(componenteSchema),
+    gerencia: equipoSchema.nullable(),
+    interventoria: equipoSchema.nullable(),
+    polizas: z.object({ valor: valor.nullable(), fuente: fuenteCifraSchema.nullable() }).nullable(),
+    encargoFiduciario: z.object({ valorMensual: valor.nullable(), meses: valor.nullable(), fuente: fuenteCifraSchema.nullable() }).nullable(),
+    porcentajeContingente: fraccion,
+  })
+  .superRefine((p, ctx) => {
+    const repetidos = repetidosDe([...p.componentes.map((c) => c.id), ...p.componentes.flatMap((c) => c.partidas.map((i) => i.id))]);
+    for (const r of repetidos) ctx.addIssue({ code: "custom", message: `El id ${r} está repetido.` });
+  }) satisfies z.ZodType<Presupuesto>;
+
+export const actividadSchema = z.object({
+  id,
+  etapa: z.enum(ETAPAS_CRONOGRAMA),
+  nombre: texto,
+  responsable: z.string().trim(),
+  inicio: z.number().int().nonnegative(),
+  semanas: z.number().int().positive(),
+  componenteId: z.string().nullable(),
+});
+
+export const cronogramaSchema = z
+  .object({ actividades: z.array(actividadSchema) })
+  .superRefine((c, ctx) => {
+    for (const r of repetidosDe(c.actividades.map((a) => a.id))) ctx.addIssue({ code: "custom", message: `El id ${r} está repetido.` });
+  }) satisfies z.ZodType<Cronograma>;
+
+function repetidosDe(ids: string[]) {
+  return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
+}

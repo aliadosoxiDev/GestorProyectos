@@ -1,0 +1,224 @@
+import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
+import { calcularPresupuesto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
+import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
+import { pesos, porcentaje } from "./pesos";
+import { leerRangoCosto } from "./rango-costo";
+
+/**
+ * Lo que el código revisa del presupuesto y el cronograma sin llamar al
+ * modelo: cifras que faltan, la estructura de costos de los Anexos 13 y 23,
+ * el costo frente al estimado de Ideación y la coherencia entre los dos.
+ * Alta: el presupuesto está incompleto o rompe una regla del anexo. Media:
+ * hay que revisarlo o conseguir un soporte.
+ */
+
+export type CodigoAlerta =
+  | "sin_componentes"
+  | "componente_vacio"
+  | "sin_precio"
+  | "sin_cantidad"
+  | "precio_sin_soporte"
+  | "cantidad_estimada"
+  | "contingente_excede"
+  | "falta_gerencia"
+  | "falta_interventoria"
+  | "equipo_incompleto"
+  | "falta_fiducia"
+  | "fiducia_sin_interventoria"
+  | "fuera_de_rango"
+  | "sin_cronograma"
+  | "componente_sin_actividad"
+  | "actividad_sin_componente"
+  | "cronograma_excede_plantilla"
+  | "equipo_excede_cronograma"
+  | "fiducia_excede_cronograma";
+
+export type AlertaPresupuesto = {
+  codigo: CodigoAlerta;
+  severidad: SeveridadObservacion;
+  mensaje: string;
+  /** Lo que la alerta señala, para marcarlo en la tabla. */
+  componenteId?: string;
+  partidaId?: string;
+  actividadId?: string;
+};
+
+export type DatosAlertas = {
+  presupuesto: Presupuesto;
+  cronograma: Cronograma | null;
+  opcion: OpcionVinculacion | null;
+  fase: FaseProyecto | null;
+  /** `costoEstimado.rango` de la idea aprobada. */
+  costoEstimado: string | null;
+};
+
+/** Holgura frente al rango de Ideación: es un orden de magnitud, no una cotización. */
+export const MARGEN_RANGO = 0.2;
+
+export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
+  const calculado = calcularPresupuesto(datos.presupuesto);
+  return [
+    ...alertasPartidas(datos),
+    ...alertasEstructura(datos, calculado),
+    ...alertasRango(datos, calculado),
+    ...alertasCronograma(datos),
+  ];
+}
+
+function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto[] {
+  if (presupuesto.componentes.length === 0) {
+    return [{ codigo: "sin_componentes", severidad: "alta", mensaje: "El presupuesto no tiene componentes." }];
+  }
+  const alertas: AlertaPresupuesto[] = [];
+  for (const c of presupuesto.componentes) {
+    if (c.partidas.length === 0) {
+      alertas.push({ codigo: "componente_vacio", severidad: "alta", mensaje: `El componente "${c.nombre}" no tiene ítems.`, componenteId: c.id });
+    }
+    for (const p of c.partidas) {
+      const ids = { componenteId: c.id, partidaId: p.id };
+      if (p.valorUnitario === null) {
+        alertas.push({ codigo: "sin_precio", severidad: "alta", mensaje: `Falta el valor unitario de "${p.concepto}".`, ...ids });
+      } else if (fase === "factibilidad" && p.fuentePrecio?.origen === "calculado") {
+        alertas.push({
+          codigo: "precio_sin_soporte",
+          severidad: "media",
+          mensaje: `El precio de "${p.concepto}" lo calculó Hugo. En factibilidad necesita una cotización o el certificado de precios unitarios.`,
+          ...ids,
+        });
+      }
+      if (p.cantidad === null) {
+        alertas.push({ codigo: "sin_cantidad", severidad: "alta", mensaje: `Falta la cantidad de "${p.concepto}".`, ...ids });
+      } else if (fase === "factibilidad" && p.cantidadEstimada) {
+        alertas.push({
+          codigo: "cantidad_estimada",
+          severidad: "media",
+          mensaje: `La cantidad de "${p.concepto}" se estimó con la ficha. En factibilidad debe salir de los estudios.`,
+          ...ids,
+        });
+      }
+    }
+  }
+  return alertas;
+}
+
+/** Componentes mínimos de los Anexos 13 (Fiducia) y 23 (Convenio). */
+function alertasEstructura({ presupuesto, opcion }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {
+  const alertas: AlertaPresupuesto[] = [];
+
+  if (presupuesto.porcentajeContingente > TOPE_CONTINGENTE) {
+    alertas.push({
+      codigo: "contingente_excede",
+      severidad: "alta",
+      mensaje: `El rubro contingente es del ${porcentaje(presupuesto.porcentajeContingente)} y el máximo es el ${porcentaje(TOPE_CONTINGENTE)} de los costos directos.`,
+    });
+  }
+
+  // En Fiducia la gerencia y la interventoría son obligatorias. En Convenio, solo si la entidad las pide.
+  if (opcion === "fiducia") {
+    if (!presupuesto.gerencia) alertas.push({ codigo: "falta_gerencia", severidad: "alta", mensaje: "En Fiducia el presupuesto debe incluir la gerencia del proyecto." });
+    if (!presupuesto.interventoria) alertas.push({ codigo: "falta_interventoria", severidad: "alta", mensaje: "En Fiducia el presupuesto debe incluir la interventoría." });
+    if (!presupuesto.encargoFiduciario) alertas.push({ codigo: "falta_fiducia", severidad: "alta", mensaje: "En Fiducia el presupuesto debe incluir el encargo fiduciario." });
+  }
+  if (opcion === "convenio" && presupuesto.encargoFiduciario && !presupuesto.interventoria) {
+    alertas.push({
+      codigo: "fiducia_sin_interventoria",
+      severidad: "alta",
+      mensaje: "En Convenio la fiducia solo se incluye si hay interventoría (Anexo 23).",
+    });
+  }
+
+  for (const [nombre, equipo, total] of [
+    ["La gerencia", presupuesto.gerencia, calculado.gerencia?.total],
+    ["La interventoría", presupuesto.interventoria, calculado.interventoria?.total],
+  ] as const) {
+    if (!equipo) continue;
+    const falta = equipo.integrantes.length === 0 || equipo.factorMultiplicador === null || equipo.integrantes.some((i) => i.valorMensual === null || i.meses === null);
+    if (falta || !total) {
+      alertas.push({
+        codigo: "equipo_incompleto",
+        severidad: "alta",
+        mensaje: `${nombre} debe costearse con su equipo de trabajo: personas, valor mensual, meses y factor multiplicador.`,
+      });
+    }
+  }
+
+  return alertas;
+}
+
+function alertasRango({ costoEstimado }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {
+  const rango = leerRangoCosto(costoEstimado);
+  if (!rango || calculado.total === 0) return [];
+  if (calculado.total >= rango.min * (1 - MARGEN_RANGO) && calculado.total <= rango.max * (1 + MARGEN_RANGO)) return [];
+  return [
+    {
+      codigo: "fuera_de_rango",
+      severidad: "media",
+      mensaje: `El total, ${pesos(calculado.total)}, se aleja del costo estimado en Ideación (${costoEstimado}). Revisa las cantidades o actualiza la ficha.`,
+    },
+  ];
+}
+
+function alertasCronograma({ presupuesto, cronograma }: DatosAlertas): AlertaPresupuesto[] {
+  if (!cronograma || cronograma.actividades.length === 0) {
+    return [{ codigo: "sin_cronograma", severidad: "alta", mensaje: "Falta el cronograma." }];
+  }
+  const alertas: AlertaPresupuesto[] = [];
+  const actividades = cronograma.actividades;
+  const componentes = new Set(presupuesto.componentes.map((c) => c.id));
+
+  for (const c of presupuesto.componentes) {
+    if (!actividades.some((a) => a.componenteId === c.id)) {
+      alertas.push({
+        codigo: "componente_sin_actividad",
+        severidad: "alta",
+        mensaje: `El componente "${c.nombre}" no tiene actividades en el cronograma.`,
+        componenteId: c.id,
+      });
+    }
+  }
+  for (const a of actividades) {
+    if (a.componenteId !== null && !componentes.has(a.componenteId)) {
+      alertas.push({
+        codigo: "actividad_sin_componente",
+        severidad: "media",
+        mensaje: `La actividad "${a.nombre}" apunta a un componente que ya no está en el presupuesto.`,
+        actividadId: a.id,
+      });
+    }
+  }
+
+  const ultima = Math.max(...actividades.map(finDe));
+  if (ultima > SEMANAS_EN_PLANTILLA) {
+    alertas.push({
+      codigo: "cronograma_excede_plantilla",
+      severidad: "media",
+      mensaje: `El cronograma dura ${mesesDe(ultima)} meses y la plantilla llega hasta el mes 15. Habrá que ampliarla al pasarla a Excel.`,
+    });
+  }
+
+  const resumen = resumenCronograma(cronograma);
+  for (const [nombre, equipo, tramo] of [
+    ["la gerencia", presupuesto.gerencia, resumen.gerencia],
+    ["la interventoría", presupuesto.interventoria, resumen.interventoria],
+  ] as const) {
+    const meses = Math.max(0, ...(equipo?.integrantes ?? []).map((i) => i.meses ?? 0));
+    if (equipo && tramo && meses > tramo.meses) {
+      alertas.push({
+        codigo: "equipo_excede_cronograma",
+        severidad: "media",
+        mensaje: `El equipo de ${nombre} está presupuestado por ${meses} meses y en el cronograma dura ${tramo.meses}.`,
+      });
+    }
+  }
+
+  const mesesFiducia = presupuesto.encargoFiduciario?.meses ?? 0;
+  if (resumen.proyecto && mesesFiducia > resumen.proyecto.meses) {
+    alertas.push({
+      codigo: "fiducia_excede_cronograma",
+      severidad: "media",
+      mensaje: `El encargo fiduciario está presupuestado por ${mesesFiducia} meses y el proyecto dura ${resumen.proyecto.meses}.`,
+    });
+  }
+
+  return alertas;
+}

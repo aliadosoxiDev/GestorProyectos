@@ -47,29 +47,44 @@ Reglas:
 
 - **Componentes** desde los productos de la alternativa de la ficha, para que el presupuesto, la
   cadena de valor de la MGA y el documento técnico usen los mismos nombres.
-- **Estructura de costos** de la modalidad: gerencia, interventoría, imprevistos, pólizas, fiducia
-  según la opción. En factibilidad de OxI tradicional sigue el Anexo 13 (Fiducia) o el Anexo 23
-  (Convenio).
-- **Según la fase.** En prefactibilidad basta un presupuesto por componente con precios estimados.
-  En factibilidad va por ítem, con precios unitarios y estructura de costos completa.
+- **Estructura de la plantilla** (`15. Plantilla Presupuesto.xlsx`): componentes con sus ítems
+  (valor total = (valor unitario + IVA del 19 %) × cantidad + flete), y costos transversales:
+  gerencia, pólizas, encargo fiduciario, interventoría y rubro contingente. Al final, el 4 por mil
+  de gastos financieros sobre el subtotal general.
+- **Estructura de costos de los Anexos 13 (Fiducia) y 23 (Convenio)**: gerencia e interventoría se
+  costean con su equipo de trabajo (dedicación, valor mensual, meses, factor multiplicador,
+  logísticos, administración y utilidad), no como porcentaje del proyecto. El contingente es como
+  máximo el 10 % de los costos directos. En Fiducia, gerencia, interventoría y fiducia son
+  obligatorias. En Convenio, la gerencia y la interventoría solo si la entidad las pide, y la
+  fiducia solo si hay interventoría.
+- **Según la fase.** En prefactibilidad lo que se presupuesta son los estudios y diseños que faltan
+  para estructurar el proyecto (`features/catalogos/fases.ts`), con precios estimados. En
+  factibilidad es el proyecto completo, por ítem, con precios unitarios con soporte.
 - **Certificado de precios unitarios.** Con precios `calculado`, Hugo llena también el modelo de
   certificado de la secretaría de planeación con esos precios, para que la entidad los avale.
-- **Alertas** que calcula el código: total fuera del rango de `costoEstimado`, partidas sin precio,
-  porcentajes de la estructura fuera de lo que fija el manual de la modalidad.
+- **Alertas** que calcula el código: total fuera del rango de `costoEstimado` (con 20 % de
+  holgura), partidas sin precio o sin cantidad, reglas de los anexos y, en factibilidad, precios
+  `calculado` o cantidades estimadas sin soporte.
 
 ## Cronograma
 
-- Actividades por etapa (preoperativa, ejecución, cierre) a partir de los componentes del
-  presupuesto: cada componente tiene al menos una actividad.
-- Por semanas y con responsable, como la plantilla de la biblioteca.
+- Las cinco secciones de la plantilla (preparación, gerencia, interventoría, ejecución y cierre),
+  con sus actividades fijas, y las actividades propias del proyecto en ejecución, enlazadas a un
+  componente del presupuesto: cada componente tiene al menos una.
+- Por semanas desde la semana 1 del mes 0 y con responsable, como la plantilla de la biblioteca,
+  que llega hasta el mes 15.
+- Los meses que se pagan de gerencia, interventoría y fiducia no pasan de lo que duran en el
+  cronograma.
 - La duración total sale de aquí y Formulación la usa tal cual.
 - Si el expediente trae un cronograma, manda, igual que con el presupuesto.
 
 ## Diseño
 
-1. **Datos estructurados como fuente de verdad**, no el Excel: tablas de presupuesto (versión,
-   partidas con origen y fuente, estructura de costos) y de cronograma (actividades con semana de
-   inicio, duración y responsable). El Excel se genera desde ahí y entra al expediente como los
+1. **Datos estructurados como fuente de verdad**, no el Excel: la tabla `presupuestos`, una fila
+   por proyecto con el presupuesto y el cronograma en `jsonb` (tipos en `db/schema/presupuestos.ts`).
+   Solo guarda insumos, los valores los calcula `features/presupuesto/calculo.ts`. Cada guardado
+   sube `version` y no se guarda si alguien guardó después de leer, así una corrida de Hugo y una
+   edición del equipo no se pisan. El Excel se genera desde ahí y entra al expediente como los
    formatos llenados.
 2. **Función de Inngest `armar-presupuesto`**, por pasos: extraer lo que trae el expediente,
    completar cantidades, buscar precios que faltan, armar el cronograma, calcular y escribir los
@@ -84,7 +99,11 @@ Reglas:
 
 ## Pasos
 
-1. Esquema, cálculo en código y tests (sumas, estructura de costos, alertas).
+1. Hecho: esquema, cálculo con las fórmulas de la plantilla (`features/presupuesto/calculo.ts`),
+   alertas (`alertas.ts`), resumen del cronograma (`cronograma.ts`), lectura del rango de costo de
+   la ficha (`rango-costo.ts`) y la regla de conservar lo que escribió el equipo al volver a armar
+   (`conservar-ediciones.ts`), con tests. El contingente todavía no guarda su origen: una edición
+   del equipo a ese porcentaje la reemplazaría Hugo.
 2. Agente presupuestador con extracción desde el expediente y búsqueda de precios.
 3. Cronograma.
 4. Paso nuevo en la página de Estructuración con la tabla editable.

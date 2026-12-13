@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import type { Cronograma, Presupuesto } from "@/db/schema";
+import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { guardarPresupuesto } from "./guardar-presupuesto";
+import { obtenerPresupuesto } from "./obtener-presupuesto";
+
+const presupuesto = (porcentajeContingente: number): Presupuesto => ({
+  componentes: [],
+  gerencia: null,
+  interventoria: null,
+  polizas: null,
+  encargoFiduciario: null,
+  porcentajeContingente,
+});
+
+const cronograma: Cronograma = { actividades: [] };
+
+describe("presupuesto contra Postgres", () => {
+  it("crea el primero, sube la versión al guardar y no pisa un cambio que no se leyó", async () => {
+    const proyecto = await crearProyecto();
+    const paula = await crearUsuario();
+    expect(await obtenerPresupuesto(proyecto.id)).toBeNull();
+
+    const hugo = await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null });
+    expect(hugo).toEqual({ guardado: true, version: 1 });
+
+    const equipo = await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.08), cronograma, version: 1, editadoPor: paula });
+    expect(equipo).toEqual({ guardado: true, version: 2 });
+
+    // Hugo leyó la versión 1: su corrida no se guarda encima de lo que hizo el equipo.
+    const tarde = await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.1), cronograma, version: 1, editadoPor: null });
+    expect(tarde).toEqual({ guardado: false });
+
+    const fila = await obtenerPresupuesto(proyecto.id);
+    expect(fila).toMatchObject({ estado: "listo", version: 2, editadoPor: paula, presupuesto: { porcentajeContingente: 0.08 } });
+  });
+
+  it("guardar como Hugo no borra al último editor", async () => {
+    const proyecto = await crearProyecto();
+    const paula = await crearUsuario();
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: paula });
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.1), cronograma, version: 1, editadoPor: null });
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ version: 2, editadoPor: paula });
+  });
+
+  it("dos primeros guardados a la vez: solo entra uno", async () => {
+    const proyecto = await crearProyecto();
+    const intentos = await Promise.all(
+      [0.05, 0.1].map((p) => guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(p), cronograma, version: 0, editadoPor: null })),
+    );
+    expect(intentos.filter((r) => r.guardado)).toHaveLength(1);
+  });
+});

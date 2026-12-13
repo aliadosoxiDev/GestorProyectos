@@ -6,6 +6,7 @@ import { formatosLlenados } from "./formatos";
 import { formulaciones } from "./formulaciones";
 import { hilos, mensajesHilo } from "./hilos";
 import { ideaciones } from "./ideaciones";
+import { presupuestos } from "./presupuestos";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
 import { textosDocumento } from "./textos-documento";
@@ -15,12 +16,13 @@ import { textosDocumento } from "./textos-documento";
  * crearía imports circulares entre los archivos del esquema.
  */
 
-export const proyectosRelations = relations(proyectos, ({ many }) => ({
+export const proyectosRelations = relations(proyectos, ({ one, many }) => ({
   documentos: many(documentos),
   evaluaciones: many(evaluaciones),
   ideaciones: many(ideaciones),
   formulaciones: many(formulaciones),
   formatos: many(formatosLlenados),
+  presupuesto: one(presupuestos),
   conversaciones: many(conversaciones),
   hilos: many(hilos),
 }));
@@ -52,6 +54,10 @@ export const hilosRelations = relations(hilos, ({ one, many }) => ({
 export const mensajesHiloRelations = relations(mensajesHilo, ({ one }) => ({
   hilo: one(hilos, { fields: [mensajesHilo.hiloId], references: [hilos.id] }),
   ideacion: one(ideaciones, { fields: [mensajesHilo.ideacionId], references: [ideaciones.id] }),
+}));
+
+export const presupuestosRelations = relations(presupuestos, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [presupuestos.proyectoId], references: [proyectos.id] }),
 }));
 
 export const formulacionesRelations = relations(formulaciones, ({ one }) => ({

@@ -1,0 +1,150 @@
+import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { timestamps, usuario } from "./columnas";
+import { estadoPresupuesto } from "./enums";
+import { proyectos } from "./proyectos";
+
+/**
+ * De dónde sale una cifra del presupuesto. Lo que trae el expediente manda
+ * sobre lo que calcula Hugo, y lo que escribe el equipo no lo pisa nadie al
+ * volver a armar (ver `docs/planes/2026-12-presupuesto-y-cronograma-en-estructuracion.md`).
+ */
+export type OrigenCifra = "expediente" | "equipo" | "calculado";
+
+export type FuenteCifra = {
+  origen: OrigenCifra;
+  /**
+   * `expediente`: el documento con la fila o la página. `calculado`: la página
+   * de precios, la lista oficial o el acuerdo marco. `equipo`: quién la escribió.
+   */
+  referencia: string | null;
+  /** Fecha ISO de la consulta o de la edición. */
+  fecha: string | null;
+};
+
+/**
+ * Un ítem de un componente, con las columnas de la plantilla de presupuesto:
+ * valor total = (valor unitario + IVA) × cantidad + flete. El flete es del
+ * ítem completo, no por unidad. Precio y cantidad llevan fuente aparte porque
+ * pueden salir de lugares distintos (la cantidad de los estudios y el precio
+ * de una cotización, por ejemplo).
+ */
+export type PartidaPresupuesto = {
+  id: string;
+  concepto: string;
+  unidad: string;
+  /** Sin IVA. Null mientras nadie lo consiga. */
+  valorUnitario: number | null;
+  /** Si el ítem paga IVA (19 % del valor unitario). Algunos servicios no lo pagan. */
+  aplicaIva: boolean;
+  flete: number;
+  cantidad: number | null;
+  /** La cantidad salió de los productos de la ficha, no de estudios ni de un presupuesto recibido. */
+  cantidadEstimada: boolean;
+  fuentePrecio: FuenteCifra | null;
+  fuenteCantidad: FuenteCifra | null;
+};
+
+/** Un componente del presupuesto: en la plantilla, un objetivo específico o producto. */
+export type ComponentePresupuesto = { id: string; nombre: string; partidas: PartidaPresupuesto[] };
+
+/** Una persona del equipo de gerencia o de interventoría. Su costo es dedicación × valor mensual × meses. */
+export type IntegranteEquipo = {
+  id: string;
+  rol: string;
+  perfil: string;
+  /** Fracción del tiempo, de 0 a 1 (la plantilla la muestra como porcentaje). */
+  dedicacion: number;
+  valorMensual: number | null;
+  meses: number | null;
+  fuente: FuenteCifra | null;
+};
+
+/**
+ * Gerencia o interventoría costeadas por personal, como piden los Anexos 13 y
+ * 23: no son un porcentaje del proyecto. Los porcentajes van en fracción.
+ * En gerencia, `porcentajeAdministracion` incluye la utilidad y se aplica sobre
+ * personal más logísticos. En interventoría, administración y utilidad se
+ * aplican sobre el personal (fórmulas de las hojas de la plantilla).
+ */
+export type EquipoCosteado = {
+  integrantes: IntegranteEquipo[];
+  factorMultiplicador: number | null;
+  logisticos: { concepto: string; valorUnitario: number | null; cantidad: number | null };
+  porcentajeAdministracion: number | null;
+  /** Solo en interventoría. */
+  porcentajeUtilidad: number | null;
+  fuente: FuenteCifra | null;
+};
+
+/**
+ * El presupuesto con la estructura de la plantilla de Aliados Oxi
+ * (`15. Plantilla Presupuesto.xlsx`): componentes, costos transversales y
+ * gastos financieros. Solo guarda insumos: los valores los calcula
+ * `features/presupuesto/calculo.ts`, nunca el modelo.
+ */
+export type Presupuesto = {
+  componentes: ComponentePresupuesto[];
+  /** Null si no se incluye (en Convenio, cuando la entidad no la pide). */
+  gerencia: EquipoCosteado | null;
+  interventoria: EquipoCosteado | null;
+  /** Pólizas de los equipos, sin IVA. */
+  polizas: { valor: number | null; fuente: FuenteCifra | null } | null;
+  encargoFiduciario: { valorMensual: number | null; meses: number | null; fuente: FuenteCifra | null } | null;
+  /** Fracción de los costos directos. Los Anexos 13 y 23 permiten hasta el 10 %. */
+  porcentajeContingente: number;
+};
+
+/** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/catalogo.ts`). */
+export type EtapaCronograma = "preparacion" | "gerencia" | "interventoria" | "ejecucion" | "cierre";
+
+/**
+ * Una actividad del cronograma. Las semanas se cuentan desde 0, que es la
+ * semana 1 del mes 0 de la plantilla, y cada mes tiene 4.
+ */
+export type ActividadCronograma = {
+  id: string;
+  etapa: EtapaCronograma;
+  nombre: string;
+  responsable: string;
+  inicio: number;
+  semanas: number;
+  /** El componente del presupuesto que ejecuta. Solo en las actividades propias del proyecto. */
+  componenteId: string | null;
+};
+
+export type Cronograma = { actividades: ActividadCronograma[] };
+
+/**
+ * El presupuesto y el cronograma de un proyecto, que Hugo arma en
+ * Estructuración y el equipo corrige. Una fila por proyecto: volver a armar la
+ * reemplaza, respetando lo que escribió el equipo.
+ */
+export const presupuestos = pgTable(
+  "presupuestos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    estado: estadoPresupuesto("estado").notNull().default("pendiente"),
+    /** Null hasta que Hugo lo arme por primera vez. */
+    presupuesto: jsonb("presupuesto").$type<Presupuesto>(),
+    cronograma: jsonb("cronograma").$type<Cronograma>(),
+    /**
+     * Sube con cada guardado. Quien guarda dice qué versión leyó, y si
+     * alguien guardó en el medio no se pisa su cambio (ver `guardarPresupuesto`).
+     */
+    version: integer("version").notNull().default(0),
+    /** Última persona que lo editó. Null si solo lo ha tocado Hugo. */
+    editadoPor: usuario("editado_por"),
+    error: text("error"),
+    modelo: text("modelo"),
+    tokensEntrada: integer("tokens_entrada").notNull().default(0),
+    tokensSalida: integer("tokens_salida").notNull().default(0),
+    finalizadoEn: timestamp("finalizado_en", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("presupuestos_proyecto_idx").on(t.proyectoId)],
+).enableRLS();
+
+export type FilaPresupuesto = typeof presupuestos.$inferSelect;

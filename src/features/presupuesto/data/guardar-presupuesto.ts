@@ -1,0 +1,47 @@
+import "server-only";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { presupuestos, type Cronograma, type Presupuesto } from "@/db/schema";
+
+type Guardado = {
+  proyectoId: string;
+  presupuesto: Presupuesto;
+  cronograma: Cronograma;
+  /** La versión que se leyó antes de cambiarlo. 0 si todavía no había. */
+  version: number;
+  /** Quién lo editó. Null cuando guarda Hugo, que no cambia el último editor. */
+  editadoPor: string | null;
+};
+
+/**
+ * Guarda el presupuesto y el cronograma si nadie los cambió desde que se
+ * leyeron: una edición del equipo y una corrida de Hugo no se pisan. Devuelve
+ * la versión nueva, o `guardado: false` si alguien guardó en el medio y hay
+ * que volver a leer.
+ */
+export async function guardarPresupuesto({ proyectoId, presupuesto, cronograma, version, editadoPor }: Guardado) {
+  const cambios = {
+    presupuesto,
+    cronograma,
+    estado: "listo" as const,
+    error: null,
+    finalizadoEn: new Date(),
+    ...(editadoPor ? { editadoPor } : {}),
+  };
+
+  const [actualizado] = await db
+    .update(presupuestos)
+    .set({ ...cambios, version: sql`${presupuestos.version} + 1` })
+    .where(and(eq(presupuestos.proyectoId, proyectoId), eq(presupuestos.version, version)))
+    .returning({ version: presupuestos.version });
+  if (actualizado) return { guardado: true as const, version: actualizado.version };
+  if (version !== 0) return { guardado: false as const };
+
+  // Es el primero del proyecto. Si otro lo creó en el medio, choca con el índice único y no se guarda.
+  const [creado] = await db
+    .insert(presupuestos)
+    .values({ proyectoId, ...cambios, version: 1 })
+    .onConflictDoNothing({ target: presupuestos.proyectoId })
+    .returning({ version: presupuestos.version });
+  return creado ? { guardado: true as const, version: creado.version } : { guardado: false as const };
+}

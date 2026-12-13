@@ -52,6 +52,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   formatos: ["ideacion", "referencia"],
+  // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
+  // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
+  presupuesto: [],
 };
 
 /**

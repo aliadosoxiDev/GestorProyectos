@@ -154,6 +154,12 @@ export const ESTADOS_IDEACION_ABIERTOS = [
 export const estadoFormato = pgEnum("estado_formato", ["pendiente", "llenando", "listo", "fallido"]);
 
 /**
+ * Estado del presupuesto y el cronograma de un proyecto: Hugo los arma en
+ * Estructuración y el equipo los corrige.
+ */
+export const estadoPresupuesto = pgEnum("estado_presupuesto", ["pendiente", "armando", "listo", "fallido"]);
+
+/**
  * Estado de una formulación: Hugo redacta el documento técnico por capítulos,
  * el validador lo revisa (y devuelve al formulador los capítulos con
  * observaciones), se compila el PDF y una persona lo aprueba o pide ajustes.

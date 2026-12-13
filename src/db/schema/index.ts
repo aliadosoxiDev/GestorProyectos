@@ -18,6 +18,7 @@ export * from "./ideaciones";
 export * from "./hilos";
 export * from "./formulaciones";
 export * from "./formatos";
+export * from "./presupuestos";
 export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./accesos";
