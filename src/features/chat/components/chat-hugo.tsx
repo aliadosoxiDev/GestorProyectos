@@ -313,7 +313,7 @@ export function ChatHugo({
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
 
-  const conAgente = Boolean(slotEtapa) && !pantallaCompleta;
+  const conAgente = Boolean(slotEtapa);
   const modo: ModoPanelHugo = conAgente ? (espacio?.modoPanel ?? modoLocal) : "chat";
   const cambiarModo = useCallback(
     (siguiente: ModoPanelHugo) => {
@@ -463,19 +463,20 @@ export function ChatHugo({
                 <MessageSquarePlus />
                 Nueva conversación
               </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-                onClick={() => setPantallaCompleta((v) => !v)}
-                aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-                title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-                aria-pressed={pantallaCompleta}
-              >
-                {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
-              </Button>
             </>
           )}
+          {/* Los dos modos se pueden ver en pantalla completa. */}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+            onClick={() => setPantallaCompleta((v) => !v)}
+            aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+            title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+            aria-pressed={pantallaCompleta}
+          >
+            {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
+          </Button>
           {onColapsar && !pantallaCompleta && (
             <Button
               variant="ghost"
@@ -511,7 +512,7 @@ export function ChatHugo({
             onChange={(valor) => cambiarModo(valor)}
             size="sm"
             equalSlots
-            className="w-full"
+            className={cn("w-full", pantallaCompleta && "mx-auto max-w-md")}
             items={[
               {
                 value: "agente",
@@ -555,7 +556,10 @@ export function ChatHugo({
 
       {conAgente && (
         <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>
-          <ProveedorCabeceraHugo ranura={ranuraAgente}>{slotEtapa}</ProveedorCabeceraHugo>
+          {/* En pantalla completa el hilo va en una columna centrada, como Consultas. */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", pantallaCompleta && "mx-auto w-full max-w-4xl")}>
+            <ProveedorCabeceraHugo ranura={ranuraAgente}>{slotEtapa}</ProveedorCabeceraHugo>
+          </div>
         </div>
       )}
 
