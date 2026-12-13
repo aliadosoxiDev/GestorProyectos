@@ -66,6 +66,15 @@ describe("presupuesto contra Postgres", () => {
     });
   });
 
+  it("un guardado del equipo no cambia el estado mientras Hugo arma", async () => {
+    const proyecto = await crearProyecto();
+    const paula = await crearUsuario();
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.05), cronograma, version: 0, editadoPor: null });
+    await marcarArmando(proyecto.id);
+    await guardarPresupuesto({ proyectoId: proyecto.id, presupuesto: presupuesto(0.08), cronograma, version: 1, editadoPor: paula });
+    expect(await obtenerPresupuesto(proyecto.id)).toMatchObject({ estado: "armando", version: 2, editadoPor: paula });
+  });
+
   it("dos primeros guardados a la vez: solo entra uno", async () => {
     const proyecto = await crearProyecto();
     const intentos = await Promise.all(

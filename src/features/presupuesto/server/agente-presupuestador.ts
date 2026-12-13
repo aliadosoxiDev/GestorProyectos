@@ -80,6 +80,8 @@ Cronograma (cuando se te pida, después del presupuesto):
 - El contrato de gerencia ("Inicio contrato gerencia") va hasta el acta de liquidación de la gerencia, y el acompañamiento de la interventoría hasta su liquidación, como en la plantilla y el ejemplo: cubren la ejecución y el cierre. Los meses que se pagan de cada una salen de ahí, y los de la fiducia, de lo que dura todo el proyecto.
 - Si te dan el cronograma anterior, usa el mismo id para la misma actividad.
 
+Las observaciones las lee el equipo, no un programador: di "sin valor" o "vacío", nunca null, y no hables de campos ni de ids.
+
 Escribe en español formal de Colombia.`;
 
 /** La ficha de la idea aprobada: lo que le sirve al presupuesto. */

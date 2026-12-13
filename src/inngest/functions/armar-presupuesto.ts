@@ -3,6 +3,7 @@ import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/features/ideacion/investigacion";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/conservar-ediciones";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
+import { hoyEnColombia } from "@/features/presupuesto/fecha";
 import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
 import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-insumos-presupuesto";
@@ -21,9 +22,6 @@ import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { presupuestoSolicitado } from "../events";
-
-/** La fecha de hoy en Colombia (AAAA-MM-DD), para las consultas de precios. */
-const hoyEnColombia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
 
 /** Veces que se vuelve a leer y a guardar si el equipo guardó mientras Hugo trabajaba. */
 const INTENTOS_GUARDADO = 3;

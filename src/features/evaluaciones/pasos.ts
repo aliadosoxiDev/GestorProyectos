@@ -4,7 +4,7 @@ import { evaluacionEnProceso } from "./estados";
 /** Cómo se ve un paso del flujo: listo, en el que está la persona, por venir o con algo que atender. */
 export type EstadoPaso = "hecho" | "actual" | "pendiente" | "alerta";
 
-export type IdPaso = "expediente" | "evaluacion" | "revision";
+export type IdPaso = "expediente" | "presupuesto" | "evaluacion" | "revision";
 
 export type Paso = { id: IdPaso; numero: number; titulo: string; detalle: string; estado: EstadoPaso };
 

@@ -22,13 +22,12 @@ type Guardado = {
  * que volver a leer.
  */
 export async function guardarPresupuesto({ proyectoId, presupuesto, cronograma, version, editadoPor, corrida }: Guardado) {
+  // Hugo terminó su corrida. Un guardado del equipo no cambia el estado: si
+  // Hugo sigue armando, sigue armando, y al terminar respeta lo que el equipo cambió.
   const cambios = {
     presupuesto,
     cronograma,
-    estado: "listo" as const,
-    error: null,
-    finalizadoEn: new Date(),
-    ...(editadoPor ? { editadoPor } : {}),
+    ...(editadoPor ? { editadoPor } : { estado: "listo" as const, error: null, finalizadoEn: new Date() }),
     ...corrida,
   };
 

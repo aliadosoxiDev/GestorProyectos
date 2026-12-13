@@ -1,0 +1,90 @@
+import { z } from "zod";
+import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
+
+/**
+ * Lo que el equipo cambia a mano en el presupuesto: una cifra a la vez. Cada
+ * cambio deja la cifra con origen `equipo`, así Hugo no la toca al volver a
+ * armar (`conservarEdicionesDelEquipo`). Borrar una cifra la deja vacía, y
+ * vacía también la conserva: el equipo decidió que no va.
+ */
+
+const id = z.string().trim().min(1);
+const valor = z.number().finite().nonnegative().nullable();
+const fraccion = z.number().finite().min(0).max(1).nullable();
+const equipo = z.enum(["gerencia", "interventoria"]);
+
+export const edicionCifraSchema = z.discriminatedUnion("campo", [
+  z.object({ campo: z.literal("partida_precio"), partidaId: id, valor }),
+  z.object({ campo: z.literal("partida_cantidad"), partidaId: id, valor }),
+  z.object({ campo: z.literal("integrante_valor"), equipo, integranteId: id, valor }),
+  z.object({ campo: z.literal("integrante_meses"), equipo, integranteId: id, valor }),
+  z.object({ campo: z.literal("equipo_factor"), equipo, valor }),
+  z.object({ campo: z.literal("equipo_administracion"), equipo, valor: fraccion }),
+  z.object({ campo: z.literal("equipo_utilidad"), equipo, valor: fraccion }),
+  z.object({ campo: z.literal("contingente"), valor: fraccion }),
+  z.object({ campo: z.literal("polizas"), valor }),
+  z.object({ campo: z.literal("fiducia_valor"), valor }),
+  z.object({ campo: z.literal("fiducia_meses"), valor }),
+]);
+
+export type EdicionCifra = z.infer<typeof edicionCifraSchema>;
+
+/** El presupuesto con el cambio aplicado, o null si lo que se quiere cambiar ya no está. */
+export function aplicarEdicion(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: FuenteCifra): Presupuesto | null {
+  switch (edicion.campo) {
+    case "partida_precio":
+    case "partida_cantidad": {
+      let encontrada = false;
+      const componentes = presupuesto.componentes.map((c) => ({
+        ...c,
+        partidas: c.partidas.map((p) => {
+          if (p.id !== edicion.partidaId) return p;
+          encontrada = true;
+          return edicion.campo === "partida_precio"
+            ? { ...p, valorUnitario: edicion.valor, fuentePrecio: fuente }
+            : { ...p, cantidad: edicion.valor, cantidadEstimada: false, fuenteCantidad: fuente };
+        }),
+      }));
+      return encontrada ? { ...presupuesto, componentes } : null;
+    }
+    case "integrante_valor":
+    case "integrante_meses": {
+      const actual = presupuesto[edicion.equipo];
+      if (!actual?.integrantes.some((i) => i.id === edicion.integranteId)) return null;
+      const integrantes = actual.integrantes.map((i) =>
+        i.id !== edicion.integranteId
+          ? i
+          : edicion.campo === "integrante_valor"
+            ? { ...i, valorMensual: edicion.valor, fuente }
+            : { ...i, meses: edicion.valor, fuente },
+      );
+      return { ...presupuesto, [edicion.equipo]: { ...actual, integrantes } };
+    }
+    case "equipo_factor":
+    case "equipo_administracion":
+    case "equipo_utilidad": {
+      const actual = presupuesto[edicion.equipo];
+      if (!actual) return null;
+      const cambio: Partial<EquipoCosteado> =
+        edicion.campo === "equipo_factor"
+          ? { factorMultiplicador: edicion.valor }
+          : edicion.campo === "equipo_administracion"
+            ? { porcentajeAdministracion: edicion.valor }
+            : { porcentajeUtilidad: edicion.valor };
+      return { ...presupuesto, [edicion.equipo]: { ...actual, ...cambio, fuente } };
+    }
+    case "contingente":
+      return { ...presupuesto, porcentajeContingente: edicion.valor ?? 0, fuenteContingente: fuente };
+    case "polizas":
+      return { ...presupuesto, polizas: { valor: edicion.valor, fuente } };
+    case "fiducia_valor":
+    case "fiducia_meses": {
+      const actual = presupuesto.encargoFiduciario ?? { valorMensual: null, meses: null, fuente: null };
+      return {
+        ...presupuesto,
+        encargoFiduciario:
+          edicion.campo === "fiducia_valor" ? { ...actual, valorMensual: edicion.valor, fuente } : { ...actual, meses: edicion.valor, fuente },
+      };
+    }
+  }
+}

@@ -123,7 +123,13 @@ Reglas:
    (como en la plantilla), conserva las actividades que editó el equipo y llena los meses de
    gerencia, interventoría y fiducia con lo que duran en el cronograma. El presupuesto los deja
    vacíos salvo que el expediente los fije, para que cuadren por construcción.
-4. Paso nuevo en la página de Estructuración con la tabla editable.
+4. Hecho: paso 2 de Estructuración, entre el expediente y la evaluación (`components/panel-presupuesto.tsx`).
+   Muestra el total, los costos directos y transversales y la duración, las alertas, lo que Hugo le
+   dejó al equipo, la tabla con el origen de cada cifra, los equipos de gerencia e interventoría,
+   los otros costos y el cronograma por meses. Las cifras se corrigen con un clic (`edicion.ts`,
+   acción `editarCifra`) y quedan como del equipo. Un guardado del equipo ya no cambia el estado
+   mientras Hugo arma. Pendiente: editar el IVA de un ítem, agregar o quitar ítems y mover
+   actividades del cronograma.
 5. Excel desde las plantillas y certificado de precios unitarios.
 6. Conectar evaluación y formulación.
 
