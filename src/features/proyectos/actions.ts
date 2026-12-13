@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
 import { colorProyecto, estadoProyecto } from "@/db/schema";
@@ -198,6 +198,9 @@ export async function eliminarProyecto(proyectoId: string): Promise<{ error: str
       console.error("eliminarProyecto: no se pudieron borrar los archivos de Storage:", err),
     );
   }
+  // El redirect por sí solo reutiliza el layout de la caché del cliente y el
+  // proyecto seguiría en "Recientes" del sidebar: hay que invalidarlo antes.
+  revalidatePath("/", "layout");
   // Sin `replace`, volver atrás llevaría a la página de un proyecto que ya no existe.
   redirect("/", RedirectType.replace);
 }
