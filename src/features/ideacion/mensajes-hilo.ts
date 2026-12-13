@@ -54,6 +54,25 @@ export function mensajesPendientes<M extends MensajeHilo>(mensajes: readonly M[]
     .sort((a, b) => a.en.localeCompare(b.en));
 }
 
+/** Cuánto se espera a que aparezca la versión que Hugo dijo que preparaba desde un hilo. */
+export const ESPERA_AJUSTE_MS = 2 * 60 * 1000;
+
+/**
+ * Si Hugo acaba de decir en un hilo que prepara otra versión y esa versión
+ * todavía no existe: `conversar-idea` guarda la respuesta y después, en otro
+ * paso, crea la ideación. Mientras tanto la página debe seguir refrescándose
+ * para ver a Hugo idear. Si no la lanza, deja un aviso en el hilo y esto deja
+ * de valer. `ultimaId` es la última ideación del proyecto.
+ */
+export function ajusteEnCamino(mensajes: readonly MensajeHilo[], ultimaId: string | undefined, ahora = new Date()): boolean {
+  const ultimos = new Map<string, MensajeHilo>();
+  for (const m of mensajes) ultimos.set(m.hiloId, m);
+  const limite = ahora.getTime() - ESPERA_AJUSTE_MS;
+  return [...ultimos.values()].some(
+    (m) => m.de === "hugo" && !m.error && Boolean(m.ajuste) && m.ideacionId === ultimaId && new Date(m.en).getTime() > limite,
+  );
+}
+
 /** Los mensajes de una versión de la idea, de todos los hilos, en el orden en que se escribieron. */
 export function mensajesDeIdeacion<M extends MensajeHilo>(mensajes: readonly M[], ideacionId: string): M[] {
   return mensajes.filter((m) => m.ideacionId === ideacionId);

@@ -27,7 +27,7 @@ import {
   type ItemHilo,
   type ModoCompositor,
 } from "../hilo";
-import { mensajesPendientes, TITULO_HILO_PRINCIPAL } from "../mensajes-hilo";
+import { ajusteEnCamino, mensajesPendientes, TITULO_HILO_PRINCIPAL } from "../mensajes-hilo";
 import { conNota, PREGUNTA_NOTA, resolverRespuestas } from "../preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "../trabajo-hilo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
@@ -116,6 +116,8 @@ export function AgenteIdeacion({
   const delHilo = useMemo(() => mensajesDelHilo(mensajes, hilo), [mensajes, hilo]);
   const modo = modoCompositor({ ultima, mensajes: delHilo, hilo, editable });
   const pendientes = mensajesPendientes(mensajes);
+  // Hugo ya anunció otra versión y la ideación todavía no existe: se sigue refrescando hasta verla.
+  const lanzandoVersion = ajusteEnCamino(mensajes, ultima?.id);
   // Si Hugo trabaja en la idea desde otro hilo, aquí se avisa dónde.
   const corridaAparte = ultima && !corridaEnHilo(ultima, hilo) ? (hilos.find((h) => h.id === ultima.hiloId) ?? principal) : undefined;
   const tituloAparte = corridaAparte?.titulo ?? TITULO_HILO_PRINCIPAL;
@@ -295,8 +297,8 @@ export function AgenteIdeacion({
       {items.length === 0 && !enviando && <HaloHugo className="opacity-55 dark:opacity-90" />}
       {/* Lo que pasa en otro hilo también refresca: la ficha y la lista de hilos cambian. */}
       <AutoRefresco
-        activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0}
-        cadaMs={modo === "trabajando" ? 3000 : 5000}
+        activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0 || lanzandoVersion}
+        cadaMs={modo === "trabajando" || lanzandoVersion ? 3000 : 5000}
       />
       {(hilos.length > 0 || hiloNuevo) && (
         <SelectorHilos

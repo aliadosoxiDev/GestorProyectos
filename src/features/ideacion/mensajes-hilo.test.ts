@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
-import { datosDeMensaje, filaAMensaje, mensajesPendientes, tituloDeHilo } from "./mensajes-hilo";
+import { ajusteEnCamino, datosDeMensaje, filaAMensaje, mensajesPendientes, tituloDeHilo } from "./mensajes-hilo";
 
 const AHORA = new Date("2026-12-11T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000).toISOString();
@@ -40,6 +40,32 @@ describe("mensajesPendientes", () => {
       AHORA,
     );
     expect(pendientes.map((m) => m.id)).toEqual(["b1", "c1"]);
+  });
+});
+
+describe("ajusteEnCamino", () => {
+  const conAjuste = (id: string, hiloId: string, minutos: number, extra: Partial<MensajeHilo> = {}): MensajeHilo => ({
+    ...mensaje(id, "hugo", hiloId, minutos),
+    ajuste: "Cambiar el alcance a OXI-R",
+    ...extra,
+  });
+
+  it("vale mientras la versión que Hugo anunció en un hilo no aparece", () => {
+    const mensajes = [mensaje("a1", "equipo", "a", 3), conAjuste("a2", "a", 1)];
+    expect(ajusteEnCamino(mensajes, "a", AHORA)).toBe(true);
+    // La nueva versión ya existe: la última ideación es otra.
+    expect(ajusteEnCamino(mensajes, "b", AHORA)).toBe(false);
+  });
+
+  it("no vale si Hugo avisó que no la lanzó, si no hubo ajuste o si pasó demasiado", () => {
+    expect(ajusteEnCamino([conAjuste("a2", "a", 1), mensaje("a3", "hugo", "a", 0)], "a", AHORA)).toBe(false);
+    expect(ajusteEnCamino([conAjuste("a2", "a", 1, { error: true })], "a", AHORA)).toBe(false);
+    expect(ajusteEnCamino([mensaje("a2", "hugo", "a", 1)], "a", AHORA)).toBe(false);
+    expect(ajusteEnCamino([conAjuste("a2", "a", 5)], "a", AHORA)).toBe(false);
+  });
+
+  it("mira el último mensaje de cada hilo", () => {
+    expect(ajusteEnCamino([conAjuste("b1", "b", 1), mensaje("a1", "equipo", "a", 0)], "a", AHORA)).toBe(true);
   });
 });
 
