@@ -105,10 +105,11 @@ export function PasoIdeacion({
           la última tarjeta entera antes de irse y no deja una franja asomando. */}
       <div className={cn("min-w-0 flex-1 space-y-3", !ultimo && "after:block after:h-6 after:content-['']")}>
         {/* Fija bajo la cabecera del proyecto mientras se recorre el contenido del paso.
-            Fondo translúcido con desenfoque y, ya pegada, una línea fina que la separa del contenido. */}
+            Fondo translúcido con desenfoque y, ya pegada, una línea fina que la separa del
+            contenido y un margen lateral para que el texto no quede al ras del borde. */}
         <div
           ref={cabeceraRef}
-          className="sticky top-(--alto-cabecera,0px) z-10 -mt-3 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 bg-slate-50/70 py-3 backdrop-blur-md backdrop-saturate-150 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-slate-200 after:opacity-0 after:transition-opacity after:duration-200 data-[fija=true]:after:opacity-100 dark:bg-[#0b0f17]/70 dark:after:bg-white/10"
+          className="sticky top-(--alto-cabecera,0px) z-10 -mt-3 mb-0 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 bg-slate-50/70 py-3 backdrop-blur-md transition-[padding] duration-200 ease-out data-[fija=true]:px-4 motion-reduce:transition-none backdrop-saturate-150 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-slate-200 after:opacity-0 after:transition-opacity after:duration-200 data-[fija=true]:after:opacity-100 dark:bg-[#0b0f17]/70 dark:after:bg-white/10"
         >
           <div className="min-w-0 flex-1 pt-0.5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
