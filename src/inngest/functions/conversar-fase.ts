@@ -3,9 +3,11 @@ import type { AccionMensajeFase } from "@/db/schema";
 import { canalHiloFase } from "@/features/agentes/canal";
 import { agregarMensajeFase } from "@/features/agentes/data/agregar-mensaje-fase";
 import { anotarAccionMensaje } from "@/features/agentes/data/anotar-accion-mensaje";
+import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
 import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
+import { cambiosVigentes, registroEdiciones } from "@/features/agentes/edicion";
 import { faseAbierta } from "@/features/agentes/fases";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
 import { contextoEstructuracion, herramientasEstructuracion, INSTRUCCIONES_ESTRUCTURACION } from "@/features/agentes/server/agente-estructuracion";
@@ -19,7 +21,7 @@ import {
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { faseMensaje } from "../events";
+import { faseMensaje, formulacionEditada } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
 async function enVivo(publicar: () => Promise<void>) {
@@ -88,29 +90,44 @@ export const conversarFaseFn = inngest.createFunction(
       const previa = respuestaGuardadaFase(mensajes, mensajeId);
       if (previa) {
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { guardada: true, respuestaId: previa.id, accion: previa.accion?.lanzada === null ? previa.accion : null, autor };
+        return {
+          guardada: true,
+          respuestaId: previa.id,
+          accion: previa.accion?.lanzada === null ? previa.accion : null,
+          autor,
+          recompilar: [...new Set((previa.edicion ?? []).flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))],
+        };
       }
       // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
       if (mensajes.at(-1)?.id !== mensajeId) {
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { guardada: false, respuestaId: null, accion: null, autor };
+        return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [] };
       }
 
       const contexto = await obtenerContextoFase(proyectoId);
       if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
-      // Fuera de su etapa, Hugo contesta pero no lanza nada: las herramientas de acción lo rechazan.
+      // Fuera de su etapa, Hugo contesta pero no lanza ni cambia nada: las herramientas lo rechazan.
       const registro = registroAccion();
+      const ediciones = registroEdiciones();
+      // Lo que Hugo ya cambió desde cualquier hilo de la fase y nadie deshizo: el dictamen o la evaluación no lo vieron.
+      const deLaFase = await listarMensajesFase(proyectoId, fase);
       const agente =
         fase === "estructuracion"
           ? {
               instrucciones: INSTRUCCIONES_ESTRUCTURACION,
-              contexto: await contextoEstructuracion(contexto),
-              herramientas: herramientasEstructuracion(contexto, registro),
+              contexto: await contextoEstructuracion(
+                contexto,
+                contexto.evaluacion ? cambiosVigentes(deLaFase, { evaluacionId: contexto.evaluacion.id }) : [],
+              ),
+              herramientas: herramientasEstructuracion(contexto, registro, ediciones),
             }
           : {
               instrucciones: INSTRUCCIONES_FORMULACION,
-              contexto: await contextoFormulacion(contexto),
-              herramientas: herramientasFormulacion(contexto, registro),
+              contexto: await contextoFormulacion(
+                contexto,
+                contexto.formulacion ? cambiosVigentes(deLaFase, { formulacionId: contexto.formulacion.id }) : [],
+              ),
+              herramientas: herramientasFormulacion(contexto, registro, ediciones),
             };
 
       const detencion = vigilarDetencion(hiloId, mensajeId);
@@ -133,11 +150,13 @@ export const conversarFaseFn = inngest.createFunction(
         if (!salida) {
           // El equipo la detuvo: el hilo ya tiene la respuesta detenida y no se lanza nada.
           await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-          return { guardada: false, respuestaId: null, accion: null, autor };
+          return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [] };
         }
 
-        // Una acción solo se lanza si la etapa sigue abierta.
-        const accion = salida.accion && faseAbierta(fase, contexto.proyecto.estado) ? salida.accion : null;
+        // Una acción o un cambio solo se guardan si la etapa sigue abierta.
+        const abierta = faseAbierta(fase, contexto.proyecto.estado);
+        const accion = salida.accion && abierta ? salida.accion : null;
+        const edicion = abierta ? ediciones.todas() : [];
         const respuestaId = crypto.randomUUID();
         const resultado = await agregarMensajeFase({
           id: respuestaId,
@@ -150,15 +169,27 @@ export const conversarFaseFn = inngest.createFunction(
           ...(salida.opciones.length > 0 ? { opciones: salida.opciones } : {}),
           ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
           ...(accion ? { accion } : {}),
+          ...(edicion.length > 0 ? { edicion } : {}),
         });
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { guardada: resultado === "agregado", respuestaId, accion, autor };
+        const guardada = resultado === "agregado";
+        // Los capítulos que cambió: su PDF se vuelve a armar.
+        const recompilar = guardada ? [...new Set(edicion.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))] : [];
+        return { guardada, respuestaId, accion, autor, recompilar };
       } finally {
         detencion.parar();
         // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
         await flushTelemetria().catch((err) => console.warn("conversar-fase: no se pudo enviar la telemetría:", err));
       }
     });
+
+    const recompilar = respuesta.recompilar.filter((id): id is string => typeof id === "string");
+    if (recompilar.length > 0) {
+      await step.sendEvent(
+        "recompilar-pdf",
+        recompilar.map((formulacionId) => formulacionEditada.create({ formulacionId })),
+      );
+    }
 
     // Una respuesta descartada (el equipo escribió otra cosa) no lanza su acción.
     const { accion, autor, respuestaId } = respuesta;

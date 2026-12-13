@@ -1,5 +1,6 @@
 import type { DatosMensajeFase, FilaMensajeFase, MensajeFase } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/ideacion/conversacion";
+import { notaDeEdicion } from "./edicion";
 
 /** Un mensaje como lo guarda `mensajes_fase` y como lo usan el hilo y Hugo. */
 export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
@@ -17,11 +18,13 @@ export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
 
 /** Lo que va a la columna `datos`: lo que no tiene columna propia. */
 export function datosDeMensajeFase(mensaje: MensajeFase): DatosMensajeFase {
-  const { opciones, trabajo, accion, error } = mensaje;
+  const { opciones, trabajo, accion, edicion, deshecha, error } = mensaje;
   return {
     ...(opciones ? { opciones } : {}),
     ...(trabajo ? { trabajo } : {}),
     ...(accion ? { accion } : {}),
+    ...(edicion ? { edicion } : {}),
+    ...(deshecha ? { deshecha } : {}),
     ...(error ? { error } : {}),
   };
 }
@@ -77,7 +80,7 @@ export const MAX_HISTORIAL_FASE = 40;
 /** Lo que se habló en el hilo hasta el mensaje que Hugo contesta, como lo lee él. */
 export function historialParaHugo(mensajes: readonly MensajeFase[]): { de: MensajeFase["de"]; texto: string }[] {
   return mensajes.slice(-MAX_HISTORIAL_FASE).map((m) => {
-    const nota = m.de === "hugo" ? notaDeAccion(m) : null;
-    return { de: m.de, texto: nota ? `${m.texto}\n\n${nota}` : m.texto };
+    const notas = m.de === "hugo" ? [notaDeEdicion(m), notaDeAccion(m)].filter((n) => n !== null) : [];
+    return { de: m.de, texto: [m.texto, ...notas].join("\n\n") };
   });
 }

@@ -9,13 +9,14 @@ import { obtenerHilo } from "@/features/ideacion/data/obtener-hilo";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/ideacion/mensajes-hilo";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
-import { faseMensaje } from "@/inngest/events";
+import { faseMensaje, formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { canalHiloFase } from "./canal";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
+import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
 import { faseAbierta, type FaseAgente } from "./fases";
-import { detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
+import { deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
 
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
 
@@ -103,6 +104,33 @@ export async function detenerRespuestaEnFase(input: z.input<typeof detenerRespue
   });
   if (resultado !== "agregado") throw new Error("Hugo ya terminó de contestar ese mensaje");
   refresh();
+}
+
+/**
+ * Devuelve a como estaban los capítulos o requisitos que Hugo cambió con una
+ * respuesta. Si volvió un capítulo, se vuelve a armar el PDF.
+ */
+export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicionFaseSchema>) {
+  const usuario = await requireUser();
+  const { proyectoId, fase, mensajeId } = deshacerEdicionFaseSchema.parse(input);
+
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado || !faseAbierta(fase, estado)) throw new Error("El proyecto ya no está en esta etapa");
+
+  const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId, usuarioId: usuario.id });
+  refresh();
+  if (deshecho.resultado !== "deshecha") {
+    throw new Error(
+      deshecho.resultado === "no-aplica"
+        ? "Este cambio ya no se puede deshacer. Espera a que Hugo termine de contestar."
+        : "Lo que Hugo cambió ya cambió otra vez o ya no está en revisión: no hay nada que deshacer.",
+    );
+  }
+
+  const formulaciones = [...new Set(deshecho.revertidas.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))];
+  if (formulaciones.length > 0) {
+    await inngest.send(formulaciones.map((formulacionId) => formulacionEditada.create({ formulacionId })));
+  }
 }
 
 /** Token para ver en vivo lo que Hugo escribe en un hilo de fase. */

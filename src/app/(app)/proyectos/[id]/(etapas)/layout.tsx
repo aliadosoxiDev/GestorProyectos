@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
 import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
+import { cambiosVigentes } from "@/features/agentes/edicion";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
@@ -96,8 +97,13 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     tieneDocumentos,
     desactualizada,
     editable: enEstructuracion,
+    corregidos: evaluacion ? cambiosVigentes(mensajesEstructuracion, { evaluacionId: evaluacion.id }).length : 0,
   });
-  const etapaFormulacion = resumenFormulacion({ formulacion, editable: enFormulacion });
+  const etapaFormulacion = resumenFormulacion({
+    formulacion,
+    editable: enFormulacion,
+    cambiados: formulacion ? cambiosVigentes(mensajesFormulacion, { formulacionId: formulacion.id }).length : 0,
+  });
 
   const modoInicial =
     (enIdeacion && (metaIdeacion.requiereAccion || metaIdeacion.enProceso || formatosEnCurso)) ||

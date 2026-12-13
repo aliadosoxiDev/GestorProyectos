@@ -34,6 +34,12 @@ function pasoPropio(l: LlamadaHerramienta): PasoAgente[] | null {
       const lista = Array.isArray(codigos) ? codigos.map(texto).filter((c) => c !== null) : [];
       return [{ tipo: "requisitos", codigos: lista }];
     }
+    case "editarCapitulo":
+    case "corregirRequisito": {
+      if (campo(l.output, "error")) return [];
+      const que = texto(campo(l.output, "cambio")) ?? (l.toolName === "editarCapitulo" ? `el capítulo ${texto(campo(l.input, "capitulo")) ?? ""}`.trim() : `el requisito ${texto(campo(l.input, "codigo")) ?? ""}`.trim());
+      return [{ tipo: "cambio", que }];
+    }
     case "sugerirRespuestas":
       return [];
     default:
@@ -64,7 +70,8 @@ const FRASE_ACCION: Record<AccionFase, string> = {
   redactar: "Dejó lista la redacción del documento técnico",
 };
 
-const propio = (p: PasoAgente) => p.tipo === "expediente" || p.tipo === "capitulo" || p.tipo === "requisitos" || p.tipo === "accion";
+const propio = (p: PasoAgente) =>
+  p.tipo === "expediente" || p.tipo === "capitulo" || p.tipo === "requisitos" || p.tipo === "accion" || p.tipo === "cambio";
 
 /** Los pasos de Hugo como frases para la línea de trabajo del hilo. */
 export function frasesDeTrabajoFase(trabajo: TrabajoFase): string[] {
@@ -78,6 +85,8 @@ export function frasesDeTrabajoFase(trabajo: TrabajoFase): string[] {
         return [p.codigos.length > 0 ? `Revisó los requisitos ${enumerar(p.codigos)}` : "Revisó el detalle de los requisitos"];
       case "accion":
         return [FRASE_ACCION[p.accion]];
+      case "cambio":
+        return [`Cambió ${p.que}`];
       default:
         return frasesDeTrabajo({ pasos: [p], paginas: trabajo.paginas });
     }
@@ -91,7 +100,7 @@ export function resumenTrabajoFase(trabajo: TrabajoFase): string {
   const capitulos = contar("capitulo");
   const requisitos = contar("requisitos");
   const comunes = trabajo.pasos.filter((p) => !propio(p));
-  const resto = comunes.length > 0 ? resumenTrabajoMensaje({ pasos: comunes as Exclude<PasoAgente, { tipo: "expediente" | "capitulo" | "requisitos" | "accion" }>[], paginas: trabajo.paginas }) : null;
+  const resto = comunes.length > 0 ? resumenTrabajoMensaje({ pasos: comunes as Exclude<PasoAgente, { tipo: "expediente" | "capitulo" | "requisitos" | "accion" | "cambio" }>[], paginas: trabajo.paginas }) : null;
   const partes = [
     expediente > 0 ? `${expediente} ${expediente === 1 ? "documento leído" : "documentos leídos"} del expediente` : null,
     capitulos > 0 ? `${capitulos} ${capitulos === 1 ? "capítulo leído" : "capítulos leídos"}` : null,

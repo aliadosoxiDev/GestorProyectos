@@ -32,12 +32,15 @@ export async function armarPdf({
   proyecto,
   formulacionId,
   documento,
+  fecha,
 }: {
   proyecto: Proyecto;
   formulacionId: string;
   documento: DocumentoTecnico;
+  /** La de la portada. Por omisión, hoy. */
+  fecha?: Date;
 }): Promise<string> {
-  const fuente = documentoLatex(datosPortada(proyecto), documento);
+  const fuente = documentoLatex(datosPortada(proyecto, fecha), documento);
   const pdf = await compilarPdf({ "documento.tex": fuente });
   const ruta = rutaPdfFormulacion(proyecto.id, formulacionId);
   await subirArchivo(ruta, pdf, "application/pdf");

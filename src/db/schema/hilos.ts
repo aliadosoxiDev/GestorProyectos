@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { faseHilo } from "./enums";
+import type { ResultadoRequisito } from "./evaluaciones";
+import type { CapituloDocumento } from "./formulaciones";
 import { ideaciones, type MensajeIdea, type OpcionHilo, type PasoHugo } from "./ideaciones";
 import { proyectos } from "./proyectos";
 
@@ -98,7 +100,29 @@ export type PasoAgente =
   /** Leyó el detalle de requisitos de la evaluación. */
   | { tipo: "requisitos"; codigos: string[] }
   /** Dejó lista una acción para lanzar al terminar. */
-  | { tipo: "accion"; accion: AccionFase };
+  | { tipo: "accion"; accion: AccionFase }
+  /** Cambió un capítulo del documento o corrigió un requisito de la evaluación. */
+  | { tipo: "cambio"; que: string };
+
+/** Lo que Hugo puede corregir del resultado de un requisito. */
+export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justificacion" | "accionRequerida" | "documentosSoporte">;
+
+/**
+ * Un cambio de Hugo en su sitio, con el antes para deshacerlo: un capítulo
+ * entero del documento técnico en revisión, o el resultado de un requisito de
+ * la evaluación en revisión.
+ */
+export type EdicionFase =
+  | {
+      tipo: "capitulo";
+      formulacionId: string;
+      capitulo: string;
+      antes: CapituloDocumento;
+      despues: CapituloDocumento;
+      /** Los fragmentos que cambiaron, para mostrar el antes y el después sin el capítulo entero. */
+      fragmentos: { antes: string | null; despues: string | null }[];
+    }
+  | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible };
 
 /** Lo que hizo Hugo para contestar un mensaje de un hilo de fase. */
 export type TrabajoFase = {
@@ -125,12 +149,16 @@ export type MensajeFase = {
   opciones?: OpcionHilo[];
   trabajo?: TrabajoFase;
   accion?: AccionMensajeFase;
+  /** Lo que Hugo cambió en su sitio con esta respuesta. */
+  edicion?: EdicionFase[];
+  /** El equipo deshizo los cambios de `edicion`: cuándo (fecha ISO) y quién. */
+  deshecha?: { en: string; por: string };
   /** Hugo no pudo responder. */
   error?: boolean;
 };
 
 /** Lo que guarda un mensaje de fase además de las columnas propias. */
-export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "error">;
+export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "error">;
 
 /**
  * Un mensaje de un hilo de Estructuración o Formulación. Va aparte de

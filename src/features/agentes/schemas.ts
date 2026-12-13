@@ -23,3 +23,10 @@ export const opcionSugeridaSchema = z.object({
   etiqueta: z.string().describe("Texto corto del botón, de 2 a 6 palabras."),
   mensaje: z.string().describe("Lo que te manda el equipo al tocarlo, completo y entendible sin leer el hilo."),
 });
+
+/** Deshacer lo que Hugo cambió en su sitio con una respuesta. */
+export const deshacerEdicionFaseSchema = z.object({
+  proyectoId: z.uuid(),
+  fase: z.enum(FASES_AGENTE),
+  mensajeId: z.uuid(),
+});

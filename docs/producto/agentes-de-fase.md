@@ -2,8 +2,9 @@
 
 En Estructuración y Formulación el panel derecho de Hugo funciona igual que el del ideador: el
 *Agente evaluador* y el *Agente formulador* son hilos de conversación, no tarjetas con un botón y
-pasos fijos. El equipo le pregunta a Hugo, le pide que busque o lea algo, y le pide que lance la
-evaluación, el presupuesto o la redacción del documento desde la misma conversación. El código vive
+pasos fijos. El equipo le pregunta a Hugo, le pide que busque o lea algo, que cambie un capítulo o
+corrija un requisito en su sitio, y que lance la evaluación, el presupuesto o la redacción del
+documento desde la misma conversación. El código vive
 en `features/agentes/`.
 
 ## El hilo
@@ -22,7 +23,8 @@ en `features/agentes/`.
   expediente", "Redacta el documento").
 - Cuando la evaluación o el documento esperan revisión, los botones para **aprobar** (y en
   Estructuración, **rechazar**) quedan junto al compositor. Lo escrito en el compositor va como nota
-  de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él lanza la versión nueva.
+  de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él cambia el capítulo o
+  lanza la versión nueva.
 - Fuera de su etapa el hilo queda de consulta y el compositor se cierra.
 
 ## Lo que hace Hugo en un turno
@@ -50,8 +52,8 @@ Cada fase pone sus instrucciones, su contexto y sus herramientas:
 
 | Fase | Contexto | Herramientas propias |
 |---|---|---|
-| Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos y si quedó desactualizada), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `evaluarExpediente`, `armarPresupuesto` |
-| Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `redactarDocumento` |
+| Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `evaluarExpediente`, `armarPresupuesto` |
+| Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados después del dictamen, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
 
@@ -72,8 +74,41 @@ mensaje guarda en `accion` si se lanzó o por qué no, y el hilo lo muestra bajo
 Los botones de la columna central (*Evaluar completitud*, *Redactar con Hugo*, *Armar presupuesto*)
 siguen lanzando lo mismo con las mismas funciones de `server/`.
 
+## Cambiar en su sitio y deshacer
+
+Para un cambio puntual Hugo no lanza otra versión: cambia el documento o la evaluación que espera
+revisión y el equipo lo puede deshacer.
+
+- **Un capítulo** (`editarCapitulo`): Hugo lee el capítulo y manda operaciones que buscan el texto
+  tal cual: reemplazar un fragmento (vacío lo borra), agregar un párrafo después de un texto, o
+  agregar o quitar una fila de una tabla por su título. El código las aplica en
+  `aplicarOperacionesCapitulo` (`features/agentes/edicion.ts`): si un texto no aparece o aparece
+  más de una vez, o una fila no tiene tantas celdas como columnas, no cambia nada y Hugo recibe el
+  error para corregirlo en el mismo turno. Los árboles y las tablas de presupuesto y cronograma no
+  se tocan así: van con una versión nueva o en la tabla del presupuesto.
+- **Un requisito** (`corregirRequisito`): cuando el evaluador leyó mal un soporte, Hugo deja el
+  veredicto, la justificación, la acción requerida y los documentos que lo soportan, que tienen que
+  estar en el expediente. El resumen, los riesgos y la carta de la evaluación no se recalculan.
+
+Los cambios no se guardan mientras Hugo escribe: quedan en un registro del turno
+(`registroEdiciones`) y lo que Hugo vuelve a leer ya los trae. `agregarMensajeFase` los aplica en la
+misma transacción que guarda la respuesta (`data/cambiar-en-sitio.ts`), solo si la formulación o la
+evaluación sigue en revisión y el capítulo o el requisito está como Hugo lo leyó. Si no, la
+respuesta se guarda con un aviso de que el cambio no quedó. Una respuesta detenida o descartada no
+cambia nada.
+
+Bajo la respuesta queda qué cambió, con el antes y el después, y el botón **Deshacer**
+(`deshacerCambioDeHugo`). Deshacer devuelve lo que no se volvió a cambiar después, solo mientras
+Hugo no esté contestando en la fase y sobre la formulación o la evaluación que sigue en revisión. El
+estado de la etapa cuenta los capítulos o requisitos que Hugo cambió y nadie deshizo: el dictamen
+del validador es de antes de esos cambios.
+
+Después de un cambio en un capítulo o de deshacerlo, la función `recompilar-documento`
+(`inngest/functions/recompilar-documento.ts`) vuelve a armar el PDF en la misma ruta. Varios cambios
+seguidos se juntan en una compilación.
+
 ## Pendiente
 
-Hugo no cambia todavía una parte del documento o del presupuesto en su sitio: todo cambio al
-documento es una versión nueva, y una cifra del presupuesto la corrige el equipo en la tabla. Ver
-[Agentes de fase con hilos](../planes/2026-12-agentes-de-fase-con-hilos.md).
+Revalidar solo los capítulos cambiados, reevaluar un requisito con el evaluador sin repetir la
+evaluación completa, y que Hugo cambie una cifra del presupuesto. Ver [Agentes de fase con
+hilos](../planes/2026-12-agentes-de-fase-con-hilos.md).

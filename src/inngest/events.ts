@@ -91,6 +91,13 @@ export const formulacionSolicitada = eventType("formulacion/solicitada", {
   }),
 });
 
+/** Hugo cambió en su sitio un capítulo del documento técnico, o el equipo deshizo el cambio: hay que volver a armar el PDF. */
+export const formulacionEditada = eventType("formulacion/editada", {
+  schema: z.object({
+    formulacionId: z.uuid(),
+  }),
+});
+
 /** Se pide a Hugo que llene los formatos del expediente con la idea aprobada de un proyecto. */
 export const formatosSolicitados = eventType("formatos/solicitados", {
   schema: z.object({

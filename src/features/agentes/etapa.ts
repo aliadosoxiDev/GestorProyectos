@@ -27,6 +27,7 @@ export function resumenEstructuracion({
   tieneDocumentos,
   desactualizada,
   editable,
+  corregidos = 0,
 }: {
   evaluacion: { id: string; estado: EstadoEvaluacion; resultados: readonly { veredicto: Veredicto }[]; riesgos: readonly unknown[] } | undefined;
   /** Estado vigente del presupuesto (ver `conEstadoVigente`), o null si nadie lo ha armado. */
@@ -34,6 +35,8 @@ export function resumenEstructuracion({
   tieneDocumentos: boolean;
   desactualizada: boolean;
   editable: boolean;
+  /** Requisitos de esta evaluación que Hugo corrigió desde el hilo y nadie deshizo. */
+  corregidos?: number;
 }): ResumenEtapa {
   const evaluando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
   const armando = presupuesto === "armando";
@@ -46,7 +49,9 @@ export function resumenEstructuracion({
   } else if (evaluacion?.estado === "esperando_revision") {
     const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
     const riesgos = evaluacion.riesgos.length;
-    const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.`;
+    const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.${
+      corregidos > 0 ? ` Hugo corrigió ${corregidos} ${corregidos === 1 ? "requisito" : "requisitos"} desde el hilo.` : ""
+    }`;
     if (editable) revision = { tipo: "evaluacion", id: evaluacion.id, resumen };
     texto = desactualizada ? `${resumen} Subiste documentos después de esta evaluación.` : resumen;
   } else if (evaluacion?.estado === "aprobada") {
@@ -75,9 +80,12 @@ export function resumenEstructuracion({
 export function resumenFormulacion({
   formulacion,
   editable,
+  cambiados = 0,
 }: {
   formulacion: { id: string; estado: EstadoFormulacion; updatedAt: Date; rondas: number; validacion: { pasa: boolean } | null } | undefined;
   editable: boolean;
+  /** Capítulos de esta formulación que Hugo cambió desde el hilo y nadie deshizo. */
+  cambiados?: number;
 }): ResumenEtapa {
   if (!formulacion) {
     return {
@@ -109,7 +117,9 @@ export function resumenFormulacion({
   }
   switch (formulacion.estado) {
     case "esperando_revision": {
-      const resumen = formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves.";
+      const resumen = `${formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves."}${
+        cambiados > 0 ? ` Después Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
+      }`;
       return {
         texto: `${resumen} Revisa el PDF a la izquierda.`,
         trabajando: false,

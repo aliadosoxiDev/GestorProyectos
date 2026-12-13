@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Check, CircleAlert, Loader2, Sparkles, X } from "lucide-react";
-import type { Hilo, MensajeFase } from "@/db/schema";
+import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
+import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
@@ -14,11 +14,12 @@ import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/sc
 import type { OpcionModelo } from "@/features/chat/types";
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
-import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, MensajeHugo } from "@/features/ideacion/components/piezas-hilo";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/ideacion/components/piezas-hilo";
 import { SelectorHilos } from "@/features/ideacion/components/selector-hilos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
-import { detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
+import { deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
+import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../edicion";
 import type { ResumenEtapa } from "../etapa";
 import { NOMBRE_AGENTE, type FaseAgente } from "../fases";
 import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "../hilo";
@@ -28,9 +29,9 @@ import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
 
 const BIENVENIDA: Record<FaseAgente, string> = {
   estructuracion:
-    "Pregúntale a Hugo qué falta en el expediente, por qué un requisito no cumple o cómo quedó el presupuesto. Pídele que evalúe el expediente o que arme el presupuesto y lo hace desde aquí.",
+    "Pregúntale a Hugo qué falta en el expediente, por qué un requisito no cumple o cómo quedó el presupuesto. Pídele que evalúe el expediente, que arme el presupuesto o que corrija un requisito que el evaluador leyó mal, y lo hace desde aquí.",
   formulacion:
-    "Pregúntale a Hugo por un capítulo, por las observaciones del validador o por los datos que faltan. Pídele que redacte el documento o una versión con los cambios que acuerden.",
+    "Pregúntale a Hugo por un capítulo, por las observaciones del validador o por los datos que faltan. Pídele un cambio puntual en un capítulo, que puedes deshacer, o una versión nueva del documento.",
 };
 
 const PLACEHOLDER: Record<FaseAgente, string> = {
@@ -167,6 +168,12 @@ export function AgenteFase({
     );
   };
 
+  /** Devuelve a como estaba lo que Hugo cambió con una respuesta. Conserva lo que se estaba escribiendo. */
+  const deshacer = (mensajeId: string) => {
+    if (pendiente) return;
+    ejecutar(null, () => deshacerCambioDeHugo({ proyectoId, fase, mensajeId }), false);
+  };
+
   const contestando = modo === "pensando" ? delHilo.at(-1) : undefined;
   const detener = () => {
     if (pendiente || !contestando) return;
@@ -205,7 +212,14 @@ export function AgenteFase({
         ) : (
           <div className="min-w-0 space-y-4 wrap-anywhere">
             {items.map((item) => (
-              <EntradaHiloFase key={item.id} item={item} onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined} />
+              <EntradaHiloFase
+                key={item.id}
+                item={item}
+                usuarioId={usuarioId}
+                onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
+                onDeshacer={editable && !pendiente && modo === "conversar" ? deshacer : undefined}
+                revisionId={etapa.revision?.id ?? null}
+              />
             ))}
             {enviando && <BurbujaEquipo texto={enviando} etiqueta="Tú" />}
           </div>
@@ -359,7 +373,98 @@ function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"
   );
 }
 
-function EntradaHiloFase({ item, onOpcion }: { item: ItemHiloFase; onOpcion?: (mensaje: string) => void }) {
+/** De qué formulación o evaluación es un cambio. */
+const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.evaluacionId);
+
+/** Lo que Hugo cambió en su sitio con un mensaje, con el antes y el después a mano y el botón para deshacerlo. */
+function CambiosDeHugo({
+  ediciones,
+  deshecha,
+  onDeshacer,
+}: {
+  ediciones: EdicionFase[];
+  deshecha: { en: Date; propia: boolean } | null;
+  onDeshacer?: () => void;
+}) {
+  const resumen = ediciones.map(etiquetaEdicion);
+  return (
+    <div className="space-y-1.5">
+      <details className="group text-xs text-slate-500 dark:text-slate-400">
+        <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
+          <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>
+            Cambié {resumen.length === 1 ? resumen[0] : `${resumen.slice(0, -1).join(", ")} y ${resumen.at(-1)}`}.{" "}
+            <span className="text-blue-700 underline-offset-2 group-open:hidden hover:underline dark:text-blue-300">Ver antes y después</span>
+          </span>
+        </summary>
+        <ul className="mt-2 space-y-2 pl-[18px]">
+          {ediciones.map((e) => (
+            <li key={`${e.tipo}-${e.tipo === "capitulo" ? e.capitulo : e.codigo}`} className="space-y-1">
+              <p className="font-medium text-slate-700 first-letter:uppercase dark:text-slate-200">
+                {etiquetaEdicion(e)}
+                {e.tipo === "requisito" && ` ${e.nombre}`}
+              </p>
+              {e.tipo === "capitulo" ? (
+                e.fragmentos.map((f, n) => <Fragmento key={n} antes={f.antes} despues={f.despues} />)
+              ) : (
+                <>
+                  <Fragmento
+                    antes={`${NOMBRE_VEREDICTO[e.antes.veredicto]}. ${e.antes.justificacion}`}
+                    despues={`${NOMBRE_VEREDICTO[e.despues.veredicto]}. ${e.despues.justificacion}`}
+                  />
+                  {e.despues.accionRequerida && <p className="text-slate-600 dark:text-slate-300">Acción: {e.despues.accionRequerida}</p>}
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+      {deshecha && (
+        <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <Undo2 size={12} className="mt-0.5 shrink-0" />
+          <span className="flex flex-wrap gap-x-1.5">
+            <span>{deshecha.propia ? "Deshiciste este cambio y quedó como estaba." : "El equipo deshizo este cambio y quedó como estaba."}</span>
+            <Hora en={deshecha.en} />
+          </span>
+        </p>
+      )}
+      {onDeshacer && (
+        <button
+          type="button"
+          onClick={onDeshacer}
+          className="ml-[18px] inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
+        >
+          <Undo2 size={12} />
+          Deshacer
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Fragmento({ antes, despues }: { antes: string | null; despues: string | null }) {
+  return (
+    <div className="space-y-0.5">
+      {antes && <p className="text-slate-400 line-through decoration-slate-300 dark:text-slate-500 dark:decoration-slate-600">{antes}</p>}
+      {despues && <p className="text-slate-700 dark:text-slate-200">{despues}</p>}
+    </div>
+  );
+}
+
+function EntradaHiloFase({
+  item,
+  usuarioId,
+  onOpcion,
+  onDeshacer,
+  revisionId,
+}: {
+  item: ItemHiloFase;
+  usuarioId: string;
+  onOpcion?: (mensaje: string) => void;
+  onDeshacer?: (mensajeId: string) => void;
+  /** La formulación o la evaluación que espera revisión: solo se deshace lo que cambió en ella. */
+  revisionId: string | null;
+}) {
   if (item.tipo === "pensando") return <RespuestaEnVivoFase hiloId={item.hiloId} mensajeId={item.mensajeId} />;
   const { mensaje } = item;
   if (mensaje.de === "equipo") return <BurbujaEquipo texto={mensaje.texto} etiqueta={item.propio ? "Tú" : "Equipo"} en={item.en} />;
@@ -378,6 +483,15 @@ function EntradaHiloFase({ item, onOpcion }: { item: ItemHiloFase; onOpcion?: (m
         />
       )}
       <MarkdownIA>{mensaje.texto}</MarkdownIA>
+      {mensaje.edicion && mensaje.edicion.length > 0 && (
+        <CambiosDeHugo
+          ediciones={mensaje.edicion}
+          deshecha={mensaje.deshecha ? { en: new Date(mensaje.deshecha.en), propia: mensaje.deshecha.por === usuarioId } : null}
+          onDeshacer={
+            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
+          }
+        />
+      )}
       {mensaje.accion && <AccionDelMensaje accion={mensaje.accion} />}
       {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">

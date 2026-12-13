@@ -2,7 +2,9 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type MensajeFase } from "@/db/schema";
+import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
+import { cambiarEnSitio } from "./cambiar-en-sitio";
 
 /**
  * Suma un mensaje a un hilo de fase. El hilo queda bloqueado mientras tanto,
@@ -12,6 +14,10 @@ import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
  * Uno del equipo solo entra si Hugo no está contestando otro en ese hilo. Una
  * respuesta de Hugo con `respondeA` solo entra si ese sigue siendo el último
  * mensaje del hilo: si el equipo la detuvo o escribió otra cosa, se descarta.
+ *
+ * Si la respuesta trae cambios en su sitio (`edicion`), se aplican en la misma
+ * transacción: una respuesta descartada no deja nada cambiado. El mensaje
+ * guarda solo los que se aplicaron y avisa si alguno no se pudo.
  */
 export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregado" | "descartado"> {
   return db.transaction(async (tx) => {
@@ -31,15 +37,26 @@ export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregad
       return "descartado";
     }
 
+    const aplicadas = [];
+    for (const edicion of mensaje.edicion ?? []) {
+      if (await cambiarEnSitio(tx, edicion, "despues")) aplicadas.push(edicion);
+    }
+    const faltaron = (mensaje.edicion?.length ?? 0) > aplicadas.length;
+    const guardado: MensajeFase = {
+      ...mensaje,
+      texto: faltaron ? `${mensaje.texto}\n\n${NOTA_EDICION_NO_GUARDADA}` : mensaje.texto,
+      edicion: aplicadas.length > 0 ? aplicadas : undefined,
+    };
+
     const en = new Date(mensaje.en);
     await tx.insert(mensajesFase).values({
       id: mensaje.id,
       hiloId: mensaje.hiloId,
       de: mensaje.de,
       respondeA: mensaje.respondeA,
-      texto: mensaje.texto,
+      texto: guardado.texto,
       autor: mensaje.autor,
-      datos: datosDeMensajeFase(mensaje),
+      datos: datosDeMensajeFase(guardado),
       createdAt: en,
     });
     await tx.update(hilos).set({ updatedAt: en }).where(eq(hilos.id, mensaje.hiloId));

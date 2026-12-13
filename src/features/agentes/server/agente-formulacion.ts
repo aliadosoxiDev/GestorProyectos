@@ -1,7 +1,7 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import type { DocumentoTecnico } from "@/db/schema";
+import type { CapituloDocumento } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { CAPITULOS, capituloPorId } from "@/features/formulacion/capitulos";
 import { bloqueEnTexto } from "@/features/formulacion/documento-texto";
@@ -12,6 +12,8 @@ import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { indiceParaPrompt, leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
+import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../edicion";
+import { faseAbierta } from "../fases";
 import { herramientaLeerDocumento, textoListaExpediente } from "./expediente";
 import type { registroAccion } from "./conversar-fase";
 
@@ -19,15 +21,14 @@ export const INSTRUCCIONES_FORMULACION = `Eres Hugo, de Aliados Oxi, firma que e
 
 En cada mensaje decides qué hacer:
 - Contestar: qué dice un capítulo, por qué el validador dejó una observación, de dónde sale una cifra, qué datos faltan y quién los tiene. Contesta con el documento, el dictamen y el expediente. Lee el capítulo con leerCapitulo antes de opinar sobre él: en el contexto solo está el índice.
-- Proponer cambios: si el equipo quiere cambiar algo del documento, di exactamente qué cambiarías (la redacción nueva, la cifra con su fuente) para que lo confirme.
-- Redactar con redactarDocumento: cuando el equipo pide una versión nueva o confirma los cambios. En "indicaciones" escribe la instrucción para el formulador: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su fuente (documento y página, o URL), y qué capítulos tocar. Si el documento espera revisión, la versión actual queda con ajustes pedidos y la nueva parte de ella. La redacción corre aparte, pasa por el validador, compila el PDF y tarda varios minutos.
+- Cambiar un capítulo en su sitio con editarCapitulo: para cambios puntuales que el equipo pide o confirma en un documento que espera revisión (una frase, una cifra con su fuente, un párrafo nuevo, una fila de una tabla). Lee antes el capítulo con leerCapitulo y copia el texto a buscar tal cual. El cambio se guarda al terminar tu respuesta, el PDF se vuelve a armar en un minuto y el equipo lo puede deshacer. Di qué cambiaste. El dictamen del validador es de antes del cambio: si el cambio es de fondo, recuérdalo.
+- Redactar con redactarDocumento: cuando el equipo pide una versión nueva o confirma cambios de fondo (varios capítulos, un enfoque distinto, los árboles, datos que se repiten en todo el documento). En "indicaciones" escribe la instrucción para el formulador: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su fuente (documento y página, o URL), y qué capítulos tocar. Si el documento espera revisión, la versión actual queda con ajustes pedidos y la nueva parte de ella. La redacción corre aparte, pasa por el validador, compila el PDF y tarda varios minutos.
 - Lanza la redacción solo si el equipo la pide o la confirma. Si crees que conviene, propónla y ofrécela con sugerirRespuestas.
 
-No editas tú el documento: cada cambio va como una versión nueva con redactarDocumento.`;
+No cambias los árboles ni las tablas de presupuesto y cronograma, que salen de Estructuración: eso va con redactarDocumento o en la tabla del presupuesto. No inventes cifras: cada dato nuevo con su fuente.`;
 
-/** Caracteres de un capítulo, para que Hugo sepa cuánto pesa antes de leerlo. */
-function textoCapitulo(documento: DocumentoTecnico, id: string): string | null {
-  const capitulo = documento.capitulos.find((c) => c.id === id);
+/** Un capítulo en texto, como lo lee Hugo. */
+function textoCapitulo(capitulo: CapituloDocumento | undefined): string | null {
   if (!capitulo) return null;
   return [
     ...capitulo.bloques.map(bloqueEnTexto),
@@ -38,7 +39,7 @@ function textoCapitulo(documento: DocumentoTecnico, id: string): string | null {
 const fecha = (d: Date) => d.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 
 /** La formulación vigente como la lee Hugo: estado, dictamen, índice de capítulos y vacíos. */
-function textoFormulacion(formulacion: ContextoFase["formulacion"]): string {
+function textoFormulacion(formulacion: ContextoFase["formulacion"], cambiados: string[]): string {
   const cabecera = "=== DOCUMENTO TÉCNICO ===";
   if (!formulacion) return `${cabecera}\nTodavía no se ha redactado.`;
   const lineas = [`${cabecera}\nÚltima versión: ${formulacion.estado}, del ${fecha(formulacion.createdAt)}.`];
@@ -58,13 +59,18 @@ function textoFormulacion(formulacion: ContextoFase["formulacion"]): string {
       `Dictamen del validador: ${validacion.pasa ? "pasa" : "no pasa"} (tras ${formulacion.rondas} ${formulacion.rondas === 1 ? "versión" : "versiones"}). ${validacion.resumen}`,
       ...(observaciones.length > 0 ? ["Observaciones:", ...observaciones] : []),
     );
+    if (cambiados.length > 0) {
+      lineas.push(
+        `Capítulos cambiados desde el hilo después del dictamen: ${cambiados.map((id) => capituloPorId(id)?.titulo ?? id).join(", ")}. El dictamen no los vio.`,
+      );
+    }
   }
   if (documento) {
     lineas.push(
       `Nombre corto: ${documento.nombreCorto}. Duración: ${documento.duracionMeses ? `${documento.duracionMeses} meses` : "sin definir"}.`,
       "Capítulos (id, título y largo; léelos con leerCapitulo):",
       ...CAPITULOS.map((c) => {
-        const texto = textoCapitulo(documento, c.id);
+        const texto = textoCapitulo(documento.capitulos.find((d) => d.id === c.id));
         return `- ${c.id}: ${c.titulo}${texto ? ` (${texto.length.toLocaleString("es-CO")} caracteres)` : " (sin redactar)"}`;
       }),
       documento.vacios.length > 0 ? `Datos por confirmar que declaró el formulador:\n${documento.vacios.map((v) => `- ${v}`).join("\n")}` : "",
@@ -87,7 +93,7 @@ function textoEtapasAnteriores({ evaluacion, presupuesto }: ContextoFase): strin
 }
 
 /** El contexto de Formulación: ficha, expediente, lo de Estructuración, el documento con su dictamen e índice de la biblioteca. */
-export async function contextoFormulacion(contexto: ContextoFase): Promise<string> {
+export async function contextoFormulacion(contexto: ContextoFase, cambiados: string[] = []): Promise<string> {
   const { proyecto } = contexto;
   const indice = await obtenerIndice();
   return [
@@ -95,20 +101,25 @@ export async function contextoFormulacion(contexto: ContextoFase): Promise<strin
     `Estado del proyecto: ${proyecto.estado}.`,
     textoListaExpediente(contexto.documentos),
     textoEtapasAnteriores(contexto),
-    textoFormulacion(contexto.formulacion),
+    textoFormulacion(contexto.formulacion, cambiados),
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
   ].join("\n\n");
 }
 
-/** Las herramientas de Formulación: leer el expediente y los capítulos, y dejar lista una redacción. */
-export function herramientasFormulacion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>) {
-  const documento = contexto.formulacion?.documento ?? null;
+/** Las herramientas de Formulación: leer el expediente y los capítulos, cambiar un capítulo y dejar lista una redacción. */
+export function herramientasFormulacion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
+  const formulacion = contexto.formulacion;
+  const documento = formulacion?.documento ?? null;
+  /** El capítulo como está ahora: con lo que Hugo ya cambió en este turno. */
+  const capituloActual = (id: string) =>
+    (formulacion && ediciones.capitulo(formulacion.id, id)) ?? documento?.capitulos.find((c) => c.id === id);
+
   return {
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
 
     leerCapitulo: tool({
       description:
-        "Lee un capítulo del documento técnico vigente por su id del índice, en tramos de unos 30.000 caracteres. " +
+        "Lee un capítulo del documento técnico vigente por su id del índice, en tramos de unos 30.000 caracteres, con lo que ya cambiaste en este turno. " +
         "Los árboles de problemas y objetivos van con el capítulo 'problema' y 'objetivos'. Si la respuesta trae `siguiente`, falta texto.",
       inputSchema: z.object({
         capitulo: z.string().describe("Id del capítulo, tal como sale en el índice."),
@@ -119,12 +130,75 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
         const id = capitulo.trim();
         const plantilla = capituloPorId(id);
         if (!plantilla) return { error: `No hay un capítulo con id "${id}". Usa un id del índice.` };
-        let texto = textoCapitulo(documento, id);
+        let texto = textoCapitulo(capituloActual(id));
         if (!texto) return { titulo: plantilla.titulo, error: "El capítulo no se redactó." };
         if (id === "problema" && documento.arbolProblemas) texto += `\n\nÁrbol de problemas: ${JSON.stringify(documento.arbolProblemas)}`;
         if (id === "objetivos" && documento.arbolObjetivos) texto += `\n\nÁrbol de objetivos: ${JSON.stringify(documento.arbolObjetivos)}`;
         const { texto: tramo, rango, siguiente, aviso } = leerTramo(texto, { desde });
         return { titulo: plantilla.titulo, texto: tramo, rango, ...(siguiente !== undefined ? { siguiente } : {}), ...(aviso ? { aviso } : {}) };
+      },
+    }),
+
+    editarCapitulo: tool({
+      description:
+        "Cambia un capítulo del documento técnico en revisión, en su sitio y sin otra versión. Busca los textos tal cual están (léelos antes con leerCapitulo) y aplica las operaciones en orden: " +
+        "reemplazar un fragmento (con reemplazo vacío lo borra), agregar un párrafo después de un texto, o agregar o quitar una fila de una tabla por su título. " +
+        "Si una operación falla no cambia nada y te dice por qué. Úsala solo si el equipo pide o confirma el cambio.",
+      inputSchema: z.object({
+        capitulo: z.string().describe("Id del capítulo, tal como sale en el índice."),
+        operaciones: z
+          .array(
+            z.discriminatedUnion("operacion", [
+              z.object({
+                operacion: z.literal("reemplazar"),
+                buscar: z.string().describe("Texto exacto del capítulo, dentro de un mismo párrafo, ítem o celda, que aparezca una sola vez."),
+                reemplazo: z.string().describe("El texto nuevo, en texto plano. Vacío para borrar el fragmento."),
+              }),
+              z.object({
+                operacion: z.literal("agregarParrafo"),
+                despuesDe: z.string().describe("Texto exacto del párrafo, ítem, tabla o título de apartado después del cual va el nuevo."),
+                texto: z.string().describe("El párrafo nuevo, en texto plano."),
+              }),
+              z.object({
+                operacion: z.literal("agregarFila"),
+                tabla: z.string().describe("Título de la tabla, tal cual."),
+                celdas: z.array(z.string()).describe("Una celda por columna. Cifras con separador de miles colombiano."),
+              }),
+              z.object({
+                operacion: z.literal("quitarFila"),
+                tabla: z.string().describe("Título de la tabla, tal cual."),
+                fila: z.number().int().describe("Qué fila quitar, contando desde 1 sin el encabezado."),
+              }),
+            ]),
+          )
+          .min(1)
+          .max(10),
+      }),
+      execute: async ({ capitulo, operaciones }) => {
+        if (!faseAbierta("formulacion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Formulación: el documento no se cambia." };
+        if (!formulacion || !documento || formulacion.estado !== "esperando_revision") {
+          return { error: "Solo se cambia en su sitio un documento que espera revisión. Para otro caso, propón una versión nueva con redactarDocumento." };
+        }
+        const id = capitulo.trim();
+        const plantilla = capituloPorId(id);
+        const actual = capituloActual(id);
+        if (!plantilla || !actual) return { error: `No hay un capítulo redactado con id "${id}". Usa un id del índice.` };
+        const resultado = aplicarOperacionesCapitulo(actual, operaciones);
+        if ("error" in resultado) return { error: resultado.error };
+        const anotado = ediciones.anotar({
+          tipo: "capitulo",
+          formulacionId: formulacion.id,
+          capitulo: id,
+          antes: actual,
+          despues: resultado.capitulo,
+          fragmentos: resultado.fragmentos,
+        });
+        if ("error" in anotado) return anotado;
+        return {
+          ok: true,
+          cambio: `el capítulo ${plantilla.titulo}`,
+          aviso: "Se guarda al terminar tu respuesta y el PDF se vuelve a armar. El equipo lo puede deshacer. Cuéntale qué cambiaste.",
+        };
       },
     }),
 

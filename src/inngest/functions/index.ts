@@ -7,5 +7,6 @@ import { conversarFaseFn } from "./conversar-fase";
 import { conversarIdeaFn } from "./conversar-idea";
 import { idearProyectoFn } from "./idear-proyecto";
 import { llenarFormatosFn } from "./llenar-formatos";
+import { recompilarDocumentoFn } from "./recompilar-documento";
 
-export const functions = [evaluarCompletitudFn, extraerTextoFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn];
+export const functions = [evaluarCompletitudFn, extraerTextoFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn];
