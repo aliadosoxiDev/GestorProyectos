@@ -1,3 +1,4 @@
+import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -129,7 +130,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
 
 export default function IdeacionPage(props: PageProps<"/proyectos/[id]/ideacion">) {
   return (
-    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando ideación…</p>}>
+    <Suspense fallback={<CargaEtapa etapa="ideacion" />}>
       <Ideacion params={props.params} />
     </Suspense>
   );

@@ -4,6 +4,7 @@ import { DownloadIcon, FileSearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { BloqueDocumento } from "@/components/bloque-documento";
+import { CargaDocumento } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import type { Catalogo } from "@/features/catalogos/catalogo";
@@ -134,12 +135,7 @@ export function VisorFuente({
       </div>
 
       {modo === "original" ? (
-        <iframe
-          key={documento.id}
-          src={`/api/referencia/${documento.id}/vista`}
-          title={`Original de ${documento.titulo}`}
-          className={`h-[70svh] w-full flex-1 bg-white lg:h-auto ${cargando ? "opacity-60 transition-opacity" : ""}`}
-        />
+        <Original key={documento.id} documento={documento} cargando={cargando} />
       ) : (
         <div
           ref={contenedor}
@@ -183,5 +179,20 @@ export function VisorFuente({
         </div>
       )}
     </section>
+  );
+}
+
+function Original({ documento, cargando }: { documento: FuenteVisor; cargando: boolean }) {
+  const [listo, setListo] = useState(false);
+  return (
+    <div className="relative h-[70svh] lg:h-auto lg:min-h-0 lg:flex-1">
+      {!listo && <CargaDocumento />}
+      <iframe
+        src={`/api/referencia/${documento.id}/vista`}
+        title={`Original de ${documento.titulo}`}
+        onLoad={() => setListo(true)}
+        className={`block h-[70svh] w-full bg-white lg:h-full ${cargando ? "opacity-60 transition-opacity" : ""}`}
+      />
+    </div>
   );
 }

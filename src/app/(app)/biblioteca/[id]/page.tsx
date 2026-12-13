@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Lineas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skeleton";
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
 import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
@@ -24,10 +24,31 @@ async function Contenido({
 
 function Cargando() {
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5">
-      <Skeleton className="h-5 w-44 rounded-md" />
-      <Skeleton className="h-44 rounded-2xl" />
-      <Skeleton className="h-[34rem] rounded-2xl" />
+    <div role="status" className="mx-auto flex w-full max-w-[96rem] flex-col gap-5">
+      <span className="sr-only">Cargando documento</span>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-5 w-44" />
+        <Skeleton className="h-6 w-48 rounded-full" />
+      </div>
+      <PanelCarga className="shrink-0 p-5">
+        <div className="flex gap-4">
+          <Skeleton className="size-14 rounded-2xl" />
+          <div className="flex-1 space-y-3">
+            <Skeleton className="h-6 w-2/3" />
+            <Lineas anchos={["92%", "44%"]} />
+          </div>
+        </div>
+        <div className="mt-5 grid gap-4 border-t pt-4 sm:grid-cols-2 lg:grid-cols-5">
+          {[1, 2, 3, 4, 5].map((i) => <Lineas key={i} anchos={["45%", "76%"]} />)}
+        </div>
+      </PanelCarga>
+      <PanelCarga className="h-[76svh] min-h-[32rem] shrink-0">
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-9 w-72" />
+        </div>
+        <TextoCarga />
+      </PanelCarga>
     </div>
   );
 }

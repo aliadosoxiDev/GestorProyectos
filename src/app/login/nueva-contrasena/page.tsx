@@ -1,3 +1,4 @@
+import { CargaAcceso } from "@/features/auth/components/carga-acceso";
 import { Suspense } from "react";
 import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
 import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
@@ -38,7 +39,7 @@ async function Formulario() {
 export default function NuevaContrasenaPage() {
   return (
     <TarjetaAcceso titulo="Elige una nueva contraseña" subtitulo="Actualiza tu clave para volver al Gestor de Proyectos">
-      <Suspense>
+      <Suspense fallback={<CargaAcceso campos={2} />}>
         <Formulario />
       </Suspense>
     </TarjetaAcceso>

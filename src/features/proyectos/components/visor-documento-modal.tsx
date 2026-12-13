@@ -1,5 +1,6 @@
 "use client";
 
+import { CargaDocumento } from "@/components/ui/skeleton";
 import {
   BookOpen,
   ChevronLeft,
@@ -7,7 +8,6 @@ import {
   Download,
   ExternalLink,
   FileWarning,
-  Loader2,
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -313,7 +313,7 @@ function VistaOriginal({
   if (esImagen(doc)) {
     return (
       <div className="relative flex h-full w-full items-center justify-center overflow-auto p-6">
-        {cargando && !errorImagen && <IndicadorCarga />}
+        {cargando && !errorImagen && <CargaDocumento imagen etiqueta="Cargando imagen" />}
         {errorImagen ? (
           <div className="space-y-3 text-center">
             <p className="text-sm text-slate-600 dark:text-slate-300">No se pudo cargar la imagen.</p>
@@ -343,7 +343,7 @@ function VistaOriginal({
 
   return (
     <div className="relative h-full w-full bg-white">
-      {cargando && <IndicadorCarga />}
+      {cargando && <CargaDocumento />}
       <iframe
         src={vistaUrl}
         title={`Vista de ${doc.nombre}`}
@@ -356,7 +356,7 @@ function VistaOriginal({
 
 function VistaTexto({ estado, onReintentar }: { estado: EstadoTextoCache; onReintentar: () => void }) {
   if (estado.estado === "cargando") {
-    return <IndicadorCarga etiqueta="Extrayendo texto…" />;
+    return <CargaDocumento etiqueta="Extrayendo texto…" />;
   }
 
   if (estado.estado === "sesion_vencida") {
@@ -422,17 +422,6 @@ function VistaTexto({ estado, onReintentar }: { estado: EstadoTextoCache; onRein
         <pre className="whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50/70 p-4 font-sans text-[13px] leading-relaxed text-slate-800 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200">
           {datos.texto}
         </pre>
-      </div>
-    </div>
-  );
-}
-
-function IndicadorCarga({ etiqueta = "Cargando documento…" }: { etiqueta?: string }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/80 dark:bg-[#0b0f17]/80">
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-        <Loader2 className="size-4 animate-spin" />
-        <span>{etiqueta}</span>
       </div>
     </div>
   );

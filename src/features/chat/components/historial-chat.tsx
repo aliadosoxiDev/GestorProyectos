@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2Icon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -89,10 +90,16 @@ export function HistorialChat({
 
   if (items === null && !error) {
     return (
-      <p className="flex items-center gap-2 p-4 text-sm text-slate-500 dark:text-slate-400">
-        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-        Cargando el historial
-      </p>
+      <div role="status" className="min-h-0 flex-1 overflow-hidden p-4">
+        <span className="sr-only">Cargando el historial</span>
+        <div className={cn("space-y-0.5", pantallaCompleta && "mx-auto w-full max-w-3xl py-2")}>
+          {["70%", "86%", "55%", "74%", "64%"].map((width) => (
+            <div key={width} className="flex h-9 items-center">
+              <Skeleton className="h-3.5" style={{ width }} />
+            </div>
+          ))}
+        </div>
+      </div>
     );
   }
 

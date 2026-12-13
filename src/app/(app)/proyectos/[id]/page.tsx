@@ -1,3 +1,4 @@
+import { CargaProyecto } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -18,7 +19,7 @@ async function IrAEtapa({ params }: { params: PageProps<"/proyectos/[id]">["para
 
 export default function ProyectoPage(props: PageProps<"/proyectos/[id]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando proyecto…</p>}>
+    <Suspense fallback={<CargaProyecto />}>
       <IrAEtapa params={props.params} />
     </Suspense>
   );

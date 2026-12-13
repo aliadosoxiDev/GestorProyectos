@@ -1,3 +1,4 @@
+import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -94,7 +95,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
 
 export default function EstructuracionPage(props: PageProps<"/proyectos/[id]/estructuracion">) {
   return (
-    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando estructuración…</p>}>
+    <Suspense fallback={<CargaEtapa etapa="estructuracion" />}>
       <Estructuracion params={props.params} />
     </Suspense>
   );

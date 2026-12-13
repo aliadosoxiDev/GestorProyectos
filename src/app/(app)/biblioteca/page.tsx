@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { FoldText } from "@/components/ui/fold-text";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
 import { RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { filtroBibliotecaSchema, hrefDocumentoBiblioteca } from "@/features/biblioteca/schemas";
@@ -34,18 +34,28 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
 
 function Cargando() {
   return (
-    <div className="space-y-6">
+    <div role="status" className="space-y-6">
+      <span className="sr-only">Cargando biblioteca</span>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Skeleton className="h-9 w-80 rounded-lg" />
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-9 w-64 rounded-lg" />
-          <Skeleton className="h-9 w-24 rounded-lg" />
+        <Skeleton className="h-9 w-80 max-w-full rounded-lg" />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Skeleton className="h-9 flex-1 rounded-lg sm:w-64 sm:flex-initial lg:w-72" />
+          <Skeleton className="h-9 w-28 rounded-lg" />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-        {Array.from({ length: 10 }).map((_, i) => (
-          <Skeleton key={i} className="h-22 rounded-xl" />
-        ))}
+      <div className="space-y-5">
+        <Skeleton className="h-4 w-32" />
+        <div className="space-y-3">
+          <Skeleton className="h-5 w-48" />
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {Array.from({ length: 8 }, (_, i) => (
+              <PanelCarga key={i} className="flex items-start gap-3.5 rounded-xl px-4 py-3.5">
+                <Skeleton className="size-9 rounded-lg" />
+                <Lineas anchos={[i % 3 ? "86%" : "64%", "72%", "39%"]} />
+              </PanelCarga>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

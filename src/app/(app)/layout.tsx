@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { Suspense, type CSSProperties } from "react";
 import {
   Sidebar,
@@ -7,7 +8,6 @@ import {
   SidebarGroupContent,
   SidebarHeader,
   SidebarInset,
-  SidebarMenuSkeleton,
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
@@ -73,12 +73,28 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
                 </Suspense>
               </SidebarGroupContent>
             </SidebarGroup>
-            <Suspense>
+            <Suspense fallback={
+              <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+                <Skeleton className="mx-3 my-2.5 h-3 w-20 bg-white/15" />
+                {["75%", "62%", "84%", "53%"].map((width) => (
+                  <div key={width} className="flex h-8 items-center gap-2 px-3">
+                    <Skeleton className="size-2 rounded-full bg-white/15" />
+                    <Skeleton className="h-3 bg-white/15" style={{ width }} />
+                  </div>
+                ))}
+              </SidebarGroup>
+            }>
               <ProyectosSidebar />
             </Suspense>
           </SidebarContent>
           <SidebarFooter className="p-2.5 group-data-[collapsible=icon]:p-2">
-            <Suspense fallback={<SidebarMenuSkeleton showIcon />}>
+            <Suspense fallback={<div className="flex items-center gap-3 p-2 group-data-[collapsible=icon]:flex-col">
+              <Skeleton className="size-8 shrink-0 rounded-full bg-white/15" />
+              <div className="flex-1 space-y-2 group-data-[collapsible=icon]:hidden">
+                <Skeleton className="h-3 w-3/5 bg-white/15" />
+                <Skeleton className="h-3 w-4/5 bg-white/15" />
+              </div>
+            </div>}>
               <UsuarioActual />
             </Suspense>
           </SidebarFooter>

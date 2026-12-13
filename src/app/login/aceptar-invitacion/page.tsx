@@ -1,3 +1,4 @@
+import { CargaAcceso } from "@/features/auth/components/carga-acceso";
 import { Suspense } from "react";
 import { FormularioAcceso } from "@/features/auth/components/formulario-acceso";
 import { TarjetaAcceso } from "@/features/auth/components/tarjeta-acceso";
@@ -41,7 +42,7 @@ async function Formulario() {
 export default function AceptarInvitacionPage() {
   return (
     <TarjetaAcceso titulo="Bienvenido al equipo" subtitulo="Acepta la invitación al Gestor de Proyectos">
-      <Suspense>
+      <Suspense fallback={<CargaAcceso campos={3} />}>
         <Formulario />
       </Suspense>
     </TarjetaAcceso>

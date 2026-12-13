@@ -1,6 +1,7 @@
 "use client";
 
-import { EyeIcon, Loader2Icon } from "lucide-react";
+import { CargaDocumento } from "@/components/ui/skeleton";
+import { EyeIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { BloqueDocumento } from "@/components/bloque-documento";
 import { GlideSelect } from "@/components/ui/glide-select";
@@ -86,12 +87,7 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
 
       {modo === "original" ? (
         <div className="relative min-h-0 flex-1 bg-white">
-          {cargandoOriginal && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-white/80 text-xs text-slate-500 backdrop-blur-xs">
-              <Loader2Icon size={15} className="animate-spin" />
-              <span>Cargando vista previa</span>
-            </div>
-          )}
+          {cargandoOriginal && <CargaDocumento etiqueta="Cargando vista previa" />}
           <iframe
             src={`/api/referencia/${archivo.id}/vista`}
             title={`Original de ${archivo.titulo}`}

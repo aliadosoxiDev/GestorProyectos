@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Filas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skeleton";
 import { FoldText } from "@/components/ui/fold-text";
 import { CATALOGOS, type Catalogo } from "@/features/catalogos/catalogo";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -48,10 +48,25 @@ async function Catalogo({ searchParams }: { searchParams: PageProps<"/requisitos
 function Cargando() {
   return (
     <>
-      <Skeleton className="h-9 w-full max-w-2xl rounded-lg" />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Skeleton className="h-96 rounded-2xl" />
-        <Skeleton className="h-96 rounded-2xl" />
+      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="sr-only">Cargando requisitos</span>
+        <Skeleton className="h-9 w-72 max-w-full" />
+        <Skeleton className="h-9 w-44" />
+        <Skeleton className="h-9 w-60" />
+      </div>
+      <div className="grid shrink-0 items-start gap-5 lg:grid-cols-2">
+        <PanelCarga className="divide-y">
+          <div className="px-4 py-3"><Skeleton className="h-5 w-3/5" /></div>
+          <div className="bg-muted/40"><Filas cantidad={1} /></div>
+          <Filas cantidad={10} icono />
+        </PanelCarga>
+        <PanelCarga className="lg:h-[calc(100svh-4rem)]">
+          <div className="border-b pt-3">
+            <Skeleton className="mx-4 h-9" />
+            <Filas cantidad={1} icono />
+          </div>
+          <TextoCarga />
+        </PanelCarga>
       </div>
     </>
   );

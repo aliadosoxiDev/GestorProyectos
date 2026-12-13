@@ -1,3 +1,4 @@
+import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -46,7 +47,7 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
 
 export default function FormulacionPage(props: PageProps<"/proyectos/[id]/formulacion">) {
   return (
-    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando formulación…</p>}>
+    <Suspense fallback={<CargaEtapa etapa="formulacion" />}>
       <Formulacion params={props.params} />
     </Suspense>
   );

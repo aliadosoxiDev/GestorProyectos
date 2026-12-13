@@ -1,6 +1,6 @@
 import "server-only";
 import { cache, Suspense, type ReactNode } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Filas, PanelCarga } from "@/components/ui/skeleton";
 import { CATALOGOS, claveCatalogo, type Catalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { requireUser } from "@/lib/auth";
 import { listarRequisitos } from "../data/listar-requisitos";
@@ -22,7 +22,14 @@ async function Requisitos({ catalogo }: { catalogo: Catalogo }) {
 export const panelesRequisitos = Object.fromEntries(
   CATALOGOS.map((c) => [
     claveCatalogo(c),
-    <Suspense key={claveCatalogo(c)} fallback={<Skeleton className="h-72 rounded-2xl" />}>
+    <Suspense key={claveCatalogo(c)} fallback={
+      <PanelCarga className="divide-y">
+        <Filas cantidad={1} icono />
+        <div className="overflow-hidden lg:max-h-[min(28rem,calc(100vh-19rem))]">
+          <Filas cantidad={8} />
+        </div>
+      </PanelCarga>
+    }>
       <Requisitos catalogo={c} />
     </Suspense>,
   ]),

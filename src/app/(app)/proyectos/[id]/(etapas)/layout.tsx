@@ -1,3 +1,4 @@
+import { CargaProyecto } from "@/features/proyectos/components/carga-proyecto";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
@@ -182,7 +183,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
 
 export default function EtapasLayout({ params, children }: LayoutProps<"/proyectos/[id]">) {
   return (
-    <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando proyecto…</p>}>
+    <Suspense fallback={<CargaProyecto />}>
       <MarcoProyecto params={params}>{children}</MarcoProyecto>
     </Suspense>
   );

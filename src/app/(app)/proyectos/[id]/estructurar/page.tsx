@@ -1,3 +1,4 @@
+import { CargaAsistente } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Lightbulb } from "lucide-react";
@@ -60,7 +61,7 @@ export default function EstructurarPage(props: PageProps<"/proyectos/[id]/estruc
           Completa la clasificación normativa y la entidad beneficiaria. Al guardar, el proyecto pasa a Estructuración y Hugo puede evaluar el expediente.
         </p>
       </div>
-      <Suspense fallback={<p className="text-slate-500 dark:text-slate-400">Cargando proyecto…</p>}>
+      <Suspense fallback={<CargaAsistente />}>
         <Estructurar params={props.params} />
       </Suspense>
     </div>
