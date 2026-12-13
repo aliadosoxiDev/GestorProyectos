@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { AlertTriangle } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
+import { PasoEtapa } from "@/components/paso-etapa";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
-import { SeccionPaso } from "@/features/evaluaciones/components/ruta-pasos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada, pasosDelProyecto, type Paso } from "@/features/evaluaciones/pasos";
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
@@ -18,6 +18,9 @@ import { documentosExpediente } from "@/features/proyectos/server/documentos-exp
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Estructuración" };
+
+/** Lo que el paso de la etapa necesita de un paso del flujo de evaluación. */
+const propsPaso = ({ id, numero, titulo, estado, detalle }: Paso) => ({ id, numero, titulo, estado, detalleEstado: detalle });
 
 /**
  * Estructuración: Hugo arma el presupuesto y el cronograma, contrasta el
@@ -37,7 +40,8 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   // Una corrida de Hugo que se perdió se muestra como fallida, y no refresca la página para siempre.
   const vistaPresupuesto = { ...vista, fila: conEstadoVigente(vista.fila, new Date()) };
   const armandoPresupuesto = vistaPresupuesto.fila?.estado === "armando";
-  const procesando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado)) || armandoPresupuesto;
+  const evaluandoAhora = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
+  const procesando = evaluandoAhora || armandoPresupuesto;
   const hayDocumentos = proyecto.documentos.length > 0;
   const [pasoExpediente, evaluacionSinNumero, revisionSinNumero] = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
   // El presupuesto y el cronograma van entre el expediente y la evaluación, para que el evaluador los vea.
@@ -55,22 +59,19 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   return (
     <div>
       <AutoRefresco activo={procesando} />
-      <SeccionPaso
-        paso={pasoExpediente}
+      <PasoEtapa {...propsPaso(pasoExpediente)}
         descripcion="Los soportes que el agente va a revisar. Si la evaluación pide algo que falta, súbelo aquí."
       >
         <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} />
-      </SeccionPaso>
+      </PasoEtapa>
 
-      <SeccionPaso
-        paso={pasoPresupuesto}
+      <PasoEtapa {...propsPaso(pasoPresupuesto)} trabajando={armandoPresupuesto}
         descripcion="Hugo los arma con el expediente y la ficha. Cada cifra dice de dónde sale y el equipo puede corregirla."
       >
         <PanelPresupuesto proyecto={proyecto} vista={vistaPresupuesto} />
-      </SeccionPaso>
+      </PasoEtapa>
 
-      <SeccionPaso
-        paso={pasoEvaluacion}
+      <PasoEtapa {...propsPaso(pasoEvaluacion)} trabajando={evaluandoAhora}
         descripcion="El agente contrasta el expediente con el catálogo de requisitos de la modalidad."
       >
         <div className="space-y-3">
@@ -82,11 +83,11 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
           )}
           <PanelEvaluacion proyectoId={proyecto.id} evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
         </div>
-      </SeccionPaso>
+      </PasoEtapa>
 
-      <SeccionPaso paso={pasoRevision} descripcion="Con el resultado a la vista, decide si el expediente pasa a formulación." ultimo>
+      <PasoEtapa {...propsPaso(pasoRevision)} descripcion="Con el resultado a la vista, decide si el expediente pasa a formulación." ultimo>
         <PanelRevision evaluacion={evaluacion} />
-      </SeccionPaso>
+      </PasoEtapa>
     </div>
   );
 }

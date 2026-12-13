@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { PasoEtapa } from "@/components/paso-etapa";
 import { datosFormatos, formatosDelProyecto } from "@/features/formatos/catalogo";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
@@ -8,7 +9,6 @@ import { originalesSubidos } from "@/features/formatos/server/originales";
 import { estadoPasoFormatos, formatosArrancando, formatosEnProceso } from "@/features/formatos/estados";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
-import { PasoIdeacion } from "@/features/ideacion/components/paso-ideacion";
 import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
@@ -69,7 +69,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
       )}
 
       <div>
-        <PasoIdeacion
+        <PasoEtapa
           id="expediente"
           numero={1}
           titulo="Contexto e insumos"
@@ -80,9 +80,9 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           abiertoPorDefecto={!ideacion}
         >
           <ExpedienteProyecto proyectoId={proyecto.id} documentos={docs} />
-        </PasoIdeacion>
+        </PasoEtapa>
 
-        <PasoIdeacion
+        <PasoEtapa
           id="idea"
           numero={2}
           titulo="Idea del proyecto"
@@ -99,9 +99,9 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
             documentos={docs}
             biblioteca={biblioteca}
           />
-        </PasoIdeacion>
+        </PasoEtapa>
 
-        <PasoIdeacion
+        <PasoEtapa
           id="formatos"
           numero={3}
           titulo="Formatos del expediente"
@@ -121,7 +121,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
             arrancando={arrancandoFormatos}
             mostrarAccion={false}
           />
-        </PasoIdeacion>
+        </PasoEtapa>
       </div>
     </div>
   );
