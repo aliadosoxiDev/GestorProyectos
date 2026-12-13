@@ -5,7 +5,7 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
-import { BotonRedactarHugo } from "./agente-formulacion";
+import { BotonRedactarHugo } from "./boton-redactar-hugo";
 import { capituloPorId } from "../capitulos";
 import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 import { MAX_RONDAS } from "../validacion";

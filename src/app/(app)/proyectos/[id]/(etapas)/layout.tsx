@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { AgenteFase } from "@/features/agentes/components/agente-fase";
+import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
+import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosChat } from "@/features/chat/server/modelos-chat";
-import { AgenteEstructuracion } from "@/features/evaluaciones/components/agente-estructuracion";
 import { estadoAgenteEstructuracion } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
 import { aprobarIdea } from "@/features/formatos/actions";
@@ -11,7 +13,6 @@ import { EstadoFormatosHugo } from "@/features/formatos/components/estado-format
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { formatosArrancando, formatosEnProceso } from "@/features/formatos/estados";
-import { AgenteFormulacion } from "@/features/formulacion/components/agente-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
@@ -19,6 +20,8 @@ import { listarHilos } from "@/features/ideacion/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
 import { estadoAgenteIdeacion } from "@/features/ideacion/estados";
+import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
+import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
@@ -34,7 +37,20 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, modelos, ideaciones, hilos, mensajes, formatos, formulacion] = await Promise.all([
+  const [
+    proyecto,
+    modelos,
+    ideaciones,
+    hilos,
+    mensajes,
+    formatos,
+    formulacion,
+    presupuesto,
+    hilosEstructuracion,
+    mensajesEstructuracion,
+    hilosFormulacion,
+    mensajesFormulacion,
+  ] = await Promise.all([
     obtenerProyecto(id),
     modelosChat(),
     listarIdeaciones(id),
@@ -42,6 +58,11 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     listarMensajesHilos(id),
     listarFormatos(id),
     obtenerUltimaFormulacion(id),
+    obtenerPresupuesto(id),
+    listarHilos(id, "estructuracion"),
+    listarMensajesFase(id, "estructuracion"),
+    listarHilos(id, "formulacion"),
+    listarMensajesFase(id, "formulacion"),
   ]);
   if (!proyecto) notFound();
   const ideacion = ideaciones.at(-1);
@@ -60,7 +81,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const baseIdeacion = estadoAgenteIdeacion(ideacion, enIdeacion);
   const metaIdeacion = {
     titulo: "Agente ideador",
-    hilo: true,
     ...(formatosEnCurso && !baseIdeacion.enProceso && !baseIdeacion.requiereAccion
       ? { estado: "Llenando formatos", tono: "trabajando" as const, requiereAccion: false, enProceso: true }
       : baseIdeacion),
@@ -70,6 +90,14 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     ...estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, enEstructuracion),
   };
   const metaFormulacion = { titulo: "Agente formulador", ...estadoAgenteFormulacion(formulacion, enFormulacion) };
+  const etapaEstructuracion = resumenEstructuracion({
+    evaluacion,
+    presupuesto: conEstadoVigente(presupuesto, new Date())?.estado ?? null,
+    tieneDocumentos,
+    desactualizada,
+    editable: enEstructuracion,
+  });
+  const etapaFormulacion = resumenFormulacion({ formulacion, editable: enFormulacion });
 
   const modoInicial =
     (enIdeacion && (metaIdeacion.requiereAccion || metaIdeacion.enProceso || formatosEnCurso)) ||
@@ -117,19 +145,27 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
             />
           }
           slotEstructuracion={
-            <AgenteEstructuracion
+            <AgenteFase
               proyectoId={proyecto.id}
-              evaluacion={evaluacion}
-              tieneDocumentos={tieneDocumentos}
-              desactualizada={desactualizada}
+              fase="estructuracion"
+              hilos={hilosEstructuracion}
+              mensajes={mensajesEstructuracion}
+              usuarioId={usuario.id}
               editable={enEstructuracion}
+              modelos={modelos}
+              etapa={etapaEstructuracion}
             />
           }
           slotFormulacion={
-            <AgenteFormulacion
+            <AgenteFase
               proyectoId={proyecto.id}
-              formulacion={formulacion}
+              fase="formulacion"
+              hilos={hilosFormulacion}
+              mensajes={mensajesFormulacion}
+              usuarioId={usuario.id}
               editable={enFormulacion}
+              modelos={modelos}
+              etapa={etapaFormulacion}
             />
           }
         />

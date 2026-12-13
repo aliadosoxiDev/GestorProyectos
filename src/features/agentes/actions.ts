@@ -1,0 +1,113 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { getClientSubscriptionToken } from "inngest/react";
+import { z } from "zod";
+import { asegurarHiloPrincipal } from "@/features/ideacion/data/asegurar-hilo-principal";
+import { crearHilo } from "@/features/ideacion/data/crear-hilo";
+import { obtenerHilo } from "@/features/ideacion/data/obtener-hilo";
+import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/ideacion/mensajes-hilo";
+import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
+import { inngest } from "@/inngest/client";
+import { faseMensaje } from "@/inngest/events";
+import { requireUser } from "@/lib/auth";
+import { canalHiloFase } from "./canal";
+import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
+import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
+import { faseAbierta, type FaseAgente } from "./fases";
+import { detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
+
+/** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
+
+/**
+ * El hilo de la fase donde se escribe: el principal si no se dice cuál (se
+ * crea la primera vez), uno nuevo que abre este envío con `texto` como título
+ * o uno que ya existe, que tiene que ser del proyecto y de la fase.
+ */
+async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloId: string | null; hiloNuevo: boolean; texto: string; usuarioId: string }) {
+  const { proyectoId, fase, hiloId, hiloNuevo, texto, usuarioId } = datos;
+  if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase, creadoPor: usuarioId })).id;
+  if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase, titulo: tituloDeHilo(texto), creadoPor: usuarioId });
+  const hilo = await obtenerHilo(hiloId);
+  if (hilo?.proyectoId !== proyectoId || hilo.fase !== fase) throw new Error("Ese hilo no es de este proyecto");
+  return hilo.id;
+}
+
+/**
+ * El equipo le escribe a Hugo en un hilo de Estructuración o Formulación.
+ * Hugo contesta en Inngest y, si se lo piden, lanza la evaluación, el
+ * presupuesto o la redacción.
+ */
+export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
+  const usuario = await requireUser();
+  const { proyectoId, fase, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo } = mensajeFaseSchema.parse(input);
+
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado) throw new Error("Proyecto no encontrado");
+  if (!faseAbierta(fase, estado)) throw new Error("El proyecto ya no está en esta etapa");
+
+  const hiloId = await resolverHilo({ proyectoId, fase, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
+  const mensajeId = crypto.randomUUID();
+  const resultado = await agregarMensajeFase({
+    id: mensajeId,
+    hiloId,
+    de: "equipo",
+    texto,
+    en: new Date().toISOString(),
+    autor: usuario.id,
+    respondeA: null,
+  });
+  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo");
+
+  try {
+    await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo }));
+  } catch (err) {
+    // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
+    await agregarMensajeFase({
+      id: crypto.randomUUID(),
+      hiloId,
+      de: "hugo",
+      texto: "No me llegó tu mensaje. Escríbelo de nuevo.",
+      en: new Date().toISOString(),
+      autor: null,
+      respondeA: mensajeId,
+      error: true,
+    });
+    refresh();
+    throw err;
+  }
+  refresh();
+}
+
+/**
+ * Detiene la respuesta que Hugo está escribiendo en un hilo de fase. Deja una
+ * respuesta "detenida": el turno en curso la ve, corta el modelo y no guarda
+ * ni lanza nada.
+ */
+export async function detenerRespuestaEnFase(input: z.input<typeof detenerRespuestaFaseSchema>) {
+  await requireUser();
+  const { hiloId, mensajeId } = detenerRespuestaFaseSchema.parse(input);
+
+  const ultimo = await obtenerUltimoMensajeFase(hiloId);
+  if (ultimo?.id !== mensajeId || ultimo.de !== "equipo") throw new Error("Hugo ya terminó de contestar ese mensaje");
+
+  const resultado = await agregarMensajeFase({
+    id: crypto.randomUUID(),
+    hiloId,
+    de: "hugo",
+    texto: RESPUESTA_DETENIDA,
+    en: new Date().toISOString(),
+    autor: null,
+    respondeA: mensajeId,
+    error: true,
+  });
+  if (resultado !== "agregado") throw new Error("Hugo ya terminó de contestar ese mensaje");
+  refresh();
+}
+
+/** Token para ver en vivo lo que Hugo escribe en un hilo de fase. */
+export async function tokenHiloFase(hiloId: string) {
+  await requireUser();
+  const id = z.uuid().parse(hiloId);
+  return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "listo"] });
+}

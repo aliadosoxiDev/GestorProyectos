@@ -1,0 +1,281 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
+import { z } from "zod";
+import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
+import type { Esfuerzo } from "@/features/chat/schemas";
+import { herramientasReferencia } from "@/features/chat/server/herramientas-referencia";
+import { limpiarOpciones, MAX_OPCIONES } from "@/features/ideacion/conversacion";
+import type { EleccionModelo } from "@/features/ideacion/schemas";
+import { modeloElegido } from "@/features/ideacion/server/modelo-elegido";
+import type { LlamadaHerramienta } from "@/features/ideacion/trabajo-hilo";
+import { herramientaCalcular } from "@/lib/ai/calculadora";
+import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
+import type { FaseAgente } from "../fases";
+import { opcionSugeridaSchema } from "../schemas";
+import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
+
+/** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
+const MAX_BUSQUEDAS = 4;
+
+/**
+ * Pasos del trabajo de un turno: cada búsqueda, lectura, cuenta o acción es
+ * uno. En el último ya no hay herramientas: Hugo escribe su respuesta.
+ */
+const MAX_PASOS = 16;
+
+/** Cada cuánto se publica el texto parcial de Hugo. */
+const INTERVALO_MS = 150;
+
+/** Tope de salida según el esfuerzo: en Claude el razonamiento cuenta dentro del tope. */
+const MAX_SALIDA: Record<Esfuerzo, number> = {
+  low: 4_000,
+  medium: 8_000,
+  high: 16_000,
+  xhigh: 32_000,
+  max: 32_000,
+};
+
+/** Lo que lee el equipo en el hilo cuando la respuesta de Hugo quedó cortada. */
+export const MENSAJE_RESPUESTA_CORTADA_FASE =
+  "Mi respuesta superó el máximo de largo del modelo y quedó cortada. Escríbemelo de nuevo con un esfuerzo menor o pídeme algo más acotado.";
+
+/** La respuesta no cupo en el tope de salida: con el mismo hilo volvería a cortarse. */
+export class RespuestaFaseCortadaError extends Error {
+  constructor() {
+    super(MENSAJE_RESPUESTA_CORTADA_FASE);
+  }
+}
+
+/** Reglas comunes a los agentes de fase, después de las propias de cada uno. */
+export const REGLAS_COMUNES = `Cómo trabajas:
+- El equipo te escribe en uno de varios hilos de trabajo de esta etapa. Cada hilo es una conversación aparte, pero todos trabajan sobre el mismo proyecto: lo que vale es el estado de abajo, no lo que diga un mensaje anterior.
+- No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste.
+- Para datos del proyecto, lee el expediente con leerDocumentoExpediente y cita el documento por su nombre exacto y la página. No inventes cifras, fechas ni nombres: si algo no está, dilo y di qué documento debería traerlo.
+- Para lo que exige la norma, consulta la biblioteca: buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral. Cita el documento y la página. La biblioteca no es parte del expediente: un soporte no está entregado porque aparezca en una plantilla o un ejemplo.
+- Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Prioriza fuentes oficiales y cita la URL. Lo que sepas de memoria no cuenta como fuente.
+- Toda cifra que sale de una cuenta la haces con calcular, nunca de memoria.
+- Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
+- Aprobar o rechazar la etapa lo hace una persona con los botones del panel, nunca tú. Si te lo piden, explica dónde está el botón y qué pasa al usarlo.
+
+Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
+
+/** Lo que Hugo deja hecho en un turno: su respuesta, lo que buscó, las respuestas sugeridas y la acción, si dejó una. */
+export type SalidaFase = {
+  texto: string;
+  opciones: OpcionHilo[];
+  trabajo: TrabajoFase;
+  accion: AccionMensajeFase | null;
+};
+
+/** Las llamadas a herramientas de un paso, cada una con lo que devolvió. */
+function llamadasDelPaso(paso: Pick<StepResult<ToolSet>, "content">): LlamadaHerramienta[] {
+  const salidas = new Map(paso.content.flatMap((p) => (p.type === "tool-result" ? [[p.toolCallId, p.output] as const] : [])));
+  return paso.content.flatMap((p) =>
+    p.type === "tool-call" ? [{ toolName: p.toolName, input: p.input, output: salidas.get(p.toolCallId) }] : [],
+  );
+}
+
+/**
+ * La acción que Hugo deja lista en el turno. Las herramientas de acción no
+ * lanzan nada: revisan si se puede y la anotan aquí. La función de Inngest la
+ * lanza después de guardar la respuesta, así una respuesta detenida o
+ * descartada no deja nada corriendo.
+ */
+export function registroAccion() {
+  let accion: AccionMensajeFase | null = null;
+  return {
+    anotar: (nueva: Omit<AccionMensajeFase, "lanzada">) => {
+      if (accion) return { error: "Ya dejaste lista otra acción en este turno. Lanza una a la vez." };
+      accion = { ...nueva, lanzada: null };
+      return { ok: true, aviso: "Queda lista y se lanza apenas termines tu respuesta. Cuéntale al equipo qué va a pasar y cuánto suele tardar." };
+    },
+    actual: () => accion,
+  };
+}
+
+/**
+ * Contesta el último mensaje del equipo en un hilo de Estructuración o
+ * Formulación. El agente de cada fase pone sus instrucciones, su contexto y
+ * sus herramientas. El motor pone lo común: internet, biblioteca, cuentas,
+ * respuestas sugeridas, la respuesta en vivo y el corte si el equipo la detiene.
+ */
+export async function responderEnFase({
+  fase,
+  proyecto,
+  instrucciones,
+  contexto,
+  herramientas,
+  accion,
+  historial,
+  eleccion,
+  alEscribir,
+  alTrabajar,
+  abortSignal,
+}: {
+  fase: FaseAgente;
+  proyecto: Proyecto;
+  /** Lo propio del agente de la fase: qué hace y cuándo usa sus herramientas. */
+  instrucciones: string;
+  /** El estado de la etapa como lo lee Hugo. */
+  contexto: string;
+  /** Las herramientas propias de la fase (leer el expediente, lanzar acciones). */
+  herramientas: ToolSet;
+  /** Dónde anotan las herramientas de acción lo que Hugo dejó listo. */
+  accion: () => AccionMensajeFase | null;
+  /** Lo que se habló en el hilo hasta el mensaje que contesta. */
+  historial: { de: MensajeFase["de"]; texto: string }[];
+  eleccion?: EleccionModelo;
+  /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
+  alEscribir?: (texto: string) => Promise<void>;
+  /** Recibe lo que Hugo lleva hecho, como frases, cada vez que pide una herramienta. */
+  alTrabajar?: (pasos: string[]) => Promise<void>;
+  abortSignal?: AbortSignal;
+}): Promise<SalidaFase> {
+  const elegido = await modeloElegido("asistente", eleccion, "low");
+  const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
+
+  // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
+  const paginas = new Map<string, string | null>();
+  const anotarPaginas = () => {
+    for (const [url, titulo] of web?.local?.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
+  };
+
+  let opciones: OpcionHilo[] = [];
+  const sugerirRespuestas = tool({
+    description:
+      `Deja hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic, cuando hay un siguiente paso claro: confirmar lo que propones, elegir entre opciones o pedir lo que sugieres. ` +
+      "Úsala una vez por turno. No la uses si no hay un siguiente paso claro.",
+    inputSchema: z.object({ opciones: z.array(opcionSugeridaSchema).min(1).max(MAX_OPCIONES) }),
+    execute: async ({ opciones: sugeridas }) => {
+      opciones = limpiarOpciones(sugeridas);
+      return { ok: true };
+    },
+  });
+
+  const todas: ToolSet = {
+    ...web?.herramientas,
+    ...herramientasReferencia({ modalidad: proyecto.modalidad }),
+    calcular: herramientaCalcular,
+    sugerirRespuestas,
+    ...herramientas,
+  };
+
+  const mensajes: ModelMessage[] = [
+    {
+      role: "user",
+      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
+      providerOptions: CACHE,
+    },
+    { role: "assistant", content: "Listo, tengo el proyecto a la mano." },
+    ...historial.map((m): ModelMessage => ({ role: m.de === "equipo" ? "user" : "assistant", content: m.texto })),
+  ];
+  const ultimo = mensajes.at(-1);
+  if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
+
+  return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
+    const comunes = {
+      model: elegido.modelo,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}`,
+      tools: todas,
+      abortSignal,
+      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+      reasoning: elegido.esfuerzo,
+      providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
+    };
+
+    let publicado = "";
+    let ultimaVez = 0;
+    const publicar = async (texto: string, forzar = false) => {
+      if (!alEscribir || texto === publicado || (!forzar && Date.now() - ultimaVez < INTERVALO_MS)) return;
+      publicado = texto;
+      ultimaVez = Date.now();
+      await alEscribir(texto);
+    };
+
+    let fallo: unknown = null;
+    const enCurso: LlamadaHerramienta[] = [];
+    // Lo escrito después de la última herramienta es la respuesta al equipo. Lo
+    // que escribe antes de una herramienta ("voy a buscar") se descarta, salvo
+    // antes de sugerir respuestas, que suele ir al final.
+    let respuesta = "";
+    const turno = streamText({
+      ...comunes,
+      messages: mensajes,
+      stopWhen: isStepCount(MAX_PASOS),
+      prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
+      onChunk: async ({ chunk }) => {
+        if (chunk.type === "text-delta") {
+          respuesta += chunk.text;
+          await publicar(respuesta);
+          return;
+        }
+        if (chunk.type === "source" && chunk.sourceType === "url") {
+          if (!paginas.has(chunk.url)) paginas.set(chunk.url, chunk.title ?? null);
+          return;
+        }
+        if (chunk.type !== "tool-call" || chunk.toolName === "sugerirRespuestas") return;
+        respuesta = "";
+        await publicar("", true);
+        if (!alTrabajar) return;
+        enCurso.push({ toolName: chunk.toolName, input: chunk.input });
+        const pasos = pasosDeLlamadasFase(enCurso);
+        await alTrabajar(frasesDeTrabajoFase({ pasos, paginas: [] }));
+      },
+      telemetry: { functionId: `conversar-${fase}` },
+      onError: ({ error }) => {
+        fallo = error;
+      },
+    });
+    await turno.consumeStream();
+    abortSignal?.throwIfAborted();
+    if (fallo) throw fallo;
+
+    const fin = await turno.finishReason;
+    if (fin === "length") throw new RespuestaFaseCortadaError();
+    if (fin !== "stop" || (await turno.rawFinishReason) === "pause_turn") {
+      throw new Error(`El turno en el hilo de ${fase} terminó con finishReason=${fin}`);
+    }
+    for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
+    anotarPaginas();
+
+    let texto = respuesta.trim();
+    if (!texto) {
+      // Terminó con una herramienta y sin texto: se le pide la respuesta, ya sin herramientas.
+      const cierre = streamText({
+        ...comunes,
+        messages: [
+          ...mensajes,
+          ...(await turno.responseMessages),
+          { role: "user", content: "Terminaste el trabajo de este turno. Escríbele al equipo tu respuesta con lo que encontraste y hiciste, y sus fuentes." },
+        ],
+        toolChoice: "none",
+        onChunk: async ({ chunk }) => {
+          if (chunk.type !== "text-delta") return;
+          texto += chunk.text;
+          await publicar(texto);
+        },
+        telemetry: { functionId: `conversar-${fase}-cierre` },
+        onError: ({ error }) => {
+          fallo = error;
+        },
+      });
+      await cierre.consumeStream();
+      abortSignal?.throwIfAborted();
+      if (fallo) throw fallo;
+      if ((await cierre.finishReason) === "length") throw new RespuestaFaseCortadaError();
+      texto = texto.trim();
+    }
+    // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
+    if (!texto) throw new Error(`La respuesta en el hilo de ${fase} llegó sin texto`);
+    await publicar(texto, true);
+
+    const llamadas = (await turno.steps).flatMap(llamadasDelPaso);
+    return {
+      texto,
+      opciones,
+      trabajo: { pasos: pasosDeLlamadasFase(llamadas), paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })) },
+      accion: accion(),
+    };
+  });
+}

@@ -30,6 +30,7 @@ import {
 import { ajusteEnCamino, mensajesPendientes, TITULO_HILO_PRINCIPAL } from "../mensajes-hilo";
 import { conNota, PREGUNTA_NOTA, resolverRespuestas } from "../preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "../trabajo-hilo";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "./piezas-hilo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
 import { SelectorHilos } from "./selector-hilos";
 
@@ -49,18 +50,10 @@ const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
   conversar: "Pregúntale a Hugo o dile qué cambiar",
 };
 
-type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
-const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
-const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
-const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
-
 /** El ideador arranca en alto, como corría antes de poder elegirlo. */
 const ESFUERZO_IDEADOR: Esfuerzo = "high";
 const esfuerzoInicial = (esfuerzos: readonly Esfuerzo[]) =>
   esfuerzos.includes(ESFUERZO_IDEADOR) ? ESFUERZO_IDEADOR : esfuerzoPorDefecto(esfuerzos);
-
-const CHIP =
-  "inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/15 dark:hover:text-blue-300";
 
 /**
  * Agente ideador en el panel derecho de Hugo, como un hilo: lo que pidió el
@@ -466,35 +459,6 @@ function Bienvenida({ editable, hiloAparte }: { editable: boolean; hiloAparte: b
       </p>
     </div>
   );
-}
-
-function BurbujaEquipo({ texto, etiqueta, en }: { texto: ReactNode; etiqueta: string; en?: Date }) {
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <p className="max-w-[85%] rounded-2xl bg-slate-100 px-3.5 py-2 text-sm whitespace-pre-wrap text-slate-900 dark:bg-white/10 dark:text-slate-100">
-        {texto}
-      </p>
-      <span className="flex gap-x-1.5 px-1 text-[10px] text-slate-400 dark:text-slate-500">
-        <span>{etiqueta}</span>
-        {en && <Hora en={en} />}
-      </span>
-    </div>
-  );
-}
-
-function Hora({ en }: { en: Date }) {
-  const hoy = new Date().toDateString() === en.toDateString();
-  const texto = en.toLocaleString("es-CO", hoy ? { hour: "numeric", minute: "2-digit" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-  return (
-    <time dateTime={en.toISOString()} suppressHydrationWarning>
-      {texto}
-    </time>
-  );
-}
-
-/** Un turno de Hugo con la misma tipografía que sus respuestas en Consultas. */
-function MensajeHugo({ children }: { children: ReactNode }) {
-  return <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">{children}</div>;
 }
 
 /** Destacado como el negrito de Markdown en las respuestas del chat. */

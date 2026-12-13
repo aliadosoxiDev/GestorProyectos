@@ -8,9 +8,11 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
 
 ## Flujo
 
-1. En la página de Formulación (`/proyectos/[id]/formulacion`), *Redactar con Hugo*, con
-   indicaciones opcionales. Solo en estado `en_formulacion` y con una sola formulación corriendo
-   por proyecto.
+1. En la página de Formulación (`/proyectos/[id]/formulacion`), *Redactar con Hugo*, o desde el
+   hilo del *Agente formulador* en el panel derecho, donde Hugo lanza la redacción con las
+   indicaciones que acuerde con el equipo (ver [Agentes de Estructuración y
+   Formulación](agentes-de-fase.md)). Solo en estado `en_formulacion` y con una sola formulación
+   corriendo por proyecto.
 2. La función de Inngest `formular-documento` (`inngest/functions/formular-documento.ts`):
    - **Contexto** (`features/formulacion/server/contexto.ts`): la biblioteca para el uso
      `formulador` (normativa de la modalidad, plantillas, sección del Anexo 1 de la línea y el
@@ -81,8 +83,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
      de red, sí.
 3. La persona ve el dictamen, el PDF incrustado, los datos por confirmar y puede descargar el PDF
-   o la fuente `.tex` para editarla a mano. **Aprueba** (el proyecto pasa a `listo`) o **pide
-   ajustes**, que deja la formulación rechazada y lanza otra que parte de ella con el comentario.
+   o la fuente `.tex` para editarla a mano. **Aprueba** desde el panel de Hugo (el proyecto pasa a
+   `listo`) o le pide a Hugo en el hilo lo que hay que ajustar: él deja la formulación rechazada y
+   lanza otra que parte de ella con esas indicaciones.
 
 ## El agente entrega datos, no LaTeX
 

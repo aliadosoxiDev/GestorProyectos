@@ -51,6 +51,7 @@ se crea con su primer documento.
 - [Ideación: agente de ideación y validador](producto/ideacion.md)
 - [Formatos del expediente: Hugo llena las plantillas de la ART](producto/formatos.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
+- [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
 
 ### Operaciones
 

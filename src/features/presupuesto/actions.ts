@@ -2,17 +2,12 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { obtenerClasificacion } from "@/features/proyectos/data/obtener-clasificacion";
-import { inngest } from "@/inngest/client";
-import { presupuestoSolicitado } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { guardarPresupuesto } from "./data/guardar-presupuesto";
-import { marcarFallido } from "./data/marcar-fallido";
 import { obtenerPresupuesto } from "./data/obtener-presupuesto";
-import { solicitarArmado } from "./data/solicitar-armado";
 import { aplicarEdicion, edicionCifraSchema } from "./edicion";
 import { hoyEnColombia } from "./fecha";
+import { lanzarArmado } from "./server/lanzar-armado";
 
 /**
  * Pide a Hugo que arme el presupuesto, o que lo vuelva a armar después de
@@ -22,20 +17,8 @@ import { hoyEnColombia } from "./fecha";
 export async function armarPresupuesto(proyectoId: string) {
   await requireUser();
   const id = z.uuid().parse(proyectoId);
-  const proyecto = await obtenerClasificacion(id);
-  if (!proyecto) throw new Error("Proyecto no encontrado");
-  if (proyecto.estado === "ideacion" || !catalogoDe(proyecto)) {
-    throw new Error("El proyecto está en ideación: pásalo a estructuración y completa la clasificación normativa antes de armar el presupuesto.");
-  }
-  // Queda en armando antes de pedirlo: la página lo muestra al refrescar y un segundo clic no encola otra corrida.
-  if (!(await solicitarArmado(id))) {
-    throw new Error("Hugo ya está armando el presupuesto de este proyecto.");
-  }
   try {
-    await inngest.send(presupuestoSolicitado.create({ proyectoId: id }));
-  } catch (err) {
-    await marcarFallido({ proyectoId: id, error: "No se pudo pedir a Hugo que lo arme." });
-    throw err;
+    await lanzarArmado(id);
   } finally {
     refresh();
   }

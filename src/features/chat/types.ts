@@ -28,6 +28,4 @@ export type MetaAgenteEtapa = {
   tono: "neutro" | "trabajando" | "accion" | "exito" | "alerta" | "error";
   requiereAccion: boolean;
   enProceso: boolean;
-  /** El agente se muestra como hilo con su propio compositor: ocupa todo el alto y maneja su scroll. */
-  hilo?: boolean;
 };

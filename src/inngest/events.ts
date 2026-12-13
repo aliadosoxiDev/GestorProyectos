@@ -64,6 +64,18 @@ export const ideacionMensaje = eventType("ideacion/mensaje", {
   }),
 });
 
+/** El equipo le escribió a Hugo en un hilo de Estructuración o Formulación. */
+export const faseMensaje = eventType("fase/mensaje", {
+  schema: z.object({
+    proyectoId: z.uuid(),
+    fase: z.enum(["estructuracion", "formulacion"]),
+    /** El hilo donde se escribió el mensaje: Hugo contesta ahí. */
+    hiloId: z.uuid(),
+    mensajeId: z.uuid(),
+    ...eleccionModeloSchema.shape,
+  }),
+});
+
 /** El equipo detuvo la ideación en curso antes de que terminara. */
 export const ideacionCancelada = eventType("ideacion/cancelada", {
   schema: z.object({

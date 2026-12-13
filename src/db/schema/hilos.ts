@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { faseHilo } from "./enums";
-import { ideaciones, type MensajeIdea } from "./ideaciones";
+import { ideaciones, type MensajeIdea, type OpcionHilo, type PasoHugo } from "./ideaciones";
 import { proyectos } from "./proyectos";
 
 /**
@@ -69,3 +69,89 @@ export type FilaMensajeHilo = typeof mensajesHilo.$inferSelect;
 
 /** Un mensaje tal como lo usan el hilo y Hugo: el de siempre, con su hilo y la versión de la idea. */
 export type MensajeHilo = MensajeIdea & { hiloId: string; ideacionId: string };
+
+/**
+ * Lo que Hugo puede lanzar desde un hilo de Estructuración o Formulación. Lo
+ * lanza el código después de guardar la respuesta, nunca la herramienta.
+ */
+export type AccionFase = "evaluar" | "armar_presupuesto" | "redactar";
+
+/** Lo que Hugo dejó lanzado (o no) con un mensaje del hilo. */
+export type AccionMensajeFase = {
+  tipo: AccionFase;
+  /** Lo que el equipo pidió que tenga en cuenta, si aplica (en la redacción). */
+  indicaciones: string | null;
+  /** La evaluación se repite aunque nada haya cambiado desde la anterior. */
+  forzar?: boolean;
+  /** Null mientras se lanza. `false` con `motivo` si no se pudo lanzar. */
+  lanzada: boolean | null;
+  motivo?: string;
+};
+
+/** Una herramienta que usó Hugo en un hilo de Estructuración o Formulación. */
+export type PasoAgente =
+  | PasoHugo
+  /** Leyó un documento del expediente. */
+  | { tipo: "expediente"; documento: string }
+  /** Leyó un capítulo del documento técnico. */
+  | { tipo: "capitulo"; capitulo: string }
+  /** Leyó el detalle de requisitos de la evaluación. */
+  | { tipo: "requisitos"; codigos: string[] }
+  /** Dejó lista una acción para lanzar al terminar. */
+  | { tipo: "accion"; accion: AccionFase };
+
+/** Lo que hizo Hugo para contestar un mensaje de un hilo de fase. */
+export type TrabajoFase = {
+  pasos: PasoAgente[];
+  paginas: { url: string; titulo: string | null }[];
+};
+
+/**
+ * Un mensaje de un hilo de Estructuración o Formulación: lo que escribió el
+ * equipo y lo que contestó Hugo, con lo que buscó, las respuestas que sugiere
+ * y la acción que lanzó, si lanzó una.
+ */
+export type MensajeFase = {
+  id: string;
+  hiloId: string;
+  de: "equipo" | "hugo";
+  texto: string;
+  /** Fecha ISO. */
+  en: string;
+  /** Quién escribió, si fue el equipo. */
+  autor: string | null;
+  /** En una respuesta de Hugo, el mensaje del equipo que contesta. */
+  respondeA: string | null;
+  opciones?: OpcionHilo[];
+  trabajo?: TrabajoFase;
+  accion?: AccionMensajeFase;
+  /** Hugo no pudo responder. */
+  error?: boolean;
+};
+
+/** Lo que guarda un mensaje de fase además de las columnas propias. */
+export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "error">;
+
+/**
+ * Un mensaje de un hilo de Estructuración o Formulación. Va aparte de
+ * `mensajes_hilo` porque esos hilos no cuelgan de una versión de la idea:
+ * trabajan sobre la evaluación, el presupuesto y el documento técnico vigentes.
+ */
+export const mensajesFase = pgTable(
+  "mensajes_fase",
+  {
+    id: uuid("id").primaryKey(),
+    hiloId: uuid("hilo_id")
+      .notNull()
+      .references(() => hilos.id, { onDelete: "cascade" }),
+    de: text("de").$type<MensajeFase["de"]>().notNull(),
+    respondeA: uuid("responde_a"),
+    texto: text("texto").notNull(),
+    autor: usuario("autor"),
+    datos: jsonb("datos").$type<DatosMensajeFase>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("mensajes_fase_hilo_idx").on(t.hiloId, t.createdAt)],
+).enableRLS();
+
+export type FilaMensajeFase = typeof mensajesFase.$inferSelect;

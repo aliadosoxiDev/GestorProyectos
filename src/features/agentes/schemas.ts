@@ -1,0 +1,25 @@
+import { z } from "zod";
+import { MAX_TEXTO_MENSAJE } from "@/features/ideacion/conversacion";
+import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/ideacion/schemas";
+import { FASES_AGENTE } from "./fases";
+
+/** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */
+export const mensajeFaseSchema = z.object({
+  proyectoId: z.uuid(),
+  fase: z.enum(FASES_AGENTE),
+  ...hiloDestinoSchema.shape,
+  texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
+  ...eleccionModeloSchema.shape,
+});
+
+export const detenerRespuestaFaseSchema = z.object({
+  hiloId: z.uuid(),
+  /** El mensaje del equipo que Hugo está contestando. */
+  mensajeId: z.uuid(),
+});
+
+/** Una respuesta que Hugo le sugiere al equipo para seguir con un clic. */
+export const opcionSugeridaSchema = z.object({
+  etiqueta: z.string().describe("Texto corto del botón, de 2 a 6 palabras."),
+  mensaje: z.string().describe("Lo que te manda el equipo al tocarlo, completo y entendible sin leer el hilo."),
+});

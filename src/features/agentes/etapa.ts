@@ -1,0 +1,134 @@
+import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
+import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
+import { cumplimientoDe } from "@/features/evaluaciones/pasos";
+import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/estados";
+
+/** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
+export type RevisionEtapa = { tipo: "evaluacion"; id: string; resumen: string } | { tipo: "formulacion"; id: string; resumen: string };
+
+/**
+ * El estado de la etapa en una línea, sobre el compositor del hilo: lo que
+ * corre ahora, lo que espera una decisión y los atajos para empezar a hablar.
+ */
+export type ResumenEtapa = {
+  texto: string | null;
+  /** Una corrida está en marcha: la línea se anima y la página se refresca. */
+  trabajando: boolean;
+  revision: RevisionEtapa | null;
+  /** Mensajes listos para mandarle a Hugo con un clic al empezar un hilo. */
+  atajos: OpcionHilo[];
+};
+
+const atajo = (etiqueta: string, mensaje = etiqueta): OpcionHilo => ({ etiqueta, mensaje });
+
+export function resumenEstructuracion({
+  evaluacion,
+  presupuesto,
+  tieneDocumentos,
+  desactualizada,
+  editable,
+}: {
+  evaluacion: { id: string; estado: EstadoEvaluacion; resultados: readonly { veredicto: Veredicto }[]; riesgos: readonly unknown[] } | undefined;
+  /** Estado vigente del presupuesto (ver `conEstadoVigente`), o null si nadie lo ha armado. */
+  presupuesto: "pendiente" | "armando" | "listo" | "fallido" | null;
+  tieneDocumentos: boolean;
+  desactualizada: boolean;
+  editable: boolean;
+}): ResumenEtapa {
+  const evaluando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
+  const armando = presupuesto === "armando";
+  const corriendo = [evaluando && "evaluando el expediente contra los requisitos", armando && "armando el presupuesto y el cronograma"].filter(Boolean);
+
+  let texto: string | null = null;
+  let revision: RevisionEtapa | null = null;
+  if (corriendo.length > 0) {
+    texto = `Hugo está ${corriendo.join(" y ")}.`;
+  } else if (evaluacion?.estado === "esperando_revision") {
+    const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
+    const riesgos = evaluacion.riesgos.length;
+    const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.`;
+    if (editable) revision = { tipo: "evaluacion", id: evaluacion.id, resumen };
+    texto = desactualizada ? `${resumen} Subiste documentos después de esta evaluación.` : resumen;
+  } else if (evaluacion?.estado === "aprobada") {
+    texto = "Evaluación aprobada. El proyecto pasó a formulación.";
+  } else if (evaluacion?.estado === "fallida") {
+    texto = "La última evaluación falló.";
+  } else if (desactualizada) {
+    texto = "Subiste documentos después de la última evaluación.";
+  }
+
+  const atajos = !editable
+    ? []
+    : !tieneDocumentos
+      ? [atajo("¿Qué documentos subo?", "¿Qué documentos debo subir al expediente para esta modalidad, opción y fase?")]
+      : [
+          ...(presupuesto === null || presupuesto === "pendiente" || presupuesto === "fallido" ? [atajo("Arma el presupuesto", "Arma el presupuesto y el cronograma con el expediente.")] : []),
+          ...(!evaluacion || desactualizada || evaluacion.estado === "fallida" ? [atajo("Evalúa el expediente", "Evalúa el expediente contra los requisitos.")] : []),
+          ...(evaluacion?.estado === "esperando_revision"
+            ? [atajo("¿Qué falta?", "¿Qué falta para que todos los requisitos cumplan y quién debe conseguirlo?"), atajo("Resume los riesgos")]
+            : []),
+        ];
+
+  return { texto, trabajando: evaluando || armando, revision, atajos: atajos.slice(0, 3) };
+}
+
+export function resumenFormulacion({
+  formulacion,
+  editable,
+}: {
+  formulacion: { id: string; estado: EstadoFormulacion; updatedAt: Date; rondas: number; validacion: { pasa: boolean } | null } | undefined;
+  editable: boolean;
+}): ResumenEtapa {
+  if (!formulacion) {
+    return {
+      texto: null,
+      trabajando: false,
+      revision: null,
+      atajos: editable
+        ? [atajo("Redacta el documento", "Redacta el documento técnico."), atajo("¿Qué datos te faltan?", "Antes de redactar, ¿qué datos te faltan en el expediente para el documento técnico?")]
+        : [],
+    };
+  }
+  if (formulacionVencida(formulacion)) {
+    return {
+      texto: "La redacción dejó de avanzar hace más de una hora.",
+      trabajando: false,
+      revision: null,
+      atajos: editable ? [atajo("Vuelve a redactar", "Vuelve a redactar el documento técnico.")] : [],
+    };
+  }
+  if (formulacionEnProceso(formulacion.estado)) {
+    const paso = PASOS_FORMULACION.find((p) => p === formulacion.estado);
+    const base = paso ? PASOS_EN_PROCESO[paso] : "Hugo prepara la redacción";
+    return {
+      texto: `${base}${formulacion.rondas > 1 ? ". El validador devolvió la primera versión y Hugo corrige los capítulos observados" : ""}.`,
+      trabajando: true,
+      revision: null,
+      atajos: [],
+    };
+  }
+  switch (formulacion.estado) {
+    case "esperando_revision": {
+      const resumen = formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves.";
+      return {
+        texto: `${resumen} Revisa el PDF a la izquierda.`,
+        trabajando: false,
+        revision: editable ? { tipo: "formulacion", id: formulacion.id, resumen } : null,
+        atajos: editable
+          ? [atajo("Resume las observaciones", "Resume las observaciones del validador y cómo las resolverías."), atajo("¿Qué quedó por confirmar?", "¿Qué datos quedaron por confirmar y quién los tiene?")]
+          : [],
+      };
+    }
+    case "aprobada":
+      return { texto: "Documento técnico aprobado. El proyecto quedó listo para radicar.", trabajando: false, revision: null, atajos: [] };
+    case "fallida":
+      return {
+        texto: "La última redacción falló.",
+        trabajando: false,
+        revision: null,
+        atajos: editable ? [atajo("Vuelve a redactar", "Vuelve a redactar el documento técnico.")] : [],
+      };
+    default:
+      return { texto: null, trabajando: false, revision: null, atajos: [] };
+  }
+}

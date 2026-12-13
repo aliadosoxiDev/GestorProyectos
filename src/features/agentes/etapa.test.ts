@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { resumenEstructuracion, resumenFormulacion } from "./etapa";
+
+const evaluacion = (estado: "en_curso" | "esperando_revision" | "aprobada" | "fallida") => ({
+  id: "e1",
+  estado,
+  resultados: [{ veredicto: "cumple" as const }, { veredicto: "parcial" as const }],
+  riesgos: [{}],
+});
+
+describe("resumenEstructuracion", () => {
+  const base = { presupuesto: "listo" as const, tieneDocumentos: true, desactualizada: false, editable: true };
+
+  it("con la evaluación en revisión deja decidir y resume el resultado", () => {
+    const r = resumenEstructuracion({ ...base, evaluacion: evaluacion("esperando_revision") });
+    expect(r.revision).toEqual({ tipo: "evaluacion", id: "e1", resumen: "1 de 2 requisitos cumplen, con 1 riesgo." });
+    expect(r.trabajando).toBe(false);
+  });
+
+  it("mientras evalúa o arma, la etapa está trabajando y no se decide", () => {
+    const r = resumenEstructuracion({ ...base, presupuesto: "armando", evaluacion: evaluacion("en_curso") });
+    expect(r.texto).toBe("Hugo está evaluando el expediente contra los requisitos y armando el presupuesto y el cronograma.");
+    expect(r.trabajando).toBe(true);
+    expect(r.revision).toBeNull();
+  });
+
+  it("propone armar y evaluar cuando falta, y nada fuera de la etapa", () => {
+    const r = resumenEstructuracion({ ...base, presupuesto: null, evaluacion: undefined });
+    expect(r.atajos.map((a) => a.etiqueta)).toEqual(["Arma el presupuesto", "Evalúa el expediente"]);
+    expect(resumenEstructuracion({ ...base, editable: false, evaluacion: evaluacion("esperando_revision") })).toMatchObject({ revision: null, atajos: [] });
+  });
+
+  it("sin documentos solo orienta qué subir", () => {
+    const r = resumenEstructuracion({ ...base, tieneDocumentos: false, presupuesto: null, evaluacion: undefined });
+    expect(r.atajos).toHaveLength(1);
+  });
+});
+
+describe("resumenFormulacion", () => {
+  const ahora = new Date();
+  const formulacion = (estado: "redactando" | "esperando_revision" | "aprobada" | "fallida", updatedAt = ahora) => ({
+    id: "f1",
+    estado,
+    updatedAt,
+    rondas: 1,
+    validacion: { pasa: false },
+  });
+
+  it("en revisión deja aprobar el documento", () => {
+    const r = resumenFormulacion({ formulacion: formulacion("esperando_revision"), editable: true });
+    expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", resumen: "El validador dejó observaciones graves." });
+  });
+
+  it("mientras redacta dice en qué paso va", () => {
+    const r = resumenFormulacion({ formulacion: formulacion("redactando"), editable: true });
+    expect(r).toMatchObject({ trabajando: true, texto: "Hugo redacta el documento técnico por capítulos." });
+  });
+
+  it("una redacción detenida hace más de una hora se puede volver a pedir", () => {
+    const r = resumenFormulacion({ formulacion: formulacion("redactando", new Date(Date.now() - 2 * 60 * 60 * 1000)), editable: true });
+    expect(r.trabajando).toBe(false);
+    expect(r.atajos[0].etiqueta).toBe("Vuelve a redactar");
+  });
+
+  it("sin documento propone redactarlo", () => {
+    expect(resumenFormulacion({ formulacion: undefined, editable: true }).atajos[0].etiqueta).toBe("Redacta el documento");
+  });
+});

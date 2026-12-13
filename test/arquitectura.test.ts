@@ -59,6 +59,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
   // Los Excel y el certificado se escriben con las herramientas de formatos.
   presupuesto: ["catalogos", "formatos", "proyectos", "referencia"],
+  // Hilos de los agentes de Estructuración y Formulación: reutilizan el motor,
+  // los hilos y las piezas del ideador, leen el expediente, la evaluación, el
+  // presupuesto y el documento técnico, y lanzan sus corridas.
+  agentes: ["catalogos", "chat", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
 };
 
 /**

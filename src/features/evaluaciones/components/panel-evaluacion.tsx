@@ -19,7 +19,7 @@ import { OrbeHugo } from "@/components/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
-import { BotonEvaluarHugo } from "./agente-estructuracion";
+import { BotonEvaluarHugo } from "./boton-evaluar-hugo";
 import { evaluacionEnProceso } from "../estados";
 import type { EvaluacionDetalle } from "../types";
 import { CORRIDAS_POR_EVALUACION } from "../consolidar";

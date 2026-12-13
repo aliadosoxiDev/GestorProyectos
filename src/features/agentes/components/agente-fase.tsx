@@ -1,0 +1,393 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Check, CircleAlert, Loader2, Sparkles, X } from "lucide-react";
+import type { Hilo, MensajeFase } from "@/db/schema";
+import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
+import { AutoRefresco } from "@/components/auto-refresco";
+import { HaloHugo } from "@/components/hugo-identidad";
+import { MarkdownIA } from "@/components/markdown-ia";
+import { OrbeHugo } from "@/components/orbe-hugo";
+import { PromptBar } from "@/components/ui/prompt-bar";
+import { ThoughtLine } from "@/components/ui/thought-line";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
+import type { OpcionModelo } from "@/features/chat/types";
+import { revisarEvaluacion } from "@/features/evaluaciones/actions";
+import { revisarFormulacion } from "@/features/formulacion/actions";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, MensajeHugo } from "@/features/ideacion/components/piezas-hilo";
+import { SelectorHilos } from "@/features/ideacion/components/selector-hilos";
+import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { cn } from "@/lib/utils";
+import { detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
+import type { ResumenEtapa } from "../etapa";
+import { NOMBRE_AGENTE, type FaseAgente } from "../fases";
+import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "../hilo";
+import { accionEnCamino, pendientesFase } from "../mensajes";
+import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
+import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
+
+const BIENVENIDA: Record<FaseAgente, string> = {
+  estructuracion:
+    "Pregúntale a Hugo qué falta en el expediente, por qué un requisito no cumple o cómo quedó el presupuesto. Pídele que evalúe el expediente o que arme el presupuesto y lo hace desde aquí.",
+  formulacion:
+    "Pregúntale a Hugo por un capítulo, por las observaciones del validador o por los datos que faltan. Pídele que redacte el documento o una versión con los cambios que acuerden.",
+};
+
+const PLACEHOLDER: Record<FaseAgente, string> = {
+  estructuracion: "Pregúntale a Hugo o pídele que evalúe o arme el presupuesto",
+  formulacion: "Pregúntale a Hugo o pídele cambios al documento",
+};
+
+/**
+ * El agente de Estructuración o de Formulación como un hilo, igual que el
+ * ideador: lo que pidió el equipo, lo que leyó y buscó Hugo y lo que contestó o
+ * lanzó, en orden. Un solo compositor abajo, con el estado de la etapa encima
+ * y la decisión (aprobar o rechazar) a la mano cuando toca.
+ */
+export function AgenteFase({
+  proyectoId,
+  fase,
+  hilos,
+  mensajes,
+  usuarioId,
+  editable,
+  modelos,
+  etapa,
+}: {
+  proyectoId: string;
+  fase: FaseAgente;
+  /** Los hilos de la fase: el principal primero. */
+  hilos: Hilo[];
+  /** Los mensajes de todos esos hilos, en orden. */
+  mensajes: MensajeFase[];
+  usuarioId: string;
+  editable: boolean;
+  modelos: OpcionModelo[];
+  etapa: ResumenEtapa;
+}) {
+  const principal = hilos.find((h) => h.principal);
+  const [elegido, setElegido] = useState<string | null>(null);
+  const activoId = elegido ?? principal?.id ?? null;
+  const existente = hilos.find((h) => h.id === activoId);
+  const hiloNuevo = activoId !== null && !existente;
+  const abrirHilo = (id: string | null) => {
+    setElegido(id);
+    setError(null);
+  };
+
+  const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
+  const items = useMemo(() => armarHiloFase({ mensajes: delHilo, usuarioId }), [delHilo, usuarioId]);
+  const modo = modoFase({ mensajes: delHilo, editable });
+  const pendientes = pendientesFase(mensajes);
+  // Hugo dejó lista una acción y el código todavía no la lanza: se sigue refrescando hasta verla.
+  const lanzando = accionEnCamino(mensajes);
+
+  const [texto, setTexto] = useState("");
+  const [enviando, setEnviando] = useState<string | null>(null);
+  const [pendiente, iniciar] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [pulso, setPulso] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [modelo, setModelo] = useState(modelos[0]?.id);
+  const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
+  const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
+  const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
+
+  // Lo que se manda desde Consultas ("Llevar ajustes al agente") llega al compositor.
+  const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
+  useEffect(() => {
+    if (!registrarReceptor || !editable) return;
+    registrarReceptor((entrante) => {
+      setError(null);
+      const limpio = entrante?.trim();
+      if (limpio) {
+        setTexto((prev) => {
+          if (!prev.trim()) return limpio;
+          if (prev.includes(limpio)) return prev;
+          return `${prev.trimEnd()}\n${limpio}`;
+        });
+      }
+      setPulso(true);
+      setTimeout(() => {
+        areaRef.current?.focus();
+        setPulso(false);
+      }, 300);
+    });
+    return () => registrarReceptor(null);
+  }, [registrarReceptor, editable]);
+
+  // El hilo arranca y sigue al final, como una conversación.
+  const firma = `${activoId}:${items.length}:${enviando ?? ""}`;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [firma]);
+
+  /** Envía y, si sale bien, limpia el compositor. Con `limpiar` en false conserva lo que se estaba escribiendo. */
+  const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
+    setError(null);
+    setEnviando(mostrar);
+    iniciar(async () => {
+      try {
+        await accion();
+        if (limpiar) setTexto("");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
+      } finally {
+        setEnviando(null);
+      }
+    });
+  };
+
+  const mandar = (mensaje: string, limpiar = true) => {
+    if (pendiente || modo !== "conversar") return;
+    const limpio = mensaje.trim();
+    if (!limpio) {
+      setError("Escribe tu pregunta o lo que necesitas.");
+      areaRef.current?.focus();
+      return;
+    }
+    ejecutar(
+      limpio,
+      () => escribirAHugoEnFase({ proyectoId, fase, hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente }),
+      limpiar,
+    );
+  };
+
+  const decidir = (aprobada: boolean) => {
+    const { revision } = etapa;
+    if (!revision || pendiente) return;
+    const nota = texto.trim() || null;
+    const mostrar = aprobada ? `Apruebo${nota ? `. ${nota}` : ""}` : `Rechazo la evaluación${nota ? `. ${nota}` : ""}`;
+    ejecutar(mostrar, () =>
+      revision.tipo === "evaluacion"
+        ? revisarEvaluacion({ evaluacionId: revision.id, aprobada, comentario: nota })
+        : revisarFormulacion({ formulacionId: revision.id, aprobada: true, comentario: nota }),
+    );
+  };
+
+  const contestando = modo === "pensando" ? delHilo.at(-1) : undefined;
+  const detener = () => {
+    if (pendiente || !contestando) return;
+    setError(null);
+    const { hiloId, id: mensajeId } = contestando;
+    iniciar(async () => {
+      try {
+        await detenerRespuestaEnFase({ hiloId, mensajeId });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "No se pudo detener la respuesta.");
+      }
+    });
+  };
+
+  const sinMensajes = items.length === 0 && !enviando;
+  const atajos = sinMensajes && modo === "conversar" ? etapa.atajos : [];
+
+  return (
+    <div className="relative isolate flex min-h-0 flex-1 flex-col">
+      {sinMensajes && <HaloHugo className="opacity-55 dark:opacity-90" />}
+      <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
+      {(hilos.length > 0 || hiloNuevo) && (
+        <SelectorHilos
+          hilos={hilos}
+          activoId={activoId}
+          hiloNuevo={hiloNuevo}
+          ocupados={new Set(pendientes.map((m) => m.hiloId))}
+          puedeAbrir={editable}
+          onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
+          onNuevo={() => abrirHilo(crypto.randomUUID())}
+        />
+      )}
+      <div ref={scrollRef} className="scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4">
+        {sinMensajes ? (
+          <Bienvenida fase={fase} editable={editable} hiloAparte={hiloNuevo} />
+        ) : (
+          <div className="min-w-0 space-y-4 wrap-anywhere">
+            {items.map((item) => (
+              <EntradaHiloFase key={item.id} item={item} onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined} />
+            ))}
+            {enviando && <BurbujaEquipo texto={enviando} etiqueta="Tú" />}
+          </div>
+        )}
+      </div>
+
+      {modo === "cerrado" ? (
+        <p className="border-t border-slate-200/80 px-4 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+          Etapa cerrada. Los hilos quedan como registro de lo que se pidió y lo que hizo Hugo.
+        </p>
+      ) : (
+        <div className="space-y-2 px-3 pt-1 pb-3">
+          {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} />}
+
+          {(etapa.revision || atajos.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {etapa.revision && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => decidir(true)}
+                    disabled={pendiente}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    <Check size={12} />
+                    {texto.trim() ? "Aprobar con esta nota" : etapa.revision.tipo === "evaluacion" ? "Aprobar y pasar a formulación" : "Aprobar documento"}
+                  </button>
+                  {etapa.revision.tipo === "evaluacion" && (
+                    <button type="button" onClick={() => decidir(false)} disabled={pendiente} className={CHIP}>
+                      <X size={11} />
+                      Rechazar
+                    </button>
+                  )}
+                </>
+              )}
+              {atajos.map((a) => (
+                <button key={a.etiqueta} type="button" title={a.mensaje} disabled={pendiente} onClick={() => mandar(a.mensaje, false)} className={CHIP}>
+                  <Sparkles size={11} />
+                  {a.etiqueta}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {error && <ErrorAgente>{error}</ErrorAgente>}
+
+          <PromptBar
+            width="100%"
+            background="var(--pb-tema-bg)"
+            color="var(--pb-tema-ink)"
+            menuBackground="var(--pb-tema-menu)"
+            sparkColor="#e5533a"
+            radius={22}
+            className={cn(
+              "[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]",
+              pulso && "[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)] dark:[--pb-field-shadow:0_0_0_2px_rgb(96_165_250/0.7)]",
+            )}
+            value={texto}
+            onValueChange={(valor) => {
+              setTexto(valor);
+              if (error) setError(null);
+            }}
+            inputRef={areaRef}
+            onSend={(escrito) => mandar(escrito)}
+            models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
+            defaultModel={modelo}
+            onModelChange={(m) => setModelo(m.key)}
+            efforts={esfuerzos.map(etiquetaDe)}
+            defaultEffort={etiquetaDe(esfuerzoVigente)}
+            onEffortChange={(e) => {
+              if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
+            }}
+            busy={contestando !== undefined}
+            onStop={detener}
+            disabled={modo === "pensando" || pendiente}
+            maxLength={3000}
+            placeholder={modo === "pensando" ? "Hugo está contestando" : PLACEHOLDER[fase]}
+            ariaLabel={`Mensaje para el ${NOMBRE_AGENTE[fase].toLowerCase()}`}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Bienvenida({ fase, editable, hiloAparte }: { fase: FaseAgente; editable: boolean; hiloAparte: boolean }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center px-2 text-center">
+      <OrbeHugo className="size-11 shadow-[0_8px_24px_rgb(106_74_176/0.25)]" />
+      <h3 className="mt-3 text-xl font-medium tracking-tight text-slate-900 dark:text-slate-100">{hiloAparte ? "Hilo nuevo" : NOMBRE_AGENTE[fase]}</h3>
+      <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        {editable ? BIENVENIDA[fase] : "El proyecto no está en esta etapa. Aquí quedan los hilos que se tuvieron con Hugo."}
+      </p>
+    </div>
+  );
+}
+
+/** Lo que pasa ahora en la etapa, sobre el compositor. */
+function LineaEtapa({ texto, trabajando }: { texto: string; trabajando: boolean }) {
+  return (
+    <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+      {trabajando ? (
+        <Loader2 size={12} className="mt-0.5 shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+      ) : (
+        <span className="mt-[5px] size-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden />
+      )}
+      <span>{texto}</span>
+    </p>
+  );
+}
+
+const ACCION_LANZADA: Record<NonNullable<MensajeFase["accion"]>["tipo"], { lanzada: string; lanzando: string; fallida: string }> = {
+  evaluar: {
+    lanzada: "Lancé la evaluación del expediente. El resultado aparece a la izquierda al terminar.",
+    lanzando: "Lanzando la evaluación del expediente…",
+    fallida: "No pude lanzar la evaluación",
+  },
+  armar_presupuesto: {
+    lanzada: "Lancé el armado del presupuesto y el cronograma. Se ven a la izquierda al terminar.",
+    lanzando: "Lanzando el armado del presupuesto…",
+    fallida: "No pude lanzar el armado del presupuesto",
+  },
+  redactar: {
+    lanzada: "Lancé la redacción del documento técnico. El PDF aparece a la izquierda al terminar.",
+    lanzando: "Lanzando la redacción del documento técnico…",
+    fallida: "No pude lanzar la redacción",
+  },
+};
+
+function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"]> }) {
+  const textos = ACCION_LANZADA[accion.tipo];
+  if (accion.lanzada === false) {
+    return (
+      <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+        <CircleAlert size={12} className="mt-0.5 shrink-0" />
+        <span>
+          {textos.fallida}: {accion.motivo ?? "ocurrió un error."}
+        </span>
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+      {accion.lanzada === null ? (
+        <Loader2 size={12} className="mt-0.5 shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+      ) : (
+        <Sparkles size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+      )}
+      <span>{accion.lanzada === null ? textos.lanzando : textos.lanzada}</span>
+    </p>
+  );
+}
+
+function EntradaHiloFase({ item, onOpcion }: { item: ItemHiloFase; onOpcion?: (mensaje: string) => void }) {
+  if (item.tipo === "pensando") return <RespuestaEnVivoFase hiloId={item.hiloId} mensajeId={item.mensajeId} />;
+  const { mensaje } = item;
+  if (mensaje.de === "equipo") return <BurbujaEquipo texto={mensaje.texto} etiqueta={item.propio ? "Tú" : "Equipo"} en={item.en} />;
+  if (mensaje.error) return <AvisoAgente tono="alerta">{mensaje.texto}</AvisoAgente>;
+  return (
+    <MensajeHugo>
+      {mensaje.trabajo && mensaje.trabajo.pasos.length > 0 && (
+        <ThoughtLine
+          doneLabel={resumenTrabajoFase(mensaje.trabajo)}
+          steps={frasesDeTrabajoFase(mensaje.trabajo)}
+          working={false}
+          showTimer={false}
+          defaultOpen={false}
+          fontSize={14}
+          className="text-slate-500 dark:text-slate-400"
+        />
+      )}
+      <MarkdownIA>{mensaje.texto}</MarkdownIA>
+      {mensaje.accion && <AccionDelMensaje accion={mensaje.accion} />}
+      {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {mensaje.opciones.map((o) => (
+            <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o.mensaje)} className={CHIP}>
+              {o.etiqueta}
+            </button>
+          ))}
+        </div>
+      )}
+    </MensajeHugo>
+  );
+}

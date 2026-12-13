@@ -2,22 +2,14 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { obtenerClasificacion } from "@/features/proyectos/data/obtener-clasificacion";
 import { inngest } from "@/inngest/client";
-import { evaluacionRevisada, evaluacionSolicitada } from "@/inngest/events";
+import { evaluacionRevisada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
-import { crearEvaluacion } from "./data/crear-evaluacion";
 import { estaEsperandoRevision } from "./data/esta-esperando-revision";
-import { obtenerInsumos } from "./data/obtener-insumos";
-import { obtenerUltimaEvaluacion } from "./data/obtener-ultima-evaluacion";
-import { huellaEvaluacion } from "./server/huella";
+import { evaluacionSinCambios, lanzarEvaluacion, motivoParaNoEvaluar } from "./server/lanzar-evaluacion";
 import { revisionSchema } from "./schemas";
 
 /** Las evaluaciones corren en Inngest: estas acciones solo registran y disparan eventos. */
-
-/** Estados de una evaluación que dejó un resultado. */
-const TERMINADA = new Set(["esperando_revision", "aprobada", "rechazada"]);
 
 export type ResultadoSolicitud = { estado: "iniciada" } | { estado: "sin_cambios"; evaluadaEn: Date };
 
@@ -33,24 +25,15 @@ export async function solicitarEvaluacion(
 ): Promise<ResultadoSolicitud> {
   const usuario = await requireUser();
   const id = z.uuid().parse(proyectoId);
-  const proyecto = await obtenerClasificacion(id);
-  if (!proyecto) throw new Error("Proyecto no encontrado");
-  if (proyecto.estado === "ideacion" || !catalogoDe(proyecto) || !proyecto.entidad) {
-    throw new Error("El proyecto está en ideación: pásalo a estructuración y completa la clasificación normativa antes de evaluarlo.");
-  }
+  const motivo = await motivoParaNoEvaluar(id);
+  if (motivo) throw new Error(motivo);
 
   if (!forzar) {
-    const ultima = await obtenerUltimaEvaluacion(id);
-    if (ultima?.huella && TERMINADA.has(ultima.estado)) {
-      const insumos = await obtenerInsumos(id);
-      // Si no se puede calcular (p. ej. el worker local no responde), se evalúa.
-      const huella = insumos ? await huellaEvaluacion(insumos).catch(() => null) : null;
-      if (huella === ultima.huella) return { estado: "sin_cambios", evaluadaEn: ultima.createdAt };
-    }
+    const evaluadaEn = await evaluacionSinCambios(id);
+    if (evaluadaEn) return { estado: "sin_cambios", evaluadaEn };
   }
 
-  const evaluacion = await crearEvaluacion({ proyectoId: id, iniciadaPor: usuario.id });
-  await inngest.send(evaluacionSolicitada.create({ evaluacionId: evaluacion.id, proyectoId: id }));
+  await lanzarEvaluacion({ proyectoId: id, iniciadaPor: usuario.id });
   refresh();
   return { estado: "iniciada" };
 }

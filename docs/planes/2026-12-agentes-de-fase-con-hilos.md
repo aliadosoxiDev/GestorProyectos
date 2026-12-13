@@ -58,8 +58,11 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
    Pendiente: la ficha como documento versionado aparte de la corrida, con sus revisiones, y el
    pipeline de ideación como herramienta que Hugo llama desde el hilo. Hoy la ficha sigue en la
    última versión de `ideaciones` y otra versión se lanza con un ajuste.
-4. **Formulación y Estructuración con el mismo motor**: editar un capítulo, revalidar uno solo,
-   reevaluar un requisito.
+4. **Formulación y Estructuración con el mismo motor.** Hecho: los dos agentes son hilos como el
+   del ideador, con internet, biblioteca, expediente, calculadora, respuestas sugeridas y Detener,
+   y Hugo lanza desde el hilo la evaluación, el presupuesto o la redacción (ver [Agentes de
+   Estructuración y Formulación](../producto/agentes-de-fase.md)). Pendiente: editar un capítulo
+   en su sitio, revalidar uno solo y reevaluar un requisito sin repetir la evaluación completa.
 
 ## Decidido
 

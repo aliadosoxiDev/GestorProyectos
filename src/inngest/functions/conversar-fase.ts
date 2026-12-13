@@ -1,0 +1,178 @@
+import { NonRetriableError } from "inngest";
+import type { AccionMensajeFase } from "@/db/schema";
+import { canalHiloFase } from "@/features/agentes/canal";
+import { agregarMensajeFase } from "@/features/agentes/data/agregar-mensaje-fase";
+import { anotarAccionMensaje } from "@/features/agentes/data/anotar-accion-mensaje";
+import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
+import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
+import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
+import { faseAbierta } from "@/features/agentes/fases";
+import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
+import { contextoEstructuracion, herramientasEstructuracion, INSTRUCCIONES_ESTRUCTURACION } from "@/features/agentes/server/agente-estructuracion";
+import { contextoFormulacion, herramientasFormulacion, INSTRUCCIONES_FORMULACION } from "@/features/agentes/server/agente-formulacion";
+import {
+  MENSAJE_RESPUESTA_CORTADA_FASE,
+  RespuestaFaseCortadaError,
+  registroAccion,
+  responderEnFase,
+} from "@/features/agentes/server/conversar-fase";
+import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
+import { inngest } from "../client";
+import { faseMensaje } from "../events";
+
+/** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
+async function enVivo(publicar: () => Promise<void>) {
+  try {
+    await publicar();
+  } catch (err) {
+    console.warn("conversar-fase: no se pudo publicar en vivo:", err);
+  }
+}
+
+/** Cada cuánto el turno mira si el equipo detuvo la respuesta. */
+const INTERVALO_DETENER_MS = 2000;
+
+/** Corta el turno cuando el mensaje deja de esperar respuesta: el equipo la detuvo o ya tiene otra. */
+function vigilarDetencion(hiloId: string, mensajeId: string) {
+  const corte = new AbortController();
+  const reloj = setInterval(() => {
+    obtenerUltimoMensajeFase(hiloId)
+      .then((ultimo) => {
+        if (ultimo?.id !== mensajeId) corte.abort();
+      })
+      .catch((err) => console.warn("conversar-fase: no se pudo revisar si detuvieron la respuesta:", err));
+  }, INTERVALO_DETENER_MS);
+  return { signal: corte.signal, parar: () => clearInterval(reloj) };
+}
+
+/**
+ * Hugo contesta lo que el equipo escribió en un hilo de Estructuración o
+ * Formulación. Lee el expediente, la biblioteca e internet si hace falta y, si
+ * el equipo lo pide, deja lista una acción (evaluar, armar el presupuesto o
+ * redactar el documento) que se lanza en otro paso, después de guardar la
+ * respuesta. Los turnos de un proyecto van de a uno.
+ */
+export const conversarFaseFn = inngest.createFunction(
+  {
+    id: "conversar-fase",
+    triggers: [faseMensaje],
+    concurrency: { key: "event.data.proyectoId", limit: 1 },
+    retries: 1,
+    onFailure: async ({ event, error }) => {
+      const { hiloId, mensajeId } = event.data.event.data as { hiloId: string; mensajeId: string };
+      // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
+      await agregarMensajeFase({
+        id: crypto.randomUUID(),
+        hiloId,
+        de: "hugo",
+        texto: error.message === MENSAJE_RESPUESTA_CORTADA_FASE ? MENSAJE_RESPUESTA_CORTADA_FASE : "No pude contestar este mensaje. Escríbelo de nuevo.",
+        en: new Date().toISOString(),
+        autor: null,
+        respondeA: mensajeId,
+        error: true,
+      });
+    },
+  },
+  async ({ event, step }) => {
+    const { proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo } = event.data;
+
+    const respuesta = await step.run("responder", async () => {
+      const mensajes = await listarMensajesHiloFase(hiloId);
+      const hasta = mensajes.findIndex((m) => m.id === mensajeId);
+      if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
+      const autor = mensajes[hasta].autor;
+      const canal = canalHiloFase(hiloId);
+
+      // Un reintento después de guardar la respuesta la reusa: no se le pregunta otra vez al modelo.
+      const previa = respuestaGuardadaFase(mensajes, mensajeId);
+      if (previa) {
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        return { guardada: true, respuestaId: previa.id, accion: previa.accion?.lanzada === null ? previa.accion : null, autor };
+      }
+      // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
+      if (mensajes.at(-1)?.id !== mensajeId) {
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        return { guardada: false, respuestaId: null, accion: null, autor };
+      }
+
+      const contexto = await obtenerContextoFase(proyectoId);
+      if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+      // Fuera de su etapa, Hugo contesta pero no lanza nada: las herramientas de acción lo rechazan.
+      const registro = registroAccion();
+      const agente =
+        fase === "estructuracion"
+          ? {
+              instrucciones: INSTRUCCIONES_ESTRUCTURACION,
+              contexto: await contextoEstructuracion(contexto),
+              herramientas: herramientasEstructuracion(contexto, registro),
+            }
+          : {
+              instrucciones: INSTRUCCIONES_FORMULACION,
+              contexto: await contextoFormulacion(contexto),
+              herramientas: herramientasFormulacion(contexto, registro),
+            };
+
+      const detencion = vigilarDetencion(hiloId, mensajeId);
+      try {
+        const salida = await responderEnFase({
+          fase,
+          proyecto: contexto.proyecto,
+          ...agente,
+          accion: registro.actual,
+          historial: historialParaHugo(mensajes.slice(0, hasta + 1)),
+          eleccion: { modelo, esfuerzo },
+          alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
+          alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
+          abortSignal: detencion.signal,
+        }).catch((err: unknown) => {
+          if (detencion.signal.aborted) return null;
+          if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(err.message);
+          throw err;
+        });
+        if (!salida) {
+          // El equipo la detuvo: el hilo ya tiene la respuesta detenida y no se lanza nada.
+          await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+          return { guardada: false, respuestaId: null, accion: null, autor };
+        }
+
+        // Una acción solo se lanza si la etapa sigue abierta.
+        const accion = salida.accion && faseAbierta(fase, contexto.proyecto.estado) ? salida.accion : null;
+        const respuestaId = crypto.randomUUID();
+        const resultado = await agregarMensajeFase({
+          id: respuestaId,
+          hiloId,
+          de: "hugo",
+          texto: salida.texto,
+          en: new Date().toISOString(),
+          autor: null,
+          respondeA: mensajeId,
+          ...(salida.opciones.length > 0 ? { opciones: salida.opciones } : {}),
+          ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
+          ...(accion ? { accion } : {}),
+        });
+        await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+        return { guardada: resultado === "agregado", respuestaId, accion, autor };
+      } finally {
+        detencion.parar();
+        // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
+        await flushTelemetria().catch((err) => console.warn("conversar-fase: no se pudo enviar la telemetría:", err));
+      }
+    });
+
+    // Una respuesta descartada (el equipo escribió otra cosa) no lanza su acción.
+    const { accion, autor, respuestaId } = respuesta;
+    if (!respuesta.guardada || !accion || !autor || !respuestaId) return { fase, guardada: respuesta.guardada, accion: null };
+
+    const lanzada = await step.run("lanzar-accion", async () => {
+      const resultado = await lanzarAccionFase({ proyectoId, accion: accion as AccionMensajeFase, autor });
+      await anotarAccionMensaje(respuestaId, {
+        ...(accion as AccionMensajeFase),
+        lanzada: resultado.lanzada,
+        ...(resultado.lanzada ? {} : { motivo: resultado.motivo }),
+      });
+      return resultado;
+    });
+    return { fase, guardada: true, accion: accion.tipo, ...lanzada };
+  },
+);
