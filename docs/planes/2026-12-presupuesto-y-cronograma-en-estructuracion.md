@@ -84,8 +84,9 @@ Reglas:
    por proyecto con el presupuesto y el cronograma en `jsonb` (tipos en `db/schema/presupuestos.ts`).
    Solo guarda insumos, los valores los calcula `features/presupuesto/calculo.ts`. Cada guardado
    sube `version` y no se guarda si alguien guardó después de leer, así una corrida de Hugo y una
-   edición del equipo no se pisan. El Excel se genera desde ahí y entra al expediente como los
-   formatos llenados.
+   edición del equipo no se pisan. Los Excel y el certificado se generan desde ahí al
+   descargarlos, así llevan lo último que corrigió el equipo. No entran al expediente: Hugo lee el
+   expediente para armar el presupuesto y tomaría sus propias cifras como recibidas.
 2. **Función de Inngest `armar-presupuesto`**, por pasos: extraer lo que trae el expediente,
    completar cantidades, buscar precios que faltan, armar el cronograma, calcular y escribir los
    Excel desde las plantillas con `features/formatos/server/xlsx.ts`.
@@ -132,7 +133,14 @@ Reglas:
    el código los filtra por id o por concepto. Un guardado del equipo ya no cambia el estado
    mientras Hugo arma. Pendiente: cambiar el nombre o la unidad de un ítem, agregar o quitar
    componentes y mover actividades del cronograma.
-5. Excel desde las plantillas y certificado de precios unitarios.
+5. Hecho: descargas del paso (`server/generar-archivo.ts`, ruta
+   `/api/proyectos/[id]/presupuesto/[archivo]`). El presupuesto y el cronograma rehacen las hojas
+   de las plantillas copiando sus filas con sus estilos (`server/hoja-xlsx.ts`), porque tienen
+   tantas filas como ítems o actividades. El presupuesto lleva las fórmulas de la plantilla, cada
+   una con el valor de `calculo.ts` guardado, y las hojas Gerencia e Interventoría. El cronograma
+   agrega meses si pasa de 16. El certificado cambia la secretaría, el proyecto y el lugar, deja la
+   fecha para la firma y agrega la tabla de los precios que tienen valor, también los del
+   personal. Los tests evalúan cada fórmula del libro contra el cálculo.
 6. Conectar evaluación y formulación.
 
 ## Por decidir

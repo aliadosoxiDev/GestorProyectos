@@ -1,0 +1,67 @@
+import "server-only";
+import type { FilaPresupuesto, Proyecto } from "@/db/schema";
+import { rutaOriginal } from "@/features/referencia/originales";
+import { documentoPorId } from "@/features/referencia/server/referencia";
+import { descargarDocumento } from "@/lib/storage";
+import { ARCHIVOS_PRESUPUESTO, type ArchivoPresupuesto } from "../archivos";
+import { hoyEnColombia } from "../fecha";
+import { certificadoPreciosUnitarios } from "./certificado";
+import { libroCronograma } from "./excel-cronograma";
+import { libroPresupuesto } from "./excel-presupuesto";
+
+const TIPOS_MIME = {
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+} as const;
+
+/** La plantilla, del Storage donde la dejó `pnpm referencia:subir`. */
+async function plantilla(id: string) {
+  const referencia = documentoPorId(id);
+  if (!referencia) throw new Error(`La biblioteca no tiene ${id}`);
+  return descargarDocumento(rutaOriginal(referencia));
+}
+
+/** Nombre del archivo descargado: el tipo y el nombre del proyecto, sin caracteres que los sistemas de archivos rechazan. */
+function nombreArchivo(archivo: ArchivoPresupuesto, proyecto: Pick<Proyecto, "nombre">) {
+  const { etiqueta, extension } = ARCHIVOS_PRESUPUESTO[archivo];
+  const limpio = proyecto.nombre.replace(/[\\/:*?"<>|\n\r]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `${etiqueta} ${limpio}.${extension}`;
+}
+
+/** Arma el archivo desde los datos guardados. Null si todavía no hay presupuesto o cronograma. */
+export async function generarArchivoPresupuesto(
+  archivo: ArchivoPresupuesto,
+  proyecto: Pick<Proyecto, "nombre" | "departamento" | "municipios">,
+  fila: Pick<FilaPresupuesto, "presupuesto" | "cronograma">,
+) {
+  const { plantilla: id, extension } = ARCHIVOS_PRESUPUESTO[archivo];
+  let bytes: Uint8Array;
+  if (archivo === "cronograma") {
+    if (!fila.cronograma) return null;
+    bytes = await libroCronograma(await plantilla(id), { cronograma: fila.cronograma });
+  } else {
+    if (!fila.presupuesto) return null;
+    bytes =
+      archivo === "presupuesto"
+        ? await libroPresupuesto(await plantilla(id), { nombre: proyecto.nombre, presupuesto: fila.presupuesto })
+        : await certificadoPreciosUnitarios(await plantilla(id), {
+            nombre: proyecto.nombre,
+            lugar: { departamento: proyecto.departamento, municipios: proyecto.municipios },
+            presupuesto: fila.presupuesto,
+            anio: Number(hoyEnColombia().slice(0, 4)),
+          });
+  }
+  return { bytes, nombre: nombreArchivo(archivo, proyecto), tipo: TIPOS_MIME[extension] };
+}
+
+/** El archivo como descarga, con su nombre en UTF-8 y uno simple para los navegadores viejos. */
+export function respuestaArchivo(archivo: ArchivoPresupuesto, generado: NonNullable<Awaited<ReturnType<typeof generarArchivoPresupuesto>>>) {
+  const simple = `${archivo}.${ARCHIVOS_PRESUPUESTO[archivo].extension}`;
+  return new Response(new Uint8Array(generado.bytes), {
+    headers: {
+      "Content-Type": generado.tipo,
+      "Content-Disposition": `attachment; filename="${simple}"; filename*=UTF-8''${encodeURIComponent(generado.nombre)}`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

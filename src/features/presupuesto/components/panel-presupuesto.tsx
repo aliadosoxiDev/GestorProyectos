@@ -11,6 +11,7 @@ import { AgregarPartida, CeldaIva, QuitarPartida } from "./acciones-partida";
 import { BotonArmarPresupuesto } from "./boton-armar";
 import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
+import { DescargasPresupuesto } from "./descargas";
 import { LeyendaOrigen, OrigenCifra } from "./origen-cifra";
 
 type Proyecto = { id: string; opcion: OpcionVinculacion | null; fase: FaseProyecto | null };
@@ -394,6 +395,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
         </div>
         {!armando && fila?.estado !== "fallido" && <BotonArmarPresupuesto proyectoId={proyecto.id} rearmar />}
       </div>
+      <DescargasPresupuesto proyectoId={proyecto.id} conCronograma={cronograma.actividades.length > 0} />
 
       <Seccion icono={<AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />} titulo="Alertas">
         <Alertas alertas={alertas} />
