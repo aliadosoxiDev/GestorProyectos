@@ -402,6 +402,55 @@ export function ChatHugo({
     [espacio],
   );
 
+  // Agente o Consultas. En pantalla completa va al centro de la cabecera y no gasta una franja.
+  const selectorModo = (
+    <RubberSegment
+      aria-label="Modo del panel de Hugo"
+      value={modo}
+      onChange={(valor) => cambiarModo(valor)}
+      size="sm"
+      equalSlots
+      className="w-full"
+      items={[
+        {
+          value: "agente",
+          label: (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              {metaEtapa?.enProceso ? (
+                <Loader2Icon className="size-3 shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-hidden />
+              ) : (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    PUNTO_TONO_PESTANA[metaEtapa?.tono ?? "neutro"],
+                    metaEtapa?.requiereAccion && "animate-pulse",
+                  )}
+                />
+              )}
+              <span className="truncate">{metaEtapa?.titulo ?? "Agente de etapa"}</span>
+            </span>
+          ),
+        },
+        {
+          value: "chat",
+          label: (
+            <span className="inline-flex items-center gap-1.5">
+              <MessageCircleIcon className="size-3.5 shrink-0" aria-hidden />
+              <span>Consultas</span>
+              {algunaEnCurso && (
+                <span
+                  aria-hidden
+                  className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400"
+                />
+              )}
+            </span>
+          ),
+        },
+      ]}
+    />
+  );
+
   return (
     <section
       data-chat-hugo=""
@@ -412,10 +461,13 @@ export function ChatHugo({
       aria-label="Hugo"
     >
       <HaloHugo completo={pantallaCompleta} visible={mostrarHalo} />
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
+      <div className="relative flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
         <h2 className="min-w-0 shrink-0">
           <MarcaHugo subtitulo={etapa ? ETIQUETA_ETAPA[etapa] : undefined} />
         </h2>
+        {conAgente && pantallaCompleta && (
+          <div className="absolute top-1/2 left-1/2 hidden w-88 -translate-x-1/2 -translate-y-1/2 md:block">{selectorModo}</div>
+        )}
         <div className="flex min-w-0 items-center gap-1">
           {conAgente && (
             <div
@@ -505,52 +557,13 @@ export function ChatHugo({
       </div>
 
       {conAgente && (
-        <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]">
-          <RubberSegment
-            aria-label="Modo del panel de Hugo"
-            value={modo}
-            onChange={(valor) => cambiarModo(valor)}
-            size="sm"
-            equalSlots
-            className={cn("w-full", pantallaCompleta && "mx-auto max-w-md")}
-            items={[
-              {
-                value: "agente",
-                label: (
-                  <span className="inline-flex min-w-0 items-center gap-1.5">
-                    {metaEtapa?.enProceso ? (
-                      <Loader2Icon className="size-3 shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-hidden />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          PUNTO_TONO_PESTANA[metaEtapa?.tono ?? "neutro"],
-                          metaEtapa?.requiereAccion && "animate-pulse",
-                        )}
-                      />
-                    )}
-                    <span className="truncate">{metaEtapa?.titulo ?? "Agente de etapa"}</span>
-                  </span>
-                ),
-              },
-              {
-                value: "chat",
-                label: (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MessageCircleIcon className="size-3.5 shrink-0" aria-hidden />
-                    <span>Consultas</span>
-                    {algunaEnCurso && (
-                      <span
-                        aria-hidden
-                        className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400"
-                      />
-                    )}
-                  </span>
-                ),
-              },
-            ]}
-          />
+        <div
+          className={cn(
+            "shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]",
+            pantallaCompleta && "md:hidden",
+          )}
+        >
+          {selectorModo}
         </div>
       )}
 
