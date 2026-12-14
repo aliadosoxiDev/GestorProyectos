@@ -13,7 +13,10 @@ texto y las copias de la biblioteca, que tienen sus propias herramientas. Para a
 un fragmento se comprueban el identificador del documento y la huella del texto.
 
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
-200 de solapamiento. Ordena candidatos por coincidencias literales y grupos de conceptos.
+200 de solapamiento. Ordena candidatos con BM25 sobre términos, grupos de conceptos con
+menor peso y pares de palabras contiguas de la consulta. La frase literal completa va primero.
+`pnpm eval:recuperacion` mide la calidad con preguntas sobre la biblioteca de referencia
+(`test/fixtures/consultas-recuperacion.ts`) y la prueba falla si baja de los mínimos.
 Si se configura un servicio de embeddings, se le envían la consulta y hasta 24 fragmentos
 para reordenarlos. Si falla se usa el resultado local. El chat de cartera no recibe las
 herramientas del expediente.

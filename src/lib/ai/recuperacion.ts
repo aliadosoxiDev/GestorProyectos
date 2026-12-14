@@ -31,10 +31,12 @@ const grupos = [
 const vacias = new Set("las los del que por para desde con sin una unos unas sobre como cual cuales debe son mas entre cuanto donde necesita puede tienen".split(" "));
 const normal = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const concepto = new Map(grupos.flatMap((g, i) => g.split(" ").map((t) => [t, i] as const)));
-function tokens(s: string) {
-  return [...new Set((normal(s).match(/[a-z0-9]{3,}/g) ?? []).filter((t) => !vacias.has(t)).map((t) =>
-    concepto.has(t) ? t : t.length > 4 && t.endsWith("es") && concepto.has(t.slice(0, -2)) ? t.slice(0, -2) : t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t))];
+/** Términos con repetición, para contar frecuencias. */
+function terminos(s: string) {
+  return (normal(s).match(/[a-z0-9]{3,}/g) ?? []).filter((t) => !vacias.has(t)).map((t) =>
+    concepto.has(t) ? t : t.length > 4 && t.endsWith("es") && concepto.has(t.slice(0, -2)) ? t.slice(0, -2) : t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t);
 }
+const tokens = (s: string) => [...new Set(terminos(s))];
 
 /** En SECOP un sector compartido no basta para comparar dos objetos de compra. */
 const objetos = new Set(["mobiliario", "computador", "carretera", "acueducto", "saneamiento", "interventoria", "poliza"].map((t) => concepto.get(t)!));
@@ -107,33 +109,80 @@ async function proveedor(): Promise<Vectorizar | null> {
   };
 }
 
-/** Recuperación local por términos y conceptos. El servicio opcional reordena hasta 24 candidatos. */
+/** Parámetros usuales de BM25: saturación de la frecuencia y peso de la longitud del fragmento. */
+const K1 = 1.2;
+const B = 0.75;
+/** Un término del mismo grupo de conceptos vale menos que la palabra pedida. */
+const PESO_CONCEPTO = 0.45;
+/** Dos palabras de la consulta que aparecen seguidas, como "fuerza mayor" o "alumbrado público". */
+const PESO_PAR = 0.5;
+
+/** Pares de términos contiguos de la consulta, sin repetir. */
+function palabrasEnOrden(consulta: string) {
+  const lista = terminos(consulta);
+  return [...new Set(lista.slice(1).map((t, i) => lista[i] + " " + t))];
+}
+
+/**
+ * Recuperación local con BM25 sobre términos y grupos de conceptos: una palabra
+ * que aparece en pocos fragmentos pesa más que una que aparece en todos. La
+ * frase literal completa va primero. El servicio opcional reordena hasta 24 candidatos.
+ */
 export async function recuperar(
   textos: TextoConsultable[], consulta: string, max = 8, vectorizar?: Vectorizar | null,
 ) {
   const palabras = tokens(consulta);
   const frase = normal(consulta.trim());
-  const candidatos: { tramo: Tramo; puntos: number; exacto: boolean }[] = [];
+  const pares = palabrasEnOrden(consulta);
+  const tramos: { tramo: Tramo; exacto: boolean; frecuencias: Map<string, number>; temas: Map<number, number>; contiguos: Set<string>; largo: number }[] = [];
   const vistos = new Set<string>();
   for (const texto of textos) {
     for (const tramo of fragmentar(texto)) {
       const contenido = normal(tramo.fragmento);
-      const exacto = Boolean(frase) && contenido.includes(frase);
-      const ts = new Set(tokens(contenido));
-      const temas = new Set([...ts].map((t) => concepto.get(t)));
-      let puntos = 0;
-      for (const p of palabras) {
-        if (ts.has(p)) puntos++;
-        else if (concepto.has(p) && temas.has(concepto.get(p))) puntos += 0.45;
-      }
       const clave = huellaTexto(contenido.replace(/\s+/g, " ").trim());
       if (vistos.has(clave)) continue;
       vistos.add(clave);
-      candidatos.push({ tramo, exacto, puntos: (exacto ? 1 : 0) + puntos / Math.max(1, palabras.length) });
-      if (candidatos.length >= 64) candidatos.sort((a, b) => b.puntos - a.puntos).splice(24);
+      const lista = terminos(contenido);
+      const frecuencias = new Map<string, number>();
+      const temas = new Map<number, number>();
+      for (const t of lista) {
+        frecuencias.set(t, (frecuencias.get(t) ?? 0) + 1);
+        const c = concepto.get(t);
+        if (c !== undefined) temas.set(c, (temas.get(c) ?? 0) + 1);
+      }
+      const contiguos = new Set(lista.slice(1).map((t, i) => lista[i] + " " + t));
+      tramos.push({ tramo, exacto: Boolean(frase) && contenido.includes(frase), frecuencias, temas, contiguos, largo: lista.length });
     }
   }
-  const mejores = candidatos.sort((a, b) => b.puntos - a.puntos).slice(0, 24);
+  const n = tramos.length;
+  const promedio = tramos.reduce((s, t) => s + t.largo, 0) / Math.max(1, n);
+  const idf = (df: number) => Math.log(1 + (n - df + 0.5) / (df + 0.5));
+  const pesos = palabras.map((p) => {
+    const c = concepto.get(p);
+    return {
+      p, c,
+      idfTermino: idf(tramos.filter((t) => t.frecuencias.has(p)).length),
+      idfConcepto: c === undefined ? 0 : idf(tramos.filter((t) => t.temas.has(c)).length),
+    };
+  });
+  const idfPares = new Map(pares.map((par) => [par, idf(tramos.filter((t) => t.contiguos.has(par)).length)]));
+  const idfPar = (par: string) => idfPares.get(par) ?? 0;
+  const saturar = (tf: number, largo: number) => (tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * largo) / Math.max(1, promedio)));
+  const puntuados = tramos.map((t) => {
+    let bm25 = 0;
+    for (const { p, c, idfTermino, idfConcepto } of pesos) {
+      const tf = t.frecuencias.get(p) ?? 0;
+      if (tf) bm25 += idfTermino * saturar(tf, t.largo);
+      else if (c !== undefined && t.temas.has(c)) bm25 += PESO_CONCEPTO * idfConcepto * saturar(t.temas.get(c)!, t.largo);
+    }
+    for (const par of pares) if (t.contiguos.has(par)) bm25 += PESO_PAR * idfPar(par);
+    return { tramo: t.tramo, exacto: t.exacto, bm25 };
+  });
+  const tope = Math.max(0, ...puntuados.map((c) => c.bm25)) || 1;
+  const mejores = puntuados
+    .map((c) => ({ tramo: c.tramo, exacto: c.exacto, puntos: (c.exacto ? 1 : 0) + c.bm25 / tope }))
+    .sort((a, b) => b.puntos - a.puntos)
+    .slice(0, 24);
   let motor = "local";
   if (mejores.length && palabras.length) {
     const generar = vectorizar === undefined ? await proveedor() : vectorizar;

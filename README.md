@@ -256,7 +256,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `leer_pagina` admite `tema`. En `consultar_inversion_publica`, `similaresA`
   compara hasta 40 antecedentes por página dentro de los filtros. Devuelve
   hasta cinco candidatos, no una evaluación de equivalencia técnica.
-  Por defecto se usan términos y grupos de conceptos locales. Al definir
+  Por defecto se ordena con BM25 sobre términos y grupos de conceptos locales.
+  `pnpm eval:recuperacion` muestra los aciertos por pregunta sobre la biblioteca.
+  Al definir
   `EMBEDDINGS_URL` (URL completa de un servicio compatible con /v1/embeddings)
   y `EMBEDDINGS_MODELO`, el servidor envía la consulta y hasta 24 fragmentos
   de 1200 caracteres al servicio para reordenarlos por similitud coseno. Puede
