@@ -16,7 +16,29 @@ type Fuente = {
   departamento?: string;
   bpin?: string;
   unspsc?: string;
+  sector?: string;
+  /** Condición que deja solo lo financiado por Obras por Impuestos. */
+  obrasPorImpuestos?: string;
+  /** Sin columnas de territorio propias: el municipio se resuelve con la localización del DNP. */
+  porLocalizacion?: true;
 };
+
+/** Sectores del DNP, escritos igual en proyectos, ejecución y localización. */
+const SECTORES_DNP = [
+  "Agricultura Y Desarrollo Rural", "Ambiente Y Desarrollo Sostenible", "Ciencia, Tecnología E Innovación",
+  "Comercio, Industria Y Turismo", "Congreso De La República", "Cultura", "Deporte Y Recreación", "Educación",
+  "Empleo Público", "Fiscalía", "Gobierno Territorial", "Hacienda", "Igualdad Y Equidad",
+  "Inclusión Social Y Reconciliación", "Información Estadística", "Interior", "Justicia Y Del Derecho",
+  "Minas Y Energía", "Organismos De Control", "Planeación", "Presidencia De La República", "Rama Judicial",
+  "Registraduría", "Relaciones Exteriores", "Salud Y Protección Social",
+  "Sistema Integral De Verdad, Justicia, Reparación Y No Repetición",
+  "Tecnologías De La Información Y Las Comunicaciones", "Trabajo", "Transporte", "Vivienda, Ciudad Y Territorio",
+] as const;
+
+/** Tipo de proyecto con que el DNP marca los de Obras por Impuestos. */
+const TIPO_OXI = "Obras por Impuestos";
+/** BPIN que se traen de la localización para cruzar con proyectos. Se toman los más recientes. */
+const MAX_BPIN_TERRITORIO = 5000;
 
 /** Campos públicos necesarios para comparar antecedentes. Los importes son de referencia. */
 const fuentes: Record<string, Fuente> = {
@@ -37,13 +59,14 @@ const fuentes: Record<string, Fuente> = {
   },
   proyectos: {
     id: "cf9k-55fw", nombre: "DNP, proyectos de inversión",
-    columnas: "bpin,nombreproyecto,estadoproyecto,horizonte,sector,entidadresponsable,valortotalproyecto,totalbeneficiario,objetivogeneral",
-    bpin: "bpin",
+    columnas: "bpin,nombreproyecto,tipoproyecto,estadoproyecto,horizonte,sector,entidadresponsable,valortotalproyecto,totalbeneficiario,objetivogeneral",
+    bpin: "bpin", sector: "sector", obrasPorImpuestos: `tipoproyecto='${TIPO_OXI}'`, porLocalizacion: true,
   },
   ejecucion: {
     id: "v4ap-cvae", nombre: "DNP, ejecución por fuente de financiación",
     columnas: "bpin,vigencia,nombre_del_proyecto,sector,entidadresponsable,fuentedefinanciaci_n,valorvigente,valorcomprometido,valorobligado,valorpagado",
-    bpin: "bpin", vigencia: "vigencia",
+    bpin: "bpin", vigencia: "vigencia", sector: "sector",
+    obrasPorImpuestos: "upper(fuentedefinanciaci_n)='OBRAS POR IMPUESTOS'",
   },
   contratos_bpin: {
     id: "uwns-mbwd", nombre: "DNP, contratos asociados a proyectos",
@@ -52,8 +75,8 @@ const fuentes: Record<string, Fuente> = {
   },
   territorio: {
     id: "xikz-44ja", nombre: "DNP, localización de proyectos",
-    columnas: "bpin,codigodepartamento,departamento,codigomunicipio,municipio",
-    bpin: "bpin", municipio: "municipio", departamento: "departamento",
+    columnas: "bpin,nombreproyecto,sector,entidadresponsable,codigodepartamento,departamento,codigomunicipio,municipio",
+    bpin: "bpin", municipio: "municipio", departamento: "departamento", sector: "sector",
   },
   tienda: {
     id: "rgxm-mmea", nombre: "Tienda Virtual del Estado, órdenes",
@@ -77,21 +100,41 @@ export const filtrosInversion = z.object({
   bpin: z.string().regex(/^\d{6,20}$/).optional(),
   unspsc: z.string().trim().refine((c) => prefijoUnspsc(c) !== null, "Código UNSPSC de 2, 4, 6 u 8 dígitos").optional()
     .describe("Segmento (2 dígitos), familia (4), clase (6) o código de 8. Un código que termina en 00 cubre todo su nivel"),
+  sector: z.enum(SECTORES_DNP).optional().describe("Sector del DNP. Sirve en proyectos, ejecucion y territorio"),
+  obrasPorImpuestos: z.boolean().optional()
+    .describe("Solo proyectos de Obras por Impuestos en proyectos, o ejecución con esa fuente de financiación en ejecucion"),
   pagina: z.number().int().min(1).max(20).optional(),
 });
 
 type Filtros = z.infer<typeof filtrosInversion>;
 const literal = (s: string) => "'" + s.replaceAll("'", "''") + "'";
 
+/** Condición SoQL del municipio o el departamento con todas sus formas escritas. */
+function condicionTerritorio(columna: string, campo: "municipio" | "departamento", f: Filtros) {
+  // Cada fuente escribe distinto el territorio: se consultan todas las formas conocidas.
+  const { variantes } = campo === "municipio" ? municipioConsultable(f[campo]!, f.departamento) : departamentoConsultable(f[campo]!);
+  return `upper(${columna}) in (${variantes.map(literal).join(",")})`;
+}
+
+/**
+ * Arma la consulta y valida los filtros sin llamar a la red. En proyectos el
+ * municipio y el departamento van a `localizacion`, que trae los BPIN del
+ * territorio. `buscarInversion` cruza esos BPIN con los proyectos.
+ */
 export function consultaInversion(entrada: Filtros) {
   const f = filtrosInversion.parse(entrada);
   const fuente = fuentes[f.fuente];
-  if (f.similaresA && f.fuente === "territorio") throw new Error("Selecciona una fuente con descripción del proyecto o contrato");
   const lote = f.similaresA ? 40 : 5;
+  const territorial = Boolean(fuente.porLocalizacion && (f.municipio || f.departamento));
   const condiciones: string[] = [];
-  for (const campo of ["municipio", "departamento", "bpin", "unspsc"] as const) {
+  const enTerritorio: string[] = [];
+  for (const campo of ["municipio", "departamento", "bpin", "unspsc", "sector"] as const) {
     const valor = f[campo];
     if (!valor) continue;
+    if (territorial && (campo === "municipio" || campo === "departamento")) {
+      enTerritorio.push(condicionTerritorio(fuentes.territorio[campo]!, campo, f));
+      continue;
+    }
     const columna = fuente[campo];
     if (!columna) throw new Error(`La fuente ${f.fuente} no admite el filtro ${campo}`);
     if (campo === "unspsc") {
@@ -102,14 +145,20 @@ export function consultaInversion(entrada: Filtros) {
       if (f.fuente === "secop1") condiciones.push(`${columna} like '${prefijo.slice(0, 6)}%'`);
       else if (f.fuente === "paa") condiciones.push(`(${columna} like '${prefijo}%' OR ${columna} like '%;${prefijo}%')`);
       else condiciones.push(`${columna} like 'V1.${prefijo}%'`);
-    } else if (campo === "bpin") condiciones.push(`${columna}=${literal(valor)}`);
-    else {
-      // Cada fuente escribe distinto el territorio: se consultan todas las formas conocidas.
-      const { variantes } = campo === "municipio" ? municipioConsultable(valor, f.departamento) : departamentoConsultable(valor);
-      condiciones.push(`upper(${columna}) in (${variantes.map(literal).join(",")})`);
-    }
+    } else if (campo === "bpin" || campo === "sector") {
+      condiciones.push(`${columna}=${literal(valor)}`);
+      // La localización también tiene sector: filtrar ahí evita páginas vacías al cruzar.
+      if (campo === "sector" && territorial) enTerritorio.push(`sector=${literal(valor)}`);
+    } else condiciones.push(condicionTerritorio(columna, campo, f));
   }
-  if (!condiciones.length && !f.consulta) throw new Error("Indica tema, entidad, territorio, BPIN o UNSPSC");
+  if (f.obrasPorImpuestos) {
+    if (!fuente.obrasPorImpuestos) throw new Error("Obras por Impuestos se filtra en proyectos o ejecucion");
+    condiciones.push(fuente.obrasPorImpuestos);
+    // Todos los proyectos de Obras por Impuestos están a cargo de la ART. Acotar la
+    // localización a esa entidad evita recortar un departamento grande antes del cruce.
+    if (territorial) enTerritorio.push("entidadresponsable like 'Agencia de Renovación del Territorio%'");
+  }
+  if (!condiciones.length && !enTerritorio.length && !f.consulta) throw new Error("Indica tema, entidad, territorio, BPIN o UNSPSC");
   if (f.anio) {
     if (fuente.fecha) {
       condiciones.push(`${fuente.fecha} >= '${f.anio}-01-01' AND ${fuente.fecha} < '${f.anio + 1}-01-01'`);
@@ -124,15 +173,76 @@ export function consultaInversion(entrada: Filtros) {
   url.search = new URLSearchParams({
     $select: fuente.columnas, $order: orden ? `${orden} DESC,:id` : ":id",
     $limit: String(lote + 1), $offset: String(((f.pagina ?? 1) - 1) * lote),
-    ...(f.consulta && { $q: f.consulta }),
+    // En el cruce, el texto libre se busca en la localización, que trae nombre y entidad.
+    ...(f.consulta && !territorial && { $q: f.consulta }),
     ...(condiciones.length && { $where: condiciones.join(" AND ") }),
   }).toString();
-  return { url, fuente, lote };
+  if (!territorial) return { url, fuente, lote, localizacion: null };
+  // El BPIN empieza por el año de registro: en orden descendente salen primero los recientes.
+  const localizacion = new URL(`https://www.datos.gov.co/resource/${fuentes.territorio.id}.json`);
+  localizacion.search = new URLSearchParams({
+    $select: "bpin", $group: "bpin", $order: "bpin DESC", $limit: String(MAX_BPIN_TERRITORIO),
+    $where: enTerritorio.join(" AND "),
+    ...(f.consulta && { $q: f.consulta }),
+  }).toString();
+  return { url, fuente, lote, localizacion };
+}
+
+/** BPIN de Obras por Impuestos. Son menos de 2.000 y el DNP los actualiza a diario. */
+let cacheOxi: { bpins: Set<string>; vence: number } | null = null;
+async function bpinsObrasPorImpuestos() {
+  if (cacheOxi && cacheOxi.vence > Date.now()) return cacheOxi.bpins;
+  const url = new URL(`https://www.datos.gov.co/resource/${fuentes.proyectos.id}.json`);
+  url.search = new URLSearchParams({ $select: "bpin", $where: `tipoproyecto='${TIPO_OXI}'`, $limit: "10000" }).toString();
+  const filas = z.array(z.object({ bpin: z.string() })).parse(await consultarSocrata(url));
+  cacheOxi = { bpins: new Set(filas.map((r) => r.bpin)), vence: Date.now() + 6 * 3600_000 };
+  return cacheOxi.bpins;
+}
+
+/**
+ * Proyectos de un territorio: BPIN de la localización, cruzados con Obras por
+ * Impuestos si se pidió, y la página de proyectos que les corresponde. Las filas
+ * quedan en el orden de la localización.
+ */
+async function proyectosDelTerritorio(f: Filtros, url: URL, localizacion: URL, lote: number) {
+  const filas = z.array(z.object({ bpin: z.string() })).parse(await consultarSocrata(localizacion));
+  const recortado = filas.length >= MAX_BPIN_TERRITORIO;
+  let bpins = filas.map((r) => r.bpin);
+  if (f.obrasPorImpuestos) {
+    const oxi = await bpinsObrasPorImpuestos();
+    bpins = bpins.filter((b) => oxi.has(b));
+  }
+  const desde = ((f.pagina ?? 1) - 1) * lote;
+  const pagina = bpins.slice(desde, desde + lote);
+  const final = new URL(url);
+  const enPagina = `bpin in (${pagina.map(literal).join(",")})`;
+  const where = final.searchParams.get("$where");
+  final.searchParams.set("$where", where ? `${where} AND ${enPagina}` : enPagina);
+  final.searchParams.set("$limit", String(lote));
+  final.searchParams.set("$offset", "0");
+  const proyectos = pagina.length
+    ? z.array(z.record(z.string(), z.unknown())).parse(await consultarSocrata(final))
+    : [];
+  const orden = new Map(pagina.map((b, i) => [b, i]));
+  proyectos.sort((a, b) => (orden.get(String(a.bpin)) ?? 0) - (orden.get(String(b.bpin)) ?? 0));
+  return { url: final, filas: proyectos, hayMas: bpins.length > desde + lote, enTerritorio: bpins.length, recortado };
 }
 
 export async function buscarInversion(f: Filtros) {
-  const { url, fuente, lote } = consultaInversion(f);
-  const filas = z.array(z.record(z.string(), z.unknown())).parse(await consultarSocrata(url));
+  const consulta = consultaInversion(f);
+  const { fuente, lote, localizacion } = consulta;
+  let url = consulta.url;
+  let filas: Record<string, unknown>[];
+  let hayMas: boolean;
+  let territorio: { enTerritorio: number; recortado: boolean } | null = null;
+  if (localizacion) {
+    const cruce = await proyectosDelTerritorio(f, url, localizacion, lote);
+    ({ url, filas, hayMas } = cruce);
+    territorio = { enTerritorio: cruce.enTerritorio, recortado: cruce.recortado };
+  } else {
+    filas = z.array(z.record(z.string(), z.unknown())).parse(await consultarSocrata(url));
+    hayMas = filas.length > lote;
+  }
   const documentos = filas.slice(0, lote).map((fila): DocumentoWeb => {
     const texto = fuente.columnas.split(",").flatMap((campo) => {
       const valor = fila[campo];
@@ -144,12 +254,14 @@ export async function buscarInversion(f: Filtros) {
     return { url: url.href, titulo: fuente.nombre, paginas: [texto], pdf: false };
   });
   const pagina = f.pagina ?? 1;
-  const siguiente = filas.length > lote && pagina < 20 ? pagina + 1 : null;
+  const siguiente = hayMas && pagina < 20 ? pagina + 1 : null;
   // El territorio ya va como filtro: no es una palabra que deba aparecer en el texto.
   const cobertura = (tema: string | undefined, docs: DocumentoWeb[]) => tema
     ? terminosSinCobertura(tema, docs.map((d) => d.paginas[0]), [f.municipio, f.departamento].filter((v) => v !== undefined))
     : [];
-  if (!f.similaresA) return { documentos, siguiente, sinCobertura: cobertura(f.consulta, documentos) };
+  // Cuántos proyectos hay en el territorio con los filtros, y si la lista se recortó a los más recientes.
+  const extra = territorio ? { proyectosEnTerritorio: territorio.enTerritorio, ...(territorio.recortado && { recortadoALosRecientes: MAX_BPIN_TERRITORIO }) } : {};
+  if (!f.similaresA) return { documentos, siguiente, sinCobertura: cobertura(f.consulta, documentos), ...extra };
   // Ordena por el objeto de la contratación, sin usar cifras ni nombres de proveedores como señal.
   const candidatos = filas.slice(0, lote).map((fila, i) => ({
     documento: String(i), titulo: fuente.nombre, version: null,
@@ -161,7 +273,7 @@ export async function buscarInversion(f: Filtros) {
   const compatibles = candidatos.filter((c) => objetoCompatible(necesidad, c.texto));
   const { motor, resultados } = await recuperar(compatibles, necesidad, 5);
   const elegidos = resultados.map((r) => documentos[Number(r.documento)]);
-  return { documentos: elegidos, siguiente, motor, examinados: candidatos.length, sinCobertura: cobertura(necesidad, elegidos) };
+  return { documentos: elegidos, siguiente, motor, examinados: candidatos.length, sinCobertura: cobertura(necesidad, elegidos), ...extra };
 }
 
 /** Comprueba la estructura pública que consume cada conector sin descargar registros. */

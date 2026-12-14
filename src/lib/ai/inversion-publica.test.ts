@@ -59,7 +59,11 @@ it("avisa las palabras de la necesidad que ningún antecedente contiene, sin con
 });
 
 it("no omite filtros incompatibles ni permite consultas abiertas o páginas excesivas", () => {
-  expect(() => consultaInversion({ fuente: "proyectos", municipio: "Mocoa" })).toThrow("municipio");
+  expect(() => consultaInversion({ fuente: "contratos_bpin", municipio: "Mocoa" })).toThrow("municipio");
+  expect(() => consultaInversion({ fuente: "contratos", sector: "Educación" })).toThrow("sector");
+  expect(() => consultaInversion({ fuente: "territorio", municipio: "Mocoa", obrasPorImpuestos: true })).toThrow("Obras por Impuestos");
+  // @ts-expect-error el sector debe ser uno de los del DNP
+  expect(() => consultaInversion({ fuente: "proyectos", sector: "Educacion' OR 1=1" })).toThrow();
   expect(() => consultaInversion({ fuente: "ejecucion", anio: 2024 })).toThrow();
   expect(() => consultaInversion({ fuente: "tienda", consulta: "silla", pagina: 21 })).toThrow();
   expect(() => consultaInversion({ fuente: "proyectos", bpin: "1 OR 1" })).toThrow();
@@ -101,4 +105,43 @@ it("ordena contratos comparables solo entre candidatos de la selección y mantie
   expect(resultado.documentos).toHaveLength(1);
   expect(resultado.documentos[0].paginas[0]).toContain("id_contrato: 2");
   expect(new URL(resultado.documentos[0].url).searchParams.get("$limit")).toBe("41");
+});
+
+it("filtra Obras por Impuestos y sector en proyectos y ejecución", () => {
+  const where = (f: Parameters<typeof consultaInversion>[0]) => consultaInversion(f).url.searchParams.get("$where");
+  expect(where({ fuente: "proyectos", obrasPorImpuestos: true, sector: "Educación" }))
+    .toBe("sector='Educación' AND tipoproyecto='Obras por Impuestos'");
+  expect(where({ fuente: "ejecucion", bpin: "20200214000051", obrasPorImpuestos: true }))
+    .toContain("upper(fuentedefinanciaci_n)='OBRAS POR IMPUESTOS'");
+  expect(consultaInversion({ fuente: "territorio", municipio: "Mocoa" }).url.searchParams.get("$select")).toContain("nombreproyecto,sector");
+});
+
+it("en proyectos resuelve el municipio con la localización y busca ahí el texto libre", () => {
+  const { url, localizacion } = consultaInversion({ fuente: "proyectos", municipio: "Mocoa", sector: "Educación", consulta: "dotación" });
+  expect(localizacion?.pathname).toBe("/resource/xikz-44ja.json");
+  expect(localizacion?.searchParams.get("$where")).toBe("upper(municipio) in ('MOCOA','SAN MIGUEL DE MOCOA','SAN MIGUEL AGREDA DE MOCOA') AND sector='Educación'");
+  expect(localizacion?.searchParams.get("$q")).toBe("dotación");
+  expect(localizacion?.searchParams.get("$order")).toBe("bpin DESC");
+  expect(url.searchParams.get("$q")).toBeNull();
+  expect(consultaInversion({ fuente: "proyectos", departamento: "Antioquia", obrasPorImpuestos: true }).localizacion?.searchParams.get("$where"))
+    .toContain("entidadresponsable like 'Agencia de Renovación del Territorio%'");
+  expect(consultaInversion({ fuente: "proyectos", sector: "Educación" }).localizacion).toBeNull();
+});
+
+it("cruza los BPIN del territorio con los de Obras por Impuestos y pagina sobre el cruce", async () => {
+  const pedidos: URL[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (entrada: URL) => {
+    const url = new URL(entrada);
+    pedidos.push(url);
+    if (url.pathname.includes("xikz-44ja")) return Response.json(["9", "8", "7", "6", "5", "4", "3", "2", "1"].map((bpin) => ({ bpin })));
+    if (url.searchParams.get("$select") === "bpin") return Response.json(["8", "6", "4", "3", "2", "1", "0"].map((bpin) => ({ bpin })));
+    // Socrata devuelve en su propio orden: se reordena según la localización.
+    return Response.json([{ bpin: "3", nombreproyecto: "C" }, { bpin: "8", nombreproyecto: "A" }, { bpin: "6", nombreproyecto: "B" }, { bpin: "4" }, { bpin: "2" }]);
+  }));
+  const r = await buscarInversion({ fuente: "proyectos", municipio: "Mocoa", obrasPorImpuestos: true });
+  expect(r.documentos.map((d) => d.paginas[0].split("\n")[0])).toEqual(["bpin: 8", "bpin: 6", "bpin: 4", "bpin: 3", "bpin: 2"]);
+  expect(r).toMatchObject({ siguiente: 2, proyectosEnTerritorio: 6 });
+  const final = pedidos.at(-1)!;
+  expect(final.searchParams.get("$where")).toBe("tipoproyecto='Obras por Impuestos' AND bpin in ('8','6','4','3','2')");
+  expect(r.documentos[0].url).toBe(final.href);
 });

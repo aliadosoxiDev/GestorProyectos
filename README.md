@@ -228,9 +228,14 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   sin lectura se identifican aparte. El cotejo literal no verifica la interpretación.
   `consultar_inversion_publica` consulta SECOP I, procesos y contratos de SECOP II,
   planes anuales de adquisiciones, órdenes de la Tienda Virtual y cuatro conjuntos
-  del DNP. Empieza con `territorio` por municipio y departamento. Usa el BPIN
-  para buscar `proyectos`, `ejecucion` y `contratos_bpin`. No se excluyen proyectos
-  de Obras por Impuestos. En SECOP el municipio es el de la entidad compradora.
+  del DNP. `proyectos` acepta municipio o departamento: trae los BPIN del
+  territorio desde la localización del DNP (xikz-44ja, hasta 5.000, los más
+  recientes primero) y luego sus datos básicos. El texto libre se busca en la
+  localización. `obrasPorImpuestos` deja solo los proyectos con tipo "Obras por
+  Impuestos" (unos 1.900, todos a cargo de la ART) y en `ejecucion` la fuente de
+  financiación con ese nombre. `sector` usa los 30 sectores del DNP. Usa el BPIN
+  para `ejecucion` y `contratos_bpin`. Algunos proyectos de Obras por Impuestos
+  no tienen localización y solo aparecen sin filtro de territorio. En SECOP el municipio es el de la entidad compradora.
   Las filas de SECOP traen el orden de la entidad (`orden_entidad`, `ordenentidad`
   u `orden`). Una entidad nacional contrata desde su sede, así que su municipio
   no indica dónde se ejecuta. El dato no es exacto: SECOP II marca como nacional

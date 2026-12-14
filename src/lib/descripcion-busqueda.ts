@@ -16,7 +16,8 @@ export function descripcionBusqueda(herramienta: string, entrada: unknown): stri
   if (!Object.hasOwn(nombres, fuente)) return null;
   return [
     nombres[fuente], consulta, leer("similaresA"), leer("municipio"), leer("departamento"),
-    leer("bpin") && "BPIN " + leer("bpin"), leer("unspsc") && "UNSPSC " + leer("unspsc"),
+    leer("bpin") && "BPIN " + leer("bpin"), leer("unspsc") && "UNSPSC " + leer("unspsc"), leer("sector"),
+    datos.obrasPorImpuestos === true && "Obras por Impuestos",
     typeof datos.anio === "number" && datos.anio,
     typeof datos.pagina === "number" && datos.pagina > 1 && "página " + datos.pagina,
   ].filter(Boolean).join(", ");

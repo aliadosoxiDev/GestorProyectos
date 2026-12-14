@@ -28,7 +28,9 @@ expediente, se crea en Estructuración y no pasa por aquí.
      fuentes nativas de Claude sin lectura se indican aparte. Los hallazgos que pierden
      la fuente van a *Sin confirmar* junto con los vacíos. Para los antecedentes de inversión
      se pueden consultar el DNP y SECOP y comparar hasta 40 candidatos por página con
-     `similaresA`. El equipo revisa si los objetos son técnicamente comparables.
+     `similaresA`. En el DNP se buscan primero los proyectos de Obras por Impuestos del
+     municipio y el sector, y después los demás. El equipo revisa si los objetos son
+     técnicamente comparables.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
      Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la
