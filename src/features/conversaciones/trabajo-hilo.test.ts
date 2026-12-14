@@ -8,6 +8,16 @@ const paginas: TrabajoMensaje["paginas"] = [
 ];
 
 describe("pasosDeLlamadas", () => {
+  it("muestra la fuente y los filtros aunque la consulta no tenga texto libre", () => {
+    expect(pasosDeLlamadas([
+      { toolName: "consultar_inversion_publica", input: { fuente: "ejecucion", bpin: "20200214000051", anio: 2021 } },
+      { toolName: "consultar_unspsc", input: { consulta: "muebles" } },
+    ])).toEqual([
+      { tipo: "web", consulta: "Ejecución DNP, BPIN 20200214000051, 2021" },
+      { tipo: "web", consulta: "UNSPSC, muebles" },
+    ]);
+  });
+
   it("reconoce la búsqueda de Claude y la del worker local, las páginas y la biblioteca", () => {
     expect(
       pasosDeLlamadas([

@@ -225,6 +225,17 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Ideación coteja la cita y Presupuesto comprueba que el importe esté en el
   fragmento indicado. Ambas herramientas enlazan la página física. Las fuentes nativas de Claude
   sin lectura se identifican aparte. El cotejo literal no verifica la interpretación.
+  `consultar_inversion_publica` consulta SECOP I, procesos y contratos de SECOP II,
+  planes anuales de adquisiciones, órdenes de la Tienda Virtual y cuatro conjuntos
+  del DNP. Empieza con `territorio` por municipio y departamento. Usa el BPIN
+  para buscar `proyectos`, `ejecucion` y `contratos_bpin`. No se excluyen proyectos
+  de Obras por Impuestos. En SECOP el municipio es el de la entidad compradora.
+  Las consultas devuelven hasta cinco filas con evidencia individual por página
+  y consumen una búsqueda. Las filas de Datos Abiertos sirven como antecedentes
+  y se excluyen de la asignación automática de precios unitarios.
+  `consultar_unspsc` busca clases por tema o código sin llamadas externas.
+  `contenido/unspsc.json` es una copia del catálogo de Licitarus derivado de
+  SECOP I (f789-7hwg). No certifica códigos de producto ni se actualiza solo.
   En `buscar_web` se pueden limitar hasta cinco dominios. La búsqueda avanzada de
   Tavily reserva dos unidades del presupuesto del turno. Si solo queda una se usa
   la básica. Langfuse registra créditos declarados por la API o, si faltan,

@@ -1,0 +1,135 @@
+import "server-only";
+import { z } from "zod";
+import { consultarSocrata } from "./datos-abiertos";
+import type { DocumentoWeb } from "./lectura-web";
+
+type Fuente = {
+  id: string;
+  nombre: string;
+  columnas: string;
+  fecha?: string;
+  vigencia?: string;
+  municipio?: string;
+  departamento?: string;
+  bpin?: string;
+  unspsc?: string;
+};
+
+/** Campos públicos necesarios para comparar antecedentes. Los importes son de referencia. */
+const fuentes: Record<string, Fuente> = {
+  secop1: {
+    id: "f789-7hwg", nombre: "SECOP I, procesos",
+    columnas: "numero_de_constancia,nombre_entidad,departamento_entidad,municipio_entidad,estado_del_proceso,fecha_de_cargue_en_el_secop,id_clase,cuantia_proceso,cuantia_contrato,moneda,codigo_bpin,ruta_proceso_en_secop_i,detalle_del_objeto_a_contratar",
+    fecha: "fecha_de_cargue_en_el_secop", municipio: "municipio_entidad", departamento: "departamento_entidad", bpin: "codigo_bpin", unspsc: "id_clase",
+  },
+  procesos: {
+    id: "p6dx-8zbt", nombre: "SECOP II, procesos",
+    columnas: "id_del_proceso,entidad,departamento_entidad,ciudad_entidad,fecha_de_publicacion_del,estado_del_procedimiento,codigo_principal_de_categoria,precio_base,valor_total_adjudicacion,urlproceso,nombre_del_procedimiento",
+    fecha: "fecha_de_publicacion_del", municipio: "ciudad_entidad", departamento: "departamento_entidad", unspsc: "codigo_principal_de_categoria",
+  },
+  contratos: {
+    id: "jbjy-vk9h", nombre: "SECOP II, contratos",
+    columnas: "id_contrato,proceso_de_compra,nombre_entidad,departamento,ciudad,fecha_de_firma,estado_contrato,codigo_de_categoria_principal,valor_del_contrato,urlproceso,objeto_del_contrato",
+    fecha: "fecha_de_firma", municipio: "ciudad", departamento: "departamento", unspsc: "codigo_de_categoria_principal",
+  },
+  proyectos: {
+    id: "cf9k-55fw", nombre: "DNP, proyectos de inversión",
+    columnas: "bpin,nombreproyecto,estadoproyecto,horizonte,sector,entidadresponsable,valortotalproyecto,totalbeneficiario,objetivogeneral",
+    bpin: "bpin",
+  },
+  ejecucion: {
+    id: "v4ap-cvae", nombre: "DNP, ejecución por fuente de financiación",
+    columnas: "bpin,vigencia,nombre_del_proyecto,sector,entidadresponsable,fuentedefinanciaci_n,valorvigente,valorcomprometido,valorobligado,valorpagado",
+    bpin: "bpin", vigencia: "vigencia",
+  },
+  contratos_bpin: {
+    id: "uwns-mbwd", nombre: "DNP, contratos asociados a proyectos",
+    columnas: "bpin,nombreproyecto,vigenciacontrato,referenciacontrato,estadocontrato,valorcontrato,urlproceso,objetodelcontrato",
+    bpin: "bpin", vigencia: "vigenciacontrato",
+  },
+  territorio: {
+    id: "xikz-44ja", nombre: "DNP, localización de proyectos",
+    columnas: "bpin,codigodepartamento,departamento,codigomunicipio,municipio",
+    bpin: "bpin", municipio: "municipio", departamento: "departamento",
+  },
+  tienda: {
+    id: "rgxm-mmea", nombre: "Tienda Virtual del Estado, órdenes",
+    columnas: "identificador_de_la_orden,fecha,entidad,ciudad,departamento,estado,agregacion,total,items",
+    fecha: "fecha", municipio: "ciudad", departamento: "departamento",
+  },
+  paa: {
+    id: "9sue-ezhx", nombre: "Planes anuales de adquisiciones, valores previstos",
+    columnas: "identificador_unico,nombre_entidad,annio,version_del_paa,fecha_version,valor_total_esperado,categorias_unspsc,url_proceso,descripcion",
+    vigencia: "annio", unspsc: "categorias_unspsc",
+  },
+};
+
+export const filtrosInversion = z.object({
+  fuente: z.enum(["secop1", "procesos", "contratos", "proyectos", "ejecucion", "contratos_bpin", "territorio", "tienda", "paa"]),
+  consulta: z.string().trim().min(2).max(100).optional().describe("Tema o entidad para buscar por texto libre"),
+  municipio: z.string().trim().min(2).max(80).optional(),
+  departamento: z.string().trim().min(2).max(80).optional(),
+  anio: z.number().int().min(1990).max(2100).optional().describe("Año de publicación, firma, orden o vigencia según la fuente"),
+  bpin: z.string().regex(/^\d{6,20}$/).optional(),
+  unspsc: z.string().regex(/^\d{6}(?:\d{2})?$/).optional().describe("Clase de seis dígitos o código de ocho"),
+  pagina: z.number().int().min(1).max(20).optional(),
+});
+
+type Filtros = z.infer<typeof filtrosInversion>;
+const literal = (s: string) => "'" + s.replaceAll("'", "''") + "'";
+
+export function consultaInversion(entrada: Filtros) {
+  const f = filtrosInversion.parse(entrada);
+  const fuente = fuentes[f.fuente];
+  const condiciones: string[] = [];
+  for (const campo of ["municipio", "departamento", "bpin", "unspsc"] as const) {
+    const valor = f[campo];
+    if (!valor) continue;
+    const columna = fuente[campo];
+    if (!columna) throw new Error(`La fuente ${f.fuente} no admite el filtro ${campo}`);
+    if (campo === "unspsc") {
+      const codigo = f.fuente === "secop1" || (valor.endsWith("00") && valor.length === 8) ? valor.slice(0, 6) : valor;
+      const prefijo = f.fuente === "paa" ? "%" : f.fuente === "secop1" ? "" : "V1.";
+      condiciones.push(`${columna} like '${prefijo}${codigo}%'`);
+    } else if (campo === "bpin") condiciones.push(`${columna}=${literal(valor)}`);
+    else if (campo === "municipio" && f.fuente === "secop1" && valor.toUpperCase() === "MOCOA") {
+      condiciones.push("upper(municipio_entidad) in ('MOCOA','SAN MIGUEL DE MOCOA')");
+    } else condiciones.push(`upper(${columna})=${literal(valor.toUpperCase())}`);
+  }
+  if (!condiciones.length && !f.consulta) throw new Error("Indica tema, entidad, territorio, BPIN o UNSPSC");
+  if (f.anio) {
+    if (fuente.fecha) {
+      condiciones.push(`${fuente.fecha} >= '${f.anio}-01-01' AND ${fuente.fecha} < '${f.anio + 1}-01-01'`);
+    } else if (fuente.vigencia) {
+      condiciones.push(`${fuente.vigencia}=${f.fuente === "paa" ? f.anio : literal(String(f.anio))}`);
+    } else throw new Error("Esta fuente no admite año. Usa ejecucion para consultar vigencias");
+  }
+  // Socrata coloca las fechas vacías primero en orden descendente.
+  if (!f.anio && fuente.fecha) condiciones.push(`${fuente.fecha} IS NOT NULL`);
+  const url = new URL(`https://www.datos.gov.co/resource/${fuente.id}.json`);
+  const orden = fuente.fecha ?? fuente.vigencia;
+  url.search = new URLSearchParams({
+    $select: fuente.columnas, $order: orden ? `${orden} DESC,:id` : ":id",
+    $limit: "6", $offset: String(((f.pagina ?? 1) - 1) * 5),
+    ...(f.consulta && { $q: f.consulta }),
+    ...(condiciones.length && { $where: condiciones.join(" AND ") }),
+  }).toString();
+  return { url, fuente };
+}
+
+export async function buscarInversion(f: Filtros) {
+  const { url, fuente } = consultaInversion(f);
+  const filas = z.array(z.record(z.string(), z.unknown())).parse(await consultarSocrata(url));
+  const documentos = filas.slice(0, 5).map((fila): DocumentoWeb => {
+    const texto = fuente.columnas.split(",").flatMap((campo) => {
+      const valor = fila[campo];
+      if (valor == null) return [];
+      const dato = typeof valor === "object" ? JSON.stringify(valor) : String(valor);
+      return [campo + ": " + (dato.length > 500 ? dato.slice(0, 500) + " [recortado]" : dato)];
+    }).join("\n");
+    if (!texto) throw new Error("La fuente no devolvió los campos esperados");
+    return { url: url.href, titulo: fuente.nombre, paginas: [texto], pdf: false };
+  });
+  const pagina = f.pagina ?? 1;
+  return { documentos, siguiente: filas.length > 5 && pagina < 20 ? pagina + 1 : null };
+}

@@ -106,3 +106,19 @@ it("respeta el presupuesto al buscar en paralelo y descarta dominios imitadores"
   expect(registro.creditosTavily).toBe(2);
   expect([...registro.fuentes.keys()]).toEqual(["https://www.dane.gov.co/a"]);
 });
+
+it("asigna una evidencia por fila y comparte el límite con la búsqueda web", async () => {
+  const fetch = vi.fn(async () => Response.json([{ total: 1500 }, { total: 2000 }]));
+  vi.stubGlobal("fetch", fetch);
+  const { lectura, registro, busqueda } = iniciar();
+  await lectura.consultar_unspsc.execute!({ consulta: "papelería" }, opciones);
+  expect(registro.busquedas).toBe(0);
+  const resultado = await lectura.consultar_inversion_publica.execute!({ fuente: "tienda", consulta: "Mocoa" }, opciones);
+  const filas = [...registro.lecturas.values()][0];
+  expect(filas).toHaveLength(2);
+  expect(filas[0].evidencia).not.toBe(filas[1].evidencia);
+  expect(filas.every((fila) => fila.soloReferencia)).toBe(true);
+  expect(resultado).toMatchObject({ filas: [expect.stringContaining(filas[0].evidencia), expect.stringContaining(filas[1].evidencia)] });
+  expect(await busqueda!.buscar_web.execute!({ consulta: "Mocoa" }, opciones)).toHaveProperty("error");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

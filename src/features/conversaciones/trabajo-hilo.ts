@@ -1,3 +1,4 @@
+import { descripcionBusqueda } from "@/lib/descripcion-busqueda";
 import type { PasoHugo, TrabajoMensaje } from "@/db/schema";
 import { enumerar } from "@/lib/formato";
 import { claveUrl } from "@/lib/url";
@@ -29,10 +30,12 @@ export function pasosDeLlamadas(llamadas: LlamadaHerramienta[]): PasoHugo[] {
 
 function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
   switch (l.toolName) {
+    case "consultar_inversion_publica":
+    case "consultar_unspsc":
     case "consultar_datos_abiertos":
     case "web_search":
     case "buscar_web": {
-      const consulta = texto(campo(l.input, "query")) ?? texto(campo(l.input, "consulta"));
+      const consulta = descripcionBusqueda(l.toolName, l.input);
       return consulta ? [{ tipo: "web", consulta }] : [];
     }
     case "leer_pagina": {

@@ -10,7 +10,7 @@ export function cotejarPrecios(precios: PrecioLeido[], lecturas: Map<string, Fra
     const fragmentos = lecturas.get(precio.url);
     if (!fragmentos) return !precio.evidencia && nativas.has(precio.url) ? [precio] : [];
     const fragmento = fragmentos.find((f) => f.evidencia === precio.evidencia);
-    if (!fragmento) return [];
+    if (!fragmento || fragmento.soloReferencia) return [];
     const montos = fragmento.texto.match(/\d+(?:[.,]\d+)*/g) ?? [];
     const aparece = montos.some((monto) => {
       if (!/^\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?$/.test(monto)) return false;

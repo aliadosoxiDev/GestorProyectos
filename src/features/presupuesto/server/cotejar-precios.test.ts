@@ -15,3 +15,8 @@ it("admite fuentes nativas sin atribuirles una lectura inventada", () => {
   const nativa = { ...precio, evidencia: null };
   expect(cotejarPrecios([nativa, precio], new Map(), new Set([url]))).toEqual([nativa]);
 });
+
+it("descarta el importe de un contrato aunque coincida con la cifra y la evidencia", () => {
+  const referencia = new Map([[url, [{ evidencia: "E-1", pagina: null, texto: "total: 70319", soloReferencia: true }]]]);
+  expect(cotejarPrecios([precio], referencia, new Set())).toEqual([]);
+});

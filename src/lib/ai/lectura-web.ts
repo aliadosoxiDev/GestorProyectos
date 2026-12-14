@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { cantidadesDeTabla } from "./filas-web";
 
 export type DocumentoWeb = { url: string; titulo: string | null; paginas: string[]; pdf: boolean; ocr?: boolean };
-export type Fragmento = { evidencia: string; pagina: number | null; texto: string; ocr?: boolean };
+export type Fragmento = { soloReferencia?: boolean; evidencia: string; pagina: number | null; texto: string; ocr?: boolean };
 
 const plegar = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const compacto = (s: string) => s.replace(/\s+/g, " ").trim();

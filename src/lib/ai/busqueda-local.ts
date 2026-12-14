@@ -6,6 +6,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
 import { transcribirPdf } from "./ocr";
+import { buscarInversion, filtrosInversion } from "./inversion-publica";
+import { buscarUnspsc } from "./unspsc";
 import { datosAbiertos } from "./datos-abiertos";
 import { seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
 import { htmlATexto } from "@/lib/documentos/texto-office";
@@ -316,9 +318,10 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
     return pendiente;
   }
 
-  function entregar(doc: DocumentoWeb, opciones: Parameters<typeof seleccionar>[1]) {
+  function entregar(doc: DocumentoWeb, opciones: Parameters<typeof seleccionar>[1], soloReferencia = false) {
     const { fragmentos, resultado } = seleccionar(doc, opciones);
     if (fragmentos.length) {
+      if (soloReferencia) for (const f of fragmentos) f.soloReferencia = true;
       registro.fuentes.set(doc.url, doc.titulo ?? registro.fuentes.get(doc.url) ?? null);
       registro.lecturas.set(doc.url, [...(registro.lecturas.get(doc.url) ?? []), ...fragmentos]);
     }
@@ -349,6 +352,34 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         }
       },
     }),
+    consultar_unspsc: tool({
+      description: "Consulta el catálogo local de clases UNSPSC derivado de SECOP I por tema o código. Devuelve clases, no valida productos individuales.",
+      inputSchema: z.object({ consulta: z.string().trim().min(2).max(80) }),
+      execute: async ({ consulta }) => ({ clases: buscarUnspsc(consulta) }),
+    }),
+    consultar_inversion_publica: tool({
+      description:
+        "Consulta fuentes colombianas. Para DNP busca territorio por municipio y luego proyectos, ejecucion o contratos_bpin por BPIN. " +
+        "Para SECOP usa secop1, procesos o contratos de SECOP II. Para órdenes usa tienda y para planes anuales paa. " +
+        "Municipio y departamento en SECOP y tienda corresponden al comprador. UNSPSC sirve en SECOP y paa. " +
+        "Cita la URL y el identificador E- de la fila. Los totales y planes son antecedentes, nunca precios unitarios. " +
+        "Comprueba fecha, vigencia y estado. Hasta cinco filas por página, sin inferir totales de la muestra.",
+      inputSchema: filtrosInversion,
+      execute: async (filtros) => {
+        if (restantes() <= 0) return { error: "Agotaste las búsquedas disponibles" };
+        registro.busquedas++;
+        try {
+          const { documentos, siguiente } = await buscarInversion(filtros);
+          return {
+            fuente: filtros.fuente, url: documentos[0]?.url ?? null, siguiente,
+            filas: documentos.map((doc) => entregar(doc, {}, true).texto),
+            restantes: restantes(),
+          };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "No se pudo consultar la fuente pública" };
+        }
+      },
+    }),
     consultar_datos_abiertos: tool({
       description:
         "Busca conjuntos en el catálogo colombiano. Con conjunto consulta hasta cinco filas por texto libre, por ejemplo SECOP II jbjy-vk9h y Mocoa. " +
@@ -363,7 +394,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         try {
           const doc = await datosAbiertos(consulta, conjunto);
           if (!conjunto) return seleccionar(doc, {}).resultado;
-          return entregar(doc, {});
+          return entregar(doc, {}, true);
         } catch (err) {
           return { error: err instanceof Error ? err.message : "Falló Datos Abiertos" };
         }
