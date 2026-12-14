@@ -50,6 +50,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const documento = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "documento"));
       return documento ? [{ tipo: "referencia", documento }] : [];
     }
+    case "comparar_precios": {
+      const concepto = texto(campo(l.input, "concepto"));
+      return concepto ? [{ tipo: "calculo", etiquetas: ["Precios de " + concepto] }] : [];
+    }
     case "calcular": {
       const expresiones = campo(l.input, "expresiones");
       const etiquetas = Array.isArray(expresiones) ? expresiones.map((e) => texto(campo(e, "etiqueta"))).filter((e) => e !== null) : [];

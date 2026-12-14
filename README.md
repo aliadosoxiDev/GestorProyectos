@@ -247,6 +247,19 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `node --env-file=.env.local --conditions=react-server --import tsx scripts/evaluar-busqueda.ts`.
   Hace tres búsquedas por proveedor configurado y dos consultas de Datos Abiertos.
   Cuenta coincidencias de términos en resultados oficiales, sin medir exactitud factual.
+- **Precios de mercado**. Hugo puede usar `comparar_precios` en el chat con referencias
+  comparables en COP. Para llevar un precio al mes de destino se multiplica por el
+  índice de destino y se divide por el de origen. Se usan los totales nacionales de
+  ICOCIV (obras civiles), ICOCED (edificaciones) o IPC (consumo). No se proyectan
+  meses ausentes. En el presupuesto la primera referencia válida conserva el precio
+  de la fuente, sujeto al descuento habitual del IVA. Las estimaciones y medianas
+  se muestran en las observaciones. Desde cuatro referencias se marcan los valores
+  fuera de Q1 menos 1,5 rangos intercuartílicos a Q3 más 1,5 rangos, sin excluirlos.
+  El equipo revisa las fechas, las especificaciones y la pertinencia del índice.
+  Para renovar `contenido/indices-dane.json` ejecuta
+  `pnpm indices:actualizar 2026-11 2026-10` con los cortes publicados del IPC y de
+  construcción, respectivamente. El script valida los tres anexos antes de escribir.
+  Las fuentes y los meses disponibles se incluyen en el archivo generado.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única
   excepción: el chat, que responde en vivo desde un route handler.

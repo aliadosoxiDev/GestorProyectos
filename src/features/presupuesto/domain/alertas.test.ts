@@ -158,3 +158,17 @@ describe("alertasPresupuesto", () => {
     for (const a of todo) expect(a.mensaje).not.toMatch(/[—–;·]/);
   });
 });
+
+it("avisa de ceros y precios distintos sin mezclar unidades o tratamientos de IVA", () => {
+  const partidas = [
+    partida(), partida({ id: "2", concepto: " portátil ", valorUnitario: 900000 }),
+    partida({ id: "3", valorUnitario: 400, unidad: "Caja" }),
+    partida({ id: "4", valorUnitario: 500, aplicaIva: true }),
+    partida({ id: "5", cantidad: 0, valorUnitario: 0 }),
+  ];
+  const salida = alertasPresupuesto(datos({ presupuesto: { ...presupuesto, componentes: [{ id: "c1", nombre: "Equipos", partidas }] } }));
+  expect(salida.filter((a) => a.codigo === "cifra_en_cero")).toHaveLength(1);
+  const distintas = salida.filter((a) => a.codigo === "precio_distinto");
+  expect(distintas).toHaveLength(1);
+  expect(distintas[0].mensaje).toContain("900.000");
+});

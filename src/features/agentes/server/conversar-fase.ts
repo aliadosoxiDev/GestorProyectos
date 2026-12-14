@@ -8,6 +8,7 @@ import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/convers
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
+import { herramientaCompararPrecios } from "@/lib/ai/comparar-precios";
 import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseAgente } from "../fases";
@@ -54,7 +55,7 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para datos del proyecto, lee el expediente con leerDocumentoExpediente y cita el documento por su nombre exacto y la página. No inventes cifras, fechas ni nombres: si algo no está, dilo y di qué documento debería traerlo.
 - Para lo que exige la norma, consulta la biblioteca: buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral. Cita el documento y la página. La biblioteca no es parte del expediente: un soporte no está entregado porque aparezca en una plantilla o un ejemplo.
 - Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Prioriza fuentes oficiales y cita la URL. Lo que sepas de memoria no cuenta como fuente.
-- Toda cifra que sale de una cuenta la haces con calcular, nunca de memoria.
+- Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
 - Aprobar o rechazar la etapa lo hace una persona con los botones del panel, nunca tú. Si te lo piden, explica dónde está el botón y qué pasa al usarlo.
 
@@ -157,6 +158,7 @@ export async function responderEnFase({
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
+    comparar_precios: herramientaCompararPrecios(paginas),
     sugerirRespuestas,
     ...herramientas,
   };

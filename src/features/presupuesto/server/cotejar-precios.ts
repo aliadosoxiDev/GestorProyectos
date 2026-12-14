@@ -1,8 +1,9 @@
 import "server-only";
+import type { Serie } from "@/lib/mercado";
 import type { Fragmento } from "@/lib/ai/lectura-web";
 import type { PreciosEncontrados } from "../propuesta";
 
-type PrecioLeido = PreciosEncontrados["precios"][number] & { evidencia: string | null };
+type PrecioLeido = PreciosEncontrados["precios"][number] & { evidencia: string | null; serie?: Serie | null };
 
 /** El monto debe aparecer completo en el fragmento, antes de descontar el IVA. */
 export function cotejarPrecios(precios: PrecioLeido[], lecturas: Map<string, Fragmento[]>, nativas: Set<string>) {

@@ -140,6 +140,7 @@ export const armarPresupuestoFn = inngest.createFunction(
     const observaciones = [
       ...propuesto.observaciones,
       ...propuestaCronograma.observaciones,
+      ...buscados.flatMap((b) => b?.observacionesMercado ?? []),
       ...(pendientes.length > 0 && sinBuscar
         ? ["Los precios que no trae el expediente no se buscaron: el proveedor de IA activo no busca en internet."]
         : []),

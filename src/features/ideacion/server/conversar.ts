@@ -16,6 +16,7 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
+import { herramientaCompararPrecios } from "@/lib/ai/comparar-precios";
 import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
@@ -53,7 +54,7 @@ Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliad
 - Cada dato nuevo de internet que sirva a la idea va también en "hallazgos", con su URL exacta. Queda en la investigación de la idea para los turnos y las versiones que siguen.
 - Una cifra que pones en la ficha lleva su fuente en la lista de fuentes (agrégala primero con agregarFuente si no está), con la misma URL o el mismo documento, y su cita [n] junto al dato en el texto según su posición desde 1 en "fuentes" (nunca en "nombre" ni en "localizacion").
 
-Cuentas. Toda cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en tu respuesta y en la ficha el número que devolvió.
+Cuentas. Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en tu respuesta y en la ficha el número que devolvió.
 
 Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como estaba: no lo vuelvas a aplicar salvo que te lo pida.
 
@@ -221,6 +222,7 @@ export async function responderEnHilo({
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
+    comparar_precios: herramientaCompararPrecios(paginas),
     ...ficha.herramientas,
   };
 

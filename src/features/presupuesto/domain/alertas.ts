@@ -15,6 +15,8 @@ import { leerRangoCosto } from "./rango-costo";
 export type CodigoAlerta =
   | "sin_componentes"
   | "componente_vacio"
+  | "precio_distinto"
+  | "cifra_en_cero"
   | "sin_precio"
   | "sin_cantidad"
   | "precio_sin_soporte"
@@ -59,10 +61,39 @@ export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
   const calculado = calcularPresupuesto(datos.presupuesto);
   return [
     ...alertasPartidas(datos),
+    ...auditarPartidas(datos.presupuesto),
     ...alertasEstructura(datos, calculado),
     ...alertasRango(datos, calculado),
     ...alertasCronograma(datos),
   ];
+}
+
+/** La revisión avisa sin corregir diferencias que podrían corresponder a condiciones locales. */
+function auditarPartidas(presupuesto: Presupuesto): AlertaPresupuesto[] {
+  const alertas: AlertaPresupuesto[] = [];
+  const grupos = new Map<string, { nombre: string; valores: Set<number> }>();
+  const normalizar = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  for (const c of presupuesto.componentes) {
+    for (const p of c.partidas) {
+      if (p.valorUnitario === 0 || p.cantidad === 0) {
+        const campos = [p.valorUnitario === 0 && "precio", p.cantidad === 0 && "cantidad"].filter(Boolean).join(" y ");
+        alertas.push({ codigo: "cifra_en_cero", severidad: "media", mensaje: `Revisa "${p.concepto}" en ${c.nombre}. Tiene ${campos} en cero.` });
+      }
+      if (!p.valorUnitario) continue;
+      const clave = JSON.stringify([normalizar(p.concepto), normalizar(p.unidad), p.aplicaIva]);
+      const grupo = grupos.get(clave) ?? { nombre: `${p.concepto} por ${p.unidad}`, valores: new Set<number>() };
+      grupo.valores.add(p.valorUnitario);
+      grupos.set(clave, grupo);
+    }
+  }
+  for (const { nombre, valores } of grupos.values()) {
+    if (valores.size < 2) continue;
+    alertas.push({
+      codigo: "precio_distinto", severidad: "media",
+      mensaje: `"${nombre}" tiene precios unitarios diferentes, entre ${pesos(Math.min(...valores))} y ${pesos(Math.max(...valores))}. Revisa las fuentes.`,
+    });
+  }
+  return alertas;
 }
 
 function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto[] {
