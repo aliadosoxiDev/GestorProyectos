@@ -7,9 +7,9 @@ const informe: InformeInvestigacion = {
     {
       tema: "Población",
       hallazgos: [
-        { dato: "Mocoa tiene 45.000 habitantes.", url: "https://terridata.dnp.gov.co/mocoa/", fecha: "2025" },
-        { dato: "La matrícula rural cayó 12 %.", url: "https://inventada.gov.co/matricula", fecha: null },
-        { dato: "El municipio es PDET.", url: null, fecha: null },
+        { cita: null, dato: "Mocoa tiene 45.000 habitantes.", url: "https://terridata.dnp.gov.co/mocoa/", fecha: "2025" },
+        { cita: null, dato: "La matrícula rural cayó 12 %.", url: "https://inventada.gov.co/matricula", fecha: null },
+        { cita: null, dato: "El municipio es PDET.", url: null, fecha: null },
       ],
     },
     { tema: "Proyectos parecidos", hallazgos: [] },
@@ -45,7 +45,7 @@ describe("textoInforme", () => {
   });
   it("no repite un vacío que el modelo puso también como hallazgo", () => {
     const texto = textoInforme({
-      secciones: [{ tema: "Vacíos declarados", hallazgos: [{ dato: "Metas del plan de desarrollo.", url: null, fecha: "No aplica" }] }],
+      secciones: [{ tema: "Vacíos declarados", hallazgos: [{ cita: null, dato: "Metas del plan de desarrollo.", url: null, fecha: "No aplica" }] }],
       vacios: ["metas del  plan de desarrollo"],
     });
     expect(texto).toBe("## Sin confirmar\n- Metas del plan de desarrollo.");

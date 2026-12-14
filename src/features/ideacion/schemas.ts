@@ -176,6 +176,7 @@ export const informeInvestigacionSchema = z.object({
           .describe("Tema de la sección: la necesidad y sus indicadores, población, planes de desarrollo, emergencias declaradas en el territorio, proyectos parecidos."),
         hallazgos: z.array(
           z.object({
+            cita: z.string().nullable().describe("Fragmento literal de 12 a 300 caracteres de leer_pagina o de una fila de Datos Abiertos. null si no hay lectura."),
             dato: z.string().describe("El hallazgo en una o dos frases, con la cifra si la hay."),
             url: z
               .string()

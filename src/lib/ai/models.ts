@@ -167,12 +167,13 @@ export function modeloPorId(id: string) {
  * esas fuentes no salen en `result.sources`.
  */
 export function busquedaWeb({ maxUses }: { maxUses: number }) {
+  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0 };
+  const { lectura, busqueda } = herramientasBusqueda({ maxBusquedas: maxUses, registro });
   if (env.IA_PROVEEDOR !== "anthropic") {
-    const registro: RegistroBusquedaLocal = { fuentes: new Map(), busquedas: 0 };
-    const herramientas = herramientasBusqueda({ maxBusquedas: maxUses, registro });
-    return herramientas ? { herramientas, local: registro } : null;
+    return busqueda ? { herramientas: { ...busqueda, ...lectura }, local: registro, registro } : null;
   }
   const herramientas: ToolSet = {
+    ...lectura,
     web_search: anthropic.tools.webSearch_20260318({
       maxUses,
       // Sin país: la API rechaza `country: "CO"` con 400 ("Country code CO is
@@ -181,7 +182,7 @@ export function busquedaWeb({ maxUses }: { maxUses: number }) {
       userLocation: { type: "approximate", timezone: "America/Bogota" },
     }),
   };
-  return { herramientas, local: null };
+  return { herramientas, local: null, registro };
 }
 
 /**

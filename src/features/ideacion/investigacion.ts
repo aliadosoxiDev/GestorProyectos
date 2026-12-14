@@ -33,7 +33,7 @@ const normalizar = (t: string) => t.trim().replace(/\s+/g, " ").replace(/\.$/, "
  * es algo que no encontró. Va con los vacíos, sin repetidos.
  * Cadena vacía si no encontró nada ni declaró vacíos.
  */
-export function textoInforme({ secciones, vacios }: InformeInvestigacion): string {
+export function textoInforme({ secciones, vacios }: InformeInvestigacion, indicarOrigen = false): string {
   const bloques: string[] = [];
   const sinConfirmar = new Map<string, string>();
   const anotar = (texto: string) => {
@@ -48,7 +48,8 @@ export function textoInforme({ secciones, vacios }: InformeInvestigacion): strin
         anotar(h.dato);
         continue;
       }
-      lineas.push(`- ${h.dato.trim()} Fuente: ${h.url}${h.fecha ? ` (${h.fecha})` : ""}`);
+      const respaldo = h.cita ? ` Fragmento: «${h.cita}»` : indicarOrigen ? " Fuente de búsqueda sin cotejo textual." : "";
+      lineas.push(`- ${h.dato.trim()}${respaldo} Fuente: ${h.url}${h.fecha ? ` (${h.fecha})` : ""}`);
     }
     if (lineas.length > 0) bloques.push(`## ${s.tema.trim()}\n${lineas.join("\n")}`);
   }

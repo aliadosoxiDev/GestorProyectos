@@ -138,7 +138,7 @@ export async function responderEnFase({
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
   const paginas = new Map<string, string | null>();
   const anotarPaginas = () => {
-    for (const [url, titulo] of web?.local?.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
+    for (const [url, titulo] of web?.registro.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
   };
 
   let opciones: OpcionHilo[] = [];

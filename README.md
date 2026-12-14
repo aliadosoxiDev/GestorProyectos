@@ -214,7 +214,19 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Con `IA_PROVEEDOR=deepinfra` todos los agentes usan DeepSeek V4.1 Flash en DeepInfra
   (`DEEPINFRA_API_KEY`). Claude queda solo para el OCR de PDF escaneados e imágenes
   (`src/lib/ai/ocr.ts`, Haiku, al extraer el texto), y la búsqueda en internet va por
-  Tavily (`TAVILY_API_KEY`).
+  Tavily (`TAVILY_API_KEY`). Si falla, usa SearXNG cuando está configurado.
+- **Investigación web**. Claude, DeepSeek y el worker con búsqueda pueden consultar
+  el catálogo de Datos Abiertos y hasta cinco filas por consulta, y abrir HTML,
+  tablas o PDF por página o frase. En Ideación se coteja cada fragmento con el
+  texto entregado y se enlaza la página física. Las fuentes nativas de Claude
+  sin lectura se identifican aparte. El cotejo literal no verifica la interpretación.
+  El lector admite 15 MB, o 48 MB para PDF de dominios gov.co. Con `OCR_WEB=1`
+  y llave de Anthropic puede transcribir un PDF escaneado de gov.co por turno
+  (hasta 5 MB y 10 páginas). Esto consume tokens adicionales de Anthropic.
+  Para comparar búsquedas públicas, ejecuta
+  `node --env-file=.env.local --conditions=react-server --import tsx scripts/evaluar-busqueda.ts`.
+  Hace tres búsquedas por proveedor configurado y dos consultas de Datos Abiertos.
+  Cuenta coincidencias de términos en resultados oficiales, sin medir exactitud factual.
 - **Trabajo largo** (llamadas a modelos, documentos grandes) va en funciones de Inngest,
   nunca en una Server Action. Los binarios se usan dentro del mismo `step.run`. Única
   excepción: el chat, que responde en vivo desde un route handler.

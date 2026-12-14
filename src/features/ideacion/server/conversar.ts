@@ -190,7 +190,7 @@ export async function responderEnHilo({
   // como fuentes en el stream) o las que anotaron las herramientas locales.
   const paginas = new Map<string, string | null>();
   const anotarPaginas = () => {
-    for (const [url, titulo] of web?.local?.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
+    for (const [url, titulo] of web?.registro.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
   };
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];

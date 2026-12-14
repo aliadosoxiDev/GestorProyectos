@@ -29,6 +29,7 @@ export function pasosDeLlamadas(llamadas: LlamadaHerramienta[]): PasoHugo[] {
 
 function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
   switch (l.toolName) {
+    case "consultar_datos_abiertos":
     case "web_search":
     case "buscar_web": {
       const consulta = texto(campo(l.input, "query")) ?? texto(campo(l.input, "consulta"));
