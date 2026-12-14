@@ -12,13 +12,13 @@ import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervenci
 import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import type { Esfuerzo } from "@/features/chat/schemas";
 import { normalizarPreguntas, textoDecisiones } from "../preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 
 export const INSTRUCCIONES = `Eres el agente de ideación de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). El proyecto lo presenta un contribuyente con Aliados Oxi y lo recibe una entidad territorial.
 

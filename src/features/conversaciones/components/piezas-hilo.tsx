@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ESFUERZOS, type Esfuerzo } from "@/features/chat/schemas";
+import { ESFUERZOS, type Esfuerzo } from "@/lib/esfuerzos";
 
 /**
  * Piezas que comparten los hilos de los agentes (ideador, evaluador y

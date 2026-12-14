@@ -95,7 +95,7 @@ OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la secci
 **Paso 3 hecho para el chat.** El chat no carga la biblioteca: recibe un índice (id, título,
 versión, tamaño y para qué sirve cada documento, con la sección del Anexo 1 de la línea del
 proyecto marcada), que ocupa unos 3.000 tokens y entra en el caché con el expediente. Lee
-bajo demanda con dos herramientas (`src/features/chat/server/herramientas-referencia.ts`):
+bajo demanda con dos herramientas (`src/features/referencia/server/herramientas-referencia.ts`):
 
 - `leerReferencia(documento, desde?, desdeTexto?)` lee tramos de 30.000 caracteres. Con
   `desdeTexto` empieza en un numeral o título, fuera de la tabla de contenido. Si falta texto,

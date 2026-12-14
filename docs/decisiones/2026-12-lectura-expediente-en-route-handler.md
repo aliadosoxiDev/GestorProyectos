@@ -46,4 +46,4 @@ una tarea programada puede borrar los de más de unos días.
 - Ruta: `src/app/api/proyectos/leer-expediente/route.ts`
 - Lectura y prompt: `src/features/proyectos/server/leer-expediente.ts`
 - Campos, eventos y normalización: `src/features/proyectos/lectura-expediente.ts`
-- Tarjeta: `src/features/proyectos/components/lector-expediente.tsx`, en `src/features/proyectos/components/asistente-proyecto.tsx`
+- Tarjeta: `src/features/proyectos/components/expediente/lector-expediente.tsx`, en `src/features/proyectos/components/asistente-proyecto.tsx`

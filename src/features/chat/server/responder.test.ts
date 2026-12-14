@@ -13,8 +13,8 @@ vi.mock("@/features/referencia/server/indice", async () => {
 });
 vi.mock("./descargas", () => ({ descargarConCache: vi.fn() }));
 vi.mock("./cartera", () => ({ herramientasCartera: vi.fn(), INSTRUCCIONES_CARTERA: "" }));
-vi.mock("./herramientas-referencia", () => ({ herramientasReferencia: vi.fn(), REGLAS_FUERA_DE_LA_BIBLIOTECA: "" }));
-vi.mock("./modelos-chat", () => ({ modeloChat: vi.fn() }));
+vi.mock("@/features/referencia/server/herramientas-referencia", () => ({ herramientasReferencia: vi.fn(), REGLAS_FUERA_DE_LA_BIBLIOTECA: "" }));
+vi.mock("./modelo-chat", () => ({ modeloChat: vi.fn() }));
 vi.mock("./paso-final", () => ({ pasoFinal: vi.fn() }));
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({
   entradasExpediente: async () => [],

@@ -12,8 +12,7 @@ import type {
   TrabajoMensaje,
   ValidacionIdea,
 } from "@/db/schema";
-import type { Esfuerzo } from "@/features/chat/schemas";
-import { herramientasReferencia } from "@/features/chat/server/herramientas-referencia";
+import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -26,11 +25,13 @@ import { urlsEnTexto, type CambioPedido } from "../edicion";
 import { textoDecisiones } from "../preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type RespuestaHilo } from "../schemas";
-import { depurarHallazgos, frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "../trabajo-hilo";
+import { frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
+import { depurarHallazgos } from "../hallazgos-hilo";
 import { validarPerfil } from "./agente-validador";
 import { herramientasFicha } from "./herramientas-ficha";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 

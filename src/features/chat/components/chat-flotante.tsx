@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { cn } from "@/lib/utils";
-import type { OpcionModelo } from "../types";
 import { ChatHugo } from "./chat-hugo";
+import type { OpcionModelo } from "@/lib/esfuerzos";
 
 /**
  * Hugo en la página de inicio: un botón flotante que abre el chat de cartera

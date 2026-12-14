@@ -221,7 +221,7 @@ para el dictamen del validador, con tope de 16.000 tokens.
   `RespuestaEnVivo` lo muestra antes de que llegue el texto.
 - **Lo que encontró** con fuente va en `hallazgos` del mensaje, y además se suma al informe de la
   investigación de la idea, en la sección *Encontrado al conversar con el equipo*
-  (`features/ideacion/trabajo-hilo.ts`). Así los turnos siguientes, el validador y una versión basada
+  (`features/ideacion/hallazgos-hilo.ts`). Así los turnos siguientes, el validador y una versión basada
   en ella lo leen como cualquier otro hallazgo, y un ajuste hereda también esas páginas
   (`obtenerInsumosIdeacion`). Un hallazgo cuya URL no salió en las búsquedas de ese turno se descarta
   (`depurarHallazgos`).

@@ -16,7 +16,7 @@ import { seguimientoRevision } from "@/features/proyectos/plazos";
 import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-cartera";
 import { buscarProyectosPorReferencia } from "../data/buscar-proyectos-por-referencia";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
-import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "./herramientas-referencia";
+import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
 
 /**
  * Nombres de documentos por proyecto en el resumen, los más recientes (así los

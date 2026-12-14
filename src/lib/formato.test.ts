@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatoDiaCorto, formatoFechaCorta, formatoTamano } from "./formato";
+import { enumerar, formatoDiaCorto, formatoFechaCorta, formatoTamano } from "./formato";
 
 describe("formatoTamano", () => {
   it("muestra KB redondeando hacia arriba hasta 1 MB", () => {
@@ -22,5 +22,13 @@ describe("formatoFechaCorta", () => {
 describe("formatoDiaCorto", () => {
   it("lee el día civil guardado a medianoche UTC sin correrlo", () => {
     expect(formatoDiaCorto(new Date("2026-12-29T00:00:00Z"))).toBe("29 dic");
+  });
+});
+
+describe("enumerar", () => {
+  it("une con comas y la última con y", () => {
+    expect(enumerar([])).toBe("");
+    expect(enumerar(["Nombre"])).toBe("Nombre");
+    expect(enumerar(["Nombre", "Resumen", "Causa 2"])).toBe("Nombre, Resumen y Causa 2");
   });
 });

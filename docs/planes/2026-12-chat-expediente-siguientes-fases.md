@@ -68,7 +68,7 @@ Propuesta, cuando el costo o un expediente rechazado lo pidan:
 1. Mandar al modelo solo un índice del expediente: nombre, tipo, páginas y tokens de cada
    documento, y un resumen corto si ya existe.
 2. Dos herramientas sobre `textos_documento`, con la misma forma que las de la biblioteca
-   (`src/features/chat/server/herramientas-referencia.ts`): leer un documento por tramos y desde
+   (`src/features/referencia/server/herramientas-referencia.ts`): leer un documento por tramos y desde
    un numeral, y buscar palabras en todo el expediente. La lógica de `leerTramo` y
    `buscarEnTextos` (`src/features/referencia/server/consulta-referencia.ts`) sirve tal cual sobre otro texto.
 3. Un umbral: un expediente que cabe holgado (por ejemplo menos de 100.000 tokens) sigue yendo

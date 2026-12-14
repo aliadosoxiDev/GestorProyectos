@@ -8,9 +8,7 @@ import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
-import { usePantallaCompletaHugo } from "@/features/chat/components/cabecera-hugo";
-import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
-import type { OpcionModelo } from "@/features/chat/types";
+import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
@@ -20,6 +18,7 @@ import { conNota, resolverRespuestas } from "../preguntas";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 
 const SUGERENCIAS = [
   "Enfocarse en la zona rural",

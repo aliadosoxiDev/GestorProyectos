@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claveUrl, depurarFuentes, textoInforme } from "./investigacion";
+import { depurarFuentes, textoInforme } from "./investigacion";
 import type { InformeInvestigacion } from "./schemas";
 
 const informe: InformeInvestigacion = {
@@ -16,13 +16,6 @@ const informe: InformeInvestigacion = {
   ],
   vacios: ["Decreto de calamidad pública de 2026"],
 };
-
-describe("claveUrl", () => {
-  it("ignora fragmento, barra final y mayúsculas del dominio", () => {
-    expect(claveUrl("https://DANE.gov.co/censo/#tabla")).toBe(claveUrl("https://dane.gov.co/censo"));
-  });
-  it("devuelve null si no es URL", () => expect(claveUrl("DANE, censo 2018")).toBeNull());
-});
 
 describe("depurarFuentes", () => {
   it("quita la URL de los hallazgos que citan una página que no se consultó", () => {

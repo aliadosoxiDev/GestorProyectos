@@ -1,15 +1,5 @@
+import { claveUrl } from "@/lib/url";
 import type { InformeInvestigacion } from "./schemas";
-
-/** URL comparable: sin fragmento ni barra final, con el dominio en minúscula. */
-export function claveUrl(texto: string): string | null {
-  try {
-    const url = new URL(texto.trim());
-    url.hash = "";
-    return url.href.replace(/\/$/, "");
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Deja en el informe solo las URL que el investigador de verdad consultó. Un

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ESFUERZOS } from "@/features/chat/schemas";
+import { ESFUERZOS } from "@/lib/esfuerzos";
 
 /**
  * Modelo y esfuerzo que eligió el equipo en la barra del agente, para el

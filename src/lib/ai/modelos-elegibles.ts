@@ -1,8 +1,7 @@
 import "server-only";
 import { env } from "@/env";
-import { MODELO_DEEPINFRA, MODELOS, modeloPorId, modelosCargados } from "@/lib/ai/models";
-import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "../schemas";
-import type { OpcionModelo } from "../types";
+import { ESFUERZOS, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
+import { MODELO_DEEPINFRA, MODELOS, modelosCargados } from "./models";
 
 /**
  * "deepseek-ai/DeepSeek-V4.1-Flash-1017" → "DeepSeek V4.1 Flash".
@@ -44,11 +43,11 @@ const ESFUERZOS_CLAUDE: Esfuerzo[] = ["low", "medium", "high", "max"];
 const ESFUERZOS_DEEPSEEK: Esfuerzo[] = ["low", "medium", "high"];
 
 /**
- * Modelos que la persona puede elegir en el chat, con sus niveles de
- * esfuerzo. El primero es el de por defecto. Con el worker local son los que
+ * Modelos que la persona puede elegir en el chat y en los agentes, con sus
+ * niveles de esfuerzo. El primero es el de por defecto. Con el worker local son los que
  * tiene cargados en este momento.
  */
-export async function modelosChat(): Promise<OpcionModelo[]> {
+export async function modelosElegibles(): Promise<OpcionModelo[]> {
   if (env.IA_PROVEEDOR === "deepinfra") {
     const id = MODELO_DEEPINFRA;
     return [{ id, nombre: nombreVisible(id), logo: logoProveedor(id), esfuerzos: ESFUERZOS_DEEPSEEK }];
@@ -67,20 +66,4 @@ export async function modelosChat(): Promise<OpcionModelo[]> {
       esfuerzos: esfuerzos.length > 0 ? esfuerzos : ESFUERZOS_CLAUDE,
     };
   });
-}
-
-/**
- * Modelo y esfuerzo del chat ya validados. Un modelo que no está en
- * `modelosChat()` cae al de por defecto, y un esfuerzo que ese modelo no
- * distingue, a su nivel por defecto.
- */
-export async function modeloChat(id: string | undefined, esfuerzo: Esfuerzo | undefined) {
-  const opciones = await modelosChat();
-  const elegido = opciones.find((o) => o.id === id) ?? opciones[0];
-  if (!elegido) throw new Error("El worker local no responde o no tiene un modelo cargado");
-  return {
-    id: elegido.id,
-    modelo: modeloPorId(elegido.id),
-    esfuerzo: esfuerzo && elegido.esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(elegido.esfuerzos),
-  };
 }

@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
-import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
+import type { ConversacionInicial, MetaAgenteEtapa } from "../types";
 import { ChatHugo } from "./chat-hugo";
+import type { OpcionModelo } from "@/lib/esfuerzos";
 
 function etapaDesdeRuta(pathname: string): IdEtapa {
   if (pathname.endsWith("/estructuracion")) return "estructuracion";

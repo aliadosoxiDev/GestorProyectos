@@ -33,16 +33,18 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
   // Lee el presupuesto y el cronograma que se armaron en Estructuración.
   evaluaciones: ["catalogos", "presupuesto", "proyectos", "referencia"],
+  // Hilos, mensajes, pasos de trabajo de Hugo y piezas de interfaz comunes a
+  // los agentes y al panel de Hugo. No depende de nadie: la elección del modelo
+  // vive en lib/ai.
+  conversaciones: [],
   // Conversaciones con el asistente sobre el expediente de un proyecto o sobre
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
-  // proyectos, los catálogos y la biblioteca de referencia.
-  chat: ["catalogos", "proyectos", "referencia"],
-  // Hilos, mensajes, elección del modelo y piezas de interfaz comunes a los agentes.
-  conversaciones: ["chat"],
+  // proyectos, los catálogos y la biblioteca de referencia. El panel de Hugo
+  // le presta su cabecera a los agentes de etapa.
+  chat: ["catalogos", "conversaciones", "proyectos", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
-  // Corre con el modelo y el esfuerzo que se eligen como en el chat.
-  ideacion: ["catalogos", "chat", "conversaciones", "proyectos", "referencia"],
+  ideacion: ["catalogos", "conversaciones", "proyectos", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -61,9 +63,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
   presupuesto: ["catalogos", "proyectos", "referencia"],
   // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
-  // y las piezas de conversación, leen el expediente, la evaluación, el
-  // presupuesto y el documento técnico, y lanzan sus corridas.
-  agentes: ["catalogos", "chat", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
+  // y las piezas de conversación, leen la ficha de la idea, el expediente, la
+  // evaluación, el presupuesto y el documento técnico, y lanzan sus corridas.
+  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
 };
 
 /**
@@ -279,6 +281,8 @@ function esModuloSeguidoPorData(abs: string): boolean {
   if (/\.test\.tsx?$/.test(r)) return false;
   if (r === "src/db/index.ts" || r === "src/env.ts") return true;
   if (r.startsWith("src/db/schema/")) return true;
+  // Utilidades de lib/ (formato, URL…): se siguen para vigilar también lo que importan.
+  if (r.startsWith("src/lib/")) return true;
   const segs = r.split("/");
   return segs[0] === "src" && segs[1] === "features" && (segs.length === 4 || !ROLES_NO_RAIZ.has(segs[3] ?? ""));
 }

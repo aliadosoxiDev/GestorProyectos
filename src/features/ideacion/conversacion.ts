@@ -1,5 +1,6 @@
 import type { Ideacion, MensajeHilo, MensajeIdea } from "@/db/schema";
-import { enumerar, etiquetaCambio } from "./edicion";
+import { etiquetaCambio } from "./edicion";
+import { enumerar } from "@/lib/formato";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 
 /** Si Hugo está contestando el último mensaje del equipo. */

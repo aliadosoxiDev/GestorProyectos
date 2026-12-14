@@ -10,11 +10,11 @@ import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
 import type { PropuestaAccionEtapa } from "../acciones-etapa";
 import { abrirConversacion } from "../actions";
-import { ProveedorCabeceraHugo } from "./cabecera-hugo";
-import { type Esfuerzo, esfuerzoPorDefecto } from "../schemas";
-import type { ConversacionInicial, MetaAgenteEtapa, OpcionModelo } from "../types";
+import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
+import type { ConversacionInicial, MetaAgenteEtapa } from "../types";
 import { HistorialChat } from "./historial-chat";
 import { Conversacion } from "./conversacion";
+import { type Esfuerzo, esfuerzoPorDefecto, type OpcionModelo } from "@/lib/esfuerzos";
 
 const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
   ideacion: "Ideación",

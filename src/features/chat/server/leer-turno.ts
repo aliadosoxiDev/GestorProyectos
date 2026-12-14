@@ -1,6 +1,7 @@
 import "server-only";
 import type { UIMessage } from "ai";
-import { MAX_CARACTERES_PREGUNTA, textoDePregunta, turnoSchema, type Esfuerzo } from "../schemas";
+import { MAX_CARACTERES_PREGUNTA, textoDePregunta, turnoSchema } from "../schemas";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 
 export type TurnoLeido =
   | {

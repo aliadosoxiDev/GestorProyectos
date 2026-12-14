@@ -2,9 +2,9 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { Modalidad } from "@/db/schema";
-import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "@/features/referencia/server/consulta-referencia";
-import { leerTexto, leerTextos, obtenerIndice } from "@/features/referencia/server/indice";
-import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
+import { buscarEnTextos, leerTramo, piezasConsultables, resolverPieza } from "./consulta-referencia";
+import { leerTexto, leerTextos, obtenerIndice } from "./indice";
+import type { DocumentoReferencia } from "./referencia";
 
 /** Tipos de documento por los que se puede filtrar una búsqueda, en el orden del índice. */
 const TIPOS_REFERENCIA = ["normativa", "lista", "plantilla", "ejemplo", "concepto"] as const satisfies readonly DocumentoReferencia["tipo"][];

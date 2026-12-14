@@ -10,9 +10,7 @@ import { MarkdownIA } from "@/components/markdown-ia";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { usePantallaCompletaHugo } from "@/features/chat/components/cabecera-hugo";
-import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
-import type { OpcionModelo } from "@/features/chat/types";
+import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
@@ -27,6 +25,7 @@ import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "
 import { accionEnCamino, pendientesFase } from "../mensajes";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 
 const BIENVENIDA: Record<FaseAgente, string> = {
   estructuracion:

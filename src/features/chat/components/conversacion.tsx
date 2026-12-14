@@ -8,10 +8,10 @@ import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";
 import { leerPropuestaAccion, type PropuestaAccionEtapa } from "../acciones-etapa";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
-import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, MAX_CARACTERES_PREGUNTA } from "../schemas";
-import type { OpcionModelo } from "../types";
+import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { textosDe } from "../sugerencias";
+import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, type OpcionModelo } from "@/lib/esfuerzos";
 
 type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
 const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];

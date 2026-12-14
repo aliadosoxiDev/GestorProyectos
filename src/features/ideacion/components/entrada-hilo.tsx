@@ -4,10 +4,11 @@ import { AvisoAgente } from "@/components/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import { MarkdownIA } from "@/components/markdown-ia";
-import { enumerar, etiquetaCambio } from "../edicion";
+import { etiquetaCambio } from "../edicion";
+import { enumerar } from "@/lib/formato";
 import { resumenTrabajo, type ItemHilo } from "../hilo";
 import { PREGUNTA_NOTA } from "../preguntas";
-import { frasesDeTrabajo, resumenTrabajoMensaje } from "../trabajo-hilo";
+import { frasesDeTrabajo, resumenTrabajoMensaje } from "@/features/conversaciones/trabajo-hilo";
 import { BurbujaEquipo, CHIP, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
 

@@ -1,8 +1,8 @@
 import "server-only";
-import { modelosChat } from "@/features/chat/server/modelos-chat";
-import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/features/chat/schemas";
+import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { modelo, modeloPorId, nombreModelo, type RolAgente } from "@/lib/ai/models";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
+import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo } from "@/lib/esfuerzos";
 
 /**
  * Modelo y esfuerzo con que corre un agente de la ideación. Lo que eligió el
@@ -30,6 +30,6 @@ export async function modeloElegido(rol: RolAgente, eleccion: EleccionModelo | u
 const ORDEN = Object.values(ESFUERZOS);
 
 async function elegible(id: string | undefined) {
-  const opciones = await modelosChat();
+  const opciones = await modelosElegibles();
   return opciones.find((o) => o.id === id) ?? opciones[0] ?? null;
 }

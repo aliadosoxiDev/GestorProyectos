@@ -22,3 +22,9 @@ export function formatoFechaCorta(fecha: Date | string) {
 export function formatoDiaCorto(fecha: Date) {
   return `${fecha.getUTCDate()} ${MESES[fecha.getUTCMonth()]}`;
 }
+
+/** "Problema central", "Problema central y Causa 2", "Nombre, Resumen y Causa 2". */
+export function enumerar(partes: string[]): string {
+  if (partes.length <= 1) return partes.join("");
+  return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+}

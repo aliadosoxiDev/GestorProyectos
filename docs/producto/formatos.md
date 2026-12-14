@@ -52,7 +52,7 @@ de costos y certificado de precios unitarios.
   marcadores (`<...>`, `……`, `XXX`) o en los rangos de datos de ejemplo que declara el formato. Nunca
   sobre una fórmula ni un rótulo. Una celda combinada se escribe en la primera. El libro queda
   marcado para recalcular al abrir.
-- **Word** (`server/docx.ts`): el llenador devuelve el texto completo de cada párrafo que cambia y se
+- **Word** (`src/lib/documentos/docx.ts`): el llenador devuelve el texto completo de cada párrafo que cambia y se
   reparte palabra por palabra entre los fragmentos del original. Lo que no cambia conserva su formato
   y lo nuevo toma el del marcador que reemplaza. Los modelos de certificado traen la ficha del
   proyecto de ejemplo como imagen: el llenador la reemplaza por la identificación del proyecto.

@@ -1,6 +1,6 @@
 import type { FuenteIdea, PerfilIdea } from "@/db/schema";
 import type { DocumentoVisor } from "@/features/proyectos/types";
-import { claveUrl } from "./investigacion";
+import { claveUrl } from "@/lib/url";
 
 /** Documento de la biblioteca de referencia que se puede enlazar desde una cita del perfil. */
 export type ReferenciaCitable = {

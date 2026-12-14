@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
 import { ChatFlotante } from "@/features/chat/components/chat-flotante";
-import { modelosChat } from "@/features/chat/server/modelos-chat";
+import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { VistaProyectos } from "@/features/proyectos/components/vista-proyectos";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";
@@ -37,7 +37,7 @@ async function ListaProyectos({ carpetas }: { carpetas: boolean }) {
 /** Hugo sobre la cartera, siempre con una conversación vacía al abrir. */
 async function ChatCartera() {
   await requireUser();
-  return <ChatFlotante modelos={await modelosChat()} />;
+  return <ChatFlotante modelos={await modelosElegibles()} />;
 }
 
 function Cargando({ carpetas = false }: { carpetas?: boolean }) {

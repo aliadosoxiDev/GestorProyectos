@@ -29,14 +29,14 @@ import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { EstadoEtapaChat } from "../acciones-etapa";
 import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
-import type { Esfuerzo } from "../schemas";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import { herramientasEtapa } from "./herramientas-etapa";
-import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "./herramientas-referencia";
-import { modeloChat } from "./modelos-chat";
+import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
+import { modeloChat } from "./modelo-chat";
 import { pasoFinal } from "./paso-final";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 
 /** Mensajes previos que se le pasan al modelo: bastan para seguir el hilo sin inflar el contexto. */
 export const MAX_HISTORIAL = 20;

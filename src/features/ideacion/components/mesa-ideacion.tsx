@@ -9,7 +9,8 @@ import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proy
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
 import type { ReferenciaCitable } from "../citas";
-import { camposEditados, enumerar } from "../edicion";
+import { camposEditados } from "../edicion";
+import { enumerar } from "@/lib/formato";
 import { normalizarPerfil } from "../forma";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../validacion";

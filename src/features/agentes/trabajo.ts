@@ -1,6 +1,6 @@
 import type { AccionFase, PasoAgente, TrabajoFase } from "@/db/schema";
-import { enumerar } from "@/features/ideacion/edicion";
-import { frasesDeTrabajo, pasosDeLlamadas, resumenTrabajoMensaje, type LlamadaHerramienta } from "@/features/ideacion/trabajo-hilo";
+import { enumerar } from "@/lib/formato";
+import { frasesDeTrabajo, pasosDeLlamadas, resumenTrabajoMensaje, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 
 /** Las herramientas con que Hugo deja lista una acción y la acción que lanzan. */
 export const HERRAMIENTA_ACCION: Record<string, AccionFase> = {

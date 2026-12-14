@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EnCabeceraHugo } from "@/features/chat/components/cabecera-hugo";
+import { EnCabeceraHugo } from "./cabecera-hugo";
 import { cn } from "@/lib/utils";
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/mensajes-hilo";
 

@@ -5,7 +5,6 @@ import {
   ajusteDesdeCambios,
   aplicarOperaciones,
   camposEditados,
-  enumerar,
   etiquetaCambio,
   revertirEdicion,
   sumarCambios,
@@ -355,13 +354,5 @@ describe("camposEditados", () => {
       hugo([{ campo: "efectos", indice: 3, antes: "", despues: "c", operacion: "agregar" }]),
     ];
     expect(camposEditados(conversacion)).toEqual(["Causa 2", "Resumen", "Efecto 3 (nueva)"]);
-  });
-});
-
-describe("enumerar", () => {
-  it("une con comas y la última con y", () => {
-    expect(enumerar([])).toBe("");
-    expect(enumerar(["Nombre"])).toBe("Nombre");
-    expect(enumerar(["Nombre", "Resumen", "Causa 2"])).toBe("Nombre, Resumen y Causa 2");
   });
 });

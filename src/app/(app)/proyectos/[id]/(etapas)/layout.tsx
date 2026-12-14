@@ -7,7 +7,7 @@ import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase
 import { cambiosVigentes } from "@/features/agentes/edicion";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
-import { modelosChat } from "@/features/chat/server/modelos-chat";
+import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { estadoAgenteEstructuracion } from "@/features/evaluaciones/estados";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
 import { aprobarIdea } from "@/features/formatos/actions";
@@ -54,7 +54,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     mensajesFormulacion,
   ] = await Promise.all([
     obtenerProyecto(id),
-    modelosChat(),
+    modelosElegibles(),
     listarIdeaciones(id),
     listarHilos(id, "ideacion"),
     listarMensajesHilos(id),

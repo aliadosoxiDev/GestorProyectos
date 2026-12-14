@@ -32,8 +32,9 @@ src/
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
-    ai/                     Modelos por rol (`models.ts`), búsqueda en internet y reparto del expediente
+    ai/                     Modelos por rol (`models.ts`), modelos elegibles en el chat y los agentes, búsqueda en internet y reparto del expediente
     documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV y texto plano
+    esfuerzos.ts            Niveles de esfuerzo y opción de modelo, compartidos por el chat y los agentes
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)
     storage.ts              Bucket privado de documentos
@@ -57,8 +58,9 @@ infra/searxng/              SearXNG local en Docker Compose: búsqueda en intern
 ```
 
 `src/features/conversaciones/` reúne la creación y consulta de hilos, los mensajes,
-la selección de modelo y los componentes que comparten los agentes de las distintas fases.
-Las operaciones de edición y revisión de una idea siguen en `ideacion/`.
+la selección de modelo, los pasos de trabajo de Hugo y los componentes que comparten
+los agentes de las distintas fases. No depende de ninguna otra feature. Las operaciones
+de edición y revisión de una idea, y los hallazgos que se suman a su informe, siguen en `ideacion/`.
 
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
 opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,

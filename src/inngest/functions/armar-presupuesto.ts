@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
-import { claveUrl } from "@/features/ideacion/investigacion";
+import { claveUrl } from "@/lib/url";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/estado";

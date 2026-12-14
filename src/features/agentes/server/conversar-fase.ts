@@ -3,17 +3,17 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
 import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
-import type { Esfuerzo } from "@/features/chat/schemas";
-import { herramientasReferencia } from "@/features/chat/server/herramientas-referencia";
+import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
-import type { LlamadaHerramienta } from "@/features/ideacion/trabajo-hilo";
+import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { herramientaCalcular } from "@/lib/ai/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseAgente } from "../fases";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
+import type { Esfuerzo } from "@/lib/esfuerzos";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;

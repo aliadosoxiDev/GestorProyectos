@@ -1,7 +1,8 @@
 import type { CambioPerfil, FuenteIdea, MensajeIdea, PerfilIdea, SoporteIdea } from "@/db/schema";
 import { citasEnTexto, citasFueraDeRango, dondeSeCita, renumerarCitas } from "./citas";
 import { costoSinValor, fraseVacia, pareceMarcador } from "./forma";
-import { claveUrl } from "./investigacion";
+import { claveUrl } from "@/lib/url";
+import { enumerar } from "@/lib/formato";
 
 /**
  * Lo que Hugo puede cambiar en la ficha desde el hilo sin lanzar otra versión.
@@ -592,10 +593,4 @@ export function camposEditados(conversacion: MensajeIdea[]): string[] {
     return pendientes.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion));
   });
   return [...new Set(etiquetas)];
-}
-
-/** "Problema central", "Problema central y Causa 2", "Nombre, Resumen y Causa 2". */
-export function enumerar(partes: string[]): string {
-  if (partes.length <= 1) return partes.join("");
-  return `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
 }
