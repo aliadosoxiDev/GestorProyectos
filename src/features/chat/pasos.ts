@@ -42,6 +42,10 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
     const entrada = parte.input;
     const salida = parte.state === "output-available" ? parte.output : undefined;
     switch (getToolName(parte)) {
+      case "buscarEnExpediente":
+        return "Buscando en el expediente";
+      case "leerExpediente":
+        return "Leyendo un documento del expediente";
       case "buscarEnReferencia": {
         const consulta = texto(campo(entrada, "consulta"));
         return consulta ? `Buscando "${consulta}" en la biblioteca` : "Buscando en la biblioteca";

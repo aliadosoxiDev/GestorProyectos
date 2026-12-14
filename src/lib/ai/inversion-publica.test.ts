@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { buscarInversion, consultaInversion } from "./inversion-publica";
 import { buscarUnspsc } from "./unspsc";
 
+vi.mock("@/env", () => ({ env: {} }));
 afterEach(() => vi.unstubAllGlobals());
 
 it("limita y ordena las páginas de SECOP, conserva las comillas como datos", () => {
@@ -51,4 +52,15 @@ it("identifica la clase de un producto sin inventar su denominación individual"
   expect(buscarUnspsc("V1.10101514")[0]?.codigo).toBe("10101500");
   expect(buscarUnspsc("animales de granja")[0]?.codigo).toBe("10101500");
   expect(buscarUnspsc("99999999")).toEqual([]);
+});
+
+it("ordena contratos comparables solo entre candidatos de la selección y mantiene su evidencia", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([
+    { id_contrato: "1", objeto_del_contrato: "Suministro de equipos de cómputo escolares" },
+    { id_contrato: "2", objeto_del_contrato: "Pupitres para colegios" },
+  ])));
+  const resultado = await buscarInversion({ fuente: "contratos", municipio: "Mocoa", similaresA: "Mobiliario educativo" });
+  expect(resultado.documentos).toHaveLength(1);
+  expect(resultado.documentos[0].paginas[0]).toContain("id_contrato: 2");
+  expect(new URL(resultado.documentos[0].url).searchParams.get("$limit")).toBe("41");
 });

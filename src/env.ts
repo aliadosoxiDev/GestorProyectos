@@ -32,6 +32,9 @@ const schema = z.object({
   IA_LOCAL_API_KEY: z.string().optional(),
   // Búsqueda en internet de los modelos que no buscan solos (DeepSeek, worker
   // local): Tavily si hay llave, si no el SearXNG local (`pnpm searxng:start`).
+  EMBEDDINGS_URL: z.url().optional(),
+  EMBEDDINGS_MODELO: z.string().optional(),
+  EMBEDDINGS_API_KEY: z.string().optional(),
   OCR_WEB: z.enum(["0", "1"]).optional(),
   TAVILY_API_KEY: z.string().optional(),
   SEARXNG_URL: z.url().optional(),

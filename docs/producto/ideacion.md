@@ -23,8 +23,12 @@ expediente, se crea en Estructuración y no pasa por aquí.
      trabaja con lo demás. Al terminar de buscar, una llamada aparte entrega el informe como
      salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
      lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe
-     mientras busca se descarta. Un hallazgo que cita una URL que no salió en las búsquedas
-     pierde la fuente. Todo lo que queda sin URL va a la lista *Sin confirmar* junto con los vacíos.
+     mientras busca se descarta. Para las páginas leídas, el código coteja URL, identificador
+     de evidencia y fragmento literal. La página física del PDF la aporta el lector. Las
+     fuentes nativas de Claude sin lectura se indican aparte. Los hallazgos que pierden
+     la fuente van a *Sin confirmar* junto con los vacíos. Para los antecedentes de inversión
+     se pueden consultar el DNP y SECOP y comparar hasta 40 candidatos por página con
+     `similaresA`. El equipo revisa si los objetos son técnicamente comparables.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
      Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la

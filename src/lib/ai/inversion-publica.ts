@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { objetoCompatible, recuperar } from "./recuperacion";
 import { consultarSocrata } from "./datos-abiertos";
 import type { DocumentoWeb } from "./lectura-web";
 
@@ -66,6 +67,7 @@ const fuentes: Record<string, Fuente> = {
 
 export const filtrosInversion = z.object({
   fuente: z.enum(["secop1", "procesos", "contratos", "proyectos", "ejecucion", "contratos_bpin", "territorio", "tienda", "paa"]),
+  similaresA: z.string().trim().min(3).max(240).optional().describe("Necesidad a comparar con hasta 40 antecedentes de la selección. Usa municipio, UNSPSC o un término amplio para acotar"),
   consulta: z.string().trim().min(2).max(100).optional().describe("Tema o entidad para buscar por texto libre"),
   municipio: z.string().trim().min(2).max(80).optional(),
   departamento: z.string().trim().min(2).max(80).optional(),
@@ -81,6 +83,8 @@ const literal = (s: string) => "'" + s.replaceAll("'", "''") + "'";
 export function consultaInversion(entrada: Filtros) {
   const f = filtrosInversion.parse(entrada);
   const fuente = fuentes[f.fuente];
+  if (f.similaresA && f.fuente === "territorio") throw new Error("Selecciona una fuente con descripción del proyecto o contrato");
+  const lote = f.similaresA ? 40 : 5;
   const condiciones: string[] = [];
   for (const campo of ["municipio", "departamento", "bpin", "unspsc"] as const) {
     const valor = f[campo];
@@ -110,17 +114,17 @@ export function consultaInversion(entrada: Filtros) {
   const orden = fuente.fecha ?? fuente.vigencia;
   url.search = new URLSearchParams({
     $select: fuente.columnas, $order: orden ? `${orden} DESC,:id` : ":id",
-    $limit: "6", $offset: String(((f.pagina ?? 1) - 1) * 5),
+    $limit: String(lote + 1), $offset: String(((f.pagina ?? 1) - 1) * lote),
     ...(f.consulta && { $q: f.consulta }),
     ...(condiciones.length && { $where: condiciones.join(" AND ") }),
   }).toString();
-  return { url, fuente };
+  return { url, fuente, lote };
 }
 
 export async function buscarInversion(f: Filtros) {
-  const { url, fuente } = consultaInversion(f);
+  const { url, fuente, lote } = consultaInversion(f);
   const filas = z.array(z.record(z.string(), z.unknown())).parse(await consultarSocrata(url));
-  const documentos = filas.slice(0, 5).map((fila): DocumentoWeb => {
+  const documentos = filas.slice(0, lote).map((fila): DocumentoWeb => {
     const texto = fuente.columnas.split(",").flatMap((campo) => {
       const valor = fila[campo];
       if (valor == null) return [];
@@ -131,5 +135,38 @@ export async function buscarInversion(f: Filtros) {
     return { url: url.href, titulo: fuente.nombre, paginas: [texto], pdf: false };
   });
   const pagina = f.pagina ?? 1;
-  return { documentos, siguiente: filas.length > 5 && pagina < 20 ? pagina + 1 : null };
+  const siguiente = filas.length > lote && pagina < 20 ? pagina + 1 : null;
+  if (!f.similaresA) return { documentos, siguiente };
+  // Ordena por el objeto de la contratación, sin usar cifras ni nombres de proveedores como señal.
+  const candidatos = filas.slice(0, lote).map((fila, i) => ({
+    documento: String(i), titulo: fuente.nombre, version: null,
+    texto: [fila.detalle_del_objeto_a_contratar, fila.nombre_del_procedimiento, fila.objeto_del_contrato,
+      fila.nombreproyecto, fila.objetivogeneral, fila.nombre_del_proyecto, fila.objetodelcontrato,
+      fila.agregacion, fila.items, fila.descripcion].filter(Boolean).join(" ").slice(0, 1200),
+  }));
+  const necesidad = f.similaresA;
+  const compatibles = candidatos.filter((c) => objetoCompatible(necesidad, c.texto));
+  const { motor, resultados } = await recuperar(compatibles, necesidad, 5);
+  return { documentos: resultados.map((r) => documentos[Number(r.documento)]), siguiente, motor, examinados: candidatos.length };
+}
+
+/** Comprueba la estructura pública que consume cada conector sin descargar registros. */
+export async function revisarFuentesInversion() {
+  const informe = [];
+  for (const [clave, fuente] of Object.entries(fuentes)) {
+    try {
+      const url = new URL(`https://www.datos.gov.co/api/views/${fuente.id}`);
+      const metadatos = z.object({
+        rowsUpdatedAt: z.number().nullish(),
+        columns: z.array(z.object({ fieldName: z.string() })),
+      }).parse(await consultarSocrata(url));
+      const disponibles = new Set(metadatos.columns.map((c) => c.fieldName));
+      const faltantes = fuente.columnas.split(",").filter((c) => !disponibles.has(c));
+      const fecha = metadatos.rowsUpdatedAt ? new Date(metadatos.rowsUpdatedAt * 1000).toISOString().slice(0, 10) : null;
+      informe.push({ clave, conjunto: fuente.id, fecha, estado: faltantes.length ? "Faltan campos" : "Disponible", detalle: faltantes.join(", ") });
+    } catch (error) {
+      informe.push({ clave, conjunto: fuente.id, fecha: null, estado: "Sin verificar", detalle: error instanceof Error ? error.message : "Error" });
+    }
+  }
+  return informe;
 }

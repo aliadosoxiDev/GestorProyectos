@@ -247,6 +247,24 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `node --env-file=.env.local --conditions=react-server --import tsx scripts/evaluar-busqueda.ts`.
   Hace tres búsquedas por proveedor configurado y dos consultas de Datos Abiertos.
   Cuenta coincidencias de términos en resultados oficiales, sin medir exactitud factual.
+- **Búsqueda por conceptos**. El chat de proyecto permite buscar y ampliar tramos
+  del texto extraído con `buscarEnExpediente` y `leerExpediente`, incluso si el
+  mensaje inicial solo incluyó una muestra. Solo usa los documentos del turno.
+  En biblioteca, `buscarEnReferencia` conserva la búsqueda literal y recurre
+  a conceptos cuando no hay coincidencias o al pedir `porConceptos`. La huella
+  del texto permite comprobar la versión antes de ampliar una lectura.
+  `leer_pagina` admite `tema`. En `consultar_inversion_publica`, `similaresA`
+  compara hasta 40 antecedentes por página dentro de los filtros. Devuelve
+  hasta cinco candidatos, no una evaluación de equivalencia técnica.
+  Por defecto se usan términos y grupos de conceptos locales. Al definir
+  `EMBEDDINGS_URL` (URL completa de un servicio compatible con /v1/embeddings)
+  y `EMBEDDINGS_MODELO`, el servidor envía la consulta y hasta 24 fragmentos
+  de 1200 caracteres al servicio para reordenarlos por similitud coseno. Puede
+  incluir texto privado, usa solo un servidor autorizado. La clave opcional es
+  `EMBEDDINGS_API_KEY`. Si falla la petición se conserva la clasificación local.
+  No se guarda un índice vectorial entre turnos.
+  `pnpm fuentes:verificar` comprueba los campos de los nueve conjuntos de
+  Datos Abiertos y muestra la última actualización reportada por el portal.
 - **Precios de mercado**. Hugo puede usar `comparar_precios` en el chat con referencias
   comparables en COP. Para llevar un precio al mes de destino se multiplica por el
   índice de destino y se divide por el de origen. Se usan los totales nacionales de

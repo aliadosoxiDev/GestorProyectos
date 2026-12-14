@@ -16,6 +16,11 @@ export function localizarCita(fragmentos: Fragmento[], cita: string, evidencia: 
     : undefined;
 }
 
+export function crearFragmento(doc: DocumentoWeb, pagina: number | null, texto: string): Fragmento {
+  const hash = createHash("sha256").update(JSON.stringify([doc.url, pagina, texto])).digest("hex");
+  return { evidencia: "E-" + hash.slice(0, 12), pagina, texto, ocr: doc.ocr };
+}
+
 export function seleccionar(
   doc: DocumentoWeb,
   { pagina, frase, tablas, desdePagina }: { pagina?: number; desdePagina?: number; frase?: string; tablas?: boolean },
@@ -53,8 +58,7 @@ export function seleccionar(
     }
     const parte = texto.slice(0, corte);
     const numero = doc.pdf ? i + 1 : null;
-    const hash = createHash("sha256").update(JSON.stringify([doc.url, numero, parte])).digest("hex");
-    fragmentos.push({ evidencia: "E-" + hash.slice(0, 12), pagina: numero, texto: parte, ocr: doc.ocr });
+    fragmentos.push(crearFragmento(doc, numero, parte));
     disponible = parte.length < texto.length ? 0 : disponible - parte.length;
     if (fragmentos.length === 12) break;
   }

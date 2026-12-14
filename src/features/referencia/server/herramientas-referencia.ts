@@ -1,4 +1,5 @@
 import "server-only";
+import { recuperar, huellaTexto } from "@/lib/ai/recuperacion";
 import { tool } from "ai";
 import { z } from "zod";
 import type { Modalidad } from "@/db/schema";
@@ -44,10 +45,11 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
         "Si la respuesta trae `siguiente`, falta texto: sigue leyendo antes de afirmar que algo no está.",
       inputSchema: z.object({
         documento: z.string().describe("Id del documento o de la sección, tal como sale en el índice."),
+        huella: z.string().optional().describe("Huella devuelta por la búsqueda para comprobar la versión"),
         desde: z.number().int().min(0).optional().describe("Carácter desde el que sigue (el `siguiente` de la lectura anterior o el `desde` de una búsqueda)."),
         desdeTexto: z.string().optional().describe("Numeral o título donde empezar a leer. Úsalo en vez de paginar desde el inicio."),
       }),
-      execute: async ({ documento, desde, desdeTexto }) => {
+      execute: async ({ documento, desde, desdeTexto, huella }) => {
         const pieza = resolverPieza(await obtenerIndice(), { ...opciones, id: documento });
         if (!pieza) {
           return {
@@ -55,7 +57,9 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
             aviso: "Ese id no está en el índice de la biblioteca para la modalidad del proyecto. Usa un id exacto del índice.",
           };
         }
-        const lectura = leerTramo(await leerTexto(pieza.ruta), { desde, desdeTexto });
+        const texto = await leerTexto(pieza.ruta);
+        if (huella && huella !== huellaTexto(texto)) return { encontrado: false, aviso: "La versión cambió. Repite la búsqueda" };
+        const lectura = leerTramo(texto, { desde, desdeTexto });
         return { encontrado: true, documento: pieza.id, titulo: pieza.titulo, version: pieza.version, ...lectura };
       },
     }),
@@ -64,10 +68,11 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
       description:
         "Busca palabras en toda la biblioteca de referencia de Aliados Oxi y devuelve los fragmentos donde aparecen, con documento y página. " +
         "Úsala cuando no sepas en qué documento o numeral está algo (por ejemplo 'certificado uso del suelo' o 'póliza de cumplimiento'). " +
-        "Busca palabras literales sin tildes: usa los términos que usaría la norma. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
+        "Busca sin tildes y por conceptos si faltan coincidencias. Usa la huella para comprobar la versión al leer. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
         "Si la pregunta es qué exige la norma, filtra con `tipos` (por ejemplo ['normativa', 'lista', 'concepto']): así los ejemplos de proyectos no ocupan los resultados.",
       inputSchema: z.object({
-        consulta: z.string().describe("Palabras a buscar, como aparecerían en la norma."),
+        consulta: z.string().trim().min(2).max(300).describe("Palabras a buscar, como aparecerían en la norma."),
+        porConceptos: z.boolean().optional().describe("Busca por significado aunque haya coincidencias literales"),
         documento: z.string().optional().describe("Id de un documento o sección del índice para buscar solo ahí."),
         tipos: z
           .array(z.enum(TIPOS_REFERENCIA))
@@ -76,7 +81,7 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
             "Busca solo en estos tipos de documento: normativa, lista (de verificación), plantilla, ejemplo (proyectos y diagnósticos diligenciados) o concepto (de asesores y del equipo). Sin este campo busca en todos.",
           ),
       }),
-      execute: async ({ consulta, documento, tipos }) => {
+      execute: async ({ consulta, documento, tipos, porConceptos }) => {
         const indice = await obtenerIndice();
         const piezas = documento
           ? [resolverPieza(indice, { ...opciones, id: documento })].filter((p) => p !== null)
@@ -98,9 +103,19 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
           const texto = porRuta.get(pieza.ruta);
           return texto === undefined ? [] : [{ pieza, texto }];
         });
-        const resultados = buscarEnTextos(textos, consulta);
+        const literales = porConceptos ? [] : buscarEnTextos(textos, consulta);
+        if (literales.length) {
+          const resultados = literales.map((r) => {
+            const t = textos.find((t) => t.pieza.id === r.documento)!;
+            return { ...r, version: t.pieza.version, huella: huellaTexto(t.texto) };
+          });
+          return { motor: "literal", encontrados: resultados.length, resultados };
+        }
+        const { motor, resultados } = await recuperar(textos.map(({ pieza, texto }) => ({
+          documento: pieza.id, titulo: pieza.titulo, version: pieza.version, texto,
+        })), consulta);
         return {
-          encontrados: resultados.length,
+          motor, encontrados: resultados.length,
           resultados,
           ...(resultados.length === 0
             ? { aviso: "Sin coincidencias. Prueba con otras palabras o lee el documento que debería traerlo antes de concluir que la norma no lo exige." }

@@ -1,8 +1,22 @@
 # El expediente en el contexto del modelo
 
-El evaluador y el chat mandan el expediente completo en cada llamada, sin RAG. Lo arma
+El evaluador y el chat incluyen en el contexto inicial las partes del expediente que caben. Lo arma
 `partesDeExpediente` en `src/lib/ai/partes-documento.ts`, a partir de lo que prepara
 `entradasExpediente` en `src/features/proyectos/server/textos-expediente.ts`.
+
+## Consulta por tramos
+
+En el chat de proyecto, `src/features/chat/server/herramientas-expediente.ts` ofrece
+`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno. La búsqueda
+incluye tramos que se recortaron al preparar el contexto. Quedan fuera los archivos sin
+texto y las copias de la biblioteca, que tienen sus propias herramientas. Para ampliar
+un fragmento se comprueban el identificador del documento y la huella del texto.
+
+`src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
+200 de solapamiento. Ordena candidatos por coincidencias literales y grupos de conceptos.
+Si se configura un servicio de embeddings, se le envían la consulta y hasta 24 fragmentos
+para reordenarlos. Si falla se usa el resultado local. El chat de cartera no recibe las
+herramientas del expediente.
 
 ## Presupuesto
 

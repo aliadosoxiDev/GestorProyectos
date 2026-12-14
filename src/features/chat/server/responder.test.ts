@@ -52,7 +52,7 @@ function proyectoBase(datos: Partial<ContextoProyecto> = {}): ContextoProyecto {
 
 describe("prepararExpediente", () => {
   it("funciona sin documentos e incluye la ideación actual cuando existe", async () => {
-    const mensaje = await prepararExpediente(
+    const { mensaje } = await prepararExpediente(
       proyectoBase({
         ideaciones: [
           {
@@ -112,7 +112,7 @@ describe("prepararExpediente", () => {
   });
 
   it("funciona sin documentos ni ideación previa", async () => {
-    const mensaje = await prepararExpediente(proyectoBase());
+    const { mensaje } = await prepararExpediente(proyectoBase());
     const texto = (mensaje.content as Array<{ text?: string }>)
       .map((p) => p.text ?? "")
       .join("\n");

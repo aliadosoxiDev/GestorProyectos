@@ -57,28 +57,11 @@ para documentos de más de 70.000 caracteres con modelos locales, no con Claude.
 
 ### Expediente bajo demanda: el paso que queda para el límite de contexto
 
-El chat ya lee la biblioteca de referencia con herramientas (ver
-[Biblioteca de referencia](2026-12-biblioteca-referencia-aliados-oxi.md)), pero sigue mandando el
-expediente completo en cada turno, hasta 500.000 tokens (`presupuestoExpediente()` en
-`src/lib/ai/models.ts`). El caché abarata desde la segunda pregunta, pero cada conversación nueva
-paga el expediente entero, y uno que no cabe se recorta o se rechaza.
-
-Propuesta, cuando el costo o un expediente rechazado lo pidan:
-
-1. Mandar al modelo solo un índice del expediente: nombre, tipo, páginas y tokens de cada
-   documento, y un resumen corto si ya existe.
-2. Dos herramientas sobre `textos_documento`, con la misma forma que las de la biblioteca
-   (`src/features/referencia/server/herramientas-referencia.ts`): leer un documento por tramos y desde
-   un numeral, y buscar palabras en todo el expediente. La lógica de `leerTramo` y
-   `buscarEnTextos` (`src/features/referencia/server/consulta-referencia.ts`) sirve tal cual sobre otro texto.
-3. Un umbral: un expediente que cabe holgado (por ejemplo menos de 100.000 tokens) sigue yendo
-   completo, porque responde mejor y el caché lo abarata. Por encima, índice más herramientas.
-4. Los PDF escaneados y las imágenes no tienen texto que buscar: van como archivo mientras no haya
-   OCR.
-
-Búsqueda semántica (troceado con embeddings) solo si la búsqueda literal falla en preguntas reales,
-por ejemplo cuando el equipo pregunta con palabras distintas a las del documento. Las piezas del
-proyecto de referencia están en la tabla de arriba.
+El chat ya permite [buscar y ampliar tramos del expediente](../arquitectura/expediente-en-el-contexto.md)
+y la biblioteca. El contexto inicial sigue incluyendo los documentos según el presupuesto
+del modelo. Queda por evaluar un umbral para enviar solo un índice en expedientes grandes,
+con nombre, tipo, páginas y tamaño de cada documento. Los archivos sin texto extraído
+necesitan tratamiento aparte.
 
 Antes de hacerlo, medir: cuántos tokens trae un expediente típico y cuánto cuesta la primera
 pregunta de una conversación (`cacheEscritura` en `mensajes_chat`).

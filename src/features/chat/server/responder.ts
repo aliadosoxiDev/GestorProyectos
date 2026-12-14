@@ -32,6 +32,8 @@ import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
+import type { TextoConsultable } from "@/lib/ai/recuperacion";
+import { herramientasExpediente } from "./herramientas-expediente";
 import { herramientasEtapa } from "./herramientas-etapa";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
 import { modeloChat } from "./modelo-chat";
@@ -63,6 +65,7 @@ Cómo responder:
 - Para los datos concretos del proyecto, básate solo en la ficha, la ideación y los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
 - Si el expediente tiene documentos, cita de dónde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
 - Si el expediente aún no tiene documentos (por ejemplo, en etapa de ideación), apoya al equipo igualmente usando la ficha del proyecto, la propuesta de ideación (si existe) y la biblioteca normativa de referencia para orientar enfoque, modalidad, línea de inversión, planteamiento MGA, focalización territorial y soportes por conseguir. Deja claro qué datos vienen de la ideación o la ficha y cuáles están pendientes de confirmar.
+- Si un documento quedó recortado u omitido, usa buscarEnExpediente y leerExpediente para ampliar las coincidencias. No concluyas que falta un soporte solo por no encontrarlo en el texto extraído.
 - Antes de decir que algo no está, revisa todos los documentos y la ideación. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
 - Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
 - Si los documentos se contradicen, muestra ambas versiones con su cita.
@@ -217,7 +220,7 @@ function resumenFormulacion(form: FormulacionContexto): string {
  * biblioteca, y si fuera antes invalidaría el expediente de todas las
  * conversaciones de proyecto, que es lo más caro del prompt.
  */
-export async function prepararExpediente(proyecto: ContextoProyecto): Promise<ModelMessage> {
+export async function prepararExpediente(proyecto: ContextoProyecto): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[] }> {
   const [documentos, indice] = await Promise.all([
     entradasExpediente(proyecto.documentos, descargarConCache),
     obtenerIndice(),
@@ -252,7 +255,10 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<Mo
     providerOptions: CACHE,
   });
 
-  return { role: "user", content: partes };
+  const textos = documentos.flatMap((doc, i) => doc.extraido.texto && !doc.referencia
+    ? [{ documento: proyecto.documentos[i].id, titulo: doc.nombre, version: null, texto: doc.extraido.texto }]
+    : []);
+  return { mensaje: { role: "user", content: partes }, textos };
 }
 
 /**
@@ -267,7 +273,7 @@ export function soloTexto(m: UIMessage): UIMessage {
 
 /** De qué es el chat: un proyecto (con su modalidad y estado de etapa) o la cartera completa. */
 export type AmbitoChat =
-  | { tipo: "proyecto"; modalidad: Modalidad | null; estadoEtapa?: EstadoEtapaChat }
+  | { tipo: "proyecto"; textos: TextoConsultable[]; modalidad: Modalidad | null; estadoEtapa?: EstadoEtapaChat }
   | { tipo: "cartera" };
 
 /** Instrucciones, herramientas y nombre de la traza según el ámbito. */
@@ -278,6 +284,7 @@ function configuracion(ambito: AmbitoChat) {
         instrucciones: INSTRUCCIONES,
         herramientas: {
           ...herramientasReferencia({ modalidad: ambito.modalidad }),
+          ...herramientasExpediente(ambito.textos),
           ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
         },
       }

@@ -15,7 +15,7 @@ export function descripcionBusqueda(herramienta: string, entrada: unknown): stri
   const fuente = leer("fuente");
   if (!Object.hasOwn(nombres, fuente)) return null;
   return [
-    nombres[fuente], consulta, leer("municipio"), leer("departamento"),
+    nombres[fuente], consulta, leer("similaresA"), leer("municipio"), leer("departamento"),
     leer("bpin") && "BPIN " + leer("bpin"), leer("unspsc") && "UNSPSC " + leer("unspsc"),
     typeof datos.anio === "number" && datos.anio,
     typeof datos.pagina === "number" && datos.pagina > 1 && "página " + datos.pagina,
