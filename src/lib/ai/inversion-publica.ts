@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { objetoCompatible, recuperar } from "./recuperacion";
 import { consultarSocrata } from "./datos-abiertos";
+import { departamentoConsultable, municipioConsultable } from "@/lib/territorio";
 import type { DocumentoWeb } from "./lectura-web";
 
 type Fuente = {
@@ -69,7 +70,7 @@ export const filtrosInversion = z.object({
   fuente: z.enum(["secop1", "procesos", "contratos", "proyectos", "ejecucion", "contratos_bpin", "territorio", "tienda", "paa"]),
   similaresA: z.string().trim().min(3).max(240).optional().describe("Necesidad a comparar con hasta 40 antecedentes de la selección. Usa municipio, UNSPSC o un término amplio para acotar"),
   consulta: z.string().trim().min(2).max(100).optional().describe("Tema o entidad para buscar por texto libre"),
-  municipio: z.string().trim().min(2).max(80).optional(),
+  municipio: z.string().trim().min(2).max(80).optional().describe("Nombre oficial o como lo escriba SECOP, por ejemplo Cali o Santiago de Cali. Con homónimos indica el departamento"),
   departamento: z.string().trim().min(2).max(80).optional(),
   anio: z.number().int().min(1990).max(2100).optional().describe("Año de publicación, firma, orden o vigencia según la fuente"),
   bpin: z.string().regex(/^\d{6,20}$/).optional(),
@@ -96,9 +97,11 @@ export function consultaInversion(entrada: Filtros) {
       const prefijo = f.fuente === "paa" ? "%" : f.fuente === "secop1" ? "" : "V1.";
       condiciones.push(`${columna} like '${prefijo}${codigo}%'`);
     } else if (campo === "bpin") condiciones.push(`${columna}=${literal(valor)}`);
-    else if (campo === "municipio" && f.fuente === "secop1" && valor.toUpperCase() === "MOCOA") {
-      condiciones.push("upper(municipio_entidad) in ('MOCOA','SAN MIGUEL DE MOCOA')");
-    } else condiciones.push(`upper(${columna})=${literal(valor.toUpperCase())}`);
+    else {
+      // Cada fuente escribe distinto el territorio: se consultan todas las formas conocidas.
+      const { variantes } = campo === "municipio" ? municipioConsultable(valor, f.departamento) : departamentoConsultable(valor);
+      condiciones.push(`upper(${columna}) in (${variantes.map(literal).join(",")})`);
+    }
   }
   if (!condiciones.length && !f.consulta) throw new Error("Indica tema, entidad, territorio, BPIN o UNSPSC");
   if (f.anio) {

@@ -69,6 +69,7 @@ siguen en `ideacion/`.
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
 opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,
 DIVIPOLA y los municipios ZOMAC. No depende de ninguna otra feature, así que cualquiera puede usarla.
+Los datos de la DIVIPOLA están en `contenido/divipola.json` porque `src/lib/territorio.ts` también los usa.
 
 `src/features/biblioteca/` gestiona la pantalla `/biblioteca` y la carga, extracción,
 clasificación y edición de los documentos que sube el equipo. Sus operaciones de gestión
@@ -230,6 +231,11 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   del DNP. Empieza con `territorio` por municipio y departamento. Usa el BPIN
   para buscar `proyectos`, `ejecucion` y `contratos_bpin`. No se excluyen proyectos
   de Obras por Impuestos. En SECOP el municipio es el de la entidad compradora.
+  Cada fuente escribe distinto el territorio, por ejemplo "Cali", "Santiago de Cali"
+  o "Valle del Guamuez/La Hormiga". `src/lib/territorio.ts` reconoce esas formas y
+  consulta todas. Con municipios homónimos pide el departamento. Los alias salen de
+  comparar las cuatro fuentes con la DIVIPOLA. La Tienda Virtual usa texto libre y
+  solo coincide con nombres escritos completos.
   Las consultas devuelven hasta cinco filas con evidencia individual por página
   y consumen una búsqueda. Las filas de Datos Abiertos sirven como antecedentes
   y se excluyen de la asignación automática de precios unitarios.

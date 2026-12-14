@@ -6,7 +6,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
 import { transcribirPdf } from "./ocr";
-import { buscarInversion, filtrosInversion } from "./inversion-publica";
+import { buscarInversion, consultaInversion, filtrosInversion } from "./inversion-publica";
 import { recuperar } from "./recuperacion";
 import { buscarUnspsc } from "./unspsc";
 import { datosAbiertos } from "./datos-abiertos";
@@ -383,6 +383,12 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
       inputSchema: filtrosInversion,
       execute: async (filtros) => {
         if (restantes() <= 0) return { error: "Agotaste las búsquedas disponibles" };
+        // Un filtro inválido o un municipio ambiguo no gasta la búsqueda.
+        try {
+          consultaInversion(filtros);
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "Filtros inválidos" };
+        }
         registro.busquedas++;
         try {
           const { documentos, ...detalle } = await buscarInversion(filtros);

@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("limita y ordena las páginas de SECOP, conserva las comillas como datos", () => {
   const { url } = consultaInversion({ fuente: "contratos", municipio: "O'Brien", anio: 2024, unspsc: "80111600", pagina: 2 });
   expect(url.pathname).toBe("/resource/jbjy-vk9h.json");
-  expect(url.searchParams.get("$where")).toContain("upper(ciudad)='O''BRIEN'");
+  expect(url.searchParams.get("$where")).toContain("upper(ciudad) in ('O''BRIEN')");
   expect(url.searchParams.get("$where")).toContain("'V1.801116%'");
   expect(url.searchParams.get("$where")).toContain("fecha_de_firma < '2025-01-01'");
   expect(url.searchParams.get("$offset")).toBe("5");
@@ -21,6 +21,17 @@ it("distingue la clase de SECOP I del producto de SECOP II", () => {
   expect(url.searchParams.get("$where")).toContain("SAN MIGUEL DE MOCOA");
   expect(url.searchParams.get("$where")).toContain("id_clase like '851115%'");
   expect(consultaInversion({ fuente: "procesos", unspsc: "85111514" }).url.searchParams.get("$where")).toContain("V1.85111514");
+});
+
+it("consulta todas las formas del municipio y del departamento según la fuente", () => {
+  const where = (f: Parameters<typeof consultaInversion>[0]) => consultaInversion(f).url.searchParams.get("$where");
+  expect(where({ fuente: "contratos", municipio: "Puerto Leguízamo" })).toContain("'LEGUÍZAMO'");
+  expect(where({ fuente: "secop1", municipio: "Villagarzón" })).toContain("'VILLA GARZÓN/VILLA AMAZONICA'");
+  expect(where({ fuente: "territorio", municipio: "Cali" })).toContain("'SANTIAGO DE CALI'");
+  expect(where({ fuente: "territorio", departamento: "Quindío" })).toContain("'QUINDIO'");
+  expect(where({ fuente: "contratos", departamento: "Bogotá" })).toContain("'DISTRITO CAPITAL DE BOGOTÁ'");
+  expect(() => consultaInversion({ fuente: "contratos", municipio: "San Andrés" })).toThrow("Indica el departamento");
+  expect(where({ fuente: "contratos", municipio: "San Andrés", departamento: "Antioquia" })).toContain("'SAN ANDRÉS DE CUERQUÍA'");
 });
 
 it("no omite filtros incompatibles ni permite consultas abiertas o páginas excesivas", () => {
