@@ -11,7 +11,7 @@ import { canalHiloIdea, edicionEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
 import { quitarCitas } from "../citas";
 import type { CampoEditable } from "../edicion";
-import { mensajesPendientes } from "@/features/conversaciones/mensajes-hilo";
+import { mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import {
   avanzar,
   clavesEditadas,

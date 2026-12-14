@@ -13,7 +13,8 @@ import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proy
 import { cn } from "@/lib/utils";
 import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloActual, type IdeacionHilo, type ModoCompositor } from "../hilo";
-import { ajusteEnCamino, mensajesPendientes, TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/mensajes-hilo";
+import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
+import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { conNota, resolverRespuestas } from "../preguntas";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";

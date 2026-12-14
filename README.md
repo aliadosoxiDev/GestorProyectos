@@ -57,10 +57,14 @@ infra/langfuse/             Langfuse local en Docker Compose (solo desarrollo)
 infra/searxng/              SearXNG local en Docker Compose: búsqueda en internet del worker local (solo desarrollo)
 ```
 
-`src/features/conversaciones/` reúne la creación y consulta de hilos, los mensajes,
-la selección de modelo, los pasos de trabajo de Hugo y los componentes que comparten
-los agentes de las distintas fases. No depende de ninguna otra feature. Las operaciones
-de edición y revisión de una idea, y los hallazgos que se suman a su informe, siguen en `ideacion/`.
+`src/features/conversaciones/` reúne la creación y consulta de hilos, lo común a sus
+mensajes (títulos, espera de respuesta, respuestas sugeridas), la selección de modelo,
+los pasos de trabajo de Hugo y los componentes que comparten los agentes de las distintas
+fases. No depende de ninguna otra feature. Cada agente guarda sus mensajes: los de
+Ideación en `mensajes_hilo`, atados a una versión de la idea (`ideacion/mensajes-hilo.ts`),
+y los de Estructuración y Formulación en `mensajes_fase` (`agentes/mensajes.ts`). Las
+operaciones de edición y revisión de una idea, y los hallazgos que se suman a su informe,
+siguen en `ideacion/`.
 
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
 opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,

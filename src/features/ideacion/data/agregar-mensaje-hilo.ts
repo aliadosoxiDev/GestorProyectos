@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
-import { datosDeMensaje } from "@/features/conversaciones/mensajes-hilo";
+import { datosDeMensaje } from "@/features/ideacion/mensajes-hilo";
 
 /**
  * - `agregado`: el mensaje quedó en el hilo.

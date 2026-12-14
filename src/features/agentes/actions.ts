@@ -6,7 +6,7 @@ import { z } from "zod";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
 import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
-import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/mensajes-hilo";
+import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
 import { faseMensaje, formulacionEditada } from "@/inngest/events";

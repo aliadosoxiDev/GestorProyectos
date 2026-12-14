@@ -1,20 +1,12 @@
 import type { DatosMensajeHilo, FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 
-/** Nombre del hilo que tiene todo proyecto: donde se ideó la primera vez. */
-export const TITULO_HILO_PRINCIPAL = "Hilo principal";
-
-/** Lo que queda en el hilo cuando el equipo detiene una respuesta de Hugo. */
-export const RESPUESTA_DETENIDA = "Respuesta detenida. Hugo no terminó de contestar este mensaje ni guardó lo que alcanzó a hacer.";
-
-const MAX_TITULO = 60;
-
-/** El título de un hilo nuevo: su primer mensaje en una línea, recortado. */
-export function tituloDeHilo(texto: string): string {
-  const linea = texto.replace(/\s+/g, " ").trim();
-  if (!linea) return "Hilo nuevo";
-  return linea.length > MAX_TITULO ? `${linea.slice(0, MAX_TITULO - 1).trimEnd()}…` : linea;
-}
+/*
+ * Los mensajes de los hilos de Ideación (`mensajes_hilo`): cada uno queda
+ * atado a la versión de la idea sobre la que se escribió. Los hilos de
+ * Estructuración y Formulación guardan los suyos en `mensajes_fase` (ver
+ * `features/agentes/mensajes.ts`).
+ */
 
 /** Un mensaje como lo guarda `mensajes_hilo` y como lo usan el hilo y Hugo. */
 export function filaAMensaje(fila: FilaMensajeHilo): MensajeHilo {

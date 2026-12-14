@@ -2,7 +2,7 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { mensajesHilo } from "@/db/schema";
-import { filaAMensaje } from "@/features/conversaciones/mensajes-hilo";
+import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 
 /** Lo que se habló sobre una versión de la idea en todos los hilos, del mensaje más antiguo al más reciente. */
 export async function listarMensajesIdeacion(ideacionId: string) {

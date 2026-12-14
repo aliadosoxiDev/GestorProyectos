@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EnCabeceraHugo } from "./cabecera-hugo";
 import { cn } from "@/lib/utils";
-import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/mensajes-hilo";
+import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 
 /** Hoy se lee la hora. Antes, el día. */
 function cuando(fecha: Date) {

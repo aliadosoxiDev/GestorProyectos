@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, ideaciones, mensajesHilo, proyectos } from "@/db/schema";
 import { cadenaDeVersiones, type VersionAnterior } from "../conversacion";
-import { filaAMensaje } from "@/features/conversaciones/mensajes-hilo";
+import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 
 /**
  * Lo que Hugo necesita para contestar en un hilo sobre una idea ya propuesta:

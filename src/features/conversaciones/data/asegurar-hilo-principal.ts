@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, type FaseHilo } from "@/db/schema";
-import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/mensajes-hilo";
+import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 
 /**
  * El hilo principal de una fase del proyecto, que se crea la primera vez que

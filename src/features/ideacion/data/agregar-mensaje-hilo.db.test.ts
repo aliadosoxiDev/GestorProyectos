@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo, type MensajeIdea, type PerfilIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { filaAMensaje } from "@/features/conversaciones/mensajes-hilo";
+import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 import { agregarMensajeHilo } from "./agregar-mensaje-hilo";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearHilo } from "@/features/conversaciones/data/crear-hilo";

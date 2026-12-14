@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
-import { ajusteEnCamino, datosDeMensaje, filaAMensaje, mensajesPendientes, tituloDeHilo } from "./mensajes-hilo";
+import { ajusteEnCamino, datosDeMensaje, filaAMensaje, mensajesPendientes } from "./mensajes-hilo";
 
 const AHORA = new Date("2026-12-11T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000).toISOString();
@@ -14,16 +14,6 @@ const mensaje = (id: string, de: MensajeIdea["de"], hiloId: string, minutos: num
   ajuste: null,
   hiloId,
   ideacionId: "a",
-});
-
-describe("tituloDeHilo", () => {
-  it("usa el primer mensaje en una línea y lo recorta", () => {
-    expect(tituloDeHilo("  ¿De dónde sale\n la población?  ")).toBe("¿De dónde sale la población?");
-    const largo = tituloDeHilo("Busca la cifra de estudiantes matriculados en las sedes rurales de Planadas según el SIMAT");
-    expect(largo.length).toBeLessThanOrEqual(60);
-    expect(largo.endsWith("…")).toBe(true);
-    expect(tituloDeHilo("   ")).toBe("Hilo nuevo");
-  });
 });
 
 describe("mensajesPendientes", () => {

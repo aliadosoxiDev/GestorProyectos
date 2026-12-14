@@ -3,9 +3,10 @@ import type { OpcionHilo } from "@/db/schema";
 /**
  * Tiempo tras el que un mensaje del equipo sin respuesta se da por perdido
  * (la corrida se perdió sin avisar): el hilo deja de esperar y se puede
- * escribir otra vez. Cubre los dos intentos de `conversar-idea`, de hasta 5
- * minutos cada uno (el `maxDuration` del endpoint de Inngest), más la cola.
- * Si aun así Hugo contesta tarde, su respuesta se descarta (ver `agregarMensajeIdea`).
+ * escribir otra vez. Vale para todos los hilos: cubre los dos intentos de
+ * `conversar-idea` y de `conversar-fase`, de hasta 5 minutos cada uno (el
+ * `maxDuration` del endpoint de Inngest), más la cola. Si aun así Hugo contesta
+ * tarde, su respuesta se descarta (ver `agregarMensajeHilo` y `agregarMensajeFase`).
  */
 export const ESPERA_RESPUESTA_HUGO_MS = 12 * 60 * 1000;
 
