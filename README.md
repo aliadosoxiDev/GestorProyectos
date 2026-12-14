@@ -217,9 +217,18 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Tavily (`TAVILY_API_KEY`). Si falla, usa SearXNG cuando está configurado.
 - **Investigación web**. Claude, DeepSeek y el worker con búsqueda pueden consultar
   el catálogo de Datos Abiertos y hasta cinco filas por consulta, y abrir HTML,
-  tablas o PDF por página o frase. En Ideación se coteja cada fragmento con el
-  texto entregado y se enlaza la página física. Las fuentes nativas de Claude
+  tablas o PDF por página o frase. En PDF horizontales el lector usa las coordenadas
+  para separar columnas. Con `tablas` muestra hasta 20 filas numéricas por lectura
+  con valores en notación colombiana. Es una heurística, conviene revisar encabezados,
+  unidades y totales en el original.
+  Cada fragmento leído lleva un identificador derivado de URL, página y texto.
+  Ideación coteja la cita y Presupuesto comprueba que el importe esté en el
+  fragmento indicado. Ambas herramientas enlazan la página física. Las fuentes nativas de Claude
   sin lectura se identifican aparte. El cotejo literal no verifica la interpretación.
+  En `buscar_web` se pueden limitar hasta cinco dominios. La búsqueda avanzada de
+  Tavily reserva dos unidades del presupuesto del turno. Si solo queda una se usa
+  la básica. Langfuse registra créditos declarados por la API o, si faltan,
+  estimados por modalidad. Los filtros de dominio se mantienen al pasar a SearXNG.
   El lector admite 15 MB, o 48 MB para PDF de dominios gov.co. Con `OCR_WEB=1`
   y llave de Anthropic puede transcribir un PDF escaneado de gov.co por turno
   (hasta 5 MB y 10 páginas). Esto consume tokens adicionales de Anthropic.

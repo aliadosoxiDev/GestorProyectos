@@ -167,7 +167,7 @@ export function modeloPorId(id: string) {
  * esas fuentes no salen en `result.sources`.
  */
 export function busquedaWeb({ maxUses }: { maxUses: number }) {
-  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0 };
+  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 };
   const { lectura, busqueda } = herramientasBusqueda({ maxBusquedas: maxUses, registro });
   if (env.IA_PROVEEDOR !== "anthropic") {
     return busqueda ? { herramientas: { ...busqueda, ...lectura }, local: registro, registro } : null;

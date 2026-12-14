@@ -13,11 +13,11 @@ export function cotejarInforme(
     secciones: informe.secciones.map((s) => ({
       ...s,
       hallazgos: s.hallazgos.map((h) => {
-        if (!h.url) return { ...h, cita: null };
+        if (!h.url) return { ...h, evidencia: null, cita: null };
         const fragmentos = lecturas.get(h.url);
-        const encontrado = h.cita && fragmentos && localizarCita(fragmentos, h.cita);
+        const encontrado = h.cita && h.evidencia && fragmentos && localizarCita(fragmentos, h.cita, h.evidencia);
         if (!encontrado) {
-          return { ...h, url: !fragmentos && nativas.has(h.url) ? h.url : null, cita: null };
+          return { ...h, evidencia: null, url: !h.evidencia && !fragmentos && nativas.has(h.url) ? h.url : null, cita: null };
         }
         const url = new URL(h.url);
         if (encontrado.pagina) url.hash = `page=${encontrado.pagina}`;

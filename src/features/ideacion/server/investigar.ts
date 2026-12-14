@@ -54,7 +54,7 @@ Cuando termines de buscar, se te pedirá el informe: cada hallazgo con la URL ex
  * modelo narra entre búsquedas y cada hallazgo queda atado a su URL.
  */
 const PEDIDO_INFORME =
-  "Terminaste de buscar. Incluye en cita el fragmento literal de 12 a 300 caracteres de la lectura. Entrega el informe con lo que encontraste: una sección por tema y en cada una solo los hallazgos que salen de una página de tus búsquedas, con su URL exacta y su fecha si la página la trae. Lo que no encontraste va solo en vacíos, no como hallazgo. No agregues datos de memoria. Escribe en español.";
+  "Terminaste de buscar. Copia en evidencia el identificador E- sin corchetes de la lectura que respalda el dato. Incluye en cita el fragmento literal de 12 a 300 caracteres de la lectura. Entrega el informe con lo que encontraste: una sección por tema y en cada una solo los hallazgos que salen de una página de tus búsquedas, con su URL exacta y su fecha si la página la trae. Lo que no encontraste va solo en vacíos, no como hallazgo. No agregues datos de memoria. Escribe en español.";
 
 export type Investigacion = {
   /** Informe en Markdown, armado por código desde la salida estructurada. Vacío si no encontró nada. */

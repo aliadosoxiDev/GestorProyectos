@@ -1,10 +1,18 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, isStepCount, Output, type ModelMessage } from "ai";
+import { z } from "zod";
+import { cotejarPrecios } from "./cotejar-precios";
 import type { Proyecto } from "@/db/schema";
 import { lineasIdentidad } from "@/features/proyectos/identidad";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../propuesta";
+
+const preciosConEvidencia = preciosEncontradosSchema.extend({
+  precios: z.array(preciosEncontradosSchema.shape.precios.element.extend({
+    evidencia: z.string().nullable().describe("Identificador E- del fragmento donde aparece el precio, null solo para fuentes nativas sin lectura."),
+  })),
+});
 
 /** Elementos por búsqueda. Más, y el modelo deja ítems sin buscar. */
 export const PRECIOS_POR_LOTE = 15;
@@ -39,7 +47,7 @@ Cómo trabajar:
 Cuando termines de buscar, se te pedirá la lista de precios.`;
 
 const PEDIDO_PRECIOS =
-  "Terminaste de buscar. Entrega los precios que encontraste: uno por ítem o cargo como máximo, con el id tal como venía en la lista, el valor como lo trae la página, si incluye IVA, la URL exacta y la fecha si la hay. Deja fuera lo que no encontraste con una página de tus búsquedas.";
+  "Terminaste de buscar. Copia en evidencia el identificador E- sin corchetes del fragmento con el valor. Entrega los precios que encontraste: uno por ítem o cargo como máximo, con el id tal como venía en la lista, el valor como lo trae la página, si incluye IVA, la URL exacta y la fecha si la hay. Deja fuera lo que no encontraste con una página de tus búsquedas.";
 
 export type PreciosBuscados = {
   precios: PreciosEncontrados["precios"];
@@ -101,6 +109,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
       if (resultado.rawFinishReason !== "pause_turn") break;
     }
     busquedas += web.registro.busquedas;
+    const nativas = new Set(fuentes);
     for (const url of web.registro.lecturas.keys()) fuentes.add(url);
 
     const salida = await generateText({
@@ -109,7 +118,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
       messages: [...mensajes, { role: "user", content: PEDIDO_PRECIOS }],
       tools: web.herramientas,
       toolChoice: "none",
-      output: Output.object({ schema: preciosEncontradosSchema }),
+      output: Output.object({ schema: preciosConEvidencia }),
       maxOutputTokens: 8_000,
       providerOptions: opcionesAnthropic({ effort: "low" }),
       telemetry: { functionId: "buscar-precios-lista" },
@@ -119,6 +128,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
       throw new Error(`La lista de precios terminó con finishReason=${salida.finishReason}`);
     }
 
-    return { precios: salida.output.precios, fuentes: [...fuentes], busquedas, usage };
+    const precios = cotejarPrecios(salida.output.precios, web.registro.lecturas, nativas);
+    return { precios, fuentes: [...fuentes], busquedas, usage };
   });
 }

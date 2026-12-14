@@ -48,7 +48,7 @@ export function textoInforme({ secciones, vacios }: InformeInvestigacion, indica
         anotar(h.dato);
         continue;
       }
-      const respaldo = h.cita ? ` Fragmento: «${h.cita}»` : indicarOrigen ? " Fuente de búsqueda sin cotejo textual." : "";
+      const respaldo = h.cita ? ` Fragmento ${h.evidencia}: «${h.cita}»` : indicarOrigen ? " Fuente de búsqueda sin cotejo textual." : "";
       lineas.push(`- ${h.dato.trim()}${respaldo} Fuente: ${h.url}${h.fecha ? ` (${h.fecha})` : ""}`);
     }
     if (lineas.length > 0) bloques.push(`## ${s.tema.trim()}\n${lineas.join("\n")}`);

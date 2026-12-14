@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals());
 const opciones = { toolCallId: "1", messages: [], context: {} };
 const url = "https://8.8.8.8/plan";
 function iniciar() {
-  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0 };
+  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 };
   return { registro, ...herramientasBusqueda({ maxBusquedas: 1, registro }) };
 }
 
@@ -18,7 +18,7 @@ it("encuentra una cifra en la página 143 y conserva el texto original", () => {
   paginas[142] = "Matrícula  rural 2025 de 450 alumnos.";
   const doc = { url, paginas, pdf: true, titulo: null };
   expect(seleccionar(doc, { frase: "matricula RURAL" }).fragmentos).toEqual([
-    { pagina: 143, texto: "Matrícula rural 2025 de 450 alumnos." },
+    { evidencia: expect.stringMatching(/^E-/), pagina: 143, texto: "Matrícula rural 2025 de 450 alumnos." },
   ]);
   expect(seleccionar(doc, { pagina: 143 }).resultado.texto).toContain("[Página 143]");
   expect(() => seleccionar(doc, { pagina: 251 })).toThrow();
@@ -74,4 +74,35 @@ it("continúa después de las primeras doce páginas con coincidencias", () => {
   const { resultado } = seleccionar(doc, { frase: "educacion" });
   expect(resultado.continuarDesdePagina).toBe(13);
   expect(seleccionar(doc, { frase: "educacion", desdePagina: 13 }).fragmentos).toHaveLength(8);
+});
+
+it("recupera cantidades por columna en cada fila de PDF y conserva los identificadores", () => {
+  const doc = { url, paginas: ["Escuelas | 4 | $70.319,00\nPuentes | 5 | 123,45", "Escuelas | 4 | $70.319,00"], pdf: true, titulo: null };
+  const { resultado, fragmentos } = seleccionar(doc, { tablas: true, frase: "escuelas" });
+  expect(resultado.filasNumericas?.[0].cantidades).toEqual([
+    { columna: 2, original: "4", valor: 4 }, { columna: 3, original: "$70.319,00", valor: 70319 },
+  ]);
+  expect(resultado.texto).not.toContain("Puentes");
+  expect(fragmentos[0].evidencia).not.toBe(fragmentos[1].evidencia);
+  expect(seleccionar(doc, { pagina: 2 }).fragmentos[0].evidencia).toBe(fragmentos[1].evidencia);
+});
+
+it("respeta el presupuesto al buscar en paralelo y descarta dominios imitadores", async () => {
+  const fetch = vi.fn(async () => Response.json({
+    usage: { credits: 2 }, results: [{ url: "https://www.dane.gov.co/a" }, { url: "https://falsodane.gov.co/b" }],
+  }));
+  vi.stubGlobal("fetch", fetch);
+  const { registro } = iniciar();
+  const { busqueda } = herramientasBusqueda({ maxBusquedas: 2, registro });
+  const buscar = busqueda!.buscar_web.execute!;
+  const [, segunda] = await Promise.all([
+    buscar({ consulta: "educación", avanzada: true, dominios: ["dane.gov.co"] }, opciones),
+    buscar({ consulta: "Mocoa" }, opciones),
+  ]);
+  expect(segunda).toHaveProperty("error");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const init = (fetch.mock.calls[0] as unknown[])[1] as RequestInit;
+  expect(JSON.parse(String(init.body))).toMatchObject({ search_depth: "advanced", include_domains: ["dane.gov.co"], include_usage: true });
+  expect(registro.creditosTavily).toBe(2);
+  expect([...registro.fuentes.keys()]).toEqual(["https://www.dane.gov.co/a"]);
 });

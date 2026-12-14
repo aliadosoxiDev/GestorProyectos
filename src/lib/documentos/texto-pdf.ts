@@ -1,5 +1,6 @@
 import "server-only";
-import { extractText, getDocumentProxy } from "unpdf";
+import { lineasConColumnas } from "./columnas-pdf";
+import { getDocumentProxy } from "unpdf";
 
 /**
  * Letras y dígitos por página por debajo de los cuales un PDF se trata como
@@ -37,8 +38,19 @@ export async function paginasPdf(contenido: Uint8Array): Promise<string[]> {
   // original puede ir al modelo como archivo.
   const pdf = await getDocumentProxy(contenido.slice(), { maxImageSize: 16_777_216 });
   try {
-    const { text } = await extractText(pdf);
-    return text as string[];
+    const paginas: string[] = [];
+    for (let numero = 1; numero <= pdf.numPages; numero++) {
+      const pagina = await pdf.getPage(numero);
+      const { items } = await pagina.getTextContent();
+      const trozos = items.filter((item) => "str" in item);
+      // En texto girado las coordenadas horizontales no representan columnas.
+      const girado = pagina.rotate || trozos.some((t) => Math.abs(t.transform[1]) > Math.abs(t.transform[0]));
+      paginas.push(girado
+        ? trozos.map((t) => t.str + (t.hasEOL ? "\n" : " ")).join("")
+        : lineasConColumnas(trozos).join("\n"));
+      pagina.cleanup();
+    }
+    return paginas;
   } finally {
     await pdf.loadingTask.destroy();
   }
