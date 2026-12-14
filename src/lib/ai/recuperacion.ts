@@ -109,6 +109,34 @@ async function proveedor(): Promise<Vectorizar | null> {
   };
 }
 
+/**
+ * Palabras de la consulta que no aparecen en ningún resultado, ni literales ni
+ * por su grupo de conceptos. La búsqueda siempre devuelve algo: si de
+ * "acueducto veredal Sibundoy" solo "acueducto" tuvo coincidencias, los
+ * resultados no responden la pregunta completa y hay que decirlo. Una palabra
+ * presente en un solo resultado no se reporta, porque ahí el problema es de
+ * orden. Sin resultados devuelve vacío. Adaptado de
+ * `licitarus:lib/secop/terminos-cobertura.ts`.
+ */
+export function terminosSinCobertura(consulta: string, textos: string[], ignorar: string[] = []) {
+  if (!textos.length) return [];
+  const presentes = new Set(textos.flatMap(terminos));
+  const temas = new Set([...presentes].map((t) => concepto.get(t)));
+  const omitidos = new Set(ignorar.flatMap(terminos));
+  const vistos = new Set<string>();
+  const huerfanas: string[] = [];
+  for (const palabra of consulta.split(/\s+/)) {
+    const [t] = terminos(palabra);
+    // Números sueltos son años o importes, no un tema.
+    if (!t || /^\d+$/.test(t) || omitidos.has(t) || vistos.has(t)) continue;
+    vistos.add(t);
+    const cubierta = presentes.has(t) || (concepto.has(t) && temas.has(concepto.get(t)));
+    if (!cubierta) huerfanas.push(palabra.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ""));
+    if (huerfanas.length >= 3) break;
+  }
+  return huerfanas;
+}
+
 /** Parámetros usuales de BM25: saturación de la frecuencia y peso de la longitud del fragmento. */
 const K1 = 1.2;
 const B = 0.75;
@@ -207,5 +235,5 @@ export async function recuperar(
     resultados.push(tramo);
     if (resultados.length >= max) break;
   }
-  return { motor, resultados };
+  return { motor, resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
 }

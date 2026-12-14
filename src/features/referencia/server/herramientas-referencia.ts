@@ -69,6 +69,7 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
         "Busca palabras en toda la biblioteca de referencia de Aliados Oxi y devuelve los fragmentos donde aparecen, con documento y página. " +
         "Úsala cuando no sepas en qué documento o numeral está algo (por ejemplo 'certificado uso del suelo' o 'póliza de cumplimiento'). " +
         "Busca sin tildes y por conceptos si faltan coincidencias. Usa la huella para comprobar la versión al leer. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
+        "Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. " +
         "Si la pregunta es qué exige la norma, filtra con `tipos` (por ejemplo ['normativa', 'lista', 'concepto']): así los ejemplos de proyectos no ocupan los resultados.",
       inputSchema: z.object({
         consulta: z.string().trim().min(2).max(300).describe("Palabras a buscar, como aparecerían en la norma."),
@@ -111,12 +112,12 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
           });
           return { motor: "literal", encontrados: resultados.length, resultados };
         }
-        const { motor, resultados } = await recuperar(textos.map(({ pieza, texto }) => ({
+        const { motor, resultados, sinCobertura } = await recuperar(textos.map(({ pieza, texto }) => ({
           documento: pieza.id, titulo: pieza.titulo, version: pieza.version, texto,
         })), consulta);
         return {
           motor, encontrados: resultados.length,
-          resultados,
+          resultados, sinCobertura,
           ...(resultados.length === 0
             ? { aviso: "Sin coincidencias. Prueba con otras palabras o lee el documento que debería traerlo antes de concluir que la norma no lo exige." }
             : {}),

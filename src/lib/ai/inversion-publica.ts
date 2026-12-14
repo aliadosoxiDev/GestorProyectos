@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { objetoCompatible, recuperar } from "./recuperacion";
+import { objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
 import { consultarSocrata } from "./datos-abiertos";
+import { prefijoUnspsc } from "./unspsc";
 import { departamentoConsultable, municipioConsultable } from "@/lib/territorio";
 import type { DocumentoWeb } from "./lectura-web";
 
@@ -74,7 +75,8 @@ export const filtrosInversion = z.object({
   departamento: z.string().trim().min(2).max(80).optional(),
   anio: z.number().int().min(1990).max(2100).optional().describe("Año de publicación, firma, orden o vigencia según la fuente"),
   bpin: z.string().regex(/^\d{6,20}$/).optional(),
-  unspsc: z.string().regex(/^\d{6}(?:\d{2})?$/).optional().describe("Clase de seis dígitos o código de ocho"),
+  unspsc: z.string().trim().refine((c) => prefijoUnspsc(c) !== null, "Código UNSPSC de 2, 4, 6 u 8 dígitos").optional()
+    .describe("Segmento (2 dígitos), familia (4), clase (6) o código de 8. Un código que termina en 00 cubre todo su nivel"),
   pagina: z.number().int().min(1).max(20).optional(),
 });
 
@@ -93,9 +95,13 @@ export function consultaInversion(entrada: Filtros) {
     const columna = fuente[campo];
     if (!columna) throw new Error(`La fuente ${f.fuente} no admite el filtro ${campo}`);
     if (campo === "unspsc") {
-      const codigo = f.fuente === "secop1" || (valor.endsWith("00") && valor.length === 8) ? valor.slice(0, 6) : valor;
-      const prefijo = f.fuente === "paa" ? "%" : f.fuente === "secop1" ? "" : "V1.";
-      condiciones.push(`${columna} like '${prefijo}${codigo}%'`);
+      // El esquema ya validó el código, así que el prefijo solo tiene dígitos.
+      const prefijo = prefijoUnspsc(valor)!;
+      // SECOP I guarda la clase (6 dígitos), SECOP II el código con "V1." y el
+      // plan anual una lista separada por punto y coma.
+      if (f.fuente === "secop1") condiciones.push(`${columna} like '${prefijo.slice(0, 6)}%'`);
+      else if (f.fuente === "paa") condiciones.push(`(${columna} like '${prefijo}%' OR ${columna} like '%;${prefijo}%')`);
+      else condiciones.push(`${columna} like 'V1.${prefijo}%'`);
     } else if (campo === "bpin") condiciones.push(`${columna}=${literal(valor)}`);
     else {
       // Cada fuente escribe distinto el territorio: se consultan todas las formas conocidas.
@@ -139,7 +145,11 @@ export async function buscarInversion(f: Filtros) {
   });
   const pagina = f.pagina ?? 1;
   const siguiente = filas.length > lote && pagina < 20 ? pagina + 1 : null;
-  if (!f.similaresA) return { documentos, siguiente };
+  // El territorio ya va como filtro: no es una palabra que deba aparecer en el texto.
+  const cobertura = (tema: string | undefined, docs: DocumentoWeb[]) => tema
+    ? terminosSinCobertura(tema, docs.map((d) => d.paginas[0]), [f.municipio, f.departamento].filter((v) => v !== undefined))
+    : [];
+  if (!f.similaresA) return { documentos, siguiente, sinCobertura: cobertura(f.consulta, documentos) };
   // Ordena por el objeto de la contratación, sin usar cifras ni nombres de proveedores como señal.
   const candidatos = filas.slice(0, lote).map((fila, i) => ({
     documento: String(i), titulo: fuente.nombre, version: null,
@@ -150,7 +160,8 @@ export async function buscarInversion(f: Filtros) {
   const necesidad = f.similaresA;
   const compatibles = candidatos.filter((c) => objetoCompatible(necesidad, c.texto));
   const { motor, resultados } = await recuperar(compatibles, necesidad, 5);
-  return { documentos: resultados.map((r) => documentos[Number(r.documento)]), siguiente, motor, examinados: candidatos.length };
+  const elegidos = resultados.map((r) => documentos[Number(r.documento)]);
+  return { documentos: elegidos, siguiente, motor, examinados: candidatos.length, sinCobertura: cobertura(necesidad, elegidos) };
 }
 
 /** Comprueba la estructura pública que consume cada conector sin descargar registros. */

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { buscarInversion, consultaInversion } from "./inversion-publica";
-import { buscarUnspsc } from "./unspsc";
+import { buscarUnspsc, prefijoUnspsc } from "./unspsc";
 
 vi.mock("@/env", () => ({ env: {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -34,6 +34,26 @@ it("consulta todas las formas del municipio y del departamento según la fuente"
   expect(where({ fuente: "contratos", municipio: "San Andrés", departamento: "Antioquia" })).toContain("'SAN ANDRÉS DE CUERQUÍA'");
 });
 
+it("filtra UNSPSC según el nivel del código y el formato de cada fuente", () => {
+  const where = (fuente: "secop1" | "contratos" | "paa", unspsc: string) => consultaInversion({ fuente, unspsc }).url.searchParams.get("$where");
+  expect(where("contratos", "80110000")).toContain("like 'V1.8011%'");
+  expect(where("contratos", "8011")).toContain("like 'V1.8011%'");
+  expect(where("contratos", "V1.80111601")).toContain("like 'V1.80111601%'");
+  expect(where("secop1", "72000000")).toContain("id_clase like '72%'");
+  expect(where("secop1", "80111601")).toContain("id_clase like '801116%'");
+  expect(where("paa", "80111600")).toContain("(categorias_unspsc like '801116%' OR categorias_unspsc like '%;801116%')");
+  expect(() => consultaInversion({ fuente: "contratos", unspsc: "8011' OR 1=1" })).toThrow();
+  expect(prefijoUnspsc("801")).toBeNull();
+});
+
+it("avisa las palabras de la necesidad que ningún antecedente contiene, sin contar el territorio", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json([
+    { id_contrato: "1", objeto_del_contrato: "Construcción de acueducto en Mocoa" },
+  ])));
+  const resultado = await buscarInversion({ fuente: "contratos", municipio: "Mocoa", similaresA: "acueducto veredal Mocoa" });
+  expect(resultado.sinCobertura).toEqual(["veredal"]);
+});
+
 it("no omite filtros incompatibles ni permite consultas abiertas o páginas excesivas", () => {
   expect(() => consultaInversion({ fuente: "proyectos", municipio: "Mocoa" })).toThrow("municipio");
   expect(() => consultaInversion({ fuente: "ejecucion", anio: 2024 })).toThrow();
@@ -56,13 +76,16 @@ it("distingue una fuente caída de una búsqueda sin resultados", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("", { status: 400 })).mockResolvedValueOnce(Response.json([])));
   const fuente = "paa";
   await expect(buscarInversion({ fuente, consulta: "Mocoa" })).rejects.toThrow("400");
-  expect(await buscarInversion({ fuente, consulta: "Mocoa" })).toEqual({ documentos: [], siguiente: null });
+  expect(await buscarInversion({ fuente, consulta: "Mocoa" })).toEqual({ documentos: [], siguiente: null, sinCobertura: [] });
 });
 
 it("identifica la clase de un producto sin inventar su denominación individual", () => {
   expect(buscarUnspsc("V1.10101514")[0]?.codigo).toBe("10101500");
   expect(buscarUnspsc("animales de granja")[0]?.codigo).toBe("10101500");
   expect(buscarUnspsc("99999999")).toEqual([]);
+  const familia = buscarUnspsc("8011");
+  expect(familia.length).toBeGreaterThan(1);
+  expect(familia.every((c) => c.codigo.startsWith("8011"))).toBe(true);
 });
 
 it("ordena contratos comparables solo entre candidatos de la selección y mantiene su evidencia", async () => {

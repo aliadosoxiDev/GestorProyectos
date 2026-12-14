@@ -240,6 +240,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   y consumen una búsqueda. Las filas de Datos Abiertos sirven como antecedentes
   y se excluyen de la asignación automática de precios unitarios.
   `consultar_unspsc` busca clases por tema o código sin llamadas externas.
+  El filtro UNSPSC respeta el nivel del código: segmento (2 dígitos), familia (4),
+  clase (6) o producto (8). `80110000` cubre la familia 8011 completa.
   `contenido/unspsc.json` es una copia del catálogo de Licitarus derivado de
   SECOP I (f789-7hwg). No certifica códigos de producto ni se actualiza solo.
   En `buscar_web` se pueden limitar hasta cinco dominios. La búsqueda avanzada de
@@ -259,6 +261,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   En biblioteca, `buscarEnReferencia` conserva la búsqueda literal y recurre
   a conceptos cuando no hay coincidencias o al pedir `porConceptos`. La huella
   del texto permite comprobar la versión antes de ampliar una lectura.
+  Las búsquedas devuelven `sinCobertura` con las palabras de la consulta que
+  ningún resultado contiene, ni literal ni por concepto, para que el modelo
+  diga que los resultados no responden la pregunta completa.
   `leer_pagina` admite `tema`. En `consultar_inversion_publica`, `similaresA`
   compara hasta 40 antecedentes por página dentro de los filtros. Devuelve
   hasta cinco candidatos, no una evaluación de equivalencia técnica.

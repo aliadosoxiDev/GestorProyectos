@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fragmentar, huellaTexto, objetoCompatible, recuperar } from "./recuperacion";
+import { fragmentar, huellaTexto, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
 
 vi.mock("@/env", () => ({ env: { EMBEDDINGS_URL: "http://localhost:8080/v1/embeddings", EMBEDDINGS_MODELO: "prueba" } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -44,4 +44,13 @@ it("distingue bienes, sectores y contratos de interventoría", () => {
   expect(objetoCompatible(solicitud, "Dotación de computadores para colegios")).toBe(false);
   expect(objetoCompatible(solicitud, "Mobiliario para un hospital")).toBe(false);
   expect(objetoCompatible(solicitud, "Interventoría de dotación de mobiliario escolar")).toBe(false);
+});
+
+it("reporta solo palabras ausentes de todos los resultados, por término y por concepto", async () => {
+  const textos = ["Suministro de pupitres para aulas", "Reparación de cubiertas"];
+  expect(terminosSinCobertura("mobiliario escolar veredal 2025", textos)).toEqual(["veredal"]);
+  expect(terminosSinCobertura("cubiertas en Mocoa", textos, ["Mocoa"])).toEqual([]);
+  expect(terminosSinCobertura("cualquier cosa", [])).toEqual([]);
+  const { sinCobertura } = await recuperar([doc], "pupitres de madera", 8, null);
+  expect(sinCobertura).toEqual(["madera"]);
 });

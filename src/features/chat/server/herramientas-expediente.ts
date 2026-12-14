@@ -8,7 +8,7 @@ import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 export function herramientasExpediente(textos: TextoConsultable[]) {
   return {
     buscarEnExpediente: tool({
-      description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto.",
+      description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa.",
       inputSchema: z.object({
         consulta: z.string().trim().min(2).max(300),
         documento: z.string().optional().describe("Id exacto de una búsqueda anterior o nombre de archivo"),
