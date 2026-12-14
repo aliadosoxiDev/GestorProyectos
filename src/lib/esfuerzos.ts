@@ -15,6 +15,22 @@ export function esfuerzoPorDefecto(esfuerzos: readonly Esfuerzo[]): Esfuerzo {
 }
 
 /**
+ * El esfuerzo con que corre un modelo: el pedido si el modelo lo distingue, si
+ * no `preferido` (el del agente) si lo distingue, y si no el nivel por defecto
+ * del modelo.
+ */
+export function esfuerzoElegido(esfuerzos: readonly Esfuerzo[], pedido: Esfuerzo | undefined, preferido?: Esfuerzo): Esfuerzo {
+  if (pedido && esfuerzos.includes(pedido)) return pedido;
+  if (preferido && esfuerzos.includes(preferido)) return preferido;
+  return esfuerzoPorDefecto(esfuerzos);
+}
+
+/** El nivel más bajo que distingue un modelo, o `respaldo` si no distingue ninguno. */
+export function esfuerzoMinimo(esfuerzos: readonly Esfuerzo[], respaldo: Esfuerzo): Esfuerzo {
+  return Object.values(ESFUERZOS).find((e) => esfuerzos.includes(e)) ?? respaldo;
+}
+
+/**
  * Modelo que se puede elegir en el chat o en un agente: `id` va a la API,
  * `nombre` y `logo` (del proveedor, o null si no se reconoce) a la pantalla, y
  * `esfuerzos` son los niveles que el modelo distingue, de menor a mayor.

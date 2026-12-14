@@ -67,3 +67,13 @@ export async function modelosElegibles(): Promise<OpcionModelo[]> {
     };
   });
 }
+
+/**
+ * La opción que corresponde a un id elegido en la barra: la suya si está entre
+ * los elegibles, si no la de por defecto (la primera). Null si no hay ninguna,
+ * como cuando el worker local no responde.
+ */
+export async function opcionElegible(id: string | undefined): Promise<OpcionModelo | null> {
+  const opciones = await modelosElegibles();
+  return opciones.find((o) => o.id === id) ?? opciones[0] ?? null;
+}
