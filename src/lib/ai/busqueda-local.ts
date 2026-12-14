@@ -379,6 +379,8 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         "Consulta fuentes colombianas. Para DNP busca territorio por municipio y luego proyectos, ejecucion o contratos_bpin por BPIN. " +
         "Para SECOP usa secop1, procesos o contratos de SECOP II. Para órdenes usa tienda y para planes anuales paa. " +
         "Municipio y departamento en SECOP y tienda corresponden al comprador. UNSPSC sirve en SECOP y paa. " +
+        "En SECOP, una entidad de orden nacional contrata desde su sede, así que su municipio no indica dónde se ejecuta. " +
+        "El lugar de ejecución solo consta si el objeto lo declara. Las territoriales suelen ejecutar en su territorio. " +
         "Cita la URL y el identificador E- de la fila. Los totales y planes son antecedentes, nunca precios unitarios. " +
         "Comprueba fecha, vigencia y estado. Hasta cinco filas por página, sin inferir totales de la muestra. " +
         "Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa.",

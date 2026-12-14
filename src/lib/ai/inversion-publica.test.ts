@@ -14,6 +14,10 @@ it("limita y ordena las páginas de SECOP, conserva las comillas como datos", ()
   expect(url.searchParams.get("$offset")).toBe("5");
   expect(url.searchParams.get("$order")).toBe("fecha_de_firma DESC,:id");
   expect(url.searchParams.get("$select")).not.toContain("cuenta");
+  // El orden de la entidad dice si el municipio es solo la sede de una entidad nacional.
+  expect(url.searchParams.get("$select")).toContain(",orden,");
+  expect(consultaInversion({ fuente: "procesos", consulta: "vía" }).url.searchParams.get("$select")).toContain("ordenentidad");
+  expect(consultaInversion({ fuente: "secop1", consulta: "vía" }).url.searchParams.get("$select")).toContain("orden_entidad");
 });
 
 it("distingue la clase de SECOP I del producto de SECOP II", () => {

@@ -231,6 +231,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   del DNP. Empieza con `territorio` por municipio y departamento. Usa el BPIN
   para buscar `proyectos`, `ejecucion` y `contratos_bpin`. No se excluyen proyectos
   de Obras por Impuestos. En SECOP el municipio es el de la entidad compradora.
+  Las filas de SECOP traen el orden de la entidad (`orden_entidad`, `ordenentidad`
+  u `orden`). Una entidad nacional contrata desde su sede, así que su municipio
+  no indica dónde se ejecuta. El dato no es exacto: SECOP II marca como nacional
+  a corporaciones regionales como CORPOAMAZONIA.
   Cada fuente escribe distinto el territorio, por ejemplo "Cali", "Santiago de Cali"
   o "Valle del Guamuez/La Hormiga". `src/lib/territorio.ts` reconoce esas formas y
   consulta todas. Con municipios homónimos pide el departamento. Los alias salen de

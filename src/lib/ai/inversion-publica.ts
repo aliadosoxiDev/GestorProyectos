@@ -22,17 +22,17 @@ type Fuente = {
 const fuentes: Record<string, Fuente> = {
   secop1: {
     id: "f789-7hwg", nombre: "SECOP I, procesos",
-    columnas: "numero_de_constancia,nombre_entidad,departamento_entidad,municipio_entidad,estado_del_proceso,fecha_de_cargue_en_el_secop,id_clase,cuantia_proceso,cuantia_contrato,moneda,codigo_bpin,ruta_proceso_en_secop_i,detalle_del_objeto_a_contratar",
+    columnas: "numero_de_constancia,nombre_entidad,departamento_entidad,municipio_entidad,orden_entidad,estado_del_proceso,fecha_de_cargue_en_el_secop,id_clase,cuantia_proceso,cuantia_contrato,moneda,codigo_bpin,ruta_proceso_en_secop_i,detalle_del_objeto_a_contratar",
     fecha: "fecha_de_cargue_en_el_secop", municipio: "municipio_entidad", departamento: "departamento_entidad", bpin: "codigo_bpin", unspsc: "id_clase",
   },
   procesos: {
     id: "p6dx-8zbt", nombre: "SECOP II, procesos",
-    columnas: "id_del_proceso,entidad,departamento_entidad,ciudad_entidad,fecha_de_publicacion_del,estado_del_procedimiento,codigo_principal_de_categoria,precio_base,valor_total_adjudicacion,urlproceso,nombre_del_procedimiento",
+    columnas: "id_del_proceso,entidad,departamento_entidad,ciudad_entidad,ordenentidad,fecha_de_publicacion_del,estado_del_procedimiento,codigo_principal_de_categoria,precio_base,valor_total_adjudicacion,urlproceso,nombre_del_procedimiento",
     fecha: "fecha_de_publicacion_del", municipio: "ciudad_entidad", departamento: "departamento_entidad", unspsc: "codigo_principal_de_categoria",
   },
   contratos: {
     id: "jbjy-vk9h", nombre: "SECOP II, contratos",
-    columnas: "id_contrato,proceso_de_compra,nombre_entidad,departamento,ciudad,fecha_de_firma,estado_contrato,codigo_de_categoria_principal,valor_del_contrato,urlproceso,objeto_del_contrato",
+    columnas: "id_contrato,proceso_de_compra,nombre_entidad,departamento,ciudad,orden,fecha_de_firma,estado_contrato,codigo_de_categoria_principal,valor_del_contrato,urlproceso,objeto_del_contrato",
     fecha: "fecha_de_firma", municipio: "ciudad", departamento: "departamento", unspsc: "codigo_de_categoria_principal",
   },
   proyectos: {
