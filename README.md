@@ -225,7 +225,12 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   Cada fragmento leído lleva un identificador derivado de URL, página y texto.
   Ideación coteja la cita y Presupuesto comprueba que el importe esté en el
   fragmento indicado. Ambas herramientas enlazan la página física. Las fuentes nativas de Claude
-  sin lectura se identifican aparte. El cotejo literal no verifica la interpretación.
+  sin lectura se identifican aparte. La cita se acepta tal cual o, si el modelo corrigió
+  tildes, mayúsculas o comillas, sin esas diferencias. El cotejo no verifica la
+  interpretación, pero una cifra del dato que no está en la cita queda anotada en el hallazgo.
+  `pnpm eval:investigacion <proyectoId...>` investiga proyectos reales sin tocar la base
+  y reporta qué parte de los hallazgos conserva su cita, cuántos pasan a *Sin confirmar*
+  y, con `--esperados`, si el informe trae los datos que debería. Gasta búsquedas y tokens.
   `consultar_inversion_publica` consulta SECOP I, procesos y contratos de SECOP II,
   planes anuales de adquisiciones, órdenes de la Tienda Virtual y cuatro conjuntos
   del DNP. `proyectos` acepta municipio o departamento: trae los BPIN del

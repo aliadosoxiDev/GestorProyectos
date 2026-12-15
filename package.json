@@ -47,6 +47,7 @@
     "referencia:subir:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx scripts/referencia-subir.ts",
     "test:db": "vitest run --config vitest.db.config.mts",
     "eval:recuperacion": "EVAL_DETALLE=1 vitest run src/features/referencia/server/buscar-en-biblioteca.evaluacion.test.ts --silent=false",
+    "eval:investigacion": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-investigacion.ts",
     "eval:estabilidad": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-estabilidad.ts"
   },
   "dependencies": {

@@ -8,12 +8,40 @@ export type Fragmento = { soloReferencia?: boolean; evidencia: string; pagina: n
 const plegar = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const compacto = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** La cita debe estar en un solo fragmento entregado, sin unir páginas ni omitir signos. */
+/** Comillas y apóstrofos tipográficos a su forma recta, para no confundirlos con un cambio de texto. */
+const signosRectos = (s: string) => s.replace(/[“”«»„]/g, "\"").replace(/[‘’‚`´]/g, "'");
+const plegado = (s: string) => plegar(compacto(signosRectos(s)));
+
+/**
+ * La cita debe estar en un solo fragmento entregado, sin unir páginas ni omitir
+ * palabras. Primero se busca tal cual. Si no está, se compara sin mayúsculas,
+ * tildes ni comillas tipográficas: el modelo suele corregir un carácter mal
+ * extraído del PDF, y eso no cambia el dato. `exacta` dice cuál de las dos coincidió.
+ */
 export function localizarCita(fragmentos: Fragmento[], cita: string, evidencia: string) {
   const frase = compacto(cita);
-  return frase.length >= 12 && frase.length <= 300
-    ? fragmentos.find((f) => f.evidencia === evidencia && compacto(f.texto).includes(frase))
-    : undefined;
+  if (frase.length < 12 || frase.length > 300) return undefined;
+  const candidatos = fragmentos.filter((f) => f.evidencia === evidencia);
+  const literal = candidatos.find((f) => compacto(f.texto).includes(frase));
+  if (literal) return { ...literal, exacta: true };
+  const flexible = candidatos.find((f) => plegado(f.texto).includes(plegado(frase)));
+  return flexible && { ...flexible, exacta: false };
+}
+
+/** Número sin separadores: «45.123», «45 123» y «45123» quedan iguales. */
+const cifrasDe = (s: string) =>
+  (s.replace(/(\d)\s(?=\d{3}(?!\d))/g, "$1").replace(/(\d)[.,'](?=\d)/g, "$1").match(/\d+/g) ?? [])
+    .map((n) => n.replace(/^0+(?=\d)/, ""));
+
+/**
+ * Cifras del dato que no aparecen en la cita ni en la fecha. Que la cita exista
+ * en la página no prueba que el dato salga de ella: si el dato dice 32 % y la
+ * cita dice 23 %, aquí se nota. Una conversión legítima (de pesos a millones,
+ * un redondeo) también aparece, porque la comparación es literal.
+ */
+export function cifrasSinRespaldo(dato: string, cita: string, fecha: string | null = null) {
+  const respaldo = new Set([...cifrasDe(cita), ...cifrasDe(fecha ?? "")]);
+  return [...new Set(cifrasDe(dato))].filter((n) => !respaldo.has(n));
 }
 
 export function crearFragmento(doc: DocumentoWeb, pagina: number | null, texto: string): Fragmento {

@@ -4,7 +4,7 @@ import { generateText, isStepCount, Output, type ModelMessage } from "ai";
 import type { Proyecto } from "@/db/schema";
 import { descripcionBusqueda } from "@/lib/descripcion-busqueda";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
-import { cotejarInforme } from "./cotejar-informe";
+import { cotejarInforme, type DiagnosticoCotejo } from "./cotejar-informe";
 import { depurarFuentes, textoInforme } from "../investigacion";
 import { informeInvestigacionSchema } from "../schemas";
 import { textoFicha } from "./ficha";
@@ -67,6 +67,8 @@ export type Investigacion = {
   /** Lo que el agente buscó, en orden, para la traza. */
   consultas: string[];
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+  /** Qué pasó con cada hallazgo en el cotejo. `urlNoConsultada` ya está contado en `sinUrl`. */
+  cotejo: DiagnosticoCotejo & { urlNoConsultada: number };
 };
 
 /**
@@ -161,9 +163,11 @@ export async function investigarTerritorio(
     // Una URL que no salió en las búsquedas no cuenta como fuente.
     const { informe, sinVerificar } = depurarFuentes(salida.output, fuentes.keys());
     if (sinVerificar > 0) console.warn(`investigar: ${sinVerificar} hallazgos citaban una URL que no se consultó`);
+    const cotejado = cotejarInforme(informe, web.registro.lecturas, nativas);
 
     return {
-      informe: textoInforme(cotejarInforme(informe, web.registro.lecturas, nativas), true),
+      informe: textoInforme(cotejado.informe, true),
+      cotejo: { ...cotejado.diagnostico, urlNoConsultada: sinVerificar },
       fuentes: [...fuentes].map(([url, titulo]) => ({ url, titulo })),
       busquedas,
       consultas,

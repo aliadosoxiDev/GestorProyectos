@@ -24,7 +24,8 @@ expediente, se crea en Estructuración y no pasa por aquí.
      salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
      lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe
      mientras busca se descarta. Para las páginas leídas, el código coteja URL, identificador
-     de evidencia y fragmento literal. La página física del PDF la aporta el lector. Las
+     de evidencia y fragmento literal (sin distinguir tildes, mayúsculas ni comillas). Si una
+     cifra del dato no aparece en la cita, el hallazgo lo dice. La página física del PDF la aporta el lector. Las
      fuentes nativas de Claude sin lectura se indican aparte. Los hallazgos que pierden
      la fuente van a *Sin confirmar* junto con los vacíos. Para los antecedentes de inversión
      se pueden consultar el DNP y SECOP y comparar hasta 40 candidatos por página con

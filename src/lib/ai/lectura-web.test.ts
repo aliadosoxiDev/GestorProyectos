@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { datosAbiertos } from "./datos-abiertos";
 import { separarOcr, cuerpoLimitado, herramientasBusqueda, type RegistroBusquedaLocal } from "./busqueda-local";
-import { seleccionar } from "./lectura-web";
+import { cifrasSinRespaldo, seleccionar } from "./lectura-web";
 
 vi.mock("@/env", () => ({ env: { TAVILY_API_KEY: "prueba", SEARXNG_URL: "http://localhost:8890" } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -121,4 +121,12 @@ it("asigna una evidencia por fila y comparte el límite con la búsqueda web", a
   expect(resultado).toMatchObject({ filas: [expect.stringContaining(filas[0].evidencia), expect.stringContaining(filas[1].evidencia)] });
   expect(await busqueda!.buscar_web.execute!({ consulta: "Mocoa" }, opciones)).toHaveProperty("error");
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("compara cifras sin importar los separadores de miles ni los decimales", () => {
+  expect(cifrasSinRespaldo("45.123 habitantes", "45 123 habitantes")).toEqual([]);
+  expect(cifrasSinRespaldo("1,5 km de vía", "1.5 kilómetros")).toEqual([]);
+  expect(cifrasSinRespaldo("32 % en 2024", "del 23 %", "2024")).toEqual(["32"]);
+  // Dos números seguidos en una tabla no se funden en uno.
+  expect(cifrasSinRespaldo("12 sedes", "Sedes 12 15 20")).toEqual([]);
 });
