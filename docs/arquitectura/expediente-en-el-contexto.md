@@ -26,6 +26,26 @@ Si se configura un servicio de embeddings, se le envían la consulta y hasta 24 
 para reordenarlos. Si falla se usa el resultado local. El chat de cartera no recibe las
 herramientas del expediente.
 
+Con `EMBEDDINGS_URL` y `EMBEDDINGS_MODELO`, `pnpm eval:recuperacion` mide también el camino
+híbrido y guarda los vectores en `node_modules/.cache/embeddings-eval`. En diciembre de 2026 se
+midió con bge-m3 local (llama.cpp en Docker) sobre las 22 preguntas:
+
+| Variante | En 1 | En 3 | En 8 | MRR |
+| --- | --- | --- | --- | --- |
+| BM25 | 32 % | 45 % | 73 % | 0,43 |
+| Reordenar 24 candidatos (actual) | 27 % | 64 % | 73 % | 0,45 |
+| Reordenar 50 candidatos | 27 % | 64 % | 77 % | 0,46 |
+| Solo vectores, todo el corpus | 23 % | 55 % | 73 % | 0,43 |
+| Fusión por rangos (RRF, k=20) de BM25 y vectores | 36 % | 59 % | 82 % | 0,51 |
+
+Reordenar los 24 primeros tiene techo: solo 17 de las 22 preguntas tienen su pasaje entre esos
+candidatos. Las que faltan quedan en las posiciones 25 a 28 de BM25 o más allá de la 200, donde
+solo las alcanza una búsqueda por vectores en todo el corpus. La fusión necesita los vectores
+de todos los fragmentos (2.250 en la biblioteca), así que conviene calcularlos una vez por versión
+del texto. Con 22 preguntas, y la variante elegida entre cuatro sobre esas mismas preguntas, la
+diferencia es de una o dos preguntas. Hay que confirmarla con preguntas apartadas antes de
+cambiar la herramienta.
+
 ## Presupuesto
 
 `presupuestoExpediente` en `src/lib/ai/models.ts` dice cuánto cabe:

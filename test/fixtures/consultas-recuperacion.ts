@@ -25,7 +25,8 @@ export const consultasRecuperacion: ConsultaEsperada[] = [
   { consulta: "rellenos sanitarios y manejo de basuras", esperados: [{ documento: "anexo-1-requisitos-viabilidad/01-agua-potable", contiene: "residuos sólidos" }] },
   { consulta: "se puede financiar alumbrado público", esperados: [{ documento: "anexo-1-requisitos-viabilidad/02-energia", contiene: "exclusivos de alumbrado público" }] },
   { consulta: "respaldo eléctrico para los equipos de internet", esperados: [{ documento: "anexo-1-requisitos-viabilidad/07-tecnologias", contiene: "autonomía mínima de 4 horas" }] },
-  { consulta: "proyectos de frontera y la cancillería", esperados: [{ documento: "anexo-1-requisitos-viabilidad/05-bienes-publicos", contiene: "Ministerio de Relaciones Exteriores" }] },
+  // El mismo requisito está en varios anexos sectoriales.
+  { consulta: "proyectos de frontera y la cancillería", esperados: [{ documento: "anexo-1-requisitos-viabilidad/", contiene: "Ministerio de Relaciones Exteriores sobre la pertinencia" }] },
   { consulta: "bibliotecas y casas de la cultura", esperados: [{ documento: "anexo-1-requisitos-viabilidad/09-infraestructura-cultural", contiene: "Casas de Cultura" }] },
   { consulta: "diseño del pavimento en vías", esperados: [{ documento: "anexo-1-requisitos-viabilidad/08-infraestructura-de-transporte", contiene: "estructura del pavimento" }] },
   { consulta: "porcentaje máximo de imprevistos", esperados: costos.map((documento) => ({ documento, contiene: "máximo del 10% del valor de los costos directos" })) },
