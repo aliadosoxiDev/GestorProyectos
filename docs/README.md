@@ -58,6 +58,7 @@ se crea con su primer documento.
 
 - [Precios de acuerdos marco de Colombia Compra Eficiente](referencia/precios-acuerdos-marco.md)
 - [Precios unitarios de referencia de las gobernaciones](referencia/precios-unitarios-gobernaciones.md)
+- [Honorarios de las gobernaciones en SECOP II](referencia/honorarios-gobernaciones.md)
 
 ### Operaciones
 

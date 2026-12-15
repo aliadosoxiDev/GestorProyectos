@@ -11,6 +11,7 @@ import { recuperar } from "./recuperacion";
 import { buscarUnspsc } from "./unspsc";
 import { consultarAcuerdoMarco } from "./acuerdos-marco";
 import { consultarPreciosUnitarios, departamentosConPreciosUnitarios } from "./precios-unitarios";
+import { consultarHonorarios } from "./honorarios";
 import { datosAbiertos } from "./datos-abiertos";
 import { crearFragmento, seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
 import { htmlATexto } from "@/lib/documentos/texto-office";
@@ -463,6 +464,27 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           };
         } catch (err) {
           return { error: err instanceof Error ? err.message : "No se pudo consultar los precios unitarios" };
+        }
+      },
+    }),
+    consultar_honorarios: tool({
+      description:
+        "Consulta los honorarios mensuales que paga la gobernación del departamento en sus contratos de prestación de servicios con personas naturales, " +
+        "según SECOP II, en los últimos doce meses. Devuelve por nivel (profesional especializado, profesional, técnico, apoyo a la gestión) " +
+        "los percentiles y los honorarios que más se repiten, que son los escalones de su tabla. Con cargo suma los contratos cuyo objeto lo menciona " +
+        "y los más recientes con su enlace a SECOP. Escribe el cargo como lo pondría un contrato, por ejemplo ingeniero civil, abogado o contador. " +
+        "Cita la URL y el identificador E- del resultado.",
+      inputSchema: z.object({
+        cargo: z.string().trim().min(3).max(80).optional().describe("Profesión u oficio, por ejemplo ingeniero civil, arquitecto o trabajador social"),
+        municipio: z.string().trim().min(2).max(80).optional().describe("Municipio del proyecto"),
+        departamento: z.string().trim().min(2).max(80).optional().describe("Departamento del proyecto, o uno vecino como referencia"),
+      }),
+      execute: async (filtros) => {
+        try {
+          const { documento, ...detalle } = await consultarHonorarios(filtros);
+          return { ...detalle, honorarios: entregar(documento, {}).texto };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "No se pudo consultar los honorarios" };
         }
       },
     }),

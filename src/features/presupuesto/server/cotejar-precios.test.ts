@@ -3,9 +3,16 @@ import { expect, it, vi } from "vitest";
 import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
 import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
 import { herramientasBusqueda, type RegistroBusquedaLocal } from "@/lib/ai/busqueda-local";
+import { PAGINA_SECOP_II } from "@/lib/ai/honorarios";
 import { cotejarPrecios } from "./cotejar-precios";
 
 vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/lib/ai/datos-abiertos", () => ({
+  consultarSocrata: async (url: URL) => Array.from({ length: 40 }, (_, i) => ({
+    v: "24792000", d: "6 Mes(es)", n: "profesional", id_contrato: `CO1.PCCNTR.${i}`, fecha_de_firma: "2026-11-01T00:00:00.000",
+    objeto_del_contrato: url.searchParams.get("$where")!.includes("like") ? "SERVICIOS PROFESIONALES COMO INGENIERO CIVIL" : "SERVICIOS PROFESIONALES",
+  })),
+}));
 
 const url = "https://ejemplo.gov.co/lista.pdf";
 const precio = { url, evidencia: "E-1", valor: 70319, id: "1", incluyeIva: false, fecha: null };
@@ -48,5 +55,17 @@ it("acepta el precio citado de un análisis de precios unitarios de la gobernaci
   const [fragmento] = registro.lecturas.get(risaralda.pagina)!;
   expect(resultado).toMatchObject({ departamento: "Risaralda", items: [expect.stringContaining(fragmento.evidencia)] });
   const precio = { id: "1", valor: 1503, incluyeIva: false, url: risaralda.pagina, fecha: "2025-07-10", evidencia: fragmento.evidencia };
+  expect(cotejarPrecios([precio], registro.lecturas, new Set())).toEqual([precio]);
+});
+
+it("acepta el honorario citado de la consulta a SECOP II", async () => {
+  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 };
+  const { lectura } = herramientasBusqueda({ maxBusquedas: 1, registro });
+  const opciones = { toolCallId: "1", messages: [], context: {} };
+  const resultado = await lectura.consultar_honorarios.execute!({ cargo: "ingeniero civil", municipio: "Pereira" }, opciones);
+  expect(resultado).toMatchObject({ departamento: "Risaralda", contratosConCargo: 40 });
+  const [fragmento] = registro.lecturas.get(PAGINA_SECOP_II)!;
+  expect(fragmento.texto).toContain("Contratos cuyo objeto menciona ingeniero civil (40)");
+  const precio = { id: "1", valor: 4132000, incluyeIva: false, url: PAGINA_SECOP_II, fecha: "2026-11", evidencia: fragmento.evidencia };
   expect(cotejarPrecios([precio], registro.lecturas, new Set())).toEqual([precio]);
 });

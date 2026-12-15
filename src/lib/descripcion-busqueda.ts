@@ -18,6 +18,9 @@ export function descripcionBusqueda(herramienta: string, entrada: unknown): stri
   if (herramienta === "consultar_precios_unitarios") {
     return consulta ? ["Precios unitarios de la gobernación", consulta, leer("municipio") || leer("departamento")].filter(Boolean).join(", ") : null;
   }
+  if (herramienta === "consultar_honorarios") {
+    return ["Honorarios de la gobernación en SECOP II", leer("cargo"), leer("municipio") || leer("departamento")].filter(Boolean).join(", ");
+  }
   if (herramienta !== "consultar_inversion_publica") return consulta || null;
   const fuente = leer("fuente");
   if (!Object.hasOwn(nombres, fuente)) return null;

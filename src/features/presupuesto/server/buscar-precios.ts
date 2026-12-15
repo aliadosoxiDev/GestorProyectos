@@ -37,7 +37,8 @@ Dónde buscar, en este orden:
 - Para obra (preliminares, excavaciones, concretos, mampostería, acabados, cubiertas, hidrosanitarios, vías, drenajes, redes e instalaciones eléctricas) consulta consultar_precios_unitarios con el municipio del proyecto antes de buscar en internet. Si su departamento no tiene listado, úsalo como referencia regional con el departamento vecino que sí tenga. Compara la descripción y la unidad del ítem con la partida y revisa el análisis: son costo directo sin AIU ni transporte de materiales, con la vigencia que indica el listado. Entrégalos como sin IVA: el valor del APU va tal cual al presupuesto.
 - Otros listados oficiales de precios unitarios de la gobernación o del municipio, y los del INVÍAS o del sector.
 - Acuerdos marco y la Tienda Virtual del Estado Colombiano (Colombia Compra Eficiente) y procesos parecidos en SECOP.
-- Para los cargos, las tablas de honorarios o salarios de entidades públicas y los procesos de consultoría o interventoría en SECOP.
+- Para los cargos, consulta consultar_honorarios con el municipio del proyecto y la profesión del cargo. Ubica el cargo en su nivel según el perfil: director o especialista en profesional especializado, residente o profesional en profesional, inspector o técnico en técnico, y auxiliar en apoyo a la gestión. Toma la mediana de los contratos de esa profesión si hay varios, o la del nivel en toda la gobernación. Son honorarios de personas naturales sin IVA, sin factor multiplicador.
+- Si no alcanza, las tablas de honorarios o salarios de otras entidades públicas y los procesos de consultoría o interventoría en SECOP.
 - Solo si no hay nada oficial, tiendas o distribuidores colombianos con precio publicado.
 
 Cómo trabajar:

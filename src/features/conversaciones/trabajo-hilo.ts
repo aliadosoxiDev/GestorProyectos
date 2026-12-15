@@ -34,6 +34,7 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
     case "consultar_unspsc":
     case "consultar_acuerdo_marco":
     case "consultar_precios_unitarios":
+    case "consultar_honorarios":
     case "consultar_datos_abiertos":
     case "web_search":
     case "buscar_web": {
