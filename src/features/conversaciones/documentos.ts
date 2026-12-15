@@ -8,8 +8,11 @@ export const archivoHugo = z.object({
 
 export type ArchivoHugo = z.infer<typeof archivoHugo>;
 
+/** Carpeta de Storage con los documentos que Hugo generó en los hilos de un proyecto. */
+export const carpetaGenerados = (proyectoId: string) => `${proyectoId}/generados`;
+
 export function rutaArchivo({ carpeta, archivo }: ArchivoHugo, usuarioId?: string) {
-  if (carpeta !== "personal") return `${carpeta}/generados/${archivo}`;
+  if (carpeta !== "personal") return `${carpetaGenerados(carpeta)}/${archivo}`;
   if (!usuarioId) throw new Error("Falta el propietario del archivo");
   return `generados/${usuarioId}/${archivo}`;
 }

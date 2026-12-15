@@ -27,7 +27,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // líneas de inversión, tipologías, DIVIPOLA). No depende de nadie.
   catalogos: [],
   // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
-  proyectos: ["catalogos", "referencia"],
+  // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
+  proyectos: ["catalogos", "conversaciones", "referencia"],
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.

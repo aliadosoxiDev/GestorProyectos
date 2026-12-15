@@ -4,10 +4,11 @@ import { refresh, revalidatePath } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
 import { colorProyecto, estadoProyecto } from "@/db/schema";
+import { carpetaGenerados } from "@/features/conversaciones/documentos";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { documentoRegistrado } from "@/inngest/events";
-import { crearUrlDeSubida, eliminarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
+import { crearUrlDeSubida, eliminarArchivos, listarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
@@ -193,8 +194,14 @@ export async function eliminarProyecto(proyectoId: string): Promise<{ error: str
   const archivos = await borrarProyecto(id);
   if (!archivos) return { error: "No se puede eliminar mientras la IA evalúa el proyecto. Espera a que termine." };
 
-  if (archivos.length > 0) {
-    await eliminarArchivos(archivos).catch((err: unknown) =>
+  // Los documentos que Hugo generó en los hilos no tienen fila en la BD: se buscan en su carpeta.
+  const generados = await listarArchivos(carpetaGenerados(id)).catch((err: unknown) => {
+    console.error("eliminarProyecto: no se pudieron listar los documentos generados:", err);
+    return [];
+  });
+  const todos = [...archivos, ...generados];
+  if (todos.length > 0) {
+    await eliminarArchivos(todos).catch((err: unknown) =>
       console.error("eliminarProyecto: no se pudieron borrar los archivos de Storage:", err),
     );
   }

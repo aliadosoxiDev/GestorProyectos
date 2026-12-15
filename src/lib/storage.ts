@@ -77,6 +77,19 @@ export async function moverArchivo(origen: string, destino: string) {
   if (error) throw new Error(`No se pudo mover ${origen}: ${error.message}`);
 }
 
+/** Rutas de los archivos que hay directamente en una carpeta, sin entrar en subcarpetas. */
+export async function listarArchivos(carpeta: string) {
+  const rutas: string[] = [];
+  const POR_PAGINA = 1000;
+  for (let offset = 0; ; offset += POR_PAGINA) {
+    const { data, error } = await bucket().list(carpeta, { limit: POR_PAGINA, offset });
+    if (error) throw new Error(`No se pudo listar ${carpeta}: ${error.message}`);
+    // Las subcarpetas llegan sin id.
+    rutas.push(...data.filter((a) => a.id).map((a) => `${carpeta}/${a.name}`));
+    if (data.length < POR_PAGINA) return rutas;
+  }
+}
+
 export async function eliminarArchivos(storagePaths: string[]) {
   const { error } = await bucket().remove(storagePaths);
   if (error) throw new Error(`No se pudieron borrar los archivos: ${error.message}`);
