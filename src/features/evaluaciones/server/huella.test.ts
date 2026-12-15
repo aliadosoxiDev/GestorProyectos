@@ -39,7 +39,7 @@ const documento: DocumentoConTexto = {
   texto: { version: 3, estado: "texto", paginas: 1, texto: "hola", sha256: "abc" },
 } as DocumentoConTexto;
 
-const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null };
+const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null, criterios: null };
 
 const presupuesto: Presupuesto = {
   componentes: [
@@ -111,5 +111,12 @@ describe("huellaEvaluacion", () => {
       componentes: [{ ...componente, partidas: [{ ...componente.partidas[0], cantidad: 41 }] }],
     };
     expect(await huellaEvaluacion({ ...base, presupuesto: { presupuesto: corregido, cronograma: null } })).not.toBe(conPresupuesto);
+  });
+
+  it("cambia si el equipo aprueba o corrige criterios de la línea", async () => {
+    const sinCriterios = await huellaEvaluacion(base);
+    const conCriterios = await huellaEvaluacion({ ...base, criterios: "## Requisitos que la lista de chequeo no pide\n- Plan de manejo de residuos de obra." });
+    expect(conCriterios).not.toBe(sinCriterios);
+    expect(await huellaEvaluacion({ ...base, criterios: "## Requisitos que la lista de chequeo no pide\n- Plan de manejo de residuos." })).not.toBe(conCriterios);
   });
 });

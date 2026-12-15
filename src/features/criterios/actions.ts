@@ -10,6 +10,7 @@ import { aprobarPropuesta as aprobar } from "./data/aprobar-propuesta";
 import { crearPropuesta } from "./data/crear-propuesta";
 import { descartarPropuesta as descartar } from "./data/descartar-propuesta";
 import { editarCriterios as editar } from "./data/editar-criterios";
+import { marcarPropuestaFallida } from "./data/marcar-propuesta-fallida";
 import { aprenderSchema, aprobarSchema, editarSchema } from "./schemas";
 
 /**
@@ -33,7 +34,14 @@ export async function aprenderDeDocumento(input: z.input<typeof aprenderSchema>)
 
   const id = await crearPropuesta({ linea, documento: doc.id, tituloDocumento: doc.titulo, solicitadoPor: usuario.id });
   if (!id) return { error: "Hugo ya está leyendo otro proyecto de esta línea. Espera a que termine." };
-  await inngest.send(criteriosSolicitados.create({ propuestaId: id, linea }));
+  try {
+    await inngest.send(criteriosSolicitados.create({ propuestaId: id, linea }));
+  } catch (error) {
+    // Sin evento la propuesta quedaría en curso para siempre y bloquearía la línea.
+    await marcarPropuestaFallida(id, error instanceof Error ? error.message : String(error));
+    refresh();
+    return { error: "No se pudo pedirle a Hugo que lea el proyecto. Vuelve a intentarlo." };
+  }
   refresh();
   return { ok: true };
 }

@@ -48,5 +48,14 @@ Las corridas los leen al empezar, junto con las preferencias del equipo
 - Formulación (corrida).
 - Hilos de Estructuración y Formulación.
 
-El evaluador no los recibe: dictamina requisito por requisito contra el catálogo de la ART, y
-un criterio aprendido no es un requisito. Un proyecto sin línea de inversión no recibe criterios.
+El evaluador también los lee, pero solo para avisar: dictamina requisito por requisito contra el
+catálogo de la ART, y un criterio aprendido no es un requisito. Si el expediente no muestra algo
+de "Requisitos que la lista de chequeo no pide" o cae en un error frecuente, lo pone como riesgo
+de severidad media o baja que empieza por "Criterio de la línea:". Nunca cambia un veredicto ni
+entra a la carta a la entidad. Los criterios entran a la huella de la evaluación: si el equipo
+aprueba criterios nuevos, volver a evaluar tiene algo nuevo que leer.
+
+Un proyecto sin línea de inversión no recibe criterios.
+
+Si el evento a Inngest no sale al pedir el aprendizaje, la propuesta queda como fallida, para
+que la línea no se quede bloqueada con una propuesta en curso que nadie va a terminar.

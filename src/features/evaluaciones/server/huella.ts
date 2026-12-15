@@ -7,7 +7,7 @@ import type { DocumentoConTexto } from "@/features/proyectos/server/textos-exped
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
 import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
-import { INSTRUCCIONES, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
+import { INSTRUCCIONES, seccionCriterios, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
 
 const sha256 = (valor: unknown) => createHash("sha256").update(JSON.stringify(valor)).digest("hex");
 
@@ -40,11 +40,13 @@ export async function huellaEvaluacion({
   requisitos,
   documentos,
   presupuesto,
+  criterios,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
   documentos: DocumentoConTexto[];
   presupuesto: EntradaEvaluador["presupuesto"];
+  criterios: EntradaEvaluador["criterios"];
 }): Promise<string> {
   return sha256({
     agente: HUELLA_AGENTE,
@@ -73,5 +75,7 @@ export async function huellaEvaluacion({
     ]),
     // El texto que lee el modelo: cambia si cambia una cifra, un origen o el cronograma.
     presupuesto: seccionPresupuesto({ proyecto, presupuesto }),
+    // Si el equipo aprueba criterios nuevos para la línea, hay algo nuevo que revisar.
+    criterios: seccionCriterios({ proyecto, criterios }),
   });
 }
