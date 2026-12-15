@@ -18,6 +18,9 @@ su catálogo en Excel y el Anexo 3 de regiones y zonas de entrega.
   y en la Región 8 Nacional (zona 1 ciudades principales, 2 intermedias, 3 de difícil acceso). Bogotá
   suma la región SED, que solo tiene el segmento 6.
 
+El catálogo original en Excel se sube también a la carpeta **Precios de referencia** de la biblioteca,
+para que el equipo lo abra y Hugo lo encuentre al buscar.
+
 ## Cómo se usa
 
 `src/lib/ai/acuerdos-marco.ts` ubica el municipio, busca los ítems por palabras o por código y

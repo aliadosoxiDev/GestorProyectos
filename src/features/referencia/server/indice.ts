@@ -23,6 +23,7 @@ const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]
   aprobados: "ejemplo",
   observaciones: "concepto",
   propios: "ejemplo",
+  precios: "normativa",
 };
 
 const PREFIJO_APP = "app/";

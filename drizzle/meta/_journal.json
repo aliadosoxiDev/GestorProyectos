@@ -379,6 +379,13 @@
       "when": 1797360627696,
       "tag": "0053_nice_mongu",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797367173497,
+      "tag": "0054_burly_ricochet",
+      "breakpoints": true
     }
   ]
 }

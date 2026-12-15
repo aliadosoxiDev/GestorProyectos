@@ -64,6 +64,7 @@ Guía rápida de categorías:
 - diagnosticos: encuestas o cuadros de diagnóstico, y expedientes de ejemplo sueltos ya diligenciados por Aliados Oxi.
 - propios: proyectos que formuló o completó Aliados Oxi (documento técnico, MGA, presupuesto o expediente completo). Si la nota no dice de quién es el proyecto pero se ve que es de la firma, usa propios.
 - aprobados: proyectos viabilizados o aprobados que formuló otra firma o entidad (documento técnico, MGA, presupuesto). Si el proyecto es de Aliados Oxi, usa propios.
+- precios: listados oficiales de precios unitarios o análisis de precios unitarios (APU) de una gobernación, un municipio o el INVÍAS, y catálogos de precios de acuerdos marco de Colombia Compra Eficiente. Un presupuesto de un proyecto concreto no es un listado de precios: va con el proyecto.
 - observaciones: observaciones, conceptos de viabilidad, requerimientos o solicitudes de subsanación que un ministerio, la ART o un evaluador hizo sobre un proyecto.
 
 Modalidades:

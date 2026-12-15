@@ -31,6 +31,9 @@ Lo que dice la gobernación sobre esos valores:
 - La mano de obra incluye prestaciones, salud e ICBF.
 - Son una guía para el evaluador, no precios obligatorios.
 
+Los PDF originales se suben también a la carpeta **Precios de referencia** de la biblioteca, para que el
+equipo los abra y Hugo los encuentre al buscar. Al publicar una versión nueva, súbela ahí también.
+
 ## Cómo se usa
 
 `src/lib/ai/precios-unitarios.ts` ubica el departamento por el municipio, busca los ítems por código o

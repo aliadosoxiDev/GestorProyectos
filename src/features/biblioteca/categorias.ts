@@ -21,7 +21,9 @@ export type OrigenBiblioteca = keyof typeof ORIGENES;
  * origen. Los proyectos aprobados de otras firmas y las observaciones de los
  * ministerios los pidió Paula el 2026-12-05: Hugo aprende de ellos los criterios
  * de cada línea (ver docs/producto/criterios.md). Los proyectos completados por
- * la firma tienen su propia carpeta desde el 2026-12-15.
+ * la firma tienen su propia carpeta desde el 2026-12-15, y los precios de
+ * referencia (APU de las gobernaciones, acuerdos marco) también, porque Paula
+ * los pidió como referentes de los presupuestos ese mismo día.
  */
 export const CATEGORIAS = {
   normativa: { origen: "externa", nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
@@ -29,6 +31,7 @@ export const CATEGORIAS = {
   plantillas: { origen: "externa", nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
   aprobados: { origen: "externa", nombre: "Proyectos aprobados", descripcion: "Proyectos viabilizados que formularon otras firmas o entidades, para contrastar la metodología" },
   observaciones: { origen: "externa", nombre: "Observaciones de evaluadores", descripcion: "Observaciones y solicitudes de subsanación de los ministerios y la ART sobre proyectos evaluados" },
+  precios: { origen: "externa", nombre: "Precios de referencia", descripcion: "Listados oficiales de precios unitarios de las gobernaciones y catálogos de acuerdos marco de Colombia Compra" },
   propios: { origen: "propia", nombre: "Proyectos de Aliados Oxi", descripcion: "Proyectos que formuló y completó la firma, para reutilizar su metodología" },
   certificados: { origen: "propia", nombre: "Modelos de certificado", descripcion: "Certificados que se preparan para firma de la entidad territorial" },
   diagnosticos: { origen: "propia", nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
