@@ -1,9 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type MouseEvent, type ReactNode } from "react";
 import { z } from "zod";
-import { Info } from "lucide-react";
+import { Bienvenida, type Modo } from "./asistente/bienvenida";
+import { Conversacion } from "./asistente/conversacion";
+import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrador";
+import { aplicarCambios, mensajeDeHugo, type Mensaje, type Turno, type Respuesta } from "../entrevista";
+import { ArrowLeft, Info } from "lucide-react";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
@@ -150,6 +154,7 @@ type PropsAsistente = {
   requisitos: Record<ClaveCatalogo, ReactNode>;
   evaluarProyecto: (proyectoId: string) => Promise<unknown>;
   retomado?: ProyectoRetomado;
+  usuarioId?: string;
 };
 
 /**
@@ -172,7 +177,7 @@ export function AsistenteProyecto(props: PropsAsistente) {
   );
 
   return (
-    <Asistente
+    <Entrada
       key={ronda}
       {...props}
       onGuardado={() => {
@@ -180,6 +185,45 @@ export function AsistenteProyecto(props: PropsAsistente) {
       }}
     />
   );
+}
+
+type PropsEntrada = PropsAsistente & { onGuardado: () => void };
+
+const suscribir = () => () => {};
+
+function Entrada(props: PropsEntrada) {
+  const clave = `proyecto:v1:${props.usuarioId}`;
+  const [inicio, setInicio] = useState<Borrador | null>(null);
+  const [local, setLocal] = useState<Borrador | null>();
+  const hidratado = useSyncExternalStore(suscribir, () => true, () => false);
+  const previo = useMemo(() => local !== undefined ? local : (hidratado && props.usuarioId ? leerBorrador(clave) : null),
+    [clave, hidratado, local, props.usuarioId]);
+
+  function elegir(modo: Modo) {
+    if (previo && !window.confirm("¿Empezar de nuevo? Se reemplazará el borrador de este navegador.")) return;
+    const texto = modo === "idea"
+      ? "Cuéntame, ¿qué problema quieres resolver o qué oportunidad has identificado?"
+      : "Puedes subir el expediente o contarme qué avances tienes. ¿En qué punto está el proyecto?";
+    setInicio({
+      modo, datos: { ...DATOS_VACIOS, estado: modo === "idea" ? "ideacion" : "" },
+      mensajes: modo === "manual" ? [] : [{ autor: "hugo", texto }],
+      archivos: [], marcas: {}, otraEntidad: false,
+    });
+  }
+  if (!inicio && !props.retomado) {
+    return (
+      <Bienvenida elegir={elegir} retomar={previo ? () => setInicio(previo) : undefined}
+        descartar={() => {
+          if (!window.confirm("¿Descartar la ficha y la conversación guardadas en este navegador?")) return;
+          guardarBorrador(clave, null);
+          setLocal(null);
+        }} />
+    );
+  }
+  return <Asistente {...props} inicio={inicio} clave={clave} volver={(actual) => {
+    setLocal(actual);
+    setInicio(null);
+  }} />;
 }
 
 /**
@@ -198,12 +242,19 @@ function Asistente({
   requisitos,
   evaluarProyecto,
   retomado,
-  onGuardado,
-}: PropsAsistente & { onGuardado: () => void }) {
+  onGuardado, inicio, clave, volver, usuarioId,
+}: PropsEntrada & { inicio: Borrador | null; clave: string; volver: (actual: Borrador | null) => void }) {
+  const modo = inicio?.modo ?? "manual";
+  const [revision, setRevision] = useState(modo === "manual");
+  const [mensajes, setMensajes] = useState(inicio?.mensajes ?? []);
+  const [turno, setTurno] = useState<Turno | null>(null);
+  const [fallo, setFallo] = useState<Turno | null>(null);
+  const [sinGuardado, setSinGuardado] = useState(false);
+  const [adjuntar, setAdjuntar] = useState(modo === "expediente" || Boolean(inicio?.archivos.length));
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
-  const [datos, setDatos] = useState(retomado?.datos ?? DATOS_VACIOS);
+  const [datos, setDatos] = useState(retomado?.datos ?? inicio?.datos ?? DATOS_VACIOS);
   const [errores, setErrores] = useState<ErroresAsistente>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [avisoLinea, setAvisoLinea] = useState<string | null>(null);
@@ -215,13 +266,13 @@ function Asistente({
   const [pendiente, iniciar] = useTransition();
   /** La entidad se escribe a mano en lugar de elegirse de la ubicación. */
   const [otraEntidad, setOtraEntidad] = useState(() =>
-    Boolean(retomado?.datos.entidad && !entidadesDe(retomado.datos.departamento, retomado.datos.municipios).includes(retomado.datos.entidad)),
+    inicio?.otraEntidad ?? Boolean(retomado?.datos.entidad && !entidadesDe(retomado.datos.departamento, retomado.datos.municipios).includes(retomado.datos.entidad)),
   );
   /** Archivos que leyó Hugo y que pasan al expediente al crear el proyecto. */
-  const [archivosHugo, setArchivosHugo] = useState<ArchivoLeido[]>([]);
+  const [archivosHugo, setArchivosHugo] = useState<ArchivoLeido[]>(inicio?.archivos ?? []);
   const [leyendoHugo, setLeyendoHugo] = useState(false);
   /** Campos que llenó Hugo y que nadie ha tocado, con la fuente de donde los sacó. */
-  const [marcas, setMarcas] = useState<MarcasAsistente>({});
+  const [marcas, setMarcas] = useState<MarcasAsistente>(inicio?.marcas ?? {});
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
   // Los campos de Hugo llegan varios entre dos renders: estas copias tienen
   // siempre el último valor para decidir si se llena o se propone.
@@ -237,19 +288,63 @@ function Asistente({
   /** Solo en estructuración el agente evalúa el expediente al terminar. En ideación aún no hay qué evaluar y en formulación ya se cumplió. */
   const evaluaAlTerminar = datos.estado === "expediente" && documentos.length > 0;
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
-  const tieneBorradorLocal =
-    !proyectoId && (archivosHugo.length > 0 || datos.municipios.length > 0 || Object.values(datos).some((v) => typeof v === "string" && v.trim().length > 0));
   const entidadNacional =
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
 
+  const conversando = !revision && !proyectoId;
+  const ocupado = leyendoHugo || Boolean(turno) || pendiente;
+  const borrador = useMemo(() => ({
+    modo, datos, marcas, mensajes, archivos: archivosHugo, otraEntidad,
+  }), [modo, datos, marcas, mensajes, archivosHugo, otraEntidad]);
+
+  const conContenido = mensajes.length > 1 || archivosHugo.length > 0 || Object.entries(datos).some(([campo, valor]) =>
+    campo === "estado" && modo === "idea" ? valor !== "ideacion" : Boolean(valor?.length));
+
   useEffect(() => {
-    if (!tieneBorradorLocal) return;
+    if (!usuarioId || proyectoId) return;
+    guardarBorrador(clave, conContenido ? borrador : null, setSinGuardado);
+  }, [clave, borrador, usuarioId, proyectoId, conContenido]);
+
+  function preguntar(texto?: string, dudas?: string[]) {
+    if (modo === "manual") return;
+    const historial: Mensaje[] = texto ? [...mensajes, { autor: "usuario", texto }] : mensajes;
+    setMensajes(historial);
+    setFallo(null);
+    setTurno({
+      id: crypto.randomUUID(), modo, lectura: !texto, mensajes: historial.slice(-20),
+      ficha: JSON.stringify({ datos: datosRef.current, fuentes: marcasRef.current, dudas }),
+    });
+  }
+
+  function responder(respuesta: Respuesta | null) {
+    setTurno(null);
+    if (!respuesta?.texto.trim()) {
+      setFallo(turno);
+      return;
+    }
+    if (!turno?.lectura) {
+      aplicarCambios(respuesta, () => datosRef.current.departamento ?? "", recibirDeHugo);
+      setDatos((d) => ({
+        ...d, estado: d.estado || respuesta.estado || "", origen: d.origen || respuesta.origen || "",
+        formuladoPor: d.formuladoPor || respuesta.formuladoPor?.slice(0, 200) || "",
+      }));
+    }
+    setMensajes((lista) => [...lista, mensajeDeHugo(respuesta)]);
+  }
+
+  function revisar() {
+    setPaso(1);
+    setRevision(true);
+  }
+
+  useEffect(() => {
+    if (!leyendoHugo && !(!proyectoId && conContenido && sinGuardado)) return;
     const confirmarSalida = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", confirmarSalida);
     return () => window.removeEventListener("beforeunload", confirmarSalida);
-  }, [tieneBorradorLocal]);
+  }, [proyectoId, conContenido, sinGuardado, leyendoHugo]);
 
   /** Quita el error de los campos tocados: ya no describe lo que hay escrito. */
   const limpiarErrores = (...campos: CampoAsistente[]) =>
@@ -292,6 +387,8 @@ function Asistente({
    */
   function recibirDeHugo(campo: CampoLectura, valor: ValorLectura, fuente: string | null): boolean {
     const actual = datosRef.current[campo];
+    if (datosRef.current.estado === "ideacion" && ["modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "tipologia"].includes(campo)) return false;
+    if (campo === "descripcion" && mismoValor(actual, valor)) return false;
     if (estaVacio(actual) || campo in marcasRef.current) return ponerDeHugo(campo, valor, fuente);
     if (mismoValor(actual, valor) || !conValorDeHugo(datosRef.current, otraEntidadRef.current, campo, valor)) return false;
     const propuesta = { campo, etiqueta: ETIQUETAS_LECTURA[campo], texto: textoValor(campo, valor), valor, fuente };
@@ -389,6 +486,7 @@ function Asistente({
           }
           setProyectoId(r.id);
           setGuardados(datos);
+          if (usuarioId) guardarBorrador(clave, null);
           onGuardado();
           if (archivosHugo.length > 0) await pasarAlExpediente(r.id);
           setPaso(PASO_EXPEDIENTE);
@@ -446,7 +544,20 @@ function Asistente({
     <div ref={contenedorRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-3">
         {!proyectoId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <button disabled={ocupado} className="flex items-center gap-1 py-2 hover:underline" onClick={() => {
+              if (revision && modo !== "manual") setRevision(false);
+              else volver(conContenido ? borrador : null);
+            }}>
+              <ArrowLeft size={14} /> {revision && modo !== "manual" ? "Volver a Hugo" : "Volver al inicio"}
+            </button>
+            {conContenido && <span>{sinGuardado ? "No se pudo guardar en este navegador" : "Borrador guardado en este navegador"}</span>}
+          </div>
+        )}
+        {!proyectoId && (adjuntar || propuestas.length > 0) && (
+          <fieldset disabled={Boolean(turno) || pendiente}>
           <LectorExpediente
+            onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
             onArchivos={setArchivosHugo}
             onLeyendo={setLeyendoHugo}
@@ -459,6 +570,16 @@ function Asistente({
             }}
             onDescartarPropuesta={(p) => setPropuestas((lista) => lista.filter((x) => x.campo !== p.campo))}
           />
+          </fieldset>
+        )}
+        {conversando && usuarioId && (
+          <Conversacion mensajes={mensajes} turno={turno} usuarioId={usuarioId} enviar={preguntar}
+            terminar={responder} leyendo={leyendoHugo} revisar={revisar}
+            adjuntar={adjuntar ? undefined : () => setAdjuntar(true)}
+            error={Boolean(fallo)} reintentar={() => {
+              if (fallo) setTurno({ ...fallo, id: crypto.randomUUID() });
+              setFallo(null);
+            }} />
         )}
         {proyectoId && hayCambios && paso < PASO_EXPEDIENTE && (
           <div
@@ -472,7 +593,7 @@ function Asistente({
           </div>
         )}
 
-        <Stepper
+        {!conversando && <Stepper
           step={paso}
           onStepChange={setPaso}
           linear
@@ -532,19 +653,26 @@ function Asistente({
               onGestionarDocumentos={() => setPaso(PASO_EXPEDIENTE)}
             />
           </Step>
-        </Stepper>
+        </Stepper>}
         {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
       </div>
 
       <aside className="space-y-4 lg:sticky lg:top-4">
         <ResumenProyecto
           datos={datos}
-          documentos={documentos.length}
+          documentos={documentos.length + archivosHugo.length}
           entidadNacional={entidadNacional}
-          editable={paso >= PASO_EXPEDIENTE}
-          onEditarDatos={() => setPaso(1)}
+          marcas={conversando ? marcas : undefined}
+          editable={conversando ? !ocupado : paso >= PASO_EXPEDIENTE}
+          onEditarDatos={revisar}
         />
-        {datos.modalidad && datos.opcion && datos.fase ? (
+        {conversando ? (
+          <section className="space-y-2 rounded-2xl border bg-card p-4 text-sm">
+            <h2 className="font-medium">Problema y alcance</h2>
+            <p className="whitespace-pre-line break-words text-muted-foreground">{datos.descripcion || "Aquí iré reuniendo la necesidad, los beneficiarios y la solución."}</p>
+            {marcas.descripcion && <p className="text-xs text-muted-foreground">{marcas.descripcion}</p>}
+          </section>
+        ) : datos.modalidad && datos.opcion && datos.fase ? (
           requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
         ) : datos.estado === "ideacion" ? (
           <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">

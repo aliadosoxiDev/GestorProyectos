@@ -48,17 +48,14 @@ const lecturaSchema = z.object({
   lineaInversion: conFuente(z.enum(LINEAS_INVERSION), "Línea de inversión."),
   tipoIntervencion: conFuente(z.enum(TIPOS), "Tipo de intervención."),
   tipologia: conFuente(z.enum(TIPOLOGIAS_IDS), "Tipología del Anexo 1, de la línea elegida. Null si la línea no tiene tipologías en la lista."),
+  dudas: z.array(z.string()).describe("Hasta tres contradicciones entre documentos, con los valores y fuentes respectivos. Si hay contradicción deja ese campo en null. Si coinciden, devuelve una lista vacía."),
 });
 
 type Lectura = z.infer<typeof lecturaSchema>;
 
 const lista = <T extends string>(valores: readonly T[], texto: (v: T) => string) => valores.map((v) => `- ${v}: ${texto(v)}`).join("\n");
 
-const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA).
-
-Vas a leer el expediente de un proyecto nuevo (ficha MGA, documento técnico, cartas, presupuestos, estudios) para llenar el formulario con que se registra en la aplicación. Una persona revisa después lo que llenes.
-
-Modalidades:
+export const catalogosLectura = `Modalidades:
 ${lista(MODALIDADES, (m) => `${MODALIDADES_PROYECTO[m].nombre}. ${MODALIDADES_PROYECTO[m].descripcion}`)}
 
 Opciones de vinculación:
@@ -74,7 +71,13 @@ Tipos de intervención:
 ${lista(TIPOS, (t) => `${TIPOS_INTERVENCION[t].nombre}. ${TIPOS_INTERVENCION[t].descripcion}`)}
 
 Tipologías del Anexo 1 (cada una es de una línea):
-${lista(TIPOLOGIAS_IDS, (t) => `${NOMBRES_LINEA_INVERSION[TIPOLOGIAS[t].linea]}. ${TIPOLOGIAS[t].nombre}: ${TIPOLOGIAS[t].descripcion}`)}
+${lista(TIPOLOGIAS_IDS, (t) => `${NOMBRES_LINEA_INVERSION[TIPOLOGIAS[t].linea]}. ${TIPOLOGIAS[t].nombre}: ${TIPOLOGIAS[t].descripcion}`)}`;
+
+const INSTRUCCIONES = `Eres Hugo, el asistente de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA).
+
+Vas a leer el expediente de un proyecto nuevo (ficha MGA, documento técnico, cartas, presupuestos, estudios) para llenar el formulario con que se registra en la aplicación. Una persona revisa después lo que llenes.
+
+${catalogosLectura}
 
 Reglas:
 - Usa solo lo que dicen los documentos. Si un dato no aparece, deja valor y fuente en null. Es mejor un campo vacío que uno inventado.
@@ -166,7 +169,7 @@ export async function leerExpediente({
       }
       const final = await resultado.output;
       for (const campo of CAMPOS_LECTURA) if (!entregados.has(campo)) entregar(campo, final[campo]);
-      emitir({ tipo: "fin" });
+      emitir({ tipo: "fin", dudas: final.dudas.slice(0, 3).map((d) => d.slice(0, 500)) });
     } catch (err) {
       if (signal?.aborted) return;
       console.error("leer-expediente: el modelo no terminó:", fallo ?? err);

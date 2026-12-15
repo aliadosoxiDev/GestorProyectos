@@ -1,3 +1,4 @@
+import { turnoSchema } from "@/features/proyectos/entrevista";
 import { eventType } from "inngest";
 import { z } from "zod";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -126,4 +127,8 @@ export const presupuestoSolicitado = eventType("presupuesto/solicitado", {
 
 export const turnoGuardado = eventType("hilos/turno-guardado", {
   schema: z.object({ proyectoId: z.uuid(), hiloId: z.uuid(), mensajeId: z.uuid() }),
+});
+
+export const entrevistaSolicitada = eventType("proyecto/entrevista", {
+  schema: turnoSchema.extend({ usuarioId: z.uuid() }),
 });

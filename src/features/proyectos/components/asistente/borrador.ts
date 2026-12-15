@@ -1,0 +1,50 @@
+import { z } from "zod";
+import { mensajeSchema, type Mensaje } from "../../entrevista";
+import { archivoLeidoSchema, camposProyectoSchema } from "../../schemas";
+import type { DatosAsistente, MarcasAsistente } from "./formulario";
+import type { Modo } from "./bienvenida";
+
+export type Borrador = {
+  modo: Modo;
+  datos: DatosAsistente;
+  mensajes: Mensaje[];
+  marcas: MarcasAsistente;
+  archivos: z.infer<typeof archivoLeidoSchema>[];
+  otraEntidad: boolean;
+};
+
+// Se valida sin transformar los campos opcionales vacíos en null.
+const esquema = z.object({
+  modo: z.enum(["idea", "expediente", "manual"]),
+  datos: z.custom<DatosAsistente>((entrada) => {
+    const datos = z.record(z.string(), z.union([z.string(), z.array(z.string())])).safeParse(entrada).data;
+    return datos && Array.isArray(datos.municipios) &&
+    Object.entries(camposProyectoSchema.shape).every(([campo, tipo]) => {
+      const valor = datos[campo];
+      return campo === "municipios" || typeof valor === "string" && (campo === "nombre" || campo === "entidad" || campo === "bpin" || valor === "" || tipo.safeParse(valor).success);
+    });
+  }),
+  mensajes: z.array(mensajeSchema),
+  marcas: z.record(z.string(), z.string()),
+  archivos: z.array(archivoLeidoSchema),
+  otraEntidad: z.boolean(),
+});
+
+export function leerBorrador(clave: string): Borrador | null {
+  try {
+    const resultado = esquema.safeParse(JSON.parse(localStorage.getItem(clave) ?? "null"));
+    return resultado.success ? resultado.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarBorrador(clave: string, borrador: Borrador | null, informar?: (error: boolean) => void) {
+  try {
+    if (borrador) localStorage.setItem(clave, JSON.stringify(borrador));
+    else localStorage.removeItem(clave);
+    informar?.(false);
+  } catch {
+    informar?.(true);
+  }
+}

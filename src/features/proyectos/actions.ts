@@ -1,5 +1,7 @@
 "use server";
 
+import { getClientSubscriptionToken } from "inngest/react";
+import { canalEntrevista, turnoSchema, type Turno } from "./entrevista";
 import { refresh, revalidatePath } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
@@ -7,7 +9,7 @@ import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { carpetaGenerados } from "@/features/conversaciones/documentos";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
-import { documentoRegistrado } from "@/inngest/events";
+import { documentoRegistrado, entrevistaSolicitada } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, listarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
@@ -246,4 +248,14 @@ export async function cambiarColorProyecto(input: z.input<typeof cambiarColorSch
 
 async function asegurarProyecto(id: string) {
   if (!(await proyectoExiste(id))) throw new Error("Proyecto no encontrado");
+}
+
+export async function tokenEntrevista(id: string) {
+  const usuario = await requireUser();
+  return getClientSubscriptionToken(inngest, { channel: canalEntrevista(usuario.id, z.uuid().parse(id)), topics: ["resultado"] });
+}
+
+export async function solicitarEntrevista(turno: Turno) {
+  const usuario = await requireUser();
+  await inngest.send(entrevistaSolicitada.create({ ...turnoSchema.parse(turno), usuarioId: usuario.id }));
 }

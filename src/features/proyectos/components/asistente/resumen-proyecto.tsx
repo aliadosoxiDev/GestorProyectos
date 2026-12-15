@@ -7,7 +7,7 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
 import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import type { CampoAsistente, DatosAsistente } from "./formulario";
+import type { CampoAsistente, DatosAsistente, MarcasAsistente } from "./formulario";
 
 type CampoTexto = Exclude<CampoAsistente, "municipios">;
 
@@ -21,36 +21,38 @@ export function ResumenProyecto({
   documentos,
   entidadNacional,
   editable,
+  marcas,
   onEditarDatos,
 }: {
   datos: DatosAsistente;
   documentos: number;
   entidadNacional: string | undefined;
   editable: boolean;
+  marcas?: MarcasAsistente;
   onEditarDatos: () => void;
 }) {
   const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
   const obligatorios = datos.estado === "ideacion" ? CAMPOS_OBLIGATORIOS_IDEACION : CAMPOS_OBLIGATORIOS;
   const completados = obligatorios.filter((c) => Boolean(datos[c]?.trim())).length;
 
-  const filas: [string, string | undefined][] = [
+  const filas: [string, string | undefined, string?][] = [
     ["Etapa", datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : undefined],
     ["Origen", datos.origen ? ORIGENES_PROYECTO[datos.origen].nombre : undefined],
     ["Formuló", datos.origen === "externo" ? (datos.formuladoPor ?? undefined) : undefined],
-    ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined],
-    ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined],
-    ["Fase de presentación", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined],
-    ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined],
-    ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined],
-    ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined],
-    ["Nombre", datos.nombre],
-    ["BPIN", datos.bpin],
-    ["Beneficiaria", datos.entidad],
-    ["Contribuyente", datos.contribuyente ?? undefined],
+    ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined, marcas?.modalidad],
+    ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined, marcas?.opcion],
+    ["Fase de presentación", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined, marcas?.fase],
+    ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined, marcas?.lineaInversion],
+    ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined, marcas?.tipoIntervencion],
+    ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined, marcas?.tipologia],
+    ["Nombre", datos.nombre, marcas?.nombre],
+    ["BPIN", datos.bpin, marcas?.bpin],
+    ["Beneficiaria", datos.entidad, marcas?.entidad],
+    ["Contribuyente", datos.contribuyente ?? undefined, marcas?.contribuyente],
     ["Entidad nacional", entidadNacional],
-    ["Ubicación", ubicacion],
+    ["Ubicación", ubicacion, marcas?.municipios ?? marcas?.departamento],
     ["Documentos", documentos > 0 ? String(documentos) : undefined],
-  ].filter(([, valor]) => Boolean(valor?.trim())) as [string, string][];
+  ].filter(([, valor]) => Boolean(valor?.trim())) as [string, string, string?][];
 
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#121824]">
@@ -78,10 +80,13 @@ export function ResumenProyecto({
         </p>
       ) : (
         <dl className="space-y-2 text-sm">
-          {filas.map(([etiqueta, valor]) => (
+          {filas.map(([etiqueta, valor, fuente]) => (
             <div key={etiqueta} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3">
               <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-              <dd className="break-words text-xs font-medium text-slate-900 dark:text-slate-100">{valor}</dd>
+              <dd className="break-words text-xs font-medium text-slate-900 dark:text-slate-100">
+                {valor}
+                {fuente && <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{fuente}</span>}
+              </dd>
             </div>
           ))}
         </dl>

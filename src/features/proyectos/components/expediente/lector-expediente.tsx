@@ -38,6 +38,7 @@ export function LectorExpediente({
   onArchivos,
   onLeyendo,
   onInicio,
+  onLeido,
   onCampo,
   propuestas,
   onUsarPropuesta,
@@ -48,6 +49,7 @@ export function LectorExpediente({
   onLeyendo: (leyendo: boolean) => void;
   /** Empieza una lectura: las propuestas anteriores dejan de valer. */
   onInicio: () => void;
+  onLeido?: (dudas: string[]) => void;
   /** Devuelve si el campo se llenó (y no quedó como propuesta). */
   onCampo: (campo: CampoLectura, valor: ValorLectura, fuente: string | null) => boolean;
   propuestas: Propuesta[];
@@ -120,6 +122,7 @@ export function LectorExpediente({
     setSinTexto([]);
     setEstado({ fase: "leyendo", texto: "Hugo empieza a leer el expediente" });
 
+    let dudas: string[] = [];
     let llenados = 0;
     let error: string | null = null;
     const procesar = (evento: EventoLectura) => {
@@ -140,6 +143,7 @@ export function LectorExpediente({
           error = evento.mensaje;
           break;
         case "fin":
+          dudas = evento.dudas;
           break;
       }
     };
@@ -171,6 +175,7 @@ export function LectorExpediente({
     if (control.signal.aborted) return;
     lecturaRef.current = null;
     onLeyendo(false);
+    if (!error) onLeido?.(dudas);
     setEstado(error ? { fase: "error", texto: error } : { fase: "listo", llenados });
   }
 
@@ -192,10 +197,10 @@ export function LectorExpediente({
         </div>
         <div>
           <h2 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            ¿Ya tienes el expediente? Hugo llena el formulario
+            Comparte los documentos que tengas
           </h2>
           <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            Sube la ficha MGA, el documento técnico o las cartas. Hugo completa los campos que encuentre y tú los revisas. Los archivos
+            Sube la ficha MGA, el documento técnico o las cartas. Completaré lo que encuentre y revisaremos las dudas juntos. Los archivos
             pasan al expediente al crear el proyecto.
           </p>
         </div>

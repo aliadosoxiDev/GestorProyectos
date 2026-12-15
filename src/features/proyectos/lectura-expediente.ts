@@ -40,7 +40,7 @@ export type EventoLectura =
   | { tipo: "sin-texto"; archivo: string }
   | { tipo: "analizando" }
   | { tipo: "campo"; campo: CampoLectura; valor: ValorLectura; fuente: string | null }
-  | { tipo: "fin" }
+  | { tipo: "fin"; dudas: string[] }
   | { tipo: "error"; mensaje: string };
 
 /** Minúsculas sin tildes ni signos, para comparar nombres escritos de otra forma. */
