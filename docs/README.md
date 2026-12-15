@@ -70,6 +70,7 @@ se crea con su primer documento.
 
 ### Planes
 
+- [2026-12 Calidad de los agentes de creación de proyectos y casos de referencia](planes/2026-12-calidad-agentes-proyectos.md)
 - [2026-12 Chat del expediente: siguientes fases y qué reutilizar de otro proyecto](planes/2026-12-chat-expediente-siguientes-fases.md)
 - [2026-12 Biblioteca de referencia con los formatos de Aliados Oxi](planes/2026-12-biblioteca-referencia-aliados-oxi.md)
 - [2026-12 Gestión de los datos de referencia desde la app](planes/2026-12-gestion-de-datos-desde-la-app.md)

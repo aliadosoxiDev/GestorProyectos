@@ -62,9 +62,10 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
    del ideador, con internet, biblioteca, expediente, calculadora, respuestas sugeridas y Detener,
    y Hugo lanza desde el hilo la evaluación, el presupuesto o la redacción (ver [Agentes de
    Estructuración y Formulación](../producto/agentes-de-fase.md)). También hecho: Hugo cambia un
-   capítulo en su sitio y corrige el resultado de un requisito, con deshacer, y el PDF se vuelve a
-   armar. Pendiente: revalidar solo los capítulos cambiados y reevaluar un requisito con el
-   evaluador sin repetir la evaluación completa.
+   capítulo en su sitio y corrige el resultado de un requisito, con deshacer, y al editar o deshacer un
+   capítulo se revalida el documento completo y se vuelve a armar el PDF. Queda medir la
+   validación parcial y reevaluar un requisito con el evaluador sin repetir la evaluación completa.
+   Ver [diagnóstico y próximos casos de referencia](2026-12-calidad-agentes-proyectos.md).
 
 ## Decidido
 
@@ -74,5 +75,4 @@ redacción y, desde el paso 1, busca. Consultas lee la biblioteca y el expedient
 ## Por decidir
 
 - Si Consultas queda como el chat de solo lectura entre fases o se disuelve en los hilos de fase.
-- Si el validador corre después de cada edición o a pedido. La recomendación es a pedido, con la
-  regla obligatoria antes de aprobar.
+- En Ideación, si conviene validar automáticamente después de cada edición o seguir a pedido.
