@@ -15,7 +15,7 @@ async function AccionSubir() {
 }
 
 async function Contenido({ searchParams }: { searchParams: PageProps<"/biblioteca">["searchParams"] }) {
-  await requireUser();
+  const usuario = await requireUser();
   const crudos = await searchParams;
   const filtro = filtroBibliotecaSchema.parse(crudos);
   if (typeof crudos.doc === "string" && crudos.doc) {
@@ -27,34 +27,53 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
   return (
     <>
       <RefrescarMientrasProcesa pendientes={pendientes} />
-      <ListaBiblioteca grupos={grupos} filtro={filtro} />
+      <ListaBiblioteca grupos={grupos} filtro={filtro} admin={usuario.admin} />
     </>
   );
 }
 
 function Cargando() {
   return (
-    <div role="status" className="space-y-6">
+    <div role="status" className="space-y-5">
       <span className="sr-only">Cargando biblioteca</span>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Skeleton className="h-9 w-80 max-w-full rounded-lg" />
+        <Skeleton className="h-7 w-44 rounded-lg" />
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <Skeleton className="h-9 flex-1 rounded-lg sm:w-64 sm:flex-initial lg:w-72" />
-          <Skeleton className="h-9 w-28 rounded-lg" />
+          <Skeleton className="h-9 flex-1 rounded-full sm:w-64 sm:flex-initial lg:w-80" />
+          <Skeleton className="h-9 w-20 rounded-full" />
         </div>
       </div>
-      <div className="space-y-5">
-        <Skeleton className="h-4 w-32" />
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-48" />
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {Array.from({ length: 8 }, (_, i) => (
-              <PanelCarga key={i} className="flex items-start gap-3.5 rounded-xl px-4 py-3.5">
-                <Skeleton className="size-9 rounded-lg" />
-                <Lineas anchos={[i % 3 ? "86%" : "64%", "72%", "39%"]} />
-              </PanelCarga>
-            ))}
-          </div>
+
+      <div className="flex flex-wrap gap-2">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-8 w-24 rounded-lg" />
+        ))}
+      </div>
+
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <PanelCarga key={i} className="flex items-center gap-3 rounded-xl px-3.5 py-2.5">
+              <Skeleton className="size-9 rounded-lg" />
+              <Lineas anchos={["72%", "48%"]} />
+            </PanelCarga>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-28" />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {Array.from({ length: 10 }, (_, i) => (
+            <PanelCarga key={i} className="space-y-2.5 rounded-xl p-2.5">
+              <div className="flex items-center gap-2 px-1">
+                <Skeleton className="size-4 rounded" />
+                <Skeleton className="h-4 flex-1" />
+              </div>
+              <Skeleton className="h-40 w-full rounded-lg" />
+            </PanelCarga>
+          ))}
         </div>
       </div>
     </div>

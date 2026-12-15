@@ -3,24 +3,35 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
-import { ORDEN_CATEGORIAS, ORIGENES, type OrigenBiblioteca } from "./categorias";
+import { ORDEN_CATEGORIAS, ORIGENES, type CategoriaBiblioteca, type OrigenBiblioteca } from "./categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */
 export const FORMATOS_FILTRO = ["PDF", "Word", "Excel"] as const;
 export type FormatoFiltro = (typeof FORMATOS_FILTRO)[number];
 
+/** Cómo se muestran los archivos en la biblioteca, igual que en Google Drive. */
+export const VISTAS_BIBLIOTECA = ["cuadricula", "lista"] as const;
+export type VistaBiblioteca = (typeof VISTAS_BIBLIOTECA)[number];
+
+/** Dirección de ordenamiento por nombre. */
+export const ORDENES_BIBLIOTECA = ["asc", "desc"] as const;
+export type OrdenBiblioteca = (typeof ORDENES_BIBLIOTECA)[number];
+
 /**
  * Qué archivos se ven: sin un campo, no se filtra por él. Modalidad, opción y
- * fase los aplica el servidor. Origen, formato y búsqueda (`q`) son de la
- * vista: los aplica la lista en el navegador y van en la URL solo para que
- * volver del detalle deje la misma vista.
+ * fase los aplica el servidor. Origen, categoría (carpeta), formato, vista,
+ * orden y búsqueda (`q`) son de la vista: los aplica la lista en el navegador
+ * y van en la URL solo para que volver del detalle deje la misma vista.
  */
 export type FiltroBiblioteca = {
   modalidad?: Modalidad;
   opcion?: OpcionVinculacion;
   fase?: FaseProyecto;
   origen?: OrigenBiblioteca;
+  categoria?: CategoriaBiblioteca;
   formato?: FormatoFiltro;
+  vista?: VistaBiblioteca;
+  orden?: OrdenBiblioteca;
   q?: string;
 };
 
@@ -35,7 +46,10 @@ export const filtroBibliotecaSchema = z.object({
   opcion: z.enum(OPCIONES).optional().catch(undefined),
   fase: z.enum(FASES).optional().catch(undefined),
   origen: z.enum(CLAVES_ORIGEN).optional().catch(undefined),
+  categoria: z.enum(ORDEN_CATEGORIAS).optional().catch(undefined),
   formato: z.enum(FORMATOS_FILTRO).optional().catch(undefined),
+  vista: z.enum(VISTAS_BIBLIOTECA).optional().catch(undefined),
+  orden: z.enum(ORDENES_BIBLIOTECA).optional().catch(undefined),
   q: z
     .string()
     .trim()

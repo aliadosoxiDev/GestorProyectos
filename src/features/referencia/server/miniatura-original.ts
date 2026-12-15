@@ -1,0 +1,300 @@
+import "server-only";
+import mammoth from "mammoth";
+import { extractImages, getDocumentProxy } from "unpdf";
+import { Util } from "unpdf/pdfjs";
+import * as XLSX from "xlsx";
+import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
+import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
+import { decodificarTexto } from "@/lib/texto";
+import { rutaOriginal } from "../originales";
+import { leerTexto } from "./indice";
+import type { DocumentoReferencia } from "./referencia";
+import type { ResultadoVista } from "./vista-original";
+
+const ANCHO_MINIATURA = 720;
+const ALTO_PDF_MAX = 1100;
+const MAX_FILAS_MINIATURA = 24;
+const MAX_COLUMNAS_MINIATURA = 10;
+const MAX_IMAGEN_BYTES = 2_500_000;
+
+const CSP_MINIATURA = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; frame-ancestors 'self'";
+
+const ES_IMAGEN = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+const ES_TEXTO = new Set([".txt", ".md", ".json"]);
+
+function extensionDe(nombre: string) {
+  const i = nombre.lastIndexOf(".");
+  return i >= 0 ? nombre.slice(i).toLowerCase() : "";
+}
+
+function escapar(texto: string) {
+  return texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function respuestaMiniatura(html: string) {
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": CSP_MINIATURA,
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
+}
+
+function acotarHojaMiniatura(hoja: XLSX.WorkSheet) {
+  if (!hoja["!ref"]) return;
+  const rango = XLSX.utils.decode_range(hoja["!ref"]);
+  rango.e.r = Math.min(rango.e.r, rango.s.r + MAX_FILAS_MINIATURA - 1);
+  rango.e.c = Math.min(rango.e.c, rango.s.c + MAX_COLUMNAS_MINIATURA - 1);
+  hoja["!ref"] = XLSX.utils.encode_range(rango);
+}
+
+function htmlDeExcelMiniatura(bytes: Uint8Array) {
+  const libro = XLSX.read(bytes, { type: "array", sheetRows: MAX_FILAS_MINIATURA });
+  const visible = libro.SheetNames.find(
+    (nombre) => libro.Workbook?.Sheets?.find((s) => s.name === nombre)?.Hidden !== 1,
+  );
+  if (!visible) return "<p>Hoja vacía.</p>";
+  const hoja = libro.Sheets[visible];
+  acotarHojaMiniatura(hoja);
+  return XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" });
+}
+
+function htmlDeCsvMiniatura(bytes: Uint8Array) {
+  const texto = decodificarTexto(bytes);
+  const libro = XLSX.read(texto, { type: "string", sheetRows: MAX_FILAS_MINIATURA });
+  const nombre = libro.SheetNames[0];
+  if (!nombre) return "<p>Archivo vacío.</p>";
+  const hoja = libro.Sheets[nombre];
+  acotarHojaMiniatura(hoja);
+  return XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" });
+}
+
+function fontCssDePdf(fontName: string, styles: Record<string, { fontFamily?: string }>) {
+  const familia = styles[fontName]?.fontFamily?.toLowerCase() ?? "";
+  if (familia.includes("monospace")) return "ui-monospace, SFMono-Regular, Menlo, monospace";
+  if (familia.includes("serif") && !familia.includes("sans")) return "Georgia, 'Times New Roman', serif";
+  return "system-ui, -apple-system, 'Segoe UI', sans-serif";
+}
+
+/**
+ * Reconstruye visualmente la primera página de un PDF en HTML puro a 720 px de
+ * ancho: si el PDF es escaneado (una imagen cubre la página), muestra el scan
+ * limpio; si es digital, posiciona logos/figuras y cada línea de texto.
+ */
+async function htmlDePdfMiniatura(bytes: Uint8Array): Promise<string> {
+  const pdf = await getDocumentProxy(bytes.slice(), { maxImageSize: 8_388_608 });
+  try {
+    const page = await pdf.getPage(1);
+    try {
+      const base = page.getViewport({ scale: 1 });
+      const escala = ANCHO_MINIATURA / Math.max(1, base.width);
+      const vp = page.getViewport({ scale: escala });
+      const alto = Math.min(Math.round(vp.height), ALTO_PDF_MAX);
+
+      const imagenesHtml: string[] = [];
+      let esEscaneo = false;
+      try {
+        const imgs = await extractImages(pdf, 1, { format: "png" });
+        for (const img of imgs) {
+          if (img.data.byteLength > MAX_IMAGEN_BYTES) continue;
+          if (img.width <= 2 && img.height <= 2) continue;
+          const [x1, y1] = vp.convertToViewportPoint(img.bounds.x, img.bounds.y);
+          const [x2, y2] = vp.convertToViewportPoint(img.bounds.x + img.bounds.width, img.bounds.y + img.bounds.height);
+          const left = Math.min(x1, x2);
+          const top = Math.min(y1, y2);
+          const w = Math.abs(x2 - x1);
+          const h = Math.abs(y2 - y1);
+          if (w < 8 || h < 8) continue;
+          if (w * h > vp.width * vp.height * 0.45) esEscaneo = true;
+          const b64 = Buffer.from(img.data).toString("base64");
+          imagenesHtml.push(
+            `<img alt="" src="data:image/png;base64,${b64}" style="position:absolute;left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;object-fit:fill" />`,
+          );
+        }
+      } catch {
+        // Algunos decodificadores de imágenes pueden fallar en PDFs exóticos: seguimos con el texto.
+      }
+
+      const textosHtml: string[] = [];
+      if (!esEscaneo) {
+        const { items, styles } = await page.getTextContent();
+        for (const item of items) {
+          if (!("str" in item) || !item.str.trim()) continue;
+          const tx = Util.transform(vp.transform, item.transform);
+          const fontSize = Math.hypot(tx[0], tx[1]);
+          if (fontSize < 3) continue;
+          const x = tx[4];
+          const y = tx[5] - fontSize * 0.88;
+          if (y > alto + 20 || y < -30) continue;
+          const fontFamily = fontCssDePdf(item.fontName, styles);
+          const bold = item.fontName.toLowerCase().includes("bold") ? "font-weight:700;" : "";
+          textosHtml.push(
+            `<span style="position:absolute;left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;font-size:${fontSize.toFixed(1)}px;line-height:1.15;white-space:pre;font-family:${fontFamily};color:#0f172a;${bold}">${escapar(item.str)}</span>`,
+          );
+        }
+      }
+
+      if (imagenesHtml.length === 0 && textosHtml.length === 0) {
+        throw new Error("PDF sin contenido visible en la primera página");
+      }
+
+      return `<div class="pagina-pdf" style="position:relative;width:${ANCHO_MINIATURA}px;height:${alto}px;background:#fff;overflow:hidden">${imagenesHtml.join("")}${textosHtml.join("")}</div>`;
+    } finally {
+      page.cleanup();
+    }
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+function htmlTablaDesdeMarkdown(lineas: string[]): string {
+  const filas = lineas
+    .filter((l) => l.trim().startsWith("|"))
+    .slice(0, MAX_FILAS_MINIATURA)
+    .map((l) =>
+      l
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((c) => c.trim())
+        .filter((c) => c !== "■"),
+    )
+    .filter((celdas) => celdas.some((c) => c.length > 0));
+
+  if (filas.length === 0) return "";
+  const maxCols = Math.min(MAX_COLUMNAS_MINIATURA, Math.max(...filas.map((f) => f.length)));
+  const trs = filas
+    .map((celdas, idx) => {
+      const tag = idx === 0 ? "th" : "td";
+      const cols = Array.from({ length: maxCols }, (_, i) => `<${tag}>${escapar(celdas[i] ?? "")}</${tag}>`).join("");
+      return `<tr>${cols}</tr>`;
+    })
+    .join("");
+  return `<table>${trs}</table>`;
+}
+
+/** Respaldo instantáneo cuando el original no está en Storage o falla la conversión. */
+async function miniaturaDesdeTexto(doc: DocumentoReferencia): Promise<string> {
+  const ruta = doc.ruta ?? doc.secciones?.[0]?.ruta;
+  if (!ruta) {
+    return `<div class="documento"><h1>${escapar(doc.titulo)}</h1><p>${escapar(doc.descripcion)}</p></div>`;
+  }
+  const crudo = await leerTexto(ruta).catch(() => "");
+  if (!crudo.trim()) {
+    return `<div class="documento"><h1>${escapar(doc.titulo)}</h1><p>${escapar(doc.descripcion)}</p></div>`;
+  }
+
+  const lineas = crudo.split(/\r?\n/);
+  if (lineas.some((l) => l.trim().startsWith("|"))) {
+    const tituloHoja = lineas.find((l) => l.startsWith("## Hoja:"))?.replace("## Hoja:", "").trim();
+    const tabla = htmlTablaDesdeMarkdown(lineas);
+    if (tabla) {
+      return `<div class="hoja">${tituloHoja ? `<h2>${escapar(tituloHoja)}</h2>` : ""}${tabla}</div>`;
+    }
+  }
+
+  const pagina1 = crudo
+    .replace(/^\[Página 1\]\s*/i, "")
+    .split(/\n\[Página 2\]/i)[0]
+    .slice(0, 2600);
+  const parrafos = pagina1
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 28)
+    .map((l, i) => (i === 0 ? `<h1>${escapar(l)}</h1>` : `<p>${escapar(l)}</p>`))
+    .join("");
+
+  return `<div class="documento">${parrafos || `<h1>${escapar(doc.titulo)}</h1>`}</div>`;
+}
+
+function envolverPaginaMiniatura(titulo: string, cuerpo: string, modo: "pdf" | "word" | "excel" | "texto") {
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escapar(titulo)}</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: ${ANCHO_MINIATURA}px; background: #ffffff; color: #0f172a; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .documento { padding: 34px 42px; font-size: 13px; line-height: 1.55; }
+  .documento h1 { margin: 0 0 14px; font-size: 20px; line-height: 1.25; color: #0f172a; }
+  .documento h2 { margin: 16px 0 8px; font-size: 15px; color: #0f172a; }
+  .documento h3 { margin: 12px 0 6px; font-size: 13.5px; color: #0f172a; }
+  .documento p { margin: 0 0 9px; color: #1e293b; }
+  .documento ul, .documento ol { margin: 0 0 10px; padding-left: 20px; }
+  .documento li { margin-bottom: 4px; }
+  .documento img { max-width: 100%; max-height: 120px; height: auto; object-fit: contain; margin-bottom: 10px; }
+  .documento table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 11px; }
+  .documento td, .documento th { border: 1px solid #cbd5e1; padding: 5px 7px; vertical-align: top; }
+  .documento th { background: #f8fafc; font-weight: 600; text-align: left; }
+  .hoja { padding: 14px 16px; font-size: 10.5px; line-height: 1.35; }
+  .hoja h2 { margin: 0 0 8px; font-size: 12px; color: #065f46; font-weight: 600; }
+  .hoja table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 10px; }
+  .hoja td, .hoja th { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hoja tr:first-child td, .hoja th { background: #ecfdf5; font-weight: 600; color: #064e3b; }
+  .texto-plano { margin: 0; padding: 28px 32px; white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #1e293b; }
+  ${modo === "pdf" ? "" : ""}
+</style></head><body>${cuerpo}</body></html>`;
+}
+
+/**
+ * Genera una vista previa en miniatura a 720 px de ancho para las tarjetas de
+ * la biblioteca: Word y Excel desde su formato real, PDF con la página 1
+ * reconstruida (incluyendo escaneos), y respaldo al texto extraído si hace falta.
+ */
+export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<ResultadoVista> {
+  const storagePath = doc.subido?.storagePath ?? rutaOriginal(doc);
+  const mimeType = doc.subido?.mimeType;
+  const ext = extensionDe(doc.archivo);
+
+  if (mimeType?.startsWith("image/") || ES_IMAGEN.has(ext)) {
+    try {
+      const url = await crearUrlDeVista(storagePath);
+      const html = `<div style="width:${ANCHO_MINIATURA}px;height:540px;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px"><img alt="" src="${escapar(url)}" style="max-width:100%;max-height:100%;object-fit:contain" /></div>`;
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, html, "texto")) };
+    } catch {
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, await miniaturaDesdeTexto(doc), "texto")) };
+    }
+  }
+
+  const esPdf = mimeType === "application/pdf" || ext === ".pdf";
+  const esExcel = mimeType === MIME_EXCEL || ext === ".xlsx";
+  const esWord = mimeType === MIME_WORD || ext === ".docx";
+  const esCsv = mimeType === "text/csv" || ext === ".csv";
+  const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);
+
+  try {
+    const bytes = await descargarDocumento(storagePath);
+
+    if (esPdf) {
+      const cuerpo = await htmlDePdfMiniatura(bytes);
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "pdf")) };
+    }
+    if (esExcel) {
+      const cuerpo = `<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`;
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "excel")) };
+    }
+    if (esCsv) {
+      const cuerpo = `<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`;
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "excel")) };
+    }
+    if (esWord) {
+      const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
+      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, `<div class="documento">${value}</div>`, "word")) };
+    }
+    if (esTexto) {
+      const texto = decodificarTexto(bytes).slice(0, 3000);
+      return {
+        respuesta: respuestaMiniatura(
+          envolverPaginaMiniatura(doc.titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, "texto"),
+        ),
+      };
+    }
+  } catch (err) {
+    console.warn(`miniatura: usando respaldo de texto para ${doc.id}:`, err);
+  }
+
+  const respaldo = await miniaturaDesdeTexto(doc);
+  return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, respaldo, esExcel ? "excel" : "word")) };
+}

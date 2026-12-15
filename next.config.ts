@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
     "/requisitos": ["./contenido/referencia/textos/**/*.md"],
     // La biblioteca muestra el texto extraído de cualquier archivo de la ART.
     "/biblioteca": ["./contenido/referencia/textos/**/*.md"],
+    // El respaldo de miniaturas lee la primera página o tabla del texto extraído.
+    "/api/referencia/*/miniatura": ["./contenido/referencia/textos/**/*.md"],
   },
   partialPrefetching: true,
   turbopack: {
