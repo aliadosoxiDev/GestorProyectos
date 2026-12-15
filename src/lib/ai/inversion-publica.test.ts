@@ -145,3 +145,51 @@ it("cruza los BPIN del territorio con los de Obras por Impuestos y pagina sobre 
   expect(final.searchParams.get("$where")).toBe("tipoproyecto='Obras por Impuestos' AND bpin in ('8','6','4','3','2')");
   expect(r.documentos[0].url).toBe(final.href);
 });
+
+it("con varios BPIN resume la ejecución por proyecto y avisa los que no tienen filas", async () => {
+  const pedidos: URL[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (entrada: URL) => {
+    pedidos.push(new URL(entrada));
+    return Response.json([{
+      bpin: "20200214000051", nombre_del_proyecto: "Dotación", primera_vigencia: "2020", ultima_vigencia: "2021",
+      registros: "2", vigente: "7054167246.00000000", comprometido: "6193615422.90000000", obligado: "0.00000000", pagado: "6193615422.90000000",
+    }]);
+  }));
+  const r = await buscarInversion({ fuente: "ejecucion", bpin: ["20200214000051", "2013000050044"], obrasPorImpuestos: true });
+  const url = pedidos[0];
+  expect(pedidos).toHaveLength(1);
+  expect(url.searchParams.get("$group")).toBe("bpin");
+  expect(url.searchParams.get("$select")).toContain("sum(valorpagado::number) as pagado");
+  expect(url.searchParams.get("$where")).toBe("bpin in ('20200214000051','2013000050044') AND upper(fuentedefinanciaci_n)='OBRAS POR IMPUESTOS'");
+  expect(r.documentos[0].paginas[0]).toMatch(/pagado: 6193615422.9$/);
+  expect(r.documentos[0].paginas[0]).toContain("obligado: 0\n");
+  expect(r).toMatchObject({ siguiente: null, bpinSinFilas: ["2013000050044"] });
+  expect(() => consultaInversion({ fuente: "ejecucion", bpin: ["20200214000051", "2013000050044"], pagina: 2 })).toThrow("una página");
+});
+
+it("con varios BPIN consulta los contratos de cada proyecto por separado y cita la consulta de cada fila", async () => {
+  const pedidos: URL[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (entrada: URL) => {
+    const url = new URL(entrada);
+    pedidos.push(url);
+    // Un proyecto con muchos contratos no desplaza a los demás.
+    if (url.searchParams.get("$where") === "bpin='111111'") return Response.json(Array.from({ length: 4 }, (_, i) => ({ bpin: "111111", referenciacontrato: "A" + i })));
+    if (url.searchParams.get("$where") === "bpin='222222'") return Response.json([{ bpin: "222222", referenciacontrato: "B0" }]);
+    return Response.json([]);
+  }));
+  const r = await buscarInversion({ fuente: "contratos_bpin", bpin: ["111111", "222222", "333333", "111111"] });
+  expect(pedidos).toHaveLength(3);
+  expect(pedidos.every((p) => p.searchParams.get("$limit") === "4")).toBe(true);
+  expect(r.documentos.map((d) => d.paginas[0].split("\n")[1])).toEqual(["referenciacontrato: A0", "referenciacontrato: A1", "referenciacontrato: A2", "referenciacontrato: B0"]);
+  expect(new URL(r.documentos[3].url).searchParams.get("$where")).toBe("bpin='222222'");
+  expect(r).toMatchObject({ siguiente: 2, bpinSinFilas: ["333333"] });
+});
+
+it("un solo BPIN, en texto o en lista, se consulta como antes", () => {
+  const where = (bpin: string | string[]) => consultaInversion({ fuente: "ejecucion", bpin }).url.searchParams;
+  expect(where("20200214000051").get("$where")).toBe("bpin='20200214000051'");
+  expect(where(["20200214000051"]).get("$group")).toBeNull();
+  expect(consultaInversion({ fuente: "proyectos", bpin: ["111111", "222222"] }).url.searchParams.get("$where")).toBe("bpin in ('111111','222222')");
+  expect(() => consultaInversion({ fuente: "ejecucion", bpin: ["1", "2", "3", "4", "5", "6"].map((d) => d.repeat(6)) })).toThrow();
+  expect(() => consultaInversion({ fuente: "contratos_bpin", bpin: ["111111", "222222"], similaresA: "acueducto veredal" })).toThrow("un solo BPIN");
+});

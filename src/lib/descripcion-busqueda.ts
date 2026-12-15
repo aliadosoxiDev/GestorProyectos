@@ -10,13 +10,14 @@ export function descripcionBusqueda(herramienta: string, entrada: unknown): stri
   const datos = entrada as Record<string, unknown>;
   const leer = (campo: string) => typeof datos[campo] === "string" ? datos[campo].trim() : "";
   const consulta = leer("query") || leer("consulta");
+  const bpin = Array.isArray(datos.bpin) ? datos.bpin.filter((b) => typeof b === "string").join(", ") : leer("bpin");
   if (herramienta === "consultar_unspsc") return consulta ? "UNSPSC, " + consulta : null;
   if (herramienta !== "consultar_inversion_publica") return consulta || null;
   const fuente = leer("fuente");
   if (!Object.hasOwn(nombres, fuente)) return null;
   return [
     nombres[fuente], consulta, leer("similaresA"), leer("municipio"), leer("departamento"),
-    leer("bpin") && "BPIN " + leer("bpin"), leer("unspsc") && "UNSPSC " + leer("unspsc"), leer("sector"),
+    bpin && "BPIN " + bpin, leer("unspsc") && "UNSPSC " + leer("unspsc"), leer("sector"),
     datos.obrasPorImpuestos === true && "Obras por Impuestos",
     typeof datos.anio === "number" && datos.anio,
     typeof datos.pagina === "number" && datos.pagina > 1 && "página " + datos.pagina,

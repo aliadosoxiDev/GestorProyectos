@@ -234,7 +234,13 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   localización. `obrasPorImpuestos` deja solo los proyectos con tipo "Obras por
   Impuestos" (unos 1.900, todos a cargo de la ART) y en `ejecucion` la fuente de
   financiación con ese nombre. `sector` usa los 30 sectores del DNP. Usa el BPIN
-  para `ejecucion` y `contratos_bpin`. Algunos proyectos de Obras por Impuestos
+  para `ejecucion` y `contratos_bpin`, uno o hasta cinco por consulta, los de una
+  página de proyectos. Con varios, `ejecucion` suma en Socrata vigente, comprometido,
+  obligado y pagado de cada proyecto en una fila, y `contratos_bpin` hace una consulta
+  por BPIN con sus tres contratos más recientes. Todos juntos con `in`, el portal tarda
+  más de 30 segundos y un proyecto con miles de contratos ocupa toda la página.
+  `bpinSinFilas` lista los BPIN sin registros. En Obras por Impuestos los contratos
+  suelen quedar fuera porque el contribuyente contrata mediante fiducia. Algunos proyectos de Obras por Impuestos
   no tienen localización y solo aparecen sin filtro de territorio. En SECOP el municipio es el de la entidad compradora.
   Las filas de SECOP traen el orden de la entidad (`orden_entidad`, `ordenentidad`
   u `orden`). Una entidad nacional contrata desde su sede, así que su municipio

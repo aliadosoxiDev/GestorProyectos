@@ -378,7 +378,10 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
       description:
         "Consulta fuentes colombianas. En DNP, proyectos acepta municipio o departamento y devuelve los proyectos localizados ahí. " +
         "Con obrasPorImpuestos solo trae proyectos de Obras por Impuestos, y sector acota por sector del DNP. " +
-        "Usa el BPIN para ejecucion y contratos_bpin. proyectosEnTerritorio dice cuántos cumplen los filtros. " +
+        "Usa el BPIN para ejecucion y contratos_bpin. Pasa juntos los BPIN de una página de proyectos: ejecucion devuelve los totales de cada uno " +
+        "y contratos_bpin sus tres contratos más recientes. bpinSinFilas lista los que no tienen registros, lo que no prueba que no existan. " +
+        "En Obras por Impuestos el contribuyente contrata mediante fiducia, así que esos contratos no suelen estar en contratos_bpin. " +
+        "proyectosEnTerritorio dice cuántos cumplen los filtros. " +
         "Para SECOP usa secop1, procesos o contratos de SECOP II. Para órdenes usa tienda y para planes anuales paa. " +
         "Municipio y departamento en SECOP y tienda corresponden al comprador. UNSPSC sirve en SECOP y paa. " +
         "En SECOP, una entidad de orden nacional contrata desde su sede, así que su municipio no indica dónde se ejecuta. " +
