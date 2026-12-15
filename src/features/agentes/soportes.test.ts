@@ -21,6 +21,20 @@ describe("soportes de una corrección", () => {
     }
   });
 
+  it("tolera ligaduras, guiones de fin de línea, guiones blandos y comillas tipográficas del PDF", () => {
+    const pdf = [{ documento, texto: "La certiﬁcación del rector indica que los equi-\npos se instala\u00ADron en la “sede principal”.", paginas: null }];
+    for (const fragmento of ["La certificación del rector", "que los equipos se instalaron", 'en la "sede principal"']) {
+      expect(cotejarSoportes("cumple", [{ documento, fragmento }], pdf)).not.toHaveProperty("error");
+    }
+  });
+
+  it("dice qué cita falló y por qué", () => {
+    const otro = cotejarSoportes("cumple", [{ documento: "Otro.pdf", fragmento }], lecturas);
+    expect(otro).toMatchObject({ error: expect.stringContaining('"Otro.pdf" no se leyó') });
+    const alterada = cotejarSoportes("cumple", [{ documento, fragmento: "Se entregaron 46 equipos" }], lecturas);
+    expect(alterada).toMatchObject({ error: expect.stringContaining("«Se entregaron 46 equipos»") });
+  });
+
   it("acepta saltos de línea y conserva el rango leído", () => {
     expect(cotejarSoportes("cumple", [{ documento, fragmento }], lecturas)).toEqual({
       documentos: [documento],
