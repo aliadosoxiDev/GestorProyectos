@@ -1,6 +1,6 @@
-import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { NonRetriableError } from "inngest";
 import type { EventoIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
+import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
 import { avanzarIdeacion } from "@/features/ideacion/data/avanzar-ideacion";
 import { guardarPreguntasIdea } from "@/features/ideacion/data/guardar-preguntas-idea";
@@ -51,8 +51,8 @@ export const idearProyectoFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { ideacionId } = event.data;
-    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(event.data.proyectoId));
+    const { ideacionId, proyectoId } = event.data;
+    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
     // Modelo y esfuerzo para el ideador. Al responder las preguntas el equipo puede cambiarlos.
     let eleccion = { modelo: event.data.modelo, esfuerzo: event.data.esfuerzo };
 

@@ -1,7 +1,7 @@
-import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
+import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
 import { conservarEstimados } from "@/features/presupuesto/conservar-estimados";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
@@ -54,7 +54,7 @@ export const armarPresupuestoFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { proyectoId } = event.data;
-    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(event.data.proyectoId));
+    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
 
     await step.run("marcar-armando", () => marcarArmando(proyectoId));
 

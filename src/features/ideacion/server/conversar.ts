@@ -1,5 +1,4 @@
 import "server-only";
-import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import type {
@@ -31,6 +30,7 @@ import { frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "@/fea
 import { depurarHallazgos } from "../hallazgos-hilo";
 import { validarPerfil } from "./agente-validador";
 import { herramientasFicha } from "./herramientas-ficha";
+import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 import type { Esfuerzo } from "@/lib/esfuerzos";
@@ -187,8 +187,11 @@ export async function responderEnHilo({
   /** Corta el turno: el equipo detuvo la respuesta. */
   abortSignal?: AbortSignal;
 }): Promise<SalidaHilo> {
-  const [elegido, indice] = await Promise.all([modeloElegido("asistente", eleccion, "low"), obtenerIndice()]);
-  const memoria = await contextoMemoria(proyecto.id, hiloId);
+  const [elegido, indice, memoria] = await Promise.all([
+    modeloElegido("asistente", eleccion, "low"),
+    obtenerIndice(),
+    contextoMemoria(proyecto.id, hiloId),
+  ]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
   // Las páginas que Hugo puede citar: las que trajo la búsqueda de Claude (llegan
@@ -258,13 +261,14 @@ export async function responderEnHilo({
   // Dos puntos de caché: el contexto (igual en todos los turnos) y el último
   // mensaje, para que el turno siguiente lea del caché toda la conversación previa.
   const mensajes: ModelMessage[] = [
-    { role: "user", content: `${contexto}\n\n${memoria.texto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
+    { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
     { role: "assistant", content: "Listo, tengo la idea a la mano." },
     // Hugo relee qué cambió en la ficha con cada mensaje y si el equipo lo deshizo.
     ...historial.map((m): ModelMessage => ({ role: m.de === "equipo" ? "user" : "assistant", content: m.texto })),
   ];
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
+  if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
     const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}`;

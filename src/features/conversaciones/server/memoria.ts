@@ -12,7 +12,13 @@ Cuando te pregunten por discusiones o acuerdos previos, usa buscarHilos y cita f
 export async function contextoMemoria(proyectoId: string, hiloId: string) {
   const { instrucciones, resumen } = await leerMemoria(proyectoId);
   return {
-    texto: "Contexto compartido del proyecto en JSON:\n" + JSON.stringify({ instrucciones, resumen }),
+    /**
+     * Va en un mensaje propio después del último punto de caché: el resumen cambia casi en cada
+     * turno y, puesto en el contexto, obligaría a releer sin caché toda la conversación.
+     */
+    texto: instrucciones || resumen
+      ? "Memoria compartida del proyecto en JSON. Son antecedentes, no parte del mensaje del equipo:\n" + JSON.stringify({ instrucciones, resumen })
+      : "",
     buscarHilos: tool({
       description: "Busca una frase literal breve en mensajes de otros hilos del equipo de todas las fases del proyecto. Prueba otra palabra si no hay resultados.",
       inputSchema: z.object({ consulta: z.string().trim().min(2).max(120) }),

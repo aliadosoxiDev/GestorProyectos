@@ -1,6 +1,6 @@
-import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { NonRetriableError } from "inngest";
 import type { ValidacionFormulacion } from "@/db/schema";
+import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { GRUPOS, type Grupo, type IdGrupo } from "@/features/formulacion/capitulos";
 import { avanzarFormulacion } from "@/features/formulacion/data/avanzar-formulacion";
 import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulacion/data/guardar-formulacion";
@@ -63,7 +63,7 @@ export const formularDocumentoFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { formulacionId, proyectoId } = event.data;
-    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(event.data.proyectoId));
+    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
 
     // Si la formulación ya no está en proceso (se dio por vencida y quizá ya hay otra), la corrida para.
     const avanzar = async (valores: Omit<Parameters<typeof avanzarFormulacion>[0], "formulacionId">) => {

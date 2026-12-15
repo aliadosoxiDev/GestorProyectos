@@ -1,5 +1,4 @@
 import "server-only";
-import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
@@ -7,6 +6,7 @@ import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase 
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
+import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { herramientaCompararPrecios } from "@/lib/ai/comparar-precios";
@@ -136,8 +136,7 @@ export async function responderEnFase({
   alTrabajar?: (pasos: string[]) => Promise<void>;
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
-  const elegido = await modeloElegido("asistente", eleccion, "low");
-  const memoria = await contextoMemoria(proyecto.id, hiloId);
+  const [elegido, memoria] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId)]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
@@ -171,7 +170,7 @@ export async function responderEnFase({
   const mensajes: ModelMessage[] = [
     {
       role: "user",
-      content: `${contexto}\n\n${memoria.texto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
+      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
       providerOptions: CACHE,
     },
     { role: "assistant", content: "Listo, tengo el proyecto a la mano." },
@@ -179,6 +178,7 @@ export async function responderEnFase({
   ];
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
+  if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
