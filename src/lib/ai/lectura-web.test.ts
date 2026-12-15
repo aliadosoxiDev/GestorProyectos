@@ -51,6 +51,16 @@ it("usa SearXNG si falla Tavily, filtra dominios y distingue hallazgos de lectur
   expect(registro.busquedas).toBe(1);
 });
 
+it("convierte site: y filetype:pdf de la consulta en filtros de Tavily", async () => {
+  const fetch = vi.fn(async () => Response.json({ results: [{ url: "https://otro.com/a.pdf" }, { url: "https://www.boyaca.gov.co/apu.pdf" }] }));
+  vi.stubGlobal("fetch", fetch);
+  const { registro, busqueda } = iniciar();
+  await busqueda!.buscar_web.execute!({ consulta: "APU pupitre filetype:pdf site:gov.co" }, opciones);
+  const init = (fetch.mock.calls[0] as unknown[])[1] as RequestInit;
+  expect(JSON.parse(String(init.body))).toMatchObject({ query: "APU pupitre", include_domains: ["gov.co"], max_results: 20 });
+  expect([...registro.fuentes.keys()]).toEqual(["https://www.boyaca.gov.co/apu.pdf"]);
+});
+
 it("limita la consulta de SECOP a texto libre", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ ciudad: "Mocoa" }])));
   const doc = await datosAbiertos("Mocoa&$limit=500", "jbjy-vk9h");

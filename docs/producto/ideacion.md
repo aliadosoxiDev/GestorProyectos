@@ -20,7 +20,11 @@ expediente, se crea en Estructuración y no pasa por aquí.
      (`TAVILY_API_KEY`) o, sin esa llave, el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
      eso Qwen contesta de memoria). Sin ninguno de los dos no hay búsqueda y el ideador
-     trabaja con lo demás. Al terminar de buscar, una llamada aparte entrega el informe como
+     trabaja con lo demás. El prompt pide `filetype:pdf` para planes de desarrollo, diagnósticos y
+     decretos, y `site:gov.co` para fuentes oficiales, porque la búsqueda de Claude y SearXNG los
+     respetan. Tavily los toma como palabras y empeora, así que `buscar_web` los saca de la
+     consulta y los pasa a filtros: `site:` a `include_domains` y `filetype:pdf` a pedir 20
+     resultados con los PDF primero. Las frases entre comillas no ayudaron en ningún motor. Al terminar de buscar, una llamada aparte entrega el informe como
      salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
      lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe
      mientras busca se descarta. Para las páginas leídas, el código coteja URL, identificador

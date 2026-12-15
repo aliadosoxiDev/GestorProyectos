@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // El módulo lee TAVILY_API_KEY y SEARXNG_URL al crear las herramientas: lo probado aquí no la necesita.
 vi.mock("@/env", () => ({ env: {} }));
 
-import { buscarEnSearxng, buscarEnTavily, esIpPrivada, textoDePagina, urlPublica } from "./busqueda-local";
+import { buscarEnSearxng, buscarEnTavily, esIpPrivada, separarOperadores, textoDePagina, urlPublica } from "./busqueda-local";
 
 describe("esIpPrivada", () => {
   it.each(["127.0.0.1", "10.0.0.5", "172.16.0.1", "172.31.255.255", "192.168.2.16", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.1"])(
@@ -92,5 +92,49 @@ describe("buscarEnTavily", () => {
   it("falla con el código HTTP si Tavily no responde bien", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 401 })));
     await expect(buscarEnTavily("x", "tvly-mala")).rejects.toThrow("HTTP 401");
+  });
+});
+
+describe("separarOperadores", () => {
+  it("pasa site: y filetype:pdf a filtros y deja el resto de la consulta", () => {
+    expect(separarOperadores("precio pupitre unipersonal filetype:pdf site:gov.co")).toEqual({
+      consulta: "precio pupitre unipersonal", dominios: ["gov.co"], soloPdf: true,
+    });
+  });
+  it("entiende varios sitios unidos con OR y entre paréntesis", () => {
+    expect(separarOperadores("(site:dane.gov.co OR site:https://dnp.gov.co/) cobertura Cauca")).toEqual({
+      consulta: "cobertura Cauca", dominios: ["dane.gov.co", "dnp.gov.co"], soloPdf: false,
+    });
+    expect(separarOperadores("site:dane.gov.co OR site:dnp.gov.co cobertura").consulta).toBe("cobertura");
+  });
+  it("descarta exclusiones, dominios inválidos y otros tipos de archivo", () => {
+    expect(separarOperadores("APU aula -site:mercadolibre.com.co site:no_vale filetype:xlsx")).toEqual({
+      consulta: "APU aula", dominios: [], soloPdf: false,
+    });
+  });
+  it("no toca una consulta sin operadores", () => {
+    expect(separarOperadores("  calamidad Mocoa 2026 ")).toEqual({ consulta: "calamidad Mocoa 2026", dominios: [], soloPdf: false });
+  });
+});
+
+describe("búsqueda de PDF", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("en Tavily pide más resultados y pone primero los PDF", async () => {
+    const urls = ["https://a.co/1", "https://b.gov.co/anexo.pdf", "https://c.co/2", "https://d.gov.co/apu.PDF?v=2"];
+    const fetchFalso = vi.fn(async () => Response.json({ results: urls.map((url) => ({ url })) }));
+    vi.stubGlobal("fetch", fetchFalso);
+    const resultados = await buscarEnTavily("APU aula", "tvly-prueba", { soloPdf: true });
+    const [, init] = fetchFalso.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ query: "APU aula", max_results: 20 });
+    expect(resultados.map((r) => r.url)).toEqual([urls[1], urls[3], urls[0], urls[2]]);
+  });
+
+  it("en SearXNG escribe los operadores en la consulta", async () => {
+    const fetchFalso = vi.fn(async () => Response.json({ results: [] }));
+    vi.stubGlobal("fetch", fetchFalso);
+    await buscarEnSearxng("APU aula", "http://localhost:8890", { dominios: ["gov.co", "edu.co"], soloPdf: true });
+    const url = new URL(String((fetchFalso.mock.calls[0] as unknown[])[0]));
+    expect(url.searchParams.get("q")).toBe("(site:gov.co OR site:edu.co) APU aula filetype:pdf");
   });
 });

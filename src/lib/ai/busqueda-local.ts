@@ -50,10 +50,12 @@ const resultadoSearxSchema = z.object({
   ),
 }).loose();
 
-/** Consulta el SearXNG local en formato JSON. */
-export async function buscarEnSearxng(consulta: string, urlBase: string): Promise<ResultadoBusqueda[]> {
+/** Consulta el SearXNG local en formato JSON. Los operadores (`site:`, `filetype:`) los resuelven sus motores. */
+export async function buscarEnSearxng(consulta: string, urlBase: string, opciones: Pick<OpcionesBusqueda, "dominios" | "soloPdf"> = {}): Promise<ResultadoBusqueda[]> {
+  const sitios = opciones.dominios?.map((d) => "site:" + d).join(" OR ");
+  const q = [sitios && `(${sitios})`, consulta, opciones.soloPdf && "filetype:pdf"].filter(Boolean).join(" ");
   const url = new URL("/search", urlBase);
-  url.search = new URLSearchParams({ q: consulta, format: "json", language: "es-CO" }).toString();
+  url.search = new URLSearchParams({ q, format: "json", language: "es-CO" }).toString();
   const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_BUSQUEDA_MS), cache: "no-store" });
   if (!res.ok) throw new Error(`SearXNG respondió HTTP ${res.status}`);
   const { results } = resultadoSearxSchema.parse(await res.json());
@@ -82,11 +84,45 @@ const resultadoTavilySchema = z.object({
 type OpcionesBusqueda = {
   avanzada?: boolean;
   dominios?: string[];
+  /** Prefiere documentos PDF: anexos, listados de precios, planes de desarrollo. */
+  soloPdf?: boolean;
   consumo?: (creditos: number) => void;
 };
 
 const dominioBusqueda = z.string().trim().toLowerCase().max(253)
   .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/);
+
+/**
+ * Separa de la consulta los operadores `site:` y `filetype:pdf`. Los prompts
+ * piden escribirlos porque la búsqueda de Claude los respeta, pero Tavily los
+ * toma como palabras y empeora los resultados: con `filetype:pdf` trajo tiendas
+ * de Chile en vez de listados de precios. Aquí pasan a filtros.
+ */
+export function separarOperadores(consulta: string): { consulta: string; dominios: string[]; soloPdf: boolean } {
+  const dominios: string[] = [];
+  let soloPdf = false;
+  // Cada operador quitado deja una marca, para borrar luego el OR que lo unía a otro.
+  const marca = "\u0000";
+  const limpia = consulta
+    .replace(/(^|[\s(])-?site:([^\s)]+)/gi, (todo, inicio: string, dominio: string) => {
+      if (todo.slice(inicio.length).startsWith("-")) return inicio + marca;
+      const valido = dominioBusqueda.safeParse(dominio.replace(/^https?:\/\//i, "").replace(/\/+$/, ""));
+      if (valido.success && !dominios.includes(valido.data)) dominios.push(valido.data);
+      return inicio + marca;
+    })
+    .replace(/(^|[\s(])(?:filetype|ext):([^\s)]+)/gi, (_, inicio: string, tipo: string) => {
+      if (tipo.toLowerCase() === "pdf") soloPdf = true;
+      return inicio + marca;
+    })
+    .replace(/\s*\bOR\s*(?=\u0000)|(?<=\u0000)\s*OR\b/g, "")
+    .replaceAll(marca, " ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { consulta: limpia || consulta.trim(), dominios, soloPdf };
+}
+
+const esUrlPdf = (url: string) => /\.pdf(?:$|[?#])/i.test(url);
 
 function coincideDominio(url: string, dominios: string[]) {
   try {
@@ -102,7 +138,9 @@ export async function buscarEnTavily(consulta: string, llave: string, opciones: 
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${llave}` },
     body: JSON.stringify({ query: consulta, search_depth: opciones.avanzada ? "advanced" : "basic",
-      include_domains: opciones.dominios, include_usage: true, max_results: RESULTADOS_POR_BUSQUEDA, country: "colombia" }),
+      include_domains: opciones.dominios, include_usage: true, country: "colombia",
+      // Tavily no filtra por tipo de archivo: se piden más resultados y los PDF van primero.
+      max_results: opciones.soloPdf ? 20 : RESULTADOS_POR_BUSQUEDA }),
     signal: AbortSignal.timeout(TIMEOUT_BUSQUEDA_MS),
     cache: "no-store",
   });
@@ -114,7 +152,10 @@ export async function buscarEnTavily(consulta: string, llave: string, opciones: 
     model: opciones.avanzada ? "tavily-advanced" : "tavily-basic",
     usageDetails: usage ? { creditos } : { creditos_estimados: creditos },
   }, { asType: "generation" }).end();
-  return results.map((r) => ({
+  const ordenados = opciones.soloPdf
+    ? [...results.filter((r) => esUrlPdf(r.url)), ...results.filter((r) => !esUrlPdf(r.url))]
+    : results;
+  return ordenados.slice(0, RESULTADOS_POR_BUSQUEDA).map((r) => ({
     titulo: r.title?.trim() || r.url,
     url: r.url,
     extracto: (r.content ?? "").trim().slice(0, 400),
@@ -134,8 +175,7 @@ function buscador() {
         if (!urlBase) throw error;
       }
     }
-    const sitios = opciones.dominios?.map((d) => "site:" + d).join(" OR ");
-    return buscarEnSearxng(sitios ? `(${sitios}) ${consulta}` : consulta, urlBase!);
+    return buscarEnSearxng(consulta, urlBase!, opciones);
   };
 }
 
@@ -436,15 +476,22 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
   const busqueda = buscar ? {
     buscar_web: tool({
       description:
-        "Busca en internet por lugar, entidad y año. Usa soloOficiales para fuentes del gobierno colombiano. " +
+        "Busca en internet por lugar, entidad y año. Usa soloOficiales para fuentes del gobierno colombiano " +
+        "y soloPdf para anexos, listados de precios y planes de desarrollo. " +
         "Abre el resultado con leer_pagina antes de citarlo. Los extractos no respaldan cifras.",
       inputSchema: z.object({
         consulta: z.string().trim().min(2).max(350),
         soloOficiales: z.boolean().optional(),
         dominios: z.array(dominioBusqueda).min(1).max(5).optional().describe("Dominios sin protocolo, por ejemplo dane.gov.co"),
+        soloPdf: z.boolean().optional().describe("Prefiere documentos PDF"),
         avanzada: z.boolean().optional().describe("Tavily avanzado consume dos créditos. Reserva para consultas difíciles"),
       }),
-      execute: async ({ consulta, soloOficiales, dominios, avanzada }) => {
+      execute: async ({ consulta: escrita, soloOficiales, dominios: pedidos, soloPdf: pedidoPdf, avanzada }) => {
+        const operadores = separarOperadores(escrita);
+        const consulta = operadores.consulta;
+        const soloPdf = Boolean(pedidoPdf) || operadores.soloPdf;
+        const unidos = [...new Set([...(pedidos ?? []), ...operadores.dominios])].slice(0, 5);
+        const dominios = unidos.length > 0 ? unidos : undefined;
         if (soloOficiales && dominios?.some((d) => d !== "gov.co" && !d.endsWith(".gov.co"))) {
           return { error: "soloOficiales permite únicamente dominios de gov.co" };
         }
@@ -455,7 +502,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
         registro.busquedas++;
         try {
           const encontrados = await buscar(consulta, {
-            avanzada: usarAvanzada, dominios: restringidos,
+            avanzada: usarAvanzada, dominios: restringidos, soloPdf,
             consumo: (creditos) => { registro.creditosTavily += creditos; },
           });
           const resultados = encontrados.filter((r) => !restringidos || coincideDominio(r.url, restringidos));
