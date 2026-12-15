@@ -58,6 +58,8 @@ export type ObservacionFormulacion = {
 export type ValidacionFormulacion = {
   /** Sin marca corresponde a la redacción original, antes de las ediciones del hilo. */
   edicion?: number;
+  /** Del contenido validado, para reutilizar el dictamen si deshacer devuelve el documento a ese contenido. */
+  huella?: string;
   pasa: boolean;
   resumen: string;
   observaciones: ObservacionFormulacion[];

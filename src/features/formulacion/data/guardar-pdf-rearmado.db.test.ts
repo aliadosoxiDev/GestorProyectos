@@ -69,4 +69,17 @@ describe("guardarRevalidacion contra Postgres", () => {
     await db.update(formulaciones).set({ estado: "rechazada", edicionesDocumento: 3 }).where(eq(formulaciones.id, formulacionId));
     expect(await guardar(3)).toBe(false);
   });
+
+  it("un dictamen reutilizado pasa a la edición nueva sin sumar consumo ni tocar los omitidos", async () => {
+    const formulacionId = await preparar({ ediciones: 1 });
+    const validacion = { pasa: true, resumen: "Bien", observaciones: [], huella: "abc" };
+    await guardarRevalidacion({ formulacionId, edicion: 1, validacion, usage: { entrada: 10, salida: 5, cacheLectura: 0, cacheEscritura: 0 }, omitidos: ["anexo.pdf"] });
+    await db.update(formulaciones).set({ edicionesDocumento: 3 }).where(eq(formulaciones.id, formulacionId));
+
+    expect(await guardarRevalidacion({ formulacionId, edicion: 3, validacion })).toBe(true);
+    expect(await fila(formulacionId)).toMatchObject({
+      validacion: { edicion: 3, huella: "abc" },
+      tokensEntrada: 10, tokensSalida: 5, documentosOmitidos: ["anexo.pdf"],
+    });
+  });
 });

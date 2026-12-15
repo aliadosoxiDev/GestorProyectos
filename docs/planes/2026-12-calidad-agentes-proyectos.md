@@ -49,9 +49,13 @@ pruebas sin proveedor en la suite habitual y las llamadas con costo en una ejecu
   leídos en el turno al corregir requisitos. `no_cumple` admite ausencia de soporte.
   `src/features/agentes/soportes.ts` verifica la coincidencia textual. La pertinencia de la
   cita sigue a cargo del equipo. Corregir un requisito deja intactos el resumen, riesgos y carta.
+  El cotejo tolera ligaduras, guiones de fin de línea y comillas tipográficas del texto extraído,
+  y el error dice qué cita falló para que Hugo la corrija sin adivinar.
 - `974c8f1` añadió revalidación completa tras editar o deshacer capítulos. Se eligió revisar el
   documento entero porque una cifra puede contradecir otro capítulo. Agrupar cambios y reutilizar
-  el dictamen al reintentar el PDF reduce llamadas. La aprobación exige coincidencia de edición,
+  el dictamen al reintentar el PDF reduce llamadas. El dictamen guarda una huella del contenido:
+  si deshacer devuelve el documento al contenido del último dictamen, se reutiliza sin llamar al
+  validador. La aprobación exige coincidencia de edición,
   dictamen y PDF. La persona conserva la decisión incluso con observaciones graves.
 - El disparador es la edición del capítulo desde el hilo. Cambiar un insumo externo por sí solo
   no dispara esta revalidación. Los dictámenes sin marca cubren solo la redacción original.

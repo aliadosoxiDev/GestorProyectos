@@ -9,6 +9,7 @@ import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-for
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
+import { huellaDocumento } from "@/features/formulacion/huella-documento";
 import { PROPORCION_REFERENCIA, revisarDocumento } from "@/features/formulacion/server/revisar-documento";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
@@ -212,7 +213,7 @@ export const formularDocumentoFn = inngest.createFunction(
       const guardada = await guardarFormulacion({
         formulacionId,
         documento: final,
-        validacion: validacion!,
+        validacion: { ...validacion!, huella: huellaDocumento(final) },
         rondas: ronda,
         modelo: planteamiento.modelo,
         omitidos: planteamiento.omitidos,
