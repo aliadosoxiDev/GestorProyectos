@@ -300,8 +300,8 @@ importers:
         specifier: 16.4.6
         version: 16.4.6(@typescript-eslint/parser@8.74.0(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
       inngest-cli:
-        specifier: ^1.53.0
-        version: 1.53.0(supports-color@7.2.0)
+        specifier: ^1.56.0
+        version: 1.56.0(supports-color@7.2.0)
       supabase:
         specifier: ^3.4.0
         version: 3.4.0
@@ -3691,8 +3691,8 @@ packages:
   inline-style-parser@0.2.9:
     resolution: {integrity: sha512-IttN8BqKLxzUrnTqHI+/hwAJQItBAUjdoHERCDv+oOuX48VP6bzW8+QjOXSfoevzq3YrYAwX1uLHp8TqO9yIeg==}
 
-  inngest-cli@1.53.0:
-    resolution: {integrity: sha512-EFnf9tyRSN325gEG7LKv6mvPQWoqE6vZWzP5ng4JV58i8Kk+UxKQZs48wKM9VWgBg38+fnOAiYtHY46kHhAxBA==}
+  inngest-cli@1.56.0:
+    resolution: {integrity: sha512-DeWRHQNJVXa2TSVa9KRLJK5vbPmIZhn84y+p+ALJLFdtTEWpHwM0uFzzFx6oqoTpjIstDJmBZG2X8FN1FJKEZg==}
     hasBin: true
 
   inngest@4.27.0:
@@ -9026,7 +9026,7 @@ snapshots:
 
   inline-style-parser@0.2.9: {}
 
-  inngest-cli@1.53.0(supports-color@7.2.0):
+  inngest-cli@1.56.0(supports-color@7.2.0):
     dependencies:
       adm-zip: 0.5.18
       debug: 4.4.3(supports-color@7.2.0)
