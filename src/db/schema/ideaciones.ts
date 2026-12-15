@@ -153,6 +153,7 @@ export type PasoHugo =
   | { tipo: "web"; consulta: string }
   /** Leyó una página o un PDF de internet. */
   | { tipo: "pagina"; url: string }
+  | { tipo: "hilos"; consulta: string }
   /** Buscó palabras en la biblioteca de Aliados Oxi. */
   | { tipo: "biblioteca"; consulta: string }
   /** Leyó un documento de la biblioteca (su título, o su id si no se encontró). */

@@ -149,7 +149,7 @@ type ContextoPresupuesto = { partes: Array<TextPart | FilePart>; omitidos: strin
  * Arma el contexto de las llamadas. Los binarios del expediente se descargan
  * aquí: debe llamarse dentro del mismo paso de Inngest que llama al modelo.
  */
-async function contextoPresupuesto(insumos: InsumosPresupuesto): Promise<ContextoPresupuesto> {
+async function contextoPresupuesto(insumos: InsumosPresupuesto, preferencias: string): Promise<ContextoPresupuesto> {
   const { proyecto, idea } = insumos;
   const catalogo = catalogoDe(proyecto);
   if (!catalogo) throw new Error(`El proyecto ${proyecto.id} no tiene modalidad, opción y fase`);
@@ -180,7 +180,7 @@ async function contextoPresupuesto(insumos: InsumosPresupuesto): Promise<Context
       },
       ...expediente,
       // Punto de caché al final de lo común: la llamada del cronograma lo relee a una décima parte del precio.
-      { type: "text", text: [textoProyecto(proyecto), textoIdea(idea)].join("\n\n"), providerOptions: CACHE },
+      { type: "text", text: [textoProyecto(proyecto), textoIdea(idea), preferencias].filter(Boolean).join("\n\n"), providerOptions: CACHE },
     ],
     omitidos,
   };
@@ -212,8 +212,8 @@ async function llamar<T>(
 }
 
 /** Lee el expediente y la ficha y propone el presupuesto, sin los precios que hay que buscar. */
-export async function proponerPresupuesto(insumos: InsumosPresupuesto) {
-  const contexto = await contextoPresupuesto(insumos);
+export async function proponerPresupuesto(insumos: InsumosPresupuesto, preferencias = "") {
+  const contexto = await contextoPresupuesto(insumos, preferencias);
   const idModelo = await nombreModelo("presupuestador");
   return propagateAttributes({ traceName: "armar-presupuesto", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
     const { salida, usage } = await llamar(contexto, {
@@ -242,8 +242,8 @@ function pedidoCronograma(presupuesto: Presupuesto, anterior: Cronograma | null)
 }
 
 /** Con el presupuesto ya armado, propone el cronograma sobre el mismo contexto. */
-export async function proponerCronograma(insumos: InsumosPresupuesto, presupuesto: Presupuesto) {
-  const contexto = await contextoPresupuesto(insumos);
+export async function proponerCronograma(insumos: InsumosPresupuesto, presupuesto: Presupuesto, preferencias = "") {
+  const contexto = await contextoPresupuesto(insumos, preferencias);
   return propagateAttributes({ traceName: "armar-cronograma", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
     const { salida, usage } = await llamar(contexto, {
       pedido: pedidoCronograma(presupuesto, insumos.cronogramaAnterior),

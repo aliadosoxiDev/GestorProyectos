@@ -1,3 +1,4 @@
+import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { NonRetriableError } from "inngest";
 import type { EventoIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
 import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
@@ -51,6 +52,7 @@ export const idearProyectoFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { ideacionId } = event.data;
+    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(event.data.proyectoId));
     // Modelo y esfuerzo para el ideador. Al responder las preguntas el equipo puede cambiarlos.
     let eleccion = { modelo: event.data.modelo, esfuerzo: event.data.esfuerzo };
 
@@ -70,7 +72,7 @@ export const idearProyectoFn = inngest.createFunction(
     const insumos = async () => {
       const datos = await obtenerInsumosIdeacion(ideacionId);
       if (!datos) throw new NonRetriableError(`La ideación ${ideacionId} o su proyecto no existen`);
-      return datos;
+      return { ...datos, indicaciones: [preferencias, datos.indicaciones].filter(Boolean).join("\n\n") || null };
     };
 
     const investigacion = await step.run("investigar", async () => {

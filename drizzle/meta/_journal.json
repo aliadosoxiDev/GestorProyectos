@@ -337,6 +337,13 @@
       "when": 1797186675680,
       "tag": "0047_fine_scrambler",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797308569578,
+      "tag": "0048_amusing_lord_hawal",
+      "breakpoints": true
     }
   ]
 }

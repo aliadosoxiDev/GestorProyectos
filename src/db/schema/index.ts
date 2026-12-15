@@ -24,3 +24,4 @@ export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./accesos";
 export * from "./relaciones";
+export * from "./memoria-proyecto";

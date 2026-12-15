@@ -27,6 +27,24 @@ en `features/agentes/`.
   lanza la versión nueva.
 - Fuera de su etapa el hilo queda de consulta y el compositor se cierra.
 
+## Memoria e instrucciones del proyecto
+
+El botón del libro en la cabecera de Hugo abre las instrucciones del equipo y el resumen editable.
+Ambos se comparten entre Ideación, Estructuración y Formulación. Las instrucciones también se fijan
+al comenzar la generación de la idea, el presupuesto con su cronograma y el documento técnico.
+La evaluación de requisitos y los validadores mantienen sus criterios independientes.
+
+Tras guardar una respuesta en un hilo, Inngest procesa `hilos/turno-guardado` en segundo plano.
+El modelo lector actualiza el resumen con los acuerdos, motivos y pendientes del turno.
+Puede tardar en aparecer. El control de revisión de `memoria_proyecto` evita sobrescribir una edición
+simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
+
+Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en otros hilos qué acordamos
+sobre población rural». La herramienta `buscarHilos` busca texto literal sin distinguir mayúsculas
+y trae hasta ocho fragmentos recientes de otros hilos del mismo proyecto, incluso anteriores a la
+primera actualización del resumen. Vaciar el resumen conserva los mensajes. El chat privado de
+Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
+
 ## Lo que hace Hugo en un turno
 
 `escribirAHugoEnFase` guarda el mensaje y manda `fase/mensaje`. La función de Inngest

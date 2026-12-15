@@ -1,3 +1,4 @@
+import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
@@ -53,6 +54,7 @@ export const armarPresupuestoFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { proyectoId } = event.data;
+    const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(event.data.proyectoId));
 
     await step.run("marcar-armando", () => marcarArmando(proyectoId));
 
@@ -61,7 +63,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerPresupuesto(insumos);
+        const resultado = await proponerPresupuesto(insumos, preferencias);
         const fecha = hoyEnColombia();
         const presupuesto = reutilizarPreciosCalculados(
           insumos.anterior,
@@ -98,7 +100,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerCronograma(insumos, propuesto.presupuesto);
+        const resultado = await proponerCronograma(insumos, propuesto.presupuesto, preferencias);
         const cronograma = cronogramaDePropuesta(resultado.propuesta, {
           anterior: insumos.cronogramaAnterior,
           presupuesto: propuesto.presupuesto,

@@ -1,4 +1,5 @@
 import "server-only";
+import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import type {
@@ -145,6 +146,7 @@ function llamadasDelPaso(paso: Pick<StepResult<ToolSet>, "content">): LlamadaHer
 
 /** Contesta el último mensaje del equipo sobre una idea ya propuesta, cambia la ficha o lo convierte en un ajuste. */
 export async function responderEnHilo({
+  hiloId,
   proyecto,
   perfil,
   editable,
@@ -160,6 +162,7 @@ export async function responderEnHilo({
   eleccion,
   abortSignal,
 }: {
+  hiloId: string;
   proyecto: Proyecto;
   perfil: PerfilIdea;
   /** Si la idea está en revisión: solo entonces Hugo cambia la ficha y la valida. */
@@ -185,6 +188,7 @@ export async function responderEnHilo({
   abortSignal?: AbortSignal;
 }): Promise<SalidaHilo> {
   const [elegido, indice] = await Promise.all([modeloElegido("asistente", eleccion, "low"), obtenerIndice()]);
+  const memoria = await contextoMemoria(proyecto.id, hiloId);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
   // Las páginas que Hugo puede citar: las que trajo la búsqueda de Claude (llegan
@@ -219,6 +223,7 @@ export async function responderEnHilo({
     alEditar,
   });
   const herramientas: ToolSet = {
+    buscarHilos: memoria.buscarHilos,
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
@@ -253,7 +258,7 @@ export async function responderEnHilo({
   // Dos puntos de caché: el contexto (igual en todos los turnos) y el último
   // mensaje, para que el turno siguiente lea del caché toda la conversación previa.
   const mensajes: ModelMessage[] = [
-    { role: "user", content: `${contexto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
+    { role: "user", content: `${contexto}\n\n${memoria.texto}\n\nEl equipo te va a escribir sobre esta idea.`, providerOptions: CACHE },
     { role: "assistant", content: "Listo, tengo la idea a la mano." },
     // Hugo relee qué cambió en la ficha con cada mensaje y si el equipo lo deshizo.
     ...historial.map((m): ModelMessage => ({ role: m.de === "equipo" ? "user" : "assistant", content: m.texto })),
@@ -262,7 +267,7 @@ export async function responderEnHilo({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
-    const instrucciones = `${INSTRUCCIONES}\n\n${estado}`;
+    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}`;
     const comunes = {
       model: elegido.modelo,
       instructions: instrucciones,

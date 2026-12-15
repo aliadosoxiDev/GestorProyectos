@@ -20,7 +20,7 @@ import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
-import { ideacionMensaje, ideacionSolicitada } from "../events";
+import { ideacionMensaje, ideacionSolicitada, turnoGuardado } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
 async function enVivo(publicar: () => Promise<void>) {
@@ -118,6 +118,7 @@ export const conversarIdeaFn = inngest.createFunction(
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
         const salida = await responderEnHilo({
+          hiloId,
           proyecto,
           perfil: ideacion.perfil,
           editable: ideacion.estado === "esperando_revision",
@@ -205,6 +206,7 @@ export const conversarIdeaFn = inngest.createFunction(
 
     // Una respuesta tardía que se descartó no lanza su ajuste: el mensaje nuevo del equipo manda.
     if (!respuesta.guardada) return { ideacionId, tipo: respuesta.tipo, descartada: true };
+    await step.sendEvent("actualizar-memoria", turnoGuardado.create({ proyectoId: respuesta.proyectoId, hiloId, mensajeId }));
     if (!respuesta.ajuste || !respuesta.autor) return { ideacionId, tipo: respuesta.tipo };
     const { ajuste, autor, proyectoId } = respuesta;
 

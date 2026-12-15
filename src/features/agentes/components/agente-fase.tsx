@@ -200,17 +200,16 @@ export function AgenteFase({
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
       {sinMensajes && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
       <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
-      {(hilos.length > 0 || hiloNuevo) && (
-        <SelectorHilos
-          hilos={hilos}
-          activoId={activoId}
-          hiloNuevo={hiloNuevo}
-          ocupados={new Set(pendientes.map((m) => m.hiloId))}
-          puedeAbrir={editable}
-          onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
-          onNuevo={() => abrirHilo(crypto.randomUUID())}
-        />
-      )}
+      <SelectorHilos
+        proyectoId={proyectoId}
+        hilos={hilos}
+        activoId={activoId}
+        hiloNuevo={hiloNuevo}
+        ocupados={new Set(pendientes.map((m) => m.hiloId))}
+        puedeAbrir={editable}
+        onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
+        onNuevo={() => abrirHilo(crypto.randomUUID())}
+      />
       <div
         ref={scrollRef}
         className={cn(

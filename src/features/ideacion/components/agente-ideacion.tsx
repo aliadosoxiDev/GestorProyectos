@@ -285,17 +285,16 @@ export function AgenteIdeacion({
         activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0 || lanzandoVersion}
         cadaMs={modo === "trabajando" || lanzandoVersion ? 3000 : 5000}
       />
-      {(hilos.length > 0 || hiloNuevo) && (
-        <SelectorHilos
-          hilos={hilos}
-          activoId={activoId}
-          hiloNuevo={hiloNuevo}
-          ocupados={new Set(pendientes.map((m) => m.hiloId))}
-          puedeAbrir={editable && Boolean(ultima?.perfil)}
-          onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
-          onNuevo={() => abrirHilo(crypto.randomUUID())}
-        />
-      )}
+      <SelectorHilos
+        proyectoId={proyectoId}
+        hilos={hilos}
+        activoId={activoId}
+        hiloNuevo={hiloNuevo}
+        ocupados={new Set(pendientes.map((m) => m.hiloId))}
+        puedeAbrir={editable && Boolean(ultima?.perfil)}
+        onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
+        onNuevo={() => abrirHilo(crypto.randomUUID())}
+      />
       <div
         ref={scrollRef}
         className={cn(

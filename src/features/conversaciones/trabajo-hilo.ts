@@ -42,6 +42,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const url = texto(campo(l.input, "url"));
       return url ? [{ tipo: "pagina", url }] : [];
     }
+    case "buscarHilos": {
+      const consulta = texto(campo(l.input, "consulta"));
+      return consulta ? [{ tipo: "hilos", consulta }] : [];
+    }
     case "buscarEnReferencia": {
       const consulta = texto(campo(l.input, "consulta"));
       return consulta ? [{ tipo: "biblioteca", consulta }] : [];
@@ -88,6 +92,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Buscó en internet «${p.consulta}»`;
       case "pagina":
         return `Leyó ${trabajo.paginas.find((x) => claveUrl(x.url) === claveUrl(p.url))?.titulo ?? p.url}`;
+      case "hilos":
+        return `Buscó en otros hilos «${p.consulta}»`;
       case "biblioteca":
         return `Buscó en la biblioteca «${p.consulta}»`;
       case "referencia":
@@ -113,12 +119,14 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
   const contar = (tipos: PasoHugo["tipo"][]) => trabajo.pasos.filter((p) => tipos.includes(p.tipo)).length;
   const web = contar(["web"]);
   const paginas = contar(["pagina"]);
+  const hilos = contar(["hilos"]);
   const biblioteca = contar(["biblioteca", "referencia"]);
   const ediciones = contar(["edicion"]);
   const cuentas = trabajo.pasos.reduce((n, p) => n + (p.tipo === "calculo" ? p.etiquetas.length : 0), 0);
   const partes = [
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
+    hilos > 0 ? `${hilos} ${hilos === 1 ? "búsqueda" : "búsquedas"} en otros hilos` : null,
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,

@@ -112,3 +112,7 @@ export const presupuestoSolicitado = eventType("presupuesto/solicitado", {
     proyectoId: z.uuid(),
   }),
 });
+
+export const turnoGuardado = eventType("hilos/turno-guardado", {
+  schema: z.object({ proyectoId: z.uuid(), hiloId: z.uuid(), mensajeId: z.uuid() }),
+});

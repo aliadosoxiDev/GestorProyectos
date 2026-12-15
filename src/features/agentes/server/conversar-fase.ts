@@ -1,4 +1,5 @@
 import "server-only";
+import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
@@ -102,6 +103,7 @@ export function registroAccion() {
  * respuestas sugeridas, la respuesta en vivo y el corte si el equipo la detiene.
  */
 export async function responderEnFase({
+  hiloId,
   fase,
   proyecto,
   instrucciones,
@@ -115,6 +117,7 @@ export async function responderEnFase({
   abortSignal,
 }: {
   fase: FaseAgente;
+  hiloId: string;
   proyecto: Proyecto;
   /** Lo propio del agente de la fase: qué hace y cuándo usa sus herramientas. */
   instrucciones: string;
@@ -134,6 +137,7 @@ export async function responderEnFase({
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
   const elegido = await modeloElegido("asistente", eleccion, "low");
+  const memoria = await contextoMemoria(proyecto.id, hiloId);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
@@ -155,6 +159,7 @@ export async function responderEnFase({
   });
 
   const todas: ToolSet = {
+    buscarHilos: memoria.buscarHilos,
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
@@ -166,7 +171,7 @@ export async function responderEnFase({
   const mensajes: ModelMessage[] = [
     {
       role: "user",
-      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
+      content: `${contexto}\n\n${memoria.texto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
       providerOptions: CACHE,
     },
     { role: "assistant", content: "Listo, tengo el proyecto a la mano." },
@@ -178,7 +183,7 @@ export async function responderEnFase({
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}`,
       tools: todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],

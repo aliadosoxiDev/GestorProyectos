@@ -20,3 +20,11 @@ export const hiloDestinoSchema = z.object({
   hiloId: z.uuid().nullable(),
   hiloNuevo: z.boolean().default(false),
 });
+
+export const memoriaSchema = z.object({
+  proyectoId: z.uuid(),
+  revision: z.number().int().nonnegative(),
+  instrucciones: z.string().trim().max(3000),
+  resumen: z.string().trim().max(4000),
+});
+export type Memoria = z.infer<typeof memoriaSchema>;

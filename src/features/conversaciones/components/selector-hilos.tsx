@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { MemoriaProyecto } from "./memoria-proyecto";
 import { EnCabeceraHugo } from "./cabecera-hugo";
 import { cn } from "@/lib/utils";
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
@@ -22,11 +23,12 @@ function cuando(fecha: Date) {
 }
 
 /**
- * Los hilos de ideación del proyecto, como los chats de un proyecto de Claude:
+ * Los hilos de la fase del proyecto, como los chats de un proyecto de Claude:
  * el que está abierto, la lista para cambiar a otro y el botón para abrir uno
  * nuevo. Los hilos son del equipo: todos ven los mismos.
  */
 export function SelectorHilos({
+  proyectoId,
   hilos,
   activoId,
   hiloNuevo,
@@ -35,6 +37,7 @@ export function SelectorHilos({
   onAbrir,
   onNuevo,
 }: {
+  proyectoId: string;
   hilos: Hilo[];
   activoId: string | null;
   /** El abierto todavía no tiene mensajes: se crea al escribir. */
@@ -52,54 +55,57 @@ export function SelectorHilos({
 
   const controles = (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
-            />
-          }
-        >
-          <MessagesSquare size={13} className="shrink-0 text-slate-400" aria-hidden />
-          <span className="truncate">{titulo}</span>
-          {otroOcupado && (
-            <span aria-label="Hugo contesta en otro hilo" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
-          )}
-          <ChevronDown size={13} className="shrink-0 text-slate-400" aria-hidden />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Hilos del equipo</DropdownMenuLabel>
-            {hilos.map((h) => (
-              <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
-                <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
-                {ocupados.has(h.id) && (
-                  <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
-                )}
-                <time
-                  dateTime={h.updatedAt.toISOString()}
-                  suppressHydrationWarning
-                  className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500"
-                >
-                  {cuando(h.updatedAt)}
-                </time>
-                <Check size={13} className={cn("shrink-0", h.id === activoId && !hiloNuevo ? "opacity-100" : "opacity-0")} aria-hidden />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-          {puedeAbrir && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onNuevo} disabled={hiloNuevo}>
-                <Plus size={13} aria-hidden />
-                Nuevo hilo
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {puedeAbrir && (
+      {(hilos.length > 0 || hiloNuevo) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+              />
+            }
+          >
+            <MessagesSquare size={13} className="shrink-0 text-slate-400" aria-hidden />
+            <span className="truncate">{titulo}</span>
+            {otroOcupado && (
+              <span aria-label="Hugo contesta en otro hilo" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
+            )}
+            <ChevronDown size={13} className="shrink-0 text-slate-400" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-72">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Hilos del equipo</DropdownMenuLabel>
+              {hilos.map((h) => (
+                <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
+                  <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
+                  {ocupados.has(h.id) && (
+                    <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
+                  )}
+                  <time
+                    dateTime={h.updatedAt.toISOString()}
+                    suppressHydrationWarning
+                    className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500"
+                  >
+                    {cuando(h.updatedAt)}
+                  </time>
+                  <Check size={13} className={cn("shrink-0", h.id === activoId && !hiloNuevo ? "opacity-100" : "opacity-0")} aria-hidden />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+            {puedeAbrir && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onNuevo} disabled={hiloNuevo}>
+                  <Plus size={13} aria-hidden />
+                  Nuevo hilo
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
+      {puedeAbrir && hilos.length > 0 && (
         <button
           type="button"
           onClick={onNuevo}

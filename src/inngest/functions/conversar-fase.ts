@@ -21,7 +21,7 @@ import {
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { faseMensaje, formulacionEditada } from "../events";
+import { faseMensaje, formulacionEditada, turnoGuardado } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
 async function enVivo(publicar: () => Promise<void>) {
@@ -133,6 +133,7 @@ export const conversarFaseFn = inngest.createFunction(
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
         const salida = await responderEnFase({
+          hiloId,
           fase,
           proyecto: contexto.proyecto,
           ...agente,
@@ -183,6 +184,9 @@ export const conversarFaseFn = inngest.createFunction(
       }
     });
 
+    if (respuesta.guardada) {
+      await step.sendEvent("actualizar-memoria", turnoGuardado.create({ proyectoId, hiloId, mensajeId }));
+    }
     const recompilar = respuesta.recompilar.filter((id): id is string => typeof id === "string");
     if (recompilar.length > 0) {
       await step.sendEvent(

@@ -1,0 +1,83 @@
+"use client";
+
+import { BookOpenText } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { consultarMemoria, editarMemoria } from "../actions";
+import type { Memoria } from "../schemas";
+
+export function MemoriaProyecto({ proyectoId }: { proyectoId: string }) {
+  const [abierto, abrir] = useState(false);
+  const [datos, cambiar] = useState<Memoria | null>(null);
+  const [error, avisar] = useState("");
+  const [pendiente, iniciar] = useTransition();
+
+  function cargar() {
+    avisar("");
+    cambiar(null);
+    iniciar(async () => {
+      try {
+        cambiar(await consultarMemoria(proyectoId));
+      } catch {
+        avisar("No se pudo leer la memoria del proyecto.");
+      }
+    });
+  }
+
+  function guardar() {
+    if (!datos) return;
+    avisar("");
+    iniciar(async () => {
+      try {
+        if (await editarMemoria(datos)) abrir(false);
+        else avisar("La memoria cambió. Copia tus ajustes antes de recargar la versión más reciente.");
+      } catch {
+        avisar("No se pudieron guardar los cambios. Inténtalo de nuevo.");
+      }
+    });
+  }
+
+  return (
+    <Dialog open={abierto} onOpenChange={(valor) => {
+      if (pendiente && datos) return;
+      abrir(valor);
+      if (valor) cargar();
+    }}>
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Memoria e instrucciones" title="Memoria e instrucciones" />}>
+        <BookOpenText aria-hidden />
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh]">
+        <DialogHeader>
+          <DialogTitle>Memoria del proyecto</DialogTitle>
+          <DialogDescription>El equipo comparte estos datos en los hilos de todas las fases. Las consultas privadas quedan fuera.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 overflow-y-auto p-4">
+          {datos ? (
+            <>
+              <label className="block space-y-1.5 font-medium">
+                Instrucciones para Hugo
+                <Textarea value={datos.instrucciones} disabled={pendiente} maxLength={3000} rows={4}
+                  className="field-sizing-fixed font-normal" placeholder="Por ejemplo, explica los cálculos en pesos colombianos."
+                  onChange={(e) => cambiar({ ...datos, instrucciones: e.target.value })} />
+              </label>
+              <label className="block space-y-1.5 font-medium">
+                Resumen compartido
+                <Textarea value={datos.resumen} disabled={pendiente} maxLength={4000} rows={8}
+                  className="field-sizing-fixed font-normal" placeholder="Aquí aparecerán acuerdos, restricciones y decisiones."
+                  onChange={(e) => cambiar({ ...datos, resumen: e.target.value })} />
+              </label>
+              <p className="text-xs text-muted-foreground">Hugo actualiza el resumen después de responder. Puedes corregirlo o vaciarlo. Los mensajes originales seguirán disponibles para búsquedas.</p>
+            </>
+          ) : pendiente && <p role="status">Cargando memoria…</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          {error && <Button variant="outline" onClick={cargar} disabled={pendiente}>Recargar</Button>}
+          <Button onClick={guardar} disabled={!datos || pendiente}>{pendiente && datos ? "Guardando…" : "Guardar cambios"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
