@@ -22,6 +22,7 @@ const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]
   conceptos: "concepto",
   aprobados: "ejemplo",
   observaciones: "concepto",
+  propios: "ejemplo",
 };
 
 const PREFIJO_APP = "app/";

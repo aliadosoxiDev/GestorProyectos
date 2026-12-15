@@ -167,8 +167,7 @@ export function ListaBiblioteca({
           archivos: g.archivos.filter(
             (a) => (formato === "todos" || a.formato === formato) && coincideBusqueda(a, termino),
           ),
-        }))
-        .filter((g) => g.archivos.length > 0),
+        })),
     [grupos, origenActivo, formato, termino],
   );
 
@@ -196,6 +195,8 @@ export function ListaBiblioteca({
   }, [categoria, gruposFiltrados, orden]);
 
   const hayFiltroServidor = Boolean(servidor.modalidad || servidor.opcion || servidor.fase);
+  const sinArchivosEnFiltro = hayFiltroServidor && grupos.every((g) => g.archivos.length === 0);
+  const enCarpetaVacia = Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0;
 
   const limpiarFiltros = () => {
     cambiarVista({ origen: categoria ? origen : "todos", formato: "todos" });
@@ -360,14 +361,22 @@ export function ListaBiblioteca({
         )}
       </div>
 
-      {grupos.length === 0 ? (
+      {sinArchivosEnFiltro ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
           <p className="text-sm text-slate-500 dark:text-slate-400">Ningún archivo aplica a este filtro.</p>
           <Button type="button" variant="outline" size="sm" onClick={restablecerTodo}>
             Ver todos los archivos
           </Button>
         </div>
-      ) : archivosVisibles.length === 0 ? (
+      ) : enCarpetaVacia ? (
+        <div className="space-y-1.5 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-white/15 dark:bg-[#121824]">
+          <FolderOpenIcon className="mx-auto size-8 text-slate-300 dark:text-slate-600" />
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Esta carpeta está vacía</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Sube un archivo y Hugo lo ubica en la carpeta que le corresponde.
+          </p>
+        </div>
+      ) : archivosVisibles.length === 0 && carpetasVisibles.length === 0 ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             No hay archivos que coincidan con tu búsqueda en esta ubicación.
@@ -443,40 +452,42 @@ export function ListaBiblioteca({
             </section>
           )}
 
-          <section aria-label="Archivos" className="space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-                  Archivos
-                </h2>
-                <button
-                  type="button"
-                  onClick={alternarOrden}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-                >
-                  <span>Nombre</span>
-                  {orden === "asc" ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />}
-                </button>
+          {archivosVisibles.length > 0 && (
+            <section aria-label="Archivos" className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                    Archivos
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={alternarOrden}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+                  >
+                    <span>Nombre</span>
+                    {orden === "asc" ? <ArrowUpIcon className="size-3.5" /> : <ArrowDownIcon className="size-3.5" />}
+                  </button>
+                </div>
+                <span className="text-xs tabular-nums text-slate-400 dark:text-slate-500">
+                  {archivosVisibles.length} {archivosVisibles.length === 1 ? "archivo" : "archivos"}
+                </span>
               </div>
-              <span className="text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                {archivosVisibles.length} {archivosVisibles.length === 1 ? "archivo" : "archivos"}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {archivosVisibles.map((a) => (
-                <TarjetaArchivoDrive
-                  key={a.id}
-                  archivo={a}
-                  href={hrefDocumentoBiblioteca(a.id, filtro)}
-                  mostrarCarpeta={mostrarCarpetaEnArchivo}
-                  admin={admin}
-                  onEditar={abrirEdicion}
-                  onRetirado={() => router.refresh()}
-                />
-              ))}
-            </div>
-          </section>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {archivosVisibles.map((a) => (
+                  <TarjetaArchivoDrive
+                    key={a.id}
+                    archivo={a}
+                    href={hrefDocumentoBiblioteca(a.id, filtro)}
+                    mostrarCarpeta={mostrarCarpetaEnArchivo}
+                    admin={admin}
+                    onEditar={abrirEdicion}
+                    onRetirado={() => router.refresh()}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 

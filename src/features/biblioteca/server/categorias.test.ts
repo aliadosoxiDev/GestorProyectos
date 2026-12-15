@@ -7,7 +7,7 @@ const documentos = indice.documentos as Doc[];
 
 describe("categorías de la biblioteca", () => {
   it("cada categoría tiene al menos un archivo del índice, salvo las que solo se suben desde la app", () => {
-    const soloApp = new Set(["conceptos", "aprobados", "observaciones"]);
+    const soloApp = new Set(["conceptos", "aprobados", "observaciones", "propios"]);
     const usadas = new Set(documentos.map(categoriaDe));
     expect([...usadas].sort()).toEqual(ORDEN_CATEGORIAS.filter((c) => !soloApp.has(c)).sort());
   });

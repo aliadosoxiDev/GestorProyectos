@@ -196,7 +196,8 @@ export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_leg
 /**
  * Cómo se agrupa un archivo en la biblioteca. Normativa, listas, plantillas,
  * proyectos aprobados y observaciones vienen de fuera (la ART, los ministerios,
- * otras firmas). Las demás son conocimiento propio de Aliados Oxi (ver
+ * otras firmas). Las demás, entre ellas los proyectos que completó la firma
+ * (`propios`), son conocimiento propio de Aliados Oxi (ver
  * `src/features/biblioteca/categorias.ts`).
  */
 export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
@@ -208,6 +209,7 @@ export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "conceptos",
   "aprobados",
   "observaciones",
+  "propios",
 ]);
 
 /**

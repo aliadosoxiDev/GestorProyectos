@@ -14,6 +14,9 @@ import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalida
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { actualizarDocumentoBiblioteca } from "../actions";
 import { CATEGORIAS, ORDEN_CATEGORIAS } from "../categorias";
+
+/** Las categorías de proyectos llevan BPIN: Hugo lo cita al aprender criterios. */
+const CON_BPIN = new Set<CategoriaBiblioteca>(["propios", "aprobados", "observaciones"]);
 import { metadatosBibliotecaSchema, type ErroresBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 
@@ -162,7 +165,7 @@ export function FormularioDocumento({
             </Campo>
           </div>
 
-          {(campos.categoria === "aprobados" || campos.categoria === "observaciones" || campos.bpin) && (
+          {(CON_BPIN.has(campos.categoria) || campos.bpin) && (
             <Campo
               etiqueta="BPIN del proyecto"
               ayuda="Opcional. Hugo lo cita al aprender de este documento, para saber de qué proyecto salió cada criterio."

@@ -96,7 +96,9 @@ export function VistaListaDrive({
                   </td>
                 )}
                 <td className="hidden px-3 py-2.5 text-xs tabular-nums text-slate-500 lg:table-cell dark:text-slate-400">
-                  {g.archivos.length} {g.archivos.length === 1 ? "archivo" : "archivos"}
+                  {g.archivos.length === 0
+                    ? "Vacía"
+                    : `${g.archivos.length} ${g.archivos.length === 1 ? "archivo" : "archivos"}`}
                 </td>
                 <td className="hidden px-3 py-2.5 text-xs text-slate-500 sm:table-cell dark:text-slate-400">
                   Carpeta

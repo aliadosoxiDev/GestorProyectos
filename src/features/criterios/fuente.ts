@@ -5,8 +5,8 @@ export type FuenteCriterios = "proyecto" | "observaciones";
 
 /**
  * Las observaciones de los ministerios van en su propia categoría de la
- * biblioteca. Lo demás de lo que se aprende (ejemplos propios y proyectos
- * aprobados de otras firmas) es un proyecto.
+ * biblioteca. Lo demás de lo que se aprende (proyectos y ejemplos propios, y
+ * proyectos aprobados de otras firmas) es un proyecto.
  */
 export function fuenteDeDocumento(documento: { categoria?: CategoriaBiblioteca }): FuenteCriterios {
   return documento.categoria === "observaciones" ? "observaciones" : "proyecto";

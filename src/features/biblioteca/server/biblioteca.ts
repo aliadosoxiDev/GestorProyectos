@@ -143,7 +143,11 @@ async function textoCompleto(doc: DocumentoReferencia) {
   return partes.join("\n\n");
 }
 
-/** Los archivos que aplican al filtro, agrupados por su uso (las categorías ya vienen ordenadas por origen). */
+/**
+ * Los archivos que aplican al filtro, agrupados por su uso (las categorías ya
+ * vienen ordenadas por origen). Van todas las categorías, también las vacías:
+ * la biblioteca las muestra como carpetas a las que se puede subir.
+ */
 export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Biblioteca> {
   const { documentos } = await obtenerIndiceCompleto();
   const visibles = documentos.filter((d) => aplica(d, filtro));
@@ -151,7 +155,7 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
     categoria,
     ...CATEGORIAS[categoria],
     docs: visibles.filter((d) => categoriaDe(d) === categoria),
-  })).filter((g) => g.docs.length > 0);
+  }));
 
   return {
     grupos: grupos.map(({ docs, ...g }) => ({ ...g, archivos: docs.map(aArchivo) })),

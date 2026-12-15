@@ -32,12 +32,13 @@ se aprendió (`fuentes`) y una `revision` que sube con cada cambio.
 1. En la Biblioteca, un administrador abre un documento de una de estas categorías
    (`CATEGORIAS_DE_APRENDIZAJE`) y pulsa **Aprender de este proyecto** (o **de estas
    observaciones**), eligiendo la línea de inversión:
-   - Diagnósticos y ejemplos: proyectos propios de Aliados Oxi.
+   - Proyectos de Aliados Oxi: proyectos que formuló y completó la firma.
+   - Diagnósticos y ejemplos: encuestas, cuadros de diagnóstico y ejemplos propios.
    - Proyectos aprobados: proyectos viabilizados de otras firmas o entidades. Origen externo.
    - Observaciones de evaluadores: lo que un ministerio o la ART pidió subsanar o soportar en un
      proyecto. Origen externo.
 
-   Las dos últimas llevan el BPIN del proyecto. Hugo lo saca del documento al clasificarlo y el
+   Los proyectos propios, los aprobados y las observaciones llevan el BPIN del proyecto. Hugo lo saca del documento al clasificarlo y el
    equipo lo puede corregir al editarlo.
 2. La función de Inngest `aprender-criterios` (`features/criterios/server/aprender.ts`) le da a
    Hugo el proyecto, las listas de verificación de requisitos habilitantes, la sección del

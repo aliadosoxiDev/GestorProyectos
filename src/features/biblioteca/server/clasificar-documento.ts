@@ -55,8 +55,9 @@ Guía rápida de categorías:
 - listas: listas de verificación o de chequeo de requisitos habilitantes.
 - plantillas: formatos en blanco que se diligencian para el expediente (cartas, presupuestos, cronogramas, matrices).
 - certificados: modelos de certificados para firma de la entidad territorial.
-- diagnosticos: encuestas, cuadros de diagnóstico o expedientes de ejemplo ya diligenciados por Aliados Oxi.
-- aprobados: proyectos viabilizados o aprobados que formuló otra firma o entidad (documento técnico, MGA, presupuesto). Si el proyecto es de Aliados Oxi o la nota no dice de quién es, usa diagnosticos.
+- diagnosticos: encuestas o cuadros de diagnóstico, y expedientes de ejemplo sueltos ya diligenciados por Aliados Oxi.
+- propios: proyectos que formuló o completó Aliados Oxi (documento técnico, MGA, presupuesto o expediente completo). Si la nota no dice de quién es el proyecto pero se ve que es de la firma, usa propios.
+- aprobados: proyectos viabilizados o aprobados que formuló otra firma o entidad (documento técnico, MGA, presupuesto). Si el proyecto es de Aliados Oxi, usa propios.
 - observaciones: observaciones, conceptos de viabilidad, requerimientos o solicitudes de subsanación que un ministerio, la ART o un evaluador hizo sobre un proyecto.
 
 Modalidades:

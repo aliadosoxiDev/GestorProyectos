@@ -20,7 +20,8 @@ export type OrigenBiblioteca = keyof typeof ORIGENES;
  * plantillas en el índice, pero se buscan aparte. Cada categoría es de un solo
  * origen. Los proyectos aprobados de otras firmas y las observaciones de los
  * ministerios los pidió Paula el 2026-12-05: Hugo aprende de ellos los criterios
- * de cada línea (ver docs/producto/criterios.md).
+ * de cada línea (ver docs/producto/criterios.md). Los proyectos completados por
+ * la firma tienen su propia carpeta desde el 2026-12-15.
  */
 export const CATEGORIAS = {
   normativa: { origen: "externa", nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
@@ -28,6 +29,7 @@ export const CATEGORIAS = {
   plantillas: { origen: "externa", nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
   aprobados: { origen: "externa", nombre: "Proyectos aprobados", descripcion: "Proyectos viabilizados que formularon otras firmas o entidades, para contrastar la metodología" },
   observaciones: { origen: "externa", nombre: "Observaciones de evaluadores", descripcion: "Observaciones y solicitudes de subsanación de los ministerios y la ART sobre proyectos evaluados" },
+  propios: { origen: "propia", nombre: "Proyectos de Aliados Oxi", descripcion: "Proyectos que formuló y completó la firma, para reutilizar su metodología" },
   certificados: { origen: "propia", nombre: "Modelos de certificado", descripcion: "Certificados que se preparan para firma de la entidad territorial" },
   diagnosticos: { origen: "propia", nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
   conceptos: { origen: "propia", nombre: "Conceptos y notas", descripcion: "Conceptos de asesores, como el tributarista, y notas del equipo" },
@@ -36,7 +38,7 @@ export const CATEGORIAS = {
 export type { CategoriaBiblioteca };
 
 /** De las que Hugo aprende criterios para una línea de inversión (ver `features/criterios`). */
-export const CATEGORIAS_DE_APRENDIZAJE = ["diagnosticos", "aprobados", "observaciones"] as const satisfies readonly CategoriaBiblioteca[];
+export const CATEGORIAS_DE_APRENDIZAJE = ["propios", "diagnosticos", "aprobados", "observaciones"] as const satisfies readonly CategoriaBiblioteca[];
 
 /** Las categorías en el orden en que se muestran: primero las externas. */
 export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as [CategoriaBiblioteca, ...CategoriaBiblioteca[]];

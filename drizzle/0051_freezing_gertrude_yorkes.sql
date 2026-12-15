@@ -1,0 +1,1 @@
+ALTER TYPE "public"."categoria_biblioteca" ADD VALUE 'propios';

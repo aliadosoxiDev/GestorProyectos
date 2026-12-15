@@ -185,7 +185,9 @@ export function TarjetaCarpetaDrive({
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-100">{grupo.nombre}</p>
         <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-          {grupo.archivos.length} {grupo.archivos.length === 1 ? "archivo" : "archivos"}
+          {grupo.archivos.length === 0
+            ? "Vacía"
+            : `${grupo.archivos.length} ${grupo.archivos.length === 1 ? "archivo" : "archivos"}`}
         </p>
       </div>
 
