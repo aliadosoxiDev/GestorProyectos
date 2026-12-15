@@ -6,22 +6,34 @@ import { useEffect, useState, useTransition } from "react";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { eliminarDocumentoBiblioteca } from "../actions";
-import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
+import { esCategoriaDeProyecto } from "../categorias";
+import { filtroBibliotecaSchema, hrefBiblioteca, type CarpetaProyecto, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
 import { SubirDocumento } from "./subir-documento";
+
+/**
+ * La carpeta de proyecto abierta en la biblioteca, si hay una. La lista la
+ * lleva en la URL (sin pasar por el servidor), así que se lee al abrir.
+ */
+function carpetaAbierta(): CarpetaProyecto | undefined {
+  const { categoria, proyecto } = filtroBibliotecaSchema.parse(Object.fromEntries(new URLSearchParams(window.location.search)));
+  return categoria && proyecto && esCategoriaDeProyecto(categoria) ? { categoria, nombre: proyecto } : undefined;
+}
 
 /** Botón para subir un archivo nuevo. Solo lo ven quienes administran la biblioteca. */
 export function SubirDocumentoBiblioteca() {
   const [abierto, setAbierto] = useState(false);
   // Una apertura nueva arranca con el formulario vacío.
   const [vez, setVez] = useState(0);
+  const [destino, setDestino] = useState<CarpetaProyecto>();
 
   return (
     <>
       <button
         type="button"
         onClick={() => {
+          setDestino(carpetaAbierta());
           setVez((v) => v + 1);
           setAbierto(true);
         }}
@@ -30,7 +42,7 @@ export function SubirDocumentoBiblioteca() {
         <OrbeHugo className="size-6" />
         <span>Subir documento</span>
       </button>
-      <SubirDocumento key={vez} abierto={abierto} onAbierto={setAbierto} />
+      <SubirDocumento key={vez} abierto={abierto} onAbierto={setAbierto} destino={destino} />
     </>
   );
 }

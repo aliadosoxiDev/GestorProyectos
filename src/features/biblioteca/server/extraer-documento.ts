@@ -55,11 +55,13 @@ export async function ubicarDocumentoBiblioteca(id: string, nota?: string) {
     documentoId: id,
     archivo: doc.archivo,
     texto: doc.texto,
-    nota,
+    nota: doc.proyecto ? [`Subido a la carpeta del proyecto ${doc.proyecto}.`, nota].filter(Boolean).join(" ") : nota,
     proyectosExistentes: await listarProyectosBiblioteca(),
   });
-  await guardarClasificacionBiblioteca(id, clasificacion);
-  return { id, titulo: clasificacion.titulo, categoria: clasificacion.categoria };
+  // Subido dentro de una carpeta de proyecto: la carpeta la eligió el equipo, Hugo solo pone título, descripción y alcance.
+  const ubicacion = doc.proyecto ? { ...clasificacion, categoria: doc.categoria, proyecto: doc.proyecto } : clasificacion;
+  await guardarClasificacionBiblioteca(id, ubicacion);
+  return { id, titulo: ubicacion.titulo, categoria: ubicacion.categoria };
 }
 
 /**

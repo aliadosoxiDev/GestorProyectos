@@ -12,7 +12,7 @@ import { IconoDocumento } from "@/components/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";
-import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca } from "../schemas";
+import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, type CarpetaProyecto } from "../schemas";
 
 type ElementoSubida = {
   clave: string;
@@ -59,9 +59,18 @@ function validarElemento(archivo: File): ElementoSubida {
  * Formulario simple de subida a la biblioteca: solo pide el o los archivos
  * (y una nota opcional para darle contexto a Hugo). Si el archivo ya existe
  * (mismo SHA-256), avisa antes de subirlo y enlaza al existente. Si es nuevo,
- * Hugo lo lee en segundo plano y lo ubica donde aplica.
+ * Hugo lo lee en segundo plano y lo ubica donde aplica. Con `destino` (se
+ * abrió dentro de una carpeta de proyecto), los archivos quedan en ella.
  */
-export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbierto: (abierto: boolean) => void }) {
+export function SubirDocumento({
+  abierto,
+  onAbierto,
+  destino,
+}: {
+  abierto: boolean;
+  onAbierto: (abierto: boolean) => void;
+  destino?: CarpetaProyecto;
+}) {
   const [elementos, setElementos] = useState<ElementoSubida[]>([]);
   const [nota, setNota] = useState("");
   const [arrastrando, setArrastrando] = useState(false);
@@ -125,6 +134,7 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
           const registro = await registrarDocumentoBiblioteca(
             { ...datos, storagePath: preparacion.storagePath, sha256 },
             nota,
+            destino,
           );
           if ("duplicado" in registro) {
             duplicados.set(item.clave, registro.duplicado);
@@ -176,7 +186,9 @@ export function SubirDocumento({ abierto, onAbierto }: { abierto: boolean; onAbi
             Subir a la biblioteca
           </SheetTitle>
           <SheetDescription className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Elige los archivos y Hugo se encarga de leerlos, clasificarlos y ubicarlos donde aplican.
+            {destino
+              ? `Se guardan en la carpeta ${destino.nombre}. Hugo los lee y les pone título y descripción.`
+              : "Elige los archivos y Hugo se encarga de leerlos, clasificarlos y ubicarlos donde aplican."}
           </SheetDescription>
         </SheetHeader>
 

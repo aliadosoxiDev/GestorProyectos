@@ -19,6 +19,7 @@ import {
   type CategoriaBiblioteca,
   type OrigenBiblioteca,
 } from "../categorias";
+import { listarCarpetasBiblioteca } from "../data/listar-carpetas-biblioteca";
 import type { FiltroBiblioteca } from "../schemas";
 
 /** Sección navegable de un documento extenso (por ejemplo, una línea del Anexo 1). */
@@ -80,6 +81,8 @@ export type GrupoBiblioteca = {
   nombre: string;
   descripcion: string;
   archivos: ArchivoBiblioteca[];
+  /** Carpetas de proyecto creadas a mano en esta categoría, aunque estén vacías. */
+  carpetas: string[];
 };
 
 export type Biblioteca = {
@@ -155,7 +158,7 @@ async function textoCompleto(doc: DocumentoReferencia) {
  * la biblioteca las muestra como carpetas a las que se puede subir.
  */
 export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Biblioteca> {
-  const { documentos } = await obtenerIndiceCompleto();
+  const [{ documentos }, carpetas] = await Promise.all([obtenerIndiceCompleto(), listarCarpetasBiblioteca()]);
   const visibles = documentos.filter((d) => aplica(d, filtro));
   const grupos = ORDEN_CATEGORIAS.map((categoria) => ({
     categoria,
@@ -164,7 +167,13 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
   }));
 
   return {
-    grupos: grupos.map(({ docs, ...g }) => ({ ...g, archivos: docs.map(aArchivo) })),
+    grupos: grupos.map(({ docs, ...g }) => ({
+      ...g,
+      archivos: docs.map(aArchivo),
+      carpetas: esCategoriaDeProyecto(g.categoria)
+        ? carpetas.filter((c) => c.categoria === g.categoria).map((c) => c.nombre)
+        : [],
+    })),
     total: visibles.length,
   };
 }

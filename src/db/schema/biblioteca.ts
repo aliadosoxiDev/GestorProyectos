@@ -1,4 +1,4 @@
-import { bigint, boolean, integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVinculacion } from "./enums";
 
@@ -59,3 +59,20 @@ export const documentosBiblioteca = pgTable("documentos_biblioteca", {
 }).enableRLS();
 
 export type DocumentoBiblioteca = typeof documentosBiblioteca.$inferSelect;
+
+/**
+ * Carpetas de proyecto creadas a mano en las categorías de proyectos, para
+ * tenerlas antes de subir el primer archivo. Las que nombran los archivos en
+ * `documentosBiblioteca.proyecto` se muestran igual, existan aquí o no.
+ */
+export const carpetasBiblioteca = pgTable(
+  "carpetas_biblioteca",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    categoria: categoriaBiblioteca("categoria").notNull(),
+    nombre: text("nombre").notNull(),
+    creadoPor: usuario("creado_por"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("carpetas_biblioteca_categoria_nombre_idx").on(t.categoria, t.nombre)],
+).enableRLS();

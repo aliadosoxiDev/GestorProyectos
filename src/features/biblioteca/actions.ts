@@ -10,11 +10,13 @@ import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
 import { buscarPorHuella } from "./data/buscar-por-huella";
+import { crearCarpetaBiblioteca as guardarCarpeta } from "./data/crear-carpeta-biblioteca";
 import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
 import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
 import {
+  carpetaProyectoSchema,
   metadatosBibliotecaSchema,
   notaBibliotecaSchema,
   prepararBibliotecaSchema,
@@ -67,10 +69,15 @@ export async function prepararSubidaBiblioteca(
   return crearUrlDeSubida(rutaBiblioteca(datos.nombre));
 }
 
-/** Registra el archivo ya subido y pide extraer su texto para que Hugo lo ubique. */
+/**
+ * Registra el archivo ya subido y pide extraer su texto para que Hugo lo
+ * ubique. Con `destino` (se subió dentro de una carpeta de proyecto), queda en
+ * esa carpeta y Hugo no la cambia.
+ */
 export async function registrarDocumentoBiblioteca(
   archivo: z.input<typeof registrarBibliotecaSchema>,
   nota?: string,
+  destino?: z.input<typeof carpetaProyectoSchema>,
 ): Promise<ResultadoRegistro> {
   const usuario = await requireUser();
   exigirAdmin(usuario);
@@ -84,6 +91,7 @@ export async function registrarDocumentoBiblioteca(
     return { duplicado };
   }
   const notaLimpia = notaBibliotecaSchema.parse(nota);
+  const carpeta = destino ? carpetaProyectoSchema.parse(destino) : null;
   const tituloInicial = tituloDeArchivo(datosArchivo.nombre);
 
   // Los ids del repositorio también cuentan: Hugo no puede ver dos documentos con el mismo id.
@@ -94,7 +102,8 @@ export async function registrarDocumentoBiblioteca(
     creado = await crearDocumentoBiblioteca({
       titulo: tituloInicial,
       descripcion: notaLimpia ?? "Hugo está leyendo el archivo para ubicarlo en la biblioteca.",
-      categoria: "conceptos",
+      categoria: carpeta?.categoria ?? "conceptos",
+      proyecto: carpeta?.nombre ?? null,
       version: null,
       modalidades: null,
       opciones: null,
@@ -149,4 +158,17 @@ export async function eliminarDocumentoBiblioteca(slugDocumento: string) {
   await eliminarArchivos([storagePath]).catch((err: unknown) =>
     console.error("eliminarDocumentoBiblioteca: no se pudo borrar el original de Storage:", err),
   );
+}
+
+export type ResultadoCarpeta = { nombre: string } | { error: string };
+
+/** Crea a mano una carpeta de proyecto, para subir sus archivos dentro de ella. */
+export async function crearCarpetaBiblioteca(datos: z.input<typeof carpetaProyectoSchema>): Promise<ResultadoCarpeta> {
+  const usuario = await requireUser();
+  exigirAdmin(usuario);
+  const parsed = carpetaProyectoSchema.safeParse(datos);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  await guardarCarpeta({ ...parsed.data, creadoPor: usuario.id });
+  refresh();
+  return { nombre: parsed.data.nombre };
 }

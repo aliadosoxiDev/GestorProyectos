@@ -34,6 +34,7 @@ import {
 } from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
+import { NuevaCarpetaProyecto } from "./nueva-carpeta-proyecto";
 import { ORIGEN_CORTO, SelectorBiblioteca } from "./selector-biblioteca";
 import { TarjetaArchivoDrive, TarjetaCarpetaDrive, type CarpetaDrive } from "./tarjeta-archivo-drive";
 import { VistaListaDrive } from "./vista-lista-drive";
@@ -204,9 +205,15 @@ export function ListaBiblioteca({
   // o filtrar se ven los archivos de todos los proyectos, como en Drive.
   const conSubcarpetas = Boolean(categoria && esCategoriaDeProyecto(categoria) && !proyecto && !hayFiltroEnArchivos);
 
+  const carpetasACategoria = useMemo(
+    () => (categoria ? (grupos.find((g) => g.categoria === categoria)?.carpetas ?? []) : []),
+    [grupos, categoria],
+  );
+
   const carpetasVisibles = useMemo((): CarpetaDrive[] => {
     if (conSubcarpetas && categoria) {
-      const conteos = new Map<string, number>();
+      // Las creadas a mano se ven aunque estén vacías.
+      const conteos = new Map<string, number>(carpetasACategoria.map((nombre) => [nombre, 0]));
       for (const a of archivosDeCarpeta) {
         if (a.proyecto) conteos.set(a.proyecto, (conteos.get(a.proyecto) ?? 0) + 1);
       }
@@ -232,7 +239,7 @@ export function ListaBiblioteca({
     }));
     // cambiarVista cambia en cada render: las carpetas dependen solo de lo que se ve.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conSubcarpetas, categoria, archivosDeCarpeta, hayFiltroEnArchivos, gruposFiltrados]);
+  }, [conSubcarpetas, categoria, carpetasACategoria, archivosDeCarpeta, hayFiltroEnArchivos, gruposFiltrados]);
 
   const archivosVisibles = useMemo(() => {
     const base = proyecto
@@ -252,7 +259,10 @@ export function ListaBiblioteca({
 
   /** Los proyectos que ya tienen subcarpeta, para sugerirlos al editar un archivo. */
   const proyectosConocidos = useMemo(
-    () => [...new Set(grupos.flatMap((g) => g.archivos.flatMap((a) => (a.proyecto ? [a.proyecto] : []))))].sort(comparar),
+    () =>
+      [
+        ...new Set(grupos.flatMap((g) => [...g.carpetas, ...g.archivos.flatMap((a) => (a.proyecto ? [a.proyecto] : []))])),
+      ].sort(comparar),
     [grupos],
   );
 
@@ -440,7 +450,14 @@ export function ListaBiblioteca({
         />
 
         {infoCarpetaActual && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{infoCarpetaActual.descripcion}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {proyecto ? "Lo que subas aquí queda en esta carpeta" : infoCarpetaActual.descripcion}
+            </p>
+            {admin && categoria && esCategoriaDeProyecto(categoria) && !proyecto && (
+              <NuevaCarpetaProyecto categoria={categoria} onCreada={(nombre) => cambiarVista({ proyecto: nombre })} />
+            )}
+          </div>
         )}
       </div>
 
@@ -456,7 +473,9 @@ export function ListaBiblioteca({
           <FolderOpenIcon className="mx-auto size-8 text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Esta carpeta está vacía</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Sube un archivo y Hugo lo ubica en la carpeta que le corresponde.
+            {proyecto
+              ? "Sube un archivo estando aquí y queda en esta carpeta."
+              : "Sube un archivo y Hugo lo ubica en la carpeta que le corresponde."}
           </p>
         </div>
       ) : archivosVisibles.length === 0 && carpetasVisibles.length === 0 ? (

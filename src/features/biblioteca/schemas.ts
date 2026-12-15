@@ -156,6 +156,17 @@ export const metadatosBibliotecaSchema = z
   })
   .transform((d) => (esCategoriaDeProyecto(d.categoria) ? d : { ...d, proyecto: null }));
 
+/** Carpeta de proyecto, al crearla a mano o al subir un archivo dentro de ella. */
+export const carpetaProyectoSchema = z.object({
+  categoria: z.enum(ORDEN_CATEGORIAS).refine(esCategoriaDeProyecto, "Solo las carpetas de proyectos tienen subcarpetas"),
+  nombre: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, " ").trim())
+    .pipe(z.string().min(3, "Escribe el nombre del proyecto").max(120, "Máximo 120 caracteres")),
+});
+
+export type CarpetaProyecto = z.output<typeof carpetaProyectoSchema>;
+
 export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
 export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;
 

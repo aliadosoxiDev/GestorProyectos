@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { crearUsuario } from "@test/db/fixtures";
 import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-documentos-biblioteca";
 import { obtenerDocumentoSubidoPorSlug } from "@/features/referencia/data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
 import { obtenerTextosBiblioteca } from "@/features/referencia/data/obtener-textos-biblioteca";
 import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
 import { buscarPorHuella } from "./buscar-por-huella";
+import { crearCarpetaBiblioteca } from "./crear-carpeta-biblioteca";
+import { listarCarpetasBiblioteca } from "./listar-carpetas-biblioteca";
 import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
 import { guardarClasificacionBiblioteca } from "./guardar-clasificacion-biblioteca";
@@ -135,6 +138,21 @@ describe("documentos de la biblioteca contra Postgres", () => {
     }
 
     expect(await listarProyectosBiblioteca()).toEqual([{ categoria: "propios", proyecto: "Sede SENA Pensilvania" }]);
+  });
+
+  it("crea una carpeta de proyecto una sola vez y Hugo la ve aunque esté vacía", async () => {
+    const creadoPor = await crearUsuario();
+    await crearCarpetaBiblioteca({ categoria: "propios", nombre: "Vía Mistrató", creadoPor });
+    await crearCarpetaBiblioteca({ categoria: "propios", nombre: "Vía Mistrató", creadoPor });
+    await crearCarpetaBiblioteca({ categoria: "aprobados", nombre: "Vía Mistrató", creadoPor });
+
+    expect(await listarCarpetasBiblioteca()).toHaveLength(2);
+    expect(await listarProyectosBiblioteca()).toEqual(
+      expect.arrayContaining([
+        { categoria: "propios", proyecto: "Vía Mistrató" },
+        { categoria: "aprobados", proyecto: "Vía Mistrató" },
+      ]),
+    );
   });
 
   it("al retirarlo devuelve la ruta del original para borrarlo de Storage", async () => {
