@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { esArchivoPresupuesto } from "@/features/presupuesto/archivos";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
+import { motivoPorEstimados } from "@/features/presupuesto/domain/estimados";
 import { generarArchivoPresupuesto, respuestaArchivo } from "@/features/presupuesto/server/generar-archivo";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { requireUser } from "@/lib/auth";
@@ -13,6 +14,10 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/proyectos/[id]/
 
   const [proyecto, fila] = await Promise.all([obtenerProyecto(id), obtenerPresupuesto(id)]);
   if (!proyecto || !fila) return new Response("Archivo no encontrado.", { status: 404 });
+
+  // El certificado firma los precios: no sale con estimados de Hugo sin confirmar.
+  const motivo = archivo === "certificado" ? motivoPorEstimados(fila.presupuesto, "generar el certificado de precios") : null;
+  if (motivo) return new Response(motivo, { status: 409 });
 
   let generado: Awaited<ReturnType<typeof generarArchivoPresupuesto>>;
   try {

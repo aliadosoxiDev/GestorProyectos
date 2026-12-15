@@ -7,6 +7,7 @@ const COLOR: Record<FuenteCifra["origen"], string> = {
   expediente: "bg-emerald-500",
   equipo: "bg-blue-500",
   calculado: "bg-violet-500",
+  estimado: "bg-amber-500",
 };
 
 /** El texto que explica de dónde sale una cifra. */

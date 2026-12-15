@@ -7,14 +7,18 @@ import { proyectos } from "./proyectos";
  * De dónde sale una cifra del presupuesto. Lo que trae el expediente manda
  * sobre lo que calcula Hugo, y lo que escribe el equipo no lo pisa nadie al
  * volver a armar (ver `docs/planes/2026-12-presupuesto-y-cronograma-en-estructuracion.md`).
+ * `estimado`: Hugo llenó un vacío con un estimado porque el equipo se lo
+ * pidió en el hilo. Queda por confirmar: mientras haya uno, el proyecto no
+ * pasa a Formulación ni sale el certificado de precios.
  */
-export type OrigenCifra = "expediente" | "equipo" | "calculado";
+export type OrigenCifra = "expediente" | "equipo" | "calculado" | "estimado";
 
 export type FuenteCifra = {
   origen: OrigenCifra;
   /**
    * `expediente`: el documento con la fila o la página. `calculado`: la página
    * de precios, la lista oficial o el acuerdo marco. `equipo`: quién la escribió.
+   * `estimado`: la base del estimado (procesos parecidos, supuesto de cantidad).
    */
   referencia: string | null;
   /** Fecha ISO de la consulta o de la edición. */

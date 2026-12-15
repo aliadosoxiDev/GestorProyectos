@@ -1,10 +1,11 @@
-import type { BloqueDocumento, CapituloDocumento, EdicionFase, ResultadoCorregible } from "@/db/schema";
+import type { BloqueDocumento, CapituloDocumento, CifraEstimadaFase, EdicionFase, ResultadoCorregible } from "@/db/schema";
 import { capituloPorId } from "@/features/formulacion/capitulos";
 
 /**
  * Lo que Hugo cambia en su sitio desde un hilo: fragmentos de un capítulo del
- * documento técnico en revisión, o el resultado de un requisito de la
- * evaluación en revisión. Cada cambio guarda el antes para deshacerlo.
+ * documento técnico en revisión, el resultado de un requisito de la
+ * evaluación en revisión, o vacíos del presupuesto que llena con un estimado.
+ * Cada cambio guarda el antes para deshacerlo.
  */
 
 /** Una operación de Hugo sobre un capítulo. Las busca por su texto, no por posición. */
@@ -160,7 +161,20 @@ export function mismoValor(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonico(a)) === JSON.stringify(canonico(b));
 }
 
-const clave = (e: EdicionFase) => (e.tipo === "capitulo" ? `capitulo:${e.formulacionId}:${e.capitulo}` : `requisito:${e.evaluacionId}:${e.codigo}`);
+const clave = (e: EdicionFase) =>
+  e.tipo === "capitulo"
+    ? `capitulo:${e.formulacionId}:${e.capitulo}`
+    : e.tipo === "requisito"
+      ? `requisito:${e.evaluacionId}:${e.codigo}`
+      : `presupuesto:${e.proyectoId}`;
+
+/** Una cifra del presupuesto se reconoce por dónde está, sin el valor. */
+const claveCifra = (c: CifraEstimadaFase) =>
+  JSON.stringify(
+    Object.entries(c.donde)
+      .filter(([k]) => k !== "valor")
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
 
 /** Lo que se agrega a la respuesta de Hugo si un cambio suyo no se pudo guardar. */
 export const NOTA_EDICION_NO_GUARDADA =
@@ -186,17 +200,35 @@ export function registroEdiciones() {
       const e = ediciones.get(`requisito:${evaluacionId}:${codigo}`);
       return e?.tipo === "requisito" ? e.despues : undefined;
     },
+    /** Las cifras del presupuesto que Hugo ya estimó en este turno. */
+    estimadas: (proyectoId: string) => {
+      const e = ediciones.get(`presupuesto:${proyectoId}`);
+      return e?.tipo === "presupuesto" ? e.cifras : [];
+    },
     anotar: (nueva: EdicionFase): { ok: true } | { error: string } => {
       const k = clave(nueva);
       const previa = ediciones.get(k);
+      if (nueva.tipo === "presupuesto") {
+        // Las cifras se juntan: una que se vuelve a estimar se queda con el último valor y el vacío de antes.
+        const cifras = new Map((previa?.tipo === "presupuesto" ? previa.cifras : []).map((c) => [claveCifra(c), c]));
+        for (const c of nueva.cifras) {
+          const anterior = cifras.get(claveCifra(c));
+          cifras.set(claveCifra(c), anterior ? { ...c, antes: anterior.antes } : c);
+        }
+        if (!previa && ediciones.size >= MAX_EDICIONES_TURNO) {
+          return { error: `Ya cambiaste ${MAX_EDICIONES_TURNO} capítulos o requisitos en este turno. Para más, propón una versión nueva.` };
+        }
+        if (cifras.size > 0) ediciones.set(k, { ...nueva, cifras: [...cifras.values()] });
+        return { ok: true };
+      }
       if (!previa && ediciones.size >= MAX_EDICIONES_TURNO) {
         return { error: `Ya cambiaste ${MAX_EDICIONES_TURNO} capítulos o requisitos en este turno. Para más, propón una versión nueva.` };
       }
-      const junta: EdicionFase =
+      const junta: Exclude<EdicionFase, { tipo: "presupuesto" }> =
         previa?.tipo === "capitulo" && nueva.tipo === "capitulo"
           ? { ...nueva, antes: previa.antes, fragmentos: [...previa.fragmentos, ...nueva.fragmentos] }
-          : previa
-            ? ({ ...nueva, antes: previa.antes } as EdicionFase)
+          : previa && previa.tipo !== "presupuesto"
+            ? ({ ...nueva, antes: previa.antes } as typeof nueva)
             : nueva;
       if (mismoValor(junta.antes, junta.despues)) ediciones.delete(k);
       else ediciones.set(k, junta);
@@ -215,18 +247,22 @@ export const NOMBRE_VEREDICTO: Record<ResultadoCorregible["veredicto"], string> 
   no_aplica: "no aplica",
 };
 
-/** Qué cambió, en pocas palabras: "el capítulo Justificación" o "el requisito R-03". */
+/** Qué cambió, en pocas palabras: "el capítulo Justificación", "el requisito R-03" o "3 cifras estimadas del presupuesto". */
 export function etiquetaEdicion(e: EdicionFase): string {
-  return e.tipo === "capitulo" ? `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}` : `el requisito ${e.codigo}`;
+  if (e.tipo === "capitulo") return `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}`;
+  if (e.tipo === "requisito") return `el requisito ${e.codigo}`;
+  return e.cifras.length === 1 ? "una cifra estimada del presupuesto" : `${e.cifras.length} cifras estimadas del presupuesto`;
 }
 
 /** Lo que Hugo cambió con un mensaje, dicho para que lo relea en el historial. */
 export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }): string | null {
   if (!m.edicion?.length) return null;
   const partes = m.edicion.map((e) =>
-    e.tipo === "capitulo"
-      ? etiquetaEdicion(e)
-      : `${etiquetaEdicion(e)} (de ${NOMBRE_VEREDICTO[e.antes.veredicto]} a ${NOMBRE_VEREDICTO[e.despues.veredicto]})`,
+    e.tipo === "requisito"
+      ? `${etiquetaEdicion(e)} (de ${NOMBRE_VEREDICTO[e.antes.veredicto]} a ${NOMBRE_VEREDICTO[e.despues.veredicto]})`
+      : e.tipo === "presupuesto"
+        ? `${etiquetaEdicion(e)} (${e.cifras.map((c) => c.etiqueta).join(", ")})`
+        : etiquetaEdicion(e),
   );
   const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
   return m.deshecha ? `(Hugo cambió ${lista}, pero el equipo lo deshizo.)` : `(Hugo cambió ${lista}.)`;
@@ -245,8 +281,8 @@ export function cambiosVigentes(
   for (const m of mensajes) {
     if (m.deshecha) continue;
     for (const e of m.edicion ?? []) {
-      const deEsta = "formulacionId" in de ? e.tipo === "capitulo" && e.formulacionId === de.formulacionId : e.tipo === "requisito" && e.evaluacionId === de.evaluacionId;
-      if (deEsta) vistos.add(e.tipo === "capitulo" ? e.capitulo : e.codigo);
+      if (e.tipo === "capitulo" && "formulacionId" in de && e.formulacionId === de.formulacionId) vistos.add(e.capitulo);
+      if (e.tipo === "requisito" && "evaluacionId" in de && e.evaluacionId === de.evaluacionId) vistos.add(e.codigo);
     }
   }
   return [...vistos];

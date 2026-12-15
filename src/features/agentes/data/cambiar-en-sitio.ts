@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { evaluaciones, formulaciones, resultadosRequisito, type EdicionFase } from "@/db/schema";
+import { evaluaciones, formulaciones, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
+import { aplicarEdicion, CAMPOS_ESTIMABLES, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/edicion";
 import { mismoValor } from "../edicion";
 
 type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -15,8 +16,13 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  *
  * Un capítulo cambiado deja el PDF desactualizado hasta que se vuelve a armar:
  * mientras tanto el documento no se puede aprobar.
+ *
+ * Los estimados del presupuesto van cifra por cifra: se llena solo lo que
+ * sigue vacío y se deshace solo lo que sigue como lo dejó Hugo. Devuelve lo
+ * que se aplicó, o null si nada.
  */
-export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<boolean> {
+export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
+  if (edicion.tipo === "presupuesto") return cambiarPresupuesto(tx, edicion, hacia);
   const esperado = hacia === "despues" ? edicion.antes : edicion.despues;
   const nuevo = hacia === "despues" ? edicion.despues : edicion.antes;
 
@@ -26,19 +32,19 @@ export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, haci
       .from(formulaciones)
       .where(eq(formulaciones.id, edicion.formulacionId))
       .for("update");
-    if (fila?.estado !== "esperando_revision" || !fila.documento) return false;
+    if (fila?.estado !== "esperando_revision" || !fila.documento) return null;
     const posicion = fila.documento.capitulos.findIndex((c) => c.id === edicion.capitulo);
-    if (posicion === -1 || !mismoValor(fila.documento.capitulos[posicion], esperado)) return false;
+    if (posicion === -1 || !mismoValor(fila.documento.capitulos[posicion], esperado)) return null;
     const capitulos = fila.documento.capitulos.with(posicion, nuevo as typeof edicion.antes);
     await tx
       .update(formulaciones)
       .set({ documento: { ...fila.documento, capitulos }, edicionesDocumento: sql`${formulaciones.edicionesDocumento} + 1`, errorPdf: null })
       .where(eq(formulaciones.id, edicion.formulacionId));
-    return true;
+    return edicion;
   }
 
   const [evaluacion] = await tx.select({ estado: evaluaciones.estado }).from(evaluaciones).where(eq(evaluaciones.id, edicion.evaluacionId)).for("update");
-  if (evaluacion?.estado !== "esperando_revision") return false;
+  if (evaluacion?.estado !== "esperando_revision") return null;
   const donde = and(eq(resultadosRequisito.evaluacionId, edicion.evaluacionId), eq(resultadosRequisito.codigo, edicion.codigo));
   const [resultado] = await tx
     .select({
@@ -50,7 +56,50 @@ export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, haci
     .from(resultadosRequisito)
     .where(donde)
     .for("update");
-  if (!resultado || !mismoValor(resultado, esperado)) return false;
+  if (!resultado || !mismoValor(resultado, esperado)) return null;
   await tx.update(resultadosRequisito).set(nuevo as typeof edicion.antes).where(donde);
-  return true;
+  return edicion;
+}
+
+/** Dónde va una cifra guardada en un mensaje, si todavía es una cifra que se puede estimar. */
+function ubicacion(c: CifraEstimadaFase): EdicionEstimable | null {
+  const leida = edicionCifraSchema.safeParse(c.donde);
+  if (!leida.success || !(CAMPOS_ESTIMABLES as readonly string[]).includes(leida.data.campo)) return null;
+  return leida.data as EdicionEstimable;
+}
+
+async function cambiarPresupuesto(
+  tx: Transaccion,
+  edicion: Extract<EdicionFase, { tipo: "presupuesto" }>,
+  hacia: "despues" | "antes",
+): Promise<EdicionFase | null> {
+  const [fila] = await tx
+    .select({ presupuesto: presupuestos.presupuesto })
+    .from(presupuestos)
+    .where(eq(presupuestos.proyectoId, edicion.proyectoId))
+    .for("update");
+  if (!fila?.presupuesto) return null;
+
+  let presupuesto: Presupuesto = fila.presupuesto;
+  const aplicadas: CifraEstimadaFase[] = [];
+  for (const cifra of edicion.cifras) {
+    const donde = ubicacion(cifra);
+    const actual = donde && cifraDe(presupuesto, donde);
+    if (!donde || !actual) continue;
+    // Al guardar, solo un vacío. Al deshacer, solo lo que sigue como lo dejó Hugo.
+    const sigue = hacia === "despues" ? actual.valor === null : actual.valor === donde.valor && mismoValor(actual.fuente, cifra.fuente);
+    if (!sigue) continue;
+    const cambiado =
+      hacia === "despues" ? aplicarEdicion(presupuesto, donde, cifra.fuente) : aplicarEdicion(presupuesto, { ...donde, valor: null }, cifra.antes);
+    if (!cambiado) continue;
+    presupuesto = cambiado;
+    aplicadas.push(cifra);
+  }
+  if (aplicadas.length === 0) return null;
+
+  await tx
+    .update(presupuestos)
+    .set({ presupuesto, version: sql`${presupuestos.version} + 1` })
+    .where(eq(presupuestos.proyectoId, edicion.proyectoId));
+  return { ...edicion, cifras: aplicadas };
 }

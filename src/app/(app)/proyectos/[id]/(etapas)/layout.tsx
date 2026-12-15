@@ -23,6 +23,7 @@ import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
 import { estadoAgenteIdeacion } from "@/features/ideacion/estados";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
+import { cifrasEstimadas } from "@/features/presupuesto/domain/estimados";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
@@ -99,6 +100,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     desactualizada,
     editable: enEstructuracion,
     corregidos: evaluacion ? cambiosVigentes(mensajesEstructuracion, { evaluacionId: evaluacion.id }).length : 0,
+    estimadas: presupuesto?.presupuesto ? cifrasEstimadas(presupuesto.presupuesto).length : 0,
   });
   const etapaFormulacion = resumenFormulacion({
     formulacion,

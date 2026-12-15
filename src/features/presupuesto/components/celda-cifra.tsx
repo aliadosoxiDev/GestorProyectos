@@ -33,7 +33,8 @@ function leer(texto: string, formato: Formato): number | null | undefined {
 /**
  * Una cifra del presupuesto que el equipo puede cambiar: clic para editar,
  * Enter o salir del campo para guardar, Escape para cancelar. Lo que guarda
- * queda como del equipo y Hugo ya no lo cambia.
+ * queda como del equipo y Hugo ya no lo cambia. Sobre un estimado de Hugo,
+ * guardar sin cambiarlo lo confirma.
  */
 export function CeldaCifra({
   proyectoId,
@@ -76,7 +77,8 @@ export function CeldaCifra({
       return;
     }
     setEditando(false);
-    if (nuevo === valor) return;
+    // Guardar la misma cifra sobre un estimado de Hugo es confirmarlo: queda como del equipo.
+    if (nuevo === valor && fuente?.origen !== "estimado") return;
     iniciar(async () => {
       try {
         await editarPresupuesto({ proyectoId, edicion: { ...destino, valor: nuevo } as EdicionCifra });
@@ -117,10 +119,11 @@ export function CeldaCifra({
           type="button"
           onClick={abrir}
           disabled={pendiente}
-          aria-label={`${etiqueta}. Editar`}
+          aria-label={`${etiqueta}. ${valor !== null && fuente?.origen === "estimado" ? "Estimado por Hugo. Confirmar o editar" : "Editar"}`}
           className={cn(
             "cursor-text rounded-md px-1.5 py-0.5 text-right tabular-nums transition-colors hover:bg-slate-100 dark:hover:bg-white/10",
             valor === null && "text-slate-400 italic dark:text-slate-500",
+            valor !== null && fuente?.origen === "estimado" && "text-amber-700 dark:text-amber-300",
             falta && valor === null && "text-amber-700 dark:text-amber-300",
           )}
         >

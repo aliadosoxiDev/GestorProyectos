@@ -27,6 +27,7 @@ un estructurador) y a veces los calcula. Hugo cubre los dos casos y cada partida
 | `expediente` | Sale de un documento: cotización, APU, estudios y diseños, certificado de precios unitarios, presupuesto recibido | Con el documento y la fila o página |
 | `equipo` | Una persona la escribió o la corrigió | Con quién y cuándo |
 | `calculado` | Hugo la estimó porque nadie la trae | Con la fuente (página de precios, lista oficial, acuerdo marco) y la fecha de consulta |
+| `estimado` | El equipo le pidió a Hugo en el hilo llenar un vacío con un estimado | En ámbar, con la base del estimado. Por confirmar: bloquea pasar a Formulación y el certificado (ver [Agentes de fase](../producto/agentes-de-fase.md)) |
 
 Reglas:
 

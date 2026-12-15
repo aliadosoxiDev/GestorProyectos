@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
+import { conservarEstimados } from "@/features/presupuesto/conservar-estimados";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
 import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/estado";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
@@ -165,7 +166,8 @@ export const armarPresupuestoFn = inngest.createFunction(
         const nuevo = completarMeses(valido, cronograma);
         const guardado = await guardarPresupuesto({
           proyectoId,
-          presupuesto: actual?.presupuesto ? conservarEdicionesDelEquipo(actual.presupuesto, nuevo) : nuevo,
+          // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
+          presupuesto: actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo,
           cronograma,
           version: actual?.version ?? 0,
           editadoPor: null,

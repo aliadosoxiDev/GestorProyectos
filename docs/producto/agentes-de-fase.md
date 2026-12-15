@@ -52,7 +52,7 @@ Cada fase pone sus instrucciones, su contexto y sus herramientas:
 
 | Fase | Contexto | Herramientas propias |
 |---|---|---|
-| Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `evaluarExpediente`, `armarPresupuesto` |
+| Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
 | Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados después del dictamen, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
@@ -89,11 +89,23 @@ revisión y el equipo lo puede deshacer.
 - **Un requisito** (`corregirRequisito`): cuando el evaluador leyó mal un soporte, Hugo deja el
   veredicto, la justificación, la acción requerida y los documentos que lo soportan, que tienen que
   estar en el expediente. El resumen, los riesgos y la carta de la evaluación no se recalculan.
+- **Cifras estimadas del presupuesto** (`vaciosPresupuesto`, `estimarCifras`): solo cuando el
+  equipo pide en el hilo un estimado. Hugo lista los vacíos (precios, cantidades, costeo de gerencia
+  e interventoría, pólizas y fiducia), busca referencias y llena cada uno con su base en una frase
+  (la página o el proceso del precio, o el supuesto de la cantidad). Solo llena vacíos, nunca cambia
+  una cifra con valor. La cifra queda con origen `estimado` y se ve en ámbar en la tabla. Mientras
+  haya una sin confirmar, el presupuesto tiene una alerta alta, no se puede aprobar la evaluación
+  para pasar a Formulación (`revisarEvaluacion` la rechaza y el botón se deshabilita) y el
+  certificado de precios no se descarga. El equipo la confirma guardándola en la tabla, igual o con
+  la cifra real, y queda como del equipo. Al volver a armar, un estimado se queda solo donde la
+  corrida nueva dejó el vacío (`conservarEstimados`).
 
 Los cambios no se guardan mientras Hugo escribe: quedan en un registro del turno
 (`registroEdiciones`) y lo que Hugo vuelve a leer ya los trae. `agregarMensajeFase` los aplica en la
 misma transacción que guarda la respuesta (`data/cambiar-en-sitio.ts`), solo si la formulación o la
-evaluación sigue en revisión y el capítulo o el requisito está como Hugo lo leyó. Si no, la
+evaluación sigue en revisión y el capítulo o el requisito está como Hugo lo leyó. Los estimados van
+cifra por cifra: se llena lo que sigue vacío y, al deshacer, vuelve al vacío lo que sigue como lo
+dejó Hugo, sin depender de una revisión abierta. Si no, la
 respuesta se guarda con un aviso de que el cambio no quedó. Una respuesta detenida o descartada no
 cambia nada.
 
@@ -117,5 +129,6 @@ compila o el servicio no responde, queda el motivo en `error_pdf`, el panel lo m
 ## Pendiente
 
 Revalidar solo los capítulos cambiados, reevaluar un requisito con el evaluador sin repetir la
-evaluación completa, y que Hugo cambie una cifra del presupuesto. Ver [Agentes de fase con
+evaluación completa, y que Hugo corrija una cifra del presupuesto que ya tiene valor (hoy solo llena
+vacíos con estimados que pide el equipo). Ver [Agentes de fase con
 hilos](../planes/2026-12-agentes-de-fase-con-hilos.md).

@@ -109,3 +109,32 @@ describe("cambiosVigentes y notaDeEdicion", () => {
     expect(notaDeEdicion({ edicion: [edicion], deshecha: { en: "", por: "" } })).toBe("(Hugo cambió el capítulo Justificación, pero el equipo lo deshizo.)");
   });
 });
+
+describe("estimados del presupuesto en el registro", () => {
+  const fuente = (referencia: string) => ({ origen: "estimado" as const, referencia, fecha: "2026-12-14" });
+  const cifra = (partidaId: string, valor: number, referencia = "SECOP") => ({
+    donde: { campo: "partida_precio", partidaId, valor },
+    etiqueta: `precio de ${partidaId}`,
+    antes: null,
+    fuente: fuente(referencia),
+  });
+
+  it("junta las cifras de varias llamadas y se queda con el último valor de cada una", () => {
+    const r = registroEdiciones();
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 100), cifra("p2", 200)] });
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 150, "Otra base")] });
+    const [edicion] = r.todas();
+    expect(edicion.tipo === "presupuesto" && edicion.cifras.map((c) => [c.donde.partidaId, c.donde.valor])).toEqual([
+      ["p1", 150],
+      ["p2", 200],
+    ]);
+    expect(r.estimadas("x")).toHaveLength(2);
+    expect(r.estimadas("otro")).toEqual([]);
+  });
+
+  it("los estimados no cuentan como requisitos corregidos y se nombran en la nota", () => {
+    const edicion: EdicionFase = { tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 100), cifra("p2", 200)] };
+    expect(cambiosVigentes([{ edicion: [edicion] }], { evaluacionId: "e1" })).toEqual([]);
+    expect(notaDeEdicion({ edicion: [edicion] })).toBe("(Hugo cambió 2 cifras estimadas del presupuesto (precio de p1, precio de p2).)");
+  });
+});

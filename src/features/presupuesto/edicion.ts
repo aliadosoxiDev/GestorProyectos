@@ -35,11 +35,72 @@ export const edicionCifraSchema = z.discriminatedUnion("campo", [
 
 export type EdicionCifra = z.infer<typeof edicionCifraSchema>;
 
+/** Las cifras que llevan un valor (no el IVA ni los ítems que se agregan o quitan). */
+export type EdicionValor = Extract<EdicionCifra, { valor: unknown }>;
+
+/**
+ * Las cifras que Hugo puede llenar con un estimado: las que pueden quedar
+ * vacías. El rubro contingente siempre tiene valor.
+ */
+export const CAMPOS_ESTIMABLES = [
+  "partida_precio",
+  "partida_cantidad",
+  "integrante_valor",
+  "integrante_meses",
+  "equipo_factor",
+  "equipo_administracion",
+  "equipo_utilidad",
+  "polizas",
+  "fiducia_valor",
+  "fiducia_meses",
+] as const satisfies readonly EdicionValor["campo"][];
+
+export type EdicionEstimable = Extract<EdicionValor, { campo: (typeof CAMPOS_ESTIMABLES)[number] }>;
+
+/**
+ * El valor y la fuente que tiene hoy la cifra que señala una edición, o null
+ * si ya no está. Gerencia, interventoría y fiducia comparten una fuente entre
+ * varias cifras: es la que se devuelve.
+ */
+export function cifraDe(presupuesto: Presupuesto, edicion: EdicionEstimable): { valor: number | null; fuente: FuenteCifra | null } | null {
+  switch (edicion.campo) {
+    case "partida_precio":
+    case "partida_cantidad": {
+      const p = presupuesto.componentes.flatMap((c) => c.partidas).find((x) => x.id === edicion.partidaId);
+      if (!p) return null;
+      return edicion.campo === "partida_precio" ? { valor: p.valorUnitario, fuente: p.fuentePrecio } : { valor: p.cantidad, fuente: p.fuenteCantidad };
+    }
+    case "integrante_valor":
+    case "integrante_meses": {
+      const i = presupuesto[edicion.equipo]?.integrantes.find((x) => x.id === edicion.integranteId);
+      if (!i) return null;
+      return { valor: edicion.campo === "integrante_valor" ? i.valorMensual : i.meses, fuente: i.fuente };
+    }
+    case "equipo_factor":
+    case "equipo_administracion":
+    case "equipo_utilidad": {
+      const e = presupuesto[edicion.equipo];
+      if (!e) return null;
+      const valor =
+        edicion.campo === "equipo_factor" ? e.factorMultiplicador : edicion.campo === "equipo_administracion" ? e.porcentajeAdministracion : e.porcentajeUtilidad;
+      return { valor, fuente: e.fuente };
+    }
+    case "polizas":
+      return presupuesto.polizas ? { valor: presupuesto.polizas.valor, fuente: presupuesto.polizas.fuente } : null;
+    case "fiducia_valor":
+    case "fiducia_meses": {
+      const f = presupuesto.encargoFiduciario;
+      if (!f) return null;
+      return { valor: edicion.campo === "fiducia_valor" ? f.valorMensual : f.meses, fuente: f.fuente };
+    }
+  }
+}
+
 /** El presupuesto con el cambio aplicado, o null si lo que se quiere cambiar ya no está. */
 export function aplicarEdicion(
   presupuesto: Presupuesto,
   edicion: EdicionCifra,
-  fuente: FuenteCifra,
+  fuente: FuenteCifra | null,
   nuevoId: () => string = () => crypto.randomUUID(),
 ): Presupuesto | null {
   switch (edicion.campo) {

@@ -1,12 +1,15 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import type { ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
+import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
 import { cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
 import { motivoParaNoArmar } from "@/features/presupuesto/server/lanzar-armado";
+import { aplicarEdicion, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/edicion";
+import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
+import { vaciosDe } from "@/features/presupuesto/domain/vacios";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -24,9 +27,10 @@ En cada mensaje decides qué hacer:
 - Evaluar el expediente con evaluarExpediente: cuando el equipo lo pide o cuando subió documentos después de la última evaluación y quiere saber cómo queda. La evaluación corre aparte y tarda unos minutos. Si nada cambió desde la anterior, la herramienta te lo dice: cuéntale al equipo y ofrece evaluar de todos modos solo si lo pide.
 - Armar el presupuesto y el cronograma con armarPresupuesto: cuando el equipo lo pide o subió cotizaciones o estudios nuevos. Lo que el equipo corrigió a mano se conserva. Corre aparte y tarda unos minutos.
 - Corregir un requisito con corregirRequisito: cuando el equipo muestra que el evaluador se equivocó en uno (leyó mal un soporte, no vio un documento, aplicó una condición que no es), en una evaluación que espera revisión. Antes revisa el requisito con leerRequisitos y el documento con leerDocumentoExpediente: corrige solo con lo que dicen los documentos, no con lo que el equipo cuenta que tiene. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Si cambiaron o llegaron varios soportes, mejor vuelve a evaluar.
-- Lanza una acción o corrige un requisito solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas.
+- Llenar vacíos del presupuesto con un estimado, con estimarCifras: solo cuando el equipo te lo pide en este hilo ("llénalo con un estimado", "pon un valor aproximado"). Primero mira los vacíos con vaciosPresupuesto. Después busca referencias: precios en internet (SECOP, Colombia Compra Eficiente, listas de precios oficiales de la región), lo que dicen el expediente y la ficha, y la norma de la biblioteca. Cada estimado lleva su base en una frase: la página o el proceso de donde sale el precio, o el supuesto de la cantidad ("12 sedes, una por cada institución que nombra la ficha"). Si no encuentras de dónde sacarlo, dilo y déjalo vacío: mejor un vacío que un número sin base. Solo llena vacíos: lo que ya tiene valor no lo cambias.
+- Lanza una acción, corrige un requisito o estima cifras solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas.
 
-No cambias las cifras del presupuesto: el equipo las corrige en la tabla del presupuesto.`;
+Fuera de los estimados que pide el equipo, no cambias las cifras del presupuesto: el equipo las corrige en la tabla. Cuando estimes, dile al equipo cuáles llenaste y que quedan marcadas en ámbar como estimadas: mientras haya una sin confirmar, el proyecto no pasa a Formulación ni sale el certificado de precios. Para confirmarla, el equipo la revisa en la tabla y la guarda, o escribe la cifra real.`;
 
 const VEREDICTO: Record<string, string> = {
   cumple: "cumple",
@@ -105,10 +109,27 @@ export async function contextoEstructuracion(contexto: ContextoFase, corregidos:
   ].join("\n\n");
 }
 
-/** Las herramientas de Estructuración: leer el expediente y los requisitos, corregir uno y dejar lista la evaluación o el presupuesto. */
+/** Cuántas cifras puede estimar Hugo en una llamada. */
+const MAX_CIFRAS_ESTIMADAS = 60;
+
+/** El presupuesto con los estimados que Hugo ya anotó en este turno. */
+function conEstimadosDelTurno(presupuesto: Presupuesto, cifras: CifraEstimadaFase[]): Presupuesto {
+  return cifras.reduce((p, c) => aplicarEdicion(p, c.donde as unknown as EdicionEstimable, c.fuente) ?? p, presupuesto);
+}
+
+/** Las herramientas de Estructuración: leer el expediente y los requisitos, corregir uno, estimar cifras y dejar lista la evaluación o el presupuesto. */
 export function herramientasEstructuracion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
   const proyectoId = contexto.proyecto.id;
   const evaluacion = contexto.evaluacion;
+
+  /** El presupuesto que se puede estimar ahora, o el motivo para no hacerlo. */
+  const presupuestoEstimable = (): { presupuesto: Presupuesto } | { error: string } => {
+    if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración: el presupuesto no se cambia." };
+    const fila = conEstadoVigente(contexto.presupuesto, new Date());
+    if (!fila?.presupuesto) return { error: "Todavía no hay presupuesto. Propón armarlo primero con armarPresupuesto." };
+    if (fila.estado === "armando") return { error: "Hugo está armando el presupuesto: espera a que termine para estimar lo que quede vacío." };
+    return { presupuesto: conEstimadosDelTurno(fila.presupuesto, ediciones.estimadas(proyectoId)) };
+  };
 
   return {
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
@@ -186,6 +207,82 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
       },
     }),
 
+    vaciosPresupuesto: tool({
+      description:
+        "Lista las cifras vacías del presupuesto que se pueden estimar (precios, cantidades, costeo de gerencia e interventoría, pólizas y fiducia), con su clave, qué son y en qué se miden. " +
+        "Úsala antes de estimarCifras.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const leido = presupuestoEstimable();
+        if ("error" in leido) return leido;
+        const vacios = vaciosDe(leido.presupuesto);
+        if (vacios.length === 0) return { vacios: [], aviso: "El presupuesto no tiene cifras vacías." };
+        return { vacios: vacios.map(({ clave, etiqueta, medida }) => ({ clave, cifra: etiqueta, medida })) };
+      },
+    }),
+
+    estimarCifras: tool({
+      description:
+        "Llena cifras vacías del presupuesto con un estimado, marcado como estimado por confirmar. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. " +
+        "Úsala solo si el equipo te pidió un estimado en este hilo. Cada cifra lleva la clave de vaciosPresupuesto, el valor y la base del estimado. " +
+        "Pesos sin IVA y sin separadores de miles. Porcentajes en fracción: 0.08 es 8 %.",
+      inputSchema: z.object({
+        cifras: z
+          .array(
+            z.object({
+              clave: z.string().describe("La clave de la cifra, tal como la da vaciosPresupuesto."),
+              valor: z.number().nonnegative(),
+              base: z
+                .string()
+                .min(10)
+                .max(500)
+                .describe("De dónde sale, en una frase: la página o el proceso del precio con su URL, o el supuesto de la cantidad."),
+            }),
+          )
+          .min(1)
+          .max(MAX_CIFRAS_ESTIMADAS),
+      }),
+      execute: async ({ cifras }) => {
+        const leido = presupuestoEstimable();
+        if ("error" in leido) return leido;
+        const vacios = new Map(vaciosDe(leido.presupuesto).map((v) => [v.clave, v]));
+        const fecha = hoyEnColombia();
+        const anotadas: CifraEstimadaFase[] = [];
+        const rechazadas: string[] = [];
+        for (const { clave, valor, base } of cifras) {
+          const vacio = vacios.get(clave.trim());
+          if (!vacio) {
+            rechazadas.push(`${clave}: no es una cifra vacía. Revisa vaciosPresupuesto.`);
+            continue;
+          }
+          const donde = edicionCifraSchema.safeParse({ ...vacio.destino, valor });
+          if (!donde.success) {
+            rechazadas.push(`${clave}: el valor no sirve para ${vacio.etiqueta} (${vacio.medida}).`);
+            continue;
+          }
+          vacios.delete(vacio.clave);
+          // La fuente que tenía el vacío, para devolverla al deshacer.
+          const antes = cifraDeVacio(leido.presupuesto, vacio.destino);
+          anotadas.push({
+            donde: donde.data as CifraEstimadaFase["donde"],
+            etiqueta: vacio.etiqueta,
+            antes,
+            fuente: { origen: "estimado", referencia: base.trim(), fecha },
+          });
+        }
+        if (anotadas.length === 0) return { error: `No se estimó ninguna cifra. ${rechazadas.join(" ")}` };
+        const anotado = ediciones.anotar({ tipo: "presupuesto", proyectoId, cifras: anotadas });
+        if ("error" in anotado) return anotado;
+        return {
+          ok: true,
+          cambio: `${anotadas.length === 1 ? "una cifra" : `${anotadas.length} cifras`} del presupuesto con un estimado`,
+          ...(rechazadas.length > 0 ? { rechazadas } : {}),
+          aviso:
+            "Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué estimaste y con qué base, y que debe confirmar los estimados en la tabla antes de pasar a Formulación.",
+        };
+      },
+    }),
+
     evaluarExpediente: tool({
       description:
         "Deja lista la evaluación del expediente contra el catálogo de requisitos, que se lanza al terminar tu respuesta y tarda unos minutos. " +
@@ -220,4 +317,9 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
       },
     }),
   };
+}
+
+/** La fuente que tiene hoy un vacío del presupuesto. */
+function cifraDeVacio(presupuesto: Presupuesto, destino: ReturnType<typeof vaciosDe>[number]["destino"]) {
+  return cifraDe(presupuesto, { ...destino, valor: null } as EdicionEstimable)?.fuente ?? null;
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { hilos, mensajesFase, type MensajeFase } from "@/db/schema";
+import { hilos, mensajesFase, type EdicionFase, type MensajeFase } from "@/db/schema";
 import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
@@ -37,11 +37,13 @@ export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregad
       return "descartado";
     }
 
-    const aplicadas = [];
+    const aplicadas: EdicionFase[] = [];
     for (const edicion of mensaje.edicion ?? []) {
-      if (await cambiarEnSitio(tx, edicion, "despues")) aplicadas.push(edicion);
+      const aplicada = await cambiarEnSitio(tx, edicion, "despues");
+      if (aplicada) aplicadas.push(aplicada);
     }
-    const faltaron = (mensaje.edicion?.length ?? 0) > aplicadas.length;
+    const cuenta = (es: EdicionFase[]) => es.reduce((n, e) => n + (e.tipo === "presupuesto" ? e.cifras.length : 1), 0);
+    const faltaron = cuenta(mensaje.edicion ?? []) > cuenta(aplicadas);
     const guardado: MensajeFase = {
       ...mensaje,
       texto: faltaron ? `${mensaje.texto}\n\n${NOTA_EDICION_NO_GUARDADA}` : mensaje.texto,

@@ -34,6 +34,9 @@ function pasoPropio(l: LlamadaHerramienta): PasoAgente[] | null {
       const lista = Array.isArray(codigos) ? codigos.map(texto).filter((c) => c !== null) : [];
       return [{ tipo: "requisitos", codigos: lista }];
     }
+    case "vaciosPresupuesto":
+      return [];
+    case "estimarCifras":
     case "editarCapitulo":
     case "corregirRequisito": {
       if (campo(l.output, "error")) return [];

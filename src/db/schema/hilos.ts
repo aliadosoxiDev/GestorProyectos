@@ -5,6 +5,7 @@ import { faseHilo } from "./enums";
 import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
 import type { OpcionHilo, PasoHugo } from "./ideaciones";
+import type { FuenteCifra } from "./presupuestos";
 import { proyectos } from "./proyectos";
 
 /**
@@ -73,8 +74,9 @@ export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justif
 
 /**
  * Un cambio de Hugo en su sitio, con el antes para deshacerlo: un capítulo
- * entero del documento técnico en revisión, o el resultado de un requisito de
- * la evaluación en revisión.
+ * entero del documento técnico en revisión, el resultado de un requisito de
+ * la evaluación en revisión, o los vacíos del presupuesto que llenó con un
+ * estimado.
  */
 export type EdicionFase =
   | {
@@ -86,7 +88,23 @@ export type EdicionFase =
       /** Los fragmentos que cambiaron, para mostrar el antes y el después sin el capítulo entero. */
       fragmentos: { antes: string | null; despues: string | null }[];
     }
-  | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible };
+  | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible }
+  | { tipo: "presupuesto"; proyectoId: string; cifras: CifraEstimadaFase[] };
+
+/**
+ * Un vacío del presupuesto que Hugo llenó con un estimado porque el equipo se
+ * lo pidió. Antes estaba vacío: deshacerlo lo deja vacío otra vez.
+ */
+export type CifraEstimadaFase = {
+  /** La cifra con el valor estimado, como una edición de la tabla (`edicionCifraSchema` en `features/presupuesto/edicion.ts`). */
+  donde: { campo: string; valor: number } & Record<string, unknown>;
+  /** Qué cifra es, para el equipo: "precio de Estudio de suelos". */
+  etiqueta: string;
+  /** La fuente que tenía el vacío, para devolverla al deshacer. */
+  antes: FuenteCifra | null;
+  /** Origen `estimado`, con la base del estimado. */
+  fuente: FuenteCifra;
+};
 
 /** Lo que hizo Hugo para contestar un mensaje de un hilo de fase. */
 export type TrabajoFase = {

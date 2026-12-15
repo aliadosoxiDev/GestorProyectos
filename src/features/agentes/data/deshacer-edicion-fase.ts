@@ -45,7 +45,8 @@ export async function deshacerEdicionFase({
 
     const revertidas: EdicionFase[] = [];
     for (const edicion of mensaje.edicion) {
-      if (await cambiarEnSitio(tx, edicion, "antes")) revertidas.push(edicion);
+      const revertida = await cambiarEnSitio(tx, edicion, "antes");
+      if (revertida) revertidas.push(revertida);
     }
     if (revertidas.length === 0) return { resultado: "reemplazada" };
 

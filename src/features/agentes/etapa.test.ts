@@ -13,7 +13,7 @@ describe("resumenEstructuracion", () => {
 
   it("con la evaluación en revisión deja decidir y resume el resultado", () => {
     const r = resumenEstructuracion({ ...base, evaluacion: evaluacion("esperando_revision") });
-    expect(r.revision).toEqual({ tipo: "evaluacion", id: "e1", resumen: "1 de 2 requisitos cumplen, con 1 riesgo." });
+    expect(r.revision).toEqual({ tipo: "evaluacion", id: "e1", bloqueo: null, resumen: "1 de 2 requisitos cumplen, con 1 riesgo." });
     expect(r.trabajando).toBe(false);
   });
 

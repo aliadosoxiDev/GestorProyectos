@@ -1,5 +1,6 @@
 import type { Cronograma, FaseProyecto, OpcionVinculacion, Presupuesto, SeveridadObservacion } from "@/db/schema";
 import { calcularPresupuesto, equipoIncompleto, TOPE_CONTINGENTE, type PresupuestoCalculado } from "./calculo";
+import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
 import { leerRangoCosto } from "./rango-costo";
@@ -21,6 +22,7 @@ export type CodigoAlerta =
   | "sin_cantidad"
   | "precio_sin_soporte"
   | "cantidad_estimada"
+  | "cifras_estimadas"
   | "contingente_excede"
   | "falta_gerencia"
   | "falta_interventoria"
@@ -61,10 +63,24 @@ export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
   const calculado = calcularPresupuesto(datos.presupuesto);
   return [
     ...alertasPartidas(datos),
+    ...alertasEstimados(datos.presupuesto),
     ...auditarPartidas(datos.presupuesto),
     ...alertasEstructura(datos, calculado),
     ...alertasRango(datos, calculado),
     ...alertasCronograma(datos),
+  ];
+}
+
+/** Los estimados de Hugo cuentan en el total, pero el proyecto no sigue hasta que el equipo los confirme. */
+function alertasEstimados(presupuesto: Presupuesto): AlertaPresupuesto[] {
+  const n = cifrasEstimadas(presupuesto).length;
+  if (n === 0) return [];
+  return [
+    {
+      codigo: "cifras_estimadas",
+      severidad: "alta",
+      mensaje: `${n === 1 ? "Hay una cifra estimada" : `Hay ${n} cifras estimadas`} por Hugo sin confirmar. Confírmalas o cámbialas en la tabla antes de pasar a Formulación.`,
+    },
   ];
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
-import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
+import type { CifraEstimadaFase, EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { HaloHugo } from "@/components/hugo-identidad";
@@ -15,6 +15,7 @@ import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
+import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { cn } from "@/lib/utils";
 import { deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
@@ -260,7 +261,8 @@ export function AgenteFase({
                     <button
                       type="button"
                       onClick={() => decidir(true)}
-                      disabled={pendiente}
+                      disabled={pendiente || (etapa.revision.tipo === "evaluacion" && etapa.revision.bloqueo !== null)}
+                      title={etapa.revision.tipo === "evaluacion" ? (etapa.revision.bloqueo ?? undefined) : undefined}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                     >
                       <Check size={12} />
@@ -431,8 +433,18 @@ function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"
   );
 }
 
-/** De qué formulación o evaluación es un cambio. */
-const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.evaluacionId);
+/** De qué formulación o evaluación es un cambio. Los estimados del presupuesto no dependen de una revisión. */
+const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.tipo === "requisito" ? e.evaluacionId : null);
+
+/** Un estimado como lo lee el equipo: en pesos, en porcentaje o como número, según la cifra. */
+function valorEstimado(c: CifraEstimadaFase): string {
+  const { campo, valor } = c.donde;
+  if (campo === "equipo_administracion" || campo === "equipo_utilidad") return porcentaje(valor);
+  if (campo === "partida_cantidad" || campo === "integrante_meses" || campo === "fiducia_meses" || campo === "equipo_factor") {
+    return valor.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+  }
+  return pesos(valor);
+}
 
 /** Lo que Hugo cambió en su sitio con un mensaje, con el antes y el después a mano y el botón para deshacerlo. */
 function CambiosDeHugo({
@@ -457,12 +469,24 @@ function CambiosDeHugo({
         </summary>
         <ul className="mt-2 space-y-2 pl-[18px]">
           {ediciones.map((e) => (
-            <li key={`${e.tipo}-${e.tipo === "capitulo" ? e.capitulo : e.codigo}`} className="space-y-1">
+            <li key={`${e.tipo}-${e.tipo === "capitulo" ? e.capitulo : e.tipo === "requisito" ? e.codigo : e.proyectoId}`} className="space-y-1">
               <p className="font-medium text-slate-700 first-letter:uppercase dark:text-slate-200">
                 {etiquetaEdicion(e)}
                 {e.tipo === "requisito" && ` ${e.nombre}`}
               </p>
-              {e.tipo === "capitulo" ? (
+              {e.tipo === "presupuesto" ? (
+                <ul className="space-y-1">
+                  {e.cifras.map((c, n) => (
+                    <li key={n} className="text-slate-600 dark:text-slate-300">
+                      <span className="flex flex-wrap gap-x-1.5">
+                        <span className="first-letter:uppercase">{c.etiqueta}</span>
+                        <span className="font-medium tabular-nums text-amber-700 dark:text-amber-300">{valorEstimado(c)}</span>
+                      </span>
+                      {c.fuente.referencia && <span className="block text-slate-400 dark:text-slate-500">{c.fuente.referencia}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : e.tipo === "capitulo" ? (
                 e.fragmentos.map((f, n) => <Fragmento key={n} antes={f.antes} despues={f.despues} />)
               ) : (
                 <>
@@ -546,7 +570,7 @@ function EntradaHiloFase({
           ediciones={mensaje.edicion}
           deshecha={mensaje.deshecha ? { en: new Date(mensaje.deshecha.en), propia: mensaje.deshecha.por === usuarioId } : null}
           onDeshacer={
-            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
+            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
           }
         />
       )}

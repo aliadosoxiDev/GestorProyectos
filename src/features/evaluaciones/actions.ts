@@ -4,6 +4,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { evaluacionRevisada } from "@/inngest/events";
+import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
+import { motivoPorEstimados } from "@/features/presupuesto/domain/estimados";
 import { requireUser } from "@/lib/auth";
 import { estaEsperandoRevision } from "./data/esta-esperando-revision";
 import { evaluacionSinCambios, lanzarEvaluacion, motivoParaNoEvaluar } from "./server/lanzar-evaluacion";
@@ -41,8 +43,14 @@ export async function solicitarEvaluacion(
 export async function revisarEvaluacion(input: z.input<typeof revisionSchema>) {
   const usuario = await requireUser();
   const datos = revisionSchema.parse(input);
-  if (!(await estaEsperandoRevision(datos.evaluacionId))) {
+  const enRevision = await estaEsperandoRevision(datos.evaluacionId);
+  if (!enRevision) {
     throw new Error("La evaluación no está esperando revisión");
+  }
+  // Aprobar pasa a Formulación, que toma el total del presupuesto: no con estimados de Hugo sin confirmar.
+  if (datos.aprobada) {
+    const motivo = motivoPorEstimados((await obtenerPresupuesto(enRevision.proyectoId))?.presupuesto, "pasar a Formulación");
+    if (motivo) throw new Error(motivo);
   }
 
   // El flujo de Inngest está pausado esperando este evento y registra la decisión.

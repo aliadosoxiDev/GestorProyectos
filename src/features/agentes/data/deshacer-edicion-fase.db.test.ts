@@ -1,7 +1,18 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { evaluaciones, formulaciones, mensajesFase, resultadosRequisito, type CapituloDocumento, type DocumentoTecnico, type EdicionFase, type MensajeFase } from "@/db/schema";
+import {
+  evaluaciones,
+  formulaciones,
+  mensajesFase,
+  presupuestos,
+  resultadosRequisito,
+  type CapituloDocumento,
+  type DocumentoTecnico,
+  type EdicionFase,
+  type MensajeFase,
+  type Presupuesto,
+} from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearEvaluacion, crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
 import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
@@ -92,5 +103,42 @@ describe("cambios de Hugo en su sitio contra Postgres", () => {
     await db.update(resultadosRequisito).set({ veredicto: "parcial" }).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
     expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("reemplazada");
     expect((await leer()).veredicto).toBe("parcial");
+  });
+
+  it("llena con estimados solo los vacíos del presupuesto y los deshace sin tocar lo que cambió después", async () => {
+    const { usuario, proyectoId, par } = await preparar("estructuracion");
+    const partida = (id: string, valorUnitario: number | null) => ({
+      id, concepto: `Ítem ${id}`, unidad: "Global", valorUnitario, aplicaIva: true, flete: 0, cantidad: 1, cantidadEstimada: false, fuentePrecio: null, fuenteCantidad: null,
+    });
+    const presupuesto: Presupuesto = {
+      componentes: [{ id: "c1", nombre: "Estudios", partidas: [partida("p1", null), partida("p2", null), partida("p3", null)] }],
+      gerencia: null, interventoria: null, polizas: null, encargoFiduciario: null, porcentajeContingente: 0.05, fuenteContingente: null,
+    };
+    // El equipo llenó p2 mientras Hugo contestaba.
+    presupuesto.componentes[0].partidas[1] = { ...partida("p2", 900), fuentePrecio: { origen: "equipo", referencia: "Paula", fecha: "2026-12-14" } };
+    await db.insert(presupuestos).values({ proyectoId, estado: "listo", presupuesto, cronograma: { actividades: [] }, version: 3 });
+
+    const estimado = (referencia: string) => ({ origen: "estimado" as const, referencia, fecha: "2026-12-14" });
+    const cifra = (partidaId: string, valor: number) => ({ donde: { campo: "partida_precio", partidaId, valor }, etiqueta: `precio de Ítem ${partidaId}`, antes: null, fuente: estimado(`Base de ${partidaId}`) });
+    const edicion: EdicionFase = { tipo: "presupuesto", proyectoId, cifras: [cifra("p1", 100), cifra("p2", 200), cifra("p3", 300)] };
+    const { respuesta } = await par({ edicion: [edicion] });
+
+    const fila = async () => (await db.select().from(presupuestos).where(eq(presupuestos.proyectoId, proyectoId)))[0];
+    const precios = async () => (await fila()).presupuesto!.componentes[0].partidas.map((p) => [p.valorUnitario, p.fuentePrecio?.origen ?? null]);
+    expect(await precios()).toEqual([[100, "estimado"], [900, "equipo"], [300, "estimado"]]);
+    expect((await fila()).version).toBe(4);
+    // Lo que no se pudo poner se avisa y no queda en el mensaje.
+    const [mensaje] = await db.select().from(mensajesFase).where(eq(mensajesFase.id, respuesta.id));
+    expect(mensaje.texto).toContain(NOTA_EDICION_NO_GUARDADA);
+    expect(mensaje.datos.edicion?.[0]).toMatchObject({ tipo: "presupuesto", cifras: [{ etiqueta: "precio de Ítem p1" }, { etiqueta: "precio de Ítem p3" }] });
+
+    // El equipo confirma p3 con otra cifra: al deshacer, solo p1 vuelve al vacío.
+    const actual = (await fila()).presupuesto!;
+    actual.componentes[0].partidas[2] = { ...actual.componentes[0].partidas[2], valorUnitario: 350, fuentePrecio: { origen: "equipo", referencia: "Paula", fecha: "2026-12-15" } };
+    await db.update(presupuestos).set({ presupuesto: actual }).where(eq(presupuestos.proyectoId, proyectoId));
+
+    const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario });
+    expect(deshecho.resultado).toBe("deshecha");
+    expect(await precios()).toEqual([[null, null], [900, "equipo"], [350, "equipo"]]);
   });
 });

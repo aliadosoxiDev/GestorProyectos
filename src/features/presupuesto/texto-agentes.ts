@@ -30,6 +30,8 @@ export function origenCifra(fuente: FuenteCifra | null): string {
       return "la escribió el equipo";
     case "calculado":
       return fuente.referencia ? `la calculó Hugo (${fuente.referencia.trim().replace(/\.+$/, "")})` : "la estimó Hugo, sin soporte";
+    case "estimado":
+      return `estimado de Hugo por confirmar${fuente.referencia ? ` (${fuente.referencia.trim().replace(/\.+$/, "")})` : ""}`;
   }
 }
 

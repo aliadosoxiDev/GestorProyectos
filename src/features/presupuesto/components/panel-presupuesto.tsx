@@ -13,6 +13,7 @@ import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
 import { DescargasPresupuesto } from "./descargas";
 import { LeyendaOrigen, OrigenCifra } from "./origen-cifra";
+import { cifrasEstimadas, motivoPorEstimados } from "@/features/presupuesto/domain/estimados";
 
 type Proyecto = { id: string; opcion: OpcionVinculacion | null; fase: FaseProyecto | null };
 
@@ -395,7 +396,11 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
         </div>
         {!armando && fila?.estado !== "fallido" && <BotonArmarPresupuesto proyectoId={proyecto.id} rearmar />}
       </div>
-      <DescargasPresupuesto proyectoId={proyecto.id} conCronograma={cronograma.actividades.length > 0} />
+      <DescargasPresupuesto
+        proyectoId={proyecto.id}
+        conCronograma={cronograma.actividades.length > 0}
+        bloqueoCertificado={motivoPorEstimados(presupuesto, "generar el certificado de precios")}
+      />
 
       <Seccion icono={<AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />} titulo="Alertas">
         <Alertas alertas={alertas} />
@@ -427,6 +432,12 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
           <OrigenCifra fuente={{ origen: "equipo", referencia: null, fecha: null }} />
           Haz clic en una cifra o en el IVA para corregirlos. Lo que cambies, agregues o quites queda como del equipo y Hugo lo respeta al volver a armar.
         </p>
+        {cifrasEstimadas(presupuesto).length > 0 && (
+          <p className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+            <OrigenCifra fuente={{ origen: "estimado", referencia: null, fecha: null }} />
+            Las cifras en ámbar son estimados que le pediste a Hugo. Para confirmar una, haz clic y pulsa Enter, o escribe la cifra real.
+          </p>
+        )}
       </Seccion>
 
       <Seccion icono={<CalendarRange size={15} className="text-slate-500" />} titulo="Cronograma">

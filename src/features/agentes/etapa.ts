@@ -4,7 +4,15 @@ import { cumplimientoDe } from "@/features/evaluaciones/pasos";
 import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/estados";
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
-export type RevisionEtapa = { tipo: "evaluacion"; id: string; resumen: string } | { tipo: "formulacion"; id: string; resumen: string };
+export type RevisionEtapa =
+  | {
+      tipo: "evaluacion";
+      id: string;
+      resumen: string;
+      /** Por qué todavía no se puede aprobar (rechazar sí), o null. */
+      bloqueo: string | null;
+    }
+  | { tipo: "formulacion"; id: string; resumen: string };
 
 /**
  * El estado de la etapa en una línea, sobre el compositor del hilo: lo que
@@ -28,6 +36,7 @@ export function resumenEstructuracion({
   desactualizada,
   editable,
   corregidos = 0,
+  estimadas = 0,
 }: {
   evaluacion: { id: string; estado: EstadoEvaluacion; resultados: readonly { veredicto: Veredicto }[]; riesgos: readonly unknown[] } | undefined;
   /** Estado vigente del presupuesto (ver `conEstadoVigente`), o null si nadie lo ha armado. */
@@ -37,6 +46,8 @@ export function resumenEstructuracion({
   editable: boolean;
   /** Requisitos de esta evaluación que Hugo corrigió desde el hilo y nadie deshizo. */
   corregidos?: number;
+  /** Cifras del presupuesto que Hugo estimó y el equipo no ha confirmado. */
+  estimadas?: number;
 }): ResumenEtapa {
   const evaluando = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
   const armando = presupuesto === "armando";
@@ -52,8 +63,12 @@ export function resumenEstructuracion({
     const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.${
       corregidos > 0 ? ` Hugo corrigió ${corregidos} ${corregidos === 1 ? "requisito" : "requisitos"} desde el hilo.` : ""
     }`;
-    if (editable) revision = { tipo: "evaluacion", id: evaluacion.id, resumen };
-    texto = desactualizada ? `${resumen} Subiste documentos después de esta evaluación.` : resumen;
+    const bloqueo =
+      estimadas > 0
+        ? `El presupuesto tiene ${estimadas === 1 ? "una cifra estimada" : `${estimadas} cifras estimadas`} por Hugo sin confirmar. Confírmalas en la tabla antes de aprobar.`
+        : null;
+    if (editable) revision = { tipo: "evaluacion", id: evaluacion.id, resumen, bloqueo };
+    texto = [resumen, desactualizada && "Subiste documentos después de esta evaluación.", bloqueo].filter(Boolean).join(" ");
   } else if (evaluacion?.estado === "aprobada") {
     texto = "Evaluación aprobada. El proyecto pasó a formulación.";
   } else if (evaluacion?.estado === "fallida") {
