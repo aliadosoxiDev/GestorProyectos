@@ -37,16 +37,20 @@ export async function revisarFormulacion(input: z.input<typeof revisionFormulaci
   const formulacion = await obtenerFormulacion(datos.formulacionId);
   if (!formulacion) throw new Error("Formulación no encontrada");
   if (datos.aprobada && formulacion.pdfDeEdicion < formulacion.edicionesDocumento) {
-    throw new Error("El PDF todavía no tiene los últimos cambios de Hugo. Espera a que se vuelva a armar para aprobar.");
+    refresh();
+    return { error: "El PDF todavía no tiene los últimos cambios de Hugo. Espera a que se vuelva a armar para aprobar." };
   }
 
   const registrada = await registrarRevisionFormulacion({
     formulacionId: formulacion.id,
-    aprobada: datos.aprobada,
+    ...(datos.aprobada ? { aprobada: true, edicionRevisada: datos.edicionRevisada } : { aprobada: false }),
     comentario: datos.comentario || null,
     revisorId: usuario.id,
   });
-  if (!registrada) throw new Error("El documento ya no está esperando revisión");
+  if (!registrada) {
+    refresh();
+    return { error: "El documento cambió o ya fue revisado. Revisa el PDF vigente antes de volver a decidir." };
+  }
 
   if (!datos.aprobada && (await obtenerEstadoProyecto(formulacion.proyectoId)) === "en_formulacion") {
     await lanzarFormulacion({ proyectoId: formulacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: formulacion.id });

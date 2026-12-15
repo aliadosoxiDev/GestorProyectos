@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import type { Lectura } from "../soportes";
 import { descargarDocumento } from "@/lib/storage";
 
 /** Cómo se busca un documento por el nombre que escribió Hugo: exacto, sin mayúsculas o contenido. */
@@ -31,7 +32,10 @@ export function textoListaExpediente(documentos: readonly DocumentoConTexto[]): 
  * se extrajo al subirlo (o lo extrae ahora si falta). Así Hugo no carga todo el
  * expediente en cada turno: lee lo que la pregunta necesita.
  */
-export function herramientaLeerDocumento(documentos: readonly DocumentoConTexto[]) {
+export function herramientaLeerDocumento(
+  documentos: readonly DocumentoConTexto[],
+  registrar?: (lectura: Lectura) => void,
+) {
   return tool({
     description:
       "Lee un documento del expediente del proyecto por su nombre exacto (de la lista del expediente), en tramos de unos 30.000 caracteres. " +
@@ -48,7 +52,9 @@ export function herramientaLeerDocumento(documentos: readonly DocumentoConTexto[
       const [entrada] = await entradasExpediente([doc], descargarDocumento);
       const texto = entrada?.extraido.texto;
       if (!texto) return { documento: doc.nombre, error: "El documento no tiene texto legible (puede ser una imagen escaneada sin OCR)." };
-      return { documento: doc.nombre, ...leerTramo(texto, { desde, desdeTexto }) };
+      const lectura = { documento: doc.nombre, ...leerTramo(texto, { desde, desdeTexto }) };
+      registrar?.(lectura);
+      return lectura;
     },
   });
 }

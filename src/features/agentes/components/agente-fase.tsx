@@ -162,11 +162,11 @@ export function AgenteFase({
     if (!revision || pendiente) return;
     const nota = texto.trim() || null;
     const mostrar = aprobada ? `Apruebo${nota ? `. ${nota}` : ""}` : `Rechazo la evaluación${nota ? `. ${nota}` : ""}`;
-    ejecutar(mostrar, () =>
-      revision.tipo === "evaluacion"
-        ? revisarEvaluacion({ evaluacionId: revision.id, aprobada, comentario: nota })
-        : revisarFormulacion({ formulacionId: revision.id, aprobada: true, comentario: nota }),
-    );
+    ejecutar(mostrar, async () => {
+      if (revision.tipo === "evaluacion") return revisarEvaluacion({ evaluacionId: revision.id, aprobada, comentario: nota });
+      const resultado = await revisarFormulacion({ formulacionId: revision.id, aprobada: true, edicionRevisada: revision.edicion, comentario: nota });
+      if (resultado?.error) throw new Error(resultado.error);
+    });
   };
 
   /** Devuelve a como estaba lo que Hugo cambió con una respuesta. Conserva lo que se estaba escribiendo. */

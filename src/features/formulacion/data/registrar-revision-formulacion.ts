@@ -10,19 +10,19 @@ import { formulaciones, proyectos } from "@/db/schema";
  * formulación. No se aprueba mientras el PDF no refleje el documento (Hugo lo
  * cambió desde el hilo y el PDF se está volviendo a armar o no se pudo): se
  * aprobaría un PDF distinto del documento. Pedir ajustes sí se puede.
- * Devuelve si se registró.
+ * La edición que vio la persona debe seguir vigente incluso si otra ya se recompiló.
  */
 export async function registrarRevisionFormulacion({
   formulacionId,
-  aprobada,
   comentario,
   revisorId,
+  ...decision
 }: {
   formulacionId: string;
-  aprobada: boolean;
   comentario: string | null;
   revisorId: string;
-}) {
+} & ({ aprobada: true; edicionRevisada: number } | { aprobada: false })) {
+  const { aprobada } = decision;
   const ahora = new Date();
   return db.transaction(async (tx) => {
     const [fila] = await tx
@@ -38,6 +38,7 @@ export async function registrarRevisionFormulacion({
         and(
           eq(formulaciones.id, formulacionId),
           eq(formulaciones.estado, "esperando_revision"),
+          aprobada ? eq(formulaciones.edicionesDocumento, decision.edicionRevisada) : undefined,
           aprobada ? eq(formulaciones.pdfDeEdicion, formulaciones.edicionesDocumento) : undefined,
         ),
       )

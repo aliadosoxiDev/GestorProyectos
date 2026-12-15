@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GRUPOS } from "./capitulos";
-import { salidaDelGrupo, salidaFormuladorSchema, type SalidaFormulador } from "./schemas";
+import { revisionFormulacionSchema, salidaDelGrupo, salidaFormuladorSchema, type SalidaFormulador } from "./schemas";
 
 const arbol = { centro: "Aulas en mal estado", efectos: [{ texto: "Deserción", hijos: [] }], causas: [{ texto: "Sin mantenimiento", hijos: [] }] };
 const capitulo = (id: SalidaFormulador["capitulos"][number]["id"]) => ({ id, bloques: [], apartados: [] });
@@ -32,5 +32,18 @@ describe("salidaDelGrupo", () => {
     const r = salidaDelGrupo(salida({ arbolProblemas: null, nombreCorto: null }), GRUPOS[0]);
     expect(r.arbolProblemas).toBeUndefined();
     expect(r.nombreCorto).toBe("");
+  });
+});
+
+describe("revisión de la formulación", () => {
+  const datos = { formulacionId: "1a8f9dce-72c1-4cd2-a985-2b94ae34d905", aprobada: true, comentario: null };
+
+  it("exige una edición válida solo para aprobar", () => {
+    expect(revisionFormulacionSchema.safeParse(datos).success).toBe(false);
+    for (const edicionRevisada of [-1, 1.5]) {
+      expect(revisionFormulacionSchema.safeParse({ ...datos, edicionRevisada }).success).toBe(false);
+    }
+    expect(revisionFormulacionSchema.safeParse({ ...datos, edicionRevisada: 0 }).success).toBe(true);
+    expect(revisionFormulacionSchema.safeParse({ ...datos, aprobada: false, comentario: "Ajustar el total" }).success).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ export const solicitudFormulacionSchema = z.object({
 
 /** Decisión humana sobre el documento. Pedir ajustes exige decir cuáles. */
 export const revisionFormulacionSchema = z.discriminatedUnion("aprobada", [
-  z.object({ formulacionId: z.uuid(), aprobada: z.literal(true), comentario: indicaciones.nullable() }),
+  z.object({ formulacionId: z.uuid(), aprobada: z.literal(true), edicionRevisada: z.int().nonnegative(), comentario: indicaciones.nullable() }),
   z.object({ formulacionId: z.uuid(), aprobada: z.literal(false), comentario: indicaciones.min(1, "Di qué ajustar") }),
 ]);
 

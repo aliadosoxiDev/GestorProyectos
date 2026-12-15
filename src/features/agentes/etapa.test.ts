@@ -50,8 +50,8 @@ describe("resumenFormulacion", () => {
   });
 
   it("en revisión deja aprobar el documento", () => {
-    const r = resumenFormulacion({ formulacion: formulacion("esperando_revision"), editable: true });
-    expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", resumen: "El validador dejó observaciones graves." });
+    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3 }, editable: true });
+    expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", edicion: 3, resumen: "El validador dejó observaciones graves." });
   });
 
   it("no deja aprobar mientras el PDF se vuelve a armar con un cambio de Hugo", () => {

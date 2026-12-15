@@ -17,7 +17,8 @@ import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../edicion";
 import { faseAbierta } from "../fases";
-import { documentoPorNombre, herramientaLeerDocumento, textoListaExpediente } from "./expediente";
+import { cotejarSoportes, type Lectura } from "../soportes";
+import { herramientaLeerDocumento, textoListaExpediente } from "./expediente";
 import type { registroAccion } from "./conversar-fase";
 
 export const INSTRUCCIONES_ESTRUCTURACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Estructuración: reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos de la modalidad antes de pasar a Formulación.
@@ -119,6 +120,7 @@ function conEstimadosDelTurno(presupuesto: Presupuesto, cifras: CifraEstimadaFas
 
 /** Las herramientas de Estructuración: leer el expediente y los requisitos, corregir uno, estimar cifras y dejar lista la evaluación o el presupuesto. */
 export function herramientasEstructuracion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
+  const lecturas: Lectura[] = [];
   const proyectoId = contexto.proyecto.id;
   const evaluacion = contexto.evaluacion;
 
@@ -132,7 +134,7 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
   };
 
   return {
-    leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
+    leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos, (lectura) => lecturas.push(lectura)),
 
     leerRequisitos: tool({
       description:
@@ -168,23 +170,22 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
       inputSchema: z.object({
         codigo: z.string().describe("Código del requisito, como R-03."),
         veredicto: z.enum(["cumple", "parcial", "no_cumple", "no_aplica"]),
-        justificacion: z.string().min(1).max(3000).describe("Por qué, con el documento y la página que lo muestran."),
+        justificacion: z.string().trim().min(1).max(3000).describe("Por qué, con el documento y la página que lo muestran."),
         accionRequerida: z.string().max(1000).nullable().describe("Qué falta para que cumpla, o null si cumple o no aplica."),
-        documentosSoporte: z.array(z.string()).max(20).describe("Nombres de los documentos del expediente que lo soportan, tal como salen en la lista."),
+        citas: z
+          .array(z.object({ documento: z.string(), fragmento: z.string().max(500) }))
+          .max(20)
+          .describe("Nombre exacto y frase literal de 12 a 500 caracteres de leerDocumentoExpediente en este turno. Solo no_cumple admite una lista vacía por falta de soporte."),
       }),
-      execute: async ({ codigo, veredicto, justificacion, accionRequerida, documentosSoporte }) => {
+      execute: async ({ codigo, veredicto, justificacion, accionRequerida, citas }) => {
         if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración: la evaluación no se cambia." };
         if (!evaluacion || evaluacion.estado !== "esperando_revision") {
           return { error: "Solo se corrige una evaluación que espera revisión. Si no hay una, propón evaluar el expediente." };
         }
         const original = evaluacion.resultados.find((r) => r.codigo.toLowerCase() === codigo.trim().toLowerCase());
         if (!original) return { error: `El requisito ${codigo} no está en la evaluación.` };
-        const soportes: string[] = [];
-        for (const nombre of documentosSoporte) {
-          const doc = documentoPorNombre(contexto.documentos, nombre);
-          if (!doc) return { error: `"${nombre}" no está en el expediente. Usa los nombres de la lista.` };
-          if (!soportes.includes(doc.nombre)) soportes.push(doc.nombre);
-        }
+        const soportes = cotejarSoportes(veredicto, citas, lecturas);
+        if ("error" in soportes) return soportes;
         const antes: ResultadoCorregible = ediciones.requisito(evaluacion.id, original.codigo) ?? {
           veredicto: original.veredicto,
           justificacion: original.justificacion,
@@ -193,9 +194,9 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
         };
         const despues: ResultadoCorregible = {
           veredicto,
-          justificacion: justificacion.trim(),
+          justificacion: [justificacion, ...soportes.referencias].join("\n"),
           accionRequerida: veredicto === "cumple" || veredicto === "no_aplica" ? null : accionRequerida?.trim() || null,
-          documentosSoporte: soportes,
+          documentosSoporte: soportes.documentos,
         };
         const anotado = ediciones.anotar({ tipo: "requisito", evaluacionId: evaluacion.id, codigo: original.codigo, nombre: original.nombre, antes, despues });
         if ("error" in anotado) return anotado;

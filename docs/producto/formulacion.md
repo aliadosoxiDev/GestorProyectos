@@ -85,7 +85,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
 3. La persona ve el dictamen, el PDF incrustado, los datos por confirmar y puede descargar el PDF
    o la fuente `.tex` para editarla a mano. **Aprueba** desde el panel de Hugo (el proyecto pasa a
    `listo`) o le pide a Hugo en el hilo lo que hay que ajustar: él deja la formulación rechazada y
-   lanza otra que parte de ella con esas indicaciones.
+   lanza otra que parte de ella con esas indicaciones. La aprobación incluye la edición que
+   muestra el panel. La base solo la registra si esa edición coincide con el documento y su PDF
+   en el momento de decidir. Si alguien editó y recompiló mientras tanto, se pide revisar el PDF vigente.
 
 ## El agente entrega datos, no LaTeX
 

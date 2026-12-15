@@ -12,7 +12,7 @@ export type RevisionEtapa =
       /** Por qué todavía no se puede aprobar (rechazar sí), o null. */
       bloqueo: string | null;
     }
-  | { tipo: "formulacion"; id: string; resumen: string };
+  | { tipo: "formulacion"; id: string; edicion: number; resumen: string };
 
 /**
  * El estado de la etapa en una línea, sobre el compositor del hilo: lo que
@@ -154,9 +154,9 @@ export function resumenFormulacion({
           ? `${resumen} No se pudo volver a armar el PDF con los cambios: ${formulacion.errorPdf} Reintenta desde el documento o deshaz el cambio para poder aprobar.`
           : pdfAtrasado
             ? `${resumen} El PDF se está volviendo a armar con los cambios.`
-            : `${resumen} Revisa el PDF a la izquierda.`,
+            : `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF a la izquierda.`,
         trabajando: pdfAtrasado && !fallo,
-        revision: editable && !pdfAtrasado ? { tipo: "formulacion", id: formulacion.id, resumen } : null,
+        revision: editable && !pdfAtrasado ? { tipo: "formulacion", id: formulacion.id, edicion: formulacion.pdfDeEdicion, resumen } : null,
         atajos: editable
           ? [atajo("Resume las observaciones", "Resume las observaciones del validador y cómo las resolverías."), atajo("¿Qué quedó por confirmar?", "¿Qué datos quedaron por confirmar y quién los tiene?")]
           : [],

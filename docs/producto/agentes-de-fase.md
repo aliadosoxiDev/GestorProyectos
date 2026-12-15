@@ -106,7 +106,11 @@ revisión y el equipo lo puede deshacer.
   se tocan así: van con una versión nueva o en la tabla del presupuesto.
 - **Un requisito** (`corregirRequisito`): cuando el evaluador leyó mal un soporte, Hugo deja el
   veredicto, la justificación, la acción requerida y los documentos que lo soportan, que tienen que
-  estar en el expediente. El resumen, los riesgos y la carta de la evaluación no se recalculan.
+  estar en el expediente. Para marcar `cumple`, `parcial` o `no_aplica` debe citar al menos un
+  fragmento de 12 a 500 caracteres leído ese turno con `leerDocumentoExpediente`. Para
+  `no_cumple` puede faltar el soporte. El servidor comprueba cada cita contra el tramo leído
+  del documento indicado y la guarda en la justificación con el rango de páginas disponible.
+  El equipo revisa si la cita justifica el veredicto. El resumen, los riesgos y la carta de la evaluación no se recalculan.
 - **Cifras estimadas del presupuesto** (`vaciosPresupuesto`, `estimarCifras`): solo cuando el
   equipo pide en el hilo un estimado. Hugo lista los vacíos (precios, cantidades, costeo de gerencia
   e interventoría, pólizas y fiducia), busca referencias y llena cada uno con su base en una frase

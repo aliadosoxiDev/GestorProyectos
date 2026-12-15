@@ -21,7 +21,7 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
   it("aprobar el documento deja el proyecto listo para radicar", async () => {
     const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision");
 
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: "Bien", revisorId: usuario })).toBe(true);
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: "Bien", revisorId: usuario })).toBe(true);
 
     const [fila] = await db.select().from(formulaciones).where(eq(formulaciones.id, formulacionId));
     expect(fila).toMatchObject({ estado: "aprobada", revisadaPor: usuario, comentarioRevision: "Bien" });
@@ -37,17 +37,17 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
   it("cuenta la primera decisión y no revisa lo que los agentes siguen redactando", async () => {
     const { usuario, formulacionId } = await preparar("esperando_revision");
     await registrarRevisionFormulacion({ formulacionId, aprobada: false, comentario: "Ajusta", revisorId: usuario });
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(false);
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(false);
 
     const enCurso = await preparar("redactando");
     expect(
-      await registrarRevisionFormulacion({ formulacionId: enCurso.formulacionId, aprobada: true, comentario: null, revisorId: enCurso.usuario }),
+      await registrarRevisionFormulacion({ formulacionId: enCurso.formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: enCurso.usuario }),
     ).toBe(false);
   });
 
   it("no pisa el estado de un proyecto que alguien ya movió", async () => {
     const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision", "radicado");
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(true);
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(true);
     expect(await estadoDe(proyectoId)).toBe("radicado");
   });
 
@@ -55,11 +55,14 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
     const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision");
     await db.update(formulaciones).set({ edicionesDocumento: 1 }).where(eq(formulaciones.id, formulacionId));
 
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(false);
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 1, comentario: null, revisorId: usuario })).toBe(false);
     expect(await estadoDe(proyectoId)).toBe("en_formulacion");
 
     await db.update(formulaciones).set({ pdfDeEdicion: 1 }).where(eq(formulaciones.id, formulacionId));
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, comentario: null, revisorId: usuario })).toBe(true);
+    // La pantalla anterior sigue abierta aunque el PDF nuevo ya esté listo.
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(false);
+    expect(await estadoDe(proyectoId)).toBe("en_formulacion");
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 1, comentario: null, revisorId: usuario })).toBe(true);
 
     const otra = await preparar("esperando_revision");
     await db.update(formulaciones).set({ edicionesDocumento: 1 }).where(eq(formulaciones.id, otra.formulacionId));

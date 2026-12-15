@@ -121,6 +121,7 @@ export function PanelFormulacion({
 
       <div className={`${TARJETA} space-y-4`}>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm">Edición {formulacion.pdfDeEdicion + 1}</span>
           <a href={pdf} target="_blank" rel="noreferrer" className={BOTON}>
             <ExternalLink size={14} />
             Abrir PDF
