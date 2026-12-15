@@ -22,6 +22,8 @@ export const MODELOS = {
   ideador: "claude-sonnet-5-5",
   /** Arma el presupuesto desde el expediente y busca en internet los precios que faltan. */
   presupuestador: "claude-sonnet-5-5",
+  /** Saca de proyectos aprobados los criterios de una línea de inversión. */
+  criterios: "claude-sonnet-5-5",
   /** Responde preguntas sobre el expediente de un proyecto (chat). */
   asistente: "claude-sonnet-5-5",
   /** Tareas baratas y masivas: clasificar y resumir documentos. */

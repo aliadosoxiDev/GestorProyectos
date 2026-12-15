@@ -31,12 +31,15 @@ export function DetalleDocumento({
   bloques,
   filtro,
   admin,
+  acciones,
 }: {
   archivo: ArchivoBiblioteca;
   bloques: Bloque[];
   filtro: FiltroBiblioteca;
   /** Puede editar y retirar los archivos subidos desde la app. */
   admin: boolean;
+  /** Acciones de otras features sobre el documento (como pedir a Hugo que aprenda de él). */
+  acciones?: ReactNode;
 }) {
   const procesandoHugo = archivo.subido?.estado === null;
   const aviso = archivo.subido && archivo.subido.estado !== null ? AVISO_ESTADO[archivo.subido.estado] : null;
@@ -85,6 +88,7 @@ export function DetalleDocumento({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {acciones}
             {admin && archivo.subido && <AccionesDocumento archivo={archivo} filtro={filtro} />}
             <Button
               variant="outline"

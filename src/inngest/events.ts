@@ -1,5 +1,6 @@
 import { eventType } from "inngest";
 import { z } from "zod";
+import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { eleccionModeloSchema } from "@/features/conversaciones/schemas";
 
 /** Se pide una evaluación de completitud del expediente. */
@@ -32,6 +33,14 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
   schema: z.object({
     documentoId: z.uuid(),
     nota: z.string().trim().max(600).optional(),
+  }),
+});
+
+/** Se pide a Hugo que lea un proyecto de ejemplo de la biblioteca y proponga criterios para su línea. */
+export const criteriosSolicitados = eventType("criterios/solicitados", {
+  schema: z.object({
+    propuestaId: z.uuid(),
+    linea: z.enum(LINEAS_INVERSION),
   }),
 });
 

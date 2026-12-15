@@ -1,4 +1,5 @@
 import { actualizarMemoriaFn } from "./actualizar-memoria";
+import { aprenderCriteriosFn } from "./aprender-criterios";
 import { armarPresupuestoFn } from "./armar-presupuesto";
 import { evaluarCompletitudFn } from "./evaluar-completitud";
 import { extraerTextoFn } from "./extraer-texto";
@@ -10,4 +11,4 @@ import { idearProyectoFn } from "./idear-proyecto";
 import { llenarFormatosFn } from "./llenar-formatos";
 import { recompilarDocumentoFn } from "./recompilar-documento";
 
-export const functions = [actualizarMemoriaFn, evaluarCompletitudFn, extraerTextoFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn];
+export const functions = [actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn];

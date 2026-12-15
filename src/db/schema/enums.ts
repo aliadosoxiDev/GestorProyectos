@@ -207,6 +207,20 @@ export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "conceptos",
 ]);
 
+/**
+ * En qué va una propuesta de criterios que Hugo saca de un proyecto de ejemplo
+ * (ver `src/db/schema/criterios.ts`). `reemplazada`: llegó otra propuesta de la
+ * misma línea que ya la incluye.
+ */
+export const estadoPropuestaCriterios = pgEnum("estado_propuesta_criterios", [
+  "en_curso",
+  "pendiente",
+  "aprobada",
+  "descartada",
+  "reemplazada",
+  "fallida",
+]);
+
 /** Qué puede hacer un correo de la tabla `accesos`: usar la app o, además, editar los datos de referencia. */
 export const rolAcceso = pgEnum("rol_acceso", ["miembro", "admin"]);
 
@@ -236,3 +250,4 @@ export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];
 export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number];
 export type RolAcceso = (typeof rolAcceso.enumValues)[number];
+export type EstadoPropuestaCriterios = (typeof estadoPropuestaCriterios.enumValues)[number];

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NonRetriableError } from "inngest";
 import { claveUrl } from "@/lib/url";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
+import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
 import { conservarEstimados } from "@/features/presupuesto/conservar-estimados";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
@@ -55,6 +56,9 @@ export const armarPresupuestoFn = inngest.createFunction(
   async ({ event, step }) => {
     const { proyectoId } = event.data;
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
+    // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
+    const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
+    const indicaciones = [preferencias, criterios].filter(Boolean).join("\n\n");
 
     await step.run("marcar-armando", () => marcarArmando(proyectoId));
 
@@ -63,7 +67,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerPresupuesto(insumos, preferencias);
+        const resultado = await proponerPresupuesto(insumos, indicaciones);
         const fecha = hoyEnColombia();
         const presupuesto = reutilizarPreciosCalculados(
           insumos.anterior,
@@ -100,7 +104,7 @@ export const armarPresupuestoFn = inngest.createFunction(
       const insumos = await obtenerInsumosPresupuesto(proyectoId);
       if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
       try {
-        const resultado = await proponerCronograma(insumos, propuesto.presupuesto, preferencias);
+        const resultado = await proponerCronograma(insumos, propuesto.presupuesto, indicaciones);
         const cronograma = cronogramaDePropuesta(resultado.propuesta, {
           anterior: insumos.cronogramaAnterior,
           presupuesto: propuesto.presupuesto,

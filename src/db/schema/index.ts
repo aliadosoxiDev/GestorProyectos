@@ -22,6 +22,7 @@ export * from "./formatos";
 export * from "./presupuestos";
 export * from "./conversaciones";
 export * from "./biblioteca";
+export * from "./criterios";
 export * from "./accesos";
 export * from "./relaciones";
 export * from "./memoria-proyecto";

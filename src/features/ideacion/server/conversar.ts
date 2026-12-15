@@ -157,6 +157,7 @@ export async function responderEnHilo({
   documentos,
   historial,
   anteriores,
+  criterios = "",
   alEscribir,
   alEditar,
   alTrabajar,
@@ -177,6 +178,8 @@ export async function responderEnHilo({
   historial: { de: MensajeIdea["de"]; texto: string }[];
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
   anteriores: VersionEnCadena[];
+  /** Los criterios aprobados de la línea del proyecto, ya como texto para el modelo. */
+  criterios?: string;
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe las reescrituras de la ficha a medida que Hugo las hace (acumuladas). */
@@ -245,6 +248,7 @@ export async function responderEnHilo({
     investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",
     documentos.length > 0 ? `Documentos del expediente (puedes citarlos como fuente por su nombre exacto): ${documentos.join(", ")}` : "",
     textoHistoria(anteriores),
+    criterios,
     indiceParaPrompt(indice, {
       uso: "chat",
       modalidad: proyecto.modalidad,

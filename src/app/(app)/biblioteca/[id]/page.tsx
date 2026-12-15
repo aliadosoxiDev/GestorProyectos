@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Lineas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skeleton";
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
+import { AprenderDeDocumento } from "@/features/criterios/components/aprender-de-documento";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
 import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { requireUser } from "@/lib/auth";
@@ -19,7 +20,25 @@ async function Contenido({
   const detalle = await prepararDetalleBiblioteca(id);
   if (!detalle) notFound();
 
-  return <DetalleDocumento archivo={detalle.archivo} bloques={detalle.bloques} filtro={filtro} admin={usuario.admin} />;
+  // Hugo aprende de los proyectos de ejemplo: los demás documentos no traen criterios de una línea.
+  const deEjemplo = detalle.archivo.categoria === "diagnosticos";
+  return (
+    <DetalleDocumento
+      archivo={detalle.archivo}
+      bloques={detalle.bloques}
+      filtro={filtro}
+      admin={usuario.admin}
+      acciones={
+        usuario.admin && deEjemplo ? (
+          <AprenderDeDocumento
+            documento={detalle.archivo.id}
+            titulo={detalle.archivo.titulo}
+            listo={!detalle.archivo.subido || detalle.archivo.subido.estado === "texto"}
+          />
+        ) : null
+      }
+    />
+  );
 }
 
 function Cargando() {

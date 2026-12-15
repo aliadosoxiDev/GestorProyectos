@@ -5,6 +5,7 @@ import { ajusteDesdeCambios } from "@/features/ideacion/edicion";
 import { anexarHallazgos } from "@/features/ideacion/hallazgos-hilo";
 import { agregarMensajeHilo } from "@/features/ideacion/data/agregar-mensaje-hilo";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
+import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { obtenerContextoConversacionIdea } from "@/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
@@ -128,6 +129,7 @@ export const conversarIdeaFn = inngest.createFunction(
           documentos,
           historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), ideacionId, nombres),
           anteriores,
+          criterios: await criteriosParaProyecto(proyecto.id),
           eleccion,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),

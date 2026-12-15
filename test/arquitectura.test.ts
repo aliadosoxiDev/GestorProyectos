@@ -67,6 +67,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // y las piezas de conversación, leen la ficha de la idea, el expediente, la
   // evaluación, el presupuesto y el documento técnico, y lanzan sus corridas.
   agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
+  // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
+  // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
+  // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
+  criterios: ["catalogos", "referencia"],
 };
 
 /**

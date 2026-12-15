@@ -1,6 +1,7 @@
 import { NonRetriableError } from "inngest";
 import type { ValidacionFormulacion } from "@/db/schema";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
+import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { GRUPOS, type Grupo, type IdGrupo } from "@/features/formulacion/capitulos";
 import { avanzarFormulacion } from "@/features/formulacion/data/avanzar-formulacion";
 import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulacion/data/guardar-formulacion";
@@ -64,6 +65,8 @@ export const formularDocumentoFn = inngest.createFunction(
   async ({ event, step }) => {
     const { formulacionId, proyectoId } = event.data;
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
+    // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
+    const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
 
     // Si la formulación ya no está en proceso (se dio por vencida y quizá ya hay otra), la corrida para.
     const avanzar = async (valores: Omit<Parameters<typeof avanzarFormulacion>[0], "formulacionId">) => {
@@ -105,7 +108,7 @@ export const formularDocumentoFn = inngest.createFunction(
             contexto,
             grupo,
             proyectoId,
-            indicaciones: [preferencias, datos.indicaciones].filter(Boolean).join("\n\n") || null,
+            indicaciones: [preferencias, criterios, datos.indicaciones].filter(Boolean).join("\n\n") || null,
             planteamiento,
             anterior: datos.anterior,
             correccion,

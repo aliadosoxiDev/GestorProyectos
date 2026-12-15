@@ -18,6 +18,7 @@ import {
   registroAccion,
   responderEnFase,
 } from "@/features/agentes/server/conversar-fase";
+import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -129,6 +130,10 @@ export const conversarFaseFn = inngest.createFunction(
               ),
               herramientas: herramientasFormulacion(contexto, registro, ediciones),
             };
+
+      // Los criterios aprobados de la línea van con el contexto de la etapa, que se lee del caché.
+      const criterios = await criteriosParaProyecto(proyectoId);
+      if (criterios) agente.contexto = `${agente.contexto}\n\n${criterios}`;
 
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
