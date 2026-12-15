@@ -291,7 +291,7 @@ function terminos(consulta: string): string[] {
  * tamaño (1,3 millones de caracteres) no hace falta un índice semántico.
  */
 export function buscarEnTextos(
-  textos: Array<{ pieza: PiezaReferencia; texto: string }>,
+  textos: Array<{ pieza: Pick<PiezaReferencia, "id" | "titulo">; texto: string }>,
   consulta: string,
   max = RESULTADOS_BUSQUEDA,
 ): Coincidencia[] {
@@ -300,7 +300,7 @@ export function buscarEnTextos(
   // Con pocas palabras se piden todas. Con más, al menos el 60 %.
   const minimo = ts.length <= 2 ? ts.length : Math.ceil(ts.length * 0.6);
 
-  type Candidata = { pieza: PiezaReferencia; texto: string; linea: number; puntaje: number; inicios: number[]; lineas: string[] };
+  type Candidata = { pieza: Pick<PiezaReferencia, "id" | "titulo">; texto: string; linea: number; puntaje: number; inicios: number[]; lineas: string[] };
   const candidatas: Candidata[] = [];
   for (const { pieza, texto } of textos) {
     const lineas = texto.split("\n");
