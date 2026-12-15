@@ -23,11 +23,11 @@ export const extraerTextoBibliotecaFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { documentoId, nota } = event.data;
+    const { documentoId, nota, carpetaElegida } = event.data;
     // El binario se descarga y se usa dentro del paso: su salida queda guardada en Inngest y debe ser pequeña.
     const extraccion = await step.run("extraer-texto", () => extraerDocumentoBiblioteca(documentoId, { nota }));
     if ("clasificar" in extraccion && extraccion.clasificar) {
-      const ubicacion = await step.run("clasificar-con-hugo", () => ubicarDocumentoBiblioteca(documentoId, nota));
+      const ubicacion = await step.run("clasificar-con-hugo", () => ubicarDocumentoBiblioteca(documentoId, nota, carpetaElegida));
       return { extraccion, ubicacion };
     }
     return extraccion;

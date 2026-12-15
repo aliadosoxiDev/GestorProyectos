@@ -12,7 +12,8 @@ import { IconoDocumento } from "@/components/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";
-import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, type CarpetaProyecto } from "../schemas";
+import { CATEGORIAS } from "../categorias";
+import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, type DestinoSubida } from "../schemas";
 
 type ElementoSubida = {
   clave: string;
@@ -60,7 +61,7 @@ function validarElemento(archivo: File): ElementoSubida {
  * (y una nota opcional para darle contexto a Hugo). Si el archivo ya existe
  * (mismo SHA-256), avisa antes de subirlo y enlaza al existente. Si es nuevo,
  * Hugo lo lee en segundo plano y lo ubica donde aplica. Con `destino` (se
- * abrió dentro de una carpeta de proyecto), los archivos quedan en ella.
+ * abrió dentro de una carpeta), los archivos quedan en ella.
  */
 export function SubirDocumento({
   abierto,
@@ -69,7 +70,7 @@ export function SubirDocumento({
 }: {
   abierto: boolean;
   onAbierto: (abierto: boolean) => void;
-  destino?: CarpetaProyecto;
+  destino?: DestinoSubida;
 }) {
   const [elementos, setElementos] = useState<ElementoSubida[]>([]);
   const [nota, setNota] = useState("");
@@ -187,7 +188,7 @@ export function SubirDocumento({
           </SheetTitle>
           <SheetDescription className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {destino
-              ? `Se guardan en la carpeta ${destino.nombre}. Hugo los lee y les pone título y descripción.`
+              ? `Se guardan en la carpeta ${destino.nombre ?? CATEGORIAS[destino.categoria].nombre}. Hugo los lee y les pone título y descripción.`
               : "Elige los archivos y Hugo se encarga de leerlos, clasificarlos y ubicarlos donde aplican."}
           </SheetDescription>
         </SheetHeader>

@@ -156,16 +156,28 @@ export const metadatosBibliotecaSchema = z
   })
   .transform((d) => (esCategoriaDeProyecto(d.categoria) ? d : { ...d, proyecto: null }));
 
-/** Carpeta de proyecto, al crearla a mano o al subir un archivo dentro de ella. */
+const nombreCarpetaProyecto = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, " ").trim())
+  .pipe(z.string().min(3, "Escribe el nombre del proyecto").max(120, "Máximo 120 caracteres"));
+
+/** Carpeta de proyecto, al crearla a mano. */
 export const carpetaProyectoSchema = z.object({
   categoria: z.enum(ORDEN_CATEGORIAS).refine(esCategoriaDeProyecto, "Solo las carpetas de proyectos tienen subcarpetas"),
-  nombre: z
-    .string()
-    .transform((v) => v.replace(/\s+/g, " ").trim())
-    .pipe(z.string().min(3, "Escribe el nombre del proyecto").max(120, "Máximo 120 caracteres")),
+  nombre: nombreCarpetaProyecto,
 });
 
 export type CarpetaProyecto = z.output<typeof carpetaProyectoSchema>;
+
+/**
+ * Carpeta abierta al subir un archivo: su categoría y, en las de proyectos, la
+ * subcarpeta. El archivo queda ahí y Hugo no la cambia.
+ */
+export const destinoSubidaSchema = z
+  .object({ categoria: z.enum(ORDEN_CATEGORIAS), nombre: nombreCarpetaProyecto.optional() })
+  .refine((d) => !d.nombre || esCategoriaDeProyecto(d.categoria), "Solo las carpetas de proyectos tienen subcarpetas");
+
+export type DestinoSubida = z.output<typeof destinoSubidaSchema>;
 
 export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
 export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;

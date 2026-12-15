@@ -3,6 +3,7 @@ import type { EstadoTexto } from "@/db/schema";
 import { estimarTokens } from "@/lib/ai/partes-documento";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { descargarDocumento } from "@/lib/storage";
+import { CATEGORIAS } from "../categorias";
 import { guardarClasificacionBiblioteca } from "../data/guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
 import { listarProyectosBiblioteca } from "../data/listar-proyectos-biblioteca";
@@ -47,7 +48,7 @@ export async function extraerDocumentoBiblioteca(id: string, { nota }: { nota?: 
  * Segundo paso tras extraer el texto: Hugo lee el documento (y la nota opcional)
  * para asignarle título, descripción, categoría, versión, proyecto y alcance, y lo publica.
  */
-export async function ubicarDocumentoBiblioteca(id: string, nota?: string) {
+export async function ubicarDocumentoBiblioteca(id: string, nota?: string, carpetaElegida = false) {
   const doc = await obtenerParaClasificar(id);
   if (!doc || !doc.texto) return { id, omitido: "Sin texto para clasificar" };
 
@@ -55,11 +56,14 @@ export async function ubicarDocumentoBiblioteca(id: string, nota?: string) {
     documentoId: id,
     archivo: doc.archivo,
     texto: doc.texto,
-    nota: doc.proyecto ? [`Subido a la carpeta del proyecto ${doc.proyecto}.`, nota].filter(Boolean).join(" ") : nota,
+    nota: carpetaElegida || doc.proyecto
+      ? [doc.proyecto ? `Subido a la carpeta del proyecto ${doc.proyecto}.` : `Subido a la carpeta ${CATEGORIAS[doc.categoria].nombre}.`, nota].filter(Boolean).join(" ")
+      : nota,
     proyectosExistentes: await listarProyectosBiblioteca(),
   });
-  // Subido dentro de una carpeta de proyecto: la carpeta la eligió el equipo, Hugo solo pone título, descripción y alcance.
-  const ubicacion = doc.proyecto ? { ...clasificacion, categoria: doc.categoria, proyecto: doc.proyecto } : clasificacion;
+  // Subido dentro de una carpeta: la eligió el equipo, Hugo solo pone título, descripción y alcance.
+  // Los subidos a una carpeta de proyecto antes de que existiera carpetaElegida se reconocen por el proyecto.
+  const ubicacion = carpetaElegida || doc.proyecto ? { ...clasificacion, categoria: doc.categoria, proyecto: doc.proyecto } : clasificacion;
   await guardarClasificacionBiblioteca(id, ubicacion);
   return { id, titulo: ubicacion.titulo, categoria: ubicacion.categoria };
 }

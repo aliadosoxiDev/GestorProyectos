@@ -17,6 +17,7 @@ import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
 import {
   carpetaProyectoSchema,
+  destinoSubidaSchema,
   metadatosBibliotecaSchema,
   notaBibliotecaSchema,
   prepararBibliotecaSchema,
@@ -71,13 +72,13 @@ export async function prepararSubidaBiblioteca(
 
 /**
  * Registra el archivo ya subido y pide extraer su texto para que Hugo lo
- * ubique. Con `destino` (se subió dentro de una carpeta de proyecto), queda en
- * esa carpeta y Hugo no la cambia.
+ * ubique. Con `destino` (se subió dentro de una carpeta), queda en esa carpeta
+ * y Hugo solo le pone título, descripción y alcance.
  */
 export async function registrarDocumentoBiblioteca(
   archivo: z.input<typeof registrarBibliotecaSchema>,
   nota?: string,
-  destino?: z.input<typeof carpetaProyectoSchema>,
+  destino?: z.input<typeof destinoSubidaSchema>,
 ): Promise<ResultadoRegistro> {
   const usuario = await requireUser();
   exigirAdmin(usuario);
@@ -91,7 +92,7 @@ export async function registrarDocumentoBiblioteca(
     return { duplicado };
   }
   const notaLimpia = notaBibliotecaSchema.parse(nota);
-  const carpeta = destino ? carpetaProyectoSchema.parse(destino) : null;
+  const carpeta = destino ? destinoSubidaSchema.parse(destino) : null;
   const tituloInicial = tituloDeArchivo(datosArchivo.nombre);
 
   // Los ids del repositorio también cuentan: Hugo no puede ver dos documentos con el mismo id.
@@ -122,7 +123,11 @@ export async function registrarDocumentoBiblioteca(
   const { id, slug } = creado;
   // Si el evento no sale, el archivo queda marcado como no leído y la pantalla pide subirlo otra vez.
   await inngest
-    .send(documentoBibliotecaRegistrado.create({ documentoId: id, ...(notaLimpia ? { nota: notaLimpia } : {}) }))
+    .send(documentoBibliotecaRegistrado.create({
+      documentoId: id,
+      ...(notaLimpia ? { nota: notaLimpia } : {}),
+      ...(carpeta ? { carpetaElegida: true } : {}),
+    }))
     .catch(async (err: unknown) => {
       console.error("registrarDocumentoBiblioteca: no se pudo pedir la extracción del texto:", err);
       await marcarExtraccionFallida(id, notaLimpia ?? "No se pudo procesar el archivo.");

@@ -473,7 +473,7 @@ export function ListaBiblioteca({
           <FolderOpenIcon className="mx-auto size-8 text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Esta carpeta está vacía</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {proyecto
+            {categoria
               ? "Sube un archivo estando aquí y queda en esta carpeta."
               : "Sube un archivo y Hugo lo ubica en la carpeta que le corresponde."}
           </p>

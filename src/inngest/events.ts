@@ -33,6 +33,8 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
   schema: z.object({
     documentoId: z.uuid(),
     nota: z.string().trim().max(600).optional(),
+    /** Se subió dentro de una carpeta: su categoría y subcarpeta no se cambian. */
+    carpetaElegida: z.boolean().optional(),
   }),
 });
 
