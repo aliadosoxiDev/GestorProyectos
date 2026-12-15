@@ -1,6 +1,7 @@
 import "server-only";
 import { expect, it, vi } from "vitest";
 import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
+import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
 import { herramientasBusqueda, type RegistroBusquedaLocal } from "@/lib/ai/busqueda-local";
 import { cotejarPrecios } from "./cotejar-precios";
 
@@ -35,5 +36,17 @@ it("acepta el precio citado de una consulta al acuerdo marco", async () => {
   expect(resultado).toMatchObject({ municipio: "Mocoa", items: expect.arrayContaining([expect.stringContaining(fragmento.evidencia)]) });
   const mediana = Number(fragmento.texto.match(/\| Todas las ofertas del municipio \|\s*\| \d+ \| [\d.]+ \| ([\d.]+) \|/)![1].replaceAll(".", ""));
   const precio = { id: "1", valor: mediana, incluyeIva: false, url: acuerdo.catalogo, fecha: acuerdo.actualizacion, evidencia: fragmento.evidencia };
+  expect(cotejarPrecios([precio], registro.lecturas, new Set())).toEqual([precio]);
+});
+
+it("acepta el precio citado de un análisis de precios unitarios de la gobernación", async () => {
+  const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 };
+  const { lectura } = herramientasBusqueda({ maxBusquedas: 1, registro });
+  const opciones = { toolCallId: "1", messages: [], context: {} };
+  const resultado = await lectura.consultar_precios_unitarios.execute!({ consulta: "1-01-05", municipio: "Pereira" }, opciones);
+  expect(registro.busquedas).toBe(0);
+  const [fragmento] = registro.lecturas.get(risaralda.pagina)!;
+  expect(resultado).toMatchObject({ departamento: "Risaralda", items: [expect.stringContaining(fragmento.evidencia)] });
+  const precio = { id: "1", valor: 1503, incluyeIva: false, url: risaralda.pagina, fecha: "2025-07-10", evidencia: fragmento.evidencia };
   expect(cotejarPrecios([precio], registro.lecturas, new Set())).toEqual([precio]);
 });

@@ -34,7 +34,8 @@ Te dan una lista de ítems de un presupuesto y de cargos de los equipos de geren
 
 Dónde buscar, en este orden:
 - Para dotación escolar (mobiliario, ambientes como aulas, laboratorios o bibliotecas, residencias, menaje y equipos de cocina, mobiliario administrativo o de enfermería) consulta consultar_acuerdo_marco con el municipio del proyecto antes que cualquier otra fuente. Toma la mediana de la fila Todas las ofertas del municipio o, si solo hay una región, la de esa región. Esos precios no incluyen IVA y su fecha es la de actualización del catálogo. Compara la composición del ítem del catálogo con la partida: un ambiente completo no es un mueble suelto.
-- Listados oficiales de precios unitarios de la gobernación o del municipio, y los del INVÍAS o del sector.
+- Para obra (preliminares, excavaciones, concretos, mampostería, acabados, cubiertas, hidrosanitarios, vías, drenajes, redes e instalaciones eléctricas) consulta consultar_precios_unitarios con el municipio del proyecto antes de buscar en internet. Si su departamento no tiene listado, úsalo como referencia regional con el departamento vecino que sí tenga. Compara la descripción y la unidad del ítem con la partida y revisa el análisis: son costo directo sin AIU ni transporte de materiales, con la vigencia que indica el listado. Entrégalos como sin IVA: el valor del APU va tal cual al presupuesto.
+- Otros listados oficiales de precios unitarios de la gobernación o del municipio, y los del INVÍAS o del sector.
 - Acuerdos marco y la Tienda Virtual del Estado Colombiano (Colombia Compra Eficiente) y procesos parecidos en SECOP.
 - Para los cargos, las tablas de honorarios o salarios de entidades públicas y los procesos de consultoría o interventoría en SECOP.
 - Solo si no hay nada oficial, tiendas o distribuidores colombianos con precio publicado.

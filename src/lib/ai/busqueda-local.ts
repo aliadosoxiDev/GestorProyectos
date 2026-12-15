@@ -10,6 +10,7 @@ import { buscarInversion, consultaInversion, filtrosInversion } from "./inversio
 import { recuperar } from "./recuperacion";
 import { buscarUnspsc } from "./unspsc";
 import { consultarAcuerdoMarco } from "./acuerdos-marco";
+import { consultarPreciosUnitarios, departamentosConPreciosUnitarios } from "./precios-unitarios";
 import { datosAbiertos } from "./datos-abiertos";
 import { crearFragmento, seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
 import { htmlATexto } from "@/lib/documentos/texto-office";
@@ -437,6 +438,31 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           };
         } catch (err) {
           return { error: err instanceof Error ? err.message : "No se pudo consultar el acuerdo marco" };
+        }
+      },
+    }),
+    consultar_precios_unitarios: tool({
+      description:
+        "Consulta los análisis de precios unitarios (APU) de referencia que publican las gobernaciones para obra: preliminares, " +
+        "demoliciones, excavaciones, concretos, mampostería, pisos, pinturas, cubiertas, carpintería, hidrosanitarios, vías, drenajes, " +
+        `instalaciones eléctricas y alumbrado. Hay listados de ${departamentosConPreciosUnitarios().join(", ")}. ` +
+        "Devuelve el valor por unidad en costo directo sin AIU ni transporte de materiales, con su análisis de materiales, mano de obra y equipo. " +
+        "Busca por palabras del ítem o por su código. Cita la URL y el identificador E- del ítem.",
+      inputSchema: z.object({
+        consulta: z.string().trim().min(2).max(120).describe("Palabras del ítem, por ejemplo concreto 21 MPa placa o excavación manual, o su código"),
+        municipio: z.string().trim().min(2).max(80).optional().describe("Municipio del proyecto"),
+        departamento: z.string().trim().min(2).max(80).optional().describe("Departamento del proyecto, o el de un listado vecino como referencia regional"),
+      }),
+      execute: async (filtros) => {
+        try {
+          const { documentos, ...detalle } = consultarPreciosUnitarios(filtros);
+          return {
+            ...detalle,
+            items: documentos.map((doc) => entregar(doc, {}).texto),
+            ...(!documentos.length && { error: "Ningún ítem del listado coincide. Prueba otras palabras o menos palabras" }),
+          };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "No se pudo consultar los precios unitarios" };
         }
       },
     }),
