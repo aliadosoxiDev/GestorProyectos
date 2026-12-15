@@ -1,7 +1,7 @@
 import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/pasos";
-import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/estados";
+import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/estados";
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
 export type RevisionEtapa =
@@ -103,7 +103,7 @@ export function resumenFormulacion({
         estado: EstadoFormulacion;
         updatedAt: Date;
         rondas: number;
-        validacion: { pasa: boolean } | null;
+        validacion: { pasa: boolean; edicion?: number } | null;
         edicionesDocumento: number;
         pdfDeEdicion: number;
         errorPdf: string | null;
@@ -143,20 +143,26 @@ export function resumenFormulacion({
   }
   switch (formulacion.estado) {
     case "esperando_revision": {
+      const vigente = dictamenVigente(formulacion);
+      const pdfAtrasado = formulacion.pdfDeEdicion !== formulacion.edicionesDocumento;
+      if (!vigente || pdfAtrasado) {
+        const pendiente = pdfAtrasado
+          ? vigente ? "El PDF se está volviendo a armar con los cambios." : "Hugo está validando los cambios antes de armar el PDF."
+          : "Falta validar esta edición. Solicita la validación desde el documento.";
+        return {
+          texto: formulacion.errorPdf ? `${formulacion.errorPdf} Reintenta desde el documento.` : pendiente,
+          trabajando: pdfAtrasado && !formulacion.errorPdf,
+          revision: null,
+          atajos: [],
+        };
+      }
       const resumen = `${formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves."}${
-        cambiados > 0 ? ` Después Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
+        cambiados > 0 ? ` Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
       }`;
-      // Con el PDF atrasado no se aprueba: se aprobaría un PDF distinto del documento.
-      const pdfAtrasado = formulacion.pdfDeEdicion < formulacion.edicionesDocumento;
-      const fallo = pdfAtrasado && formulacion.errorPdf;
       return {
-        texto: fallo
-          ? `${resumen} No se pudo volver a armar el PDF con los cambios: ${formulacion.errorPdf} Reintenta desde el documento o deshaz el cambio para poder aprobar.`
-          : pdfAtrasado
-            ? `${resumen} El PDF se está volviendo a armar con los cambios.`
-            : `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF a la izquierda.`,
-        trabajando: pdfAtrasado && !fallo,
-        revision: editable && !pdfAtrasado ? { tipo: "formulacion", id: formulacion.id, edicion: formulacion.pdfDeEdicion, resumen } : null,
+        texto: `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF a la izquierda.`,
+        trabajando: false,
+        revision: editable ? { tipo: "formulacion", id: formulacion.id, edicion: formulacion.pdfDeEdicion, resumen } : null,
         atajos: editable
           ? [atajo("Resume las observaciones", "Resume las observaciones del validador y cómo las resolverías."), atajo("¿Qué quedó por confirmar?", "¿Qué datos quedaron por confirmar y quién los tiene?")]
           : [],

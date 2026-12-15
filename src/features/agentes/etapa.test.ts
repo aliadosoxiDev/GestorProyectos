@@ -50,12 +50,20 @@ describe("resumenFormulacion", () => {
   });
 
   it("en revisión deja aprobar el documento", () => {
-    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3 }, editable: true });
+    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3, validacion: { pasa: false, edicion: 3 } }, editable: true });
     expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", edicion: 3, resumen: "El validador dejó observaciones graves." });
   });
 
+  it("oculta el dictamen anterior incluso si el PDF ya se recompiló", () => {
+    const anterior = { ...formulacion("esperando_revision"), edicionesDocumento: 1, validacion: { pasa: true } };
+    const r = resumenFormulacion({ formulacion: { ...anterior, pdfDeEdicion: 1 }, editable: true });
+    expect(r).toMatchObject({ revision: null, trabajando: false });
+    expect(r.texto).toContain("Falta validar");
+    expect(resumenFormulacion({ formulacion: anterior, editable: true })).toMatchObject({ revision: null, trabajando: true });
+  });
+
   it("no deja aprobar mientras el PDF se vuelve a armar con un cambio de Hugo", () => {
-    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 2, pdfDeEdicion: 1 }, editable: true });
+    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 2, pdfDeEdicion: 1, validacion: { pasa: true, edicion: 2 } }, editable: true });
     expect(r).toMatchObject({ revision: null, trabajando: true });
     expect(r.texto).toContain("se está volviendo a armar");
   });

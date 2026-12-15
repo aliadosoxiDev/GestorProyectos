@@ -10,7 +10,7 @@ async function preparar(estado: EstadoFormulacion, estadoProyecto: EstadoProyect
   const usuario = await crearUsuario();
   const proyecto = await crearProyecto({ estado: estadoProyecto });
   const formulacion = (await crearFormulacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, basadaEn: null }))!;
-  await db.update(formulaciones).set({ estado }).where(eq(formulaciones.id, formulacion.id));
+  await db.update(formulaciones).set({ estado, validacion: { pasa: true, resumen: "Bien", observaciones: [] } }).where(eq(formulaciones.id, formulacion.id));
   return { usuario, proyectoId: proyecto.id, formulacionId: formulacion.id };
 }
 
@@ -59,6 +59,9 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
     expect(await estadoDe(proyectoId)).toBe("en_formulacion");
 
     await db.update(formulaciones).set({ pdfDeEdicion: 1 }).where(eq(formulaciones.id, formulacionId));
+    // Un PDF recompilado antes del versionado conserva el dictamen original.
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 1, comentario: null, revisorId: usuario })).toBe(false);
+    await db.update(formulaciones).set({ validacion: { edicion: 1, pasa: true, resumen: "Bien", observaciones: [] } }).where(eq(formulaciones.id, formulacionId));
     // La pantalla anterior sigue abierta aunque el PDF nuevo ya esté listo.
     expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(false);
     expect(await estadoDe(proyectoId)).toBe("en_formulacion");

@@ -5,7 +5,7 @@ import type { CapituloDocumento } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { CAPITULOS, capituloPorId } from "@/features/formulacion/capitulos";
 import { bloqueEnTexto } from "@/features/formulacion/documento-texto";
-import { formulacionEnProceso, formulacionVencida } from "@/features/formulacion/estados";
+import { dictamenVigente, formulacionEnProceso, formulacionVencida } from "@/features/formulacion/estados";
 import { motivoParaNoRedactar } from "@/features/formulacion/server/lanzar-formulacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
@@ -21,7 +21,7 @@ export const INSTRUCCIONES_FORMULACION = `Eres Hugo, de Aliados Oxi, firma que e
 
 En cada mensaje decides qué hacer:
 - Contestar: qué dice un capítulo, por qué el validador dejó una observación, de dónde sale una cifra, qué datos faltan y quién los tiene. Contesta con el documento, el dictamen y el expediente. Lee el capítulo con leerCapitulo antes de opinar sobre él: en el contexto solo está el índice.
-- Cambiar un capítulo en su sitio con editarCapitulo: para cambios puntuales que el equipo pide o confirma en un documento que espera revisión (una frase, una cifra con su fuente, un párrafo nuevo, una fila de una tabla). Lee antes el capítulo con leerCapitulo y copia el texto a buscar tal cual. El cambio se guarda al terminar tu respuesta, el PDF se vuelve a armar en un minuto y el equipo lo puede deshacer. Di qué cambiaste. El dictamen del validador es de antes del cambio: si el cambio es de fondo, recuérdalo.
+- Cambiar un capítulo en su sitio con editarCapitulo: para cambios puntuales que el equipo pide o confirma en un documento que espera revisión (una frase, una cifra con su fuente, un párrafo nuevo, una fila de una tabla). Lee antes el capítulo con leerCapitulo y copia el texto a buscar tal cual. El cambio se guarda al terminar tu respuesta, el documento se vuelve a validar y se arma el PDF y el equipo lo puede deshacer. Di qué cambiaste. Espera el nuevo dictamen antes de dar el cambio por validado.
 - Redactar con redactarDocumento: cuando el equipo pide una versión nueva o confirma cambios de fondo (varios capítulos, un enfoque distinto, los árboles, datos que se repiten en todo el documento). En "indicaciones" escribe la instrucción para el formulador: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su fuente (documento y página, o URL), y qué capítulos tocar. Si el documento espera revisión, la versión actual queda con ajustes pedidos y la nueva parte de ella. La redacción corre aparte, pasa por el validador, compila el PDF y tarda varios minutos.
 - Lanza la redacción solo si el equipo la pide o la confirma. Si crees que conviene, propónla y ofrécela con sugerirRespuestas.
 
@@ -51,7 +51,8 @@ function textoFormulacion(formulacion: ContextoFase["formulacion"], cambiados: s
   if (formulacion.documentosOmitidos.length > 0) lineas.push(`Documentos que no alcanzó a leer: ${formulacion.documentosOmitidos.join(", ")}`);
 
   const { documento, validacion } = formulacion;
-  if (validacion) {
+  if (validacion && !dictamenVigente(formulacion)) lineas.push("La edición actual aún no tiene dictamen. No uses conclusiones anteriores.");
+  else if (validacion) {
     const observaciones = validacion.observaciones.map(
       (o) => `- [${o.severidad}] ${capituloPorId(o.capitulo)?.titulo ?? o.capitulo}: ${o.detalle} Sugerencia: ${o.sugerencia}`,
     );
@@ -61,7 +62,7 @@ function textoFormulacion(formulacion: ContextoFase["formulacion"], cambiados: s
     );
     if (cambiados.length > 0) {
       lineas.push(
-        `Capítulos cambiados desde el hilo después del dictamen: ${cambiados.map((id) => capituloPorId(id)?.titulo ?? id).join(", ")}. El dictamen no los vio.`,
+        `Capítulos cambiados desde el hilo: ${cambiados.map((id) => capituloPorId(id)?.titulo ?? id).join(", ")}.`,
       );
     }
   }
@@ -197,7 +198,7 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
         return {
           ok: true,
           cambio: `el capítulo ${plantilla.titulo}`,
-          aviso: "Se guarda al terminar tu respuesta y el PDF se vuelve a armar. El equipo lo puede deshacer. Cuéntale qué cambiaste.",
+          aviso: "Se guarda al terminar tu respuesta. Se vuelve a validar el documento y se arma el PDF. El equipo lo puede deshacer. Cuéntale qué cambiaste.",
         };
       },
     }),

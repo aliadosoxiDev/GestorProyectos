@@ -1,6 +1,11 @@
 import type { TonoAgente } from "@/components/agente-hugo";
 import type { EstadoFormulacion, Formulacion } from "@/db/schema";
 
+/** Los dictámenes anteriores al versionado solo cubren la redacción original. */
+export function dictamenVigente(f: { edicionesDocumento: number; validacion: { edicion?: number; pasa: boolean } | null }) {
+  return !!f.validacion && (f.validacion.edicion ?? 0) === f.edicionesDocumento;
+}
+
 /** Estados en que los agentes todavía trabajan. */
 const EN_PROCESO: ReadonlySet<EstadoFormulacion> = new Set(["pendiente", "redactando", "validando", "compilando"]);
 

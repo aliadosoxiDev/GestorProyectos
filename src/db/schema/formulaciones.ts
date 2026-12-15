@@ -56,6 +56,8 @@ export type ObservacionFormulacion = {
 
 /** Lo que dijo el validador en su última revisión. Pasa si no hay observaciones de severidad alta. */
 export type ValidacionFormulacion = {
+  /** Sin marca corresponde a la redacción original, antes de las ediciones del hilo. */
+  edicion?: number;
   pasa: boolean;
   resumen: string;
   observaciones: ObservacionFormulacion[];

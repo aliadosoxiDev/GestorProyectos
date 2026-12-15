@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { formulaciones, proyectos } from "@/db/schema";
 
@@ -39,6 +39,8 @@ export async function registrarRevisionFormulacion({
           eq(formulaciones.id, formulacionId),
           eq(formulaciones.estado, "esperando_revision"),
           aprobada ? eq(formulaciones.edicionesDocumento, decision.edicionRevisada) : undefined,
+          aprobada ? sql`coalesce(${formulaciones.validacion}->>'edicion', '0') = ${formulaciones.edicionesDocumento}::text
+            and ${formulaciones.validacion} is not null` : undefined,
           aprobada ? eq(formulaciones.pdfDeEdicion, formulaciones.edicionesDocumento) : undefined,
         ),
       )

@@ -71,7 +71,7 @@ Cada fase pone sus instrucciones, su contexto y sus herramientas:
 | Fase | Contexto | Herramientas propias |
 |---|---|---|
 | Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
-| Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados después del dictamen, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
+| Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
 
@@ -134,19 +134,23 @@ cambia nada.
 Bajo la respuesta queda qué cambió, con el antes y el después, y el botón **Deshacer**
 (`deshacerCambioDeHugo`). Deshacer devuelve lo que no se volvió a cambiar después, solo mientras
 Hugo no esté contestando en la fase y sobre la formulación o la evaluación que sigue en revisión. El
-estado de la etapa cuenta los capítulos o requisitos que Hugo cambió y nadie deshizo: el dictamen
-del validador es de antes de esos cambios.
+estado de la etapa cuenta los capítulos o requisitos que Hugo cambió y nadie deshizo.
 
 Después de un cambio en un capítulo o de deshacerlo, la función `recompilar-documento`
-(`inngest/functions/recompilar-documento.ts`) vuelve a armar el PDF. Varios cambios seguidos se
-juntan en una compilación. Cada cambio suma uno a `ediciones_documento` de la formulación y el PDF
+(`inngest/functions/recompilar-documento.ts`) revalida el documento completo para detectar contradicciones
+entre capítulos y luego vuelve a armar el PDF. Varios cambios seguidos se agrupan durante cinco
+segundos. El validador usa los insumos actuales y los controles de fuentes de la redacción inicial.
+Los vacíos se guardan juntos, así que el control automático de datos por confirmar solo detecta
+su ausencia cuando no se declaró ninguno en todo el documento.
+
+El dictamen guarda la edición en `validacion.edicion`. Si falta la marca, solo cubre la redacción
+original. Un resultado tardío se descarta si ya cambió la edición o terminó la revisión.
+Si falla la compilación, el reintento reutiliza el dictamen vigente. Cada cambio suma uno a `ediciones_documento` de la formulación y el PDF
 anota de qué edición es (`pdf_de_edicion`). Cada edición se sube a una ruta propia
 (`<id>-<edición>.pdf`) y la anterior se borra, así ningún caché muestra el PDF de antes.
 
-Mientras el PDF va atrasado, el documento no se puede aprobar: el panel avisa que se está volviendo
-a armar y `registrarRevisionFormulacion` rechaza la aprobación (pedir ajustes sí se puede). Si no
-compila o el servicio no responde, queda el motivo en `error_pdf`, el panel lo muestra con el botón
-**Volver a armar el PDF** (`rearmarPdfFormulacion`) y el equipo también puede deshacer el cambio.
+Mientras el dictamen o el PDF van atrasados, el panel oculta la aprobación y `registrarRevisionFormulacion` rechaza la aprobación (pedir ajustes sí se puede). Si falla la validación o la compilación, queda el motivo en `error_pdf`, el panel lo muestra con el botón
+**Solicitar validación y PDF** (`rearmarPdfFormulacion`) y el equipo también puede deshacer el cambio.
 
 ## Pendiente
 

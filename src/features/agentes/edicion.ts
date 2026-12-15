@@ -270,8 +270,8 @@ export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }
 
 /**
  * Lo que Hugo cambió desde el hilo en una formulación o una evaluación y el
- * equipo no deshizo: los capítulos o los requisitos, sin repetir. El dictamen
- * del validador o el resultado de la evaluación son de antes de esos cambios.
+ * equipo no deshizo: los capítulos o los requisitos, sin repetir. La vigencia
+ * del dictamen se comprueba por edición, incluso al deshacer un cambio.
  */
 export function cambiosVigentes(
   mensajes: readonly { edicion?: EdicionFase[]; deshecha?: unknown }[],

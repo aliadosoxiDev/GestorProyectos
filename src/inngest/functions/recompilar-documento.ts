@@ -1,4 +1,9 @@
 import { NonRetriableError } from "inngest";
+import { guardarRevalidacion } from "@/features/formulacion/data/guardar-revalidacion";
+import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
+import { dictamenVigente } from "@/features/formulacion/estados";
+import { revisarDocumento } from "@/features/formulacion/server/revisar-documento";
+import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { guardarPdfRearmado } from "@/features/formulacion/data/guardar-pdf-rearmado";
 import { anotarErrorPdf } from "@/features/formulacion/data/anotar-error-pdf";
 import { obtenerFormulacionConProyecto } from "@/features/formulacion/data/obtener-formulacion-con-proyecto";
@@ -7,9 +12,6 @@ import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/doc
 import { eliminarArchivos } from "@/lib/storage";
 import { inngest } from "../client";
 import { formulacionEditada } from "../events";
-
-/** Lo que lee el equipo cuando el PDF no se pudo volver a armar por un error que no es del documento. */
-const ERROR_SERVICIO_PDF = "El servicio que arma el PDF no respondió.";
 
 /** Borrar un PDF que ya no se usa es limpieza: si falla, no tumba el paso. */
 async function borrarSinFallar(ruta: string) {
@@ -31,37 +33,63 @@ export const recompilarDocumentoFn = inngest.createFunction(
     debounce: { key: "event.data.formulacionId", period: "5s" },
     concurrency: { key: "event.data.formulacionId", limit: 1 },
     retries: 2,
-    onFailure: async ({ event }) => {
-      const { formulacionId } = event.data.event.data as { formulacionId: string };
-      const formulacion = await obtenerFormulacionConProyecto(formulacionId);
-      if (formulacion) await anotarErrorPdf({ formulacionId, edicion: formulacion.edicionesDocumento, error: ERROR_SERVICIO_PDF });
-    },
   },
   async ({ event, step }) => {
     const { formulacionId } = event.data;
-    return step.run("compilar", async () => {
-      const formulacion = await obtenerFormulacionConProyecto(formulacionId);
-      // Aprobada o reemplazada mientras tanto: su PDF ya no se toca.
-      if (formulacion?.estado !== "esperando_revision" || !formulacion.documento) return { compilado: false };
-      const edicion = formulacion.edicionesDocumento;
-
-      let ruta: string;
-      try {
-        ruta = await armarPdf({ proyecto: formulacion.proyecto, formulacionId, documento: formulacion.documento, fecha: formulacion.createdAt, edicion });
-      } catch (err) {
-        // Volver a compilar el mismo documento daría lo mismo: se avisa y no se reintenta.
-        if (err instanceof DocumentoNoCompilaError) {
-          console.warn(`recompilar-documento: ${formulacionId} no compiló:`, err.message);
-          await anotarErrorPdf({ formulacionId, edicion, error: "El PDF no compiló con el cambio." });
-          return { compilado: false };
-        }
-        if (err instanceof CompiladorNoConfiguradoError) throw new NonRetriableError(err.message);
-        throw err;
-      }
-
-      const { guardado, sobra } = await guardarPdfRearmado({ formulacionId, edicion, pdfPath: ruta });
-      if (sobra) await borrarSinFallar(sobra);
-      return { compilado: guardado, edicion };
+    const edicion = await step.run("fijar-edicion", async () => {
+      const fila = await obtenerFormulacionConProyecto(formulacionId);
+      return fila?.estado === "esperando_revision" && fila.documento ? fila.edicionesDocumento : null;
     });
+    if (edicion === null) return { compilado: false };
+
+    // Un reintento de la compilación reutiliza el dictamen ya guardado.
+    try {
+      await step.run("revalidar", async () => {
+        const fila = await obtenerFormulacionConProyecto(formulacionId);
+        if (fila?.estado !== "esperando_revision" || !fila.documento || fila.edicionesDocumento !== edicion || dictamenVigente(fila)) return;
+        const datos = await obtenerInsumosFormulacion(formulacionId);
+        if (!datos) return;
+        try {
+          const resultado = await revisarDocumento(datos, fila.documento, fila.rondas);
+          await guardarRevalidacion({ formulacionId, edicion, ...resultado });
+        } finally {
+          await flushTelemetria();
+        }
+      });
+    } catch (err) {
+      await step.run("error-validacion", () => anotarErrorPdf({ formulacionId, edicion, error: "No se pudo validar el documento." }));
+      throw err;
+    }
+
+    try {
+      return await step.run("compilar", async () => {
+        const formulacion = await obtenerFormulacionConProyecto(formulacionId);
+        if (
+          formulacion?.estado !== "esperando_revision" || !formulacion.documento ||
+          formulacion.edicionesDocumento !== edicion || !dictamenVigente(formulacion) || formulacion.pdfDeEdicion >= edicion
+        ) return { compilado: false };
+
+        let ruta: string;
+        try {
+          ruta = await armarPdf({ proyecto: formulacion.proyecto, formulacionId, documento: formulacion.documento, fecha: formulacion.createdAt, edicion });
+        } catch (err) {
+          // Volver a compilar el mismo documento daría lo mismo: se avisa y no se reintenta.
+          if (err instanceof DocumentoNoCompilaError) {
+            console.warn(`recompilar-documento: ${formulacionId} no compiló:`, err.message);
+            await anotarErrorPdf({ formulacionId, edicion, error: "El PDF no compiló con el cambio." });
+            return { compilado: false };
+          }
+          if (err instanceof CompiladorNoConfiguradoError) throw new NonRetriableError(err.message);
+          throw err;
+        }
+
+        const { guardado, sobra } = await guardarPdfRearmado({ formulacionId, edicion, pdfPath: ruta });
+        if (sobra) await borrarSinFallar(sobra);
+        return { compilado: guardado, edicion };
+      });
+    } catch (err) {
+      await step.run("error-compilacion", () => anotarErrorPdf({ formulacionId, edicion, error: "El servicio que arma el PDF no respondió." }));
+      throw err;
+    }
   },
 );

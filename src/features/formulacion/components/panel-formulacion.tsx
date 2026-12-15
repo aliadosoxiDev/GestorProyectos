@@ -8,7 +8,7 @@ import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto
 import { BotonRearmarPdf } from "./boton-rearmar-pdf";
 import { BotonRedactarHugo } from "./boton-redactar-hugo";
 import { capituloPorId } from "../capitulos";
-import { formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
+import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
 import { MAX_RONDAS } from "../validacion";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
@@ -79,18 +79,20 @@ export function PanelFormulacion({
   const base = `/api/proyectos/${proyectoId}/formulaciones/${formulacion.id}`;
   // Cada PDF rearmado cambia la URL: el visor lo vuelve a cargar en vez de mostrar el de antes.
   const pdf = `${base}/pdf?v=${formulacion.pdfDeEdicion}`;
-  const pdfAtrasado = formulacion.estado === "esperando_revision" && formulacion.pdfDeEdicion < formulacion.edicionesDocumento;
+  const vigente = dictamenVigente(formulacion);
+  const pdfAtrasado = formulacion.pdfDeEdicion !== formulacion.edicionesDocumento;
+  const pendiente = formulacion.estado === "esperando_revision" && (!vigente || pdfAtrasado);
   return (
     <div className="space-y-4">
       <Encabezado formulacion={formulacion} />
-      {pdfAtrasado &&
-        (formulacion.errorPdf ? (
+      {pendiente &&
+        (formulacion.errorPdf || !pdfAtrasado ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-950/40">
             <p className="flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200">
               <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
               <span>
-                No se pudo volver a armar el PDF con el último cambio desde el hilo: {formulacion.errorPdf} El PDF de abajo es de antes del cambio y el
-                documento no se puede aprobar hasta que coincidan. Reintenta o deshaz el cambio en el hilo.
+                {formulacion.errorPdf ?? "Falta validar esta edición."} {pdfAtrasado && "El PDF de abajo es anterior al cambio."}
+                Solo se puede aprobar con el dictamen y el PDF de la misma edición.
               </span>
             </p>
             {editable && <BotonRearmarPdf proyectoId={proyectoId} formulacionId={formulacion.id} />}
@@ -99,10 +101,10 @@ export function PanelFormulacion({
           <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
             <AutoRefresco activo />
             <Loader2 size={16} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
-            El documento cambió desde el hilo. El PDF se está volviendo a armar y se podrá aprobar cuando termine.
+            {vigente ? "Hugo está armando el nuevo PDF." : "Hugo está validando los cambios."} El PDF de abajo es anterior al cambio.
           </p>
         ))}
-      <DictamenValidador
+      {vigente && <DictamenValidador
         pasa={formulacion.validacion.pasa}
         etiquetaEstado={formulacion.validacion.pasa ? "Aprobado" : "No aprobado"}
         titulo={
@@ -117,7 +119,7 @@ export function PanelFormulacion({
           detalle: o.detalle,
           sugerencia: o.sugerencia,
         }))}
-      />
+      />}
 
       <div className={`${TARJETA} space-y-4`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +164,7 @@ export function PanelFormulacion({
         </p>
       )}
 
-      {formulacion.estado === "esperando_revision" && editable && (
+      {formulacion.estado === "esperando_revision" && editable && !pendiente && (
         <div className={`${CLASE_TARJETA_HUGO} flex flex-wrap items-center justify-between gap-3 p-5`}>
           <HaloHugo className="opacity-25 dark:opacity-55" />
           <div className="flex items-center gap-2.5">

@@ -1,3 +1,4 @@
+import { guardarRevalidacion } from "./guardar-revalidacion";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
@@ -45,5 +46,27 @@ describe("guardarPdfRearmado contra Postgres", () => {
     const id = await preparar({ ediciones: 2 });
     await anotarErrorPdf({ formulacionId: id, edicion: 1, error: "No compiló" });
     expect((await fila(id)).errorPdf).toBeNull();
+  });
+});
+
+describe("guardarRevalidacion contra Postgres", () => {
+  it("solo publica el dictamen vigente y suma el consumo una vez", async () => {
+    const formulacionId = await preparar({ ediciones: 2 });
+    const guardar = (edicion: number) => guardarRevalidacion({
+      formulacionId, edicion,
+      validacion: { pasa: false, resumen: "Revisar cifras", observaciones: [] },
+      usage: { entrada: 10, salida: 5, cacheLectura: 3, cacheEscritura: 4 },
+      omitidos: ["anexo.pdf"],
+    });
+    expect(await guardar(1)).toBe(false);
+    expect(await guardar(2)).toBe(true);
+    expect(await guardar(2)).toBe(false);
+    expect(await fila(formulacionId)).toMatchObject({
+      validacion: { edicion: 2, resumen: "Revisar cifras" },
+      tokensEntrada: 10, tokensSalida: 5, tokensCacheLectura: 3, tokensCacheEscritura: 4,
+      documentosOmitidos: ["anexo.pdf"], pdfDeEdicion: 0,
+    });
+    await db.update(formulaciones).set({ estado: "rechazada", edicionesDocumento: 3 }).where(eq(formulaciones.id, formulacionId));
+    expect(await guardar(3)).toBe(false);
   });
 });

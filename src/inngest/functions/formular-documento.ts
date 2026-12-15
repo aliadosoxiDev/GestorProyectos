@@ -9,18 +9,15 @@ import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-for
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
-import { validarDocumento } from "@/features/formulacion/server/agente-validador";
+import { PROPORCION_REFERENCIA, revisarDocumento } from "@/features/formulacion/server/revisar-documento";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
-import { revisarFuentes } from "@/features/formulacion/fuentes";
-import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
 import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/huella-insumos";
 import { conDatosDeEstructuracion } from "@/features/formulacion/presupuesto";
-import { contextoFormulacion, fuentesConocidas } from "@/features/formulacion/server/contexto";
+import { contextoFormulacion } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
   cambiosDelHilo,
-  dictamen,
   grupoDelDocumento,
   gruposACorregir,
   MAX_RONDAS,
@@ -33,9 +30,6 @@ import { formulacionSolicitada } from "../events";
 
 type Redaccion = { salida: SalidaGrupo; modelo: string; omitidos: string[]; usage: ConsumoFormulacion };
 type Revision = { validacion: ValidacionFormulacion; usage: ConsumoFormulacion };
-
-/** Parte del presupuesto de contexto para la biblioteca: normativa, plantillas y el ejemplo de documento técnico. */
-const PROPORCION_REFERENCIA = 0.4;
 
 /**
  * Agente formulador con validador:
@@ -151,11 +145,8 @@ export const formularDocumentoFn = inngest.createFunction(
         await avanzar({ estado: "validando" });
         const datos = await insumos();
         try {
-          const contexto = await contextoFormulacion(datos, { proporcionReferencia: PROPORCION_REFERENCIA });
-          const r = await validarDocumento({ contexto, documento: actual, proyectoId, ronda: numero });
-          // Las fuentes de las tablas y los vacíos se revisan con código: no cuesta una llamada y no se escapa ninguno.
-          const propias = [...revisarFuentes(actual, fuentesConocidas(datos)), ...revisarPorConfirmar(porGrupo)];
-          return { ...r, validacion: dictamen({ ...r.validacion, observaciones: [...r.validacion.observaciones, ...propias] }) };
+          const { validacion, usage } = await revisarDocumento(datos, actual, numero, porGrupo);
+          return { validacion, usage };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;

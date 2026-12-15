@@ -25,7 +25,7 @@ export function BotonRearmarPdf({ proyectoId, formulacionId }: { proyectoId: str
     <div className="flex flex-col items-end gap-1.5">
       <button type="button" onClick={rearmar} disabled={pendiente} className={BOTON_AGENTE.secundario}>
         {pendiente ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-        Volver a armar el PDF
+        Solicitar validación y PDF
       </button>
       {error && <ErrorAgente>{error}</ErrorAgente>}
     </div>

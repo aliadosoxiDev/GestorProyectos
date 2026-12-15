@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
+import { dictamenVigente } from "./estados";
 import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
 import { lanzarFormulacion, redactarDocumento } from "./server/lanzar-formulacion";
 
@@ -36,9 +37,9 @@ export async function revisarFormulacion(input: z.input<typeof revisionFormulaci
 
   const formulacion = await obtenerFormulacion(datos.formulacionId);
   if (!formulacion) throw new Error("Formulación no encontrada");
-  if (datos.aprobada && formulacion.pdfDeEdicion < formulacion.edicionesDocumento) {
+  if (datos.aprobada && (!dictamenVigente(formulacion) || formulacion.pdfDeEdicion !== formulacion.edicionesDocumento)) {
     refresh();
-    return { error: "El PDF todavía no tiene los últimos cambios de Hugo. Espera a que se vuelva a armar para aprobar." };
+    return { error: "Revisa el dictamen y el PDF de la última edición antes de aprobar." };
   }
 
   const registrada = await registrarRevisionFormulacion({
@@ -64,7 +65,7 @@ export async function rearmarPdfFormulacion(input: z.input<typeof rearmarPdfSche
   const { proyectoId, formulacionId } = rearmarPdfSchema.parse(input);
   const formulacion = await obtenerFormulacion(formulacionId, proyectoId);
   if (formulacion?.estado !== "esperando_revision") throw new Error("El documento ya no está esperando revisión");
-  if (formulacion.pdfDeEdicion >= formulacion.edicionesDocumento) return;
+  if (dictamenVigente(formulacion) && formulacion.pdfDeEdicion === formulacion.edicionesDocumento) return;
   await anotarErrorPdf({ formulacionId, edicion: formulacion.edicionesDocumento, error: null });
   await inngest.send(formulacionEditada.create({ formulacionId }));
   refresh();
