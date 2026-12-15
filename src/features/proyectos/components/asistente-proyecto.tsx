@@ -7,7 +7,8 @@ import { Bienvenida, type Modo } from "./asistente/bienvenida";
 import { Conversacion } from "./asistente/conversacion";
 import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrador";
 import { aplicarCambios, mensajeDeHugo, type Mensaje, type Turno, type Respuesta } from "../entrevista";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, ChevronRight, Info } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
@@ -36,7 +37,7 @@ import { PasoDatos } from "./asistente/paso-datos";
 import { PasoEvaluar } from "./asistente/paso-evaluar";
 import { PasoExpediente } from "./asistente/paso-expediente";
 import { PasoUbicacion } from "./asistente/paso-ubicacion";
-import { ResumenProyecto } from "./asistente/resumen-proyecto";
+import { progresoFicha, ResumenProyecto } from "./asistente/resumen-proyecto";
 import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
 
 const PASO_EXPEDIENTE = 3;
@@ -293,6 +294,7 @@ function Asistente({
 
   const conversando = !revision && !proyectoId;
   const ocupado = leyendoHugo || Boolean(turno) || pendiente;
+  const { lista: fichaLista } = progresoFicha(datos);
   const borrador = useMemo(() => ({
     modo, datos, marcas, mensajes, archivos: archivosHugo, otraEntidad,
   }), [modo, datos, marcas, mensajes, archivosHugo, otraEntidad]);
@@ -540,20 +542,102 @@ function Asistente({
   const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
   const textoFinal = pendiente ? "Enviando…" : evaluaAlTerminar ? "Evaluar completitud" : "Ir al proyecto";
 
+  const sinLector = !adjuntar && propuestas.length === 0;
+
   return (
-    <div ref={contenedorRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="space-y-3">
-        {!proyectoId && (
+    <div
+      ref={contenedorRef}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-3",
+        conversando && sinLector && "lg:overflow-hidden",
+      )}
+    >
+      {!proyectoId && (
+        <div className="shrink-0 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <button disabled={ocupado} className="flex items-center gap-1 py-2 hover:underline" onClick={() => {
-              if (revision && modo !== "manual") setRevision(false);
-              else volver(conContenido ? borrador : null);
-            }}>
+            <button
+              type="button"
+              disabled={ocupado}
+              className="flex items-center gap-1.5 py-1 hover:text-foreground hover:underline disabled:opacity-50"
+              onClick={() => {
+                if (revision && modo !== "manual") setRevision(false);
+                else volver(conContenido ? borrador : null);
+              }}
+            >
               <ArrowLeft size={14} /> {revision && modo !== "manual" ? "Volver a Hugo" : "Volver al inicio"}
             </button>
-            {conContenido && <span>{sinGuardado ? "No se pudo guardar en este navegador" : "Borrador guardado en este navegador"}</span>}
+            {conContenido && (
+              <span className="inline-flex items-center gap-1.5">
+                {!sinGuardado && <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />}
+                {sinGuardado ? "No se pudo guardar en este navegador" : "Borrador guardado en este navegador"}
+              </span>
+            )}
           </div>
+
+          {modo !== "manual" && (
+            <nav
+              aria-label="Etapas del asistente"
+              className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]"
+            >
+              <button
+                type="button"
+                disabled={conversando || ocupado}
+                onClick={() => setRevision(false)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-3 py-1 font-medium transition-colors",
+                  conversando
+                    ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-100 dark:ring-white/15"
+                    : "cursor-pointer text-slate-600 hover:bg-white hover:text-slate-900 disabled:cursor-default dark:text-slate-300 dark:hover:bg-white/10",
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-5 place-items-center rounded-full text-[11px] font-semibold",
+                    conversando
+                      ? "bg-azul-marca text-white"
+                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  {conversando ? "1" : <Check size={12} strokeWidth={2.5} />}
+                </span>
+                <span>Conversar con Hugo</span>
+              </button>
+              <ChevronRight size={14} className="text-slate-400" />
+              <button
+                type="button"
+                disabled={!conversando || ocupado}
+                onClick={revisar}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full px-3 py-1 font-medium transition-colors",
+                  !conversando
+                    ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-100 dark:ring-white/15"
+                    : "cursor-pointer text-slate-600 hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10",
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-5 place-items-center rounded-full text-[11px] font-semibold",
+                    !conversando
+                      ? "bg-azul-marca text-white"
+                      : "bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-300",
+                  )}
+                >
+                  2
+                </span>
+                <span>Revisar ficha y crear</span>
+              </button>
+            </nav>
+          )}
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]",
+          conversando ? "lg:min-h-0 lg:flex-1 lg:items-stretch" : "items-start",
         )}
+      >
+        <div className={cn("flex flex-col gap-3", conversando && "lg:min-h-0 lg:h-full")}>
         {!proyectoId && (adjuntar || propuestas.length > 0) && (
           <fieldset disabled={Boolean(turno) || pendiente}>
           <LectorExpediente
@@ -573,8 +657,9 @@ function Asistente({
           </fieldset>
         )}
         {conversando && usuarioId && (
-          <Conversacion mensajes={mensajes} turno={turno} usuarioId={usuarioId} enviar={preguntar}
-            terminar={responder} leyendo={leyendoHugo} revisar={revisar}
+          <Conversacion mensajes={mensajes} turno={turno} usuarioId={usuarioId}
+            modo={modo === "expediente" ? "expediente" : "idea"} fichaLista={fichaLista}
+            enviar={preguntar} terminar={responder} leyendo={leyendoHugo} revisar={revisar}
             adjuntar={adjuntar ? undefined : () => setAdjuntar(true)}
             error={Boolean(fallo)} reintentar={() => {
               if (fallo) setTurno({ ...fallo, id: crypto.randomUUID() });
@@ -657,33 +742,37 @@ function Asistente({
         {errorGeneral && <p className="text-sm text-destructive">{errorGeneral}</p>}
       </div>
 
-      <aside className="space-y-4 lg:sticky lg:top-4">
+      <aside
+        className={cn(
+          "space-y-4",
+          conversando ? "scroll-sutil lg:min-h-0 lg:max-h-full lg:overflow-y-auto" : "lg:sticky lg:top-4",
+        )}
+      >
         <ResumenProyecto
           datos={datos}
           documentos={documentos.length + archivosHugo.length}
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
+          enConversacion={conversando}
+          ocupado={ocupado}
           editable={conversando ? !ocupado : paso >= PASO_EXPEDIENTE}
           onEditarDatos={revisar}
         />
-        {conversando ? (
-          <section className="space-y-2 rounded-2xl border bg-card p-4 text-sm">
-            <h2 className="font-medium">Problema y alcance</h2>
-            <p className="whitespace-pre-line break-words text-muted-foreground">{datos.descripcion || "Aquí iré reuniendo la necesidad, los beneficiarios y la solución."}</p>
-            {marcas.descripcion && <p className="text-xs text-muted-foreground">{marcas.descripcion}</p>}
-          </section>
-        ) : datos.modalidad && datos.opcion && datos.fase ? (
-          requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
-        ) : datos.estado === "ideacion" ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
-            En ideación el expediente aún no se evalúa. Los requisitos aparecen al elegir la clasificación normativa.
-          </p>
-        ) : (
-          <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
-            Elige la modalidad, la opción de vinculación y la fase para ver qué pide el expediente.
-          </p>
+        {!conversando && (
+          datos.modalidad && datos.opcion && datos.fase ? (
+            requisitos[claveCatalogo({ modalidad: datos.modalidad, opcion: datos.opcion, fase: datos.fase })]
+          ) : datos.estado === "ideacion" ? (
+            <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
+              En ideación el expediente aún no se evalúa. Los requisitos aparecen al elegir la clasificación normativa.
+            </p>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm text-slate-500 dark:border-white/15 dark:text-slate-400">
+              Elige la modalidad, la opción de vinculación y la fase para ver qué pide el expediente.
+            </p>
+          )
         )}
       </aside>
+      </div>
     </div>
   );
 }
