@@ -52,7 +52,7 @@ se crea con su primer documento.
 - [Formatos del expediente: Hugo llena las plantillas de la ART](producto/formatos.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
 - [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
-- [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados](producto/criterios.md)
+- [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores](producto/criterios.md)
 
 ### Operaciones
 

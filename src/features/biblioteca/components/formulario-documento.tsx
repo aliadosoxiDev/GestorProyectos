@@ -22,6 +22,7 @@ type Campos = {
   descripcion: string;
   categoria: CategoriaBiblioteca;
   version: string;
+  bpin: string;
   modalidades: Modalidad[];
   opciones: OpcionVinculacion[];
   fases: FaseProyecto[];
@@ -55,6 +56,7 @@ export function FormularioDocumento({
     descripcion: documento.descripcion,
     categoria: documento.subido?.categoria ?? documento.categoria,
     version: documento.subido?.version ?? documento.version ?? "",
+    bpin: documento.subido?.bpin ?? documento.bpin ?? "",
     modalidades: documento.subido?.modalidades ?? [],
     opciones: documento.subido?.opciones ?? [],
     fases: documento.subido?.fases ?? [],
@@ -159,6 +161,26 @@ export function FormularioDocumento({
               )}
             </Campo>
           </div>
+
+          {(campos.categoria === "aprobados" || campos.categoria === "observaciones" || campos.bpin) && (
+            <Campo
+              etiqueta="BPIN del proyecto"
+              ayuda="Opcional. Hugo lo cita al aprender de este documento, para saber de qué proyecto salió cada criterio."
+              errores={errores.bpin}
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  value={campos.bpin}
+                  maxLength={20}
+                  inputMode="numeric"
+                  placeholder="Ej. 20260214000011"
+                  onChange={(e) => cambiar("bpin", e.target.value)}
+                  aria-invalid={errores.bpin ? true : undefined}
+                />
+              )}
+            </Campo>
+          )}
 
           <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-white/10">
             <legend className="px-1 text-sm font-medium">Dónde aplica</legend>

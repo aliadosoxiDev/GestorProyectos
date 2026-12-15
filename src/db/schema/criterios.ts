@@ -4,10 +4,11 @@ import { timestamps, usuario } from "./columnas";
 import { estadoPropuestaCriterios, lineaInversion } from "./enums";
 
 /**
- * Lo que Hugo aprendió de proyectos aprobados de una línea de inversión, ya
- * revisado por el equipo: requisitos que la lista de chequeo no pide (como la
- * disposición de residuos en obra), cómo se arma el presupuesto, el cronograma
- * típico y los errores frecuentes. Los agentes de cada etapa lo reciben siempre
+ * Lo que Hugo aprendió de proyectos aprobados de una línea de inversión y de
+ * las observaciones de los ministerios, ya revisado por el equipo: requisitos
+ * que la lista de chequeo no pide (como la disposición de residuos en obra),
+ * cómo se arma el presupuesto, el cronograma típico, los errores frecuentes y
+ * cómo evalúan los ministerios. Los agentes de cada etapa lo reciben siempre
  * para los proyectos de esa línea. Ver docs/producto/criterios.md.
  */
 export const criteriosLinea = pgTable("criterios_linea", {

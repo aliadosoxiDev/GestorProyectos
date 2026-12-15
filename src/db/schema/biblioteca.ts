@@ -18,6 +18,11 @@ export const documentosBiblioteca = pgTable("documentos_biblioteca", {
   categoria: categoriaBiblioteca("categoria").notNull(),
   version: text("version"),
   /**
+   * Código BPIN del proyecto, en los proyectos aprobados y las observaciones
+   * de los ministerios: deja ver de qué proyecto sale lo que Hugo aprende.
+   */
+  bpin: text("bpin"),
+  /**
    * True mientras nadie ha confirmado la categoría, el título y el alcance: el
    * archivo nace así y queda así si Hugo no lo pudo clasificar (escaneado,
    * formato que no lee, clasificación fallida). Lo apagan Hugo al ubicarlo o

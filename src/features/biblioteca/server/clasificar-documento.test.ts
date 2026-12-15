@@ -25,6 +25,7 @@ describe("clasificar documentos de la biblioteca", () => {
         descripcion: "Concepto del tributarista sobre anticipo; autorretención y retención en la fuente.",
         categoria: "conceptos",
         version: " dic. 2026 ",
+        bpin: null,
         modalidades: ["oxi_reconstruccion"],
         opciones: ["fiducia", "convenio"],
         fases: [],
@@ -37,6 +38,7 @@ describe("clasificar documentos de la biblioteca", () => {
       descripcion: "Concepto del tributarista sobre anticipo, autorretención y retención en la fuente.",
       categoria: "conceptos",
       version: "dic. 2026",
+      bpin: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
@@ -50,6 +52,7 @@ describe("clasificar documentos de la biblioteca", () => {
         descripcion: "corto",
         categoria: "normativa",
         version: "   ",
+        bpin: null,
         modalidades: [],
         opciones: [],
         fases: ["factibilidad"],
@@ -62,6 +65,20 @@ describe("clasificar documentos de la biblioteca", () => {
     expect(resultado.version).toBeNull();
     expect(resultado.modalidades).toBeNull();
     expect(resultado.fases).toEqual(["factibilidad"]);
+  });
+
+  it("guarda el BPIN solo con dígitos y descarta uno que no lo es", () => {
+    const base = {
+      titulo: "Rehabilitación de la vía El Peñol, San Rafael",
+      descripcion: "Proyecto aprobado de rehabilitación vial en San Rafael, Antioquia.",
+      categoria: "aprobados" as const,
+      version: null,
+      modalidades: [],
+      opciones: [],
+      fases: [],
+    };
+    expect(normalizarClasificacion({ ...base, bpin: "2026 0214 0000 11" }, "via.pdf").bpin).toBe("20260214000011");
+    expect(normalizarClasificacion({ ...base, bpin: "sin código" }, "via.pdf").bpin).toBeNull();
   });
 
   it("recorta documentos extensos conservando el inicio y el final", () => {
@@ -101,6 +118,7 @@ describe("clasificar documentos de la biblioteca", () => {
       titulo: "Concepto sobre autorretención en OXI-R",
       categoria: "conceptos",
       version: "dic. 2026",
+      bpin: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,

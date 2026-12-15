@@ -7,7 +7,7 @@ import type { DocumentoReferencia, UsoReferencia } from "@/features/referencia/s
  * Paula el 2026-12-05 para no mezclar lo obligatorio con lo metodológico.
  */
 export const ORIGENES = {
-  externa: { nombre: "Normativa y referentes externos", descripcion: "Lo que expiden la ART, los ministerios y el Gobierno nacional" },
+  externa: { nombre: "Normativa y referentes externos", descripcion: "Lo que expiden la ART, los ministerios y el Gobierno nacional, y proyectos aprobados de otras firmas" },
   propia: { nombre: "Conocimiento de Aliados Oxi", descripcion: "Ejemplos, diagnósticos y modelos que preparó la firma" },
 } as const;
 
@@ -18,18 +18,25 @@ export type OrigenBiblioteca = keyof typeof ORIGENES;
  * armar un expediente, más fino que el `tipo` del índice (que separa lo que el
  * modelo recibe primero). Los modelos de certificado y los diagnósticos son
  * plantillas en el índice, pero se buscan aparte. Cada categoría es de un solo
- * origen.
+ * origen. Los proyectos aprobados de otras firmas y las observaciones de los
+ * ministerios los pidió Paula el 2026-12-05: Hugo aprende de ellos los criterios
+ * de cada línea (ver docs/producto/criterios.md).
  */
 export const CATEGORIAS = {
   normativa: { origen: "externa", nombre: "Normativa", descripcion: "Manuales operativos, decreto, requisitos sectoriales y guías de la ART" },
   listas: { origen: "externa", nombre: "Listas de verificación", descripcion: "Requisitos habilitantes por fase y opción, y listas de chequeo" },
   plantillas: { origen: "externa", nombre: "Plantillas y formatos", descripcion: "Formatos que se diligencian para el expediente" },
+  aprobados: { origen: "externa", nombre: "Proyectos aprobados", descripcion: "Proyectos viabilizados que formularon otras firmas o entidades, para contrastar la metodología" },
+  observaciones: { origen: "externa", nombre: "Observaciones de evaluadores", descripcion: "Observaciones y solicitudes de subsanación de los ministerios y la ART sobre proyectos evaluados" },
   certificados: { origen: "propia", nombre: "Modelos de certificado", descripcion: "Certificados que se preparan para firma de la entidad territorial" },
   diagnosticos: { origen: "propia", nombre: "Diagnósticos y ejemplos", descripcion: "Encuestas de diagnóstico y expedientes de ejemplo" },
   conceptos: { origen: "propia", nombre: "Conceptos y notas", descripcion: "Conceptos de asesores, como el tributarista, y notas del equipo" },
 } as const satisfies Record<CategoriaBiblioteca, { origen: OrigenBiblioteca; nombre: string; descripcion: string }>;
 
 export type { CategoriaBiblioteca };
+
+/** De las que Hugo aprende criterios para una línea de inversión (ver `features/criterios`). */
+export const CATEGORIAS_DE_APRENDIZAJE = ["diagnosticos", "aprobados", "observaciones"] as const satisfies readonly CategoriaBiblioteca[];
 
 /** Las categorías en el orden en que se muestran: primero las externas. */
 export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as [CategoriaBiblioteca, ...CategoriaBiblioteca[]];

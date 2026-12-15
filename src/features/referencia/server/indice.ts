@@ -20,6 +20,8 @@ const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]
   certificados: "plantilla",
   diagnosticos: "ejemplo",
   conceptos: "concepto",
+  aprobados: "ejemplo",
+  observaciones: "concepto",
 };
 
 const PREFIJO_APP = "app/";
@@ -53,6 +55,7 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): Docum
     tipo: TIPO_DE_CATEGORIA[fila.categoria],
     categoria: fila.categoria,
     version: fila.version,
+    ...(fila.bpin ? { bpin: fila.bpin } : {}),
     usos: ["chat"],
     ...(fila.modalidades?.length ? { modalidades: fila.modalidades } : {}),
     ...(fila.opciones?.length ? { opciones: fila.opciones } : {}),

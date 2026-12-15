@@ -79,7 +79,7 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
           .array(z.enum(TIPOS_REFERENCIA))
           .optional()
           .describe(
-            "Busca solo en estos tipos de documento: normativa, lista (de verificación), plantilla, ejemplo (proyectos y diagnósticos diligenciados) o concepto (de asesores y del equipo). Sin este campo busca en todos.",
+            "Busca solo en estos tipos de documento: normativa, lista (de verificación), plantilla, ejemplo (proyectos aprobados y diagnósticos diligenciados) o concepto (de asesores, del equipo y observaciones de evaluadores de los ministerios). Sin este campo busca en todos.",
           ),
       }),
       execute: async ({ consulta, documento, tipos }) => {

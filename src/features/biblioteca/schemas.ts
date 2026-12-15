@@ -90,6 +90,17 @@ const alcance = <T extends string>(valores: readonly [T, ...T[]]) =>
     .default([])
     .transform((v) => (v.length > 0 ? [...new Set(v)] : null));
 
+/**
+ * Código BPIN del Banco de Proyectos (13 o 14 dígitos, empieza por el año). Se
+ * aceptan espacios o puntos al escribirlo y se guardan solo los dígitos.
+ */
+export const bpinSchema = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").replace(/[\s.-]/g, ""))
+  .pipe(z.string().regex(/^(\d{13,14})?$/, "El BPIN son 13 o 14 dígitos"))
+  .transform((v) => v || null);
+
 export const metadatosBibliotecaSchema = z.object({
   titulo: z.string().trim().min(3, "Escribe un título").max(200),
   descripcion: z
@@ -104,6 +115,7 @@ export const metadatosBibliotecaSchema = z.object({
     .max(60)
     .optional()
     .transform((v) => v || null),
+  bpin: bpinSchema,
   modalidades: alcance(MODALIDADES),
   opciones: alcance(OPCIONES),
   fases: alcance(FASES),

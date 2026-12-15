@@ -19,4 +19,8 @@ export const SECCIONES_CRITERIOS = [
     titulo: "Errores frecuentes",
     guia: "Lo que hace devolver o subsanar un proyecto de la línea, y cómo lo evitan los aprobados.",
   },
+  {
+    titulo: "Cómo evalúan los ministerios",
+    guia: "Lo que miran los evaluadores del ministerio o la ART al revisar un proyecto de la línea, según sus observaciones: qué piden demostrar, con qué soporte y en qué se fijan primero.",
+  },
 ] as const;

@@ -194,8 +194,9 @@ export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_legible", "danado"]);
 
 /**
- * Cómo se agrupa un archivo en la biblioteca. Las tres primeras son de la ART y
- * los ministerios; las demás, conocimiento propio de Aliados Oxi (ver
+ * Cómo se agrupa un archivo en la biblioteca. Normativa, listas, plantillas,
+ * proyectos aprobados y observaciones vienen de fuera (la ART, los ministerios,
+ * otras firmas). Las demás son conocimiento propio de Aliados Oxi (ver
  * `src/features/biblioteca/categorias.ts`).
  */
 export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
@@ -205,6 +206,8 @@ export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "certificados",
   "diagnosticos",
   "conceptos",
+  "aprobados",
+  "observaciones",
 ]);
 
 /**

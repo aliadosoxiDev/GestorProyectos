@@ -22,9 +22,11 @@ type Seccion = { id: string; titulo: string; paginas: [number, number]; tokens: 
 export type DocumentoReferencia = {
   id: string;
   titulo: string;
-  /** `concepto`: conceptos de asesores y notas del equipo, que solo se suben desde la app. */
+  /** `concepto`: conceptos de asesores, notas del equipo y observaciones de evaluadores, que solo se suben desde la app. */
   tipo: "normativa" | "lista" | "plantilla" | "ejemplo" | "concepto";
   version: string | null;
+  /** BPIN del proyecto, en los proyectos aprobados y las observaciones subidos desde la app. */
+  bpin?: string;
   usos: UsoReferencia[];
   modalidades?: Modalidad[];
   /** Sin el campo, aplica a todas. Las listas de verificación de la ART son de una opción y una fase. */

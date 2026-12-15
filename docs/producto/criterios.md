@@ -1,4 +1,4 @@
-# Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados
+# Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores
 
 La lista de chequeo de la ART no dice todo lo que trae un proyecto que se aprueba. En
 infraestructura, por ejemplo, la disposición de residuos de obra casi no se ve en la lista,
@@ -6,6 +6,11 @@ pero los proyectos aprobados la incluyen. Hugo lee proyectos aprobados de la bib
 de ellos criterios para su línea de inversión y, una vez que el equipo los aprueba, los tiene
 en cuenta siempre al trabajar en proyectos de esa línea. No vuelve a leer los proyectos en cada
 corrida: usa lo que aprendió.
+
+Desde diciembre de 2026 aprende también de proyectos aprobados que formularon otras firmas y de
+las observaciones de los ministerios. Lo pidió Paula: los proyectos de Aliados Oxi ya siguen las
+directrices de los formatos, y con proyectos ajenos Hugo contrasta y arma la mejor metodología. Con
+las observaciones aprende cómo piensan los evaluadores.
 
 ## Qué guarda
 
@@ -16,18 +21,31 @@ secciones de `features/criterios/secciones.ts`:
 - Presupuesto: capítulos, ítems que no faltan y proporciones típicas.
 - Cronograma: etapas, orden y duración.
 - Errores frecuentes.
+- Cómo evalúan los ministerios: qué miran los evaluadores, qué soporte esperan y en qué se fijan
+  primero. Sale sobre todo de las observaciones.
 
-Cada viñeta dice de qué proyecto salió. La guía guarda también la lista de proyectos de donde
+Cada viñeta dice de qué documento salió, con el BPIN si lo tiene (`features/criterios/fuente.ts`). La guía guarda también la lista de proyectos de donde
 se aprendió (`fuentes`) y una `revision` que sube con cada cambio.
 
 ## Cómo aprende
 
-1. En la Biblioteca, un administrador abre un proyecto de ejemplo (categoría Diagnósticos y
-   ejemplos) y pulsa **Aprender de este proyecto**, eligiendo la línea de inversión.
+1. En la Biblioteca, un administrador abre un documento de una de estas categorías
+   (`CATEGORIAS_DE_APRENDIZAJE`) y pulsa **Aprender de este proyecto** (o **de estas
+   observaciones**), eligiendo la línea de inversión:
+   - Diagnósticos y ejemplos: proyectos propios de Aliados Oxi.
+   - Proyectos aprobados: proyectos viabilizados de otras firmas o entidades. Origen externo.
+   - Observaciones de evaluadores: lo que un ministerio o la ART pidió subsanar o soportar en un
+     proyecto. Origen externo.
+
+   Las dos últimas llevan el BPIN del proyecto. Hugo lo saca del documento al clasificarlo y el
+   equipo lo puede corregir al editarlo.
 2. La función de Inngest `aprender-criterios` (`features/criterios/server/aprender.ts`) le da a
    Hugo el proyecto, las listas de verificación de requisitos habilitantes, la sección del
    Anexo 1 de la línea y los criterios vigentes. Hugo los integra: conserva lo que había, agrega
-   lo nuevo y no copia nada propio del proyecto (municipio, cantidades exactas).
+   lo nuevo y no copia nada propio del proyecto (municipio, cantidades exactas). Con un proyecto
+   de otra firma lo contrasta con lo que ya sabe. Con observaciones usa otras instrucciones:
+   llena sobre todo "Cómo evalúan los ministerios" y "Errores frecuentes", y generaliza cada
+   observación a la línea (descarta las que son propias de ese caso).
 3. El resultado queda como propuesta pendiente en `/criterios/<linea>`, con un resumen de qué
    cambió. Si el proyecto no aporta nada nuevo, la propuesta se cierra sola.
 4. Un administrador la revisa, la corrige si hace falta y la aprueba o la descarta. Hasta

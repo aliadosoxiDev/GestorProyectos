@@ -34,6 +34,7 @@ export type ArchivoBiblioteca = {
   descripcion: string;
   archivo: string;
   version: string | null;
+  bpin: string | null;
   formato: string;
   extension: string;
   categoria: CategoriaBiblioteca;
@@ -62,6 +63,7 @@ export type ArchivoBiblioteca = {
     ubicacionPendiente: boolean;
     categoria: CategoriaBiblioteca;
     version: string;
+    bpin: string;
     modalidades: Modalidad[];
     opciones: OpcionVinculacion[];
     fases: FaseProyecto[];
@@ -105,6 +107,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     descripcion: doc.descripcion,
     archivo: doc.archivo,
     version: doc.version,
+    bpin: doc.bpin ?? null,
     ...formatoDe(doc.archivo),
     categoria,
     categoriaNombre: CATEGORIAS[categoria].nombre,
@@ -123,6 +126,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
           ubicacionPendiente: doc.subido.ubicacionPendiente,
           categoria,
           version: doc.version ?? "",
+          bpin: doc.bpin ?? "",
           modalidades: doc.modalidades ?? [],
           opciones: doc.opciones ?? [],
           fases: doc.fases ?? [],

@@ -25,6 +25,7 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
     descripcion: "Anticipo del impuesto y autorretención en OXI-R.",
     categoria: "conceptos",
     version: "dic. 2026",
+    bpin: null,
     ubicacionPendiente: false,
     modalidades: null,
     opciones: null,

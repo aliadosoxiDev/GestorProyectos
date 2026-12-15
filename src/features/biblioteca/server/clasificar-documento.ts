@@ -7,7 +7,7 @@ import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalida
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { CATEGORIAS, ORDEN_CATEGORIAS } from "../categorias";
-import { tituloDeArchivo, type MetadatosBiblioteca } from "../schemas";
+import { bpinSchema, tituloDeArchivo, type MetadatosBiblioteca } from "../schemas";
 
 /** Límite de caracteres enviados al clasificador: portada, índice e inicio más el cierre. */
 const MAX_INICIO = 28_000;
@@ -25,6 +25,10 @@ export const clasificacionBibliotecaSchema = z.object({
     .string()
     .nullable()
     .describe("Versión, mes o año visible en el documento (ej. 'dic. 2026', 'v3', '2025'), o null si no se menciona."),
+  bpin: z
+    .string()
+    .nullable()
+    .describe("Código BPIN del proyecto (13 o 14 dígitos, empieza por el año) si el documento lo muestra, o null."),
   modalidades: z
     .array(z.enum(MODALIDADES))
     .describe("Solo si aplica únicamente a una modalidad específica; [] si aplica a todas o es general."),
@@ -51,7 +55,9 @@ Guía rápida de categorías:
 - listas: listas de verificación o de chequeo de requisitos habilitantes.
 - plantillas: formatos en blanco que se diligencian para el expediente (cartas, presupuestos, cronogramas, matrices).
 - certificados: modelos de certificados para firma de la entidad territorial.
-- diagnosticos: encuestas, cuadros de diagnóstico o expedientes de ejemplo ya diligenciados.
+- diagnosticos: encuestas, cuadros de diagnóstico o expedientes de ejemplo ya diligenciados por Aliados Oxi.
+- aprobados: proyectos viabilizados o aprobados que formuló otra firma o entidad (documento técnico, MGA, presupuesto). Si el proyecto es de Aliados Oxi o la nota no dice de quién es, usa diagnosticos.
+- observaciones: observaciones, conceptos de viabilidad, requerimientos o solicitudes de subsanación que un ministerio, la ART o un evaluador hizo sobre un proyecto.
 
 Modalidades:
 ${MODALIDADES.map((m) => `- ${m}: ${MODALIDADES_PROYECTO[m].nombre}. ${MODALIDADES_PROYECTO[m].descripcion}`).join("\n")}
@@ -105,6 +111,7 @@ export function normalizarClasificacion(salida: SalidaClasificacionBiblioteca, a
     descripcion,
     categoria: salida.categoria,
     version: versionLimpia || null,
+    bpin: bpinSchema.safeParse(salida.bpin ?? undefined).data ?? null,
     modalidades: normalizarAlcance(salida.modalidades, MODALIDADES),
     opciones: normalizarAlcance(salida.opciones, OPCIONES),
     fases: normalizarAlcance(salida.fases, FASES),

@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Lineas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skeleton";
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
+import { CATEGORIAS_DE_APRENDIZAJE } from "@/features/biblioteca/categorias";
 import { AprenderDeDocumento } from "@/features/criterios/components/aprender-de-documento";
+import { fuenteDeDocumento } from "@/features/criterios/fuente";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
 import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { requireUser } from "@/lib/auth";
@@ -20,8 +22,9 @@ async function Contenido({
   const detalle = await prepararDetalleBiblioteca(id);
   if (!detalle) notFound();
 
-  // Hugo aprende de los proyectos de ejemplo: los demás documentos no traen criterios de una línea.
-  const deEjemplo = detalle.archivo.categoria === "diagnosticos";
+  // Hugo aprende de los proyectos de ejemplo, los aprobados de otras firmas y las observaciones
+  // de los ministerios: los demás documentos no traen criterios de una línea.
+  const aprendible = (CATEGORIAS_DE_APRENDIZAJE as readonly string[]).includes(detalle.archivo.categoria);
   return (
     <DetalleDocumento
       archivo={detalle.archivo}
@@ -29,10 +32,11 @@ async function Contenido({
       filtro={filtro}
       admin={usuario.admin}
       acciones={
-        usuario.admin && deEjemplo ? (
+        usuario.admin && aprendible ? (
           <AprenderDeDocumento
             documento={detalle.archivo.id}
             titulo={detalle.archivo.titulo}
+            fuente={fuenteDeDocumento(detalle.archivo)}
             listo={!detalle.archivo.subido || detalle.archivo.subido.estado === "texto"}
           />
         ) : null
