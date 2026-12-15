@@ -6,10 +6,12 @@ import { z } from "zod";
 import { Bienvenida, type Modo } from "./asistente/bienvenida";
 import { Conversacion } from "./asistente/conversacion";
 import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrador";
-import { aplicarCambios, mensajeDeHugo, type Mensaje, type Turno, type Respuesta } from "../entrevista";
-import { ArrowLeft, Check, CheckCircle2, ChevronRight, Info } from "lucide-react";
+import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, type Mensaje, type Turno, type Respuesta } from "../entrevista";
+import { ArrowLeft, CheckCircle2, Info, PanelRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { olvidarRutaActual } from "@/components/layout/volver";
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
 import { actualizarProyecto, adjuntarBorrador, crearProyecto } from "../actions";
@@ -25,6 +27,7 @@ import { nombreTipologia, tipologiasDe, type Tipologia } from "@/features/catalo
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import type { DocumentoVisor } from "../types";
 import {
+  progresoFicha,
   DATOS_VACIOS,
   OTRA_ENTIDAD,
   PASO_DATOS,
@@ -37,7 +40,7 @@ import { PasoDatos } from "./asistente/paso-datos";
 import { PasoEvaluar } from "./asistente/paso-evaluar";
 import { PasoExpediente } from "./asistente/paso-expediente";
 import { PasoUbicacion } from "./asistente/paso-ubicacion";
-import { progresoFicha, ResumenProyecto } from "./asistente/resumen-proyecto";
+import { ResumenProyecto } from "./asistente/resumen-proyecto";
 import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
 
 const PASO_EXPEDIENTE = 3;
@@ -246,6 +249,10 @@ function Asistente({
   onGuardado, inicio, clave, volver, usuarioId,
 }: PropsEntrada & { inicio: Borrador | null; clave: string; volver: (actual: Borrador | null) => void }) {
   const modo = inicio?.modo ?? "manual";
+  const [editar, setEditar] = useState<CampoAsistente | null>(null);
+  const [oculta, setOculta] = useState(false);
+  const [movil, setMovil] = useState(false);
+  const soltarRef = useRef<(transferencia: DataTransfer) => void>(null);
   const [revision, setRevision] = useState(modo === "manual");
   const [mensajes, setMensajes] = useState(inicio?.mensajes ?? []);
   const [turno, setTurno] = useState<Turno | null>(null);
@@ -314,7 +321,7 @@ function Asistente({
     setFallo(null);
     setTurno({
       id: crypto.randomUUID(), modo, lectura: !texto, mensajes: historial.slice(-20),
-      ficha: JSON.stringify({ datos: datosRef.current, fuentes: marcasRef.current, dudas }),
+      ficha: JSON.stringify({ pendientes: progresoFicha(datosRef.current).pendientes, datos: datosRef.current, fuentes: marcasRef.current, dudas }),
     });
   }
 
@@ -335,6 +342,7 @@ function Asistente({
   }
 
   function revisar() {
+    setMovil(false);
     setPaso(1);
     setRevision(true);
   }
@@ -542,19 +550,44 @@ function Asistente({
   const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
   const textoFinal = pendiente ? "Enviando…" : evaluaAlTerminar ? "Evaluar completitud" : "Ir al proyecto";
 
-  const sinLector = !adjuntar && propuestas.length === 0;
+  const formularioDatos = (
+    <PasoDatos
+      datos={datos}
+      errores={errores}
+      marcas={marcas}
+      cambiar={cambiar}
+      cambiarAdmision={cambiarAdmision}
+      avisoLinea={avisoLinea}
+      entidadNacional={entidadNacional}
+    />
+  );
+  const formularioUbicacion = (
+    <PasoUbicacion
+      datos={datos}
+      errores={errores}
+      marcas={marcas}
+      cambiar={cambiar}
+      cambiarUbicacion={cambiarUbicacion}
+      elegirEntidad={elegirEntidad}
+      otraEntidad={otraEntidad}
+      avisoEntidad={avisoEntidad}
+    />
+  );
+  const nombreSugerido = !datos.nombre && conversando ? nombreEnConversacion(mensajes) : undefined;
+  const mostrarLector = adjuntar || propuestas.length > 0;
+  const ubicacion = editar && ["entidad", "departamento", "municipios", "contribuyente"].includes(editar);
 
   return (
     <div
       ref={contenedorRef}
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-3",
-        conversando && sinLector && "lg:overflow-hidden",
+        conversando && "min-h-[26rem] overflow-hidden",
       )}
     >
       {!proyectoId && (
-        <div className="shrink-0 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="relative shrink-0 space-y-2 xl:space-y-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground xl:min-h-9">
             <button
               type="button"
               disabled={ocupado}
@@ -575,72 +608,57 @@ function Asistente({
           </div>
 
           {modo !== "manual" && (
-            <nav
-              aria-label="Etapas del asistente"
-              className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]"
-            >
-              <button
-                type="button"
-                disabled={conversando || ocupado}
-                onClick={() => setRevision(false)}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-3 py-1 font-medium transition-colors",
-                  conversando
-                    ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-100 dark:ring-white/15"
-                    : "cursor-pointer text-slate-600 hover:bg-white hover:text-slate-900 disabled:cursor-default dark:text-slate-300 dark:hover:bg-white/10",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-5 place-items-center rounded-full text-[11px] font-semibold",
-                    conversando
-                      ? "bg-azul-marca text-white"
-                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                  )}
-                >
-                  {conversando ? "1" : <Check size={12} strokeWidth={2.5} />}
-                </span>
-                <span>Conversar con Hugo</span>
-              </button>
-              <ChevronRight size={14} className="text-slate-400" />
-              <button
-                type="button"
-                disabled={!conversando || ocupado}
-                onClick={revisar}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-3 py-1 font-medium transition-colors",
-                  !conversando
-                    ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 dark:bg-white/10 dark:text-slate-100 dark:ring-white/15"
-                    : "cursor-pointer text-slate-600 hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid size-5 place-items-center rounded-full text-[11px] font-semibold",
-                    !conversando
-                      ? "bg-azul-marca text-white"
-                      : "bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-300",
-                  )}
-                >
-                  2
-                </span>
-                <span>Revisar ficha y crear</span>
-              </button>
+            <nav aria-label="Etapas del asistente" className="flex items-center justify-center gap-3 pb-1 text-xs font-medium sm:text-sm xl:absolute xl:top-0 xl:left-1/2 xl:-translate-x-1/2 xl:whitespace-nowrap">
+              {["Construir la idea", "Revisar y crear"].map((titulo, i) => {
+                const activo = conversando === (i === 0);
+                return (
+                  <button key={titulo} type="button" aria-current={activo ? "step" : undefined}
+                    disabled={activo || ocupado} onClick={i === 0 ? () => setRevision(false) : revisar}
+                    className={cn("flex items-center gap-2 py-1 enabled:hover:underline", !activo && "text-muted-foreground",
+                      i === 1 && "before:mr-1 before:h-px before:w-6 before:bg-border sm:before:w-16")}>
+                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs", activo ? "bg-azul-marca text-white" : "bg-muted")}>
+                      {i + 1}
+                    </span>
+                    {titulo}
+                  </button>
+                );
+              })}
             </nav>
           )}
         </div>
       )}
 
-      <div
-        className={cn(
-          "grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]",
-          conversando ? "lg:min-h-0 lg:flex-1 lg:items-stretch" : "items-start",
-        )}
-      >
-        <div className={cn("flex flex-col gap-3", conversando && "lg:min-h-0 lg:h-full")}>
-        {!proyectoId && (adjuntar || propuestas.length > 0) && (
-          <fieldset disabled={Boolean(turno) || pendiente}>
-          <LectorExpediente
+      {conversando && (
+        <Dialog open={!!editar} onOpenChange={(abierto) => { if (!abierto) setEditar(null); }}>
+          <DialogContent className="max-h-[88dvh] max-w-3xl"
+            initialFocus={() => {
+              const campo = editar === "entidad" && otraEntidad ? "entidad-otra" : editar;
+              const objetivo = document.querySelector<HTMLElement>(`[data-slot="dialog-content"] :is(#${campo}, [name="${campo}"])`);
+              objetivo?.scrollIntoView({ block: "center" });
+              return objetivo;
+            }}>
+            <DialogHeader><DialogTitle>Editar ficha</DialogTitle></DialogHeader>
+            <div className="scroll-sutil overflow-y-auto p-5">{ubicacion ? formularioUbicacion : formularioDatos}</div>
+            <DialogFooter>
+              <span className="mr-auto text-xs text-muted-foreground">Los cambios se aplican al borrador.</span>
+              <DialogClose render={<Button />}>Listo</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+      <div className={cn("grid gap-4", conversando
+        ? ["min-h-0 flex-1 grid-rows-[minmax(0,1fr)]", !oculta && "lg:grid-cols-[minmax(0,1.85fr)_minmax(19rem,1fr)]"]
+        : "items-start lg:grid-cols-[minmax(0,1fr)_22rem]")}>
+        <div className={cn("flex min-w-0 flex-col gap-3", conversando && "min-h-0", conversando && movil && "max-lg:hidden")}>
+        {!proyectoId && (conversando || mostrarLector) && (
+          <fieldset disabled={Boolean(turno) || pendiente} hidden={!mostrarLector}
+            className={cn("min-w-0", conversando && "scroll-sutil max-h-[34%] shrink-0 overflow-y-auto")}>
+          {conversando && propuestas.length === 0 && (
+            <button type="button" disabled={ocupado} onClick={() => setAdjuntar(false)} className="ml-auto flex items-center gap-1 py-1 text-xs">
+              Ocultar documentos <X size={14} />
+            </button>
+          )}
+          <LectorExpediente soltarRef={soltarRef} bloqueado={Boolean(turno) || pendiente}
             onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
             onArchivos={setArchivosHugo}
@@ -658,7 +676,18 @@ function Asistente({
         )}
         {conversando && usuarioId && (
           <Conversacion mensajes={mensajes} turno={turno} usuarioId={usuarioId}
-            modo={modo === "expediente" ? "expediente" : "idea"} fichaLista={fichaLista}
+            fichaLista={fichaLista}
+            soltar={(transferencia) => {
+              setAdjuntar(true);
+              soltarRef.current?.(transferencia);
+            }}
+            panel={<>
+              <button type="button" onClick={() => setMovil(true)} className="text-sm font-medium lg:hidden">Ver ficha</button>
+              <button type="button" aria-expanded={!oculta} onClick={() => setOculta(!oculta)}
+                className="hidden items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground lg:flex">
+                <PanelRight size={16} /> {oculta ? "Mostrar ficha" : "Ocultar ficha"}
+              </button>
+            </>}
             enviar={preguntar} terminar={responder} leyendo={leyendoHugo} revisar={revisar}
             adjuntar={adjuntar ? undefined : () => setAdjuntar(true)}
             error={Boolean(fallo)} reintentar={() => {
@@ -693,28 +722,11 @@ function Asistente({
           backButtonProps={{ disabled: pendiente }}
         >
           <Step title="Datos">
-            <PasoDatos
-              datos={datos}
-              errores={errores}
-              marcas={marcas}
-              cambiar={cambiar}
-              cambiarAdmision={cambiarAdmision}
-              avisoLinea={avisoLinea}
-              entidadNacional={entidadNacional}
-            />
+            {formularioDatos}
           </Step>
 
           <Step title="Ubicación">
-            <PasoUbicacion
-              datos={datos}
-              errores={errores}
-              marcas={marcas}
-              cambiar={cambiar}
-              cambiarUbicacion={cambiarUbicacion}
-              elegirEntidad={elegirEntidad}
-              otraEntidad={otraEntidad}
-              avisoEntidad={avisoEntidad}
-            />
+            {formularioUbicacion}
           </Step>
 
           <Step title="Expediente">
@@ -744,16 +756,23 @@ function Asistente({
 
       <aside
         className={cn(
-          "space-y-4",
-          conversando ? "scroll-sutil lg:min-h-0 lg:max-h-full lg:overflow-y-auto" : "lg:sticky lg:top-4",
+          conversando ? ["flex min-h-0 flex-col", oculta && "lg:hidden", !movil && "max-lg:hidden"] : "space-y-4 lg:sticky lg:top-4",
         )}
       >
+        {conversando && <button type="button" className="mb-2 flex items-center gap-2 text-sm lg:hidden" onClick={() => setMovil(false)}>
+          <ArrowLeft size={16} /> Volver a Hugo
+        </button>}
         <ResumenProyecto
           datos={datos}
           documentos={documentos.length + archivosHugo.length}
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
-          enConversacion={conversando}
+          sugerencia={nombreSugerido ? { nombre: nombreSugerido, usar: () => cambiar("nombre")(nombreSugerido) } : undefined}
+          editar={conversando ? setEditar : undefined}
+          consultar={(etiqueta) => {
+            setMovil(false);
+            preguntar(`Ayúdame a definir este dato de la ficha: ${etiqueta}.`);
+          }}
           ocupado={ocupado}
           editable={conversando ? !ocupado : paso >= PASO_EXPEDIENTE}
           onEditarDatos={revisar}

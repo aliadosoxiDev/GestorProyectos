@@ -1,4 +1,5 @@
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, CheckCircle2, CircleDashed, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { textoMunicipios } from "@/features/catalogos/divipola";
@@ -10,24 +11,15 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
 import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import type { CampoAsistente, DatosAsistente, MarcasAsistente } from "./formulario";
+import { progresoFicha, type CampoAsistente, type DatosAsistente, type MarcasAsistente } from "./formulario";
 
-type CampoTexto = Exclude<CampoAsistente, "municipios">;
-
-/** Campos obligatorios del paso 1 y paso 2 para medir el progreso en el resumen. En ideación no se pide la clasificación normativa. */
-const CAMPOS_OBLIGATORIOS: CampoTexto[] = ["estado", "origen", "modalidad", "opcion", "fase", "lineaInversion", "tipoIntervencion", "nombre", "entidad"];
-const CAMPOS_OBLIGATORIOS_IDEACION: CampoTexto[] = ["estado", "origen", "nombre", "descripcion"];
-
-/** Progreso de campos clave diligenciados en la ficha actual. */
-export function progresoFicha(datos: DatosAsistente) {
-  const obligatorios = datos.estado === "ideacion" ? CAMPOS_OBLIGATORIOS_IDEACION : CAMPOS_OBLIGATORIOS;
-  const completados = obligatorios.filter((c) => Boolean(datos[c]?.trim())).length;
-  return {
-    completados,
-    total: obligatorios.length,
-    lista: completados >= obligatorios.length,
-  };
-}
+const etiquetas: Record<CampoAsistente, string> = {
+  nombre: "Nombre del proyecto", estado: "Etapa", origen: "Origen", descripcion: "Problema y alcance",
+  formuladoPor: "Formuló", modalidad: "Modalidad", opcion: "Opción", fase: "Fase de presentación",
+  lineaInversion: "Línea de inversión", tipoIntervencion: "Tipo de intervención", tipologia: "Tipología",
+  bpin: "BPIN", entidad: "Entidad beneficiaria", contribuyente: "Contribuyente",
+  departamento: "Departamento", municipios: "Municipios",
+};
 
 function etiquetaFuente(fuente: string | undefined): string | undefined {
   if (!fuente || fuente === "Tu respuesta") return undefined;
@@ -41,7 +33,9 @@ export function ResumenProyecto({
   entidadNacional,
   editable,
   marcas,
-  enConversacion = false,
+  sugerencia,
+  editar,
+  consultar,
   ocupado = false,
   onEditarDatos,
 }: {
@@ -50,165 +44,131 @@ export function ResumenProyecto({
   entidadNacional: string | undefined;
   editable: boolean;
   marcas?: MarcasAsistente;
-  enConversacion?: boolean;
+  sugerencia?: { nombre: string; usar: () => void };
+  editar?: (campo: CampoAsistente) => void;
+  consultar?: (etiqueta: string) => void;
   ocupado?: boolean;
   onEditarDatos: () => void;
 }) {
   const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
-  const { completados, total, lista } = progresoFicha(datos);
-  const porcentaje = Math.round((completados / total) * 100);
+  const [expandida, setExpandida] = useState(false);
+  const { completados, total, lista, pendientes } = progresoFicha(datos);
+  const filas: [CampoAsistente, string | undefined][] = [
+    ["estado", datos.estado && ETAPAS_INICIALES[datos.estado].nombre],
+    ["origen", datos.origen && ORIGENES_PROYECTO[datos.origen].nombre],
+    ["formuladoPor", datos.origen === "externo" ? datos.formuladoPor : undefined],
+    ["modalidad", datos.modalidad && MODALIDADES_PROYECTO[datos.modalidad].nombre],
+    ["opcion", datos.opcion && OPCIONES_VINCULACION[datos.opcion].nombre],
+    ["fase", datos.fase && FASES_PROYECTO[datos.fase].nombre],
+    ["lineaInversion", datos.lineaInversion && NOMBRES_LINEA_INVERSION[datos.lineaInversion]],
+    ["tipoIntervencion", datos.tipoIntervencion && TIPOS_INTERVENCION[datos.tipoIntervencion].nombre],
+    ["tipologia", datos.tipologia && TIPOLOGIAS[datos.tipologia].nombre],
+    ["bpin", datos.bpin], ["entidad", datos.entidad], ["contribuyente", datos.contribuyente],
+    ["municipios", ubicacion],
+  ];
 
-  const filas: [string, string | undefined, string?][] = [
-    ["Etapa", datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : undefined],
-    ["Origen", datos.origen ? ORIGENES_PROYECTO[datos.origen].nombre : undefined],
-    ["Formuló", datos.origen === "externo" ? (datos.formuladoPor ?? undefined) : undefined],
-    ["Modalidad", datos.modalidad ? MODALIDADES_PROYECTO[datos.modalidad].nombre : undefined, marcas?.modalidad],
-    ["Opción", datos.opcion ? OPCIONES_VINCULACION[datos.opcion].nombre : undefined, marcas?.opcion],
-    ["Fase de presentación", datos.fase ? FASES_PROYECTO[datos.fase].nombre : undefined, marcas?.fase],
-    ["Línea", datos.lineaInversion ? NOMBRES_LINEA_INVERSION[datos.lineaInversion] : undefined, marcas?.lineaInversion],
-    ["Intervención", datos.tipoIntervencion ? TIPOS_INTERVENCION[datos.tipoIntervencion].nombre : undefined, marcas?.tipoIntervencion],
-    ["Tipología", datos.tipologia ? TIPOLOGIAS[datos.tipologia].nombre : undefined, marcas?.tipologia],
-    ["Nombre", datos.nombre, marcas?.nombre],
-    ["BPIN", datos.bpin, marcas?.bpin],
-    ["Beneficiaria", datos.entidad, marcas?.entidad],
-    ["Contribuyente", datos.contribuyente ?? undefined, marcas?.contribuyente],
-    ["Entidad nacional", entidadNacional],
-    ["Ubicación", ubicacion, marcas?.municipios ?? marcas?.departamento],
-    ["Documentos", documentos > 0 ? String(documentos) : undefined],
-  ].filter(([, valor]) => Boolean(valor?.trim())) as [string, string, string?][];
+  function lapiz(campo: CampoAsistente) {
+    return editar && (
+      <button type="button" disabled={ocupado} aria-label={`Editar ${etiquetas[campo]}`}
+        onClick={() => editar(campo)}
+        className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 dark:hover:bg-white/10 dark:hover:text-blue-300">
+        <Pencil size={14} />
+      </button>
+    );
+  }
 
-  const fuenteDescripcion = etiquetaFuente(marcas?.descripcion);
+  function fuente(campo: keyof MarcasAsistente) {
+    const nota = etiquetaFuente(marcas?.[campo] || (campo === "municipios" ? marcas?.departamento : undefined));
+    return nota && <span className="block text-xs font-normal text-muted-foreground">{nota}</span>;
+  }
 
   return (
-    <section className="space-y-4 rounded-[22px] border border-slate-200/90 bg-white p-4 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.05)] dark:border-white/10 dark:bg-[#121824]">
-      <div className="space-y-2.5">
+    <section className={cn("rounded-2xl border bg-white shadow-xs dark:bg-[#121824]", editar && "flex h-full min-h-0 flex-col")}>
+      <header className="space-y-3 border-b p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {enConversacion ? "Ficha del proyecto" : "Resumen"}
-          </h2>
-          <div className="flex items-center gap-2">
-            {!enConversacion && editable && (
-              <button
-                type="button"
-                onClick={onEditarDatos}
-                className="text-[11px] font-medium text-azul-marca hover:underline dark:text-azul-claro-marca"
-              >
-                Editar
+          <h2 className="font-semibold">{editar ? "Ficha del proyecto" : "Resumen"}</h2>
+          {!editar && editable && <button type="button" className="text-xs underline" onClick={onEditarDatos}>Editar</button>}
+          <span role="status" className="text-xs tabular-nums text-muted-foreground">{completados} de {total} datos</span>
+        </div>
+        {editar && (
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+            <div className={cn("h-full rounded-full motion-safe:transition-[width] duration-200", lista ? "bg-emerald-500" : "bg-azul-marca")}
+              style={{ width: `${100 * completados / total}%` }} />
+          </div>
+        )}
+      </header>
+      <div className="scroll-sutil min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-sm [overflow-wrap:anywhere]">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 key={datos.nombre} className="text-lg leading-snug font-semibold motion-safe:animate-in motion-safe:fade-in">
+              {datos.nombre || "Proyecto sin nombre"}
+            </h3>
+            {fuente("nombre")}
+          </div>
+          {lapiz("nombre")}
+        </div>
+        {sugerencia && (
+          <div className="space-y-2 rounded-xl bg-blue-50 p-3 dark:bg-blue-950/40">
+            <h3 className="text-xs font-semibold">Nombre sugerido en la conversación</h3>
+            <p>{sugerencia.nombre}</p>
+            <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={sugerencia.usar}>
+              Usar este nombre
+            </Button>
+          </div>
+        )}
+        {editar && pendientes.length > 0 && (
+          <div className="space-y-1 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+            <h3 className="mb-2 text-xs font-semibold">Por completar o corregir</h3>
+            {pendientes.map((campo) => (
+              <div key={campo} className="flex items-center gap-2">
+                <CircleDashed className="shrink-0 text-muted-foreground" size={15} />
+                <button type="button" disabled={ocupado} onClick={() => editar(campo)}
+                  className="flex-1 py-1 text-left text-[13px] hover:underline">{etiquetas[campo]}</button>
+                <button type="button" disabled={ocupado} onClick={() => consultar?.(etiquetas[campo])}
+                  aria-label={`Consultar con Hugo sobre ${etiquetas[campo]}`}
+                  className="shrink-0 py-1 text-xs font-medium text-azul-marca hover:underline dark:text-blue-300">Con Hugo</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <dl className="space-y-1.5">
+          {filas.map(([campo, valor]) => valor?.trim() && (
+            <div key={campo} className="flex items-start gap-2">
+              <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">{campo === "municipios" ? "Ubicación" : etiquetas[campo]}</dt>
+              <dd key={valor} className="flex-1 py-1 font-medium motion-safe:animate-in motion-safe:fade-in">{valor}{fuente(campo as keyof MarcasAsistente)}</dd>
+              {lapiz(campo)}
+            </div>
+          ))}
+          {entidadNacional && <div><dt className="text-muted-foreground">Entidad nacional</dt><dd>{entidadNacional}</dd></div>}
+          {documentos > 0 && <div className="flex gap-3"><dt className="text-muted-foreground">Documentos</dt><dd>{documentos}</dd></div>}
+        </dl>
+        {editar && datos.descripcion && (
+          <div className="space-y-2 border-t pt-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">Problema y alcance</h3>
+              {lapiz("descripcion")}
+            </div>
+            <p key={datos.descripcion} className="leading-relaxed whitespace-pre-line text-slate-600 motion-safe:animate-in motion-safe:fade-in dark:text-slate-300">
+              {!expandida && datos.descripcion.length > 360 ? datos.descripcion.slice(0, 360) + "…" : datos.descripcion}
+            </p>
+            {fuente("descripcion")}
+            {datos.descripcion.length > 360 && (
+              <button type="button" aria-expanded={expandida} onClick={() => setExpandida(!expandida)} className="text-xs font-medium underline">
+                {expandida ? "Ver menos" : "Leer más"}
               </button>
             )}
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums",
-                lista
-                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
-                  : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300",
-              )}
-            >
-              {enConversacion ? (lista ? "Completa" : `${completados} de ${total} claves`) : `${completados}/${total}`}
-            </span>
-          </div>
-        </div>
-        {enConversacion && (
-          <div
-            aria-hidden="true"
-            className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10"
-          >
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-300",
-                lista ? "bg-emerald-500" : "bg-azul-marca",
-              )}
-              style={{ width: `${porcentaje}%` }}
-            />
           </div>
         )}
       </div>
-
-      {filas.length === 0 ? (
-        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-          {enConversacion
-            ? "A medida que converses con Hugo, aquí verás los datos que vaya reuniendo para tu ficha."
-            : "Completa los primeros campos para ver aquí la ficha resumida del proyecto."}
-        </p>
-      ) : (
-        <dl className="space-y-2.5 text-sm">
-          {filas.map(([etiqueta, valor, fuente]) => {
-            const notaFuente = etiquetaFuente(fuente);
-            return (
-              <div key={etiqueta} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3">
-                <dt className="text-xs text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-                <dd className="break-words text-xs font-medium text-slate-900 dark:text-slate-100">
-                  {valor}
-                  {notaFuente && (
-                    <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{notaFuente}</span>
-                  )}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-
-      {enConversacion && (
-        <>
-          <div className="space-y-1.5 border-t border-slate-100 pt-3.5 dark:border-white/8">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-medium text-slate-700 dark:text-slate-200">Problema y alcance</h3>
-              {fuenteDescripcion && (
-                <span className="text-[11px] text-muted-foreground">{fuenteDescripcion}</span>
-              )}
-            </div>
-            <p
-              className={cn(
-                "scroll-sutil max-h-44 overflow-y-auto pr-1 text-xs leading-relaxed whitespace-pre-line break-words",
-                datos.descripcion
-                  ? "text-slate-600 dark:text-slate-300"
-                  : "text-slate-400 dark:text-slate-500",
-              )}
-            >
-              {datos.descripcion || "Aquí se irá redactando la necesidad, los beneficiarios y el alcance del proyecto."}
-            </p>
-          </div>
-
-          <div
-            className={cn(
-              "space-y-2.5 rounded-xl border p-3.5 transition-colors",
-              lista
-                ? "border-blue-200/90 bg-blue-50/75 dark:border-blue-500/30 dark:bg-blue-950/35"
-                : "border-slate-200/80 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.03]",
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Siguiente paso
-              </span>
-              {lista && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-azul-marca dark:text-azul-claro-marca">
-                  <CheckCircle2 size={12} />
-                  Lista
-                </span>
-              )}
-            </div>
-            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              {lista
-                ? "Ya tienes los datos clave. Revisa la ficha completa para ajustar lo que necesites y crear el proyecto."
-                : "Cuando termines con Hugo, pasa a revisar la ficha para completar detalles y crear el proyecto."}
-            </p>
-            <Button
-              type="button"
-              variant={lista ? "default" : "secondary"}
-              disabled={ocupado}
-              onClick={onEditarDatos}
-              className={cn(
-                "h-9 w-full justify-between px-4",
-                !lista && "border border-blue-200/80 dark:border-blue-500/30",
-              )}
-            >
-              <span>Revisar ficha</span>
-              <ArrowRight size={15} />
-            </Button>
-          </div>
-        </>
+      {editar && (
+        <footer className="space-y-3 border-t p-4">
+          {lista && <p className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 size={16} /> Datos mínimos completos
+          </p>}
+          <Button type="button" disabled={ocupado} onClick={onEditarDatos} className="h-10 w-full rounded-xl">
+            Revisar ficha <ArrowRight size={16} />
+          </Button>
+        </footer>
       )}
     </section>
   );

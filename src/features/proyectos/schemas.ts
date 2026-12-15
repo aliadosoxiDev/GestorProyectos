@@ -78,7 +78,7 @@ export const camposProyectoSchema = z.object({
 type CamposProyecto = z.output<typeof camposProyectoSchema>;
 
 /** Lo que se exige fuera de ideación, con el mensaje para cada campo vacío. */
-const EXIGIDOS_AL_ESTRUCTURAR = {
+export const EXIGIDOS_AL_ESTRUCTURAR = {
   modalidad: "Elige la modalidad",
   opcion: "Elige la opción de vinculación",
   fase: "Elige la fase de presentación",

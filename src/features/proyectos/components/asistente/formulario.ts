@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TipoIntervencion } from "@/db/schema";
 import type { EstadoInicial } from "../../estados";
 import type { CampoLectura } from "../../lectura-expediente";
-import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, type crearProyectoSchema } from "../../schemas";
+import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, crearProyectoSchema, EXIGIDOS_AL_ESTRUCTURAR } from "../../schemas";
 import type { Tipologia } from "@/features/catalogos/tipologias";
 
 /** Etapa, origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
@@ -100,5 +100,32 @@ export function datosParaEstructurar(p: ProyectoEnIdeacion): DatosAsistente {
     lineaInversion: p.lineaInversion ?? "",
     tipoIntervencion: p.tipoIntervencion ?? "",
     tipologia: (p.tipologia ?? "") as Tipologia | "",
+  };
+}
+
+/** Hasta elegir etapa solo se cuentan los datos comunes. Los errores de campos opcionales también impiden crear. */
+export function progresoFicha(datos: DatosAsistente) {
+  const campos = new Set<CampoAsistente>(["estado", "origen", "nombre"]);
+  if (datos.estado === "ideacion") campos.add("descripcion");
+  else if (datos.estado) {
+    for (const campo of Object.keys(EXIGIDOS_AL_ESTRUCTURAR)) campos.add(campo as CampoAsistente);
+    if (!tipologiaValida(datos.lineaInversion || null, null)) campos.add("tipologia");
+  }
+
+  const validacion = crearProyectoSchema.safeParse(datos);
+  const pendientes = new Set<CampoAsistente>();
+  for (const campo of campos) {
+    if (!datos[campo]?.length) pendientes.add(campo);
+  }
+  for (const problema of validacion.error?.issues ?? []) {
+    const campo = problema.path[0] as CampoAsistente;
+    campos.add(campo);
+    pendientes.add(campo);
+  }
+  return {
+    total: campos.size,
+    completados: campos.size - pendientes.size,
+    pendientes: [...pendientes],
+    lista: validacion.success,
   };
 }

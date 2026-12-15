@@ -35,6 +35,23 @@ export const respuestaSchema = z.object({
 });
 export type Respuesta = z.infer<typeof respuestaSchema>;
 
+/** En borradores antiguos el nombre puede estar solo en la conversación. Se ofrece para confirmación manual. */
+export function nombreEnConversacion(mensajes: Mensaje[]) {
+  for (const mensaje of mensajes.slice(-20).reverse()) {
+    if (mensaje.autor !== "hugo") continue;
+    const citado = mensaje.texto.match(/\bnombre\b[^"“«.!?\n]{0,55}["“«]([^"”»\n]{3,300})["”»]/iu);
+    const nombre = citado?.[1].trim();
+    if (nombre && nombre.length >= 3) return nombre;
+  }
+}
+
+/** También filtra sugerencias de borradores anteriores. */
+export function sugerenciasBreves(opciones: string[]) {
+  const limpias = opciones.map((o) => o.trim()).filter((o) =>
+    o && o.length <= 56 && !/[^\p{Script=Latin}\p{Mark}\p{Number}\p{Punctuation}\p{Zs}%$+]|[—–;·]/u.test(o));
+  return [...new Set(limpias)].slice(0, 3);
+}
+
 /** Conserva una sola pregunta y descarta opciones ambiguas si el modelo mezcló temas. */
 export function mensajeDeHugo({ texto, opciones }: Pick<Respuesta, "texto" | "opciones">): Mensaje {
   const limpio = texto.replace(/\s*[—–;·]\s*/g, ", ").trim();
@@ -43,7 +60,7 @@ export function mensajeDeHugo({ texto, opciones }: Pick<Respuesta, "texto" | "op
   return {
     autor: "hugo",
     texto: limpio.slice(0, varias ? Math.min(fin + 1, 2500) : 2500),
-    opciones: varias ? [] : opciones.filter((o) => o.trim() && o.length <= 100).slice(0, 3),
+    opciones: varias ? [] : sugerenciasBreves(opciones),
   };
 }
 

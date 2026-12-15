@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AlertTriangle, Check, FileUpIcon, X } from "lucide-react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
@@ -35,6 +35,8 @@ type Estado =
  */
 export function LectorExpediente({
   archivos,
+  soltarRef,
+  bloqueado,
   onArchivos,
   onLeyendo,
   onInicio,
@@ -44,6 +46,8 @@ export function LectorExpediente({
   onUsarPropuesta,
   onDescartarPropuesta,
 }: {
+  soltarRef?: Ref<(transferencia: DataTransfer) => void>;
+  bloqueado?: boolean;
   archivos: ArchivoLeido[];
   onArchivos: (archivos: ArchivoLeido[]) => void;
   onLeyendo: (leyendo: boolean) => void;
@@ -70,6 +74,14 @@ export function LectorExpediente({
 
   // Al salir de la página se corta la lectura en curso.
   useEffect(() => () => lecturaRef.current?.abort(), []);
+
+  function soltar(transferencia: DataTransfer) {
+    if (ocupado || bloqueado) return;
+    archivosSoltados(transferencia)
+      .then(subirYLeer)
+      .catch(() => setErroresSubida(["No se pudo leer la carpeta. Intenta elegir los archivos con el botón."]));
+  }
+  useImperativeHandle(soltarRef, () => soltar);
 
   async function subirYLeer(seleccion: File[]) {
     const lista = seleccion.filter((a) => !esDeSistema(a.name));
@@ -216,10 +228,7 @@ export function LectorExpediente({
         onDrop={(e) => {
           e.preventDefault();
           setArrastrando(false);
-          if (ocupado) return;
-          archivosSoltados(e.dataTransfer)
-            .then(subirYLeer)
-            .catch(() => setErroresSubida(["No se pudo leer la carpeta. Intenta elegir los archivos con el botón."]));
+          soltar(e.dataTransfer);
         }}
         className={cn(
           "flex items-center gap-3 rounded-2xl border border-dashed border-slate-300/90 bg-white/85 px-4 py-3 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_8px_24px_rgb(15_23_42/0.05)] backdrop-blur-xs transition-all dark:border-white/15 dark:bg-[#1e2027]/85 dark:shadow-[0_0_0_1px_rgb(255_255_255/0.06),0_12px_32px_rgb(0_0_0/0.35)]",

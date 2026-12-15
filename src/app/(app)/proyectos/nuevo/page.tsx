@@ -9,8 +9,8 @@ export const metadata = { title: "Nuevo proyecto" };
 
 export default function NuevoProyectoPage() {
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3">
-      <h1 className="shrink-0 text-2xl font-semibold">
+    <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
+      <h1 className="shrink-0 text-xl font-semibold">
         <FoldText text="Nuevo proyecto" hoverRefold refoldRadius={60} />
       </h1>
       <Suspense fallback={<p>Preparando la ficha…</p>}><NuevoProyecto /></Suspense>
