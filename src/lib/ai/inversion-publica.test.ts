@@ -38,6 +38,16 @@ it("consulta todas las formas del municipio y del departamento según la fuente"
   expect(where({ fuente: "contratos", municipio: "San Andrés", departamento: "Antioquia" })).toContain("'SAN ANDRÉS DE CUERQUÍA'");
 });
 
+it("acota por el departamento del municipio para que un alias no traiga a un homónimo", () => {
+  const where = (f: Parameters<typeof consultaInversion>[0]) => consultaInversion(f).url.searchParams.get("$where");
+  // "SAN PEDRO" es alias de San Pedro de los Milagros y también municipio de Sucre y del Valle.
+  expect(where({ fuente: "contratos", municipio: "San Pedro de los Milagros" }))
+    .toContain("'SAN PEDRO') AND upper(departamento) in ('ANTIOQUIA')");
+  expect(where({ fuente: "secop1", municipio: "Manaure Balcón del Cesar" })).toContain("upper(departamento_entidad) in ('CESAR')");
+  // Un municipio fuera de la DIVIPOLA se consulta sin departamento.
+  expect(where({ fuente: "contratos", municipio: "O'Brien" })).not.toContain("departamento");
+});
+
 it("filtra UNSPSC según el nivel del código y el formato de cada fuente", () => {
   const where = (fuente: "secop1" | "contratos" | "paa", unspsc: string) => consultaInversion({ fuente, unspsc }).url.searchParams.get("$where");
   expect(where("contratos", "80110000")).toContain("like 'V1.8011%'");
@@ -119,7 +129,7 @@ it("filtra Obras por Impuestos y sector en proyectos y ejecución", () => {
 it("en proyectos resuelve el municipio con la localización y busca ahí el texto libre", () => {
   const { url, localizacion } = consultaInversion({ fuente: "proyectos", municipio: "Mocoa", sector: "Educación", consulta: "dotación" });
   expect(localizacion?.pathname).toBe("/resource/xikz-44ja.json");
-  expect(localizacion?.searchParams.get("$where")).toBe("upper(municipio) in ('MOCOA','SAN MIGUEL DE MOCOA','SAN MIGUEL AGREDA DE MOCOA') AND sector='Educación'");
+  expect(localizacion?.searchParams.get("$where")).toBe("upper(municipio) in ('MOCOA','SAN MIGUEL DE MOCOA','SAN MIGUEL AGREDA DE MOCOA') AND upper(departamento) in ('PUTUMAYO') AND sector='Educación'");
   expect(localizacion?.searchParams.get("$q")).toBe("dotación");
   expect(localizacion?.searchParams.get("$order")).toBe("bpin DESC");
   expect(url.searchParams.get("$q")).toBeNull();

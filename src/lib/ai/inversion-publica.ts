@@ -138,7 +138,12 @@ function condicionTerritorio(columna: string, campo: "municipio" | "departamento
  * territorio. `buscarInversion` cruza esos BPIN con los proyectos.
  */
 export function consultaInversion(entrada: Filtros) {
-  const f = filtrosInversion.parse(entrada);
+  const leidos = filtrosInversion.parse(entrada);
+  // Un alias puede ser el nombre de otro municipio: "San Pedro" de San Pedro de
+  // los Milagros también es San Pedro (Sucre). El departamento lo acota siempre.
+  const f = leidos.municipio && !leidos.departamento
+    ? { ...leidos, departamento: municipioConsultable(leidos.municipio).departamento ?? undefined }
+    : leidos;
   const fuente = fuentes[f.fuente];
   const bpins = listaBpin(f.bpin);
   const varios = bpins.length > 1;
