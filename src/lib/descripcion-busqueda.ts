@@ -12,6 +12,9 @@ export function descripcionBusqueda(herramienta: string, entrada: unknown): stri
   const consulta = leer("query") || leer("consulta");
   const bpin = Array.isArray(datos.bpin) ? datos.bpin.filter((b) => typeof b === "string").join(", ") : leer("bpin");
   if (herramienta === "consultar_unspsc") return consulta ? "UNSPSC, " + consulta : null;
+  if (herramienta === "consultar_acuerdo_marco") {
+    return consulta ? ["Acuerdo marco de dotaciones escolares", consulta, leer("municipio")].filter(Boolean).join(", ") : null;
+  }
   if (herramienta !== "consultar_inversion_publica") return consulta || null;
   const fuente = leer("fuente");
   if (!Object.hasOwn(nombres, fuente)) return null;

@@ -9,6 +9,7 @@ import { transcribirPdf } from "./ocr";
 import { buscarInversion, consultaInversion, filtrosInversion } from "./inversion-publica";
 import { recuperar } from "./recuperacion";
 import { buscarUnspsc } from "./unspsc";
+import { consultarAcuerdoMarco } from "./acuerdos-marco";
 import { datosAbiertos } from "./datos-abiertos";
 import { crearFragmento, seleccionar, type DocumentoWeb, type Fragmento } from "./lectura-web";
 import { htmlATexto } from "@/lib/documentos/texto-office";
@@ -413,6 +414,31 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
       description: "Consulta el catálogo local de clases UNSPSC derivado de SECOP I por tema o código. Devuelve clases, no valida productos individuales.",
       inputSchema: z.object({ consulta: z.string().trim().min(2).max(80) }),
       execute: async ({ consulta }) => ({ clases: buscarUnspsc(consulta) }),
+    }),
+    consultar_acuerdo_marco: tool({
+      description:
+        "Consulta el catálogo del Acuerdo Marco de Precios Dotaciones Escolares III de Colombia Compra Eficiente: mobiliario escolar, " +
+        "ambientes completos como aulas, laboratorios, bibliotecas y comedores, residencias escolares, menaje y equipos de cocina, " +
+        "mobiliario administrativo y de enfermería. Devuelve, para la región y la zona de entrega del municipio, el precio de cada proveedor " +
+        "con su mínimo, mediana y máximo. Son precios techo en pesos, antes de IVA, con transporte, entrega e instalación. " +
+        "Busca por palabras del ítem o por su código de tres dígitos. Cita la URL y el identificador E- del ítem.",
+      inputSchema: z.object({
+        consulta: z.string().trim().min(2).max(120).describe("Palabras del ítem, por ejemplo aula primaria o silla docente, o su código"),
+        municipio: z.string().trim().min(2).max(80).describe("Municipio donde se entrega la dotación"),
+        departamento: z.string().trim().min(2).max(80).optional(),
+      }),
+      execute: async (filtros) => {
+        try {
+          const { documentos, ...detalle } = consultarAcuerdoMarco(filtros);
+          return {
+            ...detalle,
+            items: documentos.map((doc) => entregar(doc, {}).texto),
+            ...(!documentos.length && { error: "Ningún ítem del catálogo coincide con precio en esa ubicación. Prueba otras palabras" }),
+          };
+        } catch (err) {
+          return { error: err instanceof Error ? err.message : "No se pudo consultar el acuerdo marco" };
+        }
+      },
     }),
     consultar_inversion_publica: tool({
       description:

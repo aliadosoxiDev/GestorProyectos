@@ -46,6 +46,7 @@ test/arquitectura.test.ts   Reglas de estructura que hace cumplir el build
 test/migraciones.test.ts    Integridad del journal de Drizzle
 test/db/                    Base desechable y fixtures de los tests contra Postgres (*.db.test.ts)
 docs/                       Arquitectura, decisiones, incidentes y planes (índice en docs/README.md)
+contenido/acuerdos-marco/   Catálogos de precios de Colombia Compra Eficiente (`pnpm acuerdos:actualizar`)
 contenido/requisitos/       Carga inicial del catálogo de requisitos (JSON). Luego se edita en /requisitos
 contenido/referencia/       Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`; originales a Storage con `pnpm referencia:subir`)
 drizzle/                    Migraciones SQL generadas

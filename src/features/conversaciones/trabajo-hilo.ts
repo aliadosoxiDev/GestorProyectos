@@ -32,6 +32,7 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
   switch (l.toolName) {
     case "consultar_inversion_publica":
     case "consultar_unspsc":
+    case "consultar_acuerdo_marco":
     case "consultar_datos_abiertos":
     case "web_search":
     case "buscar_web": {

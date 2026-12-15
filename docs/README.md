@@ -54,6 +54,10 @@ se crea con su primer documento.
 - [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
 - [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores](producto/criterios.md)
 
+### Referencia
+
+- [Precios de acuerdos marco de Colombia Compra Eficiente](referencia/precios-acuerdos-marco.md)
+
 ### Operaciones
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)

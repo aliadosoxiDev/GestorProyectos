@@ -42,6 +42,7 @@
     "docs:check": "tsx scripts/revisar-docs.ts",
     "fuentes:verificar": "node --conditions=react-server --import tsx scripts/verificar-fuentes.ts",
     "indices:actualizar": "tsx scripts/indices-dane.ts",
+    "acuerdos:actualizar": "tsx scripts/acuerdos-marco.ts",
     "referencia:extraer": "tsx --conditions=react-server scripts/referencia-extraer.ts",
     "referencia:subir": "tsx scripts/con-entorno.ts .env.local no-produccion tsx scripts/referencia-subir.ts",
     "referencia:subir:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx scripts/referencia-subir.ts",
