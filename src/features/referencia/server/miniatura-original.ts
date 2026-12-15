@@ -3,33 +3,35 @@ import mammoth from "mammoth";
 import { extractImages, getDocumentProxy } from "unpdf";
 import { Util } from "unpdf/pdfjs";
 import * as XLSX from "xlsx";
+import { recortarHtml } from "@/lib/documentos/recortar-html";
 import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
-import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
+import { descargarDocumento } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
 import { leerTexto } from "./indice";
 import type { DocumentoReferencia } from "./referencia";
-import type { ResultadoVista } from "./vista-original";
+import { ES_IMAGEN, ES_TEXTO, escapar, extensionDe } from "./vista-original";
 
 const ANCHO_MINIATURA = 720;
 const ALTO_PDF_MAX = 1100;
 const MAX_FILAS_MINIATURA = 24;
 const MAX_COLUMNAS_MINIATURA = 10;
 const MAX_IMAGEN_BYTES = 2_500_000;
+/** De un Word basta el comienzo: la tarjeta muestra unos 180 px de la primera página. */
+const MAX_HTML_WORD = 12_000;
+const MAX_IMAGENES_WORD = 2;
+const MAX_IMAGEN_WORD_BYTES = 400_000;
 
-const CSP_MINIATURA = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https: http:; frame-ancestors 'self'";
+/** Las imágenes van incrustadas: una URL firmada vencería antes que la caché de la miniatura. */
+const CSP_MINIATURA = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'";
 
-const ES_IMAGEN = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
-const ES_TEXTO = new Set([".txt", ".md", ".json"]);
-
-function extensionDe(nombre: string) {
-  const i = nombre.lastIndexOf(".");
-  return i >= 0 ? nombre.slice(i).toLowerCase() : "";
-}
-
-function escapar(texto: string) {
-  return texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
+const MIME_POR_EXTENSION: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
 
 function respuestaMiniatura(html: string) {
   return new Response(html, {
@@ -211,7 +213,7 @@ async function miniaturaDesdeTexto(doc: DocumentoReferencia): Promise<string> {
   return `<div class="documento">${parrafos || `<h1>${escapar(doc.titulo)}</h1>`}</div>`;
 }
 
-function envolverPaginaMiniatura(titulo: string, cuerpo: string, modo: "pdf" | "word" | "excel" | "texto") {
+function envolverPaginaMiniatura(titulo: string, cuerpo: string) {
   return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escapar(titulo)}</title>
 <style>
   :root { color-scheme: light; }
@@ -234,30 +236,50 @@ function envolverPaginaMiniatura(titulo: string, cuerpo: string, modo: "pdf" | "
   .hoja td, .hoja th { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hoja tr:first-child td, .hoja th { background: #ecfdf5; font-weight: 600; color: #064e3b; }
   .texto-plano { margin: 0; padding: 28px 32px; white-space: pre-wrap; word-break: break-word; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #1e293b; }
-  ${modo === "pdf" ? "" : ""}
 </style></head><body>${cuerpo}</body></html>`;
+}
+
+/**
+ * Convierte el Word solo hasta lo que cabe en la tarjeta: a lo sumo dos
+ * imágenes pequeñas (logos, encabezados) y el HTML cortado al cierre de un
+ * párrafo, para no mandar el documento entero con todas sus figuras.
+ */
+async function htmlDeWordMiniatura(bytes: Uint8Array): Promise<string> {
+  let imagenes = 0;
+  const { value } = await mammoth.convertToHtml(
+    { buffer: Buffer.from(bytes) },
+    {
+      convertImage: mammoth.images.imgElement(async (imagen) => {
+        if (imagenes >= MAX_IMAGENES_WORD) return { src: "" };
+        const datos = await imagen.readAsBuffer();
+        if (datos.byteLength > MAX_IMAGEN_WORD_BYTES) return { src: "" };
+        imagenes++;
+        return { src: `data:${imagen.contentType};base64,${datos.toString("base64")}` };
+      }),
+    },
+  );
+  // Las imágenes descartadas quedan con `src` vacío: se quitan para que no aparezcan rotas.
+  return recortarHtml(value.replace(/<img [^>]*src=""[^>]*>/g, ""), MAX_HTML_WORD);
+}
+
+function htmlDeImagenMiniatura(bytes: Uint8Array, mime: string) {
+  const src = `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+  return `<div style="width:${ANCHO_MINIATURA}px;height:540px;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px"><img alt="" src="${src}" style="max-width:100%;max-height:100%;object-fit:contain" /></div>`;
 }
 
 /**
  * Genera una vista previa en miniatura a 720 px de ancho para las tarjetas de
  * la biblioteca: Word y Excel desde su formato real, PDF con la página 1
- * reconstruida (incluyendo escaneos), y respaldo al texto extraído si hace falta.
+ * reconstruida (incluyendo escaneos), imágenes incrustadas, y respaldo al
+ * texto extraído si el original no está o falla la conversión.
  */
-export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<ResultadoVista> {
+export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Response> {
   const storagePath = doc.subido?.storagePath ?? rutaOriginal(doc);
   const mimeType = doc.subido?.mimeType;
   const ext = extensionDe(doc.archivo);
+  const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
 
-  if (mimeType?.startsWith("image/") || ES_IMAGEN.has(ext)) {
-    try {
-      const url = await crearUrlDeVista(storagePath);
-      const html = `<div style="width:${ANCHO_MINIATURA}px;height:540px;background:#fff;display:flex;align-items:center;justify-content:center;padding:16px"><img alt="" src="${escapar(url)}" style="max-width:100%;max-height:100%;object-fit:contain" /></div>`;
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, html, "texto")) };
-    } catch {
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, await miniaturaDesdeTexto(doc), "texto")) };
-    }
-  }
-
+  const esImagen = mimeType?.startsWith("image/") || ES_IMAGEN.has(ext);
   const esPdf = mimeType === "application/pdf" || ext === ".pdf";
   const esExcel = mimeType === MIME_EXCEL || ext === ".xlsx";
   const esWord = mimeType === MIME_WORD || ext === ".docx";
@@ -267,34 +289,23 @@ export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Resul
   try {
     const bytes = await descargarDocumento(storagePath);
 
-    if (esPdf) {
-      const cuerpo = await htmlDePdfMiniatura(bytes);
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "pdf")) };
-    }
-    if (esExcel) {
-      const cuerpo = `<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`;
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "excel")) };
-    }
-    if (esCsv) {
-      const cuerpo = `<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`;
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo, "excel")) };
-    }
-    if (esWord) {
-      const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
-      return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, `<div class="documento">${value}</div>`, "word")) };
-    }
-    if (esTexto) {
-      const texto = decodificarTexto(bytes).slice(0, 3000);
-      return {
-        respuesta: respuestaMiniatura(
-          envolverPaginaMiniatura(doc.titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, "texto"),
-        ),
-      };
+    if (esImagen) {
+      const mime = mimeType?.startsWith("image/") ? mimeType : MIME_POR_EXTENSION[ext];
+      if (mime && bytes.byteLength <= MAX_IMAGEN_BYTES) return pagina(htmlDeImagenMiniatura(bytes, mime));
+    } else if (esPdf) {
+      return pagina(await htmlDePdfMiniatura(bytes));
+    } else if (esExcel) {
+      return pagina(`<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`);
+    } else if (esCsv) {
+      return pagina(`<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`);
+    } else if (esWord) {
+      return pagina(`<div class="documento">${await htmlDeWordMiniatura(bytes)}</div>`);
+    } else if (esTexto) {
+      return pagina(`<pre class="texto-plano">${escapar(decodificarTexto(bytes).slice(0, 3000))}</pre>`);
     }
   } catch (err) {
     console.warn(`miniatura: usando respaldo de texto para ${doc.id}:`, err);
   }
 
-  const respaldo = await miniaturaDesdeTexto(doc);
-  return { respuesta: respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, respaldo, esExcel ? "excel" : "word")) };
+  return pagina(await miniaturaDesdeTexto(doc));
 }

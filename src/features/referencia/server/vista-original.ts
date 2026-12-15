@@ -16,13 +16,13 @@ const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame
 
 export type ResultadoVista = { redirigir: string } | { respuesta: Response };
 
-function extensionDe(nombre: string) {
+export function extensionDe(nombre: string) {
   const i = nombre.lastIndexOf(".");
   return i >= 0 ? nombre.slice(i).toLowerCase() : "";
 }
 
-const ES_IMAGEN = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
-const ES_TEXTO = new Set([".txt", ".md", ".json"]);
+export const ES_IMAGEN = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+export const ES_TEXTO = new Set([".txt", ".md", ".json"]);
 
 /**
  * Prepara la vista previa en el navegador de un archivo en Storage: los PDF e
@@ -140,7 +140,7 @@ function htmlDeCsv(bytes: Uint8Array) {
   return `<div class="tabla-wrap">${XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" })}</div>`;
 }
 
-function escapar(texto: string) {
+export function escapar(texto: string) {
   return texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
