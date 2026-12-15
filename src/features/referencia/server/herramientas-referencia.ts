@@ -69,12 +69,11 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
       description:
         "Busca palabras en toda la biblioteca de referencia de Aliados Oxi y devuelve los fragmentos donde aparecen, con documento y página. " +
         "Úsala cuando no sepas en qué documento o numeral está algo (por ejemplo 'certificado uso del suelo' o 'póliza de cumplimiento'). " +
-        "Busca sin tildes y por conceptos si faltan coincidencias. Usa la huella para comprobar la versión al leer. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
+        "Busca sin tildes, da más peso a las palabras poco comunes y encuentra también términos afines (pupitre y mobiliario, póliza y garantía). Usa la huella para comprobar la versión al leer. Para leer el contexto completo, llama a leerReferencia con el `documento` y el `desde` del fragmento. " +
         "Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. " +
         "Si la pregunta es qué exige la norma, filtra con `tipos` (por ejemplo ['normativa', 'lista', 'concepto']): así los ejemplos de proyectos no ocupan los resultados.",
       inputSchema: z.object({
         consulta: z.string().trim().min(2).max(300).describe("Palabras a buscar, como aparecerían en la norma."),
-        porConceptos: z.boolean().optional().describe("Busca por significado aunque haya coincidencias literales"),
         documento: z.string().optional().describe("Id de un documento o sección del índice para buscar solo ahí."),
         tipos: z
           .array(z.enum(TIPOS_REFERENCIA))
@@ -83,7 +82,7 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
             "Busca solo en estos tipos de documento: normativa, lista (de verificación), plantilla, ejemplo (proyectos y diagnósticos diligenciados) o concepto (de asesores y del equipo). Sin este campo busca en todos.",
           ),
       }),
-      execute: async ({ consulta, documento, tipos, porConceptos }) => {
+      execute: async ({ consulta, documento, tipos }) => {
         const indice = await obtenerIndice();
         const piezas = documento
           ? [resolverPieza(indice, { ...opciones, id: documento })].filter((p) => p !== null)
@@ -105,7 +104,7 @@ export function herramientasReferencia({ modalidad }: { modalidad: Modalidad | n
           const texto = porRuta.get(pieza.ruta);
           return texto === undefined ? [] : [{ pieza, texto }];
         });
-        return buscarEnBiblioteca(textos, consulta, { porConceptos });
+        return buscarEnBiblioteca(textos, consulta);
       },
     }),
   };

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { consultasRecuperacion, type ConsultaEsperada } from "@test/fixtures/consultas-recuperacion";
-import { fragmentar, recuperar, type TextoConsultable } from "@/lib/ai/recuperacion";
+import { fragmentar, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { buscarEnBiblioteca } from "./buscar-en-biblioteca";
 
 /**
@@ -10,14 +10,9 @@ import { buscarEnBiblioteca } from "./buscar-en-biblioteca";
  * `pnpm eval:recuperacion` imprime el detalle por pregunta. Los mínimos
  * evitan retrocesos: si una mejora los supera, se suben.
  *
- * La herramienta prueba primero la búsqueda literal y solo usa BM25 si esa no
- * encuentra nada. Se mide ese camino, que es lo que recibe el modelo, y aparte
- * BM25 solo para saber cuánto aportaría si ordenara siempre.
+ * Se mide `buscarEnBiblioteca`, el mismo camino de la herramienta, sin embeddings.
  */
-const MINIMOS = {
-  herramienta: { aciertosEn8: 0.5, mrr: 0.31 },
-  bm25: { aciertosEn8: 0.72, mrr: 0.42 },
-};
+const MINIMOS = { aciertosEn8: 0.72, mrr: 0.42 };
 
 const RAIZ = path.resolve(import.meta.dirname, "../../../../contenido/referencia/textos");
 const textos: TextoConsultable[] = readdirSync(RAIZ, { recursive: true, encoding: "utf8" })
@@ -59,15 +54,9 @@ describe("evaluación de la búsqueda en la biblioteca", () => {
     expect(faltantes.map((c) => c.consulta)).toEqual([]);
   });
 
-  it("la herramienta ubica los pasajes esperados entre los primeros resultados", async () => {
-    const resumen = await medir("Herramienta (literal y BM25)", (consulta) => buscarEnBiblioteca(piezas, consulta, { vectorizar: null }));
-    expect(resumen.aciertosEn8).toBeGreaterThanOrEqual(MINIMOS.herramienta.aciertosEn8);
-    expect(resumen.mrr).toBeGreaterThanOrEqual(MINIMOS.herramienta.mrr);
-  });
-
-  it("BM25 solo ubica los pasajes esperados entre los primeros resultados", async () => {
-    const resumen = await medir("BM25 solo", (consulta) => recuperar(textos, consulta, 8, null));
-    expect(resumen.aciertosEn8).toBeGreaterThanOrEqual(MINIMOS.bm25.aciertosEn8);
-    expect(resumen.mrr).toBeGreaterThanOrEqual(MINIMOS.bm25.mrr);
+  it("ubica los pasajes esperados entre los primeros resultados", async () => {
+    const resumen = await medir("Recuperación", (consulta) => buscarEnBiblioteca(piezas, consulta, { vectorizar: null }));
+    expect(resumen.aciertosEn8).toBeGreaterThanOrEqual(MINIMOS.aciertosEn8);
+    expect(resumen.mrr).toBeGreaterThanOrEqual(MINIMOS.mrr);
   });
 });

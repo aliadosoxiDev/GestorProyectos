@@ -22,13 +22,6 @@ import {
  */
 export const CARACTERES_POR_LECTURA = 30_000;
 
-/** Resultados de una búsqueda: bastan para ubicar el numeral y leerlo después. */
-export const RESULTADOS_BUSQUEDA = 8;
-
-/** Líneas de contexto antes y después de cada coincidencia. */
-const CONTEXTO_ANTES = 2;
-const CONTEXTO_DESPUES = 6;
-
 const formatoNumero = (n: number) => n.toLocaleString("es-CO");
 
 /** Sin tildes, minúsculas y espacios simples: "Educación  Pública" y "educacion publica" coinciden. */
@@ -268,84 +261,4 @@ export function leerTramo(
     ...(falta > 0 ? { siguiente: fin } : {}),
     ...(avisos.length > 0 ? { aviso: avisos.join(" ") } : {}),
   };
-}
-
-export type Coincidencia = {
-  documento: string;
-  titulo: string;
-  pagina: number | null;
-  /** Carácter donde empieza el fragmento: se pasa como `desde` para leer desde ahí. */
-  desde: number;
-  fragmento: string;
-};
-
-/** Palabras de la consulta que sirven para buscar: sin tildes y de 3 letras o más. */
-function terminos(consulta: string): string[] {
-  return [...new Set(normalizar(consulta).split(/[^a-z0-9ñ]+/).filter((t) => t.length >= 3))];
-}
-
-/**
- * Búsqueda literal (sin tildes ni mayúsculas) en los textos de la biblioteca.
- * Puntúa cada línea por cuántas palabras de la consulta aparecen en ella y las
- * dos siguientes, y devuelve los mejores fragmentos con su página. Para este
- * tamaño (1,3 millones de caracteres) no hace falta un índice semántico.
- */
-export function buscarEnTextos(
-  textos: Array<{ pieza: Pick<PiezaReferencia, "id" | "titulo">; texto: string }>,
-  consulta: string,
-  max = RESULTADOS_BUSQUEDA,
-): Coincidencia[] {
-  const ts = terminos(consulta);
-  if (ts.length === 0) return [];
-  // Con pocas palabras se piden todas. Con más, al menos el 60 %.
-  const minimo = ts.length <= 2 ? ts.length : Math.ceil(ts.length * 0.6);
-
-  type Candidata = { pieza: Pick<PiezaReferencia, "id" | "titulo">; texto: string; linea: number; puntaje: number; inicios: number[]; lineas: string[] };
-  const candidatas: Candidata[] = [];
-  for (const { pieza, texto } of textos) {
-    const lineas = texto.split("\n");
-    const norm = lineas.map(normalizar);
-    const inicios: number[] = [];
-    let acc = 0;
-    for (const l of lineas) {
-      inicios.push(acc);
-      acc += l.length + 1;
-    }
-    for (let i = 0; i < lineas.length; i++) {
-      if (!norm[i] || ES_INDICE.test(lineas[i])) continue;
-      const ventana = `${norm[i]} ${norm[i + 1] ?? ""} ${norm[i + 2] ?? ""}`;
-      const puntaje = ts.filter((t) => ventana.includes(t)).length;
-      // La palabra debe estar en esta línea, no solo en las siguientes: evita repetir el mismo tramo.
-      if (puntaje >= minimo && ts.some((t) => norm[i].includes(t))) {
-        candidatas.push({ pieza, texto, linea: i, puntaje, inicios, lineas });
-      }
-    }
-  }
-
-  candidatas.sort((a, b) => b.puntaje - a.puntaje);
-  const elegidas: Candidata[] = [];
-  for (const c of candidatas) {
-    if (elegidas.length >= max) break;
-    // Una coincidencia que cae dentro del fragmento de otra ya elegida no aporta.
-    const solapa = elegidas.some(
-      (e) => e.pieza.id === c.pieza.id && Math.abs(e.linea - c.linea) <= CONTEXTO_ANTES + CONTEXTO_DESPUES,
-    );
-    if (!solapa) elegidas.push(c);
-  }
-
-  return elegidas.map((c) => {
-    const desdeLinea = Math.max(0, c.linea - CONTEXTO_ANTES);
-    const hastaLinea = Math.min(c.lineas.length, c.linea + CONTEXTO_DESPUES + 1);
-    const desde = c.inicios[desdeLinea];
-    return {
-      documento: c.pieza.id,
-      titulo: c.pieza.titulo,
-      pagina: paginaEn(c.texto, c.inicios[c.linea]),
-      desde,
-      fragmento: c.lineas
-        .slice(desdeLinea, hastaLinea)
-        .filter((l) => !MARCA_PAGINA.test(l.trim()))
-        .join("\n"),
-    };
-  });
 }

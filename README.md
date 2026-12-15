@@ -273,8 +273,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 - **Búsqueda por conceptos**. El chat de proyecto permite buscar y ampliar tramos
   del texto extraído con `buscarEnExpediente` y `leerExpediente`, incluso si el
   mensaje inicial solo incluyó una muestra. Solo usa los documentos del turno.
-  En biblioteca, `buscarEnReferencia` conserva la búsqueda literal y recurre
-  a conceptos cuando no hay coincidencias o al pedir `porConceptos`. La huella
+  En biblioteca, `buscarEnReferencia` ordena siempre con BM25, igual que el
+  expediente. La búsqueda literal que iba primero acertaba menos. La huella
   del texto permite comprobar la versión antes de ampliar una lectura.
   Las búsquedas devuelven `sinCobertura` con las palabras de la consulta que
   ningún resultado contiene, ni literal ni por concepto, para que el modelo

@@ -17,10 +17,11 @@ un fragmento se comprueban el identificador del documento y la huella del texto.
 menor peso y pares de palabras contiguas de la consulta. La frase literal completa va primero.
 `pnpm eval:recuperacion` mide la calidad con preguntas sobre la biblioteca de referencia
 (`test/fixtures/consultas-recuperacion.ts`) y la prueba falla si baja de los mínimos.
-Mide dos cosas: el camino de `buscarReferencia` (`buscarEnBiblioteca`: la búsqueda literal
-y BM25 solo si la literal no encuentra nada) y BM25 solo. En diciembre de 2026 la literal
-respondía 19 de 22 preguntas y la herramienta acertaba entre los ocho primeros en 50 %,
-frente a 73 % de BM25 solo.
+Mide `buscarEnBiblioteca`, el mismo camino de `buscarEnReferencia`. Hasta diciembre de 2026
+la herramienta probaba primero una búsqueda literal y BM25 solo si esa no encontraba nada. La
+literal respondía 19 de 22 preguntas y acertaba entre los ocho primeros en 50 %, frente a 73 %
+de BM25. Darle puntos extra a la coincidencia literal dentro de BM25 tampoco mejoraba, así que
+se quitó.
 Si se configura un servicio de embeddings, se le envían la consulta y hasta 24 fragmentos
 para reordenarlos. Si falla se usa el resultado local. El chat de cartera no recibe las
 herramientas del expediente.

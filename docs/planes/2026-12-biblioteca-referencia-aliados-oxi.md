@@ -101,8 +101,9 @@ bajo demanda con dos herramientas (`src/features/referencia/server/herramientas-
   `desdeTexto` empieza en un numeral o título, fuera de la tabla de contenido. Si falta texto,
   la respuesta dice desde dónde seguir y le pide al modelo no concluir que algo no está.
 - `buscarEnReferencia(consulta, documento?, tipos?)` busca palabras sin tildes en toda la biblioteca y
-  devuelve fragmentos con documento, página y el `desde` para leerlos completos. A este tamaño
-  (1,3 millones de caracteres) una búsqueda literal basta y no hace falta un índice semántico.
+  devuelve fragmentos con documento, página y el `desde` para leerlos completos. Empezó como
+  búsqueda literal. Desde diciembre de 2026 ordena con BM25 y grupos de conceptos, sin índice
+  semántico (ver `docs/arquitectura/expediente-en-el-contexto.md`).
   `tipos` limita la búsqueda (por ejemplo a normativa, listas y conceptos) para que los proyectos
   de ejemplo subidos a la biblioteca no ocupen los 8 resultados. Los textos subidos desde la app
   se traen en una sola consulta (`leerTextos`), no uno por archivo.

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  buscarEnTextos,
   indiceParaPrompt,
   leerTramo,
   piezasConsultables,
@@ -157,39 +156,5 @@ describe("leerTramo", () => {
     const l = leerTramo(texto, { desdeTexto: "9.9 no existe" });
     expect(l.texto.startsWith("[Página 3]")).toBe(true);
     expect(l.aviso).toContain("no aparece");
-  });
-});
-
-describe("buscarEnTextos", () => {
-  const pieza = (id: string): PiezaReferencia => ({ id, titulo: id, tipo: "normativa", version: null, paginas: null, tokens: 0, ruta: "" });
-
-  it("encuentra sin tildes, da la página y el `desde` para leer", () => {
-    const texto = ["[Página 10]", "otra cosa", "[Página 11]", "Certificado de uso del suelo expedido", "por planeación."].join("\n");
-    const [r] = buscarEnTextos([{ pieza: pieza("a"), texto }], "certificado uso del suelo");
-    expect(r.documento).toBe("a");
-    expect(r.pagina).toBe(11);
-    expect(r.fragmento).toContain("Certificado de uso del suelo");
-    expect(r.fragmento).not.toContain("[Página");
-    expect(texto.slice(r.desde)).toContain("Certificado");
-  });
-
-  it("no repite coincidencias del mismo tramo y respeta el máximo", () => {
-    const texto = Array.from({ length: 200 }, (_, i) => `póliza de cumplimiento ${i}`).join("\n");
-    const r = buscarEnTextos([{ pieza: pieza("a"), texto }], "póliza cumplimiento", 5);
-    expect(r).toHaveLength(5);
-    // Ninguna línea sale en dos fragmentos.
-    const lineas = r.flatMap((x) => x.fragmento.split("\n"));
-    expect(new Set(lineas).size).toBe(lineas.length);
-  });
-
-  it("encuentra los requisitos sectoriales reales en la biblioteca", () => {
-    const piezas = piezasConsultables(INDICE, "chat", "oxi_reconstruccion");
-    const r = buscarEnTextos(piezas.map((p) => ({ pieza: p, texto: leer(p) })), "infraestructura educativa");
-    expect(r.length).toBeGreaterThan(0);
-    expect(r.some((x) => x.documento === `${ANEXO_1}/04-educacion-publica`)).toBe(true);
-  });
-
-  it("sin palabras útiles no devuelve nada", () => {
-    expect(buscarEnTextos([{ pieza: pieza("a"), texto: "de la y" }], "de la")).toEqual([]);
   });
 });
