@@ -23,6 +23,12 @@ export const documentosBiblioteca = pgTable("documentos_biblioteca", {
    */
   bpin: text("bpin"),
   /**
+   * Nombre corto del proyecto del que sale el archivo, en los proyectos de la
+   * firma, los aprobados y las observaciones. La biblioteca agrupa por él los
+   * archivos de un mismo proyecto en una subcarpeta.
+   */
+  proyecto: text("proyecto"),
+  /**
    * True mientras nadie ha confirmado la categoría, el título y el alcance: el
    * archivo nace así y queda así si Hugo no lo pudo clasificar (escaneado,
    * formato que no lee, clasificación fallida). Lo apagan Hugo al ubicarlo o

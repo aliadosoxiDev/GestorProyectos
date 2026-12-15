@@ -14,6 +14,7 @@ import {
   ORDEN_CATEGORIAS,
   ORIGENES,
   categoriaDe,
+  esCategoriaDeProyecto,
   formatoDe,
   type CategoriaBiblioteca,
   type OrigenBiblioteca,
@@ -35,6 +36,8 @@ export type ArchivoBiblioteca = {
   archivo: string;
   version: string | null;
   bpin: string | null;
+  /** Subcarpeta de proyecto, solo en las categorías de proyectos. */
+  proyecto: string | null;
   formato: string;
   extension: string;
   categoria: CategoriaBiblioteca;
@@ -64,6 +67,7 @@ export type ArchivoBiblioteca = {
     categoria: CategoriaBiblioteca;
     version: string;
     bpin: string;
+    proyecto: string;
     modalidades: Modalidad[];
     opciones: OpcionVinculacion[];
     fases: FaseProyecto[];
@@ -108,6 +112,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     archivo: doc.archivo,
     version: doc.version,
     bpin: doc.bpin ?? null,
+    proyecto: esCategoriaDeProyecto(categoria) ? (doc.proyecto ?? null) : null,
     ...formatoDe(doc.archivo),
     categoria,
     categoriaNombre: CATEGORIAS[categoria].nombre,
@@ -127,6 +132,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
           categoria,
           version: doc.version ?? "",
           bpin: doc.bpin ?? "",
+          proyecto: doc.proyecto ?? "",
           modalidades: doc.modalidades ?? [],
           opciones: doc.opciones ?? [],
           fases: doc.fases ?? [],

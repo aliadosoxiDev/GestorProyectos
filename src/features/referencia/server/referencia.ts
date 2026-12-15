@@ -27,6 +27,8 @@ export type DocumentoReferencia = {
   version: string | null;
   /** BPIN del proyecto, en los proyectos aprobados y las observaciones subidos desde la app. */
   bpin?: string;
+  /** Proyecto del que sale, en los mismos documentos que el BPIN. */
+  proyecto?: string;
   usos: UsoReferencia[];
   modalidades?: Modalidad[];
   /** Sin el campo, aplica a todas. Las listas de verificación de la ART son de una opción y una fase. */

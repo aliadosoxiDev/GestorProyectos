@@ -13,10 +13,7 @@ import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { actualizarDocumentoBiblioteca } from "../actions";
-import { CATEGORIAS, ORDEN_CATEGORIAS } from "../categorias";
-
-/** Las categorías de proyectos llevan BPIN: Hugo lo cita al aprender criterios. */
-const CON_BPIN = new Set<CategoriaBiblioteca>(["propios", "aprobados", "observaciones"]);
+import { CATEGORIAS, ORDEN_CATEGORIAS, esCategoriaDeProyecto } from "../categorias";
 import { metadatosBibliotecaSchema, type ErroresBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 
@@ -26,6 +23,7 @@ type Campos = {
   categoria: CategoriaBiblioteca;
   version: string;
   bpin: string;
+  proyecto: string;
   modalidades: Modalidad[];
   opciones: OpcionVinculacion[];
   fases: FaseProyecto[];
@@ -44,22 +42,28 @@ const resumen = (todas: string) => (marcadas: readonly { label: ReactNode }[], t
  * Ajusta los datos o la ubicación de un archivo ya subido a la biblioteca
  * (por ejemplo, si el equipo quiere afinar lo que Hugo clasificó). Se monta
  * con `key` por documento, así que cada apertura parte de sus datos.
+ * `proyectos` son los nombres que ya tienen subcarpeta: se sugieren al
+ * escribir el proyecto para que el archivo caiga en la misma.
  */
 export function FormularioDocumento({
   abierto,
   onAbierto,
   documento,
+  proyectos = [],
 }: {
   abierto: boolean;
   onAbierto: (abierto: boolean) => void;
   documento: ArchivoBiblioteca;
+  proyectos?: string[];
 }) {
+  const idSugerencias = useId();
   const [campos, setCampos] = useState<Campos>({
     titulo: documento.titulo,
     descripcion: documento.descripcion,
     categoria: documento.subido?.categoria ?? documento.categoria,
     version: documento.subido?.version ?? documento.version ?? "",
     bpin: documento.subido?.bpin ?? documento.bpin ?? "",
+    proyecto: documento.subido?.proyecto ?? documento.proyecto ?? "",
     modalidades: documento.subido?.modalidades ?? [],
     opciones: documento.subido?.opciones ?? [],
     fases: documento.subido?.fases ?? [],
@@ -165,7 +169,35 @@ export function FormularioDocumento({
             </Campo>
           </div>
 
-          {(CON_BPIN.has(campos.categoria) || campos.bpin) && (
+          {esCategoriaDeProyecto(campos.categoria) && (
+            <Campo
+              etiqueta="Proyecto"
+              ayuda="Los archivos con el mismo proyecto quedan juntos en una subcarpeta. Sin proyecto, quedan sueltos en la carpeta."
+              errores={errores.proyecto}
+            >
+              {(id) => (
+                <>
+                  <Input
+                    id={id}
+                    value={campos.proyecto}
+                    maxLength={120}
+                    list={idSugerencias}
+                    autoComplete="off"
+                    placeholder="Ej. Sede SENA Alto Oriente de Caldas en Pensilvania"
+                    onChange={(e) => cambiar("proyecto", e.target.value)}
+                    aria-invalid={errores.proyecto ? true : undefined}
+                  />
+                  <datalist id={idSugerencias}>
+                    {proyectos.map((p) => (
+                      <option key={p} value={p} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Campo>
+          )}
+
+          {(esCategoriaDeProyecto(campos.categoria) || campos.bpin) && (
             <Campo
               etiqueta="BPIN del proyecto"
               ayuda="Opcional. Hugo lo cita al aprender de este documento, para saber de qué proyecto salió cada criterio."

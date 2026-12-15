@@ -6,13 +6,14 @@ import { IconoDocumento } from "@/components/icono-documento";
 import { Button } from "@/components/ui/button";
 import type { CategoriaBiblioteca } from "../categorias";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca, type OrdenBiblioteca } from "../schemas";
-import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
+import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { MODALIDAD_CORTA } from "./selector-biblioteca";
-import { EstadoArchivoBadge, MenuArchivo, estadoTarjeta } from "./tarjeta-archivo-drive";
+import { EstadoArchivoBadge, MenuArchivo, cantidadArchivos, estadoTarjeta, type CarpetaDrive } from "./tarjeta-archivo-drive";
 
 /**
- * Vista de tabla compacta al estilo de Google Drive: carpetas arriba (cuando se
- * está fuera de una categoría) y archivos abajo con ordenamiento por nombre.
+ * Vista de tabla compacta al estilo de Google Drive: carpetas arriba (categorías,
+ * o proyectos dentro de una categoría de proyectos) y archivos abajo con
+ * ordenamiento por nombre.
  */
 export function VistaListaDrive({
   carpetas,
@@ -26,7 +27,7 @@ export function VistaListaDrive({
   onEditar,
   onRetirado,
 }: {
-  carpetas: GrupoBiblioteca[];
+  carpetas: CarpetaDrive[];
   archivos: ArchivoBiblioteca[];
   filtro: FiltroBiblioteca;
   orden: OrdenBiblioteca;
@@ -65,8 +66,8 @@ export function VistaListaDrive({
           <tbody className="divide-y divide-slate-100 dark:divide-white/6">
             {carpetas.map((g) => (
               <tr
-                key={`carpeta-${g.categoria}`}
-                onClick={() => onAbrirCarpeta(g.categoria)}
+                key={`carpeta-${g.clave}`}
+                onClick={g.abrir}
                 className="group cursor-pointer transition-colors hover:bg-[#f3f6fc] dark:hover:bg-white/5"
               >
                 <td className="py-2.5 pr-3 pl-4">
@@ -96,9 +97,7 @@ export function VistaListaDrive({
                   </td>
                 )}
                 <td className="hidden px-3 py-2.5 text-xs tabular-nums text-slate-500 lg:table-cell dark:text-slate-400">
-                  {g.archivos.length === 0
-                    ? "Vacía"
-                    : `${g.archivos.length} ${g.archivos.length === 1 ? "archivo" : "archivos"}`}
+                  {cantidadArchivos(g.cantidad)}
                 </td>
                 <td className="hidden px-3 py-2.5 text-xs text-slate-500 sm:table-cell dark:text-slate-400">
                   Carpeta

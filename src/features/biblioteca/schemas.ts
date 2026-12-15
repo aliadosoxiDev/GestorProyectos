@@ -3,7 +3,7 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
-import { ORDEN_CATEGORIAS, ORIGENES, type CategoriaBiblioteca, type OrigenBiblioteca } from "./categorias";
+import { ORDEN_CATEGORIAS, ORIGENES, esCategoriaDeProyecto, type CategoriaBiblioteca, type OrigenBiblioteca } from "./categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */
 export const FORMATOS_FILTRO = ["PDF", "Word", "Excel"] as const;
@@ -19,7 +19,7 @@ export type OrdenBiblioteca = (typeof ORDENES_BIBLIOTECA)[number];
 
 /**
  * Qué archivos se ven: sin un campo, no se filtra por él. Modalidad, opción y
- * fase los aplica el servidor. Origen, categoría (carpeta), formato, vista,
+ * fase los aplica el servidor. Origen, categoría (carpeta), proyecto (subcarpeta), formato, vista,
  * orden y búsqueda (`q`) son de la vista: los aplica la lista en el navegador
  * y van en la URL solo para que volver del detalle deje la misma vista.
  */
@@ -29,6 +29,8 @@ export type FiltroBiblioteca = {
   fase?: FaseProyecto;
   origen?: OrigenBiblioteca;
   categoria?: CategoriaBiblioteca;
+  /** Subcarpeta de proyecto dentro de una categoría de proyectos. */
+  proyecto?: string;
   formato?: FormatoFiltro;
   vista?: VistaBiblioteca;
   orden?: OrdenBiblioteca;
@@ -47,6 +49,13 @@ export const filtroBibliotecaSchema = z.object({
   fase: z.enum(FASES).optional().catch(undefined),
   origen: z.enum(CLAVES_ORIGEN).optional().catch(undefined),
   categoria: z.enum(ORDEN_CATEGORIAS).optional().catch(undefined),
+  proyecto: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => v || undefined)
+    .catch(undefined),
   formato: z.enum(FORMATOS_FILTRO).optional().catch(undefined),
   vista: z.enum(VISTAS_BIBLIOTECA).optional().catch(undefined),
   orden: z.enum(ORDENES_BIBLIOTECA).optional().catch(undefined),
@@ -115,25 +124,37 @@ export const bpinSchema = z
   .pipe(z.string().regex(/^(\d{13,14})?$/, "El BPIN son 13 o 14 dígitos"))
   .transform((v) => v || null);
 
-export const metadatosBibliotecaSchema = z.object({
-  titulo: z.string().trim().min(3, "Escribe un título").max(200),
-  descripcion: z
-    .string()
-    .trim()
-    .min(15, "Cuenta en una frase para qué sirve: Hugo lo lee para decidir cuándo consultarlo")
-    .max(600),
-  categoria: z.enum(ORDEN_CATEGORIAS, { error: "Elige una categoría" }),
-  version: z
-    .string()
-    .trim()
-    .max(60)
-    .optional()
-    .transform((v) => v || null),
-  bpin: bpinSchema,
-  modalidades: alcance(MODALIDADES),
-  opciones: alcance(OPCIONES),
-  fases: alcance(FASES),
-});
+/** Nombre corto del proyecto: agrupa en una subcarpeta los archivos que salen de él. */
+export const proyectoBibliotecaSchema = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? "").replace(/\s+/g, " ").trim())
+  .pipe(z.string().max(120, "Máximo 120 caracteres"))
+  .transform((v) => v || null);
+
+/** El proyecto solo se guarda en las categorías de proyectos: en las demás no habría subcarpeta que lo muestre. */
+export const metadatosBibliotecaSchema = z
+  .object({
+    titulo: z.string().trim().min(3, "Escribe un título").max(200),
+    descripcion: z
+      .string()
+      .trim()
+      .min(15, "Cuenta en una frase para qué sirve: Hugo lo lee para decidir cuándo consultarlo")
+      .max(600),
+    categoria: z.enum(ORDEN_CATEGORIAS, { error: "Elige una categoría" }),
+    version: z
+      .string()
+      .trim()
+      .max(60)
+      .optional()
+      .transform((v) => v || null),
+    bpin: bpinSchema,
+    proyecto: proyectoBibliotecaSchema,
+    modalidades: alcance(MODALIDADES),
+    opciones: alcance(OPCIONES),
+    fases: alcance(FASES),
+  })
+  .transform((d) => (esCategoriaDeProyecto(d.categoria) ? d : { ...d, proyecto: null }));
 
 export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
 export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;

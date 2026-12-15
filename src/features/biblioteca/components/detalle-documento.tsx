@@ -79,6 +79,7 @@ export function DetalleDocumento({
               <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{archivo.descripcion}</p>
               <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-medium text-slate-700 dark:text-slate-200">{archivo.formato}</span>
+                {archivo.proyecto && <span>Proyecto {archivo.proyecto}</span>}
                 {archivo.bpin && <span>BPIN {archivo.bpin}</span>}
                 {archivo.version && <span>Versión {archivo.version}</span>}
                 <span className="truncate" title={archivo.archivo}>

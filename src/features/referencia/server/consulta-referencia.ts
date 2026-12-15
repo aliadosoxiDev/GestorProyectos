@@ -139,7 +139,7 @@ export function indiceParaPrompt(
     const delTipo = docs.filter((d) => d.tipo === tipo);
     if (delTipo.length === 0) return [];
     const lineas = delTipo.flatMap((d) => {
-      const version = `${d.bpin ? `, BPIN ${d.bpin}` : ""}${d.version ? `, versión ${d.version}` : ""}`;
+      const version = `${d.proyecto ? `, proyecto ${d.proyecto}` : ""}${d.bpin ? `, BPIN ${d.bpin}` : ""}${d.version ? `, versión ${d.version}` : ""}`;
       const soloPara =
         !modalidad && d.modalidades ? ` Solo aplica a ${d.modalidades.map((m) => NOMBRE_MODALIDAD[m]).join(" y ")}.` : "";
       const deAlcance = alcance(d);

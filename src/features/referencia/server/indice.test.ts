@@ -26,6 +26,7 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
     categoria: "conceptos",
     version: "dic. 2026",
     bpin: null,
+    proyecto: null,
     ubicacionPendiente: false,
     modalidades: null,
     opciones: null,

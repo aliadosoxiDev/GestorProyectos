@@ -5,6 +5,7 @@ import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documento
 import { descargarDocumento } from "@/lib/storage";
 import { guardarClasificacionBiblioteca } from "../data/guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
+import { listarProyectosBiblioteca } from "../data/listar-proyectos-biblioteca";
 import { marcarExtraccionFallida } from "../data/marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "../data/obtener-archivo-biblioteca";
 import { obtenerParaClasificar } from "../data/obtener-para-clasificar";
@@ -44,7 +45,7 @@ export async function extraerDocumentoBiblioteca(id: string, { nota }: { nota?: 
 
 /**
  * Segundo paso tras extraer el texto: Hugo lee el documento (y la nota opcional)
- * para asignarle título, descripción, categoría, versión y alcance, y lo publica.
+ * para asignarle título, descripción, categoría, versión, proyecto y alcance, y lo publica.
  */
 export async function ubicarDocumentoBiblioteca(id: string, nota?: string) {
   const doc = await obtenerParaClasificar(id);
@@ -55,6 +56,7 @@ export async function ubicarDocumentoBiblioteca(id: string, nota?: string) {
     archivo: doc.archivo,
     texto: doc.texto,
     nota,
+    proyectosExistentes: await listarProyectosBiblioteca(),
   });
   await guardarClasificacionBiblioteca(id, clasificacion);
   return { id, titulo: clasificacion.titulo, categoria: clasificacion.categoria };

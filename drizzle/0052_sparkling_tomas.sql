@@ -1,0 +1,1 @@
+ALTER TABLE "documentos_biblioteca" ADD COLUMN "proyecto" text;

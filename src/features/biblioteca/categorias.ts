@@ -40,6 +40,16 @@ export type { CategoriaBiblioteca };
 /** De las que Hugo aprende criterios para una línea de inversión (ver `features/criterios`). */
 export const CATEGORIAS_DE_APRENDIZAJE = ["propios", "diagnosticos", "aprobados", "observaciones"] as const satisfies readonly CategoriaBiblioteca[];
 
+/**
+ * Las que guardan archivos de un proyecto concreto: llevan BPIN y nombre del
+ * proyecto, y la biblioteca las abre en una subcarpeta por proyecto.
+ */
+export const CATEGORIAS_DE_PROYECTO = ["propios", "aprobados", "observaciones"] as const satisfies readonly CategoriaBiblioteca[];
+
+export function esCategoriaDeProyecto(categoria: CategoriaBiblioteca) {
+  return (CATEGORIAS_DE_PROYECTO as readonly CategoriaBiblioteca[]).includes(categoria);
+}
+
 /** Las categorías en el orden en que se muestran: primero las externas. */
 export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as [CategoriaBiblioteca, ...CategoriaBiblioteca[]];
 

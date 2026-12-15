@@ -15,7 +15,13 @@ import { useRouter } from "next/navigation";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CATEGORIAS, ORIGENES, type CategoriaBiblioteca, type OrigenBiblioteca } from "../categorias";
+import {
+  CATEGORIAS,
+  ORIGENES,
+  esCategoriaDeProyecto,
+  type CategoriaBiblioteca,
+  type OrigenBiblioteca,
+} from "../categorias";
 import {
   FORMATOS_FILTRO,
   hrefBiblioteca,
@@ -29,7 +35,7 @@ import {
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
 import { ORIGEN_CORTO, SelectorBiblioteca } from "./selector-biblioteca";
-import { TarjetaArchivoDrive, TarjetaCarpetaDrive } from "./tarjeta-archivo-drive";
+import { TarjetaArchivoDrive, TarjetaCarpetaDrive, type CarpetaDrive } from "./tarjeta-archivo-drive";
 import { VistaListaDrive } from "./vista-lista-drive";
 
 const TODAS = "todas";
@@ -47,6 +53,8 @@ type TabOrigen = "todos" | OrigenBiblioteca;
 type EstadoVista = {
   origen: TabOrigen;
   categoria?: CategoriaBiblioteca;
+  /** Subcarpeta abierta dentro de una categoría de proyectos. */
+  proyecto?: string;
   formato: string;
   vista: VistaBiblioteca;
   orden: OrdenBiblioteca;
@@ -68,9 +76,11 @@ function coincideBusqueda(a: ArchivoBiblioteca, termino: string) {
   return pajar.includes(termino);
 }
 
+const comparar = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+
 /**
  * Vista principal de la biblioteca al estilo de Google Drive: ruta navegable
- * por origen y categoría, buscador, chips de filtro, conmutador entre
+ * por origen, categoría y, en las categorías de proyectos, proyecto. Buscador, chips de filtro, conmutador entre
  * cuadrícula y lista, carpetas compactas arriba y tarjetas de archivo abajo.
  */
 export function ListaBiblioteca({
@@ -99,6 +109,9 @@ export function ListaBiblioteca({
     filtroInicial.categoria ? "todos" : (filtroInicial.origen ?? "todos"),
   );
   const [categoria, setCategoria] = useState<CategoriaBiblioteca | undefined>(filtroInicial.categoria);
+  const [proyecto, setProyecto] = useState<string | undefined>(
+    filtroInicial.categoria && esCategoriaDeProyecto(filtroInicial.categoria) ? filtroInicial.proyecto : undefined,
+  );
   const [formato, setFormato] = useState<string>(filtroInicial.formato ?? "todos");
   const [vista, setVista] = useState<VistaBiblioteca>(filtroInicial.vista ?? "cuadricula");
   const [orden, setOrden] = useState<OrdenBiblioteca>(filtroInicial.orden ?? "asc");
@@ -110,6 +123,7 @@ export function ListaBiblioteca({
   const vistaDe = (v: EstadoVista): FiltroBiblioteca => ({
     origen: v.categoria ? undefined : v.origen === "todos" ? undefined : v.origen,
     categoria: v.categoria,
+    proyecto: v.categoria ? v.proyecto : undefined,
     formato: FORMATOS_FILTRO.includes(v.formato as FormatoFiltro) ? (v.formato as FormatoFiltro) : undefined,
     vista: v.vista === "cuadricula" ? undefined : v.vista,
     orden: v.orden === "asc" ? undefined : v.orden,
@@ -118,14 +132,17 @@ export function ListaBiblioteca({
 
   const filtro: FiltroBiblioteca = {
     ...servidor,
-    ...vistaDe({ origen, categoria, formato, vista, orden, busqueda }),
+    ...vistaDe({ origen, categoria, proyecto, formato, vista, orden, busqueda }),
   };
 
   /** Cambia la vista y la deja en la URL sin volver al servidor. */
   const cambiarVista = (cambio: Partial<EstadoVista>) => {
-    const nueva: EstadoVista = { origen, categoria, formato, vista, orden, busqueda, ...cambio };
+    const nueva: EstadoVista = { origen, categoria, proyecto, formato, vista, orden, busqueda, ...cambio };
+    // Cambiar de carpeta cierra el proyecto abierto, salvo que se abra uno.
+    if ("categoria" in cambio && !("proyecto" in cambio)) nueva.proyecto = undefined;
     if ("origen" in cambio) setOrigen(nueva.origen);
     if ("categoria" in cambio) setCategoria(nueva.categoria);
+    if ("categoria" in cambio || "proyecto" in cambio) setProyecto(nueva.proyecto);
     if ("formato" in cambio) setFormato(nueva.formato);
     if ("vista" in cambio) setVista(nueva.vista);
     if ("orden" in cambio) setOrden(nueva.orden);
@@ -175,28 +192,74 @@ export function ListaBiblioteca({
     termino || formato !== "todos" || servidor.modalidad || servidor.opcion || servidor.fase,
   );
 
-  const carpetasVisibles = useMemo(
-    () => (categoria || hayFiltroEnArchivos ? [] : gruposFiltrados),
-    [categoria, hayFiltroEnArchivos, gruposFiltrados],
+  const archivosDeCarpeta = useMemo(
+    () =>
+      categoria
+        ? (gruposFiltrados.find((g) => g.categoria === categoria)?.archivos ?? [])
+        : gruposFiltrados.flatMap((g) => g.archivos),
+    [categoria, gruposFiltrados],
   );
 
+  // En una categoría de proyectos, cada proyecto es una subcarpeta. Al buscar
+  // o filtrar se ven los archivos de todos los proyectos, como en Drive.
+  const conSubcarpetas = Boolean(categoria && esCategoriaDeProyecto(categoria) && !proyecto && !hayFiltroEnArchivos);
+
+  const carpetasVisibles = useMemo((): CarpetaDrive[] => {
+    if (conSubcarpetas && categoria) {
+      const conteos = new Map<string, number>();
+      for (const a of archivosDeCarpeta) {
+        if (a.proyecto) conteos.set(a.proyecto, (conteos.get(a.proyecto) ?? 0) + 1);
+      }
+      return [...conteos]
+        .sort(([a], [b]) => comparar(a, b))
+        .map(([nombre, cantidad]) => ({
+          clave: `proyecto-${nombre}`,
+          nombre,
+          descripcion: `Archivos del proyecto ${nombre}`,
+          origen: CATEGORIAS[categoria].origen,
+          cantidad,
+          abrir: () => cambiarVista({ proyecto: nombre }),
+        }));
+    }
+    if (categoria || hayFiltroEnArchivos) return [];
+    return gruposFiltrados.map((g) => ({
+      clave: g.categoria,
+      nombre: g.nombre,
+      descripcion: g.descripcion,
+      origen: g.origen,
+      cantidad: g.archivos.length,
+      abrir: () => cambiarVista({ categoria: g.categoria, origen: "todos" }),
+    }));
+    // cambiarVista cambia en cada render: las carpetas dependen solo de lo que se ve.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conSubcarpetas, categoria, archivosDeCarpeta, hayFiltroEnArchivos, gruposFiltrados]);
+
   const archivosVisibles = useMemo(() => {
-    const base = categoria
-      ? (gruposFiltrados.find((g) => g.categoria === categoria)?.archivos ?? [])
-      : gruposFiltrados.flatMap((g) => g.archivos);
+    const base = proyecto
+      ? archivosDeCarpeta.filter((a) => a.proyecto === proyecto)
+      : conSubcarpetas
+        ? archivosDeCarpeta.filter((a) => !a.proyecto)
+        : archivosDeCarpeta;
 
     return [...base].sort((a, b) => {
       const aPendiente = a.subido?.estado === null ? 0 : 1;
       const bPendiente = b.subido?.estado === null ? 0 : 1;
       if (aPendiente !== bPendiente) return aPendiente - bPendiente;
-      const comparacion = a.titulo.localeCompare(b.titulo, "es", { sensitivity: "base" });
+      const comparacion = comparar(a.titulo, b.titulo);
       return orden === "asc" ? comparacion : -comparacion;
     });
-  }, [categoria, gruposFiltrados, orden]);
+  }, [proyecto, conSubcarpetas, archivosDeCarpeta, orden]);
+
+  /** Los proyectos que ya tienen subcarpeta, para sugerirlos al editar un archivo. */
+  const proyectosConocidos = useMemo(
+    () => [...new Set(grupos.flatMap((g) => g.archivos.flatMap((a) => (a.proyecto ? [a.proyecto] : []))))].sort(comparar),
+    [grupos],
+  );
 
   const hayFiltroServidor = Boolean(servidor.modalidad || servidor.opcion || servidor.fase);
   const sinArchivosEnFiltro = hayFiltroServidor && grupos.every((g) => g.archivos.length === 0);
-  const enCarpetaVacia = Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0;
+  const enCarpetaVacia =
+    Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0 && carpetasVisibles.length === 0;
 
   const limpiarFiltros = () => {
     cambiarVista({ origen: categoria ? origen : "todos", formato: "todos" });
@@ -267,11 +330,31 @@ export function ListaBiblioteca({
           {infoCarpetaActual && (
             <>
               <ChevronRightIcon className="size-4 shrink-0 text-slate-400" />
-              <span
-                title={infoCarpetaActual.descripcion}
-                className="truncate rounded-lg bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white"
-              >
-                {infoCarpetaActual.nombre}
+              {proyecto ? (
+                <button
+                  type="button"
+                  title={infoCarpetaActual.descripcion}
+                  onClick={() => cambiarVista({ proyecto: undefined })}
+                  className="cursor-pointer truncate rounded-lg px-2 py-1 font-medium text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  {infoCarpetaActual.nombre}
+                </button>
+              ) : (
+                <span
+                  title={infoCarpetaActual.descripcion}
+                  className="truncate rounded-lg bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white"
+                >
+                  {infoCarpetaActual.nombre}
+                </span>
+              )}
+            </>
+          )}
+
+          {proyecto && (
+            <>
+              <ChevronRightIcon className="size-4 shrink-0 text-slate-400" />
+              <span className="max-w-[28rem] truncate rounded-lg bg-slate-200/70 px-2.5 py-1 font-semibold text-slate-900 dark:bg-white/10 dark:text-white">
+                {proyecto}
               </span>
             </>
           )}
@@ -423,7 +506,7 @@ export function ListaBiblioteca({
                 </span>
               </div>
 
-              {origen === "todos" ? (
+              {origen === "todos" && !categoria ? (
                 <div className="space-y-4">
                   {ORDEN_ORIGENES.map((claveOrigen) => {
                     const delOrigen = carpetasVisibles.filter((g) => g.origen === claveOrigen);
@@ -434,8 +517,8 @@ export function ListaBiblioteca({
                           {ORIGENES[claveOrigen].nombre}
                         </p>
                         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                          {delOrigen.map((g) => (
-                            <TarjetaCarpetaDrive key={g.categoria} grupo={g} onAbrir={abrirCarpeta} />
+                          {delOrigen.map((c) => (
+                            <TarjetaCarpetaDrive key={c.clave} carpeta={c} />
                           ))}
                         </div>
                       </div>
@@ -444,8 +527,8 @@ export function ListaBiblioteca({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                  {carpetasVisibles.map((g) => (
-                    <TarjetaCarpetaDrive key={g.categoria} grupo={g} onAbrir={abrirCarpeta} />
+                  {carpetasVisibles.map((c) => (
+                    <TarjetaCarpetaDrive key={c.clave} carpeta={c} />
                   ))}
                 </div>
               )}
@@ -499,6 +582,7 @@ export function ListaBiblioteca({
             if (!abierto) setEditando(null);
           }}
           documento={editando}
+          proyectos={proyectosConocidos}
         />
       )}
     </div>

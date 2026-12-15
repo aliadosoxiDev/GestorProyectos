@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { eliminarDocumentoBiblioteca } from "../actions";
-import type { CategoriaBiblioteca } from "../categorias";
-import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
+import type { OrigenBiblioteca } from "../categorias";
+import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { MODALIDAD_CORTA } from "./selector-biblioteca";
 
 export type EstadoTarjeta = "ubicando" | "no_lee" | "revisar" | null;
@@ -155,21 +155,26 @@ export function MenuArchivo({
   );
 }
 
-/** Carpeta compacta estilo Google Drive para navegar por categoría. */
-export function TarjetaCarpetaDrive({
-  grupo,
-  onAbrir,
-}: {
-  grupo: GrupoBiblioteca;
-  onAbrir: (categoria: CategoriaBiblioteca) => void;
-}) {
-  const esPropia = grupo.origen === "propia";
+/** Una carpeta que se puede abrir: una categoría o, dentro de las de proyectos, un proyecto. */
+export type CarpetaDrive = {
+  clave: string;
+  nombre: string;
+  descripcion: string;
+  origen: OrigenBiblioteca;
+  /** Cuántos archivos tiene. */
+  cantidad: number;
+  abrir: () => void;
+};
+
+/** Carpeta compacta estilo Google Drive. */
+export function TarjetaCarpetaDrive({ carpeta }: { carpeta: CarpetaDrive }) {
+  const esPropia = carpeta.origen === "propia";
 
   return (
     <button
       type="button"
-      title={grupo.descripcion}
-      onClick={() => onAbrir(grupo.categoria)}
+      title={carpeta.descripcion}
+      onClick={carpeta.abrir}
       className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200/80 bg-[#f3f6fc]/85 px-3.5 py-2.5 text-left transition-all hover:border-slate-300 hover:bg-[#eaf0f8] hover:shadow-2xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 dark:hover:bg-[#192234]"
     >
       <span
@@ -183,17 +188,17 @@ export function TarjetaCarpetaDrive({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-100">{grupo.nombre}</p>
-        <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-          {grupo.archivos.length === 0
-            ? "Vacía"
-            : `${grupo.archivos.length} ${grupo.archivos.length === 1 ? "archivo" : "archivos"}`}
-        </p>
+        <p className="truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-100">{carpeta.nombre}</p>
+        <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{cantidadArchivos(carpeta.cantidad)}</p>
       </div>
 
       <ChevronRightIcon className="size-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500" />
     </button>
   );
+}
+
+export function cantidadArchivos(n: number) {
+  return n === 0 ? "Vacía" : `${n} ${n === 1 ? "archivo" : "archivos"}`;
 }
 
 const ANCHO_MINIATURA = 720;

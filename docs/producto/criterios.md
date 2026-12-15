@@ -38,8 +38,9 @@ se aprendió (`fuentes`) y una `revision` que sube con cada cambio.
    - Observaciones de evaluadores: lo que un ministerio o la ART pidió subsanar o soportar en un
      proyecto. Origen externo.
 
-   Los proyectos propios, los aprobados y las observaciones llevan el BPIN del proyecto. Hugo lo saca del documento al clasificarlo y el
-   equipo lo puede corregir al editarlo.
+   Los proyectos propios, los aprobados y las observaciones llevan el BPIN y el nombre del proyecto. Hugo los saca del documento al
+   clasificarlo (y reutiliza el nombre de un proyecto que ya existe) y el equipo los puede corregir al editarlo. La biblioteca agrupa
+   en una subcarpeta los archivos con el mismo proyecto.
 2. La función de Inngest `aprender-criterios` (`features/criterios/server/aprender.ts`) le da a
    Hugo el proyecto, las listas de verificación de requisitos habilitantes, la sección del
    Anexo 1 de la línea y los criterios vigentes. Hugo los integra: conserva lo que había, agrega

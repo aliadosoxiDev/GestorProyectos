@@ -57,6 +57,7 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): Docum
     categoria: fila.categoria,
     version: fila.version,
     ...(fila.bpin ? { bpin: fila.bpin } : {}),
+    ...(fila.proyecto ? { proyecto: fila.proyecto } : {}),
     usos: ["chat"],
     ...(fila.modalidades?.length ? { modalidades: fila.modalidades } : {}),
     ...(fila.opciones?.length ? { opciones: fila.opciones } : {}),

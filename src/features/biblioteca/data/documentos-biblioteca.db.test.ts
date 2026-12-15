@@ -9,6 +9,7 @@ import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
 import { guardarClasificacionBiblioteca } from "./guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
+import { listarProyectosBiblioteca } from "./listar-proyectos-biblioteca";
 import { marcarExtraccionFallida } from "./marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
 import { obtenerParaClasificar } from "./obtener-para-clasificar";
@@ -87,6 +88,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       categoria: "conceptos",
       version: "dic. 2026",
       bpin: "20260214000011",
+      proyecto: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
@@ -97,6 +99,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       titulo: "Concepto tributario OXI-R",
       version: "dic. 2026",
       bpin: "20260214000011",
+      proyecto: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
     });
@@ -107,11 +110,31 @@ describe("documentos de la biblioteca contra Postgres", () => {
         categoria: "conceptos",
         version: null,
         bpin: null,
+        proyecto: null,
         modalidades: null,
         opciones: null,
         fases: null,
       }),
     ).toBe(false);
+  });
+
+  it("lista cada proyecto una vez con su categoría, sin los archivos que no tienen proyecto", async () => {
+    const metadatos = {
+      descripcion: "Certificado firmado del proyecto del SENA en Pensilvania.",
+      categoria: "propios" as const,
+      version: null,
+      bpin: null,
+      modalidades: null,
+      opciones: null,
+      fases: null,
+    };
+    for (const [slug, proyecto] of [["uso-suelo", "Sede SENA Pensilvania"], ["pbot", "Sede SENA Pensilvania"], ["suelto", null]] as const) {
+      const { id } = await nuevo(slug);
+      await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Texto", tokens: 1, sha256: slug });
+      await actualizarDocumentoBiblioteca(slug, { ...metadatos, titulo: slug, proyecto });
+    }
+
+    expect(await listarProyectosBiblioteca()).toEqual([{ categoria: "propios", proyecto: "Sede SENA Pensilvania" }]);
   });
 
   it("al retirarlo devuelve la ruta del original para borrarlo de Storage", async () => {
@@ -156,6 +179,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       categoria: "normativa",
       version: "2026",
       bpin: null,
+      proyecto: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
@@ -178,6 +202,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       categoria: "normativa" as const,
       version: null,
       bpin: null,
+      proyecto: null,
       modalidades: null,
       opciones: null,
       fases: null,
@@ -221,6 +246,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       categoria: "normativa" as const,
       version: null,
       bpin: null,
+      proyecto: null,
       modalidades: null,
       opciones: null,
       fases: null,
