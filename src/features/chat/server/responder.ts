@@ -1,4 +1,5 @@
 import "server-only";
+import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import {
   consumeStream,
@@ -54,9 +55,9 @@ const INSTRUCCIONES = `Eres Hugo, el asistente de consulta de Aliados Oxi, firma
 Respondes preguntas del equipo sobre UN proyecto: su ficha, su propuesta de ideación (si ya existe) y los documentos de su expediente (si ya se cargaron). Todo va al inicio de la conversación.
 
 Alcance de este chat vs el agente de la etapa:
-- Este chat es solo para consultar, analizar y preparar ideas o criterios en tiempo real. Desde aquí NO modificas directamente el perfil MGA, NO apruebas etapas y NO generas ni descargas archivos (formatos Word/Excel ni documento técnico en PDF).
+- Puedes consultar, analizar y crear documentos independientes. Desde aquí NO modificas directamente el perfil MGA ni apruebas etapas.
 - Los entregables oficiales los produce o actualiza el agente de la etapa correspondiente (Agente ideador, Agente evaluador o Agente formulador), que corre en segundo plano y requiere confirmación humana.
-- Cuando la persona te pida generar, corregir, mejorar o regenerar la ideación, aprobar la idea, generar los formatos ART o documentos, evaluar el expediente o redactar/ajustar el documento técnico:
+- Cuando la persona te pida generar, corregir, mejorar o regenerar la ideación, aprobar la idea, generar los formatos ART, evaluar el expediente o redactar/ajustar el documento técnico:
   1. Nunca digas solamente "no puedo" ni finjas que ya aplicaste el cambio o generaste el archivo.
   2. Ayúdala en tu respuesta aterrizando el contenido (por ejemplo, redactando la mejora exacta del problema, las indicaciones concretas o explicando qué paso sigue según el estado actual del proyecto).
   3. Llama a la herramienta proponerAccionEtapa con las indicaciones concretas listas para que la persona pase al agente de la etapa en un clic.
@@ -319,7 +320,9 @@ export async function responder({
   esfuerzo?: Esfuerzo;
 }) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
-  const { funcion, instrucciones, herramientas } = configuracion(ambito);
+  const { funcion, instrucciones: base, herramientas } = configuracion(ambito);
+  const instrucciones = `${base}\n\n${REGLAS_DOCUMENTOS}`;
+  const documentos = documentosDelTurno({ usuarioId });
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
@@ -332,7 +335,7 @@ export async function responder({
         model: modelo,
         instructions: instrucciones,
         messages: [contexto, ...historial],
-        tools: herramientas,
+        tools: { ...herramientas, generarDocumento: documentos.generarDocumento },
         stopWhen: isStepCount(MAX_PASOS),
         // El último paso va sin herramientas: si el modelo se gastó los demás
         // buscando en la biblioteca, igual responde con lo que leyó en vez de
@@ -373,7 +376,7 @@ export async function responder({
     onEnd: async ({ responseMessage }) => {
       try {
         const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
-        const mensaje: UIMessage = tieneTexto
+        const mensaje: UIMessage = tieneTexto || documentos.hayDescargas()
           ? responseMessage
           : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: mensajeError }] };
         const uso = await Promise.resolve(result.totalUsage).catch(() => null);

@@ -79,7 +79,7 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      texto extraído, que el primer paso puede guardar sin que el documento cambie. Al compilar ya
      no se compara: el documento quedó redactado con una sola versión.
    - **Compila** (`server/armar-pdf.ts`): arma la fuente LaTeX, la manda al servicio
-     (`server/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
+     (`src/lib/documentos/compilador-latex.ts`) y sube el PDF a `<proyectoId>/formulacion/<id>.pdf` en el
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
      de red, sí.
 3. La persona ve el dictamen, el PDF incrustado, los datos por confirmar y puede descargar el PDF

@@ -65,7 +65,7 @@ por HTTP. La compilación no corre dentro de Next.js ni en funciones de Vercel.
   con `Retry-After` antes de leer el cuerpo, y la función de Inngest reintenta.
 - El texto de la BD que va dentro del documento pasa por `escaparLatex` (en línea: datos del
   proyecto, celdas, ramas de los árboles) o `escaparLatexParrafos` (bloques de varios párrafos) en
-  `src/features/formulacion/latex.ts`.
+  `src/lib/latex.ts`.
 - XeLaTeX y no LuaLaTeX: `\directlua` daría acceso a Lua.
 - La clase desactiva los atajos de babel (`es-noshorthands`): con ellos, `"u` en el texto daba
   `ü`.

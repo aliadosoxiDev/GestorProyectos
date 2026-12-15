@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 
+vi.mock("@/features/conversaciones/server/generar-documento", () => ({ documentosDelTurno: vi.fn(), REGLAS_DOCUMENTOS: "" }));
 vi.mock("@/lib/ai/models", () => ({
   CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } },
   opcionesAnthropic: () => ({}),

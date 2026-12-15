@@ -3,7 +3,7 @@ import type { DocumentoTecnico, Proyecto } from "@/db/schema";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { subirArchivo } from "@/lib/storage";
 import { documentoLatex, type DatosPortada } from "../documento-latex";
-import { compilarPdf } from "./compilador-latex";
+import { compilarPdf } from "@/lib/documentos/compilador-latex";
 
 const POR_DEFINIR = "Por definir";
 

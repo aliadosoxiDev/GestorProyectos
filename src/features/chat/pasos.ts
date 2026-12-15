@@ -42,6 +42,8 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
     const entrada = parte.input;
     const salida = parte.state === "output-available" ? parte.output : undefined;
     switch (getToolName(parte)) {
+      case "generarDocumento":
+        return "Preparando el documento";
       case "buscarEnExpediente":
         return "Buscando en el expediente";
       case "leerExpediente":

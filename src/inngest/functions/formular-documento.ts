@@ -10,7 +10,7 @@ import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
 import { validarDocumento } from "@/features/formulacion/server/agente-validador";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
-import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
+import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
 import { revisarFuentes } from "@/features/formulacion/fuentes";
 import { revisarPorConfirmar } from "@/features/formulacion/por-confirmar";
 import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/huella-insumos";

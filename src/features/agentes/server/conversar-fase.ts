@@ -1,4 +1,5 @@
 import "server-only";
+import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
@@ -157,7 +158,9 @@ export async function responderEnFase({
     },
   });
 
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   const todas: ToolSet = {
+    generarDocumento: descargas.generarDocumento,
     buscarHilos: memoria.buscarHilos,
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
@@ -183,7 +186,7 @@ export async function responderEnFase({
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`,
       tools: todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
@@ -273,6 +276,7 @@ export async function responderEnFase({
       if ((await cierre.finishReason) === "length") throw new RespuestaFaseCortadaError();
       texto = texto.trim();
     }
+    texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error(`La respuesta en el hilo de ${fase} llegó sin texto`);
     await publicar(texto, true);

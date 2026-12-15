@@ -1,6 +1,6 @@
 import type { ArbolDocumento, BloqueDocumento, CapituloDocumento, DocumentoTecnico, RamaArbol } from "@/db/schema";
 import { CAPITULOS, type Capitulo } from "./capitulos";
-import { escaparLatex, escaparLatexParrafos } from "./latex";
+import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
 
 /**
  * Convierte el documento técnico que redactó el agente (datos) en la fuente

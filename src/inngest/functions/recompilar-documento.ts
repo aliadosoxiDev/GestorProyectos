@@ -3,7 +3,7 @@ import { guardarPdfRearmado } from "@/features/formulacion/data/guardar-pdf-rear
 import { anotarErrorPdf } from "@/features/formulacion/data/anotar-error-pdf";
 import { obtenerFormulacionConProyecto } from "@/features/formulacion/data/obtener-formulacion-con-proyecto";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
-import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/features/formulacion/server/compilador-latex";
+import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
 import { eliminarArchivos } from "@/lib/storage";
 import { inngest } from "../client";
 import { formulacionEditada } from "../events";

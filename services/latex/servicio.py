@@ -1,14 +1,14 @@
 """Servicio de compilación LaTeX de Hugo.
 
 Recibe los archivos de un documento, lo compila con XeLaTeX (latexmk) en un
-directorio temporal y devuelve el PDF, o los errores del log si no compila.
+directorio temporal y devuelve el PDF o el DOCX (Pandoc), o los errores del log si no compila.
 No guarda nada entre solicitudes.
 
 POST /compilar
   Authorization: Bearer <LATEX_TOKEN>
-  {"principal": "documento.tex",
+  {"formato": "pdf", "principal": "documento.tex",
    "archivos": {"documento.tex": "...", "secciones/01.tex": "...", "img/mapa.png": "<base64>"}}
-  200 application/pdf | 422 {"errores": [...], "log": "..."}
+  200 PDF o DOCX | 422 {"errores": [...], "log": "..."}
 
 Los .tex y .bib van como texto, las imágenes en base64. Si ya hay
 LATEX_CONCURRENCIA compilaciones en curso responde 503 con Retry-After.
@@ -17,6 +17,7 @@ LATEX_CONCURRENCIA compilaciones en curso responde 503 con Retry-After.
 import base64
 import binascii
 import ctypes
+import json
 import os
 import re
 import secrets
@@ -26,6 +27,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -86,6 +88,7 @@ app = FastAPI(title="Compilador LaTeX de Hugo", docs_url=None, redoc_url=None, o
 
 
 class Solicitud(BaseModel):
+    formato: Literal["pdf", "docx"] = "pdf"
     principal: str = "documento.tex"
     archivos: dict[str, str]
 
@@ -147,7 +150,25 @@ def _compilar(solicitud: Solicitud) -> Response:
             destino.parent.mkdir(parents=True, exist_ok=True)
             destino.write_bytes(contenido)
 
-        terminado, salida = _correr_latexmk(raiz, solicitud.principal)
+        if solicitud.formato == "docx":
+            # En Debian, --sandbox también bloquea la plantilla interna del escritor DOCX.
+            # Aislamos la lectura de LaTeX y solo admitimos texto sin recursos externos.
+            lectura = ["pandoc", "--sandbox", "--from=latex", "--to=json", "--output=texto.json", solicitud.principal]
+            terminado, salida = _ejecutar(raiz, lectura)
+            if terminado == "ok":
+                contenido = json.loads((raiz / "texto.json").read_bytes())
+                if _tiene_recursos(contenido):
+                    raise HTTPException(status_code=400, detail="El DOCX solo admite texto")
+                escritura = ["pandoc", "--from=json", "--to=docx", "--output=documento.docx", "texto.json"]
+                terminado, salida = _ejecutar(raiz, escritura)
+            docx = raiz / "documento.docx"
+            if terminado == "ok" and docx.exists():
+                return Response(content=docx.read_bytes(), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            return JSONResponse(status_code=422, content={"errores": [
+                {"archivo": solicitud.principal, "linea": None, "mensaje": f"Falló Pandoc ({terminado})"}
+            ], "log": salida[-8000:]})
+
+        terminado, salida = _ejecutar(raiz, _latexmk(solicitud.principal))
         base = Path(solicitud.principal).stem
         pdf = raiz / "salida" / f"{base}.pdf"
         log_archivo = raiz / "salida" / f"{base}.log"
@@ -163,6 +184,15 @@ def _compilar(solicitud: Solicitud) -> Response:
             limite_mb = MAX_SALIDA_BYTES // (1024 * 1024)
             errores.insert(0, {"archivo": None, "linea": None, "mensaje": f"La compilación escribió más de {limite_mb} MB"})
         return JSONResponse(status_code=422, content={"errores": errores, "log": log[-8000:]})
+
+
+def _tiene_recursos(nodo: object) -> bool:
+    """Evita que el escritor busque imágenes o inserte instrucciones sin procesar."""
+    if isinstance(nodo, dict):
+        return nodo.get("t") in ("Image", "RawBlock", "RawInline") or any(_tiene_recursos(v) for v in nodo.values())
+    if isinstance(nodo, list):
+        return any(_tiene_recursos(v) for v in nodo)
+    return False
 
 
 def _validar(solicitud: Solicitud) -> dict[str, bytes]:
@@ -190,10 +220,8 @@ def _validar(solicitud: Solicitud) -> dict[str, bytes]:
     return contenidos
 
 
-def _correr_latexmk(raiz: Path, principal: str) -> tuple[str, str]:
-    """Corre latexmk en su propio grupo de procesos para poder matar a XeLaTeX si
-    se pasa del tiempo o escribe de más. Devuelve "ok", "error", "tiempo" o "tamano"."""
-    comando = [
+def _latexmk(principal: str) -> list[str]:
+    return [
         "latexmk",
         "-norc",
         "-xelatex",
@@ -203,10 +231,14 @@ def _correr_latexmk(raiz: Path, principal: str) -> tuple[str, str]:
         "-outdir=salida",
         principal,
     ]
+
+
+def _ejecutar(raiz: Path, comando: list[str]) -> tuple[str, str]:
+    """Limita tiempo y espacio para todo el grupo de procesos del conversor."""
     # La salida va a un archivo y no a un pipe: así se puede vigilar el proceso
     # sin leerla y no se bloquea cuando el pipe se llena. Ningún archivo enviado
     # puede llamarse así (NOMBRE no admite .txt).
-    consola = raiz / "latexmk.txt"
+    consola = raiz / "consola.txt"
     with consola.open("wb") as destino:
         proceso = subprocess.Popen(
             comando,

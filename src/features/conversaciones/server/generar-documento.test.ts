@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from "vitest";
+import { subirArchivo } from "@/lib/storage";
+import { archivoHugo, rutaArchivo } from "../documentos";
+import { documentosDelTurno, fuenteDocumento } from "./generar-documento";
+
+vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn() }));
+vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
+
+const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
+
+const contenido = {
+  titulo: "Inversión & metas",
+  secciones: [{ encabezado: "Avance", texto: "75%\n\n\\input{otro}" }],
+};
+
+describe("documentos del turno", () => {
+  it("escapa el contenido y conserva los párrafos", () => {
+    const fuente = fuenteDocumento({ ...contenido, formato: "pdf" });
+    expect(fuente).toContain("\\title{Inversión \\& metas}");
+    expect(fuente).toContain("75\\%\n\n\\textbackslash{}input\\{otro\\}");
+  });
+
+  it.each([
+    ["pdf", "application/pdf"],
+    ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ] as const)("convierte la fuente y ofrece la descarga privada en %s", async (formato, mime) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("archivo", { headers: { "Content-Type": mime } }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const turno = documentosDelTurno({ usuarioId: "ana" });
+      const datos = { ...contenido, formato };
+      const salida = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
+      const resultado = archivoHugo.parse(salida);
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        principal: "documento.tex", formato, archivos: { "documento.tex": fuenteDocumento(datos) },
+      });
+      expect(subirArchivo).toHaveBeenCalledWith(`generados/ana/${resultado.archivo}`, expect.any(Uint8Array), mime);
+      expect(turno.conDescargas("Listo")).toContain(`[Descargar inversion-metas.${formato}](/api/documentos-hugo/personal/${resultado.archivo})`);
+      expect(rutaArchivo(resultado, "otro")).not.toBe(rutaArchivo(resultado, "ana"));
+      expect(rutaArchivo({ ...resultado, carpeta: PROYECTO })).toBe(`${PROYECTO}/generados/${resultado.archivo}`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("guarda los archivos de los hilos con el proyecto", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("archivo", { headers: { "Content-Type": "application/pdf" } })));
+    try {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const salida = await turno.generarDocumento.execute!({ ...contenido, formato: "pdf" }, { toolCallId: "1", messages: [], context: {} });
+      const { archivo } = archivoHugo.parse(salida);
+      expect(subirArchivo).toHaveBeenCalledWith(`${PROYECTO}/generados/${archivo}`, expect.any(Uint8Array), "application/pdf");
+      expect(turno.conDescargas("")).toBe(`[Descargar inversion-metas.pdf](/api/documentos-hugo/${PROYECTO}/${archivo})`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("rechaza rutas ajenas a las descargas de Hugo", () => {
+    expect(archivoHugo.safeParse({ carpeta: "personal", archivo: "../privado.pdf" }).success).toBe(false);
+    expect(archivoHugo.safeParse({ carpeta: "..", archivo: `${PROYECTO}-x.pdf` }).success).toBe(false);
+  });
+});

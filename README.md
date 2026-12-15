@@ -93,7 +93,7 @@ pnpm supabase:setup     # migraciones de Drizzle + catálogo de requisitos (URL 
 pnpm langfuse:start     # opcional: Langfuse local (genera infra/langfuse/.env con sus claves)
 pnpm langfuse:env       # opcional: conecta la app a ese Langfuse
 pnpm searxng:start      # opcional: buscador para el worker local (SEARXNG_URL en .env.local)
-pnpm latex:start        # opcional: compilador LaTeX de Formulación (LATEX_URL en .env.local)
+pnpm latex:start        # opcional: compilador LaTeX y Pandoc para Formulación, chat y agentes (LATEX_URL en .env.local)
 ```
 
 Luego completa a mano en `.env.local` lo que no es de Supabase (`ANTHROPIC_API_KEY`,
@@ -329,6 +329,15 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   antes de subir cambios; CI lo corre junto con el build, gitleaks, Semgrep, la verificación
   de migraciones y `pnpm test:db`. Si el cambio toca `data/` o el esquema, corre también
   `pnpm test:db` en local.
+
+## Documentos del chat y de los agentes
+
+En el chat de cartera, el de proyecto y los hilos de Ideación, Estructuración y Formulación,
+Hugo puede generar documentos independientes con título, secciones y párrafos. Usa LaTeX
+para ambos formatos. XeLaTeX produce el PDF por defecto y Pandoc convierte la fuente a DOCX
+cuando se pide Word. Actualiza el servicio con `pnpm latex:start` al cambiar la imagen.
+El chat guarda archivos personales en `generados/<usuarioId>/` y los hilos los guardan con el proyecto en `<proyectoId>/generados/`.
+Cada descarga requiere sesión y obtiene una URL firmada nueva.
 
 ## Pendiente
 

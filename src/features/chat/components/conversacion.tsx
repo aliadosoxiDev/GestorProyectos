@@ -1,3 +1,4 @@
+import { enlaceDocumento } from "@/features/conversaciones/documentos";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ArrowRightIcon, SparklesIcon } from "lucide-react";
@@ -28,6 +29,10 @@ function respondeDespuesDeConsultar(m: UIMessage) {
 const textoDe = (m: UIMessage) =>
   m.parts
     .flatMap((p) => {
+      if (isToolUIPart(p) && getToolName(p) === "generarDocumento" && p.state === "output-available") {
+        const enlace = enlaceDocumento(p.output);
+        return enlace ? [enlace] : [];
+      }
       const texto = p.type === "text" ? sinLlamadasEscritas(p.text) : "";
       return texto ? [texto] : [];
     })

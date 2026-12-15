@@ -1,4 +1,5 @@
 import "server-only";
+import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import type {
@@ -225,7 +226,9 @@ export async function responderEnHilo({
     },
     alEditar,
   });
+  const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   const herramientas: ToolSet = {
+    generarDocumento: descargas.generarDocumento,
     buscarHilos: memoria.buscarHilos,
     ...web?.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
@@ -271,7 +274,7 @@ export async function responderEnHilo({
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
-    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}`;
+    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`;
     const comunes = {
       model: elegido.modelo,
       instructions: instrucciones,
@@ -383,7 +386,7 @@ export async function responderEnHilo({
     if (finishReason === "length") throw new RespuestaHiloCortadaError();
     if (finishReason !== "stop") throw new Error(`El cierre del turno en el hilo terminó con finishReason=${finishReason}`);
     const salida = await resultado.output;
-    const texto = textoTrabajo || ("texto" in salida ? salida.texto.trim() : "");
+    const texto = descargas.conDescargas(textoTrabajo || ("texto" in salida ? salida.texto.trim() : ""));
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error("La respuesta en el hilo llegó sin texto");
     await publicar(texto, true);

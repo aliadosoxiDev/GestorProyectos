@@ -14,7 +14,7 @@ export class DocumentoNoCompilaError extends Error {
       .slice(0, 5)
       .map((e) => `${e.archivo ?? "?"}:${e.linea ?? "?"} ${e.mensaje}`)
       .join(". ");
-    super(`El documento técnico no compiló: ${detalle || "sin detalle en el log"}`);
+    super(`El documento no compiló: ${detalle || "sin detalle en el log"}`);
   }
 }
 
@@ -28,9 +28,28 @@ const ESPERA_MS = 180_000;
  * Compila con el servicio LaTeX y devuelve el PDF. Un 503 (servicio ocupado)
  * o una caída de red lanzan un error común para que Inngest reintente.
  */
-export async function compilarPdf(archivos: Record<string, string>, principal = "documento.tex"): Promise<Uint8Array> {
+export function compilarPdf(archivos: Record<string, string>, principal = "documento.tex") {
+  return compilar(archivos, principal, "pdf");
+}
+
+export const MIME_DOCUMENTO = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+
+/** Si quien pidió el documento cancela, `cancelar` corta la espera además del límite de tiempo. */
+export function convertirDocumento(fuente: string, formato: keyof typeof MIME_DOCUMENTO, cancelar?: AbortSignal) {
+  return compilar({ "documento.tex": fuente }, "documento.tex", formato, cancelar);
+}
+
+async function compilar(
+  archivos: Record<string, string>,
+  principal: string,
+  formato: keyof typeof MIME_DOCUMENTO,
+  cancelar?: AbortSignal,
+) {
   if (!env.LATEX_URL || !env.LATEX_TOKEN) {
-    throw new CompiladorNoConfiguradoError("Falta LATEX_URL o LATEX_TOKEN: no hay con qué armar el PDF (en local, pnpm latex:start)");
+    throw new CompiladorNoConfiguradoError("Falta LATEX_URL o LATEX_TOKEN: no hay con qué armar el documento (en local, pnpm latex:start)");
   }
 
   let respuesta: Response;
@@ -38,15 +57,21 @@ export async function compilarPdf(archivos: Record<string, string>, principal = 
     respuesta = await fetch(`${env.LATEX_URL}/compilar`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.LATEX_TOKEN}` },
-      body: JSON.stringify({ principal, archivos }),
-      signal: AbortSignal.timeout(ESPERA_MS),
+      body: JSON.stringify({ principal, archivos, formato }),
+      signal: cancelar ? AbortSignal.any([cancelar, AbortSignal.timeout(ESPERA_MS)]) : AbortSignal.timeout(ESPERA_MS),
       cache: "no-store",
     });
   } catch (err) {
     throw new Error(`El compilador LaTeX no responde en ${env.LATEX_URL}: ${err instanceof Error ? err.message : err}`);
   }
 
-  if (respuesta.ok) return new Uint8Array(await respuesta.arrayBuffer());
+  if (respuesta.ok) {
+    // Una versión anterior del servicio siempre devuelve PDF.
+    if (respuesta.headers.get("content-type")?.split(";")[0] !== MIME_DOCUMENTO[formato]) {
+      throw new Error("El compilador devolvió un formato inesperado");
+    }
+    return new Uint8Array(await respuesta.arrayBuffer());
+  }
   if (respuesta.status === 422) {
     const cuerpo = (await respuesta.json().catch(() => ({}))) as { errores?: ErrorLatex[] };
     throw new DocumentoNoCompilaError(cuerpo.errores ?? []);
