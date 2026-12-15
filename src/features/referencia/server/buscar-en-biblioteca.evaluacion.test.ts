@@ -17,6 +17,8 @@ import { buscarEnBiblioteca } from "./buscar-en-biblioteca";
  * repetir la medición con el mismo modelo no vuelve a llamar al servicio.
  */
 const MINIMOS = { aciertosEn8: 0.72, mrr: 0.42 };
+/** Recorren todo el corpus: en CI pasan de los 5 s por omisión de Vitest. */
+const LIMITE_MS = 60_000;
 
 const RAIZ = path.resolve(import.meta.dirname, "../../../../contenido/referencia/textos");
 const textos: TextoConsultable[] = readdirSync(RAIZ, { recursive: true, encoding: "utf8" })
@@ -92,7 +94,7 @@ describe("evaluación de la búsqueda en la biblioteca", () => {
     const resumen = await medir("Recuperación", (consulta) => buscarEnBiblioteca(piezas, consulta, { vectorizar: null }));
     expect(resumen.aciertosEn8).toBeGreaterThanOrEqual(MINIMOS.aciertosEn8);
     expect(resumen.mrr).toBeGreaterThanOrEqual(MINIMOS.mrr);
-  });
+  }, LIMITE_MS);
 
   it("informa cuántos pasajes entran entre los candidatos que se reordenan", async () => {
     // El reordenamiento con embeddings solo ve los 24 mejores de BM25: es su techo.
@@ -102,7 +104,7 @@ describe("evaluación de la búsqueda en la biblioteca", () => {
       if (resultados.some((r) => acierta(c, r))) dentro++;
     }
     console.info("Techo del reordenamiento", JSON.stringify({ candidatos: 24, aciertos: Math.round((dentro / consultasRecuperacion.length) * 1000) / 1000 }));
-  });
+  }, LIMITE_MS);
 
   const { EMBEDDINGS_URL: url, EMBEDDINGS_MODELO: modelo, EMBEDDINGS_API_KEY: llave } = process.env;
   it.runIf(url && modelo)("mide el reordenamiento híbrido con el servicio de embeddings", async () => {
