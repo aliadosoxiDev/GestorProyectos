@@ -159,19 +159,28 @@
   box-shadow: 0 4px 16px rgb(29 78 216 / 0.25);
 }
 
-/*
- * Fondo del orbe de Hugo: como el logo, discos translúcidos superpuestos
- * (celeste, carmesí, azul y rojo) sobre un degradado durazno a naranja; donde
- * se cruzan aparecen los violetas. Las hebras de Strands se mezclan encima.
- */
-@utility fondo-logo-hugo {
-  background-image:
-    radial-gradient(circle at 63% 60%, rgb(64 110 214 / 0.82) 0 28%, rgb(64 110 214 / 0) 34%),
-    radial-gradient(circle at 40% 62%, rgb(200 40 80 / 0.88) 0 29%, rgb(200 40 80 / 0) 35%),
-    radial-gradient(circle at 72% 38%, rgb(130 200 238 / 0.95) 0 34%, rgb(130 200 238 / 0) 40%),
-    radial-gradient(circle at 30% 72%, rgb(229 67 58 / 0.95) 0 32%, rgb(229 67 58 / 0) 38%),
-    radial-gradient(circle at 50% 100%, #6a4ab0 0 30%, transparent 55%),
-    linear-gradient(135deg, #f8bf92 0%, #f08a4e 45%, #e5533a 100%);
+.orbe-hugo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 45% 30% at 34% 17%, rgb(255 255 255 / 0.48), transparent),
+    radial-gradient(circle closest-side, transparent 68%, rgb(39 24 107 / 0.09) 91%, rgb(255 255 255 / 0.25));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .remolino-hugo {
+    animation: remolino-hugo 7s ease-in-out infinite alternate;
+  }
+
+  @keyframes remolino-hugo {
+    from {
+      transform: rotate(-12deg);
+    }
+    to {
+      transform: rotate(18deg) scale(1.07);
+    }
+  }
 }
 
 /* Franja bajo el canal de la barra de scroll a la altura de una cabecera fija
