@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarOpcion, camposTerminados, normalizarCampo, type CampoLectura } from "./lectura-expediente";
+import { archivosParaLectura, buscarOpcion, camposTerminados, MAX_ARCHIVOS_LECTURA, normalizarCampo, type CampoLectura } from "./lectura-expediente";
 
 const sinDepartamento = { departamento: null };
 
@@ -62,5 +62,35 @@ describe("camposTerminados", () => {
   it("no repite los ya entregados", () => {
     const entregados = new Set<CampoLectura>(["nombre"]);
     expect(camposTerminados({ nombre: {}, bpin: {}, descripcion: {} }, entregados)).toEqual(["bpin"]);
+  });
+});
+
+describe("archivosParaLectura", () => {
+  const pdf = (nombre: string) => ({ nombre, mimeType: "application/pdf" });
+
+  it("pone primero la ficha MGA y el documento técnico, y deja fuera las imágenes", () => {
+    const elegidos = archivosParaLectura([
+      { nombre: "LEER.txt", mimeType: "text/plain" },
+      { nombre: "foto obra 1.jpg", mimeType: "image/jpeg" },
+      pdf("Planos estructurales.pdf"),
+      pdf("Documento Técnico v3.pdf"),
+      pdf("Ficha MGA.pdf"),
+      pdf("Carta de intención.pdf"),
+    ]);
+    expect(elegidos.map((a) => a.nombre)).toEqual([
+      "Ficha MGA.pdf",
+      "Documento Técnico v3.pdf",
+      "Carta de intención.pdf",
+      "Planos estructurales.pdf",
+      "LEER.txt",
+    ]);
+  });
+
+  it("no pasa del máximo y con empate conserva el orden de subida", () => {
+    const muchos = Array.from({ length: MAX_ARCHIVOS_LECTURA + 20 }, (_, i) => pdf(`anexo ${i}.pdf`));
+    const elegidos = archivosParaLectura([...muchos, pdf("ficha mga.pdf")]);
+    expect(elegidos).toHaveLength(MAX_ARCHIVOS_LECTURA);
+    expect(elegidos[0].nombre).toBe("ficha mga.pdf");
+    expect(elegidos[1].nombre).toBe("anexo 0.pdf");
   });
 });

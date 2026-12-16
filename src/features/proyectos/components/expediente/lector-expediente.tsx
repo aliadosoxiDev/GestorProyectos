@@ -10,12 +10,16 @@ import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
-import type { CampoLectura, EventoLectura, ValorLectura } from "@/features/proyectos/lectura-expediente";
+import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
+import { enParalelo } from "@/lib/en-paralelo";
 import { archivoBorradorSchema, type archivoLeidoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/icono-documento";
-import { archivosSoltados, esDeSistema } from "./subir-documentos";
+import { archivosSoltados, esDeSistema, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
+
+/** Archivos que se muestran antes de "Y N más": un expediente puede traer cientos. */
+const ARCHIVOS_VISIBLES = 12;
 
 /** Un valor que Hugo encontró para un campo que ya tenía otro: se ofrece sin aplicarlo. */
 export type Propuesta = { campo: CampoLectura; etiqueta: string; texto: string; valor: ValorLectura; fuente: string | null };
@@ -64,6 +68,7 @@ export function LectorExpediente({
   const [sinTexto, setSinTexto] = useState<string[]>([]);
   const [erroresSubida, setErroresSubida] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
+  const [verTodos, setVerTodos] = useState(false);
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y
@@ -92,10 +97,10 @@ export function LectorExpediente({
     const borradorId = borradorRef.current;
 
     const supabase = createClient();
-    const subidos: ArchivoLeido[] = [];
     const fallos: string[] = [];
-    for (const [i, archivo] of lista.entries()) {
-      setEstado({ fase: "subiendo", texto: `Subiendo ${i + 1} de ${lista.length}: ${archivo.name}` });
+    let terminados = 0;
+    setEstado({ fase: "subiendo", texto: `Subiendo 0 de ${lista.length}` });
+    const resultados = await enParalelo(lista, SUBIDAS_SIMULTANEAS, async (archivo): Promise<ArchivoLeido | null> => {
       try {
         const validacion = archivoBorradorSchema.safeParse({
           borradorId,
@@ -108,11 +113,16 @@ export function LectorExpediente({
         const { bucket, storagePath, token } = await prepararSubidaBorrador(validacion.data);
         const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(storagePath, token, archivo, { contentType: mimeType });
         if (error) throw error;
-        subidos.push({ nombre, mimeType, tamanoBytes, storagePath });
+        return { nombre, mimeType, tamanoBytes, storagePath };
       } catch (e) {
         fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
+        return null;
+      } finally {
+        terminados++;
+        setEstado({ fase: "subiendo", texto: `Subiendo ${terminados} de ${lista.length}: ${archivo.name}` });
       }
-    }
+    });
+    const subidos = resultados.filter((a) => a !== null);
     setErroresSubida(fallos);
 
     const todos = [...archivos, ...subidos];
@@ -132,7 +142,20 @@ export function LectorExpediente({
     onLeyendo(true);
     onInicio();
     setSinTexto([]);
-    setEstado({ fase: "leyendo", texto: "Hugo empieza a leer el expediente" });
+    const elegidos = archivosParaLectura(lista);
+    if (elegidos.length === 0) {
+      lecturaRef.current = null;
+      onLeyendo(false);
+      setEstado({ fase: "error", texto: "Hugo solo lee documentos con texto. Sube la ficha MGA o el documento técnico." });
+      return;
+    }
+    setEstado({
+      fase: "leyendo",
+      texto:
+        elegidos.length < lista.length
+          ? `Hugo lee los ${elegidos.length} documentos principales de ${lista.length}`
+          : "Hugo empieza a leer el expediente",
+    });
 
     let dudas: string[] = [];
     let llenados = 0;
@@ -164,7 +187,7 @@ export function LectorExpediente({
       const res = await fetch("/api/proyectos/leer-expediente", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ archivos: lista }),
+        body: JSON.stringify({ archivos: elegidos }),
         signal: control.signal,
       });
       if (!res.ok || !res.body) throw new Error((await res.text().catch(() => "")) || "No se pudo leer el expediente.");
@@ -271,7 +294,7 @@ export function LectorExpediente({
 
       {archivos.length > 0 && (
         <ul className="flex flex-wrap gap-2">
-          {archivos.map((a) => (
+          {(verTodos ? archivos : archivos.slice(0, ARCHIVOS_VISIBLES)).map((a) => (
             <li
               key={a.storagePath}
               className="flex max-w-full items-center gap-x-1.5 rounded-full border border-slate-200/80 bg-white/90 py-0.5 pr-1 pl-2.5 text-xs shadow-2xs backdrop-blur-xs dark:border-white/10 dark:bg-[#1e2027]/90"
@@ -289,6 +312,17 @@ export function LectorExpediente({
               </button>
             </li>
           ))}
+          {archivos.length > ARCHIVOS_VISIBLES && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setVerTodos((v) => !v)}
+                className="rounded-full px-2.5 py-0.5 text-xs font-medium text-slate-600 underline underline-offset-2 hover:no-underline dark:text-slate-300"
+              >
+                {verTodos ? "Ver menos" : `Y ${archivos.length - ARCHIVOS_VISIBLES} más`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
 

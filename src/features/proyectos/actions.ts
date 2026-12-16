@@ -32,6 +32,7 @@ import {
   registrarDocumentoSchema,
 } from "./schemas";
 import type { DocumentoVisor } from "./types";
+import { enParalelo } from "@/lib/en-paralelo";
 
 /**
  * Cada acción vuelve a validar la sesión y la entrada: una Server Action es
@@ -142,6 +143,7 @@ export async function quitarArchivoBorrador(storagePath: string) {
   await eliminarArchivos([ruta]);
 }
 
+/** Tope por llamada: el asistente manda los expedientes grandes en tandas. */
 const adjuntarBorradorSchema = z.object({ proyectoId: z.uuid(), archivos: z.array(archivoLeidoSchema).max(60) });
 
 /**
@@ -156,23 +158,25 @@ export async function adjuntarBorrador(
   const { proyectoId, archivos } = adjuntarBorradorSchema.parse(input);
   await asegurarProyecto(proyectoId);
 
-  const documentos: DocumentoVisor[] = [];
-  const fallidos: string[] = [];
-  for (const archivo of archivos) {
+  const resultados = await enParalelo(archivos, 5, async (archivo): Promise<DocumentoVisor | null> => {
     try {
       if (!archivo.storagePath.startsWith(prefijoBorrador(usuario.id))) throw new Error("Ruta de archivo inválida");
       const storagePath = rutaDocumento(proyectoId, archivo.nombre);
       await moverArchivo(archivo.storagePath, storagePath);
       const { nombre, mimeType, tamanoBytes } = archivo;
       const { id } = await crearDocumento({ proyectoId, nombre, mimeType, tamanoBytes, storagePath, subidoPor: usuario.id });
-      documentos.push({ id, nombre, mimeType, tamanoBytes });
-      await inngest
-        .send(documentoRegistrado.create({ documentoId: id }))
-        .catch((err: unknown) => console.error("adjuntarBorrador: no se pudo pedir la extracción del texto:", err));
+      return { id, nombre, mimeType, tamanoBytes };
     } catch (err) {
       console.error(`adjuntarBorrador: no se pudo adjuntar ${archivo.nombre}:`, err);
-      fallidos.push(archivo.nombre);
+      return null;
     }
+  });
+  const documentos = resultados.filter((d) => d !== null);
+  const fallidos = archivos.filter((_, i) => resultados[i] === null).map((a) => a.nombre);
+  if (documentos.length > 0) {
+    await inngest
+      .send(documentos.map((d) => documentoRegistrado.create({ documentoId: d.id })))
+      .catch((err: unknown) => console.error("adjuntarBorrador: no se pudo pedir la extracción del texto:", err));
   }
   return { documentos, fallidos };
 }

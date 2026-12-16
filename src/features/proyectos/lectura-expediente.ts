@@ -156,3 +156,54 @@ export function camposTerminados(parcial: object | undefined, entregados: Readon
   const ultimo = presentes.lastIndexOf(true);
   return CAMPOS_LECTURA.filter((c, i) => i < ultimo && presentes[i] && !entregados.has(c));
 }
+
+/**
+ * Documentos que Hugo lee para llenar el formulario. Los datos del registro
+ * están en la ficha MGA, el documento técnico y las cartas: con expedientes de
+ * cientos de archivos (planos, fotos, APU) leerlos todos no cabe en el tiempo
+ * ni en el contexto, y no aporta.
+ */
+export const MAX_ARCHIVOS_LECTURA = 30;
+
+/** Puntos por palabras del nombre del archivo, ya en minúsculas y sin tildes. */
+const PISTAS_NOMBRE: [RegExp, number][] = [
+  [/\bmga\b/, 10],
+  [/\bdocumento tecnico\b|\bdoc tecnico\b|\bdt\b/, 8],
+  [/\bficha\b/, 6],
+  [/\bpresupuesto\b/, 5],
+  [/\bcarta\b|\bcartas\b|\boficio\b/, 4],
+  [/\bcertificado\b|\bcertificacion\b|\baval\b|\bconcepto\b/, 4],
+  [/\bconvenio\b|\bacuerdo\b|\bfiducia\b/, 3],
+  [/\bbpin\b|\bperfil\b|\bproyecto\b/, 3],
+  [/\bestudio\b|\bdiagnostico\b|\bjustificacion\b|\bformulacion\b/, 2],
+  [/\bcronograma\b|\bresumen\b/, 2],
+  [/\bplano\b|\bplanos\b|\bfoto\b|\bfotos\b|\bregistro fotografico\b|\bapu\b|\bmemoria de calculo\b/, -3],
+  [/\bleer\b|\bleeme\b|\breadme\b|\bcopia\b/, -5],
+];
+
+/** Puntos por tipo: los documentos de texto primero. Las imágenes no se leen. */
+function puntosTipo(mimeType: string): number | null {
+  if (mimeType.startsWith("image/")) return null;
+  if (mimeType === "application/pdf" || mimeType.includes("wordprocessingml")) return 2;
+  if (mimeType.startsWith("text/")) return 0;
+  return 1;
+}
+
+/**
+ * Los archivos que Hugo lee, del más útil al menos útil, hasta
+ * `MAX_ARCHIVOS_LECTURA`. Ordena por pistas en el nombre y por tipo. Con
+ * empate, conserva el orden en que se subieron.
+ */
+export function archivosParaLectura<T extends { nombre: string; mimeType: string }>(archivos: readonly T[]): T[] {
+  return archivos
+    .flatMap((archivo, indice) => {
+      const tipo = puntosTipo(archivo.mimeType);
+      if (tipo === null) return [];
+      const clave = claveComparacion(archivo.nombre);
+      const puntos = PISTAS_NOMBRE.reduce((total, [patron, valor]) => (patron.test(clave) ? total + valor : total), tipo);
+      return [{ archivo, indice, puntos }];
+    })
+    .sort((a, b) => b.puntos - a.puntos || a.indice - b.indice)
+    .slice(0, MAX_ARCHIVOS_LECTURA)
+    .map((c) => c.archivo);
+}

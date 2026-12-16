@@ -7,7 +7,8 @@ import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models
 import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
-import { camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
+import { archivosParaLectura, camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
+import { enParalelo } from "@/lib/en-paralelo";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
@@ -18,6 +19,8 @@ import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervenci
 const MAX_CARACTERES = 120_000;
 /** Lo mínimo que se lee de cada documento aunque sean muchos. */
 const MIN_CARACTERES_POR_DOCUMENTO = 6_000;
+/** Archivos que se descargan y extraen a la vez. */
+const DESCARGAS_SIMULTANEAS = 4;
 
 const FUENTE = z
   .string()
@@ -100,7 +103,8 @@ type ArchivoParaLeer = { storagePath: string; nombre: string; mimeType: string }
 
 /**
  * Lee los archivos de un borrador y entrega por `emitir` el avance y cada
- * campo apenas el modelo lo termina, ya normalizado. Los archivos sin texto
+ * campo apenas el modelo lo termina, ya normalizado. De expedientes grandes
+ * lee solo los documentos clave (`archivosParaLectura`). Los archivos sin texto
  * (escaneos, imágenes) se avisan y se saltan. No lanza: los fallos salen como
  * evento `error`.
  */
@@ -115,20 +119,25 @@ export async function leerExpediente({
   emitir: (evento: EventoLectura) => void;
   signal?: AbortSignal;
 }): Promise<void> {
-  const textos: TextoLeido[] = [];
-  for (const [i, archivo] of archivos.entries()) {
-    if (signal?.aborted) return;
-    emitir({ tipo: "leyendo", archivo: archivo.nombre, indice: i + 1, total: archivos.length });
+  const elegidos = archivosParaLectura(archivos);
+  let iniciados = 0;
+  const extraidos = await enParalelo(elegidos, DESCARGAS_SIMULTANEAS, async (archivo): Promise<TextoLeido | null> => {
+    if (signal?.aborted) return null;
+    emitir({ tipo: "leyendo", archivo: archivo.nombre, indice: ++iniciados, total: elegidos.length });
     try {
       const contenido = await descargarDocumento(archivo.storagePath);
       const { texto } = await extraerTexto({ nombre: archivo.nombre, mimeType: archivo.mimeType, contenido });
-      if (texto?.trim()) textos.push({ nombre: archivo.nombre, texto });
-      else emitir({ tipo: "sin-texto", archivo: archivo.nombre });
+      if (texto?.trim()) return { nombre: archivo.nombre, texto };
+      emitir({ tipo: "sin-texto", archivo: archivo.nombre });
     } catch (err) {
       console.error(`leer-expediente: no se pudo leer ${archivo.nombre}:`, err);
       emitir({ tipo: "sin-texto", archivo: archivo.nombre });
     }
-  }
+    return null;
+  });
+  if (signal?.aborted) return;
+  // En el orden de prioridad: lo primero del prompt es lo más útil.
+  const textos = extraidos.filter((t) => t !== null);
   if (textos.length === 0) {
     emitir({ tipo: "error", mensaje: "Hugo no encontró texto en estos archivos. Si son escaneos, llena el formulario a mano." });
     return;

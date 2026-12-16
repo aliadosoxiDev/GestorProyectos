@@ -27,6 +27,11 @@ regla "trabajo con IA o largo → Inngest", junto con [el chat](2026-12-chat-en-
 - **Lectura**: se extrae el texto con el mismo extractor del expediente (los PDF llevan marcas
   `[Página N]` para citar la fuente) y se reparten 120.000 caracteres entre los documentos. Los
   escaneos se avisan y se saltan. El modelo es el `lector`.
+- **Expedientes grandes**: Hugo lee como máximo 30 archivos, elegidos por `archivosParaLectura`
+  (`src/features/proyectos/lectura-expediente.ts`) según pistas del nombre (MGA, documento
+  técnico, cartas, presupuesto) y el tipo, sin imágenes. Los descarga y extrae de a cuatro.
+  Todos los archivos pasan igual al expediente. La subida va de a seis archivos y
+  `adjuntarBorrador` recibe tandas de 25.
 - **Campo a campo**: el esquema de salida sigue el orden de `CAMPOS_LECTURA`. Un campo se da por
   terminado cuando el modelo empieza el siguiente y se entrega ya normalizado (catálogos,
   DIVIPOLA, BPIN solo con dígitos).

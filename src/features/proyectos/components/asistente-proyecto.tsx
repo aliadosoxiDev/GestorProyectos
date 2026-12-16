@@ -27,6 +27,7 @@ import { crearProyectoSchema } from "../schemas";
 import { nombreTipologia, tipologiasDe, type Tipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import type { DocumentoVisor } from "../types";
+import { enTandas } from "@/lib/en-paralelo";
 import {
   progresoFicha,
   DATOS_VACIOS,
@@ -46,6 +47,9 @@ import { ResumenProyecto } from "./asistente/resumen-proyecto";
 import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
 
 const PASO_EXPEDIENTE = 3;
+
+/** Archivos por llamada a `adjuntarBorrador`, que admite hasta 60. */
+const TANDA_ADJUNTAR = 25;
 
 /** Cómo se nombra cada campo en las propuestas de Hugo. */
 const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
@@ -568,16 +572,27 @@ function Asistente({
     });
   }
 
-  /** Los archivos que leyó Hugo pasan al expediente del proyecto recién creado. */
+  /**
+   * Los archivos que leyó Hugo pasan al expediente del proyecto recién creado,
+   * en tandas: un expediente puede traer cientos de archivos.
+   */
   async function pasarAlExpediente(id: string) {
     const archivos = archivosHugo;
     setArchivosHugo([]);
-    try {
-      const { documentos: adjuntos, fallidos } = await adjuntarBorrador({ proyectoId: id, archivos });
-      setDocumentos((lista) => [...lista, ...adjuntos]);
-      if (fallidos.length > 0) setErrorGeneral(`No se pudieron pasar al expediente: ${fallidos.join(", ")}. Súbelos de nuevo.`);
-    } catch {
-      setErrorGeneral("El proyecto se creó, pero los archivos que leyó Hugo no pasaron al expediente. Súbelos de nuevo.");
+    const fallidos: string[] = [];
+    // En serie: el navegador encola las Server Actions de todos modos. Cada tanda corre en paralelo en el servidor.
+    for (const tanda of enTandas(archivos, TANDA_ADJUNTAR)) {
+      try {
+        const resultado = await adjuntarBorrador({ proyectoId: id, archivos: tanda });
+        setDocumentos((lista) => [...lista, ...resultado.documentos]);
+        fallidos.push(...resultado.fallidos);
+      } catch {
+        fallidos.push(...tanda.map((a) => a.nombre));
+      }
+    }
+    if (fallidos.length > 0) {
+      const nombres = fallidos.slice(0, 5).join(", ") + (fallidos.length > 5 ? ` y ${fallidos.length - 5} más` : "");
+      setErrorGeneral(`No se pudieron pasar al expediente: ${nombres}. Súbelos de nuevo.`);
     }
   }
 

@@ -6,6 +6,10 @@ import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions
 import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { enParalelo } from "@/lib/en-paralelo";
+
+/** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
+export const SUBIDAS_SIMULTANEAS = 6;
 
 type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoBytes: number };
 
@@ -65,8 +69,9 @@ export function SubirDocumentos({
       const supabase = createClient();
       const fallos: string[] = [];
 
-      for (const [i, archivo] of lista.entries()) {
-        setProgreso(`Subiendo ${i + 1} de ${lista.length}: ${archivo.name}`);
+      let terminados = 0;
+      setProgreso(`Subiendo 0 de ${lista.length}`);
+      await enParalelo(lista, SUBIDAS_SIMULTANEAS, async (archivo) => {
         try {
           // Misma validación que el servidor, para fallar antes de subir.
           const validacion = archivoSchema.safeParse({
@@ -86,8 +91,11 @@ export function SubirDocumentos({
           onSubido?.({ id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
+        } finally {
+          terminados++;
+          setProgreso(`Subiendo ${terminados} de ${lista.length}: ${archivo.name}`);
         }
-      }
+      });
 
       setErrores(fallos);
       setProgreso(null);
