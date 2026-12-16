@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
+import { AutoRefresco } from "@/components/auto-refresco";
 import { IconoDrive } from "@/components/icono-drive";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,10 +117,23 @@ function CarpetaVinculada({
 }) {
   const { pendiente, error, ejecutar } = useAccionDrive();
   const [desvinculando, setDesvinculando] = useState(false);
+  /** Último estado visto al pedir sincronizar a mano: cuando cambia, la corrida terminó. */
+  const [esperandoDesde, setEsperandoDesde] = useState<{ ultimaSincronizacion: string | null; ultimoError: string | null } | null>(null);
   const pausada = carpeta.estado === "pausada";
+  const copiandoPrimeraVez = carpeta.estado === "activa" && !carpeta.ultimaSincronizacion && !carpeta.ultimoError;
+  const sincronizandoManual =
+    esperandoDesde !== null &&
+    !pausada &&
+    carpeta.ultimaSincronizacion === esperandoDesde.ultimaSincronizacion &&
+    carpeta.ultimoError === esperandoDesde.ultimoError;
+  const sincronizando = copiandoPrimeraVez || sincronizandoManual;
+
+  const marcarEsperando = () =>
+    setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError });
 
   return (
     <section className={marco} aria-label="Carpeta de Google Drive">
+      <AutoRefresco activo={sincronizando} cadaMs={2000} />
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-start gap-2">
           <IconoDrive className="mt-0.5 size-4" />
@@ -127,13 +141,20 @@ function CarpetaVinculada({
             <p className="truncate font-medium text-slate-900 dark:text-slate-100" title={carpeta.nombre}>
               {carpeta.nombre}
             </p>
-            <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+            <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
               <span>{carpeta.documentos === 1 ? "1 documento de Drive" : `${carpeta.documentos} documentos de Drive`}</span>
-              <span>
-                {carpeta.ultimaSincronizacion
-                  ? `Copiada el ${fecha.format(new Date(carpeta.ultimaSincronizacion))}`
-                  : "Copiando por primera vez"}
-              </span>
+              {sincronizando ? (
+                <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                  <Loader2 size={12} className="animate-spin" />
+                  {carpeta.ultimaSincronizacion ? "Sincronizando" : "Copiando por primera vez"}
+                </span>
+              ) : (
+                <span>
+                  {carpeta.ultimaSincronizacion
+                    ? `Copiada el ${fecha.format(new Date(carpeta.ultimaSincronizacion))}`
+                    : "Copiando por primera vez"}
+                </span>
+              )}
               {pausada && <span className="font-medium text-slate-700 dark:text-slate-300">Pausada</span>}
             </p>
           </div>
@@ -151,11 +172,11 @@ function CarpetaVinculada({
           <Button
             size="sm"
             variant="outline"
-            disabled={pendiente || pausada}
-            onClick={() => ejecutar(() => sincronizarCarpetaDrive(proyectoId))}
+            disabled={pendiente || pausada || sincronizando}
+            onClick={() => ejecutar(() => sincronizarCarpetaDrive(proyectoId), marcarEsperando)}
           >
-            {pendiente ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            Sincronizar ahora
+            {pendiente || sincronizando ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            {sincronizando ? "Sincronizando" : "Sincronizar ahora"}
           </Button>
           <Button
             size="icon-sm"
@@ -163,7 +184,7 @@ function CarpetaVinculada({
             title={pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
             aria-label={pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
             disabled={pendiente}
-            onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, !pausada))}
+            onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, !pausada), pausada ? marcarEsperando : () => setEsperandoDesde(null))}
           >
             {pausada ? <Play /> : <Pause />}
           </Button>
