@@ -14,7 +14,8 @@ import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorL
 import { enParalelo } from "@/lib/en-paralelo";
 import { archivoBorradorSchema, type archivoLeidoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/icono-documento";
-import { archivosSoltados, esDeSistema, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
+import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
+import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
 

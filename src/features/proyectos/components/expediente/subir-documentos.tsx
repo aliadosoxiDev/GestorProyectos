@@ -6,17 +6,13 @@ import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions
 import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
+import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
 import { enParalelo } from "@/lib/en-paralelo";
 
 /** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
 export const SUBIDAS_SIMULTANEAS = 6;
 
 type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoBytes: number };
-
-/** Archivos de sistema que traen las carpetas (.DS_Store, bloqueos de Office): se omiten sin avisar. */
-export function esDeSistema(nombre: string) {
-  return nombre.startsWith(".") || nombre.startsWith("~$") || nombre === "Thumbs.db" || nombre === "desktop.ini";
-}
 
 /**
  * Los archivos soltados, entrando en las carpetas y sus subcarpetas. Las
