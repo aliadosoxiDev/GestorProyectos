@@ -4,7 +4,8 @@ import { extractImages, getDocumentProxy } from "unpdf";
 import { Util } from "unpdf/pdfjs";
 import * as XLSX from "xlsx";
 import { recortarHtml } from "@/lib/documentos/recortar-html";
-import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { descargarDocumento } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
@@ -281,7 +282,7 @@ export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Respo
 
   const esImagen = mimeType?.startsWith("image/") || ES_IMAGEN.has(ext);
   const esPdf = mimeType === "application/pdf" || ext === ".pdf";
-  const esExcel = mimeType === MIME_EXCEL || ext === ".xlsx";
+  const esExcel = esHojaDeCalculo(mimeType, doc.archivo);
   const esWord = mimeType === MIME_WORD || ext === ".docx";
   const esCsv = mimeType === "text/csv" || ext === ".csv";
   const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);

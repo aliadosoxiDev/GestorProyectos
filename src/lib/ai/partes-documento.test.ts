@@ -12,6 +12,7 @@ import {
 } from "./partes-documento";
 import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { resumirCsv } from "@/lib/documentos/resumir-csv";
+import { MIME_POR_EXTENSION_HOJA } from "@/lib/hojas-calculo";
 import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
 
 // El OCR llama a Claude: por defecto no está disponible, y cada prueba que lo usa lo enciende.
@@ -142,6 +143,15 @@ describe("aPartes con Office", () => {
     const contenido = new Uint8Array(XLSX.write(libro, { type: "array", bookType: "xlsx" }));
     const partes = await aPartes({ nombre: "presupuesto.xlsx", mimeType: MIME_EXCEL, contenido });
     expect(textoDe(partes)).toBe("## Hoja: Presupuesto\nActividad | Valor\nExcavación | 1500000");
+  });
+
+  it.each(["xlsb", "xlsm", "xls", "ods"] as const)("lee el texto de un .%s", async (formato) => {
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([["Actividad", "Valor"], ["Excavación", 1500000]]), "Presupuesto");
+    const bookType = formato === "xls" ? "biff8" : formato;
+    const contenido = new Uint8Array(XLSX.write(libro, { type: "array", bookType }));
+    const partes = await aPartes({ nombre: `presupuesto.${formato}`, mimeType: MIME_POR_EXTENSION_HOJA[formato], contenido });
+    expect(textoDe(partes)).toContain("Excavación | 1500000");
   });
 
   it("marca con ■ las semanas con color de un cronograma", async () => {

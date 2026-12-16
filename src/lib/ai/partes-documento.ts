@@ -2,7 +2,8 @@ import "server-only";
 import type { FilePart, TextPart } from "ai";
 import { esImagen, esPdf, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import { MAX_CARACTERES_TEXTO, recortarTexto } from "@/lib/documentos/recortar-texto";
-import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { MIME_WORD } from "@/lib/documentos/texto-office";
 
 /**
  * Un documento del expediente con su texto ya extraído. El archivo solo se
@@ -158,7 +159,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
   }
   if (estado === "danado") return { ...base, aviso: DANADO };
   if (estado !== "texto" || texto === null) return { ...base, aviso: NO_LEGIBLE };
-  const office = doc.mimeType === MIME_WORD || doc.mimeType === MIME_EXCEL;
+  const office = doc.mimeType === MIME_WORD || esHojaDeCalculo(doc.mimeType);
   return { ...base, texto, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
 }
 

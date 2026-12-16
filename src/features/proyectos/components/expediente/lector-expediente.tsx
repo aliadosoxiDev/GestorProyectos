@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
 import type { CampoLectura, EventoLectura, ValorLectura } from "@/features/proyectos/lectura-expediente";
-import { archivoBorradorSchema, type archivoLeidoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
+import { archivoBorradorSchema, type archivoLeidoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/icono-documento";
 import { archivosSoltados, esDeSistema } from "./subir-documentos";
 
@@ -100,7 +100,7 @@ export function LectorExpediente({
         const validacion = archivoBorradorSchema.safeParse({
           borradorId,
           nombre: archivo.name,
-          mimeType: archivo.type,
+          mimeType: tipoDeArchivo(archivo.name, archivo.type),
           tamanoBytes: archivo.size,
         });
         if (!validacion.success) throw new Error(validacion.error.issues[0]?.message ?? "Archivo no válido");
@@ -259,7 +259,7 @@ export function LectorExpediente({
         <input
           type="file"
           multiple
-          accept={TIPOS_PERMITIDOS.join(",")}
+          accept={ACEPTA_DOCUMENTOS}
           disabled={ocupado}
           onChange={(e) => {
             void subirYLeer(Array.from(e.target.files ?? []));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema } from "./schemas";
+import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema, tipoDeArchivo } from "./schemas";
 
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
 
@@ -202,6 +202,20 @@ describe("archivoSchema", () => {
   it("rechaza tipos no permitidos", () => {
     const r = archivoSchema.safeParse({ ...base, mimeType: "application/zip" });
     expect(r.success).toBe(false);
+  });
+
+  it.each(["xlsx", "xlsm", "xlsb", "xls", "xltx", "ods"])("acepta hojas de cálculo .%s aunque el navegador no dé el tipo", (ext) => {
+    const nombre = `presupuesto.${ext}`;
+    for (const tipo of ["", "application/octet-stream"]) {
+      expect(archivoSchema.safeParse({ ...base, nombre, mimeType: tipoDeArchivo(nombre, tipo) }).success).toBe(true);
+    }
+  });
+
+  it("conserva el tipo que da el navegador si es admitido", () => {
+    expect(tipoDeArchivo("Presupuesto.XLSM", "application/vnd.ms-excel.sheet.macroEnabled.12")).toBe(
+      "application/vnd.ms-excel.sheet.macroEnabled.12",
+    );
+    expect(tipoDeArchivo("comprimido.zip", "application/zip")).toBe("application/zip");
   });
 
   it("rechaza archivos de más de 50 MB", () => {

@@ -14,12 +14,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RubberSegment } from "@/components/ui/rubber-segment";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/icono-documento";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
-const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "xlsx", "csv", "txt", "md", "json"]);
+const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "csv", "txt", "md", "json"]);
 
 function extensionDe(nombre: string) {
   const i = nombre.lastIndexOf(".");
@@ -35,7 +36,7 @@ function esPrevisualizable(doc: DocumentoVisor) {
   if (
     doc.mimeType === "application/pdf" ||
     doc.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-    doc.mimeType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+    esHojaDeCalculo(doc.mimeType, doc.nombre) ||
     doc.mimeType === "application/json" ||
     doc.mimeType.startsWith("text/")
   ) {

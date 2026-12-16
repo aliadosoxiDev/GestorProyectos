@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { FolderUp, Loader2, Upload } from "lucide-react";
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
-import { archivoSchema, TIPOS_PERMITIDOS } from "@/features/proyectos/schemas";
+import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -72,7 +72,7 @@ export function SubirDocumentos({
           const validacion = archivoSchema.safeParse({
             proyectoId,
             nombre: archivo.name,
-            mimeType: archivo.type,
+            mimeType: tipoDeArchivo(archivo.name, archivo.type),
             tamanoBytes: archivo.size,
           });
           if (!validacion.success) throw new Error(validacion.error.issues[0].message);
@@ -80,7 +80,7 @@ export function SubirDocumentos({
           const { bucket, storagePath, token } = await prepararSubida(datos);
           const { error } = await supabase.storage
             .from(bucket)
-            .uploadToSignedUrl(storagePath, token, archivo, { contentType: archivo.type });
+            .uploadToSignedUrl(storagePath, token, archivo, { contentType: datos.mimeType });
           if (error) throw error;
           const { id } = await registrarDocumento({ ...datos, storagePath });
           onSubido?.({ id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
@@ -139,7 +139,7 @@ export function SubirDocumentos({
         <input
           type="file"
           multiple
-          accept={TIPOS_PERMITIDOS.join(",")}
+          accept={ACEPTA_DOCUMENTOS}
           disabled={pendiente}
           onChange={(e) => {
             subir(Array.from(e.target.files ?? []));

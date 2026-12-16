@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import type { EstadoTexto } from "@/db/schema";
 import { decodificarTexto } from "@/lib/texto";
 import { resumirCsv } from "./resumir-csv";
-import { MIME_EXCEL, MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
 import { leerPdf } from "./texto-pdf";
 
 /**
@@ -79,7 +80,7 @@ export async function extraerTexto(doc: { nombre: string; mimeType: string; cont
       return conTexto(decodificarTexto(contenido));
     }
     if (mimeType === MIME_WORD) return conTexto(await textoDeWord(contenido));
-    if (mimeType === MIME_EXCEL) return conTexto(textoDeExcel(contenido));
+    if (esHojaDeCalculo(mimeType, nombre)) return conTexto(textoDeExcel(contenido));
     return { estado: "no_legible", paginas: 0, texto: null };
   } catch (err) {
     console.error(`extraer-texto: no se pudo leer ${nombre}:`, err);

@@ -1,7 +1,8 @@
 import "server-only";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
-import { MIME_EXCEL, MIME_WORD } from "@/lib/documentos/texto-office";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
@@ -48,7 +49,7 @@ export async function vistaArchivoStorage({
     return { redirigir: await crearUrlDeVista(storagePath) };
   }
 
-  const esExcel = mimeType === MIME_EXCEL || ext === ".xlsx";
+  const esExcel = esHojaDeCalculo(mimeType, nombre);
   const esWord = mimeType === MIME_WORD || ext === ".docx";
   const esCsv = mimeType === "text/csv" || ext === ".csv";
   const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);
