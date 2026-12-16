@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor } from "../../types";
 import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDrive } from "@/components/icono-drive";
 import { QuitarDocumento } from "@/features/proyectos/components/expediente/quitar-documento";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
 
@@ -31,6 +32,12 @@ export function ListaDocumentos({
               <IconoDocumento nombre={d.nombre} />
               <span className="min-w-0 flex-1 truncate">{d.nombre}</span>
             </button>
+            {d.origen === "drive" && (
+              <span title="Viene de la carpeta de Google Drive." className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <IconoDrive className="size-3" />
+                Drive
+              </span>
+            )}
             <span className="shrink-0 text-xs text-muted-foreground">{formatoTamano(d.tamanoBytes)}</span>
             <Button
               variant="ghost"

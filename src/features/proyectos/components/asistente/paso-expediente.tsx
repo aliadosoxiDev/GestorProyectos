@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import { IconoDrive } from "@/components/icono-drive";
 import type { CarpetaDriveBorrador } from "../../schemas";
 import type { DocumentoVisor } from "../../types";
@@ -8,12 +9,14 @@ export function PasoExpediente({
   proyectoId,
   documentos,
   carpetaDrive,
+  sincronizandoDrive,
   onSubido,
   onQuitado,
 }: {
   proyectoId: string;
   documentos: DocumentoVisor[];
   carpetaDrive?: CarpetaDriveBorrador | null;
+  sincronizandoDrive?: boolean;
   onSubido: (documento: DocumentoVisor) => void;
   onQuitado: (id: string) => void;
 }) {
@@ -35,8 +38,15 @@ export function PasoExpediente({
           <IconoDrive className="mt-0.5 size-4" />
           <div className="min-w-0">
             <p className="truncate font-medium text-slate-900 dark:text-slate-100">{carpetaDrive.nombre}</p>
-            <p className="text-slate-500 dark:text-slate-400">
-              Carpeta de Google Drive vinculada. Los archivos se están copiando al expediente en segundo plano.
+            <p className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              {sincronizandoDrive ? (
+                <>
+                  <Loader2 size={12} className="shrink-0 animate-spin" />
+                  <span>Copiando los archivos al expediente en segundo plano. Puedes continuar sin esperar.</span>
+                </>
+              ) : (
+                <span>Carpeta de Google Drive vinculada</span>
+              )}
             </p>
           </div>
         </div>

@@ -1,4 +1,5 @@
-import { FileCheck2, Sparkles } from "lucide-react";
+import { FileCheck2, Loader2, Sparkles } from "lucide-react";
+import { IconoDrive } from "@/components/icono-drive";
 import { textoMunicipios } from "@/features/catalogos/divipola";
 import { ETAPAS_INICIALES } from "../../estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -8,6 +9,7 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
 import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
+import type { CarpetaDriveBorrador } from "../../schemas";
 import type { DocumentoVisor } from "../../types";
 import type { DatosAsistente } from "./formulario";
 import { ListaDocumentos } from "./lista-documentos";
@@ -17,6 +19,8 @@ export function PasoEvaluar({
   datos,
   proyectoId,
   documentos,
+  carpetaDrive,
+  sincronizandoDrive,
   entidadNacional,
   onGestionarDocumentos,
 }: {
@@ -24,6 +28,8 @@ export function PasoEvaluar({
   datos: DatosAsistente;
   proyectoId: string | null;
   documentos: DocumentoVisor[];
+  carpetaDrive?: CarpetaDriveBorrador | null;
+  sincronizandoDrive?: boolean;
   entidadNacional: string | undefined;
   onGestionarDocumentos: () => void;
 }) {
@@ -121,6 +127,18 @@ export function PasoEvaluar({
             Gestionar documentos
           </button>
         </div>
+        {carpetaDrive && (
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-xs dark:bg-white/[0.03]">
+            <IconoDrive className="size-3.5" />
+            <span className="truncate font-medium text-slate-800 dark:text-slate-100">{carpetaDrive.nombre}</span>
+            {sincronizandoDrive && (
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-muted-foreground">
+                <Loader2 size={12} className="animate-spin" />
+                Copiando desde Drive
+              </span>
+            )}
+          </div>
+        )}
         {proyectoId && <ListaDocumentos proyectoId={proyectoId} documentos={documentos} />}
       </div>
 

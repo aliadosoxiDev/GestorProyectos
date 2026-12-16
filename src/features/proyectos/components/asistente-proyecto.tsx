@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogC
 import { Button } from "@/components/ui/button";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
-import { actualizarProyecto, adjuntarBorrador, crearProyecto, vincularCarpetaDrive } from "../actions";
+import { actualizarProyecto, adjuntarBorrador, crearProyecto, estadoExpedienteDrive, vincularCarpetaDrive } from "../actions";
 import { claveCatalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { entidadesDe, municipiosDe } from "@/features/catalogos/divipola";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -291,6 +291,7 @@ function Asistente({
   const [carpetaDrive, setCarpetaDrive] = useState<CarpetaDriveBorrador | null>(inicio?.carpetaDrive ?? null);
   /** Carpeta de Drive ya vinculada al proyecto recién creado, para mostrarla en el paso 3. */
   const [carpetaVinculada, setCarpetaVinculada] = useState<CarpetaDriveBorrador | null>(null);
+  const [sincronizandoDrive, setSincronizandoDrive] = useState(false);
   const [leyendoHugo, setLeyendoHugo] = useState(false);
   /** Campos que llenó Hugo y que nadie ha tocado, con la fuente de donde los sacó. */
   const [marcas, setMarcas] = useState<MarcasAsistente>(inicio?.marcas ?? {});
@@ -335,6 +336,27 @@ function Asistente({
     if (!usuarioId || proyectoId) return;
     guardarBorrador(clave, conContenido ? borrador : null, setSinGuardado);
   }, [clave, borrador, usuarioId, proyectoId, conContenido]);
+
+  useEffect(() => {
+    if (!proyectoId || !carpetaVinculada || !sincronizandoDrive) return;
+    let cancelado = false;
+    const consultar = async () => {
+      try {
+        const estado = await estadoExpedienteDrive(proyectoId);
+        if (cancelado || !estado) return;
+        setDocumentos(estado.documentos);
+        if (!estado.sincronizando) setSincronizandoDrive(false);
+      } catch {
+        // Si un sondeo falla, se reintenta en el siguiente intervalo.
+      }
+    };
+    void consultar();
+    const id = setInterval(() => void consultar(), 2000);
+    return () => {
+      cancelado = true;
+      clearInterval(id);
+    };
+  }, [proyectoId, carpetaVinculada, sincronizandoDrive]);
 
   function preguntar(texto?: string, dudas?: string[]) {
     if (modo === "manual") return;
@@ -552,7 +574,10 @@ function Asistente({
             setCarpetaDrive(null);
             const falloDrive = await vincularCarpetaDrive({ proyectoId: r.id, enlace: elegida.enlace });
             if (falloDrive) setErrorGeneral(falloDrive.error);
-            else setCarpetaVinculada(elegida);
+            else {
+              setCarpetaVinculada(elegida);
+              setSincronizandoDrive(true);
+            }
           }
           setPaso(PASO_EXPEDIENTE);
         } catch {
@@ -822,6 +847,7 @@ function Asistente({
                 proyectoId={proyectoId}
                 documentos={documentos}
                 carpetaDrive={carpetaVinculada}
+                sincronizandoDrive={sincronizandoDrive}
                 onSubido={(d) => setDocumentos((lista) => [...lista, d])}
                 onQuitado={(id) => setDocumentos((lista) => lista.filter((item) => item.id !== id))}
               />
@@ -834,6 +860,8 @@ function Asistente({
               datos={datos}
               proyectoId={proyectoId}
               documentos={documentos}
+              carpetaDrive={carpetaVinculada}
+              sincronizandoDrive={sincronizandoDrive}
               entidadNacional={entidadNacional}
               onGestionarDocumentos={() => setPaso(PASO_EXPEDIENTE)}
             />
@@ -852,7 +880,7 @@ function Asistente({
         </button>}
         <ResumenProyecto
           datos={datos}
-          documentos={documentos.length + archivosHugo.length + (carpetaDrive?.archivos ?? carpetaVinculada?.archivos ?? 0)}
+          documentos={documentos.length + archivosHugo.length + (carpetaDrive?.archivos ?? 0)}
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
           sugerencia={nombreSugerido ? { nombre: nombreSugerido, usar: () => cambiar("nombre")(nombreSugerido) } : undefined}

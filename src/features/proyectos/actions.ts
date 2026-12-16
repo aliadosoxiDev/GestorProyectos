@@ -22,8 +22,10 @@ import { cambiarEstadoCarpetaDrive } from "./data/cambiar-estado-carpeta-drive";
 import { decidirEliminadoEnOrigen } from "./data/decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincular-carpeta-drive";
 import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
+import { obtenerProyecto } from "./data/obtener-proyecto";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
 import { conversionDrive, idCarpetaDeEnlace } from "./drive";
+import { documentosExpediente } from "./server/documentos-expediente";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta, obtenerCarpeta } from "./server/google-drive";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
@@ -369,6 +371,21 @@ export async function vincularCarpetaDrive(input: z.input<typeof vincularDriveSc
 
 async function pedirSincronizacion(proyectoId: string) {
   await inngest.send(carpetaDriveSincronizacion.create({ proyectoId }));
+}
+
+/**
+ * Documentos actuales del proyecto y si su carpeta de Drive sigue copiando
+ * por primera vez, para mostrar el avance en vivo dentro del asistente.
+ */
+export async function estadoExpedienteDrive(
+  proyectoId: string,
+): Promise<{ documentos: DocumentoVisor[]; sincronizando: boolean } | null> {
+  await requireUser();
+  const proyecto = await obtenerProyecto(z.uuid().parse(proyectoId));
+  if (!proyecto) return null;
+  const c = proyecto.carpetaDrive;
+  const sincronizando = Boolean(c && c.estado === "activa" && !c.ultimaSincronizacion && !c.ultimoError);
+  return { documentos: documentosExpediente(proyecto), sincronizando };
 }
 
 /** Copia ya lo que cambió en la carpeta, sin esperar la revisión de cada hora. */
