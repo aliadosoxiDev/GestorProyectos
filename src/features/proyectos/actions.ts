@@ -9,7 +9,7 @@ import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { carpetaGenerados } from "@/features/conversaciones/documentos";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
-import { documentoRegistrado, entrevistaSolicitada } from "@/inngest/events";
+import { carpetaDriveSincronizacion, documentoRegistrado, entrevistaSolicitada } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, listarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
@@ -17,6 +17,14 @@ import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proye
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { cambiarTipologia as guardarTipologia } from "./data/cambiar-tipologia";
 import { crearDocumento } from "./data/crear-documento";
+import { crearVersionDocumento } from "./data/crear-version-documento";
+import { cambiarEstadoCarpetaDrive } from "./data/cambiar-estado-carpeta-drive";
+import { decidirEliminadoEnOrigen } from "./data/decidir-eliminado-en-origen";
+import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincular-carpeta-drive";
+import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
+import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
+import { idCarpetaDeEnlace } from "./drive";
+import { correoCuentaServicio, ErrorDrive, obtenerCarpeta } from "./server/google-drive";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
@@ -108,17 +116,49 @@ export async function prepararSubida(input: z.input<typeof archivoSchema>) {
   return crearUrlDeSubida(rutaDocumento(datos.proyectoId, datos.nombre));
 }
 
-export async function registrarDocumento(input: z.input<typeof registrarDocumentoSchema>) {
+/**
+ * Registra el archivo recién subido como documento nuevo o, con `reemplazaA`,
+ * como versión nueva de uno del expediente. Si el archivo es idéntico a la
+ * versión actual no crea nada, quita la copia subida y devuelve `sinCambios`.
+ */
+export async function registrarDocumento(
+  input: z.input<typeof registrarDocumentoSchema>,
+): Promise<{ id: string; sinCambios?: boolean }> {
   const usuario = await requireUser();
-  const datos = registrarDocumentoSchema.parse(input);
+  const { reemplazaA, ...datos } = registrarDocumentoSchema.parse(input);
   if (!datos.storagePath.startsWith(`${datos.proyectoId}/`)) throw new Error("Ruta de archivo inválida");
   await asegurarProyecto(datos.proyectoId);
 
-  const { id } = await crearDocumento({ ...datos, subidoPor: usuario.id });
+  let id: string;
+  let versionId: string;
+  if (reemplazaA) {
+    const { proyectoId, storagePath, mimeType, tamanoBytes, sha256 } = datos;
+    const version = await crearVersionDocumento({
+      proyectoId,
+      documentoId: reemplazaA,
+      origen: "manual",
+      storagePath,
+      mimeType,
+      tamanoBytes,
+      sha256,
+      creadaPor: usuario.id,
+    });
+    if (!version || version.igual) {
+      await eliminarArchivos([storagePath]).catch((err: unknown) =>
+        console.error("registrarDocumento: no se pudo quitar la copia que no se usó:", err),
+      );
+      if (!version) throw new Error("Ese documento ya no está en el expediente o se cambia desde Google Drive");
+      return { id: reemplazaA, sinCambios: true };
+    }
+    id = reemplazaA;
+    versionId = version.versionId;
+  } else {
+    ({ id, versionId } = await crearDocumento({ ...datos, subidoPor: usuario.id }));
+  }
   // Si el evento no sale, el texto se extrae la primera vez que la IA lo pida:
   // no vale la pena hacer fallar la subida por eso.
   await inngest
-    .send(documentoRegistrado.create({ documentoId: id }))
+    .send(documentoRegistrado.create({ versionId }))
     .catch((err: unknown) => console.error("registrarDocumento: no se pudo pedir la extracción del texto:", err));
   refresh();
   return { id };
@@ -158,34 +198,42 @@ export async function adjuntarBorrador(
   const { proyectoId, archivos } = adjuntarBorradorSchema.parse(input);
   await asegurarProyecto(proyectoId);
 
-  const resultados = await enParalelo(archivos, 5, async (archivo): Promise<DocumentoVisor | null> => {
+  const resultados = await enParalelo(archivos, 5, async (archivo): Promise<(DocumentoVisor & { versionId: string }) | null> => {
     try {
       if (!archivo.storagePath.startsWith(prefijoBorrador(usuario.id))) throw new Error("Ruta de archivo inválida");
       const storagePath = rutaDocumento(proyectoId, archivo.nombre);
       await moverArchivo(archivo.storagePath, storagePath);
       const { nombre, mimeType, tamanoBytes } = archivo;
-      const { id } = await crearDocumento({ proyectoId, nombre, mimeType, tamanoBytes, storagePath, subidoPor: usuario.id });
-      return { id, nombre, mimeType, tamanoBytes };
+      const { id, versionId } = await crearDocumento({ proyectoId, nombre, mimeType, tamanoBytes, storagePath, subidoPor: usuario.id });
+      return { id, versionId, nombre, mimeType, tamanoBytes };
     } catch (err) {
       console.error(`adjuntarBorrador: no se pudo adjuntar ${archivo.nombre}:`, err);
       return null;
     }
   });
-  const documentos = resultados.filter((d) => d !== null);
+  const adjuntados = resultados.filter((d) => d !== null);
   const fallidos = archivos.filter((_, i) => resultados[i] === null).map((a) => a.nombre);
-  if (documentos.length > 0) {
+  if (adjuntados.length > 0) {
     await inngest
-      .send(documentos.map((d) => documentoRegistrado.create({ documentoId: d.id })))
+      .send(adjuntados.map((d) => documentoRegistrado.create({ versionId: d.versionId })))
       .catch((err: unknown) => console.error("adjuntarBorrador: no se pudo pedir la extracción del texto:", err));
   }
-  return { documentos, fallidos };
+  // El visor abre la versión actual: no se le fija una.
+  return { documentos: adjuntados.map((d) => ({ id: d.id, nombre: d.nombre, mimeType: d.mimeType, tamanoBytes: d.tamanoBytes })), fallidos };
 }
 
-export async function eliminarDocumento(documentoId: string) {
+/**
+ * Quita el documento del expediente. Sus archivos se borran de Storage solo si
+ * ninguna evaluación leyó alguna de sus versiones.
+ */
+export async function eliminarDocumento(proyectoId: string, documentoId: string) {
   await requireUser();
-  const id = z.uuid().parse(documentoId);
-  const doc = await borrarDocumento(id);
-  if (doc) await eliminarArchivos([doc.storagePath]);
+  const doc = await borrarDocumento(z.uuid().parse(proyectoId), z.uuid().parse(documentoId));
+  if (doc && doc.archivos.length > 0) {
+    await eliminarArchivos(doc.archivos).catch((err: unknown) =>
+      console.error("eliminarDocumento: no se pudieron borrar los archivos de Storage:", err),
+    );
+  }
   refresh();
 }
 
@@ -248,6 +296,99 @@ export async function cambiarColorProyecto(input: z.input<typeof cambiarColorSch
   const guardado = await guardarColor(id, color);
   refresh();
   return guardado ? null : { error: "El proyecto ya no existe." };
+}
+
+export type ResultadoDrive = { error: string } | null;
+
+const vincularDriveSchema = z.object({ proyectoId: z.uuid(), enlace: z.string().trim().min(1).max(500) });
+
+/**
+ * Vincula una carpeta de Google Drive al proyecto y lanza la primera
+ * sincronización. La carpeta tiene que estar compartida con la cuenta de
+ * servicio del gestor.
+ */
+export async function vincularCarpetaDrive(input: z.input<typeof vincularDriveSchema>): Promise<ResultadoDrive> {
+  const usuario = await requireUser();
+  const { proyectoId, enlace } = vincularDriveSchema.parse(input);
+  await asegurarProyecto(proyectoId);
+  const correo = correoCuentaServicio();
+  if (!correo) return { error: "Google Drive no está configurado en el gestor." };
+  const carpetaId = idCarpetaDeEnlace(enlace);
+  if (!carpetaId) return { error: "Pega el enlace de una carpeta de Google Drive." };
+
+  let nombre: string;
+  try {
+    ({ nombre } = await obtenerCarpeta(carpetaId));
+  } catch (err) {
+    if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
+    if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };
+    console.error("vincularCarpetaDrive: no se pudo leer la carpeta:", err);
+    return { error: "No se pudo leer la carpeta en Drive. Intenta de nuevo." };
+  }
+
+  if (!(await guardarCarpetaDrive({ proyectoId, carpetaId, nombre, vinculadaPor: usuario.id }))) {
+    return { error: "El proyecto ya tiene una carpeta vinculada." };
+  }
+  await pedirSincronizacion(proyectoId);
+  refresh();
+  return null;
+}
+
+async function pedirSincronizacion(proyectoId: string) {
+  await inngest.send(carpetaDriveSincronizacion.create({ proyectoId }));
+}
+
+/** Copia ya lo que cambió en la carpeta, sin esperar la revisión de cada hora. */
+export async function sincronizarCarpetaDrive(proyectoId: string): Promise<ResultadoDrive> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  if (!(await obtenerCarpetaDrive(id))) return { error: "El proyecto no tiene una carpeta vinculada." };
+  await pedirSincronizacion(id);
+  refresh();
+  return null;
+}
+
+/** Detiene o reanuda la sincronización. Lo copiado se conserva. */
+export async function pausarCarpetaDrive(proyectoId: string, pausar: boolean): Promise<ResultadoDrive> {
+  await requireUser();
+  const id = z.uuid().parse(proyectoId);
+  if (!(await cambiarEstadoCarpetaDrive(id, pausar ? "pausada" : "activa"))) return { error: "El proyecto no tiene una carpeta vinculada." };
+  if (!pausar) await pedirSincronizacion(id);
+  refresh();
+  return null;
+}
+
+/**
+ * Desvincula la carpeta. Con `conservar`, lo que trajo queda en el expediente
+ * como subido a mano. Si no, se quita del expediente.
+ */
+export async function desvincularCarpetaDrive(proyectoId: string, conservar: boolean): Promise<ResultadoDrive> {
+  await requireUser();
+  const archivos = await quitarCarpetaDrive(z.uuid().parse(proyectoId), { conservar: z.boolean().parse(conservar) });
+  if (!archivos) return { error: "El proyecto no tiene una carpeta vinculada." };
+  if (archivos.length > 0) {
+    await eliminarArchivos(archivos).catch((err: unknown) =>
+      console.error("desvincularCarpetaDrive: no se pudieron borrar los archivos de Storage:", err),
+    );
+  }
+  refresh();
+  return null;
+}
+
+/** Conserva o quita del expediente un documento cuyo archivo ya no está en la carpeta de Drive. */
+export async function decidirDocumentoEliminadoEnDrive(proyectoId: string, documentoId: string, conservar: boolean): Promise<ResultadoDrive> {
+  await requireUser();
+  const archivos = await decidirEliminadoEnOrigen(z.uuid().parse(proyectoId), z.uuid().parse(documentoId), {
+    conservar: z.boolean().parse(conservar),
+  });
+  if (!archivos) return { error: "Ese documento ya no está pendiente de decisión." };
+  if (archivos.length > 0) {
+    await eliminarArchivos(archivos).catch((err: unknown) =>
+      console.error("decidirDocumentoEliminadoEnDrive: no se pudieron borrar los archivos de Storage:", err),
+    );
+  }
+  refresh();
+  return null;
 }
 
 async function asegurarProyecto(id: string) {

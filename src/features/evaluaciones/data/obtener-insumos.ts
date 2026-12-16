@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { criteriosLinea, documentos, presupuestos, proyectos, requisitos } from "@/db/schema";
+import { expedienteConTexto } from "@/db/expediente";
+import { criteriosLinea, presupuestos, proyectos, requisitos } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 
 /**
@@ -29,12 +30,7 @@ export async function obtenerInsumos(proyectoId: string) {
       ),
       orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
     }),
-    db.query.documentos.findMany({
-      where: eq(documentos.proyectoId, proyectoId),
-      // El id desempata: el orden fija lo que lee el modelo y la huella de la evaluación.
-      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
-      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
-    }),
+    expedienteConTexto(proyectoId),
     db.query.presupuestos.findFirst({
       where: eq(presupuestos.proyectoId, proyectoId),
       columns: { presupuesto: true, cronograma: true },

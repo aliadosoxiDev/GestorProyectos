@@ -1,5 +1,10 @@
 # Expediente sincronizado desde Google Drive
 
+> Implementado en diciembre de 2026. Lo vigente está en
+> [Expediente: versiones de documentos y carpeta de Google Drive](../producto/expediente.md) y la
+> configuración en [Google Drive: cuenta de servicio](../operaciones/google-drive.md). Las rutas
+> citadas son las de esa fecha.
+
 El equipo de Aliados Oxi y quienes estructuran los proyectos trabajan los documentos en Google
 Drive. Hoy, para que Hugo los lea, alguien tiene que descargarlos y subirlos al expediente, y
 repetirlo cada vez que cambia un archivo. Este plan propone que un proyecto pueda vincular, si

@@ -5,7 +5,8 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
+import { crearDocumento } from "@/features/proyectos/data/crear-documento";
+import { evaluaciones, evaluacionVersiones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
 
 /** Un usuario en `auth.users`, que en la app crea Supabase Auth. */
 export async function crearUsuario(): Promise<string> {
@@ -64,4 +65,22 @@ export async function crearRequisitos(
 export async function crearEvaluacion(proyectoId: string) {
   const [evaluacion] = await db.insert(evaluaciones).values({ proyectoId }).returning();
   return evaluacion;
+}
+
+/** Un documento del expediente con su versión 1, como lo deja una subida. */
+export async function crearDocumentoConVersion(proyectoId: string, nombre = "soporte.pdf", sha256: string | null = null) {
+  return crearDocumento({
+    proyectoId,
+    nombre,
+    storagePath: `${proyectoId}/${randomUUID()}-${nombre}`,
+    mimeType: "application/pdf",
+    tamanoBytes: 120,
+    sha256,
+    subidoPor: null,
+  });
+}
+
+/** Registra que una evaluación leyó una versión. */
+export async function citarVersion(evaluacionId: string, versionId: string, nombre = "soporte.pdf") {
+  await db.insert(evaluacionVersiones).values({ evaluacionId, versionId, nombre, leida: true });
 }

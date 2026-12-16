@@ -29,6 +29,7 @@ export function PasoExpediente({
       <SubirDocumentos
         proyectoId={proyectoId}
         compacto={documentos.length > 0}
+        existentes={documentos}
         onSubido={onSubido}
       />
       <ListaDocumentos

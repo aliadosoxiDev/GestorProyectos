@@ -42,7 +42,7 @@ export function ListaDocumentos({
             >
               <EyeIcon />
             </Button>
-            {onQuitado && <QuitarDocumento documentoId={d.id} nombre={d.nombre} onQuitado={() => onQuitado(d.id)} />}
+            {onQuitado && <QuitarDocumento proyectoId={proyectoId} documentoId={d.id} nombre={d.nombre} onQuitado={() => onQuitado(d.id)} />}
           </li>
         ))}
       </ul>

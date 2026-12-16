@@ -1,21 +1,18 @@
 import "server-only";
-import type { TextoDocumento } from "@/db/schema";
+import type { DocumentoExpedienteConTexto } from "@/db/expediente";
 import { documentoDeReferencia, nombreReferencia } from "@/features/referencia/server/referencia";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
 
-type DocumentoParaExtraer = { id: string; nombre: string; mimeType: string };
+/** La versión de un documento cuyo texto se extrae: el texto se guarda por versión. */
+type DocumentoParaExtraer = { versionId: string; nombre: string; mimeType: string };
 
-/** Un documento del expediente con el texto que tenga guardado (o null). */
-export type DocumentoConTexto = DocumentoParaExtraer & {
-  storagePath: string;
-  tamanoBytes: number;
-  texto: Pick<TextoDocumento, "version" | "estado" | "paginas" | "texto" | "sha256"> | null;
-};
+/** Un documento del expediente, con el archivo de su versión actual y el texto que tenga guardado (o null). */
+export type DocumentoConTexto = DocumentoExpedienteConTexto;
 
-const guardar = (documentoId: string, extraido: TextoExtraido, sha256: string) =>
-  guardarTextoDocumento({ documentoId, version: VERSION_EXTRACCION, ...extraido, sha256 });
+const guardar = (versionId: string, extraido: TextoExtraido, sha256: string) =>
+  guardarTextoDocumento({ versionId, version: VERSION_EXTRACCION, ...extraido, sha256 });
 
 /** El nombre del documento de la biblioteca que es este archivo, o null. */
 function referenciaDe(sha256: string | null): string | null {
@@ -51,7 +48,7 @@ function semaforo(limite: number) {
 /** Extrae el texto de un documento ya descargado y lo guarda para las próximas llamadas. */
 export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint8Array): Promise<TextoExtraido> {
   const extraido = await extraerTexto({ ...doc, contenido });
-  await guardar(doc.id, extraido, huellaArchivo(contenido));
+  await guardar(doc.versionId, extraido, huellaArchivo(contenido));
   return extraido;
 }
 
@@ -72,19 +69,19 @@ export async function entradasExpediente(
     documentos.map(async (doc): Promise<DocumentoEntrada> => {
       const base = { nombre: doc.nombre, mimeType: doc.mimeType, tamanoBytes: doc.tamanoBytes };
       if (doc.texto && doc.texto.version === VERSION_EXTRACCION) {
-        const { estado, paginas, texto, sha256 } = doc.texto;
+        const { estado, paginas, texto } = doc.texto;
         return {
           ...base,
           extraido: { estado, paginas, texto },
           descargar: () => descargar(doc.storagePath),
-          referencia: referenciaDe(sha256),
+          referencia: referenciaDe(doc.sha256),
         };
       }
       return turno(async () => {
         const contenido = await descargar(doc.storagePath);
         const extraido = await extraerTexto({ ...doc, contenido });
         const sha256 = huellaArchivo(contenido);
-        await guardar(doc.id, extraido, sha256).catch((err: unknown) =>
+        await guardar(doc.versionId, extraido, sha256).catch((err: unknown) =>
           console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err),
         );
         return { ...base, extraido, descargar: async () => contenido, referencia: referenciaDe(sha256) };

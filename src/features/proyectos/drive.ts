@@ -1,0 +1,163 @@
+import type { ArchivoOmitidoDrive } from "@/db/schema";
+import { esDeSistema } from "./archivos-ignorados";
+import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./schemas";
+
+/**
+ * Reglas de la sincronización del expediente con una carpeta de Google Drive,
+ * sin red ni base de datos: leer el enlace, a qué se convierte cada archivo y
+ * qué hay que hacer con cada uno al comparar la carpeta con lo ya copiado.
+ */
+
+/** Tipo de las carpetas en Drive. */
+export const TIPO_CARPETA = "application/vnd.google-apps.folder";
+
+/**
+ * Documentos, Hojas y Presentaciones de Google no tienen archivo: se exportan.
+ * Drive limita la exportación a unos 10 MB.
+ */
+export const EXPORTACIONES: Record<string, { mimeType: string; extension: string }> = {
+  "application/vnd.google-apps.document": {
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    extension: "docx",
+  },
+  "application/vnd.google-apps.spreadsheet": {
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    extension: "xlsx",
+  },
+  "application/vnd.google-apps.presentation": { mimeType: "application/pdf", extension: "pdf" },
+};
+
+const ID_DRIVE = /^[\w-]{10,}$/;
+
+/**
+ * Id de la carpeta a partir de lo que pega la persona: el enlace de la
+ * carpeta (`/drive/folders/<id>`, con o sin `/u/0`), un enlace `?id=<id>` o
+ * el id solo. Null si no se reconoce.
+ */
+export function idCarpetaDeEnlace(texto: string): string | null {
+  const limpio = texto.trim();
+  if (ID_DRIVE.test(limpio)) return limpio;
+  let url: URL;
+  try {
+    url = new URL(limpio);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)google\.com$/.test(url.hostname)) return null;
+  const enRuta = url.pathname.match(/\/folders\/([\w-]{10,})/)?.[1];
+  const enParametro = url.searchParams.get("id");
+  const id = enRuta ?? enParametro;
+  return id && ID_DRIVE.test(id) ? id : null;
+}
+
+/** Enlace para abrir la carpeta en Drive. */
+export const enlaceCarpeta = (carpetaId: string) => `https://drive.google.com/drive/folders/${carpetaId}`;
+
+/** Un archivo de la carpeta (o de sus subcarpetas) como lo lista Drive. */
+export type ArchivoEnDrive = {
+  id: string;
+  /** Ruta dentro de la carpeta vinculada, con las subcarpetas separadas por `/`. */
+  ruta: string;
+  mimeType: string;
+  /** Campo `version` de Drive: crece con cada cambio. */
+  version: string;
+  md5: string | null;
+  /** Bytes del archivo. Null en los de Google, que se exportan. */
+  tamano: number | null;
+};
+
+/** Cómo entra un archivo de Drive al expediente: nombre del documento, tipo y si se exporta. */
+export type ConversionDrive = { nombre: string; mimeType: string; exportarComo: string | null };
+
+/**
+ * Nombre, tipo y forma de descarga con que un archivo de Drive entra al
+ * expediente, o el motivo para no copiarlo. El nombre es la ruta dentro de la
+ * carpeta: los agentes citan los soportes por nombre y en una carpeta grande
+ * se repiten (varios `Anexo 1.pdf` en subcarpetas distintas).
+ */
+export function conversionDrive(archivo: Pick<ArchivoEnDrive, "ruta" | "mimeType" | "tamano">): ConversionDrive | { omitir: string } {
+  const nombreArchivo = archivo.ruta.split("/").at(-1) ?? archivo.ruta;
+  if (esDeSistema(nombreArchivo)) return { omitir: "Archivo de sistema o instructivo" };
+
+  const exportacion = EXPORTACIONES[archivo.mimeType];
+  if (exportacion) {
+    return { nombre: `${archivo.ruta}.${exportacion.extension}`, mimeType: exportacion.mimeType, exportarComo: exportacion.mimeType };
+  }
+  if (archivo.mimeType.startsWith("application/vnd.google-apps.")) return { omitir: "Tipo de Google que no se puede exportar" };
+
+  const mimeType = tipoDeArchivo(nombreArchivo, archivo.mimeType);
+  if (!(TIPOS_PERMITIDOS as readonly string[]).includes(mimeType)) return { omitir: "Tipo de archivo no admitido" };
+  if (archivo.tamano !== null && archivo.tamano > MAX_TAMANO_DOCUMENTO) return { omitir: "Pesa más de 50 MB" };
+  return { nombre: archivo.ruta, mimeType, exportarComo: null };
+}
+
+/** Lo que el gestor ya copió de la carpeta (`archivos_drive`). */
+export type ArchivoCopiado = {
+  archivoId: string;
+  ruta: string;
+  versionDrive: string;
+  md5: string | null;
+  estado: "activo" | "eliminado_en_origen";
+  /** Null si el equipo quitó el documento del expediente: no se vuelve a copiar. */
+  documentoId: string | null;
+  /** El documento está en el expediente. False si se quitó (y se conserva por una evaluación). */
+  vigente: boolean;
+};
+
+/** Qué hacer en una sincronización, archivo por archivo. */
+export type PlanSincronizacion = {
+  /** Archivos nuevos en la carpeta: se descargan y crean un documento. */
+  nuevos: (ArchivoEnDrive & ConversionDrive)[];
+  /** Archivos con otra `version`: se descargan y, si el contenido cambió, crean una versión. */
+  cambiados: (ArchivoEnDrive & ConversionDrive & { documentoId: string })[];
+  /**
+   * El contenido es el mismo pero cambió la ruta o la `version` (permisos,
+   * descripción): se actualizan el nombre y la ruta sin crear versión.
+   */
+  metadatos: { archivoId: string; documentoId: string; ruta: string; nombre: string; versionDrive: string }[];
+  /** Ya no están en la carpeta: se marcan para que el equipo decida. */
+  desaparecidos: { archivoId: string }[];
+  /** Estaban marcados como desaparecidos y volvieron a la carpeta. */
+  reaparecidos: { archivoId: string }[];
+  omitidos: ArchivoOmitidoDrive[];
+};
+
+/**
+ * Compara la carpeta con lo copiado. Un archivo que el equipo quitó del
+ * expediente se ignora aunque cambie en Drive.
+ */
+export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados: readonly ArchivoCopiado[]): PlanSincronizacion {
+  const plan: PlanSincronizacion = { nuevos: [], cambiados: [], metadatos: [], desaparecidos: [], reaparecidos: [], omitidos: [] };
+  const porId = new Map(copiados.map((c) => [c.archivoId, c]));
+  const presentes = new Set(enDrive.map((a) => a.id));
+
+  for (const archivo of enDrive) {
+    const copiado = porId.get(archivo.id);
+    if (copiado && (!copiado.documentoId || !copiado.vigente)) continue;
+
+    const conversion = conversionDrive(archivo);
+    if ("omitir" in conversion) {
+      plan.omitidos.push({ ruta: archivo.ruta, motivo: conversion.omitir });
+      continue;
+    }
+    if (!copiado) {
+      plan.nuevos.push({ ...archivo, ...conversion });
+      continue;
+    }
+    const documentoId = copiado.documentoId!;
+    if (copiado.estado === "eliminado_en_origen") plan.reaparecidos.push({ archivoId: archivo.id });
+    // El MD5 evita descargar un binario cuya `version` cambió solo por metadatos (permisos, descripción).
+    const contenidoIgual = copiado.versionDrive === archivo.version || (archivo.md5 !== null && archivo.md5 === copiado.md5);
+    if (!contenidoIgual) plan.cambiados.push({ ...archivo, ...conversion, documentoId });
+    else if (copiado.ruta !== archivo.ruta || copiado.versionDrive !== archivo.version) {
+      plan.metadatos.push({ archivoId: archivo.id, documentoId, ruta: archivo.ruta, nombre: conversion.nombre, versionDrive: archivo.version });
+    }
+  }
+
+  for (const copiado of copiados) {
+    if (!presentes.has(copiado.archivoId) && copiado.estado === "activo" && copiado.documentoId && copiado.vigente) {
+      plan.desaparecidos.push({ archivoId: copiado.archivoId });
+    }
+  }
+  return plan;
+}

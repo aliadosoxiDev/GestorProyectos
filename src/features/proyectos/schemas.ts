@@ -202,7 +202,15 @@ export const archivoSchema = z.object({
   tamanoBytes: z.number().int().positive().max(MAX_TAMANO_DOCUMENTO, "Máximo 50 MB por archivo"),
 });
 
-export const registrarDocumentoSchema = archivoSchema.extend({ storagePath: z.string().min(1) });
+/** SHA-256 de un archivo en hexadecimal, como lo calcula el navegador al subirlo. */
+export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, "Huella de archivo inválida");
+
+export const registrarDocumentoSchema = archivoSchema.extend({
+  storagePath: z.string().min(1),
+  sha256: sha256Schema.nullable().default(null),
+  /** Documento del expediente al que este archivo reemplaza con una versión nueva. Sin él, es un documento nuevo. */
+  reemplazaA: z.uuid().nullable().default(null),
+});
 
 /** Un archivo que se sube para que Hugo llene el formulario antes de crear el proyecto. */
 export const archivoBorradorSchema = archivoSchema.omit({ proyectoId: true }).extend({ borradorId: z.uuid() });

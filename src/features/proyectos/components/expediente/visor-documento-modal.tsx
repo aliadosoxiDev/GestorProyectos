@@ -18,6 +18,7 @@ import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/icono-documento";
+import { SelectorVersion } from "./selector-version";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
 const EXTENSIONES_PREVISUALIZABLES = new Set(["pdf", "docx", "csv", "txt", "md", "json"]);
@@ -45,6 +46,9 @@ function esPrevisualizable(doc: DocumentoVisor) {
   return EXTENSIONES_PREVISUALIZABLES.has(extensionDe(doc.nombre));
 }
 
+/** Parámetro de las rutas del documento para abrir una versión que no es la actual. */
+const conVersion = (url: string, versionId: string | undefined) => (versionId ? `${url}?version=${versionId}` : url);
+
 type EstadoTextoCache =
   | { estado: "cargando" }
   | { estado: "error" }
@@ -69,6 +73,9 @@ export function VisorDocumentoModal({
   onIndiceChange: (indice: number | null) => void;
 }) {
   const [modo, setModo] = useState<"original" | "texto">("original");
+  /** Versión anterior que la persona eligió en el historial, del documento abierto. Null: la del documento. */
+  const [elegida, setElegida] = useState<{ documentoId: string; versionId: string | null; numero: number } | null>(null);
+  // Los textos se guardan por documento y versión.
   const [textos, setTextos] = useState<Record<string, EstadoTextoCache>>({});
   const textosRef = useRef(textos);
 
@@ -78,16 +85,22 @@ export function VisorDocumentoModal({
 
   const abierto = indice !== null && indice >= 0 && indice < documentos.length;
   const doc = abierto ? documentos[indice] : null;
+  const eleccion = doc && elegida?.documentoId === doc.id ? elegida : null;
+  /** Versión que se muestra: la elegida en el historial, la fija del documento o (undefined) la actual. */
+  const versionId = eleccion ? (eleccion.versionId ?? undefined) : doc?.versionId;
+  const numero = eleccion?.numero ?? doc?.numero;
+  const claveTexto = doc ? `${doc.id}:${versionId ?? "actual"}` : "";
 
   const cargarTexto = useCallback(
-    async (documentoId: string, forzar = false) => {
-      const actual = textosRef.current[documentoId];
+    async (documentoId: string, version: string | undefined, forzar = false) => {
+      const clave = `${documentoId}:${version ?? "actual"}`;
+      const actual = textosRef.current[clave];
       if (!forzar && actual && actual.estado !== "error" && actual.estado !== "sesion_vencida") return;
-      setTextos((prev) => ({ ...prev, [documentoId]: { estado: "cargando" } }));
+      setTextos((prev) => ({ ...prev, [clave]: { estado: "cargando" } }));
       try {
-        const res = await fetch(`/api/proyectos/${proyectoId}/documentos/${documentoId}/texto`);
+        const res = await fetch(conVersion(`/api/proyectos/${proyectoId}/documentos/${documentoId}/texto`, version));
         if (res.status === 401 || (res.redirected && new URL(res.url).pathname.startsWith("/login"))) {
-          setTextos((prev) => ({ ...prev, [documentoId]: { estado: "sesion_vencida" } }));
+          setTextos((prev) => ({ ...prev, [clave]: { estado: "sesion_vencida" } }));
           return;
         }
         if (!res.ok) throw new Error("Error al leer el texto");
@@ -96,9 +109,9 @@ export function VisorDocumentoModal({
           throw new Error("Respuesta inesperada al leer el texto");
         }
         const datos = (await res.json()) as TextoVisorDocumento;
-        setTextos((prev) => ({ ...prev, [documentoId]: { estado: "listo", datos } }));
+        setTextos((prev) => ({ ...prev, [clave]: { estado: "listo", datos } }));
       } catch {
-        setTextos((prev) => ({ ...prev, [documentoId]: { estado: "error" } }));
+        setTextos((prev) => ({ ...prev, [clave]: { estado: "error" } }));
       }
     },
     [proyectoId],
@@ -108,12 +121,21 @@ export function VisorDocumentoModal({
     (nuevo: number) => {
       if (nuevo < 0 || nuevo >= documentos.length) return;
       onIndiceChange(nuevo);
+      setElegida(null);
       if (modo === "texto") {
-        void cargarTexto(documentos[nuevo].id);
+        void cargarTexto(documentos[nuevo].id, documentos[nuevo].versionId);
       }
     },
     [cargarTexto, documentos, modo, onIndiceChange],
   );
+
+  function elegirVersion(version: string | null, numeroElegido: number) {
+    if (!doc) return;
+    // Null en el historial es la actual, que en un documento con versión fija hay que pedir explícitamente.
+    const pedida = version ?? undefined;
+    setElegida({ documentoId: doc.id, versionId: version, numero: numeroElegido });
+    if (modo === "texto") void cargarTexto(doc.id, pedida);
+  }
 
   useEffect(() => {
     if (!abierto || indice === null) return;
@@ -136,7 +158,7 @@ export function VisorDocumentoModal({
   function cambiarModo(nuevo: "original" | "texto") {
     setModo(nuevo);
     if (nuevo === "texto" && doc) {
-      void cargarTexto(doc.id);
+      void cargarTexto(doc.id, versionId);
     }
   }
 
@@ -144,11 +166,12 @@ export function VisorDocumentoModal({
     if (!nextOpen) {
       onIndiceChange(null);
       setModo("original");
+      setElegida(null);
     }
   }
 
-  const vistaUrl = doc ? `/api/proyectos/${proyectoId}/documentos/${doc.id}/vista` : "";
-  const descargaUrl = doc ? `/api/proyectos/${proyectoId}/documentos/${doc.id}` : "";
+  const vistaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}/vista`, versionId) : "";
+  const descargaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}`, versionId) : "";
   const puedePrevisualizar = doc ? esPrevisualizable(doc) : false;
 
   return (
@@ -169,7 +192,16 @@ export function VisorDocumentoModal({
                     {doc.nombre}
                   </DialogTitle>
                   <DialogDescription className="flex flex-wrap items-center gap-x-3 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>{formatoTamano(doc.tamanoBytes)}</span>
+                    {numero !== undefined && (numero > 1 || versionId) ? (
+                      <SelectorVersion
+                        key={doc.id}
+                        proyectoId={proyectoId}
+                        documentoId={doc.id}
+                        numero={numero}
+                        onElegir={elegirVersion}
+                      />
+                    ) : null}
+                    {!eleccion && <span>{formatoTamano(doc.tamanoBytes)}</span>}
                     {documentos.length > 1 && indice !== null && (
                       <span className="tabular-nums">
                         {indice + 1} de {documentos.length}
@@ -259,7 +291,7 @@ export function VisorDocumentoModal({
             <div className="relative min-h-0 flex-1 bg-slate-100 dark:bg-[#0b0f17]">
               {modo === "original" ? (
                 <VistaOriginal
-                  key={doc.id}
+                  key={claveTexto}
                   doc={doc}
                   vistaUrl={vistaUrl}
                   descargaUrl={descargaUrl}
@@ -267,8 +299,8 @@ export function VisorDocumentoModal({
                 />
               ) : (
                 <VistaTexto
-                  estado={textos[doc.id] ?? { estado: "cargando" }}
-                  onReintentar={() => cargarTexto(doc.id, true)}
+                  estado={textos[claveTexto] ?? { estado: "cargando" }}
+                  onReintentar={() => cargarTexto(doc.id, versionId, true)}
                 />
               )}
             </div>

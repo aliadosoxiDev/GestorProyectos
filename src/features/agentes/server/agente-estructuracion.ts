@@ -2,7 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
-import { cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
+import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
@@ -45,7 +45,26 @@ function textoRiesgo(r: RiesgoEvaluacion) {
 }
 
 /** La evaluación vigente como la lee Hugo: el resumen, lo que no cumple y los riesgos. El detalle va por leerRequisitos. */
-function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], desactualizada: boolean, corregidos: string[]): string {
+/** Qué cambió en el expediente desde la evaluación, para que Hugo no la tome como vigente. Vacío si nada. */
+function avisoCambios(contexto: ContextoFase): string {
+  const entrada = { documentos: contexto.documentos, evaluacion: contexto.evaluacion ?? undefined };
+  if (!evaluacionDesactualizada(entrada)) return "";
+  const cambios = cambiosDeLaEvaluacion(entrada);
+  if (!cambios) return "Se subieron documentos después de esta evaluación: puede no reflejarlos.";
+  const partes = [
+    cambios.nuevos.length > 0 ? `documentos nuevos: ${cambios.nuevos.join(", ")}` : "",
+    cambios.actualizados.length > 0 ? `con versión nueva: ${cambios.actualizados.join(", ")}` : "",
+    cambios.eliminados.length > 0 ? `eliminados: ${cambios.eliminados.join(", ")}` : "",
+  ].filter(Boolean);
+  return [
+    `El expediente cambió después de esta evaluación (${partes.join(". ")}).`,
+    cambios.requisitos.length > 0 ? `Requisitos que el cambio puede afectar: ${cambios.requisitos.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], aviso: string, corregidos: string[]): string {
   if (!evaluacion) return "=== EVALUACIÓN DEL EXPEDIENTE ===\nTodavía no se ha evaluado.";
   const fecha = evaluacion.createdAt.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
   const cabecera = `=== EVALUACIÓN DEL EXPEDIENTE (${evaluacion.estado}, del ${fecha}) ===`;
@@ -60,7 +79,7 @@ function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], desactualizada:
     cabecera,
     `${cumplen} de ${evaluables} requisitos cumplen.`,
     evaluacion.resumen ? `Resumen: ${evaluacion.resumen}` : "",
-    desactualizada ? "Se subieron documentos después de esta evaluación: puede no reflejarlos." : "",
+    aviso,
     corregidos.length > 0 ? `Requisitos corregidos desde el hilo: ${corregidos.join(", ")}. El resumen y los riesgos son de antes de corregirlos.` : "",
     pendientes.length > 0 ? `Requisitos que no cumplen del todo:\n${pendientes.join("\n")}` : "Todos los requisitos evaluables cumplen.",
     evaluacion.riesgos.length > 0 ? `Riesgos:\n${evaluacion.riesgos.map(textoRiesgo).join("\n")}` : "",
@@ -100,11 +119,7 @@ export async function contextoEstructuracion(contexto: ContextoFase, corregidos:
     textoFicha(proyecto),
     `Estado del proyecto: ${proyecto.estado}.`,
     textoListaExpediente(contexto.documentos),
-    textoEvaluacion(
-      contexto.evaluacion,
-      evaluacionDesactualizada({ documentos: contexto.documentos, evaluacion: contexto.evaluacion ?? undefined }),
-      corregidos,
-    ),
+    textoEvaluacion(contexto.evaluacion, avisoCambios(contexto), corregidos),
     textoPresupuestoFase(contexto),
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
   ].join("\n\n");

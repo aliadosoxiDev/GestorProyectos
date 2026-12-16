@@ -1,0 +1,70 @@
+import { createVerify, generateKeyPairSync } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const CUENTA = { client_email: "gestor@proyecto.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+
+vi.mock("@/env", () => ({ env: { GOOGLE_DRIVE_CREDENCIALES: JSON.stringify(CUENTA) } }));
+
+const { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta, obtenerCarpeta } = await import("./google-drive");
+
+const json = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
+
+/** Drive simulado: una carpeta raíz con un PDF, una Hoja de Google y una subcarpeta con otro PDF. */
+function driveSimulado() {
+  const hijos: Record<string, unknown[]> = {
+    raiz: [
+      { id: "f1", name: "mga.pdf", mimeType: "application/pdf", version: "3", md5Checksum: "abc", size: "120" },
+      { id: "h1", name: "Presupuesto", mimeType: "application/vnd.google-apps.spreadsheet", version: "8" },
+      { id: "sub", name: "Estudios", mimeType: "application/vnd.google-apps.folder" },
+      { id: "atajo", name: "Atajo", mimeType: "application/vnd.google-apps.shortcut" },
+    ],
+    sub: [{ id: "f2", name: "suelos/2026.pdf", mimeType: "application/pdf", version: "1", md5Checksum: "def", size: "50" }],
+  };
+  return vi.fn(async (entrada: string | URL, init?: RequestInit) => {
+    const url = new URL(entrada);
+    if (url.hostname === "oauth2.googleapis.com") {
+      const assertion = new URLSearchParams(String(init?.body)).get("assertion")!;
+      const [cabecera, carga, firma] = assertion.split(".");
+      const valida = createVerify("RSA-SHA256").update(`${cabecera}.${carga}`).verify(publicKey, Buffer.from(firma, "base64url"));
+      const claims = JSON.parse(Buffer.from(carga, "base64url").toString());
+      if (!valida || claims.iss !== CUENTA.client_email || !claims.scope.endsWith("drive.readonly")) return json({ error: "invalid_grant" }, 400);
+      return json({ access_token: "token", expires_in: 3600 });
+    }
+    if (url.pathname === "/drive/v3/files") {
+      const padre = url.searchParams.get("q")!.match(/'([^']+)' in parents/)![1];
+      return json({ files: hijos[padre] ?? [] });
+    }
+    if (url.pathname === "/drive/v3/files/raiz") return json({ id: "raiz", name: "Expediente puente", mimeType: "application/vnd.google-apps.folder" });
+    if (url.pathname === "/drive/v3/files/f1") return json({ id: "f1", name: "mga.pdf", mimeType: "application/pdf" });
+    return json({ error: { message: "File not found" } }, 404);
+  });
+}
+
+describe("cliente de Google Drive", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("muestra el correo de la cuenta de servicio", () => {
+    expect(correoCuentaServicio()).toBe(CUENTA.client_email);
+  });
+
+  it("lista la carpeta y sus subcarpetas con la ruta de cada archivo, sin seguir accesos directos", async () => {
+    vi.stubGlobal("fetch", driveSimulado());
+
+    expect(await listarArchivosCarpeta("raiz")).toEqual([
+      { id: "f1", ruta: "mga.pdf", mimeType: "application/pdf", version: "3", md5: "abc", tamano: 120 },
+      { id: "h1", ruta: "Presupuesto", mimeType: "application/vnd.google-apps.spreadsheet", version: "8", md5: null, tamano: null },
+      { id: "f2", ruta: "Estudios/suelos-2026.pdf", mimeType: "application/pdf", version: "1", md5: "def", tamano: 50 },
+    ]);
+  });
+
+  it("valida que el enlace sea de una carpeta y distingue la falta de acceso", async () => {
+    vi.stubGlobal("fetch", driveSimulado());
+
+    expect(await obtenerCarpeta("raiz")).toEqual({ id: "raiz", nombre: "Expediente puente" });
+    await expect(obtenerCarpeta("f1")).rejects.toMatchObject({ status: 400 });
+    const error = await obtenerCarpeta("ajena").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ErrorDrive);
+    expect((error as InstanceType<typeof ErrorDrive>).sinAcceso).toBe(true);
+  });
+});

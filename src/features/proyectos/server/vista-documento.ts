@@ -31,7 +31,7 @@ export function urlDescargaDocumento(doc: { storagePath: string; nombre: string 
 
 /** Devuelve el texto extraído vigente del documento o lo extrae y guarda bajo demanda. */
 export async function textoParaVisor(doc: {
-  id: string;
+  versionId: string;
   nombre: string;
   mimeType: string;
   storagePath: string;

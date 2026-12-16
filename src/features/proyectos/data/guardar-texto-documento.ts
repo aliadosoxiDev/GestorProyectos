@@ -1,19 +1,29 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { textosDocumento, type EstadoTexto } from "@/db/schema";
+import { textosDocumento, versionesDocumento, type EstadoTexto } from "@/db/schema";
 
-/** Guarda o reemplaza el texto extraído de un documento. */
-export async function guardarTextoDocumento(valores: {
-  documentoId: string;
+/**
+ * Guarda o reemplaza el texto extraído de una versión de un documento y
+ * confirma el SHA-256 de su archivo, que el navegador calculó al subirlo.
+ */
+export async function guardarTextoDocumento({
+  versionId,
+  sha256,
+  ...texto
+}: {
+  versionId: string;
   version: number;
   estado: EstadoTexto;
   paginas: number;
   texto: string | null;
   sha256: string;
 }) {
-  const { version, estado, paginas, texto, sha256 } = valores;
-  await db
-    .insert(textosDocumento)
-    .values(valores)
-    .onConflictDoUpdate({ target: textosDocumento.documentoId, set: { version, estado, paginas, texto, sha256 } });
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(textosDocumento)
+      .values({ versionId, ...texto })
+      .onConflictDoUpdate({ target: textosDocumento.versionId, set: texto });
+    await tx.update(versionesDocumento).set({ sha256 }).where(eq(versionesDocumento.id, versionId));
+  });
 }

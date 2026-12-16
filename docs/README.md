@@ -48,6 +48,7 @@ se crea con su primer documento.
 ### Producto
 
 - [Proyectos: ficha, cobertura y plazos de revisión](producto/proyectos.md)
+- [Expediente: versiones de documentos y carpeta de Google Drive](producto/expediente.md)
 - [Ideación: agente de ideación y validador](producto/ideacion.md)
 - [Formatos del expediente: Hugo llena las plantillas de la ART](producto/formatos.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
@@ -64,6 +65,7 @@ se crea con su primer documento.
 
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
 - [Quién entra a la app y quién administra](operaciones/accesos.md)
+- [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
 
 ### Decisiones
 
@@ -82,7 +84,6 @@ se crea con su primer documento.
 - [2026-12 Gestión de los datos de referencia desde la app](planes/2026-12-gestion-de-datos-desde-la-app.md)
 - [2026-12 Agentes de fase con hilos, herramientas y ficha viva](planes/2026-12-agentes-de-fase-con-hilos.md)
 - [2026-12 Presupuesto y cronograma en Estructuración](planes/2026-12-presupuesto-y-cronograma-en-estructuracion.md)
-- [2026-12 Expediente sincronizado desde Google Drive](planes/2026-12-expediente-desde-google-drive.md)
 
 ### Incidentes
 
@@ -95,3 +96,4 @@ se crea con su primer documento.
 
 - [2026-12 Investigación, evidencias y precios en Hugo](archivo/2026-12-investigacion-y-precios.md)
 - [2026-12 Expediente que no cabe en una llamada: priorizar y descartar la referencia](archivo/2026-12-expediente-que-no-cabe.md)
+- [2026-12 Expediente sincronizado desde Google Drive](archivo/2026-12-expediente-desde-google-drive.md)

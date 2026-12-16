@@ -1,7 +1,8 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, ideaciones, mensajesHilo, proyectos } from "@/db/schema";
+import { expedienteVigente } from "@/db/expediente";
+import { ideaciones, mensajesHilo, proyectos } from "@/db/schema";
 import { cadenaDeVersiones, type VersionAnterior } from "../conversacion";
 import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 
@@ -34,7 +35,7 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
       where: eq(ideaciones.proyectoId, ideacion.proyectoId),
       columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true },
     }),
-    db.query.documentos.findMany({ where: eq(documentos.proyectoId, ideacion.proyectoId), columns: { nombre: true } }),
+    expedienteVigente(ideacion.proyectoId),
     db.select().from(mensajesHilo).where(eq(mensajesHilo.hiloId, hiloId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
   ]);
   if (!proyecto) return null;

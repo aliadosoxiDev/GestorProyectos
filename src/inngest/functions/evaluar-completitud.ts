@@ -58,8 +58,12 @@ export const evaluarCompletitudFn = inngest.createFunction(
 
         try {
           const resultado = await evaluarExpediente({ ...insumos, corrida: numero });
-          // La huella sale de los mismos insumos que leyó la primera corrida.
-          return { ...resultado, huella: numero === 1 ? await huellaEvaluacion(insumos) : null };
+          // La huella y las versiones leídas salen de los mismos insumos que leyó la primera corrida.
+          return {
+            ...resultado,
+            huella: numero === 1 ? await huellaEvaluacion(insumos) : null,
+            versiones: numero === 1 ? insumos.documentos.map((d) => ({ versionId: d.versionId, nombre: d.nombre })) : [],
+          };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
           throw err;
@@ -83,6 +87,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
         salida: consolidarCorridas(corridas.map((c) => c.salida), primera.preguntas),
         modelo: primera.modelo,
         huella: primera.huella,
+        versiones: primera.versiones,
         omitidos: primera.omitidos,
         referenciaOmitida: primera.referenciaOmitida,
         usage: {

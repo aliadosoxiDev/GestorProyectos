@@ -10,7 +10,7 @@ import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
-import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Formulación" };
@@ -39,7 +39,7 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
         <PanelFormulacion proyectoId={proyecto.id} formulacion={formulacion} editable={proyecto.estado === "en_formulacion"} />
       </SeccionEtapa>
       <SeccionEtapa id="expediente" titulo="Expediente" descripcion="Los soportes que se reunieron y evaluaron en las etapas anteriores.">
-        <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} />
+        <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} drive={driveExpediente(proyecto)} />
       </SeccionEtapa>
     </div>
   );

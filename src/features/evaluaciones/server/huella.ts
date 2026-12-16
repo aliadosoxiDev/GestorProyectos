@@ -31,8 +31,8 @@ const HUELLA_AGENTE = sha256({
  * solo daría otra muestra del mismo modelo, que puede diferir por azar.
  *
  * El presupuesto de Estructuración entra por el texto que lee el modelo.
- * Los documentos entran por el SHA-256 del archivo (o, en textos de versiones
- * anteriores del extractor, por su ruta y tamaño: una ruta nueva es una subida
+ * Los documentos entran por el SHA-256 del archivo de su versión actual (o,
+ * si aún no se conoce, por su ruta y tamaño: una ruta nueva es una subida
  * nueva) y por la versión del extractor, que cambia el texto que lee el modelo.
  */
 export async function huellaEvaluacion({
@@ -69,7 +69,7 @@ export async function huellaEvaluacion({
     documentos: documentos.map((d) => [
       d.nombre,
       d.mimeType,
-      d.texto?.sha256 ?? `${d.storagePath}:${d.tamanoBytes}`,
+      d.sha256 ?? `${d.storagePath}:${d.tamanoBytes}`,
       d.texto?.version ?? null,
       d.texto?.estado ?? null,
     ]),

@@ -1,6 +1,7 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { expedienteConTexto } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, proyectos } from "@/db/schema";
 
 /**
@@ -9,7 +10,8 @@ import { evaluaciones, formulaciones, ideaciones, proyectos } from "@/db/schema"
  * reciente de ideación, evaluación y formulación si existen. Null si no existe.
  */
 export async function obtenerContexto(proyectoId: string) {
-  const proyecto = await db.query.proyectos.findFirst({
+  const [proyecto, documentos] = await Promise.all([
+  db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
     columns: {
       id: true,
@@ -31,11 +33,6 @@ export async function obtenerContexto(proyectoId: string) {
       bpin: true,
     },
     with: {
-      documentos: {
-        orderBy: (d, { asc }) => [asc(d.createdAt)],
-        columns: { id: true, nombre: true, mimeType: true, storagePath: true, tamanoBytes: true },
-        with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
-      },
       ideaciones: {
         orderBy: [desc(ideaciones.createdAt)],
         limit: 1,
@@ -87,8 +84,10 @@ export async function obtenerContexto(proyectoId: string) {
         },
       },
     },
-  });
-  return proyecto ?? null;
+  }),
+  expedienteConTexto(proyectoId),
+  ]);
+  return proyecto ? { ...proyecto, documentos } : null;
 }
 
 export type ContextoProyecto = NonNullable<Awaited<ReturnType<typeof obtenerContexto>>>;

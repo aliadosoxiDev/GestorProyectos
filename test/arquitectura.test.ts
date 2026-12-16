@@ -286,6 +286,8 @@ function esModuloSeguidoPorData(abs: string): boolean {
   if (/\.test\.tsx?$/.test(r)) return false;
   if (r === "src/db/index.ts" || r === "src/env.ts") return true;
   if (r.startsWith("src/db/schema/")) return true;
+  // Consultas compartidas entre features (`src/db/expediente.ts`): se siguen para que solo usen Drizzle.
+  if (r.startsWith("src/db/")) return true;
   // Utilidades de lib/ (formato, URL…): se siguen para vigilar también lo que importan.
   if (r.startsWith("src/lib/")) return true;
   const segs = r.split("/");

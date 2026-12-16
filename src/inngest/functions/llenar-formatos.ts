@@ -63,15 +63,15 @@ export const llenarFormatosFn = inngest.createFunction(
       ),
     );
 
-    const documentos = resultados.flatMap((r) => (r ? [r.documentoId] : []));
+    const versiones = resultados.flatMap((r) => (r ? [r.versionId] : []));
     // El texto de los documentos se extrae como el de cualquier subida, para que el chat y el evaluador los lean.
-    if (documentos.length > 0) {
+    if (versiones.length > 0) {
       await step.sendEvent(
         "extraer-textos",
-        documentos.map((documentoId) => documentoRegistrado.create({ documentoId })),
+        versiones.map((versionId) => documentoRegistrado.create({ versionId })),
       );
     }
 
-    return { proyectoId, llenados: documentos.length, fallidos: ids.length - documentos.length };
+    return { proyectoId, llenados: versiones.length, fallidos: ids.length - versiones.length };
   },
 );

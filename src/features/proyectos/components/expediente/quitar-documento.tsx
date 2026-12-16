@@ -5,12 +5,17 @@ import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { eliminarDocumento } from "@/features/proyectos/actions";
 
-/** Quita un documento del expediente y su archivo de Storage, previa confirmación. */
+/**
+ * Quita un documento del expediente, previa confirmación. Su archivo se
+ * conserva si una evaluación lo leyó.
+ */
 export function QuitarDocumento({
+  proyectoId,
   documentoId,
   nombre,
   onQuitado,
 }: {
+  proyectoId: string;
   documentoId: string;
   nombre: string;
   /** Permite sincronizar listas locales además del refresco de servidor. */
@@ -29,7 +34,7 @@ export function QuitarDocumento({
         if (!window.confirm(`¿Quitar "${nombre}" del expediente?`)) return;
         iniciar(async () => {
           try {
-            await eliminarDocumento(documentoId);
+            await eliminarDocumento(proyectoId, documentoId);
             onQuitado?.();
           } catch {
             window.alert(`No se pudo quitar "${nombre}". Inténtalo de nuevo.`);

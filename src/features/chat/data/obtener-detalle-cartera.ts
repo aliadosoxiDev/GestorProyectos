@@ -13,7 +13,11 @@ export async function obtenerDetalleCartera(id: string) {
     where: eq(proyectos.id, id),
     columns: { nombre: true, estado: true },
     with: {
-      documentos: { orderBy: (d, { asc }) => [asc(d.createdAt)], columns: { nombre: true, createdAt: true } },
+      documentos: {
+        where: (d, { isNull }) => isNull(d.eliminadoEn),
+        orderBy: (d, { asc }) => [asc(d.createdAt)],
+        columns: { nombre: true, createdAt: true },
+      },
       evaluaciones: {
         where: (e, { inArray }) => inArray(e.estado, [...ESTADOS_EVALUACION_VIGENTE]),
         orderBy: (e, { desc }) => [desc(e.createdAt)],

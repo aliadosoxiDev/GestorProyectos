@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -47,7 +47,7 @@ const contarResultados = (veredictos: Veredicto[]) =>
 const documentosRecientes = db
   .select({ nombre: documentos.nombre })
   .from(documentos)
-  .where(eq(documentos.proyectoId, proyectos.id))
+  .where(and(eq(documentos.proyectoId, proyectos.id), isNull(documentos.eliminadoEn)))
   .orderBy(desc(documentos.createdAt))
   .limit(5);
 
@@ -120,7 +120,7 @@ export async function listarProyectos(ahora = new Date()) {
       color: proyectos.color,
       estado: proyectos.estado,
       updatedAt: proyectos.updatedAt,
-      documentos: sql<number>`(${db.select({ n: count() }).from(documentos).where(eq(documentos.proyectoId, proyectos.id))})`.mapWith(Number),
+      documentos: sql<number>`(${db.select({ n: count() }).from(documentos).where(and(eq(documentos.proyectoId, proyectos.id), isNull(documentos.eliminadoEn)))})`.mapWith(Number),
       documentosRecientes: sql<string[]>`coalesce((select json_agg(d.nombre) from (${documentosRecientes}) d), '[]'::json)`,
       // Misma base que el panel de evaluación: solo los requisitos que aplican.
       requisitosCumplen: contarResultados(["cumple"]),

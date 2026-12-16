@@ -1,0 +1,94 @@
+# Expediente: versiones de documentos y carpeta de Google Drive
+
+El expediente de un proyecto son los documentos que leen Hugo y los agentes de cada fase. Cada
+documento guarda todas sus versiones, y un proyecto puede vincular una carpeta de Google Drive cuyo
+contenido se copia al expediente. Lo que leyó cada evaluación queda registrado por versión.
+
+## Documentos y versiones
+
+- `documentos` (`src/db/schema/documentos.ts`) tiene el nombre, el origen (`manual` o `drive`) y
+  `versionActualId`. El archivo está en `versiones_documento`: ruta en Storage, tipo, tamaño y
+  SHA-256. Una versión no se sobrescribe.
+- `textos_documento` guarda el texto extraído por versión. La función de Inngest `extraer-texto`
+  recibe el id de la versión (evento `documento/registrado`) y confirma su SHA-256.
+- Los agentes leen el expediente vigente con `expedienteConTexto` (`src/db/expediente.ts`): cada
+  documento con su versión actual, sin los eliminados. `expedienteVigente` es lo mismo sin el texto.
+
+### Subir, reemplazar y quitar
+
+- Subir un archivo con el nombre de un documento del expediente ofrece «Reemplazar» (versión
+  nueva) o «Conservar ambos» (documento nuevo). El navegador calcula el SHA-256: si coincide con el
+  de la versión actual no se crea nada y se quita la copia subida.
+- Volver a llenar un formato de la ART agrega una versión al documento que dejó la corrida anterior.
+- Quitar un documento lo borra con sus archivos si ninguna evaluación leyó alguna de sus versiones.
+  Si alguna lo leyó, solo se marca con `eliminadoEn`: sale del expediente y la evaluación puede
+  seguir mostrando lo que leyó.
+- El visor muestra la versión de cada documento y, si tiene más de una, el historial para abrir
+  las anteriores. Las rutas de descarga, vista y texto aceptan `?version=`.
+
+## Lo que leyó una evaluación
+
+`evaluacion_versiones` guarda la versión de cada documento que entró a la evaluación, con su nombre
+de entonces y si se leyó (`leida = false` si quedó en `documentosOmitidos`). En la tabla de
+requisitos, cada soporte abre la versión que se evaluó.
+
+Al comparar esas versiones con el expediente de hoy (`cambiosDesdeEvaluacion` en
+`features/evaluaciones/cambios-expediente.ts`), la página de Estructuración avisa qué cambió y qué
+requisitos pueden verse afectados, con el botón «Reevaluar»:
+
+- Un documento con versión nueva o quitado afecta a los requisitos que lo citan como soporte.
+- Un documento nuevo afecta a los requisitos que no se cumplían del todo.
+- Los soportes se citan por nombre. Si dos documentos se llamaban igual, el cambio de cualquiera
+  marca a los requisitos que citan ese nombre.
+
+Reevaluar vuelve a leer el expediente completo (ver
+[evaluación por votación](../decisiones/2026-12-evaluacion-por-votacion.md)). Las evaluaciones
+anteriores a las versiones no tienen filas y se comparan por fechas, como antes. El agente de
+Estructuración recibe el mismo detalle en su contexto.
+
+## Carpeta de Google Drive
+
+Un proyecto puede vincular una carpeta de Drive desde la tarjeta del expediente. El equipo comparte
+la carpeta con el correo de la cuenta de servicio del gestor como lector y pega su enlace. La
+configuración está en [Google Drive: cuenta de servicio](../operaciones/google-drive.md).
+
+La copia es en un solo sentido, de Drive al gestor. Drive queda como espacio de trabajo y el
+gestor conserva la versión exacta que sustenta cada evaluación, aunque en Drive se borren
+revisiones, la carpeta o el acceso.
+
+### Sincronización
+
+La función de Inngest `sincronizar-carpeta-drive` (`src/inngest/functions/sincronizar-carpeta-drive.ts`)
+corre al vincular la carpeta, con «Sincronizar ahora» y cada hora para las carpetas activas
+(`programar-sincronizacion-drive`). Recorre la carpeta y sus subcarpetas con `files.list`, solo
+metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/proyectos/drive.ts`):
+
+| Cambio en Drive | Qué hace el gestor |
+|---|---|
+| Archivo nuevo | Lo descarga y crea el documento con `origen = drive` y su versión 1 |
+| `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
+| Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |
+| Ya no aparece | Lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |
+| La cuenta ya no ve la carpeta | Marca la carpeta `sin_acceso`, conserva lo copiado y lo avisa en la tarjeta |
+
+- El nombre del documento es la ruta dentro de la carpeta (`Estudios/Suelos.pdf`): en carpetas
+  grandes se repiten nombres y los agentes citan los soportes por nombre.
+- Cada descarga es un paso de Inngest, de a cuatro a la vez y hasta 200 por corrida. Si quedan
+  más, la función se vuelve a lanzar. Un archivo que falla queda anotado y se reintenta en la
+  siguiente.
+- Se aplican los filtros de la subida manual: tipos admitidos, 50 MB y archivos de sistema. Los
+  Documentos, Hojas y Presentaciones de Google se exportan a docx, xlsx y pdf. Drive limita la
+  exportación a unos 10 MB.
+- Lo que no se copió aparece en la tarjeta con su motivo.
+
+### Lo que decide el equipo
+
+- Los documentos de Drive no se reemplazan desde el gestor: se cambian en Drive. Sí se pueden
+  quitar del expediente, y la sincronización no los vuelve a traer.
+- Un documento eliminado en Drive se conserva (pasa a `origen = manual`) o se quita.
+- La sincronización se puede pausar. Desvincular la carpeta ofrece conservar los documentos que
+  trajo, como subidos a mano, o quitarlos. Las versiones que leyó una evaluación se conservan
+  siempre.
+
+Por confirmar con Aliados Oxi: si una carpeta de un tercero necesita un plazo de conservación o una
+autorización escrita antes de vincularla.

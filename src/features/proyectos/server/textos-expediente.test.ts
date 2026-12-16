@@ -5,12 +5,18 @@ import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConText
 
 vi.mock("../data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
 
-const doc = (i: number): DocumentoConTexto => ({
+const doc = (i: number, sha256: string | null = null): DocumentoConTexto => ({
   id: `doc-${i}`,
   nombre: `nota-${i}.txt`,
+  origen: "manual",
+  createdAt: new Date(0),
+  versionId: `version-${i}`,
+  numero: 1,
+  versionCreadaEn: new Date(0),
   mimeType: "text/plain",
   storagePath: `p/${i}`,
   tamanoBytes: 5,
+  sha256,
   texto: null,
 });
 
@@ -34,7 +40,7 @@ describe("entradasExpediente", () => {
 
   it("no descarga los documentos que ya tienen texto guardado", async () => {
     const descargar = vi.fn(async () => new Uint8Array());
-    const conTexto = { ...doc(0), texto: { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "guardado", sha256: "x" } };
+    const conTexto = { ...doc(0), texto: { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "guardado" } };
 
     const [entrada] = await entradasExpediente([conTexto], descargar);
 
@@ -47,8 +53,8 @@ describe("entradasExpediente", () => {
     const texto = { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "manual" };
     const [propio, deReferencia] = await entradasExpediente(
       [
-        { ...doc(0), texto: { ...texto, sha256: "otra" } },
-        { ...doc(1), texto: { ...texto, sha256: manual.sha256 } },
+        { ...doc(0, "otra"), texto },
+        { ...doc(1, manual.sha256), texto },
       ],
       async () => new Uint8Array(),
     );

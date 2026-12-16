@@ -2,7 +2,7 @@ import "server-only";
 import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { rutaOriginal } from "@/features/referencia/originales";
 import { documentoPorId } from "@/features/referencia/server/referencia";
-import { descargarDocumento, eliminarArchivos, rutaDocumento, subirArchivo } from "@/lib/storage";
+import { descargarDocumento, rutaDocumento, subirArchivo } from "@/lib/storage";
 import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../catalogo";
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
@@ -73,7 +73,7 @@ export async function llenarFormato({
   const mimeType = TIPOS_MIME[formato.archivo];
   await subirArchivo(storagePath, archivo, mimeType);
 
-  const { documentoId, anterior } = await guardarFormatoLlenado({
+  const { documentoId, versionId } = await guardarFormatoLlenado({
     proyectoId: proyecto.id,
     formato: formato.id,
     documento: { nombre, storagePath, mimeType, tamanoBytes: archivo.byteLength },
@@ -83,8 +83,5 @@ export async function llenarFormato({
     tokensEntrada: consumo.usage.entrada,
     tokensSalida: consumo.usage.salida,
   });
-  if (anterior) {
-    await eliminarArchivos([anterior]).catch((err: unknown) => console.error(`llenarFormato: no se pudo borrar ${anterior}:`, err));
-  }
-  return { documentoId, llenados, pendientes: pendientes.length };
+  return { documentoId, versionId, llenados, pendientes: pendientes.length };
 }

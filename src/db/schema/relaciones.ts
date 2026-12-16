@@ -1,7 +1,8 @@
 import { relations } from "drizzle-orm";
 import { conversaciones, mensajesChat } from "./conversaciones";
-import { documentos } from "./documentos";
-import { evaluaciones, resultadosRequisito } from "./evaluaciones";
+import { documentos, versionesDocumento } from "./documentos";
+import { archivosDrive, carpetasDrive } from "./drive";
+import { evaluaciones, evaluacionVersiones, resultadosRequisito } from "./evaluaciones";
 import { formatosLlenados } from "./formatos";
 import { formulaciones } from "./formulaciones";
 import { hilos, mensajesFase } from "./hilos";
@@ -26,20 +27,52 @@ export const proyectosRelations = relations(proyectos, ({ one, many }) => ({
   presupuesto: one(presupuestos),
   conversaciones: many(conversaciones),
   hilos: many(hilos),
+  carpetaDrive: one(carpetasDrive),
 }));
 
-export const documentosRelations = relations(documentos, ({ one }) => ({
+export const documentosRelations = relations(documentos, ({ one, many }) => ({
   proyecto: one(proyectos, { fields: [documentos.proyectoId], references: [proyectos.id] }),
+  versionActual: one(versionesDocumento, {
+    fields: [documentos.versionActualId],
+    references: [versionesDocumento.id],
+    relationName: "versionActual",
+  }),
+  versiones: many(versionesDocumento, { relationName: "versiones" }),
+  archivoDrive: one(archivosDrive),
+}));
+
+export const carpetasDriveRelations = relations(carpetasDrive, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [carpetasDrive.proyectoId], references: [proyectos.id] }),
+}));
+
+export const archivosDriveRelations = relations(archivosDrive, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [archivosDrive.proyectoId], references: [proyectos.id] }),
+  documento: one(documentos, { fields: [archivosDrive.documentoId], references: [documentos.id] }),
+}));
+
+export const versionesDocumentoRelations = relations(versionesDocumento, ({ one, many }) => ({
+  documento: one(documentos, {
+    fields: [versionesDocumento.documentoId],
+    references: [documentos.id],
+    relationName: "versiones",
+  }),
   texto: one(textosDocumento),
+  evaluaciones: many(evaluacionVersiones),
 }));
 
 export const textosDocumentoRelations = relations(textosDocumento, ({ one }) => ({
-  documento: one(documentos, { fields: [textosDocumento.documentoId], references: [documentos.id] }),
+  version: one(versionesDocumento, { fields: [textosDocumento.versionId], references: [versionesDocumento.id] }),
 }));
 
 export const evaluacionesRelations = relations(evaluaciones, ({ one, many }) => ({
   proyecto: one(proyectos, { fields: [evaluaciones.proyectoId], references: [proyectos.id] }),
   resultados: many(resultadosRequisito),
+  versiones: many(evaluacionVersiones),
+}));
+
+export const evaluacionVersionesRelations = relations(evaluacionVersiones, ({ one }) => ({
+  evaluacion: one(evaluaciones, { fields: [evaluacionVersiones.evaluacionId], references: [evaluaciones.id] }),
+  version: one(versionesDocumento, { fields: [evaluacionVersiones.versionId], references: [versionesDocumento.id] }),
 }));
 
 export const ideacionesRelations = relations(ideaciones, ({ one, many }) => ({

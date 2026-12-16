@@ -33,11 +33,17 @@ const requisito = { codigo: "R1", nombre: "Carta", descripcion: "Firmada", categ
 const documento: DocumentoConTexto = {
   id: "d1",
   nombre: "carta.pdf",
+  origen: "manual",
+  createdAt: new Date(0),
+  versionId: "v1",
+  numero: 1,
+  versionCreadaEn: new Date(0),
   mimeType: "application/pdf",
   storagePath: "p/d1.pdf",
   tamanoBytes: 100,
-  texto: { version: 3, estado: "texto", paginas: 1, texto: "hola", sha256: "abc" },
-} as DocumentoConTexto;
+  sha256: "abc",
+  texto: { version: 3, estado: "texto", paginas: 1, texto: "hola" },
+};
 
 const base = { proyecto, requisitos: [requisito], documentos: [documento], presupuesto: null, criterios: null };
 
@@ -82,9 +88,9 @@ describe("huellaEvaluacion", () => {
 
   it("cambia con un documento nuevo, un archivo distinto o otra versión del extractor", async () => {
     const original = await huellaEvaluacion(base);
-    const otroArchivo = { ...documento, texto: { ...documento.texto!, sha256: "def" } };
+    const otroArchivo = { ...documento, versionId: "v2", sha256: "def" };
     const otraVersion = { ...documento, texto: { ...documento.texto!, version: 4 } };
-    const nuevo = { ...documento, id: "d2", nombre: "mga.pdf", texto: { ...documento.texto!, sha256: "xyz" } };
+    const nuevo = { ...documento, id: "d2", versionId: "v3", nombre: "mga.pdf", sha256: "xyz" };
     for (const documentos of [[otroArchivo], [otraVersion], [documento, nuevo]]) {
       expect(await huellaEvaluacion({ ...base, documentos })).not.toBe(original);
     }

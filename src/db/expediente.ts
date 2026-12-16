@@ -1,0 +1,88 @@
+import "server-only";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { db } from "./index";
+import { documentos, type EstadoTexto, type OrigenDocumento } from "./schema";
+
+/**
+ * Consultas del expediente vigente que comparten las features: el expediente
+ * lo leen el chat, la evaluación y los agentes de cada fase, y sus módulos de
+ * `data/` solo pueden importar de `src/db`. Cada documento sale con su versión
+ * actual aplanada (los campos del archivo están en la versión) y sin los
+ * documentos eliminados.
+ */
+
+/** Un documento vigente del expediente, con el archivo de su versión actual. */
+export type DocumentoExpediente = {
+  id: string;
+  nombre: string;
+  origen: OrigenDocumento;
+  /** Cuándo entró el documento al expediente. */
+  createdAt: Date;
+  versionId: string;
+  /** Número de la versión actual (1, 2, 3…). */
+  numero: number;
+  /** Cuándo se creó la versión actual: si se reemplazó, es posterior a `createdAt`. */
+  versionCreadaEn: Date;
+  storagePath: string;
+  mimeType: string;
+  tamanoBytes: number;
+  sha256: string | null;
+};
+
+/** Texto extraído de la versión, o null si aún no se extrae. */
+export type TextoGuardado = { version: number; estado: EstadoTexto; paginas: number; texto: string | null };
+
+export type DocumentoExpedienteConTexto = DocumentoExpediente & { texto: TextoGuardado | null };
+
+const COLUMNAS_DOCUMENTO = { id: true, nombre: true, origen: true, createdAt: true } as const;
+const COLUMNAS_VERSION = { id: true, numero: true, createdAt: true, storagePath: true, mimeType: true, tamanoBytes: true, sha256: true } as const;
+const COLUMNAS_TEXTO = { version: true, estado: true, paginas: true, texto: true } as const;
+
+/** Documentos vigentes del proyecto. El id desempata: el orden fija lo que lee el modelo y las huellas. */
+const vigentes = (proyectoId: string) => and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn));
+const orden = [asc(documentos.createdAt), asc(documentos.id)];
+
+type VersionLeida = {
+  id: string;
+  numero: number;
+  createdAt: Date;
+  storagePath: string;
+  mimeType: string;
+  tamanoBytes: number;
+  sha256: string | null;
+};
+
+function aplanar(
+  doc: { id: string; nombre: string; origen: OrigenDocumento; createdAt: Date },
+  version: VersionLeida,
+): DocumentoExpediente {
+  const { id: versionId, createdAt: versionCreadaEn, ...archivo } = version;
+  return { ...doc, versionId, versionCreadaEn, ...archivo };
+}
+
+/** El expediente vigente sin el texto extraído: para listarlo y abrirlo en el visor. */
+export async function expedienteVigente(proyectoId: string): Promise<DocumentoExpediente[]> {
+  const filas = await db.query.documentos.findMany({
+    where: vigentes(proyectoId),
+    orderBy: orden,
+    columns: COLUMNAS_DOCUMENTO,
+    with: { versionActual: { columns: COLUMNAS_VERSION } },
+  });
+  // Un documento sin versión es uno que se está creando: aún no es del expediente.
+  return filas.flatMap(({ versionActual, ...doc }) => (versionActual ? [aplanar(doc, versionActual)] : []));
+}
+
+/** El expediente vigente con el texto que tenga guardado cada versión actual: lo que leen los agentes. */
+export async function expedienteConTexto(proyectoId: string): Promise<DocumentoExpedienteConTexto[]> {
+  const filas = await db.query.documentos.findMany({
+    where: vigentes(proyectoId),
+    orderBy: orden,
+    columns: COLUMNAS_DOCUMENTO,
+    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: COLUMNAS_TEXTO } } } },
+  });
+  return filas.flatMap(({ versionActual, ...doc }) => {
+    if (!versionActual) return [];
+    const { texto, ...version } = versionActual;
+    return [{ ...aplanar(doc, version), texto: texto ?? null }];
+  });
+}

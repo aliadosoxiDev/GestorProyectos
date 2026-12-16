@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, ideaciones, presupuestos, proyectos } from "@/db/schema";
+import { expedienteConTexto } from "@/db/expediente";
+import { ideaciones, presupuestos, proyectos } from "@/db/schema";
 
 /**
  * Lo que necesita el agente presupuestador: el proyecto, el expediente (sin
@@ -12,11 +13,7 @@ import { documentos, ideaciones, presupuestos, proyectos } from "@/db/schema";
 export async function obtenerInsumosPresupuesto(proyectoId: string) {
   const [proyecto, docs, idea, actual] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
-    db.query.documentos.findMany({
-      where: eq(documentos.proyectoId, proyectoId),
-      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
-      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
-    }),
+    expedienteConTexto(proyectoId),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],

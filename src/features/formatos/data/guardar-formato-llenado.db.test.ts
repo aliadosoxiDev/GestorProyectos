@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, formatosLlenados } from "@/db/schema";
+import { documentos, formatosLlenados, versionesDocumento } from "@/db/schema";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { guardarFormatoLlenado } from "./guardar-formato-llenado";
@@ -31,11 +31,10 @@ const lleno = (proyectoId: string, storagePath: string) => ({
 });
 
 describe("formatos llenados contra Postgres", () => {
-  it("registra el documento, y al volver a llenar reemplaza el anterior y devuelve su ruta", async () => {
+  it("registra el documento, y al volver a llenar le agrega una versión nueva", async () => {
     const { proyecto, preparar: prepararOtraVez } = await preparar();
 
     const primero = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
-    expect(primero.anterior).toBeNull();
     const [fila] = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
     expect(fila).toMatchObject({ estado: "listo", documentoId: primero.documentoId, pendientes: ["Código BPIN"], llenados: 12 });
 
@@ -45,9 +44,27 @@ describe("formatos llenados contra Postgres", () => {
     expect(preparada).toMatchObject({ estado: "pendiente", documentoId: primero.documentoId });
 
     const segundo = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/dos.xlsx`));
-    expect(segundo.anterior).toBe(`${proyecto.id}/uno.xlsx`);
-    const docs = await db.select({ id: documentos.id }).from(documentos).where(eq(documentos.proyectoId, proyecto.id));
-    expect(docs).toEqual([{ id: segundo.documentoId }]);
+    expect(segundo.documentoId).toBe(primero.documentoId);
+    const docs = await db
+      .select({ id: documentos.id, versionActualId: documentos.versionActualId })
+      .from(documentos)
+      .where(eq(documentos.proyectoId, proyecto.id));
+    expect(docs).toEqual([{ id: primero.documentoId, versionActualId: segundo.versionId }]);
+    const versiones = await db.select().from(versionesDocumento).where(eq(versionesDocumento.documentoId, primero.documentoId));
+    expect(versiones.map((v) => [v.numero, v.storagePath]).sort()).toEqual([
+      [1, `${proyecto.id}/uno.xlsx`],
+      [2, `${proyecto.id}/dos.xlsx`],
+    ]);
+  });
+
+  it("si alguien quitó el documento del expediente, el formato llenado crea uno nuevo", async () => {
+    const { proyecto } = await preparar();
+    const primero = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
+    await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, primero.documentoId));
+
+    const segundo = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/dos.xlsx`));
+
+    expect(segundo.documentoId).not.toBe(primero.documentoId);
   });
 
   it("marca el fallo sin quitar el documento que ya había", async () => {

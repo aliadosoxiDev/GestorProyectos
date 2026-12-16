@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, evaluaciones, formulaciones, ideaciones, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
+import { expedienteConTexto } from "@/db/expediente";
+import { evaluaciones, formulaciones, ideaciones, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
 
 /**
  * Lo que necesita el agente formulador: la ficha del proyecto, el expediente
@@ -17,11 +18,7 @@ export async function obtenerInsumosFormulacion(formulacionId: string) {
 
   const [proyecto, docs, idea, evaluacion, presupuesto, anterior] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
-    db.query.documentos.findMany({
-      where: eq(documentos.proyectoId, proyectoId),
-      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
-      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
-    }),
+    expedienteConTexto(proyectoId),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],

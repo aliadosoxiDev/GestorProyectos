@@ -1,27 +1,44 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos } from "@/db/schema";
+import { expedienteVigente } from "@/db/expediente";
+import { archivosDrive, evaluaciones, proyectos } from "@/db/schema";
+import { obtenerCarpetaDrive } from "./obtener-carpeta-drive";
 
-/** Proyecto con sus documentos y la última evaluación con sus resultados. */
+/**
+ * Proyecto con su expediente vigente (cada documento con su versión actual),
+ * la última evaluación con sus resultados y las versiones que leyó, y la
+ * carpeta de Google Drive vinculada con los documentos cuyo archivo ya no
+ * está en ella.
+ */
 export async function obtenerProyecto(id: string) {
-  return db.query.proyectos.findFirst({
-    where: eq(proyectos.id, id),
-    with: {
-      documentos: {
-        orderBy: (d, { asc }) => [asc(d.createdAt)],
-        // La huella reconoce los documentos de la biblioteca subidos al expediente.
-        with: { texto: { columns: { sha256: true } } },
-      },
-      evaluaciones: {
-        orderBy: [desc(evaluaciones.createdAt)],
-        limit: 1,
-        with: {
-          resultados: {
-            with: { requisito: { columns: { orden: true } } },
+  const [proyecto, documentos, carpetaDrive, eliminadosEnDrive] = await Promise.all([
+    db.query.proyectos.findFirst({
+      where: eq(proyectos.id, id),
+      with: {
+        evaluaciones: {
+          orderBy: [desc(evaluaciones.createdAt)],
+          limit: 1,
+          with: {
+            resultados: {
+              with: { requisito: { columns: { orden: true } } },
+            },
+            versiones: {
+              columns: { versionId: true, nombre: true, leida: true },
+              with: { version: { columns: { documentoId: true, numero: true, mimeType: true, tamanoBytes: true } } },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    expedienteVigente(id),
+    obtenerCarpetaDrive(id),
+    db
+      .select({ documentoId: archivosDrive.documentoId })
+      .from(archivosDrive)
+      .where(and(eq(archivosDrive.proyectoId, id), eq(archivosDrive.estado, "eliminado_en_origen"), isNotNull(archivosDrive.documentoId))),
+  ]);
+  return proyecto
+    ? { ...proyecto, documentos, carpetaDrive, eliminadosEnDrive: eliminadosEnDrive.flatMap((a) => (a.documentoId ? [a.documentoId] : [])) }
+    : undefined;
 }

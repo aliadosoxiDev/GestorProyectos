@@ -3,21 +3,34 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { documentos, evaluaciones, proyectos } from "@/db/schema";
 import { crearEvaluacion, crearProyecto } from "@test/db/fixtures";
+import { crearDocumento } from "./crear-documento";
+import { crearVersionDocumento } from "./crear-version-documento";
 import { eliminarProyecto } from "./eliminar-proyecto";
 
 describe("eliminarProyecto contra Postgres", () => {
   it("borra el proyecto con su expediente y devuelve las rutas de los archivos", async () => {
     const proyecto = await crearProyecto();
-    await db.insert(documentos).values({
+    const { id: documentoId } = await crearDocumento({
       proyectoId: proyecto.id,
       nombre: "acta.pdf",
       storagePath: `${proyecto.id}/acta.pdf`,
       mimeType: "application/pdf",
       tamanoBytes: 10,
+      subidoPor: null,
+    });
+    await crearVersionDocumento({
+      proyectoId: proyecto.id,
+      documentoId,
+      origen: "manual",
+      storagePath: `${proyecto.id}/acta-2.pdf`,
+      mimeType: "application/pdf",
+      tamanoBytes: 12,
+      sha256: null,
+      creadaPor: null,
     });
     await crearEvaluacion(proyecto.id);
 
-    expect(await eliminarProyecto(proyecto.id)).toEqual([`${proyecto.id}/acta.pdf`]);
+    expect((await eliminarProyecto(proyecto.id))?.sort()).toEqual([`${proyecto.id}/acta-2.pdf`, `${proyecto.id}/acta.pdf`]);
 
     expect(await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id))).toHaveLength(0);
     expect(await db.select().from(documentos).where(eq(documentos.proyectoId, proyecto.id))).toHaveLength(0);

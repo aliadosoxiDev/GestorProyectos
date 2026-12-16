@@ -1,4 +1,5 @@
 import type { EstadoEvaluacion, Veredicto } from "@/db/schema";
+import { cambiosDesdeEvaluacion, hayCambios, type CambiosExpediente, type DocumentoVigente } from "./cambios-expediente";
 import { evaluacionEnProceso } from "./estados";
 
 /** Cómo se ve un paso del flujo: listo, en el que está la persona, por venir o con algo que atender. */
@@ -28,17 +29,42 @@ export function cumplimientoDe(resultados: readonly { veredicto: Veredicto }[]):
 }
 
 type Entrada = {
-  documentos: readonly { createdAt: Date }[];
-  evaluacion?: { estado: EstadoEvaluacion; createdAt: Date; resultados: readonly { veredicto: Veredicto }[] };
+  documentos: readonly (DocumentoVigente & { createdAt: Date; versionCreadaEn: Date })[];
+  evaluacion?: {
+    estado: EstadoEvaluacion;
+    createdAt: Date;
+    resultados: readonly { codigo: string; veredicto: Veredicto; documentosSoporte: readonly string[] }[];
+    /** Versiones que leyó. Vacío en las evaluaciones anteriores a las versiones. */
+    versiones: readonly { versionId: string; nombre: string; version: { documentoId: string } }[];
+  };
 };
 
 /**
- * Hay documentos subidos después de pedir la última evaluación terminada: su
- * resultado no los tuvo en cuenta.
+ * Qué cambió en el expediente desde la última evaluación terminada. Null si no
+ * hay una o si es anterior a las versiones y no se sabe qué leyó.
  */
-export function evaluacionDesactualizada({ documentos, evaluacion }: Entrada) {
+export function cambiosDeLaEvaluacion({ documentos, evaluacion }: Entrada): CambiosExpediente | null {
+  if (!evaluacion || evaluacionEnProceso(evaluacion.estado) || evaluacion.estado === "fallida") return null;
+  if (evaluacion.versiones.length === 0) return null;
+  return cambiosDesdeEvaluacion({
+    evaluadas: evaluacion.versiones.map((v) => ({ versionId: v.versionId, nombre: v.nombre, documentoId: v.version.documentoId })),
+    vigentes: documentos,
+    resultados: evaluacion.resultados,
+  });
+}
+
+/**
+ * El expediente cambió desde la última evaluación terminada: su resultado no
+ * lo tuvo en cuenta. Con las versiones que leyó se compara documento por
+ * documento. En las evaluaciones anteriores, por fechas: un documento o una
+ * versión creados después de pedirla.
+ */
+export function evaluacionDesactualizada(entrada: Entrada) {
+  const { documentos, evaluacion } = entrada;
   if (!evaluacion || evaluacionEnProceso(evaluacion.estado) || evaluacion.estado === "fallida") return false;
-  return documentos.some((d) => d.createdAt > evaluacion.createdAt);
+  const cambios = cambiosDeLaEvaluacion(entrada);
+  if (cambios) return hayCambios(cambios);
+  return documentos.some((d) => d.createdAt > evaluacion.createdAt || d.versionCreadaEn > evaluacion.createdAt);
 }
 
 /** Los tres pasos del expediente (subir, evaluar con IA, revisar) y en cuál va el proyecto. */
@@ -71,7 +97,7 @@ export function pasosDelProyecto(entrada: Entrada): [Paso, Paso, Paso] {
         : evaluacion.estado === "fallida"
           ? { estado: "alerta", detalle: "Falló, vuelve a ejecutarla" }
           : evaluacionDesactualizada(entrada)
-            ? { estado: "alerta", detalle: "Hay documentos nuevos" }
+            ? { estado: "alerta", detalle: "El expediente cambió" }
             : { estado: "hecho", detalle: detalleCumplimiento(cumplimientoDe(evaluacion.resultados)) }),
   };
 

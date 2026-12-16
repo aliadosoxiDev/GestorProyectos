@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
+import { expedienteConTexto } from "@/db/expediente";
+import { ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
 
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
@@ -16,11 +17,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
 
   const [proyecto, docs, anterior, trabajos] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
-    db.query.documentos.findMany({
-      where: eq(documentos.proyectoId, ideacion.proyectoId),
-      orderBy: [asc(documentos.createdAt), asc(documentos.id)],
-      with: { texto: { columns: { version: true, estado: true, paginas: true, texto: true, sha256: true } } },
-    }),
+    expedienteConTexto(ideacion.proyectoId),
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),

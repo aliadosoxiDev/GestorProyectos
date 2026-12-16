@@ -5,12 +5,35 @@ import { AlertCircle, Check, ChevronRight, ClipboardList, Minus, X } from "lucid
 import { EstadoBadge } from "@/components/estado-badge";
 import { AnimatedList } from "@/components/ui/animated-list";
 import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
+import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../filtro-requisitos";
 import type { EvaluacionDetalle } from "../types";
 import { DescargarDetalle } from "./descargar-detalle";
 import { TextoIA } from "./texto-ia";
 
 type Resultado = EvaluacionDetalle["resultados"][number];
+type VersionLeida = EvaluacionDetalle["versiones"][number];
+
+const normalizar = (nombre: string) => nombre.trim().toLocaleLowerCase("es");
+
+/**
+ * Las versiones que leyó la evaluación con el nombre que cita un soporte, para
+ * abrir lo que se evaluó y no lo que hay hoy. Dos documentos pueden llamarse
+ * igual: se abren todos los que coinciden.
+ */
+function versionesDelSoporte(versiones: readonly VersionLeida[], soporte: string): DocumentoVisor[] {
+  return versiones
+    .filter((v) => normalizar(v.nombre) === normalizar(soporte))
+    .map((v) => ({
+      id: v.version.documentoId,
+      nombre: v.nombre,
+      mimeType: v.version.mimeType,
+      tamanoBytes: v.version.tamanoBytes,
+      numero: v.version.numero,
+      versionId: v.versionId,
+    }));
+}
 
 const ETIQUETA_VEREDICTO: Record<Veredicto, string> = {
   cumple: "cumple",
@@ -114,8 +137,19 @@ const COLUMNAS =
   "@xl:grid @xl:grid-cols-[minmax(7.5rem,1fr)_5.75rem_minmax(10.5rem,2.1fr)_minmax(8rem,1.35fr)] @xl:gap-x-4";
 
 /** Detalle por requisito con filtro por veredicto y scroll interno animado. Recibe los resultados ya ordenados. */
-export function TablaRequisitos({ proyectoId, resultados }: { proyectoId: string; resultados: EvaluacionDetalle["resultados"] }) {
+export function TablaRequisitos({
+  proyectoId,
+  resultados,
+  versiones = [],
+}: {
+  proyectoId: string;
+  resultados: EvaluacionDetalle["resultados"];
+  /** Versiones que leyó la evaluación. Vacío en las anteriores a las versiones: los soportes no se abren. */
+  versiones?: readonly VersionLeida[];
+}) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [soporteAbierto, setSoporteAbierto] = useState<DocumentoVisor[] | null>(null);
+  const [indiceSoporte, setIndiceSoporte] = useState<number | null>(null);
 
   const cantidad = (id: Filtro) => resultados.filter((r) => pasaFiltro(r, id)).length;
   const filtros = FILTROS_REQUISITOS.filter((f) => (f.id !== "no_aplica" && f.id !== "sin_consenso") || cantidad(f.id) > 0);
@@ -210,14 +244,31 @@ export function TablaRequisitos({ proyectoId, resultados }: { proyectoId: string
                     {r.documentosSoporte.length > 0 && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Soportes:</span>
-                        {r.documentosSoporte.map((doc) => (
-                          <span
-                            key={doc}
-                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                          >
-                            {doc}
-                          </span>
-                        ))}
+                        {r.documentosSoporte.map((doc) => {
+                          const evaluados = versionesDelSoporte(versiones, doc);
+                          const clase =
+                            "rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300";
+                          return evaluados.length > 0 ? (
+                            <button
+                              key={doc}
+                              type="button"
+                              title="Ver la versión que se evaluó"
+                              onClick={(e) => {
+                                // La fila entera también responde al clic.
+                                e.stopPropagation();
+                                setSoporteAbierto(evaluados);
+                                setIndiceSoporte(0);
+                              }}
+                              className={`${clase} cursor-pointer hover:border-slate-300 hover:text-slate-900 dark:hover:border-white/20 dark:hover:text-slate-100`}
+                            >
+                              {doc}
+                            </button>
+                          ) : (
+                            <span key={doc} className={clase}>
+                              {doc}
+                            </span>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -237,6 +288,17 @@ export function TablaRequisitos({ proyectoId, resultados }: { proyectoId: string
             }))}
           />
         </div>
+      )}
+      {soporteAbierto && (
+        <VisorDocumentoModal
+          proyectoId={proyectoId}
+          documentos={soporteAbierto}
+          indice={indiceSoporte}
+          onIndiceChange={(i) => {
+            setIndiceSoporte(i);
+            if (i === null) setSoporteAbierto(null);
+          }}
+        />
       )}
     </section>
   );

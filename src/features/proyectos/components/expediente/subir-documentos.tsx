@@ -7,12 +7,23 @@ import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proy
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
+import type { DocumentoVisor } from "@/features/proyectos/types";
+import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";
 
 /** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
 export const SUBIDAS_SIMULTANEAS = 6;
 
 type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoBytes: number };
+
+/** Qué hacer con un archivo que se llama igual que un documento del expediente. */
+type ModoRepetidos = "reemplazar" | "ambos";
+
+/** SHA-256 del archivo en hexadecimal: el servidor lo usa para no crear una versión idéntica a la actual. */
+async function huellaArchivo(archivo: File): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /**
  * Los archivos soltados, entrando en las carpetas y sus subcarpetas. Las
@@ -43,27 +54,51 @@ async function leerEntrada(entrada: FileSystemEntry): Promise<File[]> {
 export function SubirDocumentos({
   proyectoId,
   onSubido,
+  existentes = [],
   compacto = false,
 }: {
   proyectoId: string;
+  /**
+   * Documentos que ya están en el expediente. Subir uno con el mismo nombre
+   * ofrece reemplazarlo con una versión nueva o conservar ambos. Los que vienen
+   * de Google Drive se cambian allá, así que no se ofrecen para reemplazar.
+   */
+  existentes?: readonly Pick<DocumentoVisor, "id" | "nombre" | "origen">[];
   /** Con documentos ya cargados basta una franja para agregar más. */
   compacto?: boolean;
-  /** Avisa de cada archivo registrado, para quien lleve su propia lista. */
+  /** Avisa de cada documento nuevo registrado, para quien lleve su propia lista. Los reemplazos no lo llaman. */
   onSubido?: (documento: DocumentoSubido) => void;
 }) {
   const [pendiente, iniciar] = useTransition();
   const [progreso, setProgreso] = useState<string | null>(null);
   const [errores, setErrores] = useState<string[]>([]);
+  const [avisos, setAvisos] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
+  /** Archivos en espera de que la persona decida qué hacer con los que se llaman igual. */
+  const [repetidos, setRepetidos] = useState<{ archivos: File[]; nombres: string[] } | null>(null);
+
+  const reemplazables = new Map(existentes.filter((d) => d.origen !== "drive").map((d) => [d.nombre, d.id]));
 
   function subir(archivos: File[]) {
     const lista = archivos.filter((a) => !esDeSistema(a.name));
     if (lista.length === 0) return;
     setErrores([]);
+    setAvisos([]);
+    const nombres = lista.filter((a) => reemplazables.has(a.name)).map((a) => a.name);
+    if (nombres.length > 0) {
+      setRepetidos({ archivos: lista, nombres });
+      return;
+    }
+    cargar(lista, "ambos");
+  }
+
+  function cargar(lista: File[], modo: ModoRepetidos) {
+    setRepetidos(null);
 
     iniciar(async () => {
       const supabase = createClient();
       const fallos: string[] = [];
+      const sinCambios: string[] = [];
 
       let terminados = 0;
       setProgreso(`Subiendo 0 de ${lista.length}`);
@@ -83,8 +118,11 @@ export function SubirDocumentos({
             .from(bucket)
             .uploadToSignedUrl(storagePath, token, archivo, { contentType: datos.mimeType });
           if (error) throw error;
-          const { id } = await registrarDocumento({ ...datos, storagePath });
-          onSubido?.({ id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
+          const reemplazaA = modo === "reemplazar" ? (reemplazables.get(datos.nombre) ?? null) : null;
+          const sha256 = await huellaArchivo(archivo).catch(() => null);
+          const registrado = await registrarDocumento({ ...datos, storagePath, sha256, reemplazaA });
+          if (registrado.sinCambios) sinCambios.push(datos.nombre);
+          else if (!reemplazaA) onSubido?.({ id: registrado.id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         } finally {
@@ -94,6 +132,7 @@ export function SubirDocumentos({
       });
 
       setErrores(fallos);
+      setAvisos(sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`));
       setProgreso(null);
     });
   }
@@ -172,6 +211,34 @@ export function SubirDocumentos({
           className="sr-only"
         />
       </label>
+      {repetidos && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/30 dark:bg-amber-950/30">
+          <p className="text-amber-900 dark:text-amber-100">
+            {repetidos.nombres.length === 1
+              ? `Ya hay un documento llamado ${repetidos.nombres[0]} en el expediente.`
+              : `${repetidos.nombres.length} archivos se llaman igual que documentos del expediente: ${repetidos.nombres.join(", ")}.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => cargar(repetidos.archivos, "reemplazar")}>
+              Reemplazar
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => cargar(repetidos.archivos, "ambos")}>
+              Conservar ambos
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setRepetidos(null)}>
+              Cancelar
+            </Button>
+          </div>
+          <p className="text-xs text-amber-800/80 dark:text-amber-200/70">
+            Al reemplazar se crea una versión nueva y la anterior queda en el historial del documento.
+          </p>
+        </div>
+      )}
+      {avisos.map((a) => (
+        <p key={a} className="text-sm text-slate-600 dark:text-slate-400">
+          {a}
+        </p>
+      ))}
       {errores.map((e) => (
         <p key={e} className="text-sm text-red-600 dark:text-red-400">
           {e}

@@ -22,10 +22,17 @@ export const evaluacionRevisada = eventType("evaluacion/revisada", {
   }),
 });
 
-/** Se registró un documento en el expediente: hay que extraer su texto. */
+/** Se registró un documento en el expediente, o una versión nueva de uno: hay que extraer su texto. */
 export const documentoRegistrado = eventType("documento/registrado", {
   schema: z.object({
-    documentoId: z.uuid(),
+    versionId: z.uuid(),
+  }),
+});
+
+/** Hay que copiar al expediente lo que cambió en la carpeta de Google Drive vinculada al proyecto. */
+export const carpetaDriveSincronizacion = eventType("drive/sincronizacion-solicitada", {
+  schema: z.object({
+    proyectoId: z.uuid(),
   }),
 });
 

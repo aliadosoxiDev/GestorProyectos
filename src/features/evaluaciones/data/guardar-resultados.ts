@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
+import { evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ComprobacionConsolidada, SalidaConsolidada } from "../consolidar";
@@ -38,7 +38,8 @@ function comprobacionesGuardadas(
 }
 
 /**
- * Guarda el veredicto consolidado por requisito (con los votos de cada corrida) y deja la evaluación esperando revisión.
+ * Guarda el veredicto consolidado por requisito (con los votos de cada corrida),
+ * las versiones de los documentos que leyó, y deja la evaluación esperando revisión.
  * Es idempotente: si el paso de Inngest se reintenta, reemplaza los resultados.
  */
 export async function guardarResultados({
@@ -50,6 +51,7 @@ export async function guardarResultados({
   referenciaOmitida,
   usage,
   huella,
+  versiones,
 }: {
   evaluacionId: string;
   proyectoId: string;
@@ -62,6 +64,8 @@ export async function guardarResultados({
   usage: Consumo;
   /** Huella de los insumos evaluados (`huellaEvaluacion`). */
   huella: string | null;
+  /** Versión de cada documento que entró a la evaluación, con su nombre de entonces. */
+  versiones: { versionId: string; nombre: string }[];
 }) {
   const proyecto = await db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
@@ -110,6 +114,24 @@ export async function guardarResultados({
   await db.transaction(async (tx) => {
     await tx.delete(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacionId));
     if (filas.length > 0) await tx.insert(resultadosRequisito).values(filas);
+    await tx.delete(evaluacionVersiones).where(eq(evaluacionVersiones.evaluacionId, evaluacionId));
+    // Un documento borrado mientras corría la evaluación ya no tiene versión que citar.
+    const existentes = versiones.length
+      ? new Set(
+          (
+            await tx
+              .select({ id: versionesDocumento.id })
+              .from(versionesDocumento)
+              .where(inArray(versionesDocumento.id, versiones.map((v) => v.versionId)))
+          ).map((v) => v.id),
+        )
+      : new Set<string>();
+    // Los omitidos se citan por nombre: un documento que no cupo no se leyó.
+    const omitidosSet = new Set(omitidos);
+    const leidas = versiones
+      .filter((v) => existentes.has(v.versionId))
+      .map((v) => ({ evaluacionId, ...v, leida: !omitidosSet.has(v.nombre) }));
+    if (leidas.length > 0) await tx.insert(evaluacionVersiones).values(leidas);
     await tx
       .update(evaluaciones)
       .set({

@@ -1,13 +1,13 @@
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AlertTriangle } from "lucide-react";
 import { z } from "zod";
 import { AutoRefresco } from "@/components/auto-refresco";
 import { PasoEtapa } from "@/components/paso-etapa";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
-import { evaluacionDesactualizada, pasosDelProyecto, type Paso } from "@/features/evaluaciones/pasos";
+import { cambiosDeLaEvaluacion, evaluacionDesactualizada, pasosDelProyecto, type Paso } from "@/features/evaluaciones/pasos";
+import { AvisoCambiosExpediente } from "@/features/evaluaciones/components/aviso-cambios-expediente";
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/estado";
@@ -15,7 +15,7 @@ import { estadoPasoPresupuesto } from "@/features/presupuesto/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
-import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Estructuración" };
@@ -55,6 +55,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   const pasoEvaluacion: Paso = { ...evaluacionSinNumero, numero: 3 };
   const pasoRevision: Paso = { ...revisionSinNumero, numero: 4 };
   const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
+  const cambios = cambiosDeLaEvaluacion({ documentos: proyecto.documentos, evaluacion });
 
   // Sin espacio entre pasos: la línea que los une debe ser continua.
   return (
@@ -63,7 +64,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
       <PasoEtapa {...propsPaso(pasoExpediente)}
         descripcion="Los soportes que el agente va a revisar. Si la evaluación pide algo que falta, súbelo aquí."
       >
-        <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} />
+        <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} drive={driveExpediente(proyecto)} />
       </PasoEtapa>
 
       <PasoEtapa {...propsPaso(pasoPresupuesto)} trabajando={armandoPresupuesto}
@@ -76,12 +77,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
         descripcion="El agente contrasta el expediente con el catálogo de requisitos de la modalidad."
       >
         <div className="space-y-3">
-          {desactualizada && (
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              Subiste documentos después de esta evaluación. Vuelve a evaluar para que el resultado los tenga en cuenta.
-            </p>
-          )}
+          {desactualizada && !procesando && <AvisoCambiosExpediente proyectoId={proyecto.id} cambios={cambios} />}
           <PanelEvaluacion proyectoId={proyecto.id} evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
         </div>
       </PasoEtapa>

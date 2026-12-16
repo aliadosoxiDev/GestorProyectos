@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { evaluaciones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
-import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
+import { evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
+import { crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import type { SalidaEvaluador } from "../schemas";
 import { consolidarCorridas } from "../consolidar";
 import { guardarResultados } from "./guardar-resultados";
@@ -54,6 +54,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: ["Manual Operativo OXI-R"],
       usage,
       huella: null,
+      versiones: [],
     });
 
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -93,6 +94,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: [],
       usage,
       huella: null,
+      versiones: [],
     });
 
     const filas = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -111,6 +113,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: [],
       usage,
       huella: null,
+      versiones: [],
     });
     await db.update(requisitos).set({ nombre: "Nombre nuevo", obligatorio: false }).where(eq(requisitos.id, idPorCodigo.get("R01")!));
 
@@ -120,7 +123,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("un reintento reemplaza los resultados en vez de duplicarlos", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null, versiones: [] };
 
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) });
     await guardarResultados({ ...base, salida: salida([{ codigo: "R01", veredicto: "parcial" }]) });
@@ -131,7 +134,7 @@ describe("guardarResultados contra Postgres", () => {
 
   it("dos guardados simultáneos dejan un único juego de resultados", async () => {
     const { proyecto, evaluacion } = await preparar();
-    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null };
+    const base = { evaluacionId: evaluacion.id, proyectoId: proyecto.id, modelo: "claude-sonnet-5-5", omitidos: [], referenciaOmitida: [], usage, huella: null, versiones: [] };
 
     await Promise.allSettled([
       guardarResultados({ ...base, salida: salida([{ codigo: "R01" }, { codigo: "R02" }]) }),
@@ -156,6 +159,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: [],
       usage,
       huella: null,
+      versiones: [],
     });
 
     const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -181,6 +185,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: [],
       usage,
       huella: null,
+      versiones: [],
     });
     const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
     expect(fila).toMatchObject({ votos: null, discrepancias: [] });
@@ -216,6 +221,7 @@ describe("guardarResultados contra Postgres", () => {
       referenciaOmitida: [],
       usage,
       huella: null,
+      versiones: [],
     });
 
     const [fila] = await db.select().from(resultadosRequisito).where(eq(resultadosRequisito.evaluacionId, evaluacion.id));
@@ -230,6 +236,37 @@ describe("guardarResultados contra Postgres", () => {
         evidencia: "Carta, pág. 1 (si)",
         votos: { si: 2, no: 1, no_aplica: 0 },
       },
+    ]);
+  });
+
+  it("registra las versiones que leyó, marca las omitidas y descarta las que ya no existen", async () => {
+    const { proyecto, evaluacion } = await preparar();
+    const leido = await crearDocumentoConVersion(proyecto.id, "mga.pdf");
+    const omitido = await crearDocumentoConVersion(proyecto.id, "anexos.pdf");
+    const base = {
+      evaluacionId: evaluacion.id,
+      proyectoId: proyecto.id,
+      salida: salida([{ codigo: "R01" }]),
+      modelo: "claude-sonnet-5-5",
+      omitidos: ["anexos.pdf"],
+      referenciaOmitida: [],
+      usage,
+      huella: null,
+      versiones: [
+        { versionId: leido.versionId, nombre: "mga.pdf" },
+        { versionId: omitido.versionId, nombre: "anexos.pdf" },
+        { versionId: crypto.randomUUID(), nombre: "borrado.pdf" },
+      ],
+    };
+
+    await guardarResultados(base);
+    // Un reintento del paso de Inngest no duplica las filas.
+    await guardarResultados(base);
+
+    const filas = await db.select().from(evaluacionVersiones).where(eq(evaluacionVersiones.evaluacionId, evaluacion.id));
+    expect(filas.map((f) => [f.nombre, f.leida]).sort()).toEqual([
+      ["anexos.pdf", false],
+      ["mga.pdf", true],
     ]);
   });
 });

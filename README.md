@@ -22,6 +22,7 @@ src/
   components/               UI genérica (layout/, providers/, ui/) sin dominio. No importa de features/
   db/
     index.ts                Cliente Drizzle
+    expediente.ts           Consultas del expediente vigente que comparten los `data/` de varias features
     schema/                 Un archivo por entidad + relaciones.ts; index.ts los reúne
   features/<nombre>/
     actions.ts              Server Actions ("use server"): validan sesión y entrada, orquestan

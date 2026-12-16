@@ -1,14 +1,39 @@
 import "server-only";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
-import type { DocumentoVisor, ProyectoDetalle } from "../types";
+import { enlaceCarpeta } from "../drive";
+import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
+import { correoCuentaServicio } from "./google-drive";
 
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
 export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
+  const eliminados = new Set(proyecto.eliminadosEnDrive);
   return proyecto.documentos.map((documento) => ({
     id: documento.id,
     nombre: documento.nombre,
     mimeType: documento.mimeType,
     tamanoBytes: documento.tamanoBytes,
-    esReferencia: Boolean(documentoDeReferencia(documento.texto?.sha256)),
+    origen: documento.origen,
+    numero: documento.numero,
+    eliminadoEnDrive: eliminados.has(documento.id),
+    esReferencia: Boolean(documentoDeReferencia(documento.sha256)),
   }));
+}
+
+/** La carpeta de Drive del proyecto y el correo con que se comparte, para la tarjeta del expediente. */
+export function driveExpediente(proyecto: ProyectoDetalle): DriveExpediente {
+  const c = proyecto.carpetaDrive;
+  return {
+    correo: correoCuentaServicio(),
+    carpeta: c
+      ? {
+          nombre: c.nombre,
+          enlace: enlaceCarpeta(c.carpetaId),
+          estado: c.estado,
+          documentos: c.documentos,
+          ultimaSincronizacion: c.ultimaSincronizacion?.toISOString() ?? null,
+          ultimoError: c.ultimoError,
+          omitidos: c.omitidos,
+        }
+      : null,
+  };
 }

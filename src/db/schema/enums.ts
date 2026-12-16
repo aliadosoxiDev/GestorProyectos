@@ -194,6 +194,29 @@ export const rolMensaje = pgEnum("rol_mensaje", ["user", "assistant"]);
 export const estadoTexto = pgEnum("estado_texto", ["texto", "sin_texto", "no_legible", "danado"]);
 
 /**
+ * De dónde viene un documento del expediente:
+ * - `manual`: lo subió alguien del equipo o lo generó Hugo.
+ * - `drive`: lo copia la sincronización de una carpeta de Google Drive.
+ */
+export const origenDocumento = pgEnum("origen_documento", ["manual", "drive"]);
+
+/**
+ * Estado de la carpeta de Google Drive vinculada a un proyecto:
+ * - `activa`: se sincroniza con el botón y cada hora.
+ * - `sin_acceso`: Drive respondió que no existe o que la cuenta de servicio ya no la ve.
+ * - `pausada`: el equipo detuvo la sincronización. Lo copiado se conserva.
+ */
+export const estadoCarpetaDrive = pgEnum("estado_carpeta_drive", ["activa", "sin_acceso", "pausada"]);
+
+/**
+ * Estado de un archivo de Drive copiado al expediente:
+ * - `activo`: sigue en la carpeta.
+ * - `eliminado_en_origen`: ya no aparece en la carpeta. El documento sigue en
+ *   el expediente hasta que el equipo decida.
+ */
+export const estadoArchivoDrive = pgEnum("estado_archivo_drive", ["activo", "eliminado_en_origen"]);
+
+/**
  * Cómo se agrupa un archivo en la biblioteca. Normativa, listas, plantillas,
  * proyectos aprobados, observaciones y precios de referencia vienen de fuera (la
  * ART, los ministerios, otras firmas, las gobernaciones y Colombia Compra). Las demás, entre ellas los proyectos que completó la firma
@@ -254,6 +277,9 @@ export type EstadoFormulacion = (typeof estadoFormulacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];
+export type OrigenDocumento = (typeof origenDocumento.enumValues)[number];
+export type EstadoCarpetaDrive = (typeof estadoCarpetaDrive.enumValues)[number];
+export type EstadoArchivoDrive = (typeof estadoArchivoDrive.enumValues)[number];
 export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number];
 export type RolAcceso = (typeof rolAcceso.enumValues)[number];
 export type EstadoPropuestaCriterios = (typeof estadoPropuestaCriterios.enumValues)[number];

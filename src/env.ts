@@ -44,6 +44,10 @@ const schema = z.object({
   LATEX_URL: z.url().optional(),
   LATEX_TOKEN: z.string().optional(),
 
+  // Google Drive: JSON de la cuenta de servicio con que se leen las carpetas que el equipo
+  // comparte (ver docs/operaciones/google-drive.md). Sin ella no se pueden vincular carpetas.
+  GOOGLE_DRIVE_CREDENCIALES: z.string().optional(),
+
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),
   INNGEST_SIGNING_KEY: z.string().optional(),

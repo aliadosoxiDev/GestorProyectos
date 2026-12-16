@@ -1,20 +1,22 @@
 import "server-only";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, formulaciones, proyectos } from "@/db/schema";
+import { documentos, formulaciones, proyectos, versionesDocumento } from "@/db/schema";
 
 /**
- * Borra el proyecto y, en cascada, sus documentos, evaluaciones, formulaciones y chats.
+ * Borra el proyecto y, en cascada, sus documentos con todas sus versiones,
+ * evaluaciones, formulaciones y chats.
  * No lo borra mientras la IA lo evalúa: la función de Inngest seguiría
  * escribiendo sobre filas que ya no existen. Devuelve las rutas de los
- * archivos (expediente y PDF del documento técnico) para que quien llame los
- * quite de Storage, o null si no se borró.
+ * archivos (cada versión del expediente y el PDF del documento técnico) para
+ * que quien llame los quite de Storage, o null si no se borró.
  */
 export async function eliminarProyecto(id: string) {
   return db.transaction(async (tx) => {
     const archivos = await tx
-      .select({ storagePath: documentos.storagePath })
-      .from(documentos)
+      .select({ storagePath: versionesDocumento.storagePath })
+      .from(versionesDocumento)
+      .innerJoin(documentos, eq(documentos.id, versionesDocumento.documentoId))
       .where(eq(documentos.proyectoId, id));
     const pdfs = await tx
       .select({ storagePath: formulaciones.pdfPath })

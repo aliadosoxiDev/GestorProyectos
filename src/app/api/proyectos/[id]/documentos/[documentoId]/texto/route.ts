@@ -5,14 +5,16 @@ import { textoParaVisor } from "@/features/proyectos/server/vista-documento";
 import { requireUser } from "@/lib/auth";
 
 /** Devuelve el texto extraído de un documento del expediente para verlo en el visor. */
-export async function GET(_req: Request, ctx: RouteContext<"/api/proyectos/[id]/documentos/[documentoId]/texto">) {
+export async function GET(req: Request, ctx: RouteContext<"/api/proyectos/[id]/documentos/[documentoId]/texto">) {
   await requireUser();
   const { id, documentoId } = await ctx.params;
-  if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(documentoId).success) {
+  // `?version=` abre una versión anterior, p. ej. la que leyó una evaluación. Sin él, la actual.
+  const version = new URL(req.url).searchParams.get("version") ?? undefined;
+  if (!z.uuid().safeParse(id).success || !z.uuid().safeParse(documentoId).success || (version && !z.uuid().safeParse(version).success)) {
     return NextResponse.json({ error: "Documento no encontrado." }, { status: 404 });
   }
 
-  const doc = await obtenerDocumentoConTexto(id, documentoId);
+  const doc = await obtenerDocumentoConTexto(id, documentoId, version);
   if (!doc) return NextResponse.json({ error: "Documento no encontrado." }, { status: 404 });
 
   try {

@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { conversionDrive, idCarpetaDeEnlace, planSincronizacion, type ArchivoCopiado, type ArchivoEnDrive } from "./drive";
+
+const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz";
+
+describe("idCarpetaDeEnlace", () => {
+  it("reconoce los enlaces de carpeta y el id solo", () => {
+    expect(idCarpetaDeEnlace(`https://drive.google.com/drive/folders/${ID}?usp=sharing`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`https://drive.google.com/drive/u/1/folders/${ID}`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`https://drive.google.com/open?id=${ID}`)).toBe(ID);
+    expect(idCarpetaDeEnlace(`  ${ID}  `)).toBe(ID);
+  });
+
+  it("rechaza enlaces de otros sitios o sin id", () => {
+    expect(idCarpetaDeEnlace(`https://ejemplo.com/drive/folders/${ID}`)).toBeNull();
+    expect(idCarpetaDeEnlace("https://drive.google.com/drive/my-drive")).toBeNull();
+    expect(idCarpetaDeEnlace("hola")).toBeNull();
+  });
+});
+
+describe("conversionDrive", () => {
+  it("exporta los archivos de Google con la extensión del formato", () => {
+    expect(conversionDrive({ ruta: "Costos/Presupuesto", mimeType: "application/vnd.google-apps.spreadsheet", tamano: null })).toMatchObject({
+      nombre: "Costos/Presupuesto.xlsx",
+      exportarComo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+  });
+
+  it("descarga los binarios admitidos y omite el resto con su motivo", () => {
+    expect(conversionDrive({ ruta: "mga.pdf", mimeType: "application/pdf", tamano: 10 })).toEqual({ nombre: "mga.pdf", mimeType: "application/pdf", exportarComo: null });
+    expect(conversionDrive({ ruta: "video.mp4", mimeType: "video/mp4", tamano: 10 })).toEqual({ omitir: "Tipo de archivo no admitido" });
+    expect(conversionDrive({ ruta: "plano.pdf", mimeType: "application/pdf", tamano: 60 * 1024 * 1024 })).toEqual({ omitir: "Pesa más de 50 MB" });
+    expect(conversionDrive({ ruta: "Anexos/LEER.txt", mimeType: "text/plain", tamano: 10 })).toEqual({ omitir: "Archivo de sistema o instructivo" });
+    expect(conversionDrive({ ruta: "Formulario", mimeType: "application/vnd.google-apps.form", tamano: null })).toEqual({
+      omitir: "Tipo de Google que no se puede exportar",
+    });
+  });
+});
+
+describe("planSincronizacion", () => {
+  const archivo = (id: string, cambios: Partial<ArchivoEnDrive> = {}): ArchivoEnDrive => ({
+    id,
+    ruta: `${id}.pdf`,
+    mimeType: "application/pdf",
+    version: "1",
+    md5: `md5-${id}`,
+    tamano: 10,
+    ...cambios,
+  });
+  const copiado = (id: string, cambios: Partial<ArchivoCopiado> = {}): ArchivoCopiado => ({
+    archivoId: id,
+    ruta: `${id}.pdf`,
+    versionDrive: "1",
+    md5: `md5-${id}`,
+    estado: "activo",
+    documentoId: `doc-${id}`,
+    vigente: true,
+    ...cambios,
+  });
+
+  it("clasifica nuevos, cambiados, movidos y desaparecidos", () => {
+    const plan = planSincronizacion(
+      [archivo("nuevo"), archivo("cambia", { version: "2", md5: "otro" }), archivo("mueve", { ruta: "Sub/mueve.pdf" }), archivo("igual")],
+      [copiado("cambia"), copiado("mueve"), copiado("igual"), copiado("borrado")],
+    );
+    expect(plan.nuevos.map((a) => a.id)).toEqual(["nuevo"]);
+    expect(plan.cambiados.map((a) => [a.id, a.documentoId])).toEqual([["cambia", "doc-cambia"]]);
+    expect(plan.metadatos).toEqual([{ archivoId: "mueve", documentoId: "doc-mueve", ruta: "Sub/mueve.pdf", nombre: "Sub/mueve.pdf", versionDrive: "1" }]);
+    expect(plan.desaparecidos).toEqual([{ archivoId: "borrado" }]);
+  });
+
+  it("con el mismo MD5 solo actualiza la versión de Drive, sin descargar", () => {
+    const plan = planSincronizacion([archivo("a", { version: "7" })], [copiado("a")]);
+    expect(plan.cambiados).toEqual([]);
+    expect(plan.metadatos).toMatchObject([{ archivoId: "a", versionDrive: "7" }]);
+  });
+
+  it("un archivo de Google sin MD5 se vuelve a descargar cuando cambia su versión", () => {
+    const doc = archivo("g", { mimeType: "application/vnd.google-apps.document", md5: null, tamano: null, ruta: "Diagnóstico" });
+    const plan = planSincronizacion([{ ...doc, version: "9" }], [copiado("g", { md5: null, ruta: "Diagnóstico" })]);
+    expect(plan.cambiados.map((a) => a.nombre)).toEqual(["Diagnóstico.docx"]);
+  });
+
+  it("no vuelve a traer lo que el equipo quitó del expediente ni lo marca como desaparecido", () => {
+    const plan = planSincronizacion(
+      [archivo("quitado", { version: "5" }), archivo("oculto", { version: "5" })],
+      [copiado("quitado", { documentoId: null }), copiado("oculto", { vigente: false }), copiado("ausente", { documentoId: null })],
+    );
+    expect(plan).toMatchObject({ nuevos: [], cambiados: [], metadatos: [], desaparecidos: [] });
+  });
+
+  it("un desaparecido que vuelve a la carpeta se reactiva", () => {
+    const plan = planSincronizacion([archivo("a")], [copiado("a", { estado: "eliminado_en_origen" })]);
+    expect(plan.reaparecidos).toEqual([{ archivoId: "a" }]);
+    expect(plan.desaparecidos).toEqual([]);
+  });
+
+  it("anota los archivos que no se copian", () => {
+    expect(planSincronizacion([archivo("v", { ruta: "video.mp4", mimeType: "video/mp4" })], []).omitidos).toEqual([
+      { ruta: "video.mp4", motivo: "Tipo de archivo no admitido" },
+    ]);
+  });
+});

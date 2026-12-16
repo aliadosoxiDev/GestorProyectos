@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
+import { versionesDocumento } from "./documentos";
 import { estadoEvaluacion, veredicto, type Veredicto } from "./enums";
 import { proyectos } from "./proyectos";
 import { requisitos } from "./requisitos";
@@ -130,5 +131,28 @@ export const resultadosRequisito = pgTable(
   (t) => [uniqueIndex("resultados_evaluacion_requisito_uq").on(t.evaluacionId, t.requisitoId)],
 ).enableRLS();
 
+/**
+ * Qué versión de cada documento leyó una evaluación. Permite abrir lo que se
+ * evaluó y saber qué cambió desde entonces. Las evaluaciones anteriores a las
+ * versiones no tienen filas.
+ */
+export const evaluacionVersiones = pgTable(
+  "evaluacion_versiones",
+  {
+    evaluacionId: uuid("evaluacion_id")
+      .notNull()
+      .references(() => evaluaciones.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => versionesDocumento.id, { onDelete: "cascade" }),
+    /** Nombre del documento al evaluar: los soportes de los resultados lo citan así, y en Drive puede cambiar. */
+    nombre: text("nombre").notNull(),
+    /** False si no cupo en la llamada y el agente no lo leyó (`documentosOmitidos`). */
+    leida: boolean("leida").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.evaluacionId, t.versionId] }), index("evaluacion_versiones_version_idx").on(t.versionId)],
+).enableRLS();
+
 export type Evaluacion = typeof evaluaciones.$inferSelect;
+export type EvaluacionVersion = typeof evaluacionVersiones.$inferSelect;
 export type ResultadoRequisito = typeof resultadosRequisito.$inferSelect;

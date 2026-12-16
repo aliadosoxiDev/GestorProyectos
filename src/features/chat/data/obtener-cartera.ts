@@ -39,7 +39,7 @@ export async function obtenerCartera() {
       updatedAt: true,
     },
     with: {
-      documentos: { orderBy: (d, { desc }) => [desc(d.createdAt)], columns: { nombre: true } },
+      documentos: { where: (d, { isNull }) => isNull(d.eliminadoEn), orderBy: (d, { desc }) => [desc(d.createdAt)], columns: { nombre: true } },
       evaluaciones: {
         where: (e, { inArray }) => inArray(e.estado, [...ESTADOS_EVALUACION_VIGENTE]),
         orderBy: (e, { desc }) => [desc(e.createdAt)],

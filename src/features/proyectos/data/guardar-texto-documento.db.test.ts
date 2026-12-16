@@ -1,41 +1,35 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, textosDocumento } from "@/db/schema";
-import { crearProyecto } from "@test/db/fixtures";
-import { crearDocumento } from "./crear-documento";
+import { documentos, textosDocumento, versionesDocumento } from "@/db/schema";
+import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { guardarTextoDocumento } from "./guardar-texto-documento";
 
-async function nuevoDocumento() {
+async function nuevaVersion() {
   const proyecto = await crearProyecto();
-  const { id } = await crearDocumento({
-    proyectoId: proyecto.id,
-    nombre: "dts.docx",
-    storagePath: `${proyecto.id}/${crypto.randomUUID()}-dts.docx`,
-    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    tamanoBytes: 1_000,
-  });
-  return id;
+  return crearDocumentoConVersion(proyecto.id, "dts.docx");
 }
 
 describe("guardarTextoDocumento contra Postgres", () => {
-  it("reemplaza el texto de una versión anterior", async () => {
-    const documentoId = await nuevoDocumento();
+  it("reemplaza el texto de una extracción anterior y guarda la huella en la versión", async () => {
+    const { versionId } = await nuevaVersion();
 
-    await guardarTextoDocumento({ documentoId, version: 1, estado: "danado", paginas: 0, texto: null, sha256: "a" });
-    await guardarTextoDocumento({ documentoId, version: 2, estado: "texto", paginas: 0, texto: "# Diagnóstico", sha256: "b" });
+    await guardarTextoDocumento({ versionId, version: 1, estado: "danado", paginas: 0, texto: null, sha256: "a" });
+    await guardarTextoDocumento({ versionId, version: 2, estado: "texto", paginas: 0, texto: "# Diagnóstico", sha256: "b" });
 
-    const filas = await db.select().from(textosDocumento).where(eq(textosDocumento.documentoId, documentoId));
+    const filas = await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId));
     expect(filas).toHaveLength(1);
-    expect(filas[0]).toMatchObject({ version: 2, estado: "texto", texto: "# Diagnóstico", sha256: "b" });
+    expect(filas[0]).toMatchObject({ version: 2, estado: "texto", texto: "# Diagnóstico" });
+    const [version] = await db.select().from(versionesDocumento).where(eq(versionesDocumento.id, versionId));
+    expect(version.sha256).toBe("b");
   });
 
   it("se borra con el documento", async () => {
-    const documentoId = await nuevoDocumento();
-    await guardarTextoDocumento({ documentoId, version: 1, estado: "texto", paginas: 0, texto: "x", sha256: "a" });
+    const { id, versionId } = await nuevaVersion();
+    await guardarTextoDocumento({ versionId, version: 1, estado: "texto", paginas: 0, texto: "x", sha256: "a" });
 
-    await db.delete(documentos).where(eq(documentos.id, documentoId));
+    await db.delete(documentos).where(eq(documentos.id, id));
 
-    expect(await db.select().from(textosDocumento).where(eq(textosDocumento.documentoId, documentoId))).toEqual([]);
+    expect(await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId))).toEqual([]);
   });
 });

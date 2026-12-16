@@ -131,7 +131,7 @@ describe("textoParaVisor", () => {
 
   it("reutiliza el texto guardado si coincide con VERSION_EXTRACCION", async () => {
     const res = await textoParaVisor({
-      id: "d1",
+      versionId: "d1",
       nombre: "acta.pdf",
       mimeType: "application/pdf",
       storagePath: "p1/acta.pdf",
@@ -145,7 +145,7 @@ describe("textoParaVisor", () => {
   it("extrae y guarda el texto si todavía no existe o tiene una versión vieja", async () => {
     mocks.descargarDocumento.mockResolvedValueOnce(new Uint8Array([1, 2, 3]));
     const res = await textoParaVisor({
-      id: "d2",
+      versionId: "d2",
       nombre: "acta.pdf",
       mimeType: "application/pdf",
       storagePath: "p1/acta.pdf",
