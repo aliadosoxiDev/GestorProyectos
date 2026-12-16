@@ -1,14 +1,18 @@
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRealtime } from "inngest/react";
-import { ArrowRight, ArrowUp, CheckCircle2, Paperclip } from "lucide-react";
+import { ArrowRight, CheckCircle2, Paperclip } from "lucide-react";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
+import { PromptBar, type PromptBarFuente } from "@/components/ui/prompt-bar";
 import { cn } from "@/lib/utils";
 import { solicitarEntrevista, tokenEntrevista } from "../../actions";
 import { sugerenciasBreves, canalEntrevista, respuestaSchema, type Mensaje, type Respuesta, type Turno } from "../../entrevista";
 
 const temas = ["resultado"] as const;
 const OPCION_RESPALDO = "Todavía no lo sé";
+const fuentes: PromptBarFuente[] = [
+  { key: "documentos", name: "Adjuntar documentos", description: "Hugo los lee y completa la ficha", icon: Paperclip, attach: true },
+];
 
 function Espera({ turno, usuarioId, terminar }: {
   turno: Turno;
@@ -85,9 +89,9 @@ export function Conversacion({
     if (lista.current) lista.current.scrollTop = lista.current.scrollHeight;
   }, [mensajes, turno, error, fichaLista, profundizar]);
 
-  function responder() {
-    if (!texto.trim() || ocupado) return;
-    enviar(texto.trim());
+  function responder(escrito: string) {
+    if (!escrito || ocupado) return;
+    enviar(escrito);
     setTexto("");
   }
 
@@ -206,56 +210,31 @@ export function Conversacion({
 
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          responder();
-        }}
-        className="shrink-0 rounded-2xl border border-input px-3 py-2.5 shadow-xs transition-shadow focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15"
-      >
-        <textarea
-          ref={textoRef}
-          aria-label="Respuesta para Hugo"
-          placeholder="Escribe tu respuesta…"
-          rows={1}
-          maxLength={2500}
-          className="block max-h-[16dvh] min-h-6 w-full resize-none [field-sizing:content] bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
+      <div className="shrink-0 [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]">
+        <PromptBar
+          width="100%"
+          dictation
+          background="var(--pb-tema-bg)"
+          color="var(--pb-tema-ink)"
+          menuBackground="var(--pb-tema-menu)"
+          sparkColor="#e5533a"
+          radius={22}
+          className="[--pb-field-shadow:0_0_0_1px_rgb(15_23_42/0.12),0_12px_32px_rgb(15_23_42/0.08)] dark:[--pb-field-shadow:0_0_0_1px_rgb(255_255_255/0.1),0_16px_40px_rgb(0_0_0/0.45)]"
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              responder();
-            }
+          onValueChange={setTexto}
+          inputRef={textoRef}
+          onSend={responder}
+          sources={adjuntar ? fuentes : undefined}
+          onAttach={() => {
+            adjuntar?.();
+            return null;
           }}
+          disabled={ocupado}
+          maxLength={2500}
+          placeholder={ocupado ? "Hugo está trabajando" : "Escribe tu respuesta"}
+          ariaLabel="Respuesta para Hugo"
         />
-        <div className="mt-2 flex items-center justify-between gap-2">
-          {adjuntar ? (
-            <button
-              type="button"
-              disabled={ocupado}
-              onClick={adjuntar}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-slate-100"
-            >
-              <Paperclip size={14} />
-              Adjuntar
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="ml-auto flex items-center gap-3">
-            <Button
-              type="submit"
-              size="icon-lg"
-              aria-label="Enviar respuesta"
-              disabled={ocupado || !texto.trim()}
-              className="rounded-full"
-            >
-              <ArrowUp size={16} />
-            </Button>
-          </div>
-        </div>
-      </form>
+      </div>
     </section>
   );
 }
