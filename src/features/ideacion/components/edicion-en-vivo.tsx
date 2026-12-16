@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AnimatePresence, motion, useReducedMotion, useSpring } from "motion/react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useReducedMotion } from "motion/react";
 import { useRealtime } from "inngest/react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/orbe-viajero";
 import type { Ideacion, MensajeHilo, PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { listoEnVivoSchema } from "@/features/conversaciones/canal";
@@ -18,7 +18,6 @@ import {
   fuenteDeEdicion,
   sincronizar,
   vistaDe,
-  type EstadoCampo,
   type FuenteEdicion,
   type Maquina,
   type VistaEdicion,
@@ -117,16 +116,6 @@ const Contexto = createContext<VistaEdicion | null>(null);
 
 export const ProveedorEdicion = Contexto.Provider;
 
-/** Cómo se pinta el campo según el momento de la edición. Todos con la misma caja para que el color transite. */
-const ESTILO: Record<EstadoCampo, string> = {
-  pendiente: "bg-transparent",
-  destino: "bg-blue-50/80 dark:bg-blue-500/10",
-  seleccion: "bg-blue-200/70 dark:bg-blue-500/35",
-  escribiendo: "bg-blue-50/80 dark:bg-blue-500/10",
-  hecho: "bg-blue-50/80 dark:bg-blue-500/10",
-  cierre: "bg-transparent",
-};
-
 /**
  * Texto de un campo del perfil. Mientras Hugo lo edita, muestra el texto
  * anterior, luego seleccionado, y después lo que va escribiendo, con un ancla
@@ -150,7 +139,7 @@ export function CampoVivo({ campo, indice = null, children }: { campo: CampoEdit
     <span
       ref={ref}
       aria-busy={conOrbe}
-      className={cn("rounded-sm box-decoration-clone transition-colors duration-700 ease-out", ESTILO[actual.estado])}
+      className={cn("rounded-sm box-decoration-clone transition-colors duration-700 ease-out", ESTILO_CAMPO_VIVO[actual.estado])}
     >
       {quitarCitas(actual.texto)}
       {estado === "escribiendo" && (
@@ -161,55 +150,4 @@ export function CampoVivo({ campo, indice = null, children }: { campo: CampoEdit
   );
 }
 
-/** Resorte del vuelo: suave al viajar entre campos y sin rebote al seguir la escritura. */
-const RESORTE = { stiffness: 95, damping: 19, mass: 0.9 };
-
-/**
- * El orbe de Hugo como cursor: entra por el borde derecho (donde está el
- * chat), vuela hasta el campo que va a editar y sigue la escritura.
- */
-export function OrbeViajero({ contenedor, visible }: { contenedor: RefObject<HTMLDivElement | null>; visible: boolean }) {
-  const x = useSpring(0, RESORTE);
-  const y = useSpring(0, RESORTE);
-
-  useEffect(() => {
-    const caja = contenedor.current;
-    if (!visible || !caja) return;
-    const inicio = caja.getBoundingClientRect();
-    x.jump(inicio.width - 8);
-    y.jump(Math.min(Math.max(window.innerHeight / 2 - inicio.top, 0), inicio.height));
-
-    let id = requestAnimationFrame(function seguir() {
-      const ancla = caja.querySelector<HTMLElement>("[data-ancla-hugo]");
-      if (ancla) {
-        const a = ancla.getBoundingClientRect();
-        const c = caja.getBoundingClientRect();
-        x.set(a.left - c.left + 6);
-        y.set(a.top - c.top + a.height / 2);
-      }
-      id = requestAnimationFrame(seguir);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [visible, contenedor, x, y]);
-
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          key="orbe-hugo"
-          aria-hidden="true"
-          style={{ x, y }}
-          initial={{ opacity: 0, scale: 0.4 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.4, transition: { duration: 0.5 } }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="pointer-events-none absolute top-0 left-0 z-20"
-        >
-          <div className="-translate-y-1/2">
-            <OrbeHugo className="size-[18px] shadow-[0_0_0_2px_rgb(255_255_255/0.95),0_6px_16px_rgb(61_127_219/0.45)] dark:shadow-[0_0_0_2px_rgb(18_24_36/0.95),0_6px_16px_rgb(61_127_219/0.55)]" />
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
+export { OrbeViajero };

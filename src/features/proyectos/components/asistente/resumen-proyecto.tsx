@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, Pencil } from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/orbe-viajero";
 import { Button } from "@/components/ui/button";
+import type { VistaEdicion } from "@/lib/reproduccion-edicion";
 import { cn } from "@/lib/utils";
 import { textoMunicipios } from "@/features/catalogos/divipola";
 import { ETAPAS_INICIALES } from "../../estados";
@@ -12,6 +15,7 @@ import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
 import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { progresoFicha, type CampoAsistente, type DatosAsistente, type MarcasAsistente } from "./formulario";
+import { datosVisiblesFicha, type CampoFicha } from "./reproduccion-ficha";
 
 const etiquetas: Record<CampoAsistente, string> = {
   nombre: "Nombre del proyecto", estado: "Etapa", origen: "Origen", descripcion: "Problema y alcance",
@@ -26,6 +30,59 @@ function etiquetaFuente(fuente: string | undefined): string | undefined {
   return fuente;
 }
 
+/**
+ * Texto de un campo de la ficha. Mientras Hugo lo diligencia, muestra el texto
+ * anterior seleccionado o va escribiendo el nuevo con el ancla que sigue su orbe.
+ */
+function CampoFichaTexto({
+  campo,
+  edicion,
+  vacio = "",
+  recorte,
+  children,
+}: {
+  campo: CampoFicha;
+  edicion?: VistaEdicion<CampoFicha> | null;
+  vacio?: string;
+  recorte?: number;
+  children: ReactNode;
+}) {
+  const reducir = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+  const actual = edicion?.campos.find((c) => c.campo === campo);
+  const estado = actual?.estado;
+
+  useEffect(() => {
+    if (estado === "destino" && ref.current?.offsetParent !== null) {
+      ref.current?.scrollIntoView({ block: "nearest", behavior: reducir ? "auto" : "smooth" });
+    }
+  }, [estado, reducir]);
+
+  if (!actual) return <>{children}</>;
+  const conOrbe = estado === "destino" || estado === "seleccion" || estado === "escribiendo";
+  const esperandoNuevo = (estado === "destino" || estado === "pendiente") && !actual.texto;
+  const textoMostrado =
+    recorte && actual.texto.length > recorte ? actual.texto.slice(0, recorte) + "…" : actual.texto;
+
+  return (
+    <span
+      ref={ref}
+      aria-busy={conOrbe}
+      className={cn(
+        "rounded-sm box-decoration-clone transition-colors duration-700 ease-out",
+        ESTILO_CAMPO_VIVO[actual.estado],
+      )}
+    >
+      {conOrbe && esperandoNuevo && <span data-ancla-hugo="" aria-hidden="true" className="inline-block w-0" />}
+      {esperandoNuevo ? (vacio || "\u200B") : textoMostrado}
+      {estado === "escribiendo" && (
+        <span aria-hidden="true" className="ml-px inline-block h-[1.05em] w-[1.5px] translate-y-[0.18em] bg-blue-500 dark:bg-blue-400" />
+      )}
+      {conOrbe && !esperandoNuevo && <span data-ancla-hugo="" aria-hidden="true" className="inline-block w-0" />}
+    </span>
+  );
+}
+
 /** Resumen progresivo de lo diligenciado, evitando filas vacías al comenzar. */
 export function ResumenProyecto({
   datos,
@@ -37,6 +94,8 @@ export function ResumenProyecto({
   editar,
   consultar,
   ocupado = false,
+  edicion,
+  datosAntes,
   onEditarDatos,
 }: {
   datos: DatosAsistente;
@@ -48,12 +107,16 @@ export function ResumenProyecto({
   editar?: (campo: CampoAsistente) => void;
   consultar?: (etiqueta: string) => void;
   ocupado?: boolean;
+  edicion?: VistaEdicion<CampoFicha> | null;
+  datosAntes?: DatosAsistente;
   onEditarDatos: () => void;
 }) {
+  const contenedorRef = useRef<HTMLElement>(null);
   const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
   const [expandida, setExpandida] = useState(false);
-  const { completados, total, lista, pendientes } = progresoFicha(datos);
-  const filas: [CampoAsistente, string | undefined][] = [
+  const datosProgreso = edicion && datosAntes ? datosVisiblesFicha(datos, datosAntes, edicion) : datos;
+  const { completados, total, lista, pendientes } = progresoFicha(datosProgreso);
+  const filas: [CampoFicha, string | undefined][] = [
     ["estado", datos.estado && ETAPAS_INICIALES[datos.estado].nombre],
     ["origen", datos.origen && ORIGENES_PROYECTO[datos.origen].nombre],
     ["formuladoPor", datos.origen === "externo" ? datos.formuladoPor : undefined],
@@ -66,6 +129,8 @@ export function ResumenProyecto({
     ["bpin", datos.bpin], ["entidad", datos.entidad], ["contribuyente", datos.contribuyente],
     ["municipios", ubicacion],
   ];
+
+  const estadoCampo = (campo: CampoFicha) => edicion?.campos.find((c) => c.campo === campo);
 
   function lapiz(campo: CampoAsistente) {
     return editar && (
@@ -82,8 +147,31 @@ export function ResumenProyecto({
     return nota && <span className="block text-xs font-normal text-muted-foreground">{nota}</span>;
   }
 
+  const actualNombre = estadoCampo("nombre");
+  const mostrarFuenteNombre =
+    !actualNombre ||
+    Boolean(actualNombre.texto) ||
+    (actualNombre.estado !== "pendiente" && actualNombre.estado !== "destino");
+
+  const actualDescripcion = estadoCampo("descripcion");
+  const descripcion = datos.descripcion ?? "";
+  const mostrarDescripcion = Boolean(
+    editar &&
+      (actualDescripcion
+        ? actualDescripcion.estado !== "pendiente" || actualDescripcion.texto.trim()
+        : descripcion),
+  );
+  const largoDescripcion = actualDescripcion ? actualDescripcion.texto.length : descripcion.length;
+
   return (
-    <section className={cn("rounded-2xl border bg-white shadow-xs dark:bg-[#121824]", editar && "flex h-full min-h-0 flex-col")}>
+    <section
+      ref={contenedorRef}
+      className={cn(
+        "relative overflow-hidden rounded-2xl border bg-white shadow-xs dark:bg-[#121824]",
+        editar && "flex h-full min-h-0 flex-col",
+      )}
+    >
+      <OrbeViajero contenedor={contenedorRef} visible={Boolean(edicion && !edicion.cierre)} desde="izquierda" />
       <header className="space-y-3 border-b p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">{editar ? "Ficha del proyecto" : "Resumen"}</h2>
@@ -100,10 +188,12 @@ export function ResumenProyecto({
       <div className="scroll-sutil min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-sm [overflow-wrap:anywhere]">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 key={datos.nombre} className="text-lg leading-snug font-semibold motion-safe:animate-in motion-safe:fade-in">
-              {datos.nombre || "Proyecto sin nombre"}
+            <h3 className="text-lg leading-snug font-semibold">
+              <CampoFichaTexto campo="nombre" edicion={edicion} vacio="Proyecto sin nombre">
+                {datos.nombre || "Proyecto sin nombre"}
+              </CampoFichaTexto>
             </h3>
-            {fuente("nombre")}
+            {mostrarFuenteNombre && fuente("nombre")}
           </div>
           {lapiz("nombre")}
         </div>
@@ -132,27 +222,41 @@ export function ResumenProyecto({
           </div>
         )}
         <dl className="space-y-1.5">
-          {filas.map(([campo, valor]) => valor?.trim() && (
-            <div key={campo} className="flex items-start gap-2">
-              <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">{campo === "municipios" ? "Ubicación" : etiquetas[campo]}</dt>
-              <dd key={valor} className="flex-1 py-1 font-medium motion-safe:animate-in motion-safe:fade-in">{valor}{fuente(campo as keyof MarcasAsistente)}</dd>
-              {lapiz(campo)}
-            </div>
-          ))}
+          {filas.map(([campo, valor]) => {
+            const actual = estadoCampo(campo);
+            const visible = actual
+              ? actual.estado !== "pendiente" || Boolean(actual.texto.trim())
+              : Boolean(valor?.trim());
+            if (!visible) return null;
+            return (
+              <div key={campo} className="flex items-start gap-2 motion-safe:animate-in motion-safe:fade-in">
+                <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">{campo === "municipios" ? "Ubicación" : etiquetas[campo]}</dt>
+                <dd className="flex-1 py-1 font-medium">
+                  <CampoFichaTexto campo={campo} edicion={edicion}>
+                    {valor}
+                  </CampoFichaTexto>
+                  {fuente(campo as keyof MarcasAsistente)}
+                </dd>
+                {lapiz(campo)}
+              </div>
+            );
+          })}
           {entidadNacional && <div><dt className="text-muted-foreground">Entidad nacional</dt><dd>{entidadNacional}</dd></div>}
           {documentos > 0 && <div className="flex gap-3"><dt className="text-muted-foreground">Documentos</dt><dd>{documentos}</dd></div>}
         </dl>
-        {editar && datos.descripcion && (
-          <div className="space-y-2 border-t pt-3">
+        {mostrarDescripcion && (
+          <div className="space-y-2 border-t pt-3 motion-safe:animate-in motion-safe:fade-in">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">Problema y alcance</h3>
               {lapiz("descripcion")}
             </div>
-            <p key={datos.descripcion} className="leading-relaxed whitespace-pre-line text-slate-600 motion-safe:animate-in motion-safe:fade-in dark:text-slate-300">
-              {!expandida && datos.descripcion.length > 360 ? datos.descripcion.slice(0, 360) + "…" : datos.descripcion}
+            <p className="leading-relaxed whitespace-pre-line text-slate-600 dark:text-slate-300">
+              <CampoFichaTexto campo="descripcion" edicion={edicion} recorte={expandida ? undefined : 360}>
+                {!expandida && descripcion.length > 360 ? descripcion.slice(0, 360) + "…" : descripcion}
+              </CampoFichaTexto>
             </p>
             {fuente("descripcion")}
-            {datos.descripcion.length > 360 && (
+            {largoDescripcion > 360 && (
               <button type="button" aria-expanded={expandida} onClick={() => setExpandida(!expandida)} className="text-xs font-medium underline">
                 {expandida ? "Ver menos" : "Leer más"}
               </button>

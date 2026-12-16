@@ -9,6 +9,7 @@ import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrad
 import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, type Mensaje, type Turno, type Respuesta } from "../entrevista";
 import { ArrowLeft, CheckCircle2, Info, PanelRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { FuenteEdicion } from "@/lib/reproduccion-edicion";
 import { olvidarRutaActual } from "@/components/layout/volver";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ import { PasoDatos } from "./asistente/paso-datos";
 import { PasoEvaluar } from "./asistente/paso-evaluar";
 import { PasoExpediente } from "./asistente/paso-expediente";
 import { PasoUbicacion } from "./asistente/paso-ubicacion";
+import { cambiosVisualesFicha, useReproduccionFicha, type CampoFicha } from "./asistente/reproduccion-ficha";
 import { ResumenProyecto } from "./asistente/resumen-proyecto";
 import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
 
@@ -282,6 +284,11 @@ function Asistente({
   /** Campos que llenó Hugo y que nadie ha tocado, con la fuente de donde los sacó. */
   const [marcas, setMarcas] = useState<MarcasAsistente>(inicio?.marcas ?? {});
   const [propuestas, setPropuestas] = useState<Propuesta[]>([]);
+  const [animacionFicha, setAnimacionFicha] = useState<{
+    fuente: FuenteEdicion<CampoFicha>;
+    antes: DatosAsistente;
+  } | null>(null);
+  const lecturaAnimacionRef = useRef<{ clave: string; antes: DatosAsistente } | null>(null);
   // Los campos de Hugo llegan varios entre dos renders: estas copias tienen
   // siempre el último valor para decidir si se llena o se propone.
   const datosRef = useRef(datos);
@@ -300,6 +307,10 @@ function Asistente({
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
 
   const conversando = !revision && !proyectoId;
+  const edicionFicha = useReproduccionFicha(
+    conversando ? (animacionFicha?.fuente ?? null) : null,
+    () => setAnimacionFicha(null),
+  );
   const ocupado = leyendoHugo || Boolean(turno) || pendiente;
   const { lista: fichaLista } = progresoFicha(datos);
   const borrador = useMemo(() => ({
@@ -332,16 +343,29 @@ function Asistente({
       return;
     }
     if (!turno?.lectura) {
+      const antes = datosRef.current;
       aplicarCambios(respuesta, () => datosRef.current.departamento ?? "", recibirDeHugo);
-      setDatos((d) => ({
-        ...d, estado: d.estado || respuesta.estado || "", origen: d.origen || respuesta.origen || "",
-        formuladoPor: d.formuladoPor || respuesta.formuladoPor?.slice(0, 200) || "",
-      }));
+      const actualizado: DatosAsistente = {
+        ...datosRef.current,
+        estado: datosRef.current.estado || respuesta.estado || "",
+        origen: datosRef.current.origen || respuesta.origen || "",
+        formuladoPor: datosRef.current.formuladoPor || respuesta.formuladoPor?.slice(0, 200) || "",
+      };
+      datosRef.current = actualizado;
+      setDatos(actualizado);
+      const objetivos = cambiosVisualesFicha(antes, actualizado);
+      if (objetivos.length > 0) {
+        setAnimacionFicha({
+          fuente: { clave: crypto.randomUUID(), objetivos, final: true, confirmada: true },
+          antes,
+        });
+      }
     }
     setMensajes((lista) => [...lista, mensajeDeHugo(respuesta)]);
   }
 
   function revisar() {
+    setAnimacionFicha(null);
     setMovil(false);
     setPaso(1);
     setRevision(true);
@@ -388,6 +412,16 @@ function Asistente({
     limpiarErrores(campo);
     if (campo === "lineaInversion" || campo === "modalidad" || campo === "opcion") setAvisoLinea(null);
     if (campo === "entidad" || campo === "departamento" || campo === "municipios") setAvisoEntidad(null);
+    const lectura = lecturaAnimacionRef.current;
+    if (lectura) {
+      const objetivos = cambiosVisualesFicha(lectura.antes, r.datos);
+      if (objetivos.length > 0) {
+        setAnimacionFicha({
+          fuente: { clave: lectura.clave, objetivos, final: false, confirmada: false },
+          antes: lectura.antes,
+        });
+      }
+    }
     return true;
   }
 
@@ -407,6 +441,7 @@ function Asistente({
   }
 
   const cambiar = (campo: CampoAsistente) => (valor: string) => {
+    setAnimacionFicha(null);
     setDatos((d) => conTipologiaVigente({ ...d, [campo]: valor }));
     quitarMarcas([campo]);
     limpiarErrores(campo);
@@ -416,6 +451,7 @@ function Asistente({
 
   /** Cambia la modalidad o la opción y suelta la línea de inversión si ya no la admiten. */
   function cambiarAdmision(cambio: { modalidad: Modalidad } | { opcion: OpcionVinculacion }) {
+    setAnimacionFicha(null);
     const nuevo = { ...datos, ...cambio };
     const admitida =
       !nuevo.lineaInversion || !nuevo.modalidad || !nuevo.opcion || lineasAdmitidas(nuevo.modalidad, nuevo.opcion).includes(nuevo.lineaInversion);
@@ -427,6 +463,7 @@ function Asistente({
 
   /** Cambia la ubicación y suelta la entidad elegida si ya no corresponde a ella. */
   function cambiarUbicacion(cambio: Pick<DatosAsistente, "departamento" | "municipios">) {
+    setAnimacionFicha(null);
     const nuevo = { ...datos, ...cambio };
     const vigente = !datos.entidad || otraEntidad || entidadesDe(nuevo.departamento, nuevo.municipios).includes(datos.entidad);
     setDatos(vigente ? nuevo : { ...nuevo, entidad: "" });
@@ -662,11 +699,29 @@ function Asistente({
             onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
             onArchivos={setArchivosHugo}
-            onLeyendo={setLeyendoHugo}
+            onLeyendo={(leyendo) => {
+              setLeyendoHugo(leyendo);
+              if (leyendo) {
+                if (!lecturaAnimacionRef.current) {
+                  lecturaAnimacionRef.current = { clave: crypto.randomUUID(), antes: datosRef.current };
+                }
+              } else {
+                const lectura = lecturaAnimacionRef.current;
+                lecturaAnimacionRef.current = null;
+                if (lectura) {
+                  setAnimacionFicha((actual) =>
+                    actual?.fuente.clave === lectura.clave
+                      ? { ...actual, fuente: { ...actual.fuente, final: true, confirmada: true } }
+                      : actual,
+                  );
+                }
+              }
+            }}
             onInicio={() => setPropuestas([])}
             onCampo={recibirDeHugo}
             propuestas={propuestas}
             onUsarPropuesta={(p) => {
+              setAnimacionFicha(null);
               ponerDeHugo(p.campo, p.valor, p.fuente);
               setPropuestas((lista) => lista.filter((x) => x.campo !== p.campo));
             }}
@@ -768,12 +823,14 @@ function Asistente({
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
           sugerencia={nombreSugerido ? { nombre: nombreSugerido, usar: () => cambiar("nombre")(nombreSugerido) } : undefined}
-          editar={conversando ? setEditar : undefined}
+          editar={conversando ? (campo) => { setAnimacionFicha(null); setEditar(campo); } : undefined}
           consultar={(etiqueta) => {
             setMovil(false);
             preguntar(`Ayúdame a definir este dato de la ficha: ${etiqueta}.`);
           }}
           ocupado={ocupado}
+          edicion={edicionFicha}
+          datosAntes={animacionFicha?.antes}
           editable={conversando ? !ocupado : paso >= PASO_EXPEDIENTE}
           onEditarDatos={revisar}
         />
