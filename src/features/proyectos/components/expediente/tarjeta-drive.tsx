@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, FolderSync, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
+import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
+import { IconoDrive } from "@/components/icono-drive";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -58,7 +59,7 @@ function VincularCarpeta({ proyectoId, correo }: { proyectoId: string; correo: s
         onClick={() => setAbierto(true)}
         className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline dark:text-slate-400"
       >
-        <FolderSync size={13} />
+        <IconoDrive className="size-3.5" />
         Vincular una carpeta de Google Drive
       </button>
     );
@@ -73,7 +74,7 @@ function VincularCarpeta({ proyectoId, correo }: { proyectoId: string; correo: s
       }}
     >
       <div className="flex items-start gap-2">
-        <FolderSync size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+        <IconoDrive className="mt-0.5 size-4" />
         <div className="space-y-1">
           <p className="font-medium text-slate-900 dark:text-slate-100">Vincular una carpeta de Google Drive</p>
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -121,7 +122,7 @@ function CarpetaVinculada({
     <section className={marco} aria-label="Carpeta de Google Drive">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-start gap-2">
-          <FolderSync size={16} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400" />
+          <IconoDrive className="mt-0.5 size-4" />
           <div className="min-w-0">
             <p className="truncate font-medium text-slate-900 dark:text-slate-100" title={carpeta.nombre}>
               {carpeta.nombre}

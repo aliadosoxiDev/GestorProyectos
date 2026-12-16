@@ -1,12 +1,13 @@
 "use client";
 
-import { BookOpen, EyeIcon, FolderSync } from "lucide-react";
+import { BookOpen, EyeIcon } from "lucide-react";
 import { useState } from "react";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { Button } from "@/components/ui/button";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDrive } from "@/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
 import { QuitarDocumento } from "./quitar-documento";
 import { VisorDocumentoModal } from "./visor-documento-modal";
@@ -46,7 +47,7 @@ export function ListaExpediente({
             <span className="inline-flex items-center gap-x-2">
               {d.origen === "drive" && (
                 <span title="Viene de la carpeta de Google Drive. Se cambia en Drive." className="inline-flex items-center gap-1">
-                  <FolderSync size={11} className="shrink-0" />
+                  <IconoDrive className="size-3" />
                   Drive
                 </span>
               )}
