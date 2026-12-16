@@ -7,7 +7,9 @@ import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models
 import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
+import { conversionDrive } from "../drive";
 import { archivosParaLectura, camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
+import { descargarArchivoDrive, ErrorDrive, listarArchivosCarpeta } from "./google-drive";
 import { enParalelo } from "@/lib/en-paralelo";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -100,32 +102,68 @@ function armarPrompt(textos: TextoLeido[]): string {
 }
 
 type ArchivoParaLeer = { storagePath: string; nombre: string; mimeType: string };
+type FuenteLectura = { nombre: string; mimeType: string; descargar: () => Promise<Uint8Array> };
 
 /**
- * Lee los archivos de un borrador y entrega por `emitir` el avance y cada
- * campo apenas el modelo lo termina, ya normalizado. De expedientes grandes
- * lee solo los documentos clave (`archivosParaLectura`). Los archivos sin texto
- * (escaneos, imágenes) se avisan y se saltan. No lanza: los fallos salen como
- * evento `error`.
+ * Lee los archivos de un borrador (subidos y/o desde una carpeta de Google Drive)
+ * y entrega por `emitir` el avance y cada campo apenas el modelo lo termina, ya
+ * normalizado. De expedientes grandes lee solo los documentos clave
+ * (`archivosParaLectura`). Los archivos sin texto (escaneos, imágenes) se avisan
+ * y se saltan. No lanza: los fallos salen como evento `error`.
  */
 export async function leerExpediente({
   archivos,
+  carpetaDriveId,
   usuarioId,
   emitir,
   signal,
 }: {
   archivos: ArchivoParaLeer[];
+  carpetaDriveId?: string;
   usuarioId: string;
   emitir: (evento: EventoLectura) => void;
   signal?: AbortSignal;
 }): Promise<void> {
-  const elegidos = archivosParaLectura(archivos);
+  const fuentes: FuenteLectura[] = archivos.map((a) => ({
+    nombre: a.nombre,
+    mimeType: a.mimeType,
+    descargar: () => descargarDocumento(a.storagePath),
+  }));
+
+  if (carpetaDriveId) {
+    try {
+      const enDrive = await listarArchivosCarpeta(carpetaDriveId);
+      for (const archivo of enDrive) {
+        const conversion = conversionDrive(archivo);
+        if ("omitir" in conversion) continue;
+        fuentes.push({
+          nombre: conversion.nombre,
+          mimeType: conversion.mimeType,
+          descargar: () => descargarArchivoDrive(archivo.id, conversion.exportarComo),
+        });
+      }
+    } catch (err) {
+      if (err instanceof ErrorDrive && err.sinAcceso) {
+        emitir({ tipo: "error", mensaje: "La cuenta del gestor ya no tiene acceso a la carpeta de Drive. Vuelve a compartirla." });
+        return;
+      }
+      console.error("leer-expediente: no se pudo listar la carpeta de Drive:", err);
+      emitir({ tipo: "error", mensaje: "No se pudo leer la carpeta de Google Drive. Intenta de nuevo." });
+      return;
+    }
+  }
+
+  const elegidos = archivosParaLectura(fuentes);
+  if (elegidos.length === 0) {
+    emitir({ tipo: "error", mensaje: "Hugo solo lee documentos con texto. Sube la ficha MGA o el documento técnico." });
+    return;
+  }
   let iniciados = 0;
   const extraidos = await enParalelo(elegidos, DESCARGAS_SIMULTANEAS, async (archivo): Promise<TextoLeido | null> => {
     if (signal?.aborted) return null;
     emitir({ tipo: "leyendo", archivo: archivo.nombre, indice: ++iniciados, total: elegidos.length });
     try {
-      const contenido = await descargarDocumento(archivo.storagePath);
+      const contenido = await archivo.descargar();
       const { texto } = await extraerTexto({ nombre: archivo.nombre, mimeType: archivo.mimeType, contenido });
       if (texto?.trim()) return { nombre: archivo.nombre, texto };
       emitir({ tipo: "sin-texto", archivo: archivo.nombre });

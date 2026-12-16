@@ -1,3 +1,5 @@
+import { IconoDrive } from "@/components/icono-drive";
+import type { CarpetaDriveBorrador } from "../../schemas";
 import type { DocumentoVisor } from "../../types";
 import { SubirDocumentos } from "@/features/proyectos/components/expediente/subir-documentos";
 import { ListaDocumentos } from "./lista-documentos";
@@ -5,11 +7,13 @@ import { ListaDocumentos } from "./lista-documentos";
 export function PasoExpediente({
   proyectoId,
   documentos,
+  carpetaDrive,
   onSubido,
   onQuitado,
 }: {
   proyectoId: string;
   documentos: DocumentoVisor[];
+  carpetaDrive?: CarpetaDriveBorrador | null;
   onSubido: (documento: DocumentoVisor) => void;
   onQuitado: (id: string) => void;
 }) {
@@ -26,6 +30,17 @@ export function PasoExpediente({
           {documentos.length} {documentos.length === 1 ? "archivo" : "archivos"}
         </span>
       </div>
+      {carpetaDrive && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-[#121824]">
+          <IconoDrive className="mt-0.5 size-4" />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-slate-900 dark:text-slate-100">{carpetaDrive.nombre}</p>
+            <p className="text-slate-500 dark:text-slate-400">
+              Carpeta de Google Drive vinculada. Los archivos se están copiando al expediente en segundo plano.
+            </p>
+          </div>
+        </div>
+      )}
       <SubirDocumentos
         proyectoId={proyectoId}
         compacto={documentos.length > 0}

@@ -218,4 +218,19 @@ export const archivoBorradorSchema = archivoSchema.omit({ proyectoId: true }).ex
 /** Un archivo de borrador ya subido: lo que Hugo lee y lo que pasa al expediente al crear el proyecto. */
 export const archivoLeidoSchema = archivoSchema.omit({ proyectoId: true }).extend({ storagePath: z.string().min(1).max(600) });
 
-export const leerExpedienteSchema = z.object({ archivos: z.array(archivoLeidoSchema).min(1).max(60) });
+/** Carpeta de Google Drive elegida antes de crear el proyecto para que Hugo la lea y quede vinculada al crearlo. */
+export const carpetaDriveBorradorSchema = z.object({
+  enlace: z.string().trim().min(1).max(500),
+  carpetaId: z.string().trim().min(10).max(200),
+  nombre: z.string().trim().min(1).max(255),
+  archivos: z.number().int().nonnegative(),
+});
+
+export type CarpetaDriveBorrador = z.infer<typeof carpetaDriveBorradorSchema>;
+
+export const leerExpedienteSchema = z
+  .object({
+    archivos: z.array(archivoLeidoSchema).max(60).default([]),
+    carpetaDriveId: z.string().trim().min(10).max(200).optional(),
+  })
+  .refine((d) => d.archivos.length > 0 || Boolean(d.carpetaDriveId), "Faltan documentos para leer.");

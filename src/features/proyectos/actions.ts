@@ -23,8 +23,8 @@ import { decidirEliminadoEnOrigen } from "./data/decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincular-carpeta-drive";
 import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
-import { idCarpetaDeEnlace } from "./drive";
-import { correoCuentaServicio, ErrorDrive, obtenerCarpeta } from "./server/google-drive";
+import { conversionDrive, idCarpetaDeEnlace } from "./drive";
+import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta, obtenerCarpeta } from "./server/google-drive";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
@@ -35,6 +35,7 @@ import {
   archivoLeidoSchema,
   archivoSchema,
   cambiarTipologiaSchema,
+  type CarpetaDriveBorrador,
   crearProyectoSchema,
   datosRegistroSchema,
   registrarDocumentoSchema,
@@ -300,7 +301,39 @@ export async function cambiarColorProyecto(input: z.input<typeof cambiarColorSch
 
 export type ResultadoDrive = { error: string } | null;
 
-const vincularDriveSchema = z.object({ proyectoId: z.uuid(), enlace: z.string().trim().min(1).max(500) });
+export type ResultadoInspeccionDrive = { carpeta: CarpetaDriveBorrador } | { error: string };
+
+const enlaceDriveSchema = z.string().trim().min(1).max(500);
+
+/**
+ * Revisa una carpeta de Google Drive antes de crear el proyecto para verificar
+ * acceso, obtener su nombre y contar cuántos archivos admitidos tiene.
+ */
+export async function inspeccionarCarpetaDrive(enlace: string): Promise<ResultadoInspeccionDrive> {
+  await requireUser();
+  const limpio = enlaceDriveSchema.safeParse(enlace);
+  if (!limpio.success) return { error: "Pega el enlace de una carpeta de Google Drive." };
+  const correo = correoCuentaServicio();
+  if (!correo) return { error: "Google Drive no está configurado en el gestor." };
+  const carpetaId = idCarpetaDeEnlace(limpio.data);
+  if (!carpetaId) return { error: "Pega el enlace de una carpeta de Google Drive." };
+
+  try {
+    const [{ nombre }, enDrive] = await Promise.all([obtenerCarpeta(carpetaId), listarArchivosCarpeta(carpetaId)]);
+    const validos = enDrive.filter((a) => !("omitir" in conversionDrive(a)));
+    if (validos.length === 0) {
+      return { error: "Esa carpeta no tiene documentos admitidos (PDF, Word, Excel, imágenes o texto)." };
+    }
+    return { carpeta: { enlace: limpio.data, carpetaId, nombre, archivos: validos.length } };
+  } catch (err) {
+    if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
+    if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };
+    console.error("inspeccionarCarpetaDrive: no se pudo leer la carpeta:", err);
+    return { error: "No se pudo leer la carpeta en Drive. Intenta de nuevo." };
+  }
+}
+
+const vincularDriveSchema = z.object({ proyectoId: z.uuid(), enlace: enlaceDriveSchema });
 
 /**
  * Vincula una carpeta de Google Drive al proyecto y lanza la primera

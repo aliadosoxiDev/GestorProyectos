@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogC
 import { Button } from "@/components/ui/button";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
-import { actualizarProyecto, adjuntarBorrador, crearProyecto } from "../actions";
+import { actualizarProyecto, adjuntarBorrador, crearProyecto, vincularCarpetaDrive } from "../actions";
 import { claveCatalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { entidadesDe, municipiosDe } from "@/features/catalogos/divipola";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -23,7 +23,7 @@ import { buscarOpcion, claveComparacion, type CampoLectura, type ValorLectura } 
 import { entidadNacionalCompetente, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import { crearProyectoSchema } from "../schemas";
+import { crearProyectoSchema, type CarpetaDriveBorrador } from "../schemas";
 import { nombreTipologia, tipologiasDe, type Tipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import type { DocumentoVisor } from "../types";
@@ -165,6 +165,8 @@ type PropsAsistente = {
   evaluarProyecto: (proyectoId: string) => Promise<unknown>;
   retomado?: ProyectoRetomado;
   usuarioId?: string;
+  /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
+  correoDrive?: string | null;
 };
 
 /**
@@ -252,6 +254,7 @@ function Asistente({
   requisitos,
   evaluarProyecto,
   retomado,
+  correoDrive,
   onGuardado, inicio, clave, volver, usuarioId,
 }: PropsEntrada & { inicio: Borrador | null; clave: string; volver: (actual: Borrador | null) => void }) {
   const modo = inicio?.modo ?? "manual";
@@ -264,7 +267,7 @@ function Asistente({
   const [turno, setTurno] = useState<Turno | null>(null);
   const [fallo, setFallo] = useState<Turno | null>(null);
   const [sinGuardado, setSinGuardado] = useState(false);
-  const [adjuntar, setAdjuntar] = useState(modo === "expediente" || Boolean(inicio?.archivos.length));
+  const [adjuntar, setAdjuntar] = useState(modo === "expediente" || Boolean(inicio?.archivos.length) || Boolean(inicio?.carpetaDrive));
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
@@ -284,6 +287,10 @@ function Asistente({
   );
   /** Archivos que leyó Hugo y que pasan al expediente al crear el proyecto. */
   const [archivosHugo, setArchivosHugo] = useState<ArchivoLeido[]>(inicio?.archivos ?? []);
+  /** Carpeta de Drive elegida antes de crear el proyecto: se vincula al crearlo. */
+  const [carpetaDrive, setCarpetaDrive] = useState<CarpetaDriveBorrador | null>(inicio?.carpetaDrive ?? null);
+  /** Carpeta de Drive ya vinculada al proyecto recién creado, para mostrarla en el paso 3. */
+  const [carpetaVinculada, setCarpetaVinculada] = useState<CarpetaDriveBorrador | null>(null);
   const [leyendoHugo, setLeyendoHugo] = useState(false);
   /** Campos que llenó Hugo y que nadie ha tocado, con la fuente de donde los sacó. */
   const [marcas, setMarcas] = useState<MarcasAsistente>(inicio?.marcas ?? {});
@@ -318,10 +325,10 @@ function Asistente({
   const ocupado = leyendoHugo || Boolean(turno) || pendiente;
   const { lista: fichaLista } = progresoFicha(datos);
   const borrador = useMemo(() => ({
-    modo, datos, marcas, mensajes, archivos: archivosHugo, otraEntidad,
-  }), [modo, datos, marcas, mensajes, archivosHugo, otraEntidad]);
+    modo, datos, marcas, mensajes, archivos: archivosHugo, ...(carpetaDrive ? { carpetaDrive } : {}), otraEntidad,
+  }), [modo, datos, marcas, mensajes, archivosHugo, carpetaDrive, otraEntidad]);
 
-  const conContenido = mensajes.length > 1 || archivosHugo.length > 0 || Object.entries(datos).some(([campo, valor]) =>
+  const conContenido = mensajes.length > 1 || archivosHugo.length > 0 || Boolean(carpetaDrive) || Object.entries(datos).some(([campo, valor]) =>
     campo === "estado" && modo === "idea" ? valor !== "ideacion" : Boolean(valor?.length));
 
   useEffect(() => {
@@ -540,6 +547,13 @@ function Asistente({
           if (usuarioId) guardarBorrador(clave, null);
           onGuardado();
           if (archivosHugo.length > 0) await pasarAlExpediente(r.id);
+          if (carpetaDrive) {
+            const elegida = carpetaDrive;
+            setCarpetaDrive(null);
+            const falloDrive = await vincularCarpetaDrive({ proyectoId: r.id, enlace: elegida.enlace });
+            if (falloDrive) setErrorGeneral(falloDrive.error);
+            else setCarpetaVinculada(elegida);
+          }
           setPaso(PASO_EXPEDIENTE);
         } catch {
           setErrorGeneral("No se pudo guardar el proyecto. Intenta de nuevo.");
@@ -713,6 +727,9 @@ function Asistente({
           <LectorExpediente soltarRef={soltarRef} bloqueado={Boolean(turno) || pendiente}
             onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
+            correoDrive={correoDrive}
+            carpetaDrive={carpetaDrive}
+            onCarpetaDrive={setCarpetaDrive}
             onArchivos={setArchivosHugo}
             onLeyendo={(leyendo) => {
               setLeyendoHugo(leyendo);
@@ -804,6 +821,7 @@ function Asistente({
               <PasoExpediente
                 proyectoId={proyectoId}
                 documentos={documentos}
+                carpetaDrive={carpetaVinculada}
                 onSubido={(d) => setDocumentos((lista) => [...lista, d])}
                 onQuitado={(id) => setDocumentos((lista) => lista.filter((item) => item.id !== id))}
               />
@@ -834,7 +852,7 @@ function Asistente({
         </button>}
         <ResumenProyecto
           datos={datos}
-          documentos={documentos.length + archivosHugo.length}
+          documentos={documentos.length + archivosHugo.length + (carpetaDrive?.archivos ?? carpetaVinculada?.archivos ?? 0)}
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
           sugerencia={nombreSugerido ? { nombre: nombreSugerido, usar: () => cambiar("nombre")(nombreSugerido) } : undefined}

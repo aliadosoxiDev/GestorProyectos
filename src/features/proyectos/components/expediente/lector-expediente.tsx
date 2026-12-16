@@ -2,17 +2,19 @@
 
 import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { AlertTriangle, Check, FileUpIcon, X } from "lucide-react";
+import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, X } from "lucide-react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
+import { IconoDrive } from "@/components/icono-drive";
 import { OrbeHugo } from "@/components/orbe-hugo";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
+import { inspeccionarCarpetaDrive, prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
 import { enParalelo } from "@/lib/en-paralelo";
-import { archivoBorradorSchema, type archivoLeidoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
+import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/icono-documento";
 import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
 import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
@@ -40,6 +42,9 @@ type Estado =
  */
 export function LectorExpediente({
   archivos,
+  correoDrive,
+  carpetaDrive,
+  onCarpetaDrive,
   soltarRef,
   bloqueado,
   onArchivos,
@@ -54,6 +59,10 @@ export function LectorExpediente({
   soltarRef?: Ref<(transferencia: DataTransfer) => void>;
   bloqueado?: boolean;
   archivos: ArchivoLeido[];
+  /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
+  correoDrive?: string | null;
+  carpetaDrive?: CarpetaDriveBorrador | null;
+  onCarpetaDrive?: (carpeta: CarpetaDriveBorrador | null) => void;
   onArchivos: (archivos: ArchivoLeido[]) => void;
   onLeyendo: (leyendo: boolean) => void;
   /** Empieza una lectura: las propuestas anteriores dejan de valer. */
@@ -70,13 +79,17 @@ export function LectorExpediente({
   const [erroresSubida, setErroresSubida] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
+  const [abiertoDrive, setAbiertoDrive] = useState(false);
+  const [enlaceDrive, setEnlaceDrive] = useState("");
+  const [revisandoDrive, setRevisandoDrive] = useState(false);
+  const [errorDrive, setErrorDrive] = useState<string | null>(null);
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y
    * no al renderizar: Next.js no admite valores aleatorios en el prerender.
    */
   const borradorRef = useRef<string | null>(null);
-  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo";
+  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive;
 
   // Al salir de la página se corta la lectura en curso.
   useEffect(() => () => lecturaRef.current?.abort(), []);
@@ -133,10 +146,32 @@ export function LectorExpediente({
       onLeyendo(false);
       return;
     }
-    await leer(todos);
+    await leer(todos, carpetaDrive ?? null);
   }
 
-  async function leer(lista: ArchivoLeido[]) {
+  async function vincularDrive() {
+    if (ocupado || bloqueado || enlaceDrive.trim() === "") return;
+    setErrorDrive(null);
+    setRevisandoDrive(true);
+    try {
+      const resultado = await inspeccionarCarpetaDrive(enlaceDrive);
+      if ("error" in resultado) {
+        setErrorDrive(resultado.error);
+        return;
+      }
+      onCarpetaDrive?.(resultado.carpeta);
+      setAbiertoDrive(false);
+      setEnlaceDrive("");
+      setRevisandoDrive(false);
+      await leer(archivos, resultado.carpeta);
+    } catch {
+      setErrorDrive("No se pudo revisar la carpeta en Drive. Intenta de nuevo.");
+    } finally {
+      setRevisandoDrive(false);
+    }
+  }
+
+  async function leer(lista: ArchivoLeido[], drive: CarpetaDriveBorrador | null = carpetaDrive ?? null) {
     lecturaRef.current?.abort();
     const control = new AbortController();
     lecturaRef.current = control;
@@ -144,7 +179,7 @@ export function LectorExpediente({
     onInicio();
     setSinTexto([]);
     const elegidos = archivosParaLectura(lista);
-    if (elegidos.length === 0) {
+    if (elegidos.length === 0 && !drive) {
       lecturaRef.current = null;
       onLeyendo(false);
       setEstado({ fase: "error", texto: "Hugo solo lee documentos con texto. Sube la ficha MGA o el documento técnico." });
@@ -152,8 +187,9 @@ export function LectorExpediente({
     }
     setEstado({
       fase: "leyendo",
-      texto:
-        elegidos.length < lista.length
+      texto: drive
+        ? `Hugo revisa los documentos clave de ${drive.nombre}`
+        : elegidos.length < lista.length
           ? `Hugo lee los ${elegidos.length} documentos principales de ${lista.length}`
           : "Hugo empieza a leer el expediente",
     });
@@ -188,7 +224,7 @@ export function LectorExpediente({
       const res = await fetch("/api/proyectos/leer-expediente", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ archivos: elegidos }),
+        body: JSON.stringify({ archivos: elegidos, ...(drive ? { carpetaDriveId: drive.carpetaId } : {}) }),
         signal: control.signal,
       });
       if (!res.ok || !res.body) throw new Error((await res.text().catch(() => "")) || "No se pudo leer el expediente.");
@@ -271,8 +307,10 @@ export function LectorExpediente({
             {ocupado
               ? estado.fase === "subiendo"
                 ? "Subiendo el expediente"
-                : "Hugo está revisando el expediente"
-              : archivos.length > 0
+                : revisandoDrive
+                  ? "Revisando la carpeta de Google Drive"
+                  : "Hugo está revisando el expediente"
+              : archivos.length > 0 || carpetaDrive
                 ? "Agrega más documentos"
                 : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
@@ -292,6 +330,117 @@ export function LectorExpediente({
           className="sr-only"
         />
       </label>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <label
+          className={cn(
+            "inline-flex items-center gap-1.5 text-xs text-slate-600 underline-offset-2 dark:text-slate-400",
+            ocupado ? "opacity-50" : "cursor-pointer hover:underline",
+          )}
+        >
+          <FolderUp size={13} />
+          O elige una carpeta completa
+          <input
+            type="file"
+            // React no tipa `webkitdirectory`: se pone a mano para elegir carpetas.
+            ref={(el) => el?.setAttribute("webkitdirectory", "")}
+            disabled={ocupado}
+            onChange={(e) => {
+              void subirYLeer(Array.from(e.target.files ?? []));
+              e.target.value = "";
+            }}
+            className="sr-only"
+          />
+        </label>
+        {correoDrive && onCarpetaDrive && !carpetaDrive && !abiertoDrive && (
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              setErrorDrive(null);
+              setAbiertoDrive(true);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-400"
+          >
+            <IconoDrive className="size-3.5" />
+            Vincular una carpeta de Google Drive
+          </button>
+        )}
+      </div>
+
+      {correoDrive && onCarpetaDrive && !carpetaDrive && abiertoDrive && (
+        <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white/90 px-3.5 py-3 text-sm dark:border-white/10 dark:bg-[#1e2027]/90">
+          <div className="flex items-start gap-2">
+            <IconoDrive className="mt-0.5 size-4" />
+            <div className="space-y-1">
+              <p className="font-medium text-slate-900 dark:text-slate-100">Vincular una carpeta de Google Drive</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Comparte la carpeta con <span className="font-medium text-slate-800 select-all dark:text-slate-200">{correoDrive}</span> como lector y
+                pega aquí su enlace. Hugo leerá los documentos clave y la carpeta quedará vinculada al crear el proyecto.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              value={enlaceDrive}
+              onChange={(e) => setEnlaceDrive(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void vincularDrive();
+                }
+              }}
+              placeholder="https://drive.google.com/drive/folders/…"
+              aria-label="Enlace de la carpeta de Google Drive"
+              className="min-w-64 flex-1"
+              autoFocus
+            />
+            <Button type="button" size="sm" disabled={ocupado || enlaceDrive.trim() === ""} onClick={() => void vincularDrive()}>
+              {revisandoDrive && <Loader2 className="animate-spin" />}
+              Vincular y leer
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={revisandoDrive}
+              onClick={() => {
+                setAbiertoDrive(false);
+                setErrorDrive(null);
+              }}
+            >
+              Cancelar
+            </Button>
+          </div>
+          {errorDrive && <p className="text-xs text-red-600 dark:text-red-400">{errorDrive}</p>}
+        </div>
+      )}
+
+      {carpetaDrive && onCarpetaDrive && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#1e2027]/90">
+          <div className="flex min-w-0 items-center gap-2">
+            <IconoDrive className="size-4" />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-slate-900 dark:text-slate-100" title={carpetaDrive.nombre}>
+                {carpetaDrive.nombre}
+              </p>
+              <p className="flex flex-wrap gap-x-2.5 text-slate-500 dark:text-slate-400">
+                <span>{carpetaDrive.archivos === 1 ? "1 archivo en Drive" : `${carpetaDrive.archivos} archivos en Drive`}</span>
+                <span>Se vinculará al crear el proyecto</span>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={ocupado}
+            aria-label={`Quitar carpeta ${carpetaDrive.nombre}`}
+            onClick={() => onCarpetaDrive(null)}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:hover:bg-white/10 dark:hover:text-slate-200"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
       {archivos.length > 0 && (
         <ul className="flex flex-wrap gap-2">
@@ -327,7 +476,7 @@ export function LectorExpediente({
         </ul>
       )}
 
-      {ocupado && (
+      {(estado.fase === "subiendo" || estado.fase === "leyendo") && (
         <div className="flex items-center gap-2 px-1">
           <OrbeHugo className="size-4" />
           <ThoughtLine
@@ -357,8 +506,8 @@ export function LectorExpediente({
             <AlertTriangle size={14} className="shrink-0" />
             {estado.texto}
           </span>
-          {archivos.length > 0 && (
-            <button type="button" onClick={() => void leer(archivos)} className="font-medium underline underline-offset-2 hover:no-underline">
+          {(archivos.length > 0 || carpetaDrive) && (
+            <button type="button" onClick={() => void leer(archivos, carpetaDrive ?? null)} className="font-medium underline underline-offset-2 hover:no-underline">
               Volver a intentar
             </button>
           )}

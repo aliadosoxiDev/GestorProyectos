@@ -4,6 +4,7 @@ import { FoldText } from "@/components/ui/fold-text";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { panelesRequisitos } from "@/features/evaluaciones/server/paneles-requisitos";
 import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
+import { correoCuentaServicio } from "@/features/proyectos/server/google-drive";
 
 export const metadata = { title: "Nuevo proyecto" };
 
@@ -20,5 +21,12 @@ export default function NuevoProyectoPage() {
 
 async function NuevoProyecto() {
   const usuario = await requireUser();
-  return <AsistenteProyecto usuarioId={usuario.id} requisitos={panelesRequisitos} evaluarProyecto={solicitarEvaluacion} />;
+  return (
+    <AsistenteProyecto
+      usuarioId={usuario.id}
+      correoDrive={correoCuentaServicio()}
+      requisitos={panelesRequisitos}
+      evaluarProyecto={solicitarEvaluacion}
+    />
+  );
 }

@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const cuerpo = leerExpedienteSchema.safeParse(await req.json().catch(() => null));
   if (!cuerpo.success) return new Response("Solicitud inválida.", { status: 400 });
 
-  const { archivos } = cuerpo.data;
+  const { archivos, carpetaDriveId } = cuerpo.data;
   // Solo los borradores propios: la ruta de Storage lleva el id del usuario.
   if (!archivos.every((a) => a.storagePath.startsWith(prefijoBorrador(usuario.id)))) {
     return new Response("Archivo no encontrado.", { status: 404 });
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
         controlador.enqueue(codificador.encode(`${JSON.stringify(evento)}\n`));
       };
       try {
-        await leerExpediente({ archivos, usuarioId: usuario.id, emitir, signal: req.signal });
+        await leerExpediente({ archivos, carpetaDriveId, usuarioId: usuario.id, emitir, signal: req.signal });
       } catch (err) {
         console.error("leer-expediente: falló la lectura:", err);
         emitir({ tipo: "error", mensaje: "Hugo no pudo leer el expediente. Intenta de nuevo o llena el formulario a mano." });

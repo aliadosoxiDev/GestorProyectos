@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { mensajeSchema, type Mensaje } from "../../entrevista";
-import { archivoLeidoSchema, camposProyectoSchema } from "../../schemas";
+import { archivoLeidoSchema, camposProyectoSchema, carpetaDriveBorradorSchema, type CarpetaDriveBorrador } from "../../schemas";
 import type { DatosAsistente, MarcasAsistente } from "./formulario";
 import type { Modo } from "./bienvenida";
 
@@ -10,6 +10,7 @@ export type Borrador = {
   mensajes: Mensaje[];
   marcas: MarcasAsistente;
   archivos: z.infer<typeof archivoLeidoSchema>[];
+  carpetaDrive?: CarpetaDriveBorrador | null;
   otraEntidad: boolean;
 };
 
@@ -27,6 +28,7 @@ const esquema = z.object({
   mensajes: z.array(mensajeSchema),
   marcas: z.record(z.string(), z.string()),
   archivos: z.array(archivoLeidoSchema),
+  carpetaDrive: carpetaDriveBorradorSchema.nullable().optional(),
   otraEntidad: z.boolean(),
 });
 
