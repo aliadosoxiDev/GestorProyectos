@@ -22,7 +22,7 @@ export function Bienvenida({ elegir, retomar, descartar }: { descartar: () => vo
     <section className="relative isolate mx-auto max-w-4xl rounded-[2rem] px-2 py-8 text-center sm:px-8 sm:py-12">
       <HaloHugo completo className="rounded-[2rem]" />
       <div className="mx-auto mb-5 size-16 drop-shadow-[0_8px_8px_rgb(59_130_246/0.18)]">
-        <OrbeHugo className="inicial-hugo size-full" />
+        <OrbeHugo className="size-full" />
       </div>
       <h2 className="text-3xl font-semibold tracking-tight">¿Por dónde empezamos?</h2>
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Soy Hugo. Te ayudaré a construir la ficha de tu proyecto, una pregunta a la vez.</p>

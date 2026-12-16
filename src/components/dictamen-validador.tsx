@@ -22,7 +22,7 @@ const ESTILO_SEVERIDAD: Record<SeveridadObservacion, string> = {
 
 /**
  * Tarjeta para el dictamen del validador en Ideación y Formulación. Usa el
- * orbe estático de Hugo como firma sutil en el encabezado, sin halo de fondo,
+ * orbe de Hugo como firma sutil en el encabezado, sin halo de fondo,
  * manteniendo el foco en el estado de revisión y las observaciones.
  */
 export function DictamenValidador({
@@ -64,7 +64,7 @@ export function DictamenValidador({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <OrbeHugo animado={false} className="mt-0.5 size-6 shrink-0" />
+          <OrbeHugo className="mt-0.5 size-6 shrink-0" />
 
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">

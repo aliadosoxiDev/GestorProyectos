@@ -37,7 +37,7 @@ export function PanelFormatos({
   if (!ideaAprobada) {
     return (
       <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-        <OrbeHugo animado={false} className="mt-0.5 size-4 shrink-0" />
+        <OrbeHugo className="mt-0.5 size-4 shrink-0" />
         <p>
           Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos,
           carta y certificados) y los deja en el expediente.
@@ -230,7 +230,7 @@ function Estado({ formato }: { formato: FormatoConDocumento }) {
     case "llenando":
       return (
         <p className={`${clase} font-medium text-blue-700 dark:text-blue-300`}>
-          <OrbeHugo animado={false} className="size-3.5" />
+          <OrbeHugo className="size-3.5" />
           <Loader2 size={11} className="shrink-0 animate-spin" />
           Hugo lo está llenando…
         </p>

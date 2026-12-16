@@ -294,7 +294,7 @@ export function LectorExpediente({
 
       {ocupado && (
         <div className="flex items-center gap-2 px-1">
-          <OrbeHugo animado={false} className="size-4" />
+          <OrbeHugo className="size-4" />
           <ThoughtLine
             label={estado.texto}
             working
@@ -331,7 +331,7 @@ export function LectorExpediente({
       )}
       {sinTexto.length > 0 && (
         <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-          <OrbeHugo animado={false} className="mt-0.5 size-3.5" />
+          <OrbeHugo className="mt-0.5 size-3.5" />
           <span>Sin texto para Hugo (escaneos o imágenes): {sinTexto.join(", ")}. Igual pasan al expediente.</span>
         </p>
       )}
@@ -344,7 +344,7 @@ export function LectorExpediente({
       {propuestas.length > 0 && (
         <div className="space-y-2 border-t border-slate-200/70 pt-3 dark:border-white/10">
           <p className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-            <OrbeHugo animado={false} className="size-3.5" />
+            <OrbeHugo className="size-3.5" />
             <span>Hugo encontró otro valor en campos que ya llenaste</span>
           </p>
           <ul className="space-y-1.5">

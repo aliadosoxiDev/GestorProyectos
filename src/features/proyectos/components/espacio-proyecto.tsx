@@ -104,7 +104,7 @@ export function BotonAbrirHugo({
           : "rounded-full border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10",
       )}
     >
-      {conOrbe && <OrbeHugo animado={false} className="size-3.5" />}
+      {conOrbe && <OrbeHugo className="size-3.5" />}
       {etiqueta}
     </button>
   );

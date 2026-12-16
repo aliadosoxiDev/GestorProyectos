@@ -98,7 +98,7 @@ export function PasoEtapa({
               >
                 {trabajando && (
                   <>
-                    <OrbeHugo animado={false} className="size-3.5" />
+                    <OrbeHugo className="size-3.5" />
                     <Loader2 size={11} className="shrink-0 animate-spin" />
                   </>
                 )}

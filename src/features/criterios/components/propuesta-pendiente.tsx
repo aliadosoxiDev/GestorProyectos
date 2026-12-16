@@ -45,7 +45,7 @@ export function PropuestaPendiente({
   return (
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#121824]">
       <div className="flex items-start gap-3">
-        <OrbeHugo animado={false} className="mt-0.5 size-6 shrink-0" />
+        <OrbeHugo className="mt-0.5 size-6 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-slate-900 dark:text-slate-100">Propuesta por revisar</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300">Hugo la sacó de {propuesta.tituloDocumento}.</p>

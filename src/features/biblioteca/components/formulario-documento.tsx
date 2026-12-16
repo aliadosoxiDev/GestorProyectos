@@ -220,7 +220,7 @@ export function FormularioDocumento({
           <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-white/10">
             <legend className="px-1 text-sm font-medium">Dónde aplica</legend>
             <p className="-mt-1 flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <OrbeHugo animado={false} className="mt-0.5 size-3.5" />
+              <OrbeHugo className="mt-0.5 size-3.5" />
               <span>Sin marcar nada, aplica a todos los proyectos. Hugo solo lo ve en los proyectos que coinciden.</span>
             </p>
             <Campo etiqueta="Modalidades" errores={errores.modalidades}>
@@ -295,7 +295,7 @@ function Campo({ etiqueta, ayuda, errores, children }: { etiqueta: string; ayuda
       {children(id)}
       {ayuda && (
         <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <OrbeHugo animado={false} className="mt-0.5 size-3.5" />
+          <OrbeHugo className="mt-0.5 size-3.5" />
           <span>{ayuda}</span>
         </p>
       )}

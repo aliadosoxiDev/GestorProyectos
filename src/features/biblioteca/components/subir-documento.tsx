@@ -306,7 +306,7 @@ export function SubirDocumento({
           >
             <div className="flex items-center justify-between gap-2">
               <label htmlFor={idNota} className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-200">
-                <OrbeHugo animado={false} className="size-4" />
+                <OrbeHugo className="size-4" />
                 <span>Nota para Hugo</span>
               </label>
               <span className="text-[11px] text-slate-400 dark:text-slate-500">Opcional</span>

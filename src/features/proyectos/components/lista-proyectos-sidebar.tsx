@@ -56,11 +56,11 @@ export function ListaProyectosSidebar({ proyectos }: { proyectos: ProyectoSideba
                   />
                   <span className="min-w-0 flex-1 truncate">{p.nombre}</span>
                   {p.actividadHugo && (
-                    <span title={p.actividadHugo.etiqueta} className="relative inline-flex shrink-0 items-center">
-                      <OrbeHugo
-                        animado={false}
-                        className={p.actividadHugo.estado === "trabajando" ? "size-3.5 animate-pulse" : "size-3.5"}
-                      />
+                    <span
+                      title={p.actividadHugo.etiqueta}
+                      className={`relative inline-flex shrink-0 items-center ${p.actividadHugo.estado === "trabajando" ? "motion-safe:animate-pulse" : ""}`}
+                    >
+                      <OrbeHugo className="size-3.5" />
                       {p.actividadHugo.estado !== "trabajando" && (
                         <span className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-amber-400 ring-1 ring-[#091829]" aria-hidden />
                       )}

@@ -155,7 +155,7 @@ export function DetalleDocumento({
                       key={l}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 shadow-2xs dark:border-white/15 dark:bg-[#151923] dark:text-slate-100"
                     >
-                      <OrbeHugo animado={false} className="size-3.5" />
+                      <OrbeHugo className="size-3.5" />
                       <span>{l}</span>
                     </span>
                   ) : (
@@ -198,7 +198,7 @@ export function DetalleDocumento({
 
       {(aviso || ubicacionProvisional) && (
         <div className="flex items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20">
-          <OrbeHugo animado={false} className="mt-0.5 size-5" />
+          <OrbeHugo className="mt-0.5 size-5" />
           <div className="min-w-0 flex-1 space-y-1.5">
             {aviso && <p>{aviso}</p>}
             {ubicacionProvisional && (

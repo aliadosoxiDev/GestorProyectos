@@ -6,8 +6,7 @@ import type { ActividadHugo } from "../actividad-hugo";
 
 /**
  * Pastilla que señala que Hugo está trabajando en un proyecto o esperando
- * respuesta o revisión del equipo. Reutiliza el orbe estático para no abrir
- * múltiples contextos WebGL2 en listas largas.
+ * respuesta o revisión del equipo.
  */
 export function IndicadorHugo({
   actividad,
@@ -30,7 +29,7 @@ export function IndicadorHugo({
           : "border-amber-300/90 bg-amber-50/95 text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/80 dark:text-amber-200"
       }`}
     >
-      <OrbeHugo animado={false} className={compacto ? "size-3" : "size-3.5"} />
+      <OrbeHugo className={compacto ? "size-3" : "size-3.5"} />
       {trabajando ? (
         <ThoughtLine
           label={actividad.etiqueta}

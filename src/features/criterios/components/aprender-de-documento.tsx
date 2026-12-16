@@ -87,7 +87,7 @@ export function AprenderDeDocumento({
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <p className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
-              <OrbeHugo animado={false} className="mt-0.5 size-4 shrink-0" />
+              <OrbeHugo className="mt-0.5 size-4 shrink-0" />
               <span>{textos.explicacion}</span>
             </p>
             <div className="space-y-1">

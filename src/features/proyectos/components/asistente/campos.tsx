@@ -94,7 +94,7 @@ export function MarcaHugo({ fuente }: { fuente: string | undefined }) {
   if (fuente === undefined) return null;
   return (
     <p className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-      <OrbeHugo animado={false} className="size-3.5" />
+      <OrbeHugo className="size-3.5" />
       <span className="truncate">{fuente ? `Lo llenó Hugo. Fuente: ${fuente}` : "Lo llenó Hugo"}</span>
     </p>
   );

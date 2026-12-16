@@ -2,11 +2,9 @@
 export function OrbeHugo({
   className = "",
   etiqueta,
-  animado = true,
 }: {
   className?: string;
   etiqueta?: string;
-  animado?: boolean;
 }) {
   return (
     <span
@@ -15,7 +13,7 @@ export function OrbeHugo({
     >
       {/* El logo se pinta aunque aún no hayan cargado los estilos de la animación. */}
       <span
-        className={animado ? "remolino-hugo" : undefined}
+        className="remolino-hugo"
         style={{
           display: "block",
           width: "100%",
