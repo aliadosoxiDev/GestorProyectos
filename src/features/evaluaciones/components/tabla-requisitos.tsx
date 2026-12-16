@@ -5,19 +5,10 @@ import { AlertCircle, Check, ChevronRight, ClipboardList, Minus, X } from "lucid
 import { EstadoBadge } from "@/components/estado-badge";
 import { AnimatedList } from "@/components/ui/animated-list";
 import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
+import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../filtro-requisitos";
 import type { EvaluacionDetalle } from "../types";
+import { DescargarDetalle } from "./descargar-detalle";
 import { TextoIA } from "./texto-ia";
-
-type Filtro = "todos" | Veredicto | "sin_consenso";
-
-const ETIQUETAS: { id: Filtro; etiqueta: string }[] = [
-  { id: "todos", etiqueta: "Todos" },
-  { id: "cumple", etiqueta: "Cumplen" },
-  { id: "parcial", etiqueta: "Parciales" },
-  { id: "no_cumple", etiqueta: "Faltan" },
-  { id: "no_aplica", etiqueta: "No aplican" },
-  { id: "sin_consenso", etiqueta: "Sin consenso" },
-];
 
 type Resultado = EvaluacionDetalle["resultados"][number];
 
@@ -27,13 +18,6 @@ const ETIQUETA_VEREDICTO: Record<Veredicto, string> = {
   no_cumple: "no cumple",
   no_aplica: "no aplica",
 };
-
-/** Las corridas no coincidieron en el veredicto o, si tiene comprobaciones, en alguna respuesta. */
-const sinConsenso = (r: Resultado) =>
-  r.discrepancias.length > 0 || r.comprobaciones.some((c) => c.votos !== null && c.votos[c.respuesta] < Object.values(c.votos).reduce((a, b) => a + b, 0));
-
-const pasaFiltro = (r: Resultado, filtro: Filtro) =>
-  filtro === "todos" ? true : filtro === "sin_consenso" ? sinConsenso(r) : r.veredicto === filtro;
 
 /** Votos del veredicto elegido sobre el total de corridas, con aviso si no fue unánime. */
 function Consenso({ resultado }: { resultado: Resultado }) {
@@ -130,11 +114,11 @@ const COLUMNAS =
   "@xl:grid @xl:grid-cols-[minmax(7.5rem,1fr)_5.75rem_minmax(10.5rem,2.1fr)_minmax(8rem,1.35fr)] @xl:gap-x-4";
 
 /** Detalle por requisito con filtro por veredicto y scroll interno animado. Recibe los resultados ya ordenados. */
-export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle["resultados"] }) {
+export function TablaRequisitos({ proyectoId, resultados }: { proyectoId: string; resultados: EvaluacionDetalle["resultados"] }) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
 
   const cantidad = (id: Filtro) => resultados.filter((r) => pasaFiltro(r, id)).length;
-  const filtros = ETIQUETAS.filter((f) => (f.id !== "no_aplica" && f.id !== "sin_consenso") || cantidad(f.id) > 0);
+  const filtros = FILTROS_REQUISITOS.filter((f) => (f.id !== "no_aplica" && f.id !== "sin_consenso") || cantidad(f.id) > 0);
   const visibles = resultados.filter((r) => pasaFiltro(r, filtro));
 
   return (
@@ -169,6 +153,7 @@ export function TablaRequisitos({ resultados }: { resultados: EvaluacionDetalle[
               </button>
             );
           })}
+          <DescargarDetalle proyectoId={proyectoId} filtro={filtro} deshabilitado={visibles.length === 0} />
         </div>
       </div>
 

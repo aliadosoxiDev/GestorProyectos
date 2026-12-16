@@ -369,7 +369,7 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
       {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
       <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />
 
-      <TablaRequisitos resultados={resultados} />
+      <TablaRequisitos proyectoId={evaluacion.proyectoId} resultados={resultados} />
 
       {evaluacion.cartaSolicitud && <CartaSolicitud id={ID_CARTA} texto={evaluacion.cartaSolicitud} />}
 
