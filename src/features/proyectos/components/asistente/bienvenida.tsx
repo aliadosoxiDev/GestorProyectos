@@ -21,7 +21,9 @@ export function Bienvenida({ elegir, retomar, descartar }: { descartar: () => vo
   return (
     <section className="relative isolate mx-auto max-w-4xl rounded-[2rem] px-2 py-8 text-center sm:px-8 sm:py-12">
       <HaloHugo completo className="rounded-[2rem]" />
-      <OrbeHugo className="mx-auto mb-5 size-16 shadow-lg shadow-blue-500/15" />
+      <div className="mx-auto mb-5 size-16 drop-shadow-[0_8px_8px_rgb(59_130_246/0.18)]">
+        <OrbeHugo className="inicial-hugo size-full" />
+      </div>
       <h2 className="text-3xl font-semibold tracking-tight">¿Por dónde empezamos?</h2>
       <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Soy Hugo. Te ayudaré a construir la ficha de tu proyecto, una pregunta a la vez.</p>
       {retomar && <div className="mt-5 flex flex-wrap items-center justify-center gap-3"><button onClick={retomar} className=" rounded-full bg-azul-marca px-5 py-2 text-sm font-medium text-white">Retomar borrador de este navegador</button><button className="text-xs underline" onClick={descartar}>Descartar borrador</button></div>}

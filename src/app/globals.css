@@ -169,6 +169,55 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* Cada curva del círculo se corresponde con una curva de la H. */
+  @supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+    .inicial-hugo {
+      border-radius: 0;
+      animation: inicial-hugo 3.5s cubic-bezier(0.65, 0, 0.25, 1) infinite alternate;
+    }
+
+    @keyframes inicial-hugo {
+      0%, 20% {
+        clip-path: shape(from 14.64% 14.64%,
+          curve to 34.55% 2.45% with 20.2% 9.1% / 27% 4.9%,
+          line to 34.55% 2.45%,
+          curve to 42.18% 0.62% with 37% 1.65% / 39.6% 1.02%,
+          curve to 57.82% 0.62% with 47.36% -0.21% / 52.64% -0.21%,
+          curve to 65.45% 2.45% with 60.4% 1.02% / 63% 1.65%,
+          line to 65.45% 2.45%,
+          curve to 85.36% 14.64% with 73% 4.9% / 79.8% 9.1%,
+          curve to 85.36% 85.36% with 104.88% 34.17% / 104.88% 65.83%,
+          curve to 65.45% 97.55% with 79.8% 90.9% / 73% 95.1%,
+          line to 65.45% 97.55%,
+          curve to 57.82% 99.38% with 63% 98.35% / 60.4% 98.98%,
+          curve to 42.18% 99.38% with 52.64% 100.21% / 47.36% 100.21%,
+          curve to 34.55% 97.55% with 39.6% 98.98% / 37% 98.35%,
+          line to 34.55% 97.55%,
+          curve to 14.64% 85.36% with 27% 95.1% / 20.2% 90.9%,
+          curve to 14.64% 14.64% with -4.88% 65.83% / -4.88% 34.17%, close);
+      }
+      56%, 100% {
+        clip-path: shape(from 10% 18%,
+          curve to 36% 18% with 10% 0% / 36% 0%,
+          line to 36% 34%,
+          curve to 41% 39% with 36% 37% / 38% 39%,
+          curve to 59% 39% with 47% 39% / 53% 39%,
+          curve to 64% 34% with 62% 39% / 64% 37%,
+          line to 64% 18%,
+          curve to 90% 18% with 64% 0% / 90% 0%,
+          curve to 90% 82% with 90% 39% / 90% 61%,
+          curve to 64% 82% with 90% 100% / 64% 100%,
+          line to 64% 66%,
+          curve to 59% 61% with 64% 63% / 62% 61%,
+          curve to 41% 61% with 53% 61% / 47% 61%,
+          curve to 36% 66% with 38% 61% / 36% 63%,
+          line to 36% 82%,
+          curve to 10% 82% with 36% 100% / 10% 100%,
+          curve to 10% 18% with 10% 61% / 10% 39%, close);
+      }
+    }
+  }
+
   .remolino-hugo {
     animation: remolino-hugo 7s ease-in-out infinite alternate;
   }
