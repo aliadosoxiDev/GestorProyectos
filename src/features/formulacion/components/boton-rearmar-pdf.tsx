@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
-import { BOTON_AGENTE, ErrorAgente } from "@/components/agente-hugo";
+import { BOTON_AGENTE, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { rearmarPdfFormulacion } from "../actions";
 
 /** Vuelve a pedir el PDF que no se pudo armar después de un cambio de Hugo en su sitio. */

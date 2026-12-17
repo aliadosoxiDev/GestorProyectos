@@ -1,4 +1,4 @@
-import type { TonoAgente } from "@/components/agente-hugo";
+import type { TonoAgente } from "@/components/hugo/agente-hugo";
 import type { EstadoEvaluacion } from "@/db/schema";
 
 /** Estados en los que el agente todavía está trabajando. */

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { COLORES_PROYECTO } from "@/features/proyectos/colores";
 import type { ColorProyecto } from "@/db/schema";
 import type { ActividadHugo } from "../actividad-hugo";

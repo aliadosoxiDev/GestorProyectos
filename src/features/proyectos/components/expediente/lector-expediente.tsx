@@ -3,9 +3,9 @@
 import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, X } from "lucide-react";
-import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
-import { IconoDrive } from "@/components/icono-drive";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
+import { IconoDrive } from "@/components/comun/icono-drive";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
@@ -17,7 +17,7 @@ import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-driv
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
 import { enParalelo } from "@/lib/en-paralelo";
 import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
-import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDocumento } from "@/components/comun/icono-documento";
 import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
 import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 

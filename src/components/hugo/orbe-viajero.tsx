@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 import { AnimatePresence, motion, useSpring } from "motion/react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { EstadoCampo } from "@/lib/reproduccion-edicion";
 
 /** Cómo se pinta el campo según el momento de la edición. Todos con la misma caja para que el color transite. */

@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowDownLeft, Loader2 } from "lucide-react";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 
 /**
  * Pastilla viva en el panel derecho de Hugo mientras diligencia los formatos

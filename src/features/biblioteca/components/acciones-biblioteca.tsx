@@ -3,7 +3,7 @@
 import { PencilLineIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { eliminarDocumentoBiblioteca } from "../actions";
 import { esCategoriaDeProyecto } from "../categorias";

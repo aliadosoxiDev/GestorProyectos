@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useRealtime } from "inngest/react";
 import { ArrowRight, CheckCircle2, Paperclip } from "lucide-react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { PromptBar, type PromptBarFuente } from "@/components/ui/prompt-bar";
 import { cn } from "@/lib/utils";

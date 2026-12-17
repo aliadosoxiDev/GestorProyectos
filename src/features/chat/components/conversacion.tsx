@@ -3,7 +3,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
 import { ArrowRightIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { IdEtapa } from "@/features/proyectos/etapas";
 import { cn } from "@/lib/utils";

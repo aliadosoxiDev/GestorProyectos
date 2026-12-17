@@ -376,6 +376,13 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("src/components/ no tiene archivos sueltos en la raíz", () => {
+    const sueltos = readdirSync(path.join(SRC, "components")).filter((nombre) =>
+      statSync(path.join(SRC, "components", nombre)).isFile(),
+    );
+    expect(sueltos).toEqual([]);
+  });
+
   it("src/lib/ no depende de ninguna feature", () => {
     // Código transversal: lo usan todas las features, así que no puede depender de una.
     const violaciones = TODOS.filter((a) => rel(a).startsWith("src/lib/")).flatMap((archivo) =>

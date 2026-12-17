@@ -1,9 +1,9 @@
 import { BookmarkPlus, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
-import { AvisoAgente } from "@/components/agente-hugo";
+import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { etiquetaCambio } from "../edicion";
 import { enumerar } from "@/lib/formato";
 import { resumenTrabajo, type ItemHilo } from "../hilo";

@@ -1,6 +1,6 @@
 "use client";
 
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 
 /**
  * Markdown que escribe el agente (negritas, listas). El modelo separa líneas con un

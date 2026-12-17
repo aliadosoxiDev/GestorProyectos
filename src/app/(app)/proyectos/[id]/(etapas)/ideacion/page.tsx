@@ -2,7 +2,7 @@ import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { PasoEtapa } from "@/components/paso-etapa";
+import { PasoEtapa } from "@/components/layout/paso-etapa";
 import { datosFormatos, formatosDelProyecto } from "@/features/formatos/catalogo";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";

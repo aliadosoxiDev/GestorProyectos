@@ -12,8 +12,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { IconoDocumento } from "@/components/icono-documento";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { IconoDocumento } from "@/components/comun/icono-documento";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { cn } from "@/lib/utils";
 
 export type ModoPanelHugo = "agente" | "chat";

@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
 import type { CifraEstimadaFase, EdicionFase, Hilo, MensajeFase } from "@/db/schema";
-import { AvisoAgente, ErrorAgente } from "@/components/agente-hugo";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { HaloHugo } from "@/components/hugo-identidad";
-import { MarkdownIA } from "@/components/markdown-ia";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";

@@ -13,9 +13,9 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { EstadoBadge } from "@/components/estado-badge";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { EstadoBadge } from "@/components/comun/estado-badge";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";
 import type { RiesgoEvaluacion, SeveridadRiesgo } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";

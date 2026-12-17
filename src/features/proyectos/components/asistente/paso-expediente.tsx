@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react";
-import { IconoDrive } from "@/components/icono-drive";
+import { IconoDrive } from "@/components/comun/icono-drive";
 import type { CarpetaDriveBorrador } from "../../schemas";
 import type { DocumentoVisor } from "../../types";
 import { SubirDocumentos } from "@/features/proyectos/components/expediente/subir-documentos";

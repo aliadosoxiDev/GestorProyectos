@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
 import { useRealtime } from "inngest/react";
-import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/orbe-viajero";
+import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import type { Ideacion, MensajeHilo, PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { listoEnVivoSchema } from "@/features/conversaciones/canal";

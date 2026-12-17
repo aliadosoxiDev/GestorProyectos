@@ -2,8 +2,8 @@
 
 import { CheckIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
-import { MarkdownIA } from "@/components/markdown-ia";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { LineaInversion } from "@/db/schema";

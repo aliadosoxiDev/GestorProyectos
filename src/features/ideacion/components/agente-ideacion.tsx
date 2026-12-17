@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, MessagesSquare, Sparkles } from "lucide-react";
 import type { Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
-import { ErrorAgente } from "@/components/agente-hugo";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { ErrorAgente } from "@/components/hugo/agente-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";

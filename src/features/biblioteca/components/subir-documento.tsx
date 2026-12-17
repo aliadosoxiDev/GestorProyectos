@@ -3,12 +3,12 @@
 import { ArrowUpIcon, FileUpIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useId, useRef, useState, useTransition } from "react";
-import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { CLASE_COMPOSITOR_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDocumento } from "@/components/comun/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { AlertTriangle, BookOpen, ExternalLink, FileText, Globe } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { cn } from "@/lib/utils";
 import type { FuenteResuelta } from "../citas";
 import { TARJETA_INTERNA } from "./estilos-perfil";

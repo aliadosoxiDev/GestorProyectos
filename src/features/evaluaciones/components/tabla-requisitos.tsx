@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertCircle, Check, ChevronRight, ClipboardList, Minus, X } from "lucide-react";
-import { EstadoBadge } from "@/components/estado-badge";
+import { EstadoBadge } from "@/components/comun/estado-badge";
 import { AnimatedList } from "@/components/ui/animated-list";
 import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";

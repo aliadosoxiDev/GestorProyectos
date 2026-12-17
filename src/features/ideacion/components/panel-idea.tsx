@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { AlertCircle, ChevronDown, Globe, Loader2, MessageCircleQuestion, ShieldCheck, Sparkles } from "lucide-react";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Ideacion, MensajeHilo } from "@/db/schema";
 import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { DocumentoVisor } from "@/features/proyectos/types";

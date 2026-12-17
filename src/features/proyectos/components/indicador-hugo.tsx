@@ -1,6 +1,6 @@
 "use client";
 
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { ActividadHugo } from "../actividad-hugo";
 

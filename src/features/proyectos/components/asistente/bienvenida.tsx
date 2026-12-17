@@ -1,6 +1,6 @@
 import { ArrowRight, FolderOpen, Lightbulb, PencilLine } from "lucide-react";
-import { HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 
 export type Modo = "idea" | "expediente" | "manual";
 

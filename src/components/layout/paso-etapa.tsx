@@ -3,8 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Loader2, Lock } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CabeceraFija } from "@/components/cabecera-fija";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { CabeceraFija } from "@/components/layout/cabecera-fija";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { cn } from "@/lib/utils";
 
 export type EstadoPasoEtapa = "hecho" | "actual" | "pendiente" | "alerta";

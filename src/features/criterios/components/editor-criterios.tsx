@@ -2,7 +2,7 @@
 
 import { PencilLineIcon } from "lucide-react";
 import { useState, useTransition } from "react";
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { LineaInversion } from "@/db/schema";

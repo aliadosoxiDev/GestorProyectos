@@ -3,7 +3,7 @@
 import { DownloadIcon, FileSearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { BloqueDocumento } from "@/components/bloque-documento";
+import { BloqueDocumento } from "@/components/comun/bloque-documento";
 import { CargaDocumento } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { RubberSegment } from "@/components/ui/rubber-segment";

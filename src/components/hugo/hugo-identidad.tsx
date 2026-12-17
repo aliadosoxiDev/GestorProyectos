@@ -1,6 +1,6 @@
 "use client";
 
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { StrokeText } from "@/components/ui/stroke-text";
 import { cn } from "@/lib/utils";
 

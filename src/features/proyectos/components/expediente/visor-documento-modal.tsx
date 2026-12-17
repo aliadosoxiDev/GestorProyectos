@@ -17,7 +17,7 @@ import { RubberSegment } from "@/components/ui/rubber-segment";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
-import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDocumento } from "@/components/comun/icono-documento";
 import { SelectorVersion } from "./selector-version";
 
 const EXTENSIONES_IMAGEN = new Set(["png", "jpg", "jpeg", "webp", "gif"]);

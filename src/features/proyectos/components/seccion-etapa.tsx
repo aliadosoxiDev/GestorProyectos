@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CabeceraFija } from "@/components/cabecera-fija";
+import { CabeceraFija } from "@/components/layout/cabecera-fija";
 
 /**
  * Bloque con título y para qué sirve, dentro de la página de una etapa. El

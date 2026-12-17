@@ -2,7 +2,7 @@
 
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { z } from "zod";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";

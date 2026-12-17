@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { BOTON_AGENTE } from "@/components/agente-hugo";
+import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../edicion";

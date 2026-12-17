@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, Pencil } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/orbe-viajero";
+import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import { Button } from "@/components/ui/button";
 import type { VistaEdicion } from "@/lib/reproduccion-edicion";
 import { cn } from "@/lib/utils";

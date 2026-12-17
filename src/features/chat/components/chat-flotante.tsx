@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { cn } from "@/lib/utils";
 import { ChatHugo } from "./chat-hugo";
 import type { OpcionModelo } from "@/lib/esfuerzos";

@@ -3,7 +3,7 @@
 import { CargaDocumento } from "@/components/ui/skeleton";
 import { EyeIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { BloqueDocumento } from "@/components/bloque-documento";
+import { BloqueDocumento } from "@/components/comun/bloque-documento";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import type { Bloque } from "@/lib/bloques-de-texto";

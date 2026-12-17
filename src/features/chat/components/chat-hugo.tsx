@@ -2,7 +2,7 @@
 
 import { ArrowLeftIcon, HistoryIcon, Loader2Icon, Maximize2Icon, MessageCircleIcon, MessageSquarePlus, Minimize2Icon, PanelRightCloseIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { HaloHugo, MarcaHugo } from "@/components/hugo-identidad";
+import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { Button } from "@/components/ui/button";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { useEspacioProyecto, type ModoPanelHugo } from "@/features/proyectos/components/espacio-proyecto";

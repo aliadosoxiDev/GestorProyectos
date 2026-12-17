@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
-import { MarkdownIA } from "@/components/markdown-ia";
+import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
 import { tokenHiloFase } from "../actions";

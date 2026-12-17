@@ -2,8 +2,8 @@
 
 import { Info, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { ProyectoResumen } from "../types";

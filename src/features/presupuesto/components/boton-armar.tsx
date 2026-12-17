@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, RotateCcw, Sparkles } from "lucide-react";
-import { BOTON_AGENTE, ErrorAgente } from "@/components/agente-hugo";
+import { BOTON_AGENTE, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { armarPresupuesto } from "../actions";
 
 /** Pide a Hugo que arme el presupuesto y el cronograma, o que los vuelva a armar. */

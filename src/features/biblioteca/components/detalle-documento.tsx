@@ -10,12 +10,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { EstadoTexto } from "@/db/schema";
-import { IconoDocumento } from "@/components/icono-documento";
+import { IconoDocumento } from "@/components/comun/icono-documento";
 import type { Bloque } from "@/lib/bloques-de-texto";
 import { hrefBiblioteca, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";

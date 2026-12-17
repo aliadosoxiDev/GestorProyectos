@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { SeveridadObservacion } from "@/db/schema";
 import { cn } from "@/lib/utils";
 

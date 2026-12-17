@@ -1,8 +1,8 @@
 import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine } from "lucide-react";
-import { AutoRefresco } from "@/components/auto-refresco";
-import { DictamenValidador } from "@/components/dictamen-validador";
-import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo-identidad";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { DictamenValidador } from "@/components/hugo/dictamen-validador";
+import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { BotonRearmarPdf } from "./boton-rearmar-pdf";

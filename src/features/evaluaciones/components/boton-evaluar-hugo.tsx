@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, Sparkles } from "lucide-react";
-import { ErrorAgente } from "@/components/agente-hugo";
+import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 

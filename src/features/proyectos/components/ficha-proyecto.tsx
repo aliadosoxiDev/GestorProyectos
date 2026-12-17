@@ -1,6 +1,6 @@
 import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone, Route } from "lucide-react";
 import type { ReactNode } from "react";
-import { EstadoBadge } from "@/components/estado-badge";
+import { EstadoBadge } from "@/components/comun/estado-badge";
 import { FoldText } from "@/components/ui/fold-text";
 import { formatoFechaCorta } from "@/lib/formato";
 import { colorDe } from "../colores";

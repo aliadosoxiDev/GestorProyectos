@@ -1,7 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { BOTON_AGENTE } from "@/components/agente-hugo";
+import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
 import { ARCHIVOS_PRESUPUESTO, urlArchivoPresupuesto, type ArchivoPresupuesto } from "../archivos";
 

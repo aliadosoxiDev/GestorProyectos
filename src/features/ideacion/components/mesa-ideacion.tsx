@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, ChevronDown, MessageCircleQuestion, PencilLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { DictamenValidador } from "@/components/dictamen-validador";
+import { DictamenValidador } from "@/components/hugo/dictamen-validador";
 import type { Ideacion, MensajeHilo, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { DocumentoVisor } from "@/features/proyectos/types";

@@ -2,7 +2,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { OrbeHugo } from "@/components/orbe-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { EditorCriterios } from "@/features/criterios/components/editor-criterios";

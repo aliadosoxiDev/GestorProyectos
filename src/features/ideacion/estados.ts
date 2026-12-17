@@ -1,4 +1,4 @@
-import type { TonoAgente } from "@/components/agente-hugo";
+import type { TonoAgente } from "@/components/hugo/agente-hugo";
 import type { EstadoIdeacion, Ideacion } from "@/db/schema";
 
 /** Estados en que los agentes todavía trabajan, o esperan al equipo para seguir. */
