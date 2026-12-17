@@ -9,6 +9,7 @@ type Fragmento = {
   desde: number;
   pagina: number | null;
   texto: string;
+  clave: string;
   /** Términos separados por espacio: Postgres los guarda en el `tsvector` con sus posiciones. */
   terminos: string;
   temas: number[];

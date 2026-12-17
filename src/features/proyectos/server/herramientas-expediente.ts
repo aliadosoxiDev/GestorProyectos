@@ -6,8 +6,12 @@ import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { normalizarNombre } from "../domain/organizar-expediente";
 import { calcularTabla, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
 import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
+import { buscarFragmentos, type VersionIndexada } from "./buscar-fragmentos";
 import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
+
+/** Lo que se puede consultar: los textos del turno, los documentos sin texto y, si todos están indexados, sus versiones en Postgres. */
+type Buscable = { textos: TextoConsultable[]; sinTexto?: readonly string[]; indexadas?: readonly VersionIndexada[] };
 
 /** Cuántos nombres de documentos sin texto se listan en el aviso. */
 const MAX_SIN_TEXTO_LISTADOS = 10;
@@ -27,14 +31,20 @@ function avisoSinTexto(sinTexto: readonly string[]) {
 /**
  * Búsqueda BM25 en el texto extraído del expediente. La usan el chat de
  * proyecto y los agentes de fase: con cientos de archivos es la forma de
- * encontrar un dato sin abrirlos uno por uno. El índice se arma en la primera
- * búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son los
- * documentos que la búsqueda no ve (ver `expedienteBuscable`).
+ * encontrar un dato sin abrirlos uno por uno. Con `indexadas` busca en
+ * Postgres (`buscarFragmentos`). Si no, en memoria: el índice se arma en la
+ * primera búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son
+ * los documentos que la búsqueda no ve (ver `expedienteBuscable`).
  */
-export function herramientaBuscarEnExpediente({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+export function herramientaBuscarEnExpediente({ textos, sinTexto = [], indexadas }: Buscable) {
   const buscadores = new Map<string, ReturnType<typeof buscadorDe>>();
-  /** El buscador de una selección: se indexa la primera vez y se reutiliza en el turno. */
+  const indexadaDe = new Map(indexadas?.map((v) => [v.documento, v]));
+  /** El buscador de una selección: en Postgres, o en memoria indexado la primera vez y reutilizado en el turno. */
   function buscarCon(clave: string, seleccion: TextoConsultable[]) {
+    if (indexadas) {
+      const versiones = clave ? [indexadaDe.get(clave)!] : indexadas;
+      return (consulta: string) => buscarFragmentos(versiones, consulta);
+    }
     let buscar = buscadores.get(clave);
     if (!buscar) buscadores.set(clave, (buscar = buscadorDe(seleccion)));
     return buscar;
@@ -293,7 +303,7 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
 }
 
 /** Buscar, leer y calcular tablas sobre el mismo texto. Los agentes de fase y el chat las comparten. */
-export function herramientasBusquedaExpediente(buscable: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+export function herramientasBusquedaExpediente(buscable: Buscable) {
   return {
     buscarEnExpediente: herramientaBuscarEnExpediente(buscable),
     leerTablasExpediente: herramientaTablasExpediente(buscable),
@@ -306,13 +316,11 @@ export function herramientasBusquedaExpediente(buscable: { textos: TextoConsulta
  * trabajan sobre la instantánea que se preparó para el turno. Leer por nombre
  * sirve para abrir un documento del inventario o uno que no tenía texto.
  */
-export function herramientasExpediente({ textos, sinTexto = [], documentos }: {
-  textos: TextoConsultable[];
-  sinTexto?: readonly string[];
+export function herramientasExpediente({ textos, sinTexto = [], indexadas, documentos }: Buscable & {
   documentos: readonly DocumentoConTexto[];
 }) {
   return {
-    ...herramientasBusquedaExpediente({ textos, sinTexto }),
+    ...herramientasBusquedaExpediente({ textos, sinTexto, indexadas }),
     leerExpediente: tool({
       description: "Amplía una coincidencia de buscarEnExpediente. Usa el id de documento, la huella y desde del resultado. Si hay siguiente puedes continuar desde ahí.",
       inputSchema: z.object({

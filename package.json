@@ -54,7 +54,8 @@
     "eval:chat:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/evaluar-chat.ts",
     "expediente:indexar": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
     "expediente:indexar:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
-    "eval:estabilidad": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-estabilidad.ts"
+    "eval:estabilidad": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-estabilidad.ts",
+    "eval:busqueda-expediente": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/comparar-busqueda-expediente.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.112",

@@ -1,0 +1,1 @@
+ALTER TABLE "fragmentos_documento" ADD COLUMN "clave" text NOT NULL;

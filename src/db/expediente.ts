@@ -32,13 +32,23 @@ export type DocumentoExpediente = {
 };
 
 /** Texto extraído de la versión, o null si aún no se extrae. */
-export type TextoGuardado = { ficha?: FichaDocumento | null; version: number; estado: EstadoTexto; paginas: number; texto: string | null };
+export type TextoGuardado = {
+  ficha?: FichaDocumento | null;
+  version: number;
+  estado: EstadoTexto;
+  paginas: number;
+  texto: string | null;
+  /** La huella del texto (`huellaTexto`), calculada por Postgres. */
+  huella?: string | null;
+  /** La `VERSION_INDICE` con que está en `fragmentos_documento`, o null si no está indexado. */
+  indice?: number | null;
+};
 
 export type DocumentoExpedienteConTexto = DocumentoExpediente & { texto: TextoGuardado | null };
 
 const COLUMNAS_DOCUMENTO = { id: true, nombre: true, origen: true, createdAt: true } as const;
 const COLUMNAS_VERSION = { id: true, numero: true, createdAt: true, storagePath: true, mimeType: true, tamanoBytes: true, sha256: true } as const;
-const COLUMNAS_TEXTO = { ficha: true, version: true, estado: true, paginas: true, texto: true } as const;
+const COLUMNAS_TEXTO = { ficha: true, version: true, estado: true, paginas: true, texto: true, huella: true, indice: true } as const;
 
 /** Documentos vigentes del proyecto. El id desempata: el orden fija lo que lee el modelo y las huellas. */
 const vigentes = (proyectoId: string) => and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn));

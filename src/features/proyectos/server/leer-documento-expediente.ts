@@ -4,9 +4,10 @@ import { z } from "zod";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import type { TextoConsultable } from "@/lib/ai/recuperacion";
+import { VERSION_INDICE, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { descargarDocumento } from "@/lib/storage";
 import { normalizarNombre } from "../domain/organizar-expediente";
+import type { VersionIndexada } from "./buscar-fragmentos";
 import { entradasExpediente, type DocumentoConTexto } from "./textos-expediente";
 
 /** Hasta cuántos candidatos se devuelven cuando un nombre parcial coincide con varios documentos. */
@@ -45,19 +46,30 @@ export function documentoPorNombre<D extends { nombre: string }>(
  * `sinTexto` nombra los soportes que la búsqueda no ve (texto pendiente, de
  * una versión anterior del extractor o ilegible): justo después de subir
  * cientos de archivos son muchos, y Hugo no debe concluir que algo falta.
+ * `indexadas` trae las versiones para buscar en Postgres solo si todos los
+ * textos están indexados con la `VERSION_INDICE` vigente: si falta uno (el
+ * relleno no terminó o indexar falló), la búsqueda sigue en memoria y no lo pierde.
  */
-export function expedienteBuscable(documentos: readonly DocumentoConTexto[]): { textos: TextoConsultable[]; sinTexto: string[] } {
+export function expedienteBuscable(documentos: readonly DocumentoConTexto[]): {
+  textos: TextoConsultable[];
+  sinTexto: string[];
+  indexadas?: VersionIndexada[];
+} {
   const textos: TextoConsultable[] = [];
   const sinTexto: string[] = [];
+  const indexadas: VersionIndexada[] = [];
   for (const d of documentos) {
     if (documentoDeReferencia(d.sha256)) continue;
     if (d.texto?.texto && d.texto.version === VERSION_EXTRACCION) {
       textos.push({ documento: d.id, titulo: d.nombre, version: null, texto: d.texto.texto });
+      if (d.texto.indice === VERSION_INDICE && d.texto.huella) {
+        indexadas.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella: d.texto.huella });
+      }
     } else {
       sinTexto.push(d.nombre);
     }
   }
-  return { textos, sinTexto };
+  return { textos, sinTexto, ...(indexadas.length === textos.length && textos.length > 0 && { indexadas }) };
 }
 
 /**

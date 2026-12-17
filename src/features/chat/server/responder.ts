@@ -27,6 +27,7 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import { expedienteBuscable } from "@/features/proyectos/server/leer-documento-expediente";
+import type { VersionIndexada } from "@/features/proyectos/server/buscar-fragmentos";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
@@ -250,12 +251,12 @@ export function expedienteGrande(documentos: readonly DocumentoConTexto[], maxTo
  */
 export async function prepararExpediente(
   proyecto: ContextoProyecto,
-): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[]; grande: boolean }> {
+): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[]; indexadas?: VersionIndexada[]; grande: boolean }> {
   const presupuesto = await presupuestoExpediente();
   if (expedienteGrande(proyecto.documentos, presupuesto.maxTokens)) {
-    const { textos, sinTexto } = expedienteBuscable(proyecto.documentos);
+    const { textos, sinTexto, indexadas } = expedienteBuscable(proyecto.documentos);
     const inventario = [{ type: "text" as const, text: textoInventario(proyecto.documentos) }];
-    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto, grande: true };
+    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto, indexadas, grande: true };
   }
   const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
   const partesExpediente = (await partesDeExpediente(documentos, presupuesto, "el chat")).partes;
@@ -319,6 +320,8 @@ export type AmbitoChat =
       /** El texto que se puede buscar y los documentos que la búsqueda no ve (de `prepararExpediente`). */
       textos: TextoConsultable[];
       sinTexto: string[];
+      /** Las versiones para buscar en Postgres, si todas están indexadas (de `expedienteBuscable`). */
+      indexadas?: VersionIndexada[];
       /** Si el contexto lleva solo el inventario (de `prepararExpediente`): el turno tiene más pasos. */
       grande?: boolean;
       /** El expediente, para abrir un documento por su nombre. */
@@ -337,6 +340,7 @@ export function ambitoProyecto(
     tipo: "proyecto",
     textos: expediente.textos,
     sinTexto: expediente.sinTexto,
+    indexadas: expediente.indexadas,
     grande: expediente.grande,
     documentos: proyecto.documentos,
     modalidad: proyecto.modalidad,

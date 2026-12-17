@@ -58,6 +58,10 @@ herramientas. Falta un segundo expediente grande con preguntas que no se usen pa
 [el plan](../planes/2026-12-expediente-indexado-en-postgres.md)). Hasta entonces, un acierto en
 este eval no dice si el cambio generaliza.
 
+Antes de cambiar la búsqueda del expediente, `pnpm eval:busqueda-expediente casos.json` compara
+la de Postgres con la de memoria sobre las preguntas de los mismos casos, sin modelo y sin gasto
+(ver [la arquitectura](../arquitectura/expediente-en-el-contexto.md#búsqueda-en-postgres)).
+
 ## Cómo se corre
 
 ```bash

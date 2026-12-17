@@ -77,7 +77,7 @@ export function* fragmentar({ texto, ...datos }: TextoConsultable): Generator<Tr
  * `fragmentos_documento`. Si cambian `fragmentar`, `terminos` o los grupos de
  * conceptos, se sube y el relleno vuelve a indexar.
  */
-export const VERSION_INDICE = 1;
+export const VERSION_INDICE = 2;
 
 /** Un fragmento listo para guardar: sus términos en orden (para el `tsvector`), sus grupos de conceptos y su largo en términos. */
 export type FragmentoIndice = {
@@ -85,6 +85,8 @@ export type FragmentoIndice = {
   desde: number;
   pagina: number | null;
   texto: string;
+  /** `claveFragmento` del texto, para contar una vez los repetidos. */
+  clave: string;
   terminos: string;
   temas: number[];
   largo: number;
@@ -108,17 +110,27 @@ function hojasGrandes(texto: string): [number, number][] {
 }
 
 /**
+ * Los tramos de un texto que entran al índice de Postgres: todos menos el
+ * interior de las pestañas enormes, de las que queda el comienzo.
+ */
+export function* tramosIndexables(texto: TextoConsultable): Generator<Tramo> {
+  const grandes = hojasGrandes(texto.texto);
+  for (const tramo of fragmentar(texto)) {
+    // Las ventanas avanzan de a 1.000: la primera que empieza en la pestaña trae su nombre y
+    // encabezado, y la que cruza su final trae el comienzo de la siguiente.
+    if (grandes.some(([inicio, fin]) => tramo.desde >= inicio + 1000 && tramo.desde + tramo.fragmento.length < fin)) continue;
+    yield tramo;
+  }
+}
+
+/**
  * Los fragmentos de un texto con lo que BM25 necesita de cada uno, calculado
  * igual que `indexarTramos`: así la búsqueda en Postgres puntúa lo mismo que
  * la búsqueda en memoria. De una pestaña enorme queda solo el comienzo.
  */
 export function fragmentosParaIndice(texto: string): FragmentoIndice[] {
   const fragmentos: FragmentoIndice[] = [];
-  const grandes = hojasGrandes(texto);
-  for (const tramo of fragmentar({ documento: "", titulo: "", version: null, texto })) {
-    // Las ventanas avanzan de a 1.000: la primera que empieza en la pestaña trae su nombre y
-    // encabezado, y la que cruza su final trae el comienzo de la siguiente.
-    if (grandes.some(([inicio, fin]) => tramo.desde >= inicio + 1000 && tramo.desde + tramo.fragmento.length < fin)) continue;
+  for (const tramo of tramosIndexables({ documento: "", titulo: "", version: null, texto })) {
     const lista = terminos(tramo.fragmento);
     const temas = new Set<number>();
     for (const t of lista) {
@@ -130,6 +142,7 @@ export function fragmentosParaIndice(texto: string): FragmentoIndice[] {
       desde: tramo.desde,
       pagina: tramo.pagina,
       texto: tramo.fragmento,
+      clave: claveFragmento(tramo.fragmento),
       terminos: lista.join(" "),
       temas: [...temas].sort((a, b) => a - b),
       largo: lista.length,
@@ -138,7 +151,7 @@ export function fragmentosParaIndice(texto: string): FragmentoIndice[] {
   return fragmentos;
 }
 
-type Vectorizar = (entradas: string[]) => Promise<number[][]>;
+export type Vectorizar = (entradas: string[]) => Promise<number[][]>;
 
 function coseno(a: number[], b: number[]) {
   if (!a.length || a.length !== b.length) throw new Error("Dimensiones incompatibles");
@@ -217,13 +230,16 @@ function palabrasEnOrden(consulta: string) {
   return [...new Set(lista.slice(1).map((t, i) => lista[i] + " " + t))];
 }
 
+/** Dos fragmentos con la misma clave dicen lo mismo: cuentan una vez en la búsqueda. */
+export const claveFragmento = (fragmento: string) => huellaTexto(normal(fragmento).replace(/\s+/g, " ").trim());
+
 /** Construye las frecuencias una vez para consultar el mismo corpus por varios requisitos. */
 export function indexarTramos(fragmentos: Iterable<Tramo>) {
   const tramos: { tramo: Tramo; contenido: string; frecuencias: Map<string, number>; temas: Map<number, number>; contiguos: Set<string>; largo: number }[] = [];
   const vistos = new Set<string>();
   for (const tramo of fragmentos) {
     const contenido = normal(tramo.fragmento);
-    const clave = huellaTexto(contenido.replace(/\s+/g, " ").trim());
+    const clave = claveFragmento(tramo.fragmento);
     if (vistos.has(clave)) continue;
     vistos.add(clave);
     const lista = terminos(contenido);
@@ -240,31 +256,69 @@ export function indexarTramos(fragmentos: Iterable<Tramo>) {
   return tramos;
 }
 
-function* tramosDe(textos: TextoConsultable[]) {
-  for (const texto of textos) yield* fragmentar(texto);
+function* tramosDe(textos: TextoConsultable[], soloIndexables = false) {
+  for (const texto of textos) yield* soloIndexables ? tramosIndexables(texto) : fragmentar(texto);
 }
 
 type Indice = ReturnType<typeof indexarTramos>;
 
-function candidatos(tramos: Indice, consulta: string) {
+/** Lo que BM25 necesita de un fragmento: sus frecuencias, sus grupos de conceptos, sus pares contiguos y si trae la frase literal. */
+export type FragmentoPuntuable = {
+  tramo: Tramo;
+  exacto: boolean;
+  frecuencias: ReadonlyMap<string, number>;
+  temas: ReadonlyMap<number, number>;
+  contiguos: ReadonlySet<string>;
+  largo: number;
+};
+
+/** De cuántos fragmentos sale el IDF: cuántos hay, su largo medio y en cuántos aparece cada término, grupo y par de la consulta. */
+export type EstadisticasCorpus = {
+  fragmentos: number;
+  promedio: number;
+  df: ReadonlyMap<string, number>;
+  dfConcepto: ReadonlyMap<number, number>;
+  dfPar: ReadonlyMap<string, number>;
+};
+
+/**
+ * Lo que se busca de una consulta: sus términos, el grupo de conceptos de
+ * cada uno (con los términos del grupo, para contarlos en un índice que no
+ * guarda los grupos por término), los pares contiguos y la frase literal.
+ */
+export function consultaBM25(consulta: string) {
   const palabras = tokens(consulta);
-  const frase = normal(consulta.trim());
-  const pares = palabrasEnOrden(consulta);
-  const n = tramos.length;
-  const promedio = tramos.reduce((s, t) => s + t.largo, 0) / Math.max(1, n);
+  const conceptos = [...new Set(palabras.flatMap((p) => concepto.get(p) ?? []))].map((c) => ({
+    concepto: c,
+    miembros: grupos[c].split(" "),
+  }));
+  return { palabras, conceptos, pares: palabrasEnOrden(consulta), frase: normal(consulta.trim()) };
+}
+export type ConsultaBM25 = ReturnType<typeof consultaBM25>;
+
+/** Si un fragmento contiene la frase literal de la consulta, sin tildes ni mayúsculas. */
+export const contieneFrase = (fragmento: string, frase: string) => Boolean(frase) && normal(fragmento).includes(frase);
+
+/**
+ * Puntúa con BM25 y devuelve los 24 mejores. Lo usan el índice en memoria y
+ * la búsqueda en Postgres, que solo cambian de dónde salen los fragmentos y
+ * las estadísticas. A igual puntaje queda el orden de `fragmentos`.
+ */
+export function puntuar(fragmentos: readonly FragmentoPuntuable[], consulta: ConsultaBM25, estadisticas: EstadisticasCorpus, cuantos = MAX_CANDIDATOS) {
+  const { palabras, pares } = consulta;
+  const { fragmentos: n, promedio } = estadisticas;
   const idf = (df: number) => Math.log(1 + (n - df + 0.5) / (df + 0.5));
   const pesos = palabras.map((p) => {
     const c = concepto.get(p);
     return {
       p, c,
-      idfTermino: idf(tramos.filter((t) => t.frecuencias.has(p)).length),
-      idfConcepto: c === undefined ? 0 : idf(tramos.filter((t) => t.temas.has(c)).length),
+      idfTermino: idf(estadisticas.df.get(p) ?? 0),
+      idfConcepto: c === undefined ? 0 : idf(estadisticas.dfConcepto.get(c) ?? 0),
     };
   });
-  const idfPares = new Map(pares.map((par) => [par, idf(tramos.filter((t) => t.contiguos.has(par)).length)]));
-  const idfPar = (par: string) => idfPares.get(par) ?? 0;
+  const idfPar = (par: string) => idf(estadisticas.dfPar.get(par) ?? 0);
   const saturar = (tf: number, largo: number) => (tf * (K1 + 1)) / (tf + K1 * (1 - B + (B * largo) / Math.max(1, promedio)));
-  const puntuados = tramos.map((t) => {
+  const puntuados = fragmentos.map((t) => {
     let bm25 = 0;
     for (const { p, c, idfTermino, idfConcepto } of pesos) {
       const tf = t.frecuencias.get(p) ?? 0;
@@ -272,13 +326,29 @@ function candidatos(tramos: Indice, consulta: string) {
       else if (c !== undefined && t.temas.has(c)) bm25 += PESO_CONCEPTO * idfConcepto * saturar(t.temas.get(c)!, t.largo);
     }
     for (const par of pares) if (t.contiguos.has(par)) bm25 += PESO_PAR * idfPar(par);
-    return { tramo: t.tramo, exacto: Boolean(frase) && t.contenido.includes(frase), bm25 };
+    return { tramo: t.tramo, exacto: t.exacto, bm25 };
   });
   const tope = puntuados.reduce((max, c) => Math.max(max, c.bm25), 0) || 1;
   return puntuados
     .map((c) => ({ tramo: c.tramo, exacto: c.exacto, puntos: (c.exacto ? 1 : 0) + c.bm25 / tope }))
     .sort((a, b) => b.puntos - a.puntos)
-    .slice(0, 24);
+    .slice(0, cuantos);
+}
+
+/** Candidatos que pasan al reordenamiento por embeddings. */
+export const MAX_CANDIDATOS = 24;
+
+function candidatos(tramos: Indice, consulta: string) {
+  const q = consultaBM25(consulta);
+  const cuantos = (tiene: (t: Indice[number]) => boolean) => tramos.filter(tiene).length;
+  const estadisticas: EstadisticasCorpus = {
+    fragmentos: tramos.length,
+    promedio: tramos.reduce((s, t) => s + t.largo, 0) / Math.max(1, tramos.length),
+    df: new Map(q.palabras.map((p) => [p, cuantos((t) => t.frecuencias.has(p))])),
+    dfConcepto: new Map(q.conceptos.map(({ concepto: c }) => [c, cuantos((t) => t.temas.has(c))])),
+    dfPar: new Map(q.pares.map((par) => [par, cuantos((t) => t.contiguos.has(par))])),
+  };
+  return puntuar(tramos.map((t) => ({ ...t, exacto: Boolean(q.frase) && t.contenido.includes(q.frase) })), q, estadisticas);
 }
 
 export function recuperarLocal(indice: Indice, consulta: string, max: number) {
@@ -300,16 +370,26 @@ export async function recuperar(
  * Búsqueda sobre un corpus fijo que arma el índice en la primera consulta y lo
  * reutiliza en las siguientes. Con cientos de archivos, indexar es lo caro: un
  * turno de Hugo con varias búsquedas no vuelve a fragmentar todo el expediente.
+ * Con `soloIndexables` indexa lo mismo que `fragmentos_documento`, para
+ * comparar con la búsqueda en Postgres.
  */
-export function buscadorDe(textos: TextoConsultable[]) {
+export function buscadorDe(textos: TextoConsultable[], { soloIndexables = false } = {}) {
   let indice: Indice | null = null;
   return (consulta: string, max = 8, vectorizar?: Vectorizar | null) =>
-    recuperarEn((indice ??= indexarTramos(tramosDe(textos))), consulta, max, vectorizar);
+    recuperarEn((indice ??= indexarTramos(tramosDe(textos, soloIndexables))), consulta, max, vectorizar);
 }
 
 async function recuperarEn(indice: Indice, consulta: string, max: number, vectorizar?: Vectorizar | null) {
+  return reordenar(candidatos(indice, consulta), consulta, max, vectorizar);
+}
+
+/**
+ * Reordena los candidatos de BM25 con el servicio de embeddings, si hay, y
+ * elige los `max` mejores sin repetir zonas del mismo documento. Lo comparten
+ * la búsqueda en memoria y la de Postgres.
+ */
+export async function reordenar(mejores: Candidatos, consulta: string, max: number, vectorizar?: Vectorizar | null) {
   const palabras = tokens(consulta);
-  const mejores = candidatos(indice, consulta);
   let motor = "local";
   if (mejores.length && palabras.length) {
     const generar = vectorizar === undefined ? await proveedor() : vectorizar;
@@ -331,7 +411,9 @@ async function recuperarEn(indice: Indice, consulta: string, max: number, vector
   return { motor, resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
 }
 
-function seleccionar(mejores: ReturnType<typeof candidatos>, max: number) {
+type Candidatos = ReturnType<typeof puntuar>;
+
+function seleccionar(mejores: Candidatos, max: number) {
   const resultados: Tramo[] = [];
   for (const { tramo, puntos } of mejores) {
     if (puntos <= 0) continue;

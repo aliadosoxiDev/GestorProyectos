@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { VERSION_INDICE } from "@/lib/ai/recuperacion";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { documentoPorNombre, expedienteBuscable } from "./leer-documento-expediente";
 
@@ -33,5 +34,17 @@ describe("expediente buscable", () => {
     ]);
     expect(textos).toEqual([{ documento: "1", titulo: "Presupuesto.xlsx", version: null, texto: "Valor total" }]);
     expect(sinTexto).toEqual(["Pendiente.pdf", "Antiguo.pdf", "Escaneo.pdf"]);
+  });
+
+  it("busca en Postgres solo si todos los textos están indexados con el índice vigente", () => {
+    const indexado = (id: string, indice: number | null) => ({
+      ...base, id, versionId: `v${id}`, nombre: `${id}.pdf`, texto: { ...texto(VERSION_EXTRACCION, "Valor total"), huella: `h${id}`, indice },
+    });
+    expect(expedienteBuscable([indexado("1", VERSION_INDICE), { ...base, id: "2", nombre: "Pendiente.pdf", texto: null }]).indexadas).toEqual([
+      { versionId: "v1", documento: "1", titulo: "1.pdf", huella: "h1" },
+    ]);
+    expect(expedienteBuscable([indexado("1", VERSION_INDICE), indexado("2", null)]).indexadas).toBeUndefined();
+    expect(expedienteBuscable([indexado("1", VERSION_INDICE), indexado("2", VERSION_INDICE - 1)]).indexadas).toBeUndefined();
+    expect(expedienteBuscable([]).indexadas).toBeUndefined();
   });
 });

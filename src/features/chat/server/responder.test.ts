@@ -21,6 +21,7 @@ vi.mock("@/features/proyectos/server/textos-expediente", () => ({
   entradasExpediente: async () => [],
 }));
 vi.mock("../data/guardar-mensaje", () => ({ guardarMensaje: vi.fn() }));
+vi.mock("@/features/proyectos/server/buscar-fragmentos", () => ({ buscarFragmentos: vi.fn() }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 
 const { expedienteGrande, MAX_DOCUMENTOS_COMPLETOS, MAX_TOKENS_COMPLETOS, prepararExpediente } = await import("./responder");

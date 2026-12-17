@@ -30,7 +30,9 @@ texto y las copias de la biblioteca, que tienen sus propias herramientas. Cuando
 trabaja sobre el texto guardado, los documentos sin texto vigente se nombran en
 `documentosSinTexto`. Para buscar en un solo documento, `buscarEnExpediente` acepta el id de un
 resultado o el nombre como lo acepta `leerDocumentoExpediente` (sin tildes, sin extensión o una
-parte), y si la parte coincide con varios devuelve los candidatos. El índice BM25 se arma en la primera búsqueda del turno y se reutiliza
+parte), y si la parte coincide con varios devuelve los candidatos. Si todos los textos del turno
+están indexados, la búsqueda corre en Postgres (ver [el índice](#índice-del-expediente-en-postgres)).
+Si no, el índice BM25 se arma en memoria en la primera búsqueda del turno y se reutiliza
 (`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
 huella del texto.
 
@@ -132,7 +134,7 @@ cambiar la herramienta.
 `fragmentos_documento` guarda los fragmentos del texto de cada versión, para buscar sin cargar el
 texto en la función. Los arma `fragmentosParaIndice` en `src/lib/ai/recuperacion.ts` con las mismas
 ventanas y términos que el índice en memoria (`fragmentar` y `terminos`): cada fila lleva su
-texto, su posición (`desde`) y página, sus términos en un `tsvector` (`simple`, con posiciones,
+texto, su clave de contenido (`claveFragmento`), su posición (`desde`) y página, sus términos en un `tsvector` (`simple`, con posiciones,
 índice GIN), sus grupos de conceptos (`temas`, índice GIN) y su largo en términos. De una pestaña
 de hoja de cálculo de más de 300.000 caracteres (`MAX_HOJA_INDEXADA`) solo se indexa el comienzo,
 con su nombre y su encabezado: son catálogos que se consultan por filas con las herramientas de
@@ -150,8 +152,37 @@ Los textos guardados antes del índice, o con otra `VERSION_INDICE`, se indexan 
 `pnpm expediente:indexar` (`pnpm expediente:indexar:prod` en producción, `--proyecto <id>` para
 uno solo). Se puede cortar y volver a correr.
 
-Las herramientas todavía buscan con el índice en memoria. El paso siguiente está en
-[el plan](../planes/2026-12-expediente-indexado-en-postgres.md).
+### Búsqueda en Postgres
+
+`buscarEnExpediente` busca con `buscarFragmentos` (`src/features/proyectos/server/buscar-fragmentos.ts`)
+cuando `expedienteBuscable` trae `indexadas`: todos los textos buscables del turno están indexados
+con la `VERSION_INDICE` vigente. Si falta uno (el relleno no terminó o indexar falló), el turno
+entero busca en memoria, para no dejar fuera ese documento.
+
+Puntúa con el mismo BM25 que la búsqueda en memoria (`puntuar` en `recuperacion.ts`), en tres
+consultas:
+
+1. **Coincidencias** (`candidatosFragmentos`): los fragmentos con algún término de la consulta en
+   `terminos` o alguno de sus grupos en `temas`, sin el texto. De cada uno trae cuántas veces
+   aparece cada término y cada término de sus grupos (de las posiciones del `tsvector`), qué pares
+   contiguos tiene (`a <-> b`) y si contiene la frase literal. Hasta 5.000, por `ts_rank_cd`.
+2. **Estadísticas** (`estadisticasFragmentos`): cuántos fragmentos hay, su largo medio y en cuántos
+   aparece cada término, grupo y par. Los fragmentos con la misma `clave` cuentan una vez, como en
+   memoria, que descarta los repetidos.
+3. **Texto de los mejores** (`textosFragmentos`): los 48 de mayor puntaje, para quitar los
+   repetidos y pasar 24 al reordenamiento por embeddings, igual que en memoria.
+
+`pnpm eval:busqueda-expediente casos.json` compara las dos búsquedas sobre un proyecto, sin
+embeddings. Con las 21 consultas de Risaralda (las preguntas de `eval:chat` y diez consultas cortas)
+Postgres da los mismos 8 resultados en el mismo orden que la memoria sobre lo mismo que se indexa, y
+entre 30 y 500 ms por búsqueda. Frente a la búsqueda en memoria anterior, en 10 consultas cambian
+1 o 2 de los 8 resultados y en una cambian 4, por las filas de los catálogos que ya no se indexan.
+
+Una consulta sin términos (solo palabras de menos de tres letras o vacías) no devuelve nada. En
+memoria podía devolver los fragmentos con la frase literal.
+
+La lectura (`leerExpediente`, `leerDocumentoExpediente`) y las tablas todavía usan el texto cargado
+en el turno. El paso siguiente está en [el plan](../planes/2026-12-expediente-indexado-en-postgres.md).
 
 ## Presupuesto
 

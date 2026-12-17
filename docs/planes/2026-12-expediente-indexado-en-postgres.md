@@ -46,28 +46,21 @@ Cambió respecto de la propuesta inicial:
   la base local con Risaralda ocupaba 133 MB en 60.192 fragmentos, el 88 % de 9 catálogos. Así
   quedan 30 MB en 13.458 fragmentos, y el relleno local tarda 5 segundos.
 
-### Buscar
+### Buscar (hecho)
 
-BM25 fiel al actual, en dos consultas:
+Lo vigente está en [la arquitectura del expediente](../arquitectura/expediente-en-el-contexto.md#búsqueda-en-postgres).
+Cambió respecto de la propuesta inicial:
 
-1. **Candidatos.** `terminos @@ to_tsquery('simple', 't1 | t2 | …')` sobre los fragmentos de las
-   versiones vigentes del proyecto (o de un documento). Los términos se limpian a `[a-z0-9]`.
-   Ordenados por `ts_rank_cd`, hasta 300.
-2. **Estadísticas del proyecto.** N fragmentos, largo medio y cuántos fragmentos contienen cada
-   término de la consulta. Con el índice GIN son conteos baratos y una consulta con `unnest`.
-
-Con eso, `server/` lee el texto de los candidatos por `substring` y les aplica el puntaje BM25 de
-`recuperacion.ts` (términos, grupos con menor peso, pares contiguos y frase literal primero) con
-el IDF del proyecto entero. El reordenamiento por embeddings sigue igual sobre los 24 primeros.
-
-Operaciones de `data/` nuevas, un archivo cada una: `candidatos-fragmentos.ts`,
-`estadisticas-fragmentos.ts`, `leer-tramo-documento.ts` (substring por versión y rango) y
-`guardar-fragmentos.ts`.
-
-Punto de control: `pnpm eval:recuperacion` mide `buscarEnBiblioteca`, no el expediente. Antes de
-cambiar, se agrega al eval de recuperación una variante sobre un expediente indexado (las
-preguntas de `test/fixtures/chat-expediente-risaralda.json` que se responden con una búsqueda)
-y se comparan el BM25 en memoria y el de Postgres. Deben dar el mismo orden salvo empates.
+- **Se puntúan todas las coincidencias, no 300 por `ts_rank_cd`.** La consulta devuelve de cada
+  fragmento coincidente sus frecuencias, sus pares y si trae la frase, sin el texto, y BM25 corre en
+  código sobre todas (hasta 5.000). Así el pasaje correcto no se pierde por el orden de
+  `ts_rank_cd`, y el texto se lee solo de los 48 mejores.
+- **Clave de contenido en cada fragmento** (`clave`, `VERSION_INDICE` 2). Sin ella el IDF contaba
+  los ~600 fragmentos repetidos de Risaralda y 9 de 21 consultas cambiaban de orden.
+- **Sin interruptor.** Si algún texto del turno no está indexado, se busca en memoria. El
+  despliegue no espera al relleno.
+- **La comparación es un script** (`pnpm eval:busqueda-expediente`) y no una variante de
+  `eval:recuperacion`, que corre en vitest sin base de datos. Resultado: 21 de 21 consultas iguales.
 
 ### Leer
 
@@ -142,8 +135,8 @@ y los de cotizaciones del acuerdo marco dan lo mismo o mejor, con menos tokens.
    generalizan. Los pasos siguientes avanzan sin él, pero sus mediciones solo valen para
    Risaralda hasta que exista.
 2. **Parte A: esquema, indexado y relleno.** Hecho. Las herramientas todavía no cambian.
-3. **Parte A: búsqueda y lectura desde Postgres**, comparadas con el BM25 en memoria.
-4. **Parte A: turno sin texto** en el chat y en los agentes de fase.
+3. **Parte A: búsqueda desde Postgres**, comparada con el BM25 en memoria. Hecho.
+4. **Parte A: lectura desde Postgres y turno sin texto** en el chat y en los agentes de fase.
 5. **Parte B: celdas al extraer y relleno.**
 6. **Parte B: herramientas de tablas sobre celdas.**
 7. **Documentación.** Lo vigente pasa a `docs/arquitectura/expediente-en-el-contexto.md` y este
@@ -155,11 +148,11 @@ Cada paso con `pnpm quality` y `pnpm test:db`, porque todos tocan `data/` o el e
 
 - **Espacio en Postgres.** Medido en local con Risaralda: 30 MB. Producción tiene más proyectos,
   así que conviene revisar el tamaño de la tabla después del relleno.
-- **Orden de la búsqueda.** `ts_rank_cd` solo elige candidatos. Si el pasaje correcto queda fuera
-  de los 300, se pierde. Se mide en el paso 3 con el eval de recuperación.
+- **Orden de la búsqueda.** Resuelto en el paso 3: se puntúan todas las coincidencias. El tope de
+  5.000 solo actúa con un término presente en casi todo el expediente.
 - **Memoria al extraer libros grandes.** SheetJS carga el libro entero. Con `concurrency: 3` en
   `extraer-texto` puede alcanzar. Si no, una función aparte con concurrencia 1 para libros de más
   de cierto tamaño.
-- **Expedientes a medio indexar.** Entre el paso 2 y el fin del relleno, las versiones sin
-  fragmentos se nombran como sin texto. El relleno debe terminar antes de activar el paso 3 en
-  producción.
+- **Expedientes a medio indexar.** Con un texto sin índice vigente, el turno busca en memoria
+  (paso 3). En el paso 4 el turno ya no tendrá el texto: entonces el relleno sí debe terminar antes
+  de desplegar, o esas versiones se nombran como sin texto.
