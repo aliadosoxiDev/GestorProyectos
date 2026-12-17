@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import type { LineaInversion } from "@/db/schema";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { aprenderDeDocumento } from "../actions";
-import type { FuenteCriterios } from "../fuente";
+import type { FuenteCriterios } from "../domain/fuente";
 import { hrefCriterios } from "../schemas";
 
 const OPCIONES_LINEA = LINEAS_INVERSION.map((l) => ({ value: l, label: NOMBRES_LINEA_INVERSION[l] }));

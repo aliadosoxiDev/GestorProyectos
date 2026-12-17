@@ -2,7 +2,7 @@ import "server-only";
 import type { Catalogo } from "@/features/catalogos/catalogo";
 import { fuentesDeCatalogo, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
-import { numeralDeRequisito } from "../fuente";
+import { numeralDeRequisito } from "../domain/fuente";
 
 /** Un documento que el visor ofrece, sin su texto. */
 export type FuenteVisor = {

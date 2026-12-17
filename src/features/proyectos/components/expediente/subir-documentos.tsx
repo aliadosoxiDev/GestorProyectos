@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { FolderUp, Loader2, Upload } from "lucide-react";
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
-import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
+import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/domain/archivos-admitidos";
+import { archivoSchema } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { esDeSistema } from "@/features/proyectos/domain/archivos-ignorados";

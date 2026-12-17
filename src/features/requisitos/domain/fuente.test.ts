@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { bloquesDeTexto } from "@/lib/bloques-de-texto";
 import { numeralDeRequisito } from "./fuente";
 
-const RAIZ = path.resolve(import.meta.dirname, "../../..");
+const RAIZ = path.resolve(import.meta.dirname, "../../../..");
 const texto = (id: string) => readFileSync(path.join(RAIZ, `contenido/referencia/textos/${id}.md`), "utf8");
 
 describe("numeralDeRequisito", () => {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CANAL_AUTH_DRIVE, TIPO_CARPETA } from "../drive";
+import { CANAL_AUTH_DRIVE } from "../canal-drive";
+import { TIPO_CARPETA } from "../domain/drive";
 
 type CarpetaElegida = { id: string; nombre: string };
 

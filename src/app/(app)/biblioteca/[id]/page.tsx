@@ -4,7 +4,7 @@ import { Lineas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skelet
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
 import { CATEGORIAS_DE_APRENDIZAJE } from "@/features/biblioteca/domain/categorias";
 import { AprenderDeDocumento } from "@/features/criterios/components/aprender-de-documento";
-import { fuenteDeDocumento } from "@/features/criterios/fuente";
+import { fuenteDeDocumento } from "@/features/criterios/domain/fuente";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
 import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { requireUser } from "@/lib/auth";

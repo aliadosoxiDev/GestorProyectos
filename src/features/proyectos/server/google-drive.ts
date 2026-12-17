@@ -2,7 +2,7 @@ import "server-only";
 import { createSign } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/env";
-import { TIPO_CARPETA, type ArchivoEnDrive } from "../drive";
+import { TIPO_CARPETA, type ArchivoEnDrive } from "../domain/drive";
 
 /**
  * Cliente mínimo de la API de Google Drive (v3) con la cuenta de servicio del

@@ -7,7 +7,7 @@ import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models
 import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
-import { conversionDrive } from "../drive";
+import { conversionDrive } from "../domain/drive";
 import { archivosParaLectura, camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
 import { descargarArchivoDrive, ErrorDrive, listarArchivosCarpeta } from "./google-drive";
 import { enParalelo } from "@/lib/en-paralelo";

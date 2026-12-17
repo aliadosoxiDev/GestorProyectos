@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { archivoSchema, crearProyectoSchema, datosRegistroSchema, MAX_TAMANO_DOCUMENTO, registrarDocumentoSchema, tipoDeArchivo } from "./schemas";
+import { MAX_TAMANO_DOCUMENTO, tipoDeArchivo } from "./domain/archivos-admitidos";
+import { archivoSchema, crearProyectoSchema, datosRegistroSchema, registrarDocumentoSchema } from "./schemas";
 
 const UUID = "3f6c2a1e-8b4d-4c2a-9e1f-1a2b3c4d5e6f";
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
-import { enlaceCarpeta } from "../drive";
+import { enlaceCarpeta } from "../domain/drive";
 import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";

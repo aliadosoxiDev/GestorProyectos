@@ -15,7 +15,7 @@ las observaciones aprende cómo piensan los evaluadores.
 ## Qué guarda
 
 Una guía en markdown por cada una de las 14 líneas del Anexo 1 (`criterios_linea`), con las
-secciones de `features/criterios/secciones.ts`:
+secciones de `features/criterios/domain/secciones.ts`:
 
 - Requisitos que la lista de chequeo no pide.
 - Presupuesto: capítulos, ítems que no faltan y proporciones típicas.
@@ -24,7 +24,7 @@ secciones de `features/criterios/secciones.ts`:
 - Cómo evalúan los ministerios: qué miran los evaluadores, qué soporte esperan y en qué se fijan
   primero. Sale sobre todo de las observaciones.
 
-Cada viñeta dice de qué documento salió, con el BPIN si lo tiene (`features/criterios/fuente.ts`). La guía guarda también la lista de proyectos de donde
+Cada viñeta dice de qué documento salió, con el BPIN si lo tiene (`features/criterios/domain/fuente.ts`). La guía guarda también la lista de proyectos de donde
 se aprendió (`fuentes`) y una `revision` que sube con cada cambio.
 
 ## Cómo aprende

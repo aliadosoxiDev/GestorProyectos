@@ -3,7 +3,7 @@
 import { Download } from "lucide-react";
 import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
-import { ARCHIVOS_PRESUPUESTO, urlArchivoPresupuesto, type ArchivoPresupuesto } from "../archivos";
+import { ARCHIVOS_PRESUPUESTO, urlArchivoPresupuesto, type ArchivoPresupuesto } from "../domain/archivos";
 
 /** Los Excel de las plantillas y el certificado de precios, generados con lo último que se guardó. */
 export function DescargasPresupuesto({

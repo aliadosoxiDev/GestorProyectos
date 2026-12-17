@@ -111,7 +111,8 @@ const ARCHIVOS_DE_RUTA = new Set([
 const PERMITIDOS_EN_DATA = ["server-only", "drizzle-orm", "zod", "src/db", "src/db/schema"];
 /**
  * Lo que `domain/` puede ejecutar además de otros módulos de dominio: Zod, el
- * hash de Node, los catálogos fijos y utilidades de texto sin efectos. Si una
+ * hash de Node, los catálogos fijos y utilidades de texto y de tipos de archivo
+ * sin efectos. Si una
  * regla necesita algo más (BD, red, IA, React), no es una regla pura y va
  * fuera de `domain/`.
  */
@@ -119,8 +120,30 @@ const PERMITIDOS_EN_DOMAIN = ["zod", "node:crypto"];
 const DESTINOS_PUROS = [
   /^src\/features\/[^/]+\/domain\//,
   /^src\/features\/catalogos\//,
-  /^src\/lib\/(url|formato|texto)$/,
+  /^src\/lib\/(url|formato|texto|hojas-calculo)$/,
 ];
+/**
+ * Módulos puros que se quedan en la raíz de su feature aunque podrían vivir en
+ * `domain/`: no son reglas del negocio sino texto para la interfaz o para un
+ * modelo, contratos con Realtime, Storage o el navegador, o utilidades
+ * genéricas. Cualquier otro módulo puro en la raíz va en `domain/`; si es una
+ * excepción, se agrega aquí con el motivo.
+ */
+const RAIZ_PURA: Record<string, string> = {
+  "src/features/agentes/etapa.ts": "resumen de la etapa que se muestra sobre el hilo",
+  "src/features/auth/fragmento.ts": "lectura del fragmento de URL que deja Supabase Auth",
+  "src/features/biblioteca/slug.ts": "utilidad genérica de texto para ids legibles",
+  "src/features/chat/acciones-etapa.ts": "contrato de la herramienta proponerAccionEtapa y sus etiquetas",
+  "src/features/chat/sugerencias.ts": "preguntas y comandos que muestra el chat",
+  "src/features/conversaciones/canal.ts": "mensajes de Realtime",
+  "src/features/conversaciones/conversacion.ts": "límites y limpieza de lo que se muestra en el hilo",
+  "src/features/conversaciones/documentos.ts": "rutas de Storage de lo que Hugo genera",
+  "src/features/conversaciones/hilos.ts": "títulos y textos que se muestran en los hilos",
+  "src/features/presupuesto/texto-agentes.ts": "texto del presupuesto para los agentes",
+  "src/features/proyectos/canal-drive.ts": "canal entre el popup de OAuth y la pestaña",
+  "src/features/proyectos/lectura-expediente.ts": "campos y formato de lo que Hugo lee del expediente",
+  "src/features/referencia/originales.ts": "ruta de Storage de los originales",
+};
 /** Paquetes de infraestructura permitidos solo en `src/db/` (cableado del pool), no directo en `data/`. */
 const SOLO_EN_DB = ["postgres"];
 const BUILTINS_CON_RED = new Set(["http", "https", "http2", "net", "tls", "dgram", "dns", "child_process"]);
@@ -370,6 +393,29 @@ describe("arquitectura", () => {
           .map((i) => `${rel(archivo)} → ${i.especificador}`),
       );
     expect(violaciones).toEqual([]);
+  });
+
+  it("un módulo puro en la raíz de una feature va en domain/", () => {
+    const sospechosos = DE_FEATURES.filter((a) => {
+      const r = rel(a);
+      return (
+        /^src\/features\/[^/]+\/[^/]+\.tsx?$/.test(r) &&
+        !/\.test\.tsx?$/.test(r) &&
+        !/\/(actions|schemas|types)\.ts$/.test(r) &&
+        !r.startsWith("src/features/catalogos/")
+      );
+    })
+      .filter((archivo) =>
+        imports(archivo).every(
+          (i) =>
+            i.soloTipos ||
+            PERMITIDOS_EN_DOMAIN.includes(i.especificador) ||
+            (i.destino !== null && DESTINOS_PUROS.some((r) => r.test(i.destino!))),
+        ),
+      )
+      .map(rel)
+      .filter((r) => !(r in RAIZ_PURA));
+    expect(sospechosos).toEqual([]);
   });
 
   it("las features solo dependen de las declaradas", () => {

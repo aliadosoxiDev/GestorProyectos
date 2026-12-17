@@ -8,12 +8,12 @@ import { buscarDocumento, leerTexto, leerTextos } from "@/features/referencia/se
 import { ANEXO_1, documentoPorId, INDICE, nombreReferencia, SECCION_ANEXO_1 } from "@/features/referencia/server/referencia";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { criteriosDelModelo } from "../criterios-del-modelo";
-import { citaDe, fuenteDeDocumento, type FuenteCriterios } from "../fuente";
+import { citaDe, fuenteDeDocumento, type FuenteCriterios } from "../domain/fuente";
 import { obtenerCriteriosLinea } from "../data/obtener-criterios-linea";
 import { obtenerPendienteLinea } from "../data/obtener-pendiente-linea";
 import { obtenerPropuesta } from "../data/obtener-propuesta";
 import { MAX_CARACTERES_CRITERIOS } from "../schemas";
-import { SECCIONES_CRITERIOS } from "../secciones";
+import { SECCIONES_CRITERIOS } from "../domain/secciones";
 
 /** Lo que se lee del proyecto de ejemplo. Un documento técnico completo cabe holgado (3 caracteres por token). */
 const MAX_CARACTERES_EJEMPLO = 600_000;

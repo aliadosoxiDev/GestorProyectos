@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { LineaInversion } from "@/db/schema";
 import { editarCriterios } from "../actions";
 import { MAX_CARACTERES_CRITERIOS } from "../schemas";
-import { SECCIONES_CRITERIOS } from "../secciones";
+import { SECCIONES_CRITERIOS } from "../domain/secciones";
 
 /** Plantilla para escribir los criterios de una línea que todavía no tiene. */
 const PLANTILLA = SECCIONES_CRITERIOS.map((s) => `## ${s.titulo}\n\n- `).join("\n\n");

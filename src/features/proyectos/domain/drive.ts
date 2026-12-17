@@ -1,15 +1,12 @@
 import type { ArchivoOmitidoDrive } from "@/db/schema";
-import { esDeSistema } from "./domain/archivos-ignorados";
-import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./schemas";
+import { esDeSistema } from "./archivos-ignorados";
+import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./archivos-admitidos";
 
 /**
  * Reglas de la sincronización del expediente con una carpeta de Google Drive,
  * sin red ni base de datos: leer el enlace, a qué se convierte cada archivo y
  * qué hay que hacer con cada uno al comparar la carpeta con lo ya copiado.
  */
-
-/** Canal con que el popup de OAuth avisa a la pestaña del gestor que Drive quedó conectado. */
-export const CANAL_AUTH_DRIVE = "hugo-drive-auth";
 
 /** Tipo de las carpetas en Drive. */
 export const TIPO_CARPETA = "application/vnd.google-apps.folder";

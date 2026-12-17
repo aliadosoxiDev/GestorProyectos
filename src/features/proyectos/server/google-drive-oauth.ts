@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "@/env";
-import { CANAL_AUTH_DRIVE } from "../drive";
+import { CANAL_AUTH_DRIVE } from "../canal-drive";
 import { correoCuentaServicio, ErrorDrive, obtenerCarpeta } from "./google-drive";
 
 /**

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { esArchivoPresupuesto } from "@/features/presupuesto/archivos";
+import { esArchivoPresupuesto } from "@/features/presupuesto/domain/archivos";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import { motivoPorEstimados } from "@/features/presupuesto/domain/estimados";
 import { generarArchivoPresupuesto, respuestaArchivo } from "@/features/presupuesto/server/generar-archivo";
