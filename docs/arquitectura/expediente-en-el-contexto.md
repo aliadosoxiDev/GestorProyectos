@@ -13,7 +13,8 @@ y consulta con `buscarEnExpediente`, `leerExpediente` y `leerDocumentoExpediente
 `expedienteGrande` en `src/features/chat/server/responder.ts`. Repartir el presupuesto entre
 cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba cientos de miles
 de tokens. En este modo no se extrae nada al preparar el turno: se busca en el texto ya guardado
-y `leerDocumentoExpediente` extrae al abrir un documento que no lo tiene.
+y `leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Como todo el texto
+llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EXPEDIENTE_GRANDE`).
 
 ## Consulta por tramos
 
@@ -25,7 +26,9 @@ posición del resultado (ver `docs/producto/agentes-de-fase.md`). La búsqueda
 incluye tramos que se recortaron al preparar el contexto. Quedan fuera los archivos sin
 texto y las copias de la biblioteca, que tienen sus propias herramientas. Cuando la búsqueda
 trabaja sobre el texto guardado, los documentos sin texto vigente se nombran en
-`documentosSinTexto`. El índice BM25 se arma en la primera búsqueda del turno y se reutiliza
+`documentosSinTexto`. Para buscar en un solo documento, `buscarEnExpediente` acepta el id de un
+resultado o el nombre como lo acepta `leerDocumentoExpediente` (sin tildes, sin extensión o una
+parte), y si la parte coincide con varios devuelve los candidatos. El índice BM25 se arma en la primera búsqueda del turno y se reutiliza
 (`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
 huella del texto.
 

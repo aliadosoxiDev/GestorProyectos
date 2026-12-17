@@ -47,3 +47,14 @@ it("avisa qué documentos no entraron en la búsqueda", async () => {
   expect(deUno).toMatchObject({ resultados: [], documentosSinTexto: expect.stringContaining("1 documento no entró") });
   expect(await buscar({ consulta: "Matrícula", documento: "Ficha.pdf" }, opciones)).not.toHaveProperty("documentosSinTexto");
 });
+
+it("acepta el nombre del documento como lo acepta leerDocumentoExpediente", async () => {
+  const otro = { ...doc, documento: "doc2", titulo: "Ficha técnica.pdf", texto: "Matrícula urbana de 300 niños" };
+  const buscar = herramientaBuscarEnExpediente({ textos: [doc, otro], sinTexto: ["Encuesta Apía.docx"] }).execute!;
+  expect(await buscar({ consulta: "Matrícula", documento: "ficha" }, opciones)).toMatchObject({ resultados: [expect.objectContaining({ documento: "doc1" })] });
+  expect(await buscar({ consulta: "Matrícula", documento: "FICHA TECNICA" }, opciones)).toMatchObject({ resultados: [expect.objectContaining({ documento: "doc2" })] });
+  expect(await buscar({ consulta: "Matrícula", documento: "doc2" }, opciones)).toMatchObject({ resultados: [expect.objectContaining({ documento: "doc2" })] });
+  expect(await buscar({ consulta: "Matrícula", documento: "fich" }, opciones)).toMatchObject({ resultados: [], candidatos: ["Ficha.pdf", "Ficha técnica.pdf"] });
+  expect(await buscar({ consulta: "Matrícula", documento: "encuesta apia" }, opciones)).toMatchObject({ resultados: [], documentosSinTexto: expect.stringContaining("Encuesta Apía.docx") });
+  expect(await buscar({ consulta: "Matrícula", documento: "Presupuesto" }, opciones)).toMatchObject({ resultados: [], aviso: expect.stringContaining("no está en el expediente") });
+});

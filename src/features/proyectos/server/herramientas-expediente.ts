@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
-import { herramientaLeerDocumento } from "./leer-documento-expediente";
+import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
 
 /** Cuántos nombres de documentos sin texto se listan en el aviso. */
@@ -30,23 +30,42 @@ function avisoSinTexto(sinTexto: readonly string[]) {
  */
 export function herramientaBuscarEnExpediente({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
   const buscadores = new Map<string, ReturnType<typeof buscadorDe>>();
+  /** El buscador de una selección: se indexa la primera vez y se reutiliza en el turno. */
+  function buscarCon(clave: string, seleccion: TextoConsultable[]) {
+    let buscar = buscadores.get(clave);
+    if (!buscar) buscadores.set(clave, (buscar = buscadorDe(seleccion)));
+    return buscar;
+  }
+  // Los mismos nombres que acepta leerDocumentoExpediente (sin tildes, sin
+  // extensión o una parte), más el id de un resultado anterior.
+  const elegibles = [
+    ...textos.map((t) => ({ nombre: t.titulo, texto: t as TextoConsultable | null })),
+    ...sinTexto.map((nombre) => ({ nombre, texto: null })),
+  ];
+  function elegirDocumento(documento: string) {
+    const porId = textos.find((t) => t.documento === documento);
+    return porId ? { doc: { nombre: porId.titulo, texto: porId } } : documentoPorNombre(elegibles, documento);
+  }
   return tool({
     description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. Si trae documentosSinTexto, esos archivos no se buscaron.",
     inputSchema: z.object({
       consulta: z.string().trim().min(2).max(300),
-      documento: z.string().optional().describe("Id exacto de una búsqueda anterior o nombre de archivo"),
+      documento: z.string().optional().describe("Para buscar en un solo documento: el id de un resultado anterior o su nombre (del inventario, sin tildes ni extensión también sirve)"),
     }),
     execute: async ({ consulta, documento }) => {
-      const fuera = avisoSinTexto(documento ? sinTexto.filter((n) => n === documento) : sinTexto);
-      const clave = documento ?? "";
-      let buscar = buscadores.get(clave);
-      if (!buscar) {
-        const disponibles = textos.filter((t) => !documento || t.documento === documento || t.titulo === documento);
-        if (!disponibles.length) return { resultados: [], aviso: "No hay texto extraído para esa selección en este expediente", ...fuera };
-        buscar = buscadorDe(disponibles);
-        buscadores.set(clave, buscar);
+      if (!documento) {
+        if (!textos.length) return { resultados: [], aviso: "No hay texto extraído en este expediente", ...avisoSinTexto(sinTexto) };
+        return { ...(await buscarCon("", textos)(consulta)), ...avisoSinTexto(sinTexto) };
       }
-      return { ...(await buscar(consulta)), ...fuera };
+      const elegido = elegirDocumento(documento);
+      if ("candidatos" in elegido) {
+        return elegido.candidatos.length
+          ? { resultados: [], aviso: "Ese nombre coincide con varios documentos. Elige uno y pásalo completo, o busca sin documento.", candidatos: elegido.candidatos }
+          : { resultados: [], aviso: "Ese documento no está en el expediente. Usa un nombre del inventario o busca sin documento." };
+      }
+      const { texto, nombre } = elegido.doc;
+      if (!texto) return { resultados: [], ...avisoSinTexto([nombre]) };
+      return buscarCon(texto.documento, [texto])(consulta);
     },
   });
 }

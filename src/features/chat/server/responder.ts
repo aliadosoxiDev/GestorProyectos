@@ -51,6 +51,11 @@ export const MAX_HISTORIAL = 20;
  * buscar, leer dos o tres tramos y responder.
  */
 export const MAX_PASOS = 6;
+/**
+ * Con un expediente grande todo el texto llega por herramientas: una pregunta
+ * que cruza dos o tres documentos ya necesita buscar y leer en cada uno.
+ */
+export const MAX_PASOS_EXPEDIENTE_GRANDE = 12;
 
 const INSTRUCCIONES = `Eres Hugo, el asistente de consulta de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
@@ -243,19 +248,19 @@ export function expedienteGrande(documentos: readonly DocumentoConTexto[], maxTo
  */
 export async function prepararExpediente(
   proyecto: ContextoProyecto,
-): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[] }> {
+): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[]; grande: boolean }> {
   const presupuesto = await presupuestoExpediente();
   if (expedienteGrande(proyecto.documentos, presupuesto.maxTokens)) {
     const { textos, sinTexto } = expedienteBuscable(proyecto.documentos);
     const inventario = [{ type: "text" as const, text: textoInventario(proyecto.documentos) }];
-    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto };
+    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto, grande: true };
   }
   const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
   const partesExpediente = (await partesDeExpediente(documentos, presupuesto, "el chat")).partes;
   const textos = documentos.flatMap((doc, i) => doc.extraido.texto && !doc.referencia
     ? [{ documento: proyecto.documentos[i].id, titulo: doc.nombre, version: null, texto: doc.extraido.texto }]
     : []);
-  return { mensaje: await mensajeInicial(proyecto, partesExpediente), textos, sinTexto: [] };
+  return { mensaje: await mensajeInicial(proyecto, partesExpediente), textos, sinTexto: [], grande: false };
 }
 
 type PartesExpediente = Awaited<ReturnType<typeof partesDeExpediente>>["partes"];
@@ -312,6 +317,8 @@ export type AmbitoChat =
       /** El texto que se puede buscar y los documentos que la búsqueda no ve (de `prepararExpediente`). */
       textos: TextoConsultable[];
       sinTexto: string[];
+      /** Si el contexto lleva solo el inventario (de `prepararExpediente`): el turno tiene más pasos. */
+      grande?: boolean;
       /** El expediente, para abrir un documento por su nombre. */
       documentos: DocumentoConTexto[];
       modalidad: Modalidad | null;
@@ -325,13 +332,14 @@ function configuracion(ambito: AmbitoChat) {
     ? {
         funcion: "chat-proyecto",
         instrucciones: INSTRUCCIONES,
+        pasos: ambito.grande ? MAX_PASOS_EXPEDIENTE_GRANDE : MAX_PASOS,
         herramientas: {
           ...herramientasReferencia({ modalidad: ambito.modalidad }),
           ...herramientasExpediente(ambito),
           ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
         },
       }
-    : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, herramientas: herramientasCartera() };
+    : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, pasos: MAX_PASOS, herramientas: herramientasCartera() };
 }
 
 /**
@@ -362,7 +370,7 @@ export async function responder({
   esfuerzo?: Esfuerzo;
 }) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
-  const { funcion, instrucciones: base, herramientas } = configuracion(ambito);
+  const { funcion, instrucciones: base, pasos, herramientas } = configuracion(ambito);
   const instrucciones = `${base}\n\n${REGLAS_DOCUMENTOS}`;
   const documentos = documentosDelTurno({ usuarioId });
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
@@ -378,12 +386,12 @@ export async function responder({
         instructions: instrucciones,
         messages: [contexto, ...historial],
         tools: { ...herramientas, generarDocumento: documentos.generarDocumento },
-        stopWhen: isStepCount(MAX_PASOS),
+        stopWhen: isStepCount(pasos),
         // El último paso va sin herramientas: si el modelo se gastó los demás
         // buscando en la biblioteca, igual responde con lo que leyó en vez de
         // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
         prepareStep: ({ stepNumber, messages }) =>
-          stepNumber === MAX_PASOS - 1 ? pasoFinal(instrucciones, messages) : {},
+          stepNumber === pasos - 1 ? pasoFinal(instrucciones, messages) : {},
         maxOutputTokens: 8_000,
         // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
         // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.

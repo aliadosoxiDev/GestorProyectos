@@ -116,7 +116,8 @@ describe("prepararExpediente", () => {
   });
 
   it("funciona sin documentos ni ideación previa", async () => {
-    const { mensaje } = await prepararExpediente(proyectoBase());
+    const { mensaje, grande } = await prepararExpediente(proyectoBase());
+    expect(grande).toBe(false);
     const texto = (mensaje.content as Array<{ text?: string }>)
       .map((p) => p.text ?? "")
       .join("\n");
@@ -144,7 +145,8 @@ describe("expediente grande", () => {
 
   it("manda el inventario y deja buscable el texto guardado", async () => {
     const documentos = [...Array.from({ length: MAX_DOCUMENTOS_COMPLETOS }, (_, i) => documento(i)), documento(99, null)];
-    const { mensaje, textos, sinTexto } = await prepararExpediente(proyectoBase({ documentos }));
+    const { mensaje, textos, sinTexto, grande } = await prepararExpediente(proyectoBase({ documentos }));
+    expect(grande).toBe(true);
     const texto = (mensaje.content as Array<{ text?: string }>).map((p) => p.text ?? "").join("\n");
     expect(texto).toContain(`=== EXPEDIENTE (${documentos.length} documentos) ===`);
     expect(texto).toContain("ENCUESTA DIAGNÓSTICA_F - […].docx, 41 archivos");
