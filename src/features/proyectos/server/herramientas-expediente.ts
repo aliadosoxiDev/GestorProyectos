@@ -4,7 +4,8 @@ import { z } from "zod";
 import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { normalizarNombre } from "../domain/organizar-expediente";
-import { encabezadosDe, tablasCon } from "../domain/tablas";
+import { calcularTabla, type ResultadoCalculo } from "../domain/calculo-tablas";
+import { encabezadosDe, tablasCon, tablasEnCeldas } from "../domain/tablas";
 import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
 
@@ -72,6 +73,20 @@ export function herramientaBuscarEnExpediente({ textos, sinTexto = [] }: { texto
   });
 }
 
+/**
+ * Por qué una tabla que coincide con el encabezado no trajo filas. Con
+ * `filas: "QUINCHIA"` en la serie de encuestas ninguna fila dice el
+ * municipio, que va en el nombre del archivo: Hugo concluía que no había
+ * tablas y leía el documento entero por tramos.
+ */
+function avisoSinFilas(filas: string, sinFilas: readonly string[]) {
+  const buscado = normalizarNombre(filas);
+  const porNombre = sinFilas.filter((n) => normalizarNombre(n).includes(buscado));
+  return porNombre.length
+    ? `Las tablas de sinFilas coinciden con el encabezado, pero ninguna fila contiene "${filas}". Eso está en el nombre del documento: pide documentos "${porNombre[0]}" sin filas.`
+    : `Las tablas de sinFilas coinciden con el encabezado, pero ninguna fila contiene "${filas}". Pide otras palabras en filas o quítalas.`;
+}
+
 /** Caracteres de tablas que devuelve una llamada: unos 15.000 tokens. */
 export const MAX_CARACTERES_TABLAS = 60_000;
 /** Documentos que abarca una llamada: una serie por municipio cabe de sobra. */
@@ -116,10 +131,15 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
       }
       const resultado: { documento: string; tablas: ReturnType<typeof tablasCon> }[] = [];
       const sinTablas: { documento: string; tablas: number; encabezados?: string[] }[] = [];
+      const sinFilas: string[] = [];
       const pendientes: string[] = [];
       let usados = 0;
       for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
         const tablas = tablasCon(texto.texto, encabezado, filas);
+        if (!tablas.length && filas && tablasCon(texto.texto, encabezado).length) {
+          sinFilas.push(nombre);
+          continue;
+        }
         if (!tablas.length) {
           const { tablas: total, encabezados } = encabezadosDe(texto.texto);
           sinTablas.push(total ? { documento: nombre, tablas: total, encabezados } : { documento: nombre, tablas: 0 });
@@ -137,6 +157,7 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
       pendientes.push(...elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre));
       return {
         documentos: resultado,
+        ...(sinFilas.length && { sinFilas, avisoFilas: avisoSinFilas(filas!, sinFilas) }),
         ...(sinTablas.length && { sinTablas }),
         ...(pendientes.length && {
           pendientes,
@@ -148,11 +169,98 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
   });
 }
 
-/** Buscar y leer tablas sobre el mismo texto. Los agentes de fase y el chat las comparten. */
+const nombreColumna = z.string().trim().min(1).max(100);
+
+/** Suma los resultados de cada tabla: filas, sumas de las columnas que todas tienen y grupos por valor. */
+function totalDe(resultados: ResultadoCalculo[]) {
+  const columnas = Object.keys(resultados[0]?.sumas ?? {}).filter((c) => resultados.every((r) => r.sumas && c in r.sumas));
+  const grupos = new Map<string, { filas: number; sumas?: Record<string, number> }>();
+  for (const g of resultados.flatMap((r) => r.grupos ?? [])) {
+    const actual = grupos.get(g.valor);
+    if (!actual) {
+      grupos.set(g.valor, { filas: g.filas, ...(g.sumas && { sumas: { ...g.sumas } }) });
+      continue;
+    }
+    actual.filas += g.filas;
+    for (const [c, v] of Object.entries(g.sumas ?? {})) if (actual.sumas) actual.sumas[c] = (actual.sumas[c] ?? 0) + v;
+  }
+  return {
+    tablas: resultados.length,
+    filas: resultados.reduce((t, r) => t + r.filas, 0),
+    ...(columnas.length && {
+      sumas: Object.fromEntries(columnas.map((c) => [c, Math.round(resultados.reduce((t, r) => t + r.sumas![c].total, 0) * 1e6) / 1e6])),
+    }),
+    ...(grupos.size && { grupos: [...grupos].map(([valor, g]) => ({ valor, ...g })) }),
+  };
+}
+
+/**
+ * Cuenta, suma y agrupa en código las filas de las tablas que coinciden con
+ * un encabezado, en un documento o en una serie. Hugo sumaba leyendo las
+ * filas y se equivocaba en columnas largas.
+ */
+export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+  return tool({
+    description:
+      "Cuenta, suma o agrupa filas de tablas del expediente y devuelve el resultado calculado: úsala siempre para totales, conteos o promedios en vez de sumar tú. " +
+      "Trabaja sobre las tablas que coinciden con encabezado en los documentos cuyo nombre contiene documentos (uno o una serie). " +
+      "Filtra con filas (palabras en cualquier celda) o con donde (palabras en una columna, por ejemplo {columna: 'Nula', contiene: 'X'}). " +
+      "Las columnas se nombran como en el encabezado de la tabla: si no las conoces, mira primero la tabla con leerTablasExpediente. " +
+      "Las celdas vacías suman 0 y las que no son número se reportan en noNumericas. Con varias tablas, total trae la suma de todas.",
+    inputSchema: z.object({
+      documentos: z.string().trim().min(2).max(200).describe("Nombre del documento o la parte común de una serie, como sale en el inventario."),
+      encabezado: z.string().trim().min(3).max(200).describe("Palabras de la tabla o de la pregunta que la presenta, como en leerTablasExpediente."),
+      filas: z.string().trim().min(2).max(200).optional().describe("Solo las filas con estas palabras en alguna celda (por ejemplo 'SANTA ROSA')."),
+      donde: z.array(z.object({ columna: nombreColumna, contiene: z.string().trim().min(1).max(100) })).max(4).optional()
+        .describe("Solo las filas cuya celda en esa columna contiene esas palabras."),
+      sumar: z.array(nombreColumna).max(6).optional().describe("Columnas a sumar."),
+      agruparPor: nombreColumna.optional().describe("Columna para contar y sumar por cada valor (por ejemplo MUNICIPIO)."),
+      listar: nombreColumna.optional().describe("Columna cuyos valores se listan de las filas contadas (por ejemplo Sede). Sin ella, la primera."),
+    }),
+    execute: async ({ documentos, encabezado, ...pedido }) => {
+      const elegidos = documentosQueContienen(textos.map((t) => ({ nombre: t.titulo, texto: t })), documentos);
+      const sinTextoElegidos = documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre);
+      if (!elegidos.length) {
+        return sinTextoElegidos.length
+          ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
+          : { documentos: [], aviso: "Ningún documento del expediente tiene ese nombre. Usa un nombre o una parte del nombre del inventario." };
+      }
+      const porDocumento: { documento: string; tablas: ({ pagina: number | null; titulo: string } & (ResultadoCalculo | { error: string; columnas: string[] }))[] }[] = [];
+      const sinTablas: string[] = [];
+      const calculados: ResultadoCalculo[] = [];
+      for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
+        const tablas = tablasEnCeldas(texto.texto, encabezado);
+        if (!tablas.length) {
+          sinTablas.push(nombre);
+          continue;
+        }
+        porDocumento.push({
+          documento: nombre,
+          tablas: tablas.map((t) => {
+            const r = calcularTabla(t, pedido);
+            if (!("error" in r)) calculados.push(r);
+            return { pagina: t.pagina, titulo: t.titulo.slice(-200), ...r };
+          }),
+        });
+      }
+      const fuera = elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre);
+      return {
+        documentos: porDocumento,
+        ...(calculados.length > 1 && { total: totalDe(calculados) }),
+        ...(sinTablas.length && { sinTablas, avisoTablas: "Estos documentos no tienen una tabla que coincida con el encabezado. Mira sus tablas con leerTablasExpediente." }),
+        ...(fuera.length && { pendientes: fuera, aviso: `${fuera.length} documentos no entraron en el cálculo: pídelos en otra llamada antes de dar totales.` }),
+        ...avisoSinTexto(sinTextoElegidos),
+      };
+    },
+  });
+}
+
+/** Buscar, leer y calcular tablas sobre el mismo texto. Los agentes de fase y el chat las comparten. */
 export function herramientasBusquedaExpediente(buscable: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
   return {
     buscarEnExpediente: herramientaBuscarEnExpediente(buscable),
     leerTablasExpediente: herramientaTablasExpediente(buscable),
+    calcularTablasExpediente: herramientaCalcularTablas(buscable),
   };
 }
 

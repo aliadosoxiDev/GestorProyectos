@@ -118,3 +118,27 @@ export function encabezadosDe(texto: string): { tablas: number; encabezados: str
   }
   return { tablas, encabezados: [...encabezados] };
 }
+
+/** Las celdas de una fila, sin las barras de los bordes. */
+export function celdas(fila: string): string[] {
+  return fila.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+
+/** Una tabla en celdas: la primera fila son las columnas. */
+export type TablaEnCeldas = { pagina: number | null; titulo: string; columnas: string[]; filas: string[][] };
+
+/**
+ * Las tablas que coinciden con la consulta, completas y en celdas, para
+ * contar y sumar en código: sin el tope de caracteres de `tablasCon`.
+ */
+export function tablasEnCeldas(texto: string, consulta: string): TablaEnCeldas[] {
+  const palabras = palabrasClave(consulta);
+  if (!palabras.length) return [];
+  const tablas: TablaEnCeldas[] = [];
+  for (const tabla of tablasDe(texto)) {
+    if (!contiene(`${tabla.titulo} ${tabla.filas.join(" ")}`, palabras)) continue;
+    const [encabezado, ...cuerpo] = tabla.filas;
+    tablas.push({ pagina: tabla.pagina, titulo: tabla.titulo, columnas: celdas(encabezado), filas: cuerpo.map(celdas) });
+  }
+  return tablas;
+}

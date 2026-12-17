@@ -55,7 +55,7 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   y `RespuestaEnVivoFase` la muestra con lo que va leyendo y buscando.
 - Herramientas comunes: búsqueda en internet (hasta 4 por turno), la biblioteca de Aliados Oxi
   (`buscarEnReferencia`, `leerReferencia`), la calculadora (`calcular`), el expediente
-  (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, `leerTablasExpediente` y
+  (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, `leerTablasExpediente`, `calcularTablasExpediente` y
   `leerDocumentoExpediente`, en tramos y con el texto que se extrajo al subir cada documento) y
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
 - El contexto no trae el texto del expediente sino su inventario (`proyectos/domain/inventario.ts`): los
@@ -71,7 +71,8 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   (pendientes o ilegibles) se nombran en `documentosSinTexto` para que Hugo los abra antes de decir
   que algo no está.
 - `leerTablasExpediente` devuelve completas las tablas que coinciden con un encabezado en un
-  documento o en una serie (ver `docs/arquitectura/expediente-en-el-contexto.md`).
+  documento o en una serie, y `calcularTablasExpediente` cuenta y suma sus filas en código (ver
+  `docs/arquitectura/expediente-en-el-contexto.md`).
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.

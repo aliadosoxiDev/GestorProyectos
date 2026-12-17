@@ -94,7 +94,7 @@ export function textoInventario(documentos: readonly DocumentoInventario[]): str
     `=== EXPEDIENTE (${documentos.length} documentos) ===`,
     "Solo ves el inventario. Para encontrar un dato usa buscarEnExpediente y para leer un documento leerDocumentoExpediente. " +
       "En una línea con […] el nombre de cada archivo se arma con la variante en ese lugar. " +
-      "Para comparar o contar las tablas de toda una serie, pasa la parte antes de […] a leerTablasExpediente.",
+      "Para comparar las tablas de toda una serie, pasa la parte antes de […] a leerTablasExpediente, y para contar o sumar sus filas, a calcularTablasExpediente.",
     ...secciones,
   ].join("\n\n");
 }

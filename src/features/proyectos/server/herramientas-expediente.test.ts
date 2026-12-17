@@ -103,3 +103,36 @@ describe("leerTablasExpediente", () => {
     expect(await leer({ documentos: "presupuesto", encabezado: "valor total" })).toMatchObject({ documentos: [], aviso: expect.stringContaining("Ningún documento") });
   });
 });
+
+describe("calcularTablasExpediente", () => {
+  const encuesta = (sedes: string) => `Indicar por sede el nivel de velocidad\n| Sede | Alta | Nula |\n${sedes}`;
+  const serie = [
+    { documento: "q", titulo: "ENCUESTA_F - QUINCHÍA.docx", version: null, texto: encuesta("| Opirama | | X |\n| Batero | X | |") },
+    { documento: "g", titulo: "ENCUESTA_F - GUÁTICA.docx", version: null, texto: encuesta("| Tauma | | X |\n| Yarumal | | X |") },
+    { documento: "o", titulo: "ENCUESTA_F - OTRA.docx", version: null, texto: "Sin tablas" },
+  ];
+  const calcular = herramientasExpediente({ textos: serie, documentos: [] }).calcularTablasExpediente.execute!;
+
+  it("calcula por documento y el total de la serie", async () => {
+    const r = await calcular({ documentos: "ENCUESTA_F", encabezado: "nivel de velocidad", donde: [{ columna: "Nula", contiene: "X" }] }, opciones);
+    expect(r).toMatchObject({
+      documentos: [
+        { documento: "ENCUESTA_F - QUINCHÍA.docx", tablas: [{ filas: 1, valores: ["Opirama"] }] },
+        { documento: "ENCUESTA_F - GUÁTICA.docx", tablas: [{ filas: 2, valores: ["Tauma", "Yarumal"] }] },
+      ],
+      total: { tablas: 2, filas: 3 },
+      sinTablas: ["ENCUESTA_F - OTRA.docx"],
+    });
+  });
+
+  it("avisa cuando el nombre no coincide con ningún documento", async () => {
+    expect(await calcular({ documentos: "inexistente", encabezado: "velocidad" }, opciones)).toMatchObject({ documentos: [], aviso: expect.any(String) });
+  });
+});
+
+it("leerTablasExpediente dice que el filtro de filas está en el nombre del documento", async () => {
+  const textos = [{ documento: "q", titulo: "ENCUESTA_F - QUINCHÍA.docx", version: null, texto: "Velocidad por sede\n| Sede | Nula |\n| Opirama | X |" }];
+  const r = await herramientaTablasExpediente({ textos }).execute!({ documentos: "ENCUESTA_F", encabezado: "velocidad sede", filas: "QUINCHIA" }, opciones);
+  expect(r).toMatchObject({ documentos: [], sinFilas: ["ENCUESTA_F - QUINCHÍA.docx"], avisoFilas: expect.stringContaining('pide documentos "ENCUESTA_F - QUINCHÍA.docx" sin filas') });
+  expect(r).not.toHaveProperty("sinTablas");
+});

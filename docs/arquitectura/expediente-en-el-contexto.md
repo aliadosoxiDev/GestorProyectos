@@ -50,10 +50,34 @@ sin la tabla en `sinTablas`, con cuántas tablas tienen y la primera fila de has
 de cálculo las columnas suelen ser siglas (`VEL_4P`): sin los encabezados, Hugo pidió "perfil" en
 la matriz de 4 perfiles y concluyó que el extractor no había tomado sus cuadros.
 
+Si una tabla coincide con el encabezado pero ninguna fila contiene lo pedido en `filas`, el
+documento va en `sinFilas` y no en `sinTablas`. Cuando esas palabras están en el nombre del
+documento, `avisoFilas` dice que se pida ese documento sin filas: en la serie de encuestas el
+municipio va en el nombre del archivo y no en las filas. Con `filas: "QUINCHIA"`, Hugo leyó la
+encuesta entera por tramos (12 pasos y 386.000 tokens).
+
 Existe porque la búsqueda devuelve ocho fragmentos y una lectura 30.000 caracteres. En diciembre
 de 2026, con 12 encuestas diagnósticas, Hugo respondió bien los municipios cortos pero contó menos
 de la mitad de las sedes de Quinchía (112.000 caracteres) y dijo que Guática tenía tablas en
 blanco. Las tablas de velocidad de las 12 encuestas ocupan 21.000 caracteres con esta herramienta.
+
+## Totales y conteos sobre tablas
+
+`calcularTablasExpediente` cuenta, suma y agrupa en código las filas de las mismas tablas que
+encuentra `leerTablasExpediente`, en un documento o una serie. Lo hace `calcularTabla` en
+`src/features/proyectos/domain/calculo-tablas.ts`. Las filas se eligen con `filas` (palabras en
+cualquier celda) o con `donde` (palabras completas en una columna: `{columna: "Nula", contiene:
+"X"}` cuenta las marcas de un formulario y `20` no coincide con `200`). Suma columnas, agrupa por
+una y lista los valores de una columna de las filas contadas (hasta 60). Las columnas se nombran
+como en el encabezado, sin tildes ni mayúsculas o por una parte si es única. Si no existe, la
+respuesta trae las columnas de la tabla. Una celda vacía suma 0 y las que no son número se
+reportan en `noNumericas`. Los números aceptan miles con punto o coma, y un punto seguido de tres
+cifras se lee como miles. Con varias tablas, `total` suma las filas, las columnas que todas tienen
+y los grupos.
+
+Existe porque Hugo sumaba leyendo las filas: con las 45 sedes de Santa Rosa de Cabal en la matriz
+de 4 perfiles dio 599 equipos y son 602. Las instrucciones le piden usarla para todo total o
+conteo en vez de sumar él.
 
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
 200 de solapamiento. Ordena candidatos con BM25 sobre términos, grupos de conceptos con
