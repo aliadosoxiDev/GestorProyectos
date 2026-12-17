@@ -62,7 +62,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
           return {
             ...resultado,
             huella: numero === 1 ? await huellaEvaluacion(insumos) : null,
-            versiones: numero === 1 ? insumos.documentos.map((d) => ({ versionId: d.versionId, nombre: d.nombre })) : [],
+            versiones: numero === 1 ? insumos.documentos.map((d, i) => ({ versionId: d.versionId, nombre: d.nombre, cobertura: resultado.cobertura[i] })) : [],
           };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);

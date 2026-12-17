@@ -10,6 +10,8 @@ import { MIME_WORD } from "@/lib/documentos/texto-office";
  * descarga si va al modelo como archivo (PDF o imagen).
  */
 export type DocumentoEntrada = {
+  /** En caso de omisión, conservar primero los soportes centrales. */
+  prioritario?: boolean;
   nombre: string;
   mimeType: string;
   tamanoBytes: number;
@@ -27,6 +29,8 @@ export type DocumentoEntrada = {
 export type Presupuesto = {
   /** Tokens que pueden ocupar los documentos. */
   maxTokens: number;
+  /** En evaluación se admite una muestra menor de los anexos antes de omitirlos. */
+  minimoSecundario?: number;
   /** Páginas de PDF que pueden ir como archivo. */
   maxPaginasArchivo: number;
   /** Bytes de PDF e imágenes que pueden ir como archivo. */
@@ -142,7 +146,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
   if (doc.referencia) return { ...base, aviso: avisoReferencia(doc.referencia) };
   if (esImagen(doc.mimeType)) {
     // Sin lectura de archivos, la transcripción del OCR si la hay.
-    if (!presupuesto.pdfComoArchivo && texto) return { ...base, texto, modo: "texto" };
+    if (!presupuesto.pdfComoArchivo) return texto ? { ...base, texto, modo: "texto" } : { ...base, aviso: "Imagen sin transcripción disponible." };
     return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
   }
   if (esPdf(doc.mimeType)) {
@@ -158,7 +162,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
     return texto ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
   }
   if (estado === "danado") return { ...base, aviso: DANADO };
-  if (estado !== "texto" || texto === null) return { ...base, aviso: NO_LEGIBLE };
+  if (estado !== "texto" || !texto) return { ...base, aviso: NO_LEGIBLE };
   const office = doc.mimeType === MIME_WORD || esHojaDeCalculo(doc.mimeType);
   return { ...base, texto, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
 }
@@ -182,10 +186,9 @@ const sumar = (piezas: Pieza[], f: (p: Pieza) => number) => piezas.reduce((acc, 
  *    por página) hasta que caben los tokens, las páginas y los bytes.
  * 2. Si el texto aún no cabe, se reparte: los documentos cortos van completos
  *    y los largos se recortan todos al mismo tope.
- * 3. Si ese tope queda por debajo de `MIN_TOKENS_POR_DOCUMENTO`, se deja de
- *    leer el documento más pesado (va solo con un aviso) y se vuelve a
- *    repartir. Se empieza por el más pesado porque a ese tope se leería una
- *    fracción mínima de él, mientras que los cortos caben completos.
+ * 3. Si no alcanza el mínimo, se reserva espacio para soportes prioritarios
+ *    y se intenta una muestra de los anexos. Si aún no caben, se omiten
+ *    primero los anexos grandes y se vuelve a repartir.
  * Lanza `ExpedienteDemasiadoGrandeError` antes de llamar al modelo solo si lo
  * que va como archivo excede los límites, o si ni omitiendo cabe.
  */
@@ -223,7 +226,19 @@ function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
       for (const p of textos) p.topeReparto = tope * CARACTERES_POR_TOKEN;
       return;
     }
-    const masPesado = [...textos].sort((a, b) => tokensDe(b) - tokensDe(a))[0];
+    const secundarios = textos.filter((p) => !p.doc.prioritario);
+    const minimo = presupuesto.minimoSecundario ?? MIN_TOKENS_POR_DOCUMENTO;
+    const principales = textos.filter((p) => p.doc.prioritario);
+    const reserva = sumar(principales, (p) => Math.min(tokensDe(p), MIN_TOKENS_POR_DOCUMENTO));
+    const muestra = topeParejo(secundarios, disponible - reserva);
+    if (secundarios.length && disponible >= reserva && muestra >= minimo) {
+      for (const p of secundarios) p.topeReparto = muestra * CARACTERES_POR_TOKEN;
+      const resto = topeParejo(principales, disponible - sumar(secundarios, tokensDe));
+      for (const p of principales) p.topeReparto = resto * CARACTERES_POR_TOKEN;
+      return;
+    }
+    const candidatos = secundarios.filter((p) => tokensDe(p) >= minimo);
+    const masPesado = (candidatos.length ? candidatos : textos).sort((a, b) => tokensDe(b) - tokensDe(a))[0];
     if (!masPesado || disponible < 0) {
       throw new ExpedienteDemasiadoGrandeError(
         `El expediente no cabe en ${uso}: sus documentos suman unos ${formatoNumero(sumar(piezas, tokensDe))} tokens ` +
@@ -270,7 +285,15 @@ function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextP
   return [encabezado, { type: "text", text: avisoDe(p) }];
 }
 
+function cobertura(p: Pieza) {
+  if (p.modo === "aviso") return p.doc.referencia ? "referencia" as const : "sin_texto" as const;
+  if (p.modo === "texto" && p.texto && (caracteresDe(p) < p.texto.length || /no se transcribieron: el OCR se detiene en la página \d+\.\]$/.test(p.texto))) return "recortado" as const;
+  return p.modo;
+}
+
 export type ExpedienteArmado = {
+  /** En el mismo orden de entrada, incluso si se repite un nombre. */
+  cobertura: ReturnType<typeof cobertura>[];
   partes: Array<TextPart | FilePart>;
   /** Nombres de los documentos que no cupieron y van solo con un aviso. */
   omitidos: string[];
@@ -292,6 +315,7 @@ export async function partesDeExpediente(
   // Solo se descarga lo que va como archivo: el resto ya tiene su texto.
   const contenidos = await Promise.all(piezas.map((p) => (p.modo === "archivo" ? p.doc.descargar() : undefined)));
   return {
+    cobertura: piezas.map(cobertura),
     partes: piezas.flatMap((p, i) => partesDePieza(p, contenidos[i])),
     omitidos: piezas.filter((p) => p.modo === "omitido").map((p) => p.doc.nombre),
   };

@@ -26,10 +26,21 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
 - El visor muestra la versión de cada documento y, si tiene más de una, el historial para abrir
   las anteriores. Las rutas de descarga, vista y texto aceptan `?version=`.
 
+## Buscar y filtrar
+
+La lista se puede plegar y muestra bloques de 40 archivos. La búsqueda por nombre
+ignora tildes y separadores. Con dos caracteres o más se puede ampliar al texto
+extraído de la versión vigente. Se busca la frase literal sin distinguir mayúsculas
+ni acentos en las vocales. Los archivos sin extracción solo se encuentran por nombre.
+Los filtros de formato, categoría estimada por nombre y cobertura se combinan.
+La cobertura de la última evaluación solo aparece en las versiones que participaron.
+
 ## Lo que leyó una evaluación
 
 `evaluacion_versiones` guarda la versión de cada documento que entró a la evaluación, con su nombre
-de entonces y si se leyó (`leida = false` si quedó en `documentosOmitidos`). En la tabla de
+de entonces y la cobertura del contenido enviado en la primera corrida. Una versión
+recortada cuenta como enviada. Las omitidas, sin texto y de referencia quedan con
+`leida = false`. Las evaluaciones antiguas conservan su aviso de omisiones. En la tabla de
 requisitos, cada soporte abre la versión que se evaluó.
 
 Al comparar esas versiones con el expediente de hoy (`cambiosDesdeEvaluacion` en

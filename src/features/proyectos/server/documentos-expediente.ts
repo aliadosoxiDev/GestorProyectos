@@ -7,10 +7,12 @@ import { pickerDriveDisponible } from "./google-drive-oauth";
 
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
 export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
+  const cobertura = new Map(proyecto.evaluaciones[0]?.versiones.map((v) => [v.versionId, v.cobertura]));
   const eliminados = new Set(proyecto.eliminadosEnDrive);
   return proyecto.documentos.map((documento) => ({
     id: documento.id,
     nombre: documento.nombre,
+    cobertura: cobertura.get(documento.versionId),
     mimeType: documento.mimeType,
     tamanoBytes: documento.tamanoBytes,
     origen: documento.origen,

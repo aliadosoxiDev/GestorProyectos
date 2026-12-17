@@ -16,6 +16,7 @@ import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyect
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { cambiarTipologia as guardarTipologia } from "./data/cambiar-tipologia";
+import { buscarContenido } from "./data/buscar-contenido";
 import { crearDocumento } from "./data/crear-documento";
 import { crearVersionDocumento } from "./data/crear-version-documento";
 import { cambiarEstadoCarpetaDrive } from "./data/cambiar-estado-carpeta-drive";
@@ -455,4 +456,9 @@ export async function tokenEntrevista(id: string) {
 export async function solicitarEntrevista(turno: Turno) {
   const usuario = await requireUser();
   await inngest.send(entrevistaSolicitada.create({ ...turnoSchema.parse(turno), usuarioId: usuario.id }));
+}
+
+export async function buscarTextoExpediente(proyectoId: string, consulta: string) {
+  await requireUser();
+  return buscarContenido(z.uuid().parse(proyectoId), z.string().trim().min(2).max(120).parse(consulta));
 }

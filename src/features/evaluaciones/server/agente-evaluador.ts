@@ -1,4 +1,5 @@
 import "server-only";
+import { soportePrioritario } from "@/features/proyectos/domain/organizar-expediente";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type {
@@ -110,6 +111,7 @@ Cómo trabajar:
 - La lista de verificación de la ART que recibes en la biblioteca es la de la modalidad, la opción y la fase del proyecto (en OXI-R, los Anexos 5 y 6 del Manual OXI-R. En la modalidad ordinaria, los Anexos 7, 10, 20 y 21). Los requisitos del catálogo que no están en ella vienen del Manual Operativo o del Decreto 1389 de la modalidad, y se evalúan igual.
 - En OXI-R la carta de presentación es la de los Anexos 9 (prefactibilidad) y 10 (factibilidad) del Manual OXI-R, no las del régimen ordinario (Anexos 6, 11, 19 y 22 de la ART). Si la carta usa un formato del régimen ordinario, márcalo en el requisito de la carta.
 - Si un documento indica otra opción u otra fase (por ejemplo, una carta de prefactibilidad en un proyecto en factibilidad, o el formato de carta de Fiducia en uno por Convenio), márcalo en el requisito de la carta y señálalo como riesgo.
+- Si un documento está recortado, omitido o sin texto, indica en los riesgos qué comprobaciones quedan pendientes de revisión humana. No deduzcas que un soporte falta solo porque no pudiste leerlo.
 - Si el expediente en conjunto corresponde a otra fase u otra opción que la registrada (por ejemplo, el proyecto está registrado en prefactibilidad pero la carta, el DTS y el presupuesto son de factibilidad), aplica siempre la misma regla: evalúa cada requisito tal como lo pide el catálogo de la fase y la opción registradas. Un soporte hecho para la otra fase u opción es "parcial", nunca "cumple" ni "no_aplica", y su acción requerida es corregir la fase u opción registrada en el proyecto o rehacer el soporte. Pon este desfase como el primer riesgo y menciónalo al inicio del resumen.
 - Usa los requisitos sectoriales del Anexo 1 de la fase del proyecto: el anexo los separa para prefactibilidad y factibilidad.
 - Si viene el código BPIN, revisa que los documentos que lo citen (MGA, carta de presentación, certificados) traigan el mismo código. Una diferencia es un riesgo de viabilidad.
@@ -162,9 +164,9 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
   // reevaluaciones del proyecto y los proyectos de la misma modalidad y línea.
   partesReferencia.at(-1)!.providerOptions = CACHE_1H;
 
-  const { partes: partesDocumentos, omitidos } = await partesDeExpediente(
-    documentos,
-    { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens },
+  const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
+    documentos.map((d) => ({ ...d, prioritario: soportePrioritario(d.nombre) })),
+    { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens, minimoSecundario: 1_000 },
     "una evaluación",
   );
   // Punto de caché al final de los documentos: una nueva evaluación del mismo
@@ -228,6 +230,7 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
         preguntas: preguntasPorId(comprobaciones),
         modelo: idModelo,
         omitidos,
+        cobertura,
         referenciaOmitida: referencia.omitidas,
         finishReason: resultado.finishReason,
         usage: {

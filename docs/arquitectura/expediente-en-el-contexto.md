@@ -52,6 +52,7 @@ cambiar la herramienta.
 
 | Proveedor | Tokens para el expediente | PDF |
 |---|---|---|
+| DeepSeek V4.1 Flash en DeepInfra | 500.000 | Texto extraído, con OCR de Claude para escaneos |
 | Claude | 500.000 | Como archivo hasta 500 páginas y 22 MB, el resto como texto |
 | Worker local | 60 % del contexto que informa el worker en `/status` (131.072 si no responde) | Siempre como texto |
 
@@ -75,10 +76,17 @@ tokens, eso es lo que se manda aunque el modelo admita 600.000.
    páginas, los bytes y los tokens.
 3. **Reparto parejo.** Los textos cortos van completos y los largos se recortan todos al mismo
    tope.
-4. **Omisión.** Si ese tope queda bajo `MIN_TOKENS_POR_DOCUMENTO` (2.000), se deja de leer el
-   documento de texto más pesado y se vuelve a repartir. El omitido va con su encabezado y un
-   aviso de que existe pero no se leyó. El evaluador guarda los omitidos en
-   `evaluaciones.documentos_omitidos` y el panel de la evaluación los muestra.
+4. **Muestras y omisión.** Si el reparto baja de 2.000 tokens por texto, el evaluador
+   reserva hasta 2.000 por soporte prioritario y admite muestras de al menos 1.000 tokens
+   para los demás textos largos. La prioridad se estima por el nombre (MGA, documento
+   técnico, presupuesto y cronograma). Si tampoco caben, primero se omiten los anexos
+   largos de mayor tamaño y se vuelve a repartir. Los otros agentes mantienen el umbral
+   de 2.000 tokens. Cada omitido lleva un encabezado y un aviso en el contexto.
+
+El evaluador registra la cobertura de la primera corrida por versión en
+`evaluacion_versiones.cobertura`. Se distingue el archivo original, texto extraído,
+recorte, omisión por espacio, falta de texto y copia de referencia. Esto mide qué se
+envió al modelo. La extracción puede haber resumido información antes del reparto.
 
 `ExpedienteDemasiadoGrandeError` queda para lo que omitir no arregla: escaneados o imágenes que
 superan páginas o bytes, o un expediente en el que no cabe ni un documento.

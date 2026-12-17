@@ -1,3 +1,4 @@
+import { CoberturaExpediente } from "./cobertura-expediente";
 import type { CSSProperties, ReactNode } from "react";
 import {
   AlertCircle,
@@ -364,7 +365,8 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
 
   return (
     <div className="space-y-3">
-      {evaluacion.documentosOmitidos.length > 0 && <AvisoOmitidos nombres={evaluacion.documentosOmitidos} />}
+      <CoberturaExpediente versiones={evaluacion.versiones} />
+      {!evaluacion.versiones.some((v) => v.cobertura) && evaluacion.documentosOmitidos.length > 0 && <AvisoOmitidos nombres={evaluacion.documentosOmitidos} />}
       {evaluacion.referenciaOmitida.length > 0 && <AvisoReferenciaOmitida titulos={evaluacion.referenciaOmitida} />}
       {/* La clave por estado repite la entrada solo cuando cambia el resultado, no en cada refresco. */}
       <MagicBento key={`${evaluacion.id}-${evaluacion.estado}`} items={items} intro />

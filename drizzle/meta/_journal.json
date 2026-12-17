@@ -414,6 +414,13 @@
       "when": 1797459704390,
       "tag": "0058_funny_the_watchers",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797475693367,
+      "tag": "0059_cobertura-expediente",
+      "breakpoints": true
     }
   ]
 }

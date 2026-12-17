@@ -399,3 +399,29 @@ describe("errorDeContexto", () => {
     expect(errorDeContexto(new Error("rate limit"), "el chat")).toBeNull();
   });
 });
+
+describe("cobertura en la evaluación", () => {
+  const presupuesto = { ...CLAUDE, pdfComoArchivo: false, maxTokens: 300_000, minimoSecundario: 1_000 };
+
+  it("incluye muestras de los 222 documentos y reserva más texto al documento técnico", async () => {
+    const anexo = await entrada(txt("encuesta.txt", 12_000));
+    const central = { ...await entrada(txt("DTS.txt", 45_000)), prioritario: true };
+    const docs = [central, ...Array.from({ length: 221 }, () => anexo)];
+    const { cobertura, partes, omitidos } = await partesDeExpediente(docs, presupuesto, "una evaluación");
+    expect(omitidos).toEqual([]);
+    expect(cobertura).toEqual(Array(222).fill("recortado"));
+    expect((partes[1] as { text: string }).text.length).toBeGreaterThan(5900);
+    expect((partes[3] as { text: string }).text.length).toBeLessThan(4500);
+    const menor = await partesDeExpediente(docs, { ...presupuesto, maxTokens: 200_000 }, "una evaluación");
+    expect(menor.cobertura[0]).toBe("recortado");
+    expect(menor.omitidos.length).toBeGreaterThan(0);
+  });
+
+  it("distingue una imagen sin OCR, una referencia y un texto del mismo nombre", async () => {
+    const imagen = await entrada({ nombre: "foto.png", mimeType: "image/png", contenido: new Uint8Array([1]) });
+    const doc = await entrada(txt("acta.txt", 300));
+    const { cobertura } = await partesDeExpediente([imagen, { ...doc, referencia: "Manual" }, doc], presupuesto, "una evaluación");
+    expect(cobertura).toEqual(["sin_texto", "referencia", "texto"]);
+    expect(imagen.descargar).not.toHaveBeenCalled();
+  });
+});

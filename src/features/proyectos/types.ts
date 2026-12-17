@@ -15,6 +15,7 @@ export type DocumentoVisor = {
   mimeType: string;
   tamanoBytes: number;
   esReferencia?: boolean;
+  cobertura?: ProyectoDetalle["evaluaciones"][number]["versiones"][number]["cobertura"];
   /** De dónde viene. Sin él, se trata como subido a mano. */
   origen?: OrigenDocumento;
   /** Viene de Drive y su archivo ya no está en la carpeta: el equipo decide si lo conserva. */

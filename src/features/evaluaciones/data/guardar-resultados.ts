@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
+import { type EvaluacionVersion, evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ComprobacionConsolidada, SalidaConsolidada } from "../domain/consolidar";
@@ -65,7 +65,7 @@ export async function guardarResultados({
   /** Huella de los insumos evaluados (`huellaEvaluacion`). */
   huella: string | null;
   /** Versión de cada documento que entró a la evaluación, con su nombre de entonces. */
-  versiones: { versionId: string; nombre: string }[];
+  versiones: { versionId: string; nombre: string; cobertura?: EvaluacionVersion["cobertura"] }[];
 }) {
   const proyecto = await db.query.proyectos.findFirst({
     where: eq(proyectos.id, proyectoId),
@@ -126,11 +126,15 @@ export async function guardarResultados({
           ).map((v) => v.id),
         )
       : new Set<string>();
-    // Los omitidos se citan por nombre: un documento que no cupo no se leyó.
+    // Solo las corridas anteriores al registro de cobertura necesitan comparar por nombre.
     const omitidosSet = new Set(omitidos);
     const leidas = versiones
       .filter((v) => existentes.has(v.versionId))
-      .map((v) => ({ evaluacionId, ...v, leida: !omitidosSet.has(v.nombre) }));
+      .map((v) => ({
+        evaluacionId,
+        ...v,
+        leida: v.cobertura ? ["texto", "archivo", "recortado"].includes(v.cobertura) : !omitidosSet.has(v.nombre),
+      }));
     if (leidas.length > 0) await tx.insert(evaluacionVersiones).values(leidas);
     await tx
       .update(evaluaciones)

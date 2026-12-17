@@ -1,0 +1,1 @@
+ALTER TABLE "evaluacion_versiones" ADD COLUMN "cobertura" text;

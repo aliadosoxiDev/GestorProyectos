@@ -147,7 +147,9 @@ export const evaluacionVersiones = pgTable(
       .references(() => versionesDocumento.id, { onDelete: "cascade" }),
     /** Nombre del documento al evaluar: los soportes de los resultados lo citan así, y en Drive puede cambiar. */
     nombre: text("nombre").notNull(),
-    /** False si no cupo en la llamada y el agente no lo leyó (`documentosOmitidos`). */
+    /** Qué recibió el modelo en la primera corrida. Nulo para evaluaciones anteriores. */
+    cobertura: text("cobertura", { enum: ["texto", "archivo", "recortado", "omitido", "sin_texto", "referencia"] }),
+    /** Indica si se envió contenido de esta versión, aunque fuera parcial. */
     leida: boolean("leida").notNull(),
   },
   (t) => [primaryKey({ columns: [t.evaluacionId, t.versionId] }), index("evaluacion_versiones_version_idx").on(t.versionId)],

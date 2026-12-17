@@ -242,6 +242,7 @@ describe("guardarResultados contra Postgres", () => {
   it("registra las versiones que leyó, marca las omitidas y descarta las que ya no existen", async () => {
     const { proyecto, evaluacion } = await preparar();
     const leido = await crearDocumentoConVersion(proyecto.id, "mga.pdf");
+    const parcial = await crearDocumentoConVersion(proyecto.id, "anexos.pdf");
     const omitido = await crearDocumentoConVersion(proyecto.id, "anexos.pdf");
     const base = {
       evaluacionId: evaluacion.id,
@@ -254,6 +255,7 @@ describe("guardarResultados contra Postgres", () => {
       huella: null,
       versiones: [
         { versionId: leido.versionId, nombre: "mga.pdf" },
+        { versionId: parcial.versionId, nombre: "anexos.pdf", cobertura: "recortado" as const },
         { versionId: omitido.versionId, nombre: "anexos.pdf" },
         { versionId: crypto.randomUUID(), nombre: "borrado.pdf" },
       ],
@@ -264,8 +266,10 @@ describe("guardarResultados contra Postgres", () => {
     await guardarResultados(base);
 
     const filas = await db.select().from(evaluacionVersiones).where(eq(evaluacionVersiones.evaluacionId, evaluacion.id));
+    expect(filas.find((v) => v.versionId === parcial.versionId)).toMatchObject({ cobertura: "recortado", leida: true });
     expect(filas.map((f) => [f.nombre, f.leida]).sort()).toEqual([
       ["anexos.pdf", false],
+      ["anexos.pdf", true],
       ["mga.pdf", true],
     ]);
   });

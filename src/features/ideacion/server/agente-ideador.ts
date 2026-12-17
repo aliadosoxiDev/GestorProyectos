@@ -170,10 +170,9 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   const presupuesto = await presupuestoExpediente();
   const referencia = await referenciaIdeacion(proyecto, proyecto.lineaInversion, Math.floor(presupuesto.maxTokens * 0.3));
 
-  const { partes: partesDocumentos, omitidos } =
-    documentos.length > 0
-      ? await partesDeExpediente(documentos, { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens }, "una ideación")
-      : { partes: [], omitidos: [] };
+  const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
+    documentos, { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens }, "una ideación",
+  );
   // La segunda ronda relee lo mismo desde el caché.
   const ultima = partesDocumentos.at(-1);
   if (ultima) ultima.providerOptions = CACHE;
@@ -258,7 +257,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         modelo: idModelo,
         omitidos,
         leidos: {
-          documentos: documentos.map((d) => d.nombre).filter((n) => !omitidos.includes(n)),
+          documentos: documentos.filter((_, i) => ["texto", "archivo", "recortado"].includes(cobertura[i])).map((d) => d.nombre),
           referencia: [...new Set(referencia.titulos)],
         },
         usage: {
