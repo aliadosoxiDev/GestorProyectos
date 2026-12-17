@@ -5,7 +5,7 @@ import { guardarMensaje } from "@/features/chat/data/guardar-mensaje";
 import { listarMensajes } from "@/features/chat/data/listar-mensajes";
 import { obtenerContexto } from "@/features/chat/data/obtener-contexto";
 import { leerTurnoChat } from "@/features/chat/server/leer-turno";
-import { MAX_HISTORIAL, prepararExpediente, responder } from "@/features/chat/server/responder";
+import { ambitoProyecto, MAX_HISTORIAL, prepararExpediente, responder } from "@/features/chat/server/responder";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { requireUser } from "@/lib/auth";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
@@ -53,21 +53,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
 
   const { respuesta, terminado } = await responder({
     contexto: expediente.mensaje,
-    ambito: {
-      tipo: "proyecto",
-      textos: expediente.textos,
-      sinTexto: expediente.sinTexto,
-      grande: expediente.grande,
-      documentos: proyecto.documentos,
-      modalidad: proyecto.modalidad,
-      estadoEtapa: {
-        estadoProyecto: proyecto.estado,
-        tieneDocumentos: proyecto.documentos.length > 0,
-        estadoIdeacion: proyecto.ideaciones?.[0]?.estado ?? null,
-        estadoEvaluacion: proyecto.evaluaciones?.[0]?.estado ?? null,
-        estadoFormulacion: proyecto.formulaciones?.[0]?.estado ?? null,
-      },
-    },
+    ambito: ambitoProyecto(proyecto, expediente),
     conversacionId,
     usuarioId: usuario.id,
     mensajes,

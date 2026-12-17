@@ -15,6 +15,8 @@ cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba 
 de tokens. En este modo no se extrae nada al preparar el turno: se busca en el texto ya guardado
 y `leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Como todo el texto
 llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EXPEDIENTE_GRANDE`).
+`pnpm eval:chat` mide este modo con preguntas de respuesta conocida (ver
+[la guía](../operaciones/eval-chat.md)).
 
 ## Consulta por tramos
 

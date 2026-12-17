@@ -66,6 +66,7 @@ se crea con su primer documento.
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
 - [Quién entra a la app y quién administra](operaciones/accesos.md)
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
+- [Medir el chat de proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
 
 ### Decisiones
 

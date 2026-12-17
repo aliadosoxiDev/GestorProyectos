@@ -327,6 +327,28 @@ export type AmbitoChat =
     }
   | { tipo: "cartera" };
 
+/** El ámbito de un chat de proyecto: el expediente preparado y el estado de sus etapas. */
+export function ambitoProyecto(
+  proyecto: ContextoProyecto,
+  expediente: Awaited<ReturnType<typeof prepararExpediente>>,
+): AmbitoChat {
+  return {
+    tipo: "proyecto",
+    textos: expediente.textos,
+    sinTexto: expediente.sinTexto,
+    grande: expediente.grande,
+    documentos: proyecto.documentos,
+    modalidad: proyecto.modalidad,
+    estadoEtapa: {
+      estadoProyecto: proyecto.estado,
+      tieneDocumentos: proyecto.documentos.length > 0,
+      estadoIdeacion: proyecto.ideaciones?.[0]?.estado ?? null,
+      estadoEvaluacion: proyecto.evaluaciones?.[0]?.estado ?? null,
+      estadoFormulacion: proyecto.formulaciones?.[0]?.estado ?? null,
+    },
+  };
+}
+
 /** Instrucciones, herramientas y nombre de la traza según el ámbito. */
 function configuracion(ambito: AmbitoChat) {
   return ambito.tipo === "proyecto"
@@ -343,63 +365,75 @@ function configuracion(ambito: AmbitoChat) {
     : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, pasos: MAX_PASOS, herramientas: herramientasCartera() };
 }
 
-/**
- * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
- * persona cierre la pantalla antes. `terminado` se resuelve cuando la
- * respuesta quedó guardada: la ruta lo espera con `after()`.
- */
-export async function responder({
-  contexto,
-  ambito,
-  conversacionId,
-  usuarioId,
-  mensajes,
-  modelo: modeloElegido,
-  esfuerzo: esfuerzoElegido,
-}: {
+/** Lo que llega a un turno: el contexto, el ámbito, el historial y la elección de la barra. */
+export type EntradaTurno = {
   /** Primer mensaje: lo que devuelve `prepararExpediente` o `prepararCartera`. */
   contexto: ModelMessage;
   /** Decide instrucciones y herramientas. En un proyecto, su modalidad decide qué normativa puede leer el chat. */
   ambito: AmbitoChat;
-  conversacionId: string;
-  usuarioId: string;
   /** Historial guardado, terminando en la pregunta nueva. */
   mensajes: UIMessage[];
   /** Id del modelo elegido en la barra. Si no es válido, se usa el de por defecto. */
   modelo?: string;
   /** Cuánto razona el modelo antes de responder. Si el modelo no lo distingue, se usa su nivel por defecto. */
   esfuerzo?: Esfuerzo;
-}) {
+};
+
+/**
+ * Lo que se le manda al modelo en un turno, sin `generarDocumento` (sube
+ * archivos a Storage). Lo usan `responder` y `pnpm eval:chat`, para que el
+ * eval mida las mismas instrucciones, herramientas y pasos que producción.
+ */
+export async function turnoChat({ contexto, ambito, mensajes, modelo: modeloElegido, esfuerzo: esfuerzoElegido }: EntradaTurno) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
   const { funcion, instrucciones: base, pasos, herramientas } = configuracion(ambito);
   const instrucciones = `${base}\n\n${REGLAS_DOCUMENTOS}`;
-  const documentos = documentosDelTurno({ usuarioId });
   const historial = await convertToModelMessages(mensajes.slice(-MAX_HISTORIAL).map(soloTexto));
   // Segundo punto de caché: la conversación hasta aquí, para el turno siguiente.
   const ultimo = historial.at(-1);
   if (ultimo) ultimo.providerOptions = CACHE;
+  return {
+    idModelo,
+    funcion,
+    pasos,
+    herramientas,
+    opciones: {
+      model: modelo,
+      instructions: instrucciones,
+      messages: [contexto, ...historial],
+      stopWhen: isStepCount(pasos),
+      // El último paso va sin herramientas: si el modelo se gastó los demás
+      // buscando en la biblioteca, igual responde con lo que leyó en vez de
+      // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
+      prepareStep: ({ stepNumber, messages }: { stepNumber: number; messages: ModelMessage[] }) =>
+        stepNumber === pasos - 1 ? pasoFinal(instrucciones, messages) : {},
+      maxOutputTokens: 8_000,
+      // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
+      // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
+      reasoning: esfuerzo,
+      providerOptions: opcionesAnthropic({ effort: esfuerzo }),
+      telemetry: { functionId: funcion },
+    },
+  };
+}
+
+/**
+ * Responde la pregunta en vivo y guarda la respuesta al terminar, aunque la
+ * persona cierre la pantalla antes. `terminado` se resuelve cuando la
+ * respuesta quedó guardada: la ruta lo espera con `after()`.
+ */
+export async function responder({
+  conversacionId,
+  usuarioId,
+  ...entrada
+}: EntradaTurno & { conversacionId: string; usuarioId: string }) {
+  const { mensajes } = entrada;
+  const { idModelo, funcion, herramientas, opciones } = await turnoChat(entrada);
+  const documentos = documentosDelTurno({ usuarioId });
 
   const result = propagateAttributes(
     { traceName: funcion, sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
-    () =>
-      streamText({
-        model: modelo,
-        instructions: instrucciones,
-        messages: [contexto, ...historial],
-        tools: { ...herramientas, generarDocumento: documentos.generarDocumento },
-        stopWhen: isStepCount(pasos),
-        // El último paso va sin herramientas: si el modelo se gastó los demás
-        // buscando en la biblioteca, igual responde con lo que leyó en vez de
-        // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
-        prepareStep: ({ stepNumber, messages }) =>
-          stepNumber === pasos - 1 ? pasoFinal(instrucciones, messages) : {},
-        maxOutputTokens: 8_000,
-        // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
-        // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
-        reasoning: esfuerzo,
-        providerOptions: opcionesAnthropic({ effort: esfuerzo }),
-        telemetry: { functionId: funcion },
-      }),
+    () => streamText({ ...opciones, tools: { ...herramientas, generarDocumento: documentos.generarDocumento } }),
   );
 
   // Si el expediente no cabe en la ventana de contexto, el proveedor lo dice

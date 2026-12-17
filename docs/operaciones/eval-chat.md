@@ -1,0 +1,77 @@
+# Medir el chat de proyecto con preguntas de respuesta conocida
+
+`pnpm eval:chat` hace preguntas a Hugo sobre un proyecto real y comprueba si la respuesta trae
+lo que se sabe que es correcto. Sirve para cambiar las herramientas del expediente, las
+instrucciones o el modelo sin depender de una conversación suelta: el arreglo de hoy no debe
+romper la pregunta de ayer.
+
+Cada pregunta abre una conversación nueva con las mismas instrucciones, herramientas y pasos
+que la app (`turnoChat` en `src/features/chat/server/responder.ts`). No guarda mensajes. Abrir
+un documento sin texto lo extrae y lo guarda, igual que en la app.
+
+## Los casos
+
+Un JSON con el proyecto y las preguntas. El formato lo valida `casosChat` en
+`scripts/calificar-respuesta.ts`:
+
+```json
+{
+  "proyectoId": "6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f",
+  "preguntas": [
+    {
+      "id": "sedes-quinchia",
+      "pregunta": "¿Cuántas sedes educativas de Quinchía aparecen en la encuesta diagnóstica?",
+      "debeIncluir": ["23"],
+      "nota": "Contadas a mano en la tabla de sedes de la encuesta de Quinchía"
+    },
+    {
+      "id": "guatica-tablas",
+      "pregunta": "¿Qué nivel de velocidad reportan las sedes de Guática?",
+      "debeIncluir": [["Guática", "Guatica"]],
+      "noDebeIncluir": ["en blanco", "sin diligenciar"]
+    }
+  ]
+}
+```
+
+- `debeIncluir`: lo que una respuesta correcta trae. Una lista dentro de la lista son formas
+  equivalentes, y basta una. Se compara sin tildes ni mayúsculas y como palabra completa: `23`
+  no aparece en `123` ni en `2.023`.
+- `noDebeIncluir`: lo que delata un error ya visto, como decir que una tabla con datos está en
+  blanco.
+- `nota`: de dónde sale la respuesta correcta, para quien revise el caso.
+
+Conviene que las respuestas sean cifras o nombres: la comparación es por texto y no entiende
+paráfrasis. Una pregunta sale de un fallo real cuando se puede, y su respuesta se comprueba en
+el documento antes de agregarla.
+
+Los casos del expediente de conectividad de Risaralda (222 documentos) están en
+`test/fixtures/chat-expediente-risaralda.json`. Salen de los fallos de diciembre de 2026 y sus
+respuestas se comprobaron en la matriz de 4 perfiles, las encuestas diagnósticas y el documento
+sobre la designación de velocidades. El `proyectoId` es el de la base local. Para correrlos contra
+producción, cambia el id por el del proyecto allí.
+
+## Cómo se corre
+
+```bash
+pnpm eval:chat casos.json                          # base de datos de .env.local
+CONFIRMAR_PRODUCCION=si pnpm eval:chat:prod casos.json   # el expediente de producción
+```
+
+Opciones:
+
+| Opción | Para qué |
+|---|---|
+| `--n 3` | Repite cada pregunta: el modelo no responde igual cada vez |
+| `--modelo id` | Un modelo de la barra del chat. Sin ella, el de por defecto |
+| `--esfuerzo medium` | `low`, `medium`, `high`, `xhigh` o `max` |
+| `--solo id` | Solo esa pregunta (repetible) |
+| `--salida reporte.json` | Guarda cada respuesta y cada llamada con su entrada y el tamaño del resultado |
+
+Por corrida reporta si es correcta, qué faltó o sobró, los segundos, los pasos (y si llegó al
+tope de `MAX_PASOS_EXPEDIENTE_GRANDE`), las herramientas que usó y los tokens. Al final da el
+total de correctas y los promedios.
+
+Gasta dinero: cada corrida es un turno completo del chat, de hasta 12 pasos con un expediente
+grande. `eval:chat:prod` solo lee proyectos de producción, pero usa las llaves de
+`.env.produccion` y registra trazas en su Langfuse.

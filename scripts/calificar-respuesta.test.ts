@@ -1,0 +1,50 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { calificar, casosChat, contieneTermino } from "./calificar-respuesta";
+
+describe("contieneTermino", () => {
+  it("compara sin tildes ni mayúsculas", () => {
+    expect(contieneTermino("Sedes de APIA: 14", "Apía")).toBe(true);
+    expect(contieneTermino("la sede La Virginia", "LA VIRGINIA")).toBe(true);
+  });
+
+  it("exige la cifra completa", () => {
+    expect(contieneTermino("Quinchía tiene 23 sedes.", "23")).toBe(true);
+    expect(contieneTermino("Quinchía tiene 123 sedes", "23")).toBe(false);
+    expect(contieneTermino("en 2.023 estudiantes", "2")).toBe(false);
+    expect(contieneTermino("(23)", "23")).toBe(true);
+  });
+});
+
+describe("calificar", () => {
+  const pregunta = { debeIncluir: ["23", ["Guática", "Guatica"]], noDebeIncluir: ["en blanco"] };
+
+  it("es correcta con todos los esperados y ningún prohibido", () => {
+    expect(calificar("Son 23 sedes. Guatica tiene datos.", pregunta)).toEqual({ correcta: true, faltantes: [], sobrantes: [] });
+  });
+
+  it("nombra lo que falta y lo que sobra", () => {
+    expect(calificar("Son 22 sedes y las tablas están en blanco.", pregunta)).toEqual({
+      correcta: false,
+      faltantes: ["23", "Guática o Guatica"],
+      sobrantes: ["en blanco"],
+    });
+  });
+});
+
+describe("casosChat", () => {
+  it("completa las listas que faltan", () => {
+    const casos = casosChat.parse({
+      proyectoId: "6a0c3d1e-2f4b-4c5d-8e9f-0a1b2c3d4e5f",
+      preguntas: [{ id: "a", pregunta: "¿Cuántas sedes?" }],
+    });
+    expect(casos.preguntas[0]).toMatchObject({ debeIncluir: [], noDebeIncluir: [] });
+  });
+
+  it("acepta los casos guardados del expediente de Risaralda, con ids únicos", () => {
+    const archivo = path.resolve(import.meta.dirname, "../test/fixtures/chat-expediente-risaralda.json");
+    const { preguntas } = casosChat.parse(JSON.parse(readFileSync(archivo, "utf8")));
+    expect(new Set(preguntas.map((p) => p.id)).size).toBe(preguntas.length);
+  });
+});

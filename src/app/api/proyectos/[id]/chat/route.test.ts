@@ -19,6 +19,7 @@ vi.mock("@/features/chat/data/listar-mensajes", () => ({ listarMensajes: m.lista
 vi.mock("@/features/chat/data/obtener-contexto", () => ({ obtenerContexto: m.obtenerContexto }));
 vi.mock("@/features/chat/server/responder", () => ({
   MAX_HISTORIAL: 20,
+  ambitoProyecto: () => ({ tipo: "proyecto" }),
   prepararExpediente: m.prepararExpediente,
   responder: m.responder,
 }));

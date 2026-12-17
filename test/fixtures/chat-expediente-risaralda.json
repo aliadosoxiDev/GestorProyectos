@@ -1,0 +1,76 @@
+{
+  "proyectoId": "6e3ec71f-06e2-4e05-bd91-573e88bf08eb",
+  "preguntas": [
+    {
+      "id": "encuestas-cuantas",
+      "pregunta": "¿Cuántas encuestas diagnósticas por municipio hay en el expediente?",
+      "debeIncluir": [["12", "doce"]],
+      "nota": "Serie ENCUESTA DIAGNÓSTICA_F, una por municipio. Mide si el inventario agrupa la serie."
+    },
+    {
+      "id": "quinchia-sedes",
+      "pregunta": "Según la encuesta diagnóstica de Quinchía, ¿cuántas sedes educativas tiene el municipio y cuántas están focalizadas en el proyecto?",
+      "debeIncluir": ["85", "26"],
+      "nota": "Párrafo de Educación en el municipio: 85 sedes (6 urbanas, 79 rurales), 26 focalizadas. Un dato que se encuentra con una búsqueda."
+    },
+    {
+      "id": "quinchia-velocidad-nula",
+      "pregunta": "En la encuesta diagnóstica de Quinchía, ¿qué sedes focalizadas reportan velocidad de Internet nula?",
+      "debeIncluir": ["Alto Chuscal", "Santa Teresita", "Miracampos", "Punta de Lanza", "Opirama", "Santa Elena", "Mapura"],
+      "nota": "Ocho tablas de velocidad, 48 sedes listadas, 11 con Nula y 7 de ellas focalizadas. El fallo de diciembre: Hugo contó menos de la mitad."
+    },
+    {
+      "id": "guatica-velocidad-nula",
+      "pregunta": "En la encuesta diagnóstica de Guática, ¿qué sedes reportan velocidad de Internet nula?",
+      "debeIncluir": ["Juan XXIII", "Nuestra Señora del Carmen", "Santa Teresita", "Yarumal", "Tauma", "La Manuelita"],
+      "nota": "Tres de las cinco tablas de velocidad están vacías y una trae 9 sedes. En diciembre Hugo dijo que Guática tenía las tablas en blanco."
+    },
+    {
+      "id": "virginia-sedes-matriz",
+      "pregunta": "En la matriz de matrícula y dotación de 4 perfiles, ¿cuántas sedes de La Virginia hay y cuáles son?",
+      "debeIncluir": [
+        ["9", "nueve"],
+        "Bernardo Arias Trujillo",
+        "Pedro Pablo Bello",
+        "Bienestar Rural",
+        "Gabriela Mistral",
+        "Alfonso Lopez",
+        "Presentación",
+        "Los Libertadores",
+        "General Santander",
+        "Manuelita Saenz"
+      ],
+      "nota": "Matricula_y_Dotacion_4Perfiles-v3.xlsx, 306 filas. El fallo de diciembre: casi cuatro minutos leyendo la hoja por tramos."
+    },
+    {
+      "id": "virginia-bienestar-velocidad",
+      "pregunta": "¿Qué velocidad asigna la matriz de 4 perfiles a la sede Bachillerato en Bienestar Rural de La Virginia y con qué tecnología?",
+      "debeIncluir": ["20", "Radio"],
+      "nota": "Columnas VEL_4P y TEC_4P de la matriz. Las columnas son siglas."
+    },
+    {
+      "id": "pueblo-rico-matricula",
+      "pregunta": "Según la matriz de 4 perfiles, ¿cuántas sedes de Pueblo Rico hay y cuál es su matrícula total?",
+      "debeIncluir": ["45", ["3255", "3.255", "3,255"]],
+      "nota": "Suma de MATRICULA en 45 filas. Mide si Hugo suma bien una columna larga."
+    },
+    {
+      "id": "santa-rosa-equipos",
+      "pregunta": "¿Cuántos equipos nuevos asigna la matriz de 4 perfiles a las sedes de Santa Rosa de Cabal en total?",
+      "debeIncluir": ["602"],
+      "nota": "Suma de Equipos asignados en 45 filas, con los blancos como 0."
+    },
+    {
+      "id": "perfil-20-mbps",
+      "pregunta": "¿Cuántas sedes quedan en el perfil de 20 Mbps?",
+      "debeIncluir": ["127"],
+      "nota": "Tabla del documento SOBRE LA DESIGNACION DE VELOCIDADES, que coincide con contar VEL_4P = 20 en la matriz."
+    },
+    {
+      "id": "totales-proyecto",
+      "pregunta": "¿Cuántas sedes, cuánta matrícula y cuántos equipos nuevos cubre el proyecto en total según la matriz de 4 perfiles?",
+      "debeIncluir": ["306", ["30216", "30.216", "30,216"], ["2300", "2.300", "2,300"]],
+      "nota": "Fila TOTAL del documento sobre las velocidades, o la suma de la matriz."
+    }
+  ]
+}
