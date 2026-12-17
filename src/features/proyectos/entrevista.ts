@@ -20,20 +20,79 @@ export const turnoSchema = z.object({
 });
 export type Turno = z.infer<typeof turnoSchema>;
 
+const cambioSchema = z.object({
+  campo: z.enum(CAMPOS_LECTURA).exclude(["descripcion"]),
+  valor: z.string(),
+  sugerido: z.boolean(),
+});
+
 export const respuestaSchema = z.object({
   texto: z.string(),
   opciones: z.array(z.string()),
   estado: z.enum(ESTADOS_INICIALES).nullable(),
   origen: z.enum(ORIGENES).nullable(),
   formuladoPor: z.string().nullable(),
-  descripcion: z.string().describe("Descripción completa y actualizada para guardar. Incluye el problema, la población y un párrafo de alcance con lo incluido y excluido. Si no hay información, cadena vacía."),
-  cambios: z.array(z.object({
-    campo: z.enum(CAMPOS_LECTURA).exclude(["descripcion"]),
-    valor: z.string(),
-    sugerido: z.boolean(),
-  })),
+  descripcion: z.string(),
+  cambios: z.array(cambioSchema),
 });
 export type Respuesta = z.infer<typeof respuestaSchema>;
+
+/**
+ * Etapa con el nombre que ve la persona. El estado `expediente` se llama
+ * Estructuración en la interfaz, y con ese identificador el modelo devolvía
+ * `ideacion` aunque escribiera "sigue en estructuración".
+ */
+const ETAPA_A_ESTADO = {
+  ideacion: "ideacion",
+  estructuracion: "expediente",
+  formulacion: "en_formulacion",
+} as const satisfies Record<string, (typeof ESTADOS_INICIALES)[number]>;
+const ETAPAS = Object.keys(ETAPA_A_ESTADO) as (keyof typeof ETAPA_A_ESTADO)[];
+
+/** Lo que escribe el modelo. Las claves van en este orden en el JSON: `cambios` queda al final. */
+export const salidaHugoSchema = z.object({
+  texto: z.string(),
+  opciones: z.array(z.string()),
+  etapa: z.enum(ETAPAS).nullable().describe("null mientras la persona no haya dicho en qué etapa va"),
+  origen: z.enum(ORIGENES).nullable(),
+  formuladoPor: z.string().nullable(),
+  descripcion: z.string().describe("Descripción completa y actualizada para guardar. Incluye el problema, la población y un párrafo de alcance con lo incluido y excluido. Si no hay información, cadena vacía."),
+  cambios: z.array(cambioSchema).describe("Solo los campos que cambian en este turno, cada uno una vez"),
+});
+export type SalidaHugo = z.infer<typeof salidaHugoSchema>;
+
+/** Traduce la etapa y deja un cambio por campo: el primero, sin valores vacíos. */
+export function respuestaDeSalida({ etapa, cambios, ...resto }: SalidaHugo): Respuesta {
+  const vistos = new Set<string>();
+  return {
+    ...resto,
+    estado: etapa ? ETAPA_A_ESTADO[etapa] : null,
+    cambios: cambios.filter((c) => {
+      if (!c.valor.trim() || vistos.has(c.campo)) return false;
+      vistos.add(c.campo);
+      return true;
+    }),
+  };
+}
+
+/**
+ * Rescata una salida que se cortó en el tope de tokens. Solo sirve si el corte
+ * cayó dentro de `cambios`, que va al final: así el texto y la descripción
+ * están completos. El último cambio puede venir truncado y se descarta.
+ */
+export function salidaCortada(parcial: unknown): SalidaHugo | null {
+  if (!parcial || typeof parcial !== "object" || !Array.isArray((parcial as { cambios?: unknown }).cambios)) return null;
+  const { cambios, ...resto } = parcial as { cambios: unknown[] };
+  const cabecera = salidaHugoSchema.omit({ cambios: true }).safeParse(resto);
+  if (!cabecera.success || !cabecera.data.texto.trim()) return null;
+  return {
+    ...cabecera.data,
+    cambios: cambios.slice(0, -1).flatMap((c) => {
+      const cambio = cambioSchema.safeParse(c);
+      return cambio.success ? [cambio.data] : [];
+    }),
+  };
+}
 
 /** En borradores antiguos el nombre puede estar solo en la conversación. Se ofrece para confirmación manual. */
 export function nombreEnConversacion(mensajes: Mensaje[]) {

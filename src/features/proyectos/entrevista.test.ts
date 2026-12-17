@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { guardarBorrador, leerBorrador, type Borrador } from "./components/asistente/borrador";
 import { DATOS_VACIOS, progresoFicha } from "./components/asistente/formulario";
 import type { ValorLectura } from "./lectura-expediente";
-import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, sugerenciasBreves } from "./entrevista";
+import { parsePartialJson } from "ai";
+import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, respuestaDeSalida, salidaCortada, sugerenciasBreves, type SalidaHugo } from "./entrevista";
 
 describe("entrevista de proyecto", () => {
   it("presenta una pregunta por turno aunque el modelo mezcle temas", () => {
@@ -25,6 +26,41 @@ describe("entrevista de proyecto", () => {
     expect(ficha).toEqual({ descripcion: "Falta agua potable. Se instalarán filtros.", nombre: "Agua potable en Istmina", departamento: "Chocó", municipios: ["Istmina"] });
     expect(fuentes.nombre).toBe("Sugerencia de Hugo");
     expect(fuentes.municipios).toBe("Tu respuesta");
+  });
+
+  const salida: SalidaHugo = {
+    texto: "Queda registrado que Aliados Oxi ideó el proyecto. ¿Revisamos la ficha?",
+    opciones: ["Sí, revisemos"],
+    etapa: "estructuracion",
+    origen: "propio",
+    formuladoPor: "Aliados Oxi",
+    descripcion: "Conectividad escolar en Risaralda.",
+    cambios: [],
+  };
+
+  it("traduce la etapa visible al estado y deja un cambio por campo", () => {
+    const respuesta = respuestaDeSalida({ ...salida, cambios: [
+      { campo: "nombre", valor: "Conectividad escolar en Risaralda", sugerido: false },
+      { campo: "opcion", valor: "", sugerido: false },
+      { campo: "nombre", valor: "Otro nombre", sugerido: false },
+    ] });
+    expect(respuesta.estado).toBe("expediente");
+    expect(respuesta.cambios).toEqual([{ campo: "nombre", valor: "Conectividad escolar en Risaralda", sugerido: false }]);
+    expect(respuestaDeSalida({ ...salida, etapa: "formulacion" }).estado).toBe("en_formulacion");
+    expect(respuestaDeSalida({ ...salida, etapa: null }).estado).toBeNull();
+  });
+
+  it("rescata la respuesta cuando el modelo repite cambios hasta el tope de tokens", async () => {
+    const cambio = '{"campo":"nombre","valor":"Conectividad escolar en Risaralda","sugerido":false}';
+    const cortado = `${JSON.stringify(salida).slice(0, -3)}[${Array(40).fill(cambio).join(",")},{"campo":"nombre","valor":"Conectiv`;
+    const rescate = salidaCortada((await parsePartialJson(cortado)).value);
+    expect(rescate).toMatchObject({ texto: salida.texto, etapa: "estructuracion", origen: "propio" });
+    expect(respuestaDeSalida(rescate!).cambios).toEqual([JSON.parse(cambio)]);
+  });
+
+  it("no rescata una salida cortada antes de terminar el texto o la descripción", async () => {
+    const cortado = `${JSON.stringify(salida).slice(0, JSON.stringify(salida).indexOf('"descripcion"') + 30)}`;
+    expect(salidaCortada((await parsePartialJson(cortado)).value)).toBeNull();
   });
 });
 
