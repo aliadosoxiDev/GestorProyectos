@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { aplicarLotes, ExpedienteCambiadoError, leerLote, MAX_HOJA_POR_LOTES, planearLotes, vaPorLotes, verificarPlan } from "./lotes";
+import { aplicarLotes, ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "./lotes";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 
 const { env, insumos, entradas, filas, generar, presupuesto } = vi.hoisted(() => ({
@@ -60,17 +60,31 @@ it("lee 222 soportes en lotes, recupera el cierre de todos y respeta el presupue
   expect(generar).toHaveBeenCalledTimes(14);
 });
 
-it("no lee por lotes las hojas de cálculo enormes", async () => {
+it("lee por lotes los libros enormes compactados, con la cotización y sin el catálogo", async () => {
   const originales = preparar(222);
-  const hoja = (nombre: string, caracteres: number): DocumentoEntrada => ({
-    ...originales[0], nombre, mimeType: "application/octet-stream", extraido: { estado: "texto", paginas: 0, texto: "x | ".repeat(caracteres / 4) },
+  const catalogo = `## Hoja: Segmento 1\nCódigo | Producto | Precio\n${"1001 | Mesa | 350.000\n".repeat(30_000)}`;
+  const cotizacion = `## Hoja: Cotizacion\nNo. | Item | Cantidad\n${"1 | Mueble aula TIM | 5\n".repeat(600)}Valor total cotización`;
+  const libro = `${catalogo}\n\n${cotizacion}`;
+  originales[0] = { ...originales[0], nombre: "232.amp-conectividad4g.xlsb", mimeType: "application/octet-stream", extraido: { estado: "texto", paginas: 0, texto: libro } };
+  const datos = await insumos();
+  datos.documentos[0].nombre = "232.amp-conectividad4g.xlsb";
+  datos.documentos[0].texto.texto = libro;
+  filas.mockImplementation((_: string, ids: string[]) => ids.map((id) => ({
+    versionId: id, nombre: datos.documentos[Number(id)].nombre, mimeType: id === "0" ? "application/octet-stream" : "text/plain",
+    texto: datos.documentos[Number(id)].texto.texto,
+  })));
+  generar.mockImplementation(({ prompt }: { prompt: string }) => {
+    const { segmentos } = JSON.parse(prompt) as { segmentos: { segmento: number }[] };
+    return { finishReason: "stop", totalUsage: {}, output: { segmentos: segmentos.map(({ segmento }) => ({ segmento, evidencias: [] })) } };
   });
-  originales[0] = hoja("catalogo precios.xlsb", MAX_HOJA_POR_LOTES + 4);
-  originales[1] = hoja("matriz 4 perfiles.xlsx", 40_000);
   const plan = (await planearLotes("p"))!;
-  expect(plan.fuentes.map((f) => f.versionId)).not.toContain("0");
-  expect(plan.fuentes.map((f) => f.versionId)).toContain("1");
-  expect(vaPorLotes({ mimeType: "application/pdf", nombre: "segmento.pdf" }, 1_000_000)).toBe(true);
+  const fuente = plan.fuentes.find((f) => f.versionId === "0")!;
+  expect(fuente.longitud).toBeLessThan(40_000);
+  const lecturas = await Promise.all(plan.lotes.map((lote) => leerLote("p", plan, lote)));
+  const textos = generar.mock.calls.map(([{ prompt }]) => prompt as string).join("");
+  expect(textos).toContain("Valor total cotización");
+  expect(textos).not.toContain("1001 | Mesa | 350.000\\n1001");
+  expect(lecturas).toHaveLength(plan.lotes.length);
 });
 
 it("detiene la lectura si cambian las versiones o el texto", async () => {

@@ -153,12 +153,35 @@ y calcula cuánto cabe después de la normativa. Si todo el texto cabe se conser
 corridas habituales. Si hay textos que se recortarían por espacio o formato, se envía su
 contenido extraído completo en lotes de hasta 180.000 caracteres y 24 segmentos. Los
 soportes que caben completos pasan directamente al dictamen. Las copias de biblioteca
-y los archivos sin texto quedan fuera de la lectura previa, y también las hojas de cálculo
-de más de 300.000 caracteres (`MAX_HOJA_POR_LOTES`): son catálogos y modelos de precios de
-miles de filas que el dictamen ve recortados y Hugo consulta por filas con
-`leerTablasExpediente` y `calcularTablasExpediente`. En el expediente de Risaralda (222
-documentos, 57,9 millones de caracteres) la lectura previa habría sido de 331 lotes. Sin las
-copias repetidas y sin esas hojas baja a unos 30.
+y los archivos sin texto quedan fuera de la lectura previa. En el expediente de Risaralda
+(222 documentos, 57,9 millones de caracteres) la lectura previa habría sido de 331 lotes.
+
+## Libros de hoja de cálculo grandes en la evaluación
+
+Un libro de más de 300.000 caracteres (`MAX_LIBRO_COMPLETO`) llega compactado a la lectura
+por lotes y al dictamen. Lo hace `compactarLibro` en
+`src/features/evaluaciones/domain/libro-compacto.ts`. Casi siempre es una cotización del Acuerdo
+Marco de Precios o un modelo de precios. El simulador del acuerdo marco pone la cotización
+del proyecto en unas pestañas pequeñas (`Cotizacion`, `ResumenCotizacion`, `SolCotizacion`)
+y el catálogo completo en otras de 100.000 filas. En Risaralda, `232.amp-conectividad4g` tenía
+41.000 caracteres de cotización y 10,8 millones de catálogo. El dictamen recibía unos 3.000
+caracteres del inicio, que eran listas de validación.
+
+Las pestañas se resumen de la mayor a la menor hasta que el libro cabe. Cada resumida queda
+con su nombre, tamaño, número de filas y encabezado, al final del texto. De las enteras van
+primero las de cotización, resumen, totales o presupuesto (por el nombre) y luego las demás
+de la menor a la mayor, porque el inicio es lo que siempre ve el dictamen. El texto guardado
+no cambia: el chat sigue consultando el catálogo con `leerTablasExpediente`. Con eso los
+libros de Risaralda bajan de 11 millones a entre 150.000 y 270.000 caracteres y entran en
+la lectura por lotes. La cobertura marca como recortado un libro compactado aunque su
+texto quepa. La compactación es una función del texto guardado, así que la lectura por
+lotes y el dictamen la aplican igual y sus posiciones y huellas coinciden.
+
+Las cotizaciones y precios son soportes prioritarios, como el documento técnico y el
+presupuesto (`soportePrioritario`). Un nombre con `amp` cuenta como cotización.
+
+Límite: qué pestaña se resume depende solo del tamaño. En un catálogo con una pestaña por
+departamento, la del departamento del proyecto puede quedar resumida.
 
 Cada lote es un paso durable y se leen hasta cinco a la vez. DeepSeek devuelve por
 segmento hasta ocho pares de bloque y requisito, o una lista vacía. Cada bloque contiene

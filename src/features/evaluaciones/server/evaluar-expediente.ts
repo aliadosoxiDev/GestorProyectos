@@ -2,6 +2,7 @@ import "server-only";
 import type { Requisito } from "@/db/schema";
 import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import { aplicarLotes, type LecturaLotes } from "./lotes";
+import { compactarEntradas } from "../domain/libro-compacto";
 import { descargarDocumento } from "@/lib/storage";
 import { evaluarCompletitud, type EntradaEvaluador } from "./agente-evaluador";
 
@@ -29,14 +30,16 @@ export async function evaluarExpediente({
   corrida?: number;
   lectura?: LecturaLotes;
 }) {
-  const entradas = await entradasExpediente(documentos, descargarDocumento);
+  // Los libros grandes llegan compactados, igual que a la lectura por lotes.
+  const { entradas, compactadas } = compactarEntradas(await entradasExpediente(documentos, descargarDocumento));
   const seleccion = lectura ? aplicarLotes(entradas, lectura) : entradas;
   const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios }, { corrida });
   if (resultado.finishReason !== "stop") {
     throw new Error(`El modelo terminó con finishReason=${resultado.finishReason}`);
   }
   const cobertura = resultado.cobertura.map((estado, i) => {
-    if (seleccion[i] === entradas[i]) return estado;
+    // Un libro con pestañas resumidas no llegó completo aunque su texto quepa.
+    if (seleccion[i] === entradas[i]) return compactadas[i] && estado === "texto" ? "recortado" as const : estado;
     if (estado !== "texto") throw new Error("La selección de evidencias no llegó íntegra al dictamen.");
     return "lotes" as const;
   });

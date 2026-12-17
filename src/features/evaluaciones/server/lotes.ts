@@ -6,7 +6,6 @@ import { modelo, muestreoDeterminista } from "@/lib/ai/models";
 import { limitesParaLotes, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { muestrasExpediente } from "@/lib/ai/muestras-expediente";
 import { huellaTexto } from "@/lib/ai/recuperacion";
-import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { descargarDocumento } from "@/lib/storage";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
@@ -14,6 +13,7 @@ import { obtenerInsumos } from "../data/obtener-insumos";
 import { textosLote } from "../data/textos-lote";
 import { comprobacionesDelProyecto } from "../domain/comprobaciones";
 import { bloques, dividirEnLotes, sintetizarTexto, validarSeleccion, type Hallazgo, type Segmento } from "../domain/lotes";
+import { compactarEntradas, textoParaEvaluar } from "../domain/libro-compacto";
 import { contextoEvaluacion, priorizarDocumento } from "./agente-evaluador";
 import { huellaEvaluacion } from "./huella";
 
@@ -45,19 +45,6 @@ export async function verificarPlan(insumos: Insumos, plan: PlanLotes) {
       await firma(insumos) !== plan.firma) throw new ExpedienteCambiadoError();
 }
 
-/**
- * Una hoja de cálculo con más texto que esto no se lee por lotes: son
- * catálogos y modelos de precios de miles de filas. En el expediente de
- * Risaralda, nueve eran el 90 % del texto y habrían costado más de 300 lotes.
- * El dictamen las ve recortadas, y Hugo las consulta por filas con
- * leerTablasExpediente y calcularTablasExpediente.
- */
-export const MAX_HOJA_POR_LOTES = 300_000;
-
-/** Si un soporte que no cabe en el dictamen se lee por lotes. */
-export const vaPorLotes = (d: { mimeType: string; nombre: string }, caracteres: number) =>
-  !(esHojaDeCalculo(d.mimeType, d.nombre) && caracteres > MAX_HOJA_POR_LOTES);
-
 /** El plan lleva el catálogo y las posiciones, nunca el texto de los soportes. */
 export async function planearLotes(proyectoId: string) {
   if (env.IA_PROVEEDOR !== "deepinfra") return null;
@@ -71,13 +58,14 @@ export async function planearLotes(proyectoId: string) {
       throw new Error("No se pudo fijar el texto de todas las versiones para evaluar.");
     }
   }
-  const entradas = await entradasExpediente(insumos.documentos, descargarDocumento);
+  // Los libros grandes llegan compactados, como en el dictamen (ver libro-compacto).
+  const { entradas } = compactarEntradas(await entradasExpediente(insumos.documentos, descargarDocumento));
   const { presupuesto } = await contextoEvaluacion(insumos.proyecto);
   const limites = limitesParaLotes(entradas.map(priorizarDocumento), presupuesto);
   const fuentes = entradas.flatMap((d, i) => {
     const limite = limites[i];
     const texto = d.extraido.texto;
-    if (limite === null || !texto || texto.length <= limite || !vaPorLotes(d, texto.length)) return [];
+    if (limite === null || !texto || texto.length <= limite) return [];
     return [{ versionId: insumos.documentos[i].versionId, longitud: texto.length, limite, huella: huellaTexto(texto) }];
   });
   if (!fuentes.length) return null;
@@ -109,8 +97,9 @@ export async function leerLote(proyectoId: string, plan: PlanLotes, lote: Segmen
   const segmentos = lote.map((parte, segmento) => {
     const doc = filas.find((d) => d.versionId === parte.versionId);
     const fuente = plan.fuentes.find((f) => f.versionId === parte.versionId);
-    if (!doc?.texto || huellaTexto(doc.texto) !== fuente?.huella) throw new ExpedienteCambiadoError();
-    return { segmento, nombre: doc.nombre, bloques: bloques(doc.texto, parte) };
+    const texto = doc?.texto && textoParaEvaluar(doc, doc.texto).texto;
+    if (!doc || !texto || huellaTexto(texto) !== fuente?.huella) throw new ExpedienteCambiadoError();
+    return { segmento, nombre: doc.nombre, bloques: bloques(texto, parte) };
   });
   const { output, finishReason, totalUsage } = await generateText({
     model: await modelo("evaluador"),

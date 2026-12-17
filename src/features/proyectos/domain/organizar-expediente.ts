@@ -16,10 +16,14 @@ export function categoriaDocumento(nombre: string) {
   if (/\b(encuestas?|diagnosticos?|diagnosticas?|caracterizacion)\b/.test(clave)) return "Diagnósticos y encuestas";
   if (/\b(certificados?|certificaciones?|certificacion|avales|aval)\b/.test(clave)) return "Certificados y avales";
   if (/\b(decretos?|resolucion|convenios?|acuerdos?)\b/.test(clave)) return "Documentos jurídicos";
-  if (/\b(cotizacion|cotizaciones|apu|precios)\b/.test(clave)) return "Cotizaciones y precios";
+  // "amp" es el Acuerdo Marco de Precios: su simulador genera la cotización del proyecto.
+  if (/\b(cotizacion|cotizaciones|apu|precios|amp)\b/.test(clave)) return "Cotizaciones y precios";
   return "Otros";
 }
 
+const CATEGORIAS_PRIORITARIAS = new Set(["Documentos técnicos", "Presupuestos y cronogramas", "Cotizaciones y precios"]);
+
+/** Los soportes centrales: el documento técnico, el presupuesto y las cotizaciones en que se basa. */
 export function soportePrioritario(nombre: string, categoria?: string) {
-  return [categoria, categoriaDocumento(nombre)].some((c) => c === "Documentos técnicos" || c === "Presupuestos y cronogramas");
+  return [categoria, categoriaDocumento(nombre)].some((c) => c !== undefined && CATEGORIAS_PRIORITARIAS.has(c));
 }
