@@ -4,7 +4,7 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { ToolSet } from "ai";
 import { z } from "zod";
 import { env } from "@/env";
-import { herramientasBusqueda, type RegistroBusquedaLocal } from "./busqueda-local";
+import { herramientasBusqueda, type RegistroBusquedaLocal } from "./herramientas/busqueda-local";
 import type { Presupuesto } from "./partes-documento";
 
 /**

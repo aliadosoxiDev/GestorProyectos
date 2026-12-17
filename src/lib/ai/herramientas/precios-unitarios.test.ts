@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import risaralda from "../../../contenido/precios-unitarios/risaralda.json";
+import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
 import { buscarItemsApu, consultarPreciosUnitarios, departamentoDe } from "./precios-unitarios";
 
 it("cada ítem cuadra con la suma de su análisis", () => {

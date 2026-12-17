@@ -23,7 +23,7 @@ para que el equipo lo abra y Hugo lo encuentre al buscar.
 
 ## Cómo se usa
 
-`src/lib/ai/acuerdos-marco.ts` ubica el municipio, busca los ítems por palabras o por código y
+`src/lib/ai/herramientas/acuerdos-marco.ts` ubica el municipio, busca los ítems por palabras o por código y
 devuelve hasta seis, cada uno con un identificador de evidencia. Por cada región que llega al
 municipio da el mínimo, la mediana y el máximo, y suma una fila con **todas las ofertas del
 municipio**. Ahí un proveedor que está en su región y en la nacional cuenta una vez, con su menor

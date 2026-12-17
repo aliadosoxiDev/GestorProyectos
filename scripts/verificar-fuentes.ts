@@ -1,4 +1,4 @@
-import { revisarFuentesInversion } from "../src/lib/ai/inversion-publica";
+import { revisarFuentesInversion } from "../src/lib/ai/herramientas/inversion-publica";
 
 async function verificar() {
   const fuentes = await revisarFuentesInversion();

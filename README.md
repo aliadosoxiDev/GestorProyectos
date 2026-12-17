@@ -33,7 +33,7 @@ src/
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
-    ai/                     Modelos por rol (`models.ts`), modelos elegibles en el chat y los agentes, búsqueda en internet y reparto del expediente
+    ai/                     Modelos por rol (`models.ts`), modelos elegibles, OCR, reparto del expediente y `herramientas/` (búsqueda, fuentes públicas y precios)
     documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV y texto plano
     esfuerzos.ts            Niveles de esfuerzo y opción de modelo, compartidos por el chat y los agentes
     auth.ts                 requireUser(): sesión + lista de correos autorizados

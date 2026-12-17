@@ -13,7 +13,7 @@ de su tabla interna, y salen igual en los demás departamentos.
 
 ## Qué devuelve
 
-`src/lib/ai/honorarios.ts` consulta en vivo el conjunto de contratos de SECOP II (jbjy-vk9h) en Datos
+`src/lib/ai/herramientas/honorarios.ts` consulta en vivo el conjunto de contratos de SECOP II (jbjy-vk9h) en Datos
 Abiertos, sin guardar nada:
 
 - Los contratos de prestación de servicios con **personas naturales** de la gobernación del

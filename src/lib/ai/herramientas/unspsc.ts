@@ -1,5 +1,5 @@
 import "server-only";
-import catalogo from "../../../contenido/unspsc.json";
+import catalogo from "../../../../contenido/unspsc.json";
 
 // Catálogo de clases de Licitarus derivado de SECOP I. Un producto hereda la clase de sus seis primeros dígitos.
 const sinonimos = new Map([

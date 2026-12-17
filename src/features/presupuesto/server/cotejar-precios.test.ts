@@ -2,12 +2,12 @@ import "server-only";
 import { expect, it, vi } from "vitest";
 import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
 import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
-import { herramientasBusqueda, type RegistroBusquedaLocal } from "@/lib/ai/busqueda-local";
-import { PAGINA_SECOP_II } from "@/lib/ai/honorarios";
+import { herramientasBusqueda, type RegistroBusquedaLocal } from "@/lib/ai/herramientas/busqueda-local";
+import { PAGINA_SECOP_II } from "@/lib/ai/herramientas/honorarios";
 import { cotejarPrecios } from "./cotejar-precios";
 
 vi.mock("@/env", () => ({ env: {} }));
-vi.mock("@/lib/ai/datos-abiertos", () => ({
+vi.mock("@/lib/ai/herramientas/datos-abiertos", () => ({
   consultarSocrata: async (url: URL) => Array.from({ length: 40 }, (_, i) => ({
     v: "24792000", d: "6 Mes(es)", n: "profesional", id_contrato: `CO1.PCCNTR.${i}`, fecha_de_firma: "2026-11-01T00:00:00.000",
     objeto_del_contrato: url.searchParams.get("$where")!.includes("like") ? "SERVICIOS PROFESIONALES COMO INGENIERO CIVIL" : "SERVICIOS PROFESIONALES",

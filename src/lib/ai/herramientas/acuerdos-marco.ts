@@ -1,5 +1,5 @@
 import "server-only";
-import acuerdo from "../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
+import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
 import { municipioConsultable } from "@/lib/territorio";
 import type { DocumentoWeb } from "./lectura-web";
 

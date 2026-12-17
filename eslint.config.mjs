@@ -40,6 +40,7 @@ const eslintConfig = defineConfig([
                 "@/env",
                 "@/inngest/*",
                 "@/lib/ai/*",
+                "@/lib/ai/**",
                 "@/lib/documentos/*",
                 "@/lib/auth",
                 "@/lib/rol-de-correo",

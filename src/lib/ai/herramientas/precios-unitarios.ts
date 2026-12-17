@@ -1,5 +1,5 @@
 import "server-only";
-import risaralda from "../../../contenido/precios-unitarios/risaralda.json";
+import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
 import { departamentoConsultable, municipioConsultable } from "@/lib/territorio";
 import type { DocumentoWeb } from "./lectura-web";
 

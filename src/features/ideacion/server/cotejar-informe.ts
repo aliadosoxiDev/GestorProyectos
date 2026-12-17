@@ -1,5 +1,5 @@
 import "server-only";
-import { cifrasSinRespaldo, localizarCita, type Fragmento } from "@/lib/ai/lectura-web";
+import { cifrasSinRespaldo, localizarCita, type Fragmento } from "@/lib/ai/herramientas/lectura-web";
 import type { InformeInvestigacion } from "../schemas";
 
 /**

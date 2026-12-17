@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import acuerdo from "../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
-import divipola from "../../../contenido/divipola.json";
+import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
+import divipola from "../../../../contenido/divipola.json";
 import { buscarItems, consultarAcuerdoMarco, tramosDe } from "./acuerdos-marco";
 
 it("ubica el municipio en su región y en la nacional, con la zona del Anexo 3", () => {

@@ -1,6 +1,6 @@
 import { env } from "../src/env";
-import { buscarEnSearxng, buscarEnTavily, esOficial } from "../src/lib/ai/busqueda-local";
-import { datosAbiertos } from "../src/lib/ai/datos-abiertos";
+import { buscarEnSearxng, buscarEnTavily, esOficial } from "../src/lib/ai/herramientas/busqueda-local";
+import { datosAbiertos } from "../src/lib/ai/herramientas/datos-abiertos";
 
 const casos = [
   ["Matrícula", "matrícula escolar por municipio Colombia MEN", /matr[ií]cula/i],

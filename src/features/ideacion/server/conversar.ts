@@ -17,8 +17,8 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
-import { herramientaCompararPrecios } from "@/lib/ai/comparar-precios";
-import { herramientaCalcular } from "@/lib/ai/calculadora";
+import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
+import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { limpiarOpciones } from "@/features/conversaciones/conversacion";

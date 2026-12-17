@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
+import { objetoCompatible, recuperar, terminosSinCobertura } from "../recuperacion";
 import { consultarSocrata } from "./datos-abiertos";
 import { prefijoUnspsc } from "./unspsc";
 import { departamentoConsultable, municipioConsultable } from "@/lib/territorio";

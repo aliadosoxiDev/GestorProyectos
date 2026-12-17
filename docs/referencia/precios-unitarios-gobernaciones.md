@@ -36,7 +36,7 @@ equipo los abra y Hugo los encuentre al buscar. Al publicar una versión nueva, 
 
 ## Cómo se usa
 
-`src/lib/ai/precios-unitarios.ts` ubica el departamento por el municipio, busca los ítems por código o
+`src/lib/ai/herramientas/precios-unitarios.ts` ubica el departamento por el municipio, busca los ítems por código o
 por palabras y devuelve hasta seis, cada uno con un identificador de evidencia y su análisis completo.
 Con tres o más palabras tolera que falte una de cada tres, porque el listado escribe distinto lo que
 pide el presupuesto (20,7 MPa y no 21 MPa). Si el departamento no tiene listado, la herramienta lo
@@ -53,7 +53,7 @@ Los portales piden un captcha para descargar, así que los PDF se bajan a mano.
 3. Corre `pnpm precios-unitarios:actualizar risaralda` (o con la carpeta de los PDF como segundo
    argumento).
 4. Para una gobernación nueva, agrega su entrada en `LISTADOS` del script y su JSON en `LISTADOS` de
-   `src/lib/ai/precios-unitarios.ts`.
+   `src/lib/ai/herramientas/precios-unitarios.ts`.
 
 El script lee la posición de cada texto en el PDF y no usa IA. Antes de escribir el JSON comprueba que
 cada ítem tenga descripción y unidad y que la suma de los parciales dé el valor del ítem, con un peso de
