@@ -4,8 +4,8 @@ import { z } from "zod";
 import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { normalizarNombre } from "../domain/organizar-expediente";
-import { calcularTabla, type ResultadoCalculo } from "../domain/calculo-tablas";
-import { encabezadosDe, tablasCon, tablasEnCeldas } from "../domain/tablas";
+import { calcularTabla, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
+import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
 import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
 
@@ -171,6 +171,30 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
 
 const nombreColumna = z.string().trim().min(1).max(100);
 
+/** Las tablas sin repetir: un documento que trae dos veces el mismo cuadro lo sumaba dos veces. */
+function sinRepetir(tablas: TablaEnCeldas[]) {
+  const vistas = new Set<string>();
+  return tablas.filter((t) => {
+    const clave = JSON.stringify([t.columnas, t.filas]);
+    if (vistas.has(clave)) return false;
+    vistas.add(clave);
+    return true;
+  });
+}
+
+/**
+ * Los avisos del total: tablas que no entraron, columnas distintas (una hoja
+ * de resumen y una de detalle se sumarían juntas) o hojas incompletas.
+ */
+function avisosTotal(calculadas: { columnas: string[]; resultado: ResultadoCalculo }[], conError: number) {
+  const avisos: string[] = [];
+  if (conError) avisos.push(`${conError} ${conError === 1 ? "tabla no entró" : "tablas no entraron"} en el total porque les falta una columna pedida: revisa su error.`);
+  const formas = new Set(calculadas.map((c) => JSON.stringify(c.columnas.map(normalizarNombre))));
+  if (formas.size > 1) avisos.push("Las tablas sumadas no tienen las mismas columnas. Revisa su título y página: si una resume a otra, el total las cuenta dos veces.");
+  if (calculadas.some((c) => c.resultado.parcial)) avisos.push("Una de las hojas se recortó al extraer el texto: el total es parcial. Dilo en la respuesta.");
+  return avisos;
+}
+
 /** Suma los resultados de cada tabla: filas, sumas de las columnas que todas tienen y grupos por valor. */
 function totalDe(resultados: ResultadoCalculo[]) {
   const columnas = Object.keys(resultados[0]?.sumas ?? {}).filter((c) => resultados.every((r) => r.sumas && c in r.sumas));
@@ -206,7 +230,8 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
       "Trabaja sobre las tablas que coinciden con encabezado en los documentos cuyo nombre contiene documentos (uno o una serie). " +
       "Filtra con filas (palabras en cualquier celda) o con donde (palabras en una columna, por ejemplo {columna: 'Nula', contiene: 'X'}). " +
       "Las columnas se nombran como en el encabezado de la tabla: si no las conoces, mira primero la tabla con leerTablasExpediente. " +
-      "Las celdas vacías suman 0 y las que no son número se reportan en noNumericas. Con varias tablas, total trae la suma de todas.",
+      "Las celdas vacías suman 0 y las que no son número se reportan en noNumericas. Las filas de total o subtotal no se cuentan (van en filasDeTotal). " +
+      "Con varias tablas, total trae la suma de todas: si trae avisosTotal, tenlos en cuenta antes de darlo. Si trae sinFilas, sigue avisoFilas.",
     inputSchema: z.object({
       documentos: z.string().trim().min(2).max(200).describe("Nombre del documento o la parte común de una serie, como sale en el inventario."),
       encabezado: z.string().trim().min(3).max(200).describe("Palabras de la tabla o de la pregunta que la presenta, como en leerTablasExpediente."),
@@ -227,26 +252,38 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
       }
       const porDocumento: { documento: string; tablas: ({ pagina: number | null; titulo: string } & (ResultadoCalculo | { error: string; columnas: string[] }))[] }[] = [];
       const sinTablas: string[] = [];
-      const calculados: ResultadoCalculo[] = [];
+      const sinFilas: string[] = [];
+      const calculadas: { columnas: string[]; resultado: ResultadoCalculo }[] = [];
+      let conError = 0;
       for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
-        const tablas = tablasEnCeldas(texto.texto, encabezado);
+        const tablas = sinRepetir(tablasEnCeldas(texto.texto, encabezado));
         if (!tablas.length) {
           sinTablas.push(nombre);
+          continue;
+        }
+        // Sin este aviso, con filas: "QUINCHIA" en la serie de encuestas cada
+        // tabla daba 0 filas y el total 0: el municipio va en el nombre del archivo.
+        if (pedido.filas && !tablas.some((t) => tieneFilasCon(t, pedido.filas!))) {
+          sinFilas.push(nombre);
           continue;
         }
         porDocumento.push({
           documento: nombre,
           tablas: tablas.map((t) => {
             const r = calcularTabla(t, pedido);
-            if (!("error" in r)) calculados.push(r);
+            if ("error" in r) conError++;
+            else calculadas.push({ columnas: t.columnas, resultado: r });
             return { pagina: t.pagina, titulo: t.titulo.slice(-200), ...r };
           }),
         });
       }
       const fuera = elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre);
+      const avisos = avisosTotal(calculadas, conError);
       return {
         documentos: porDocumento,
-        ...(calculados.length > 1 && { total: totalDe(calculados) }),
+        ...(calculadas.length > 1 && { total: totalDe(calculadas.map((c) => c.resultado)) }),
+        ...(avisos.length && { avisosTotal: avisos }),
+        ...(sinFilas.length && { sinFilas, avisoFilas: avisoSinFilas(pedido.filas!, sinFilas) }),
         ...(sinTablas.length && { sinTablas, avisoTablas: "Estos documentos no tienen una tabla que coincida con el encabezado. Mira sus tablas con leerTablasExpediente." }),
         ...(fuera.length && { pendientes: fuera, aviso: `${fuera.length} documentos no entraron en el cálculo: pídelos en otra llamada antes de dar totales.` }),
         ...avisoSinTexto(sinTextoElegidos),

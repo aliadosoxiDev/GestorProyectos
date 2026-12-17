@@ -125,6 +125,22 @@ describe("calcularTablasExpediente", () => {
     });
   });
 
+  it("dice que el filtro de filas está en el nombre del documento en vez de dar 0", async () => {
+    const r = await calcular({ documentos: "ENCUESTA_F", encabezado: "nivel de velocidad", filas: "QUINCHIA" }, opciones);
+    expect(r).toMatchObject({ documentos: [], sinFilas: ["ENCUESTA_F - QUINCHÍA.docx", "ENCUESTA_F - GUÁTICA.docx"] });
+    expect(r).not.toHaveProperty("total");
+    expect((r as { avisoFilas: string }).avisoFilas).toContain('pide documentos "ENCUESTA_F - QUINCHÍA.docx" sin filas');
+  });
+
+  it("no suma dos veces un cuadro repetido y avisa de tablas con otras columnas o sin la columna", async () => {
+    const cuadro = "Equipos por sede\n| Sede | Equipos |\n| Opirama | 4 |";
+    const textos = [{ documento: "m", titulo: "MATRIZ.xlsx", version: null, texto: `${cuadro}\n\n${cuadro}\n\nResumen equipos por sede\n| Sede | Equipos | Meta |\n| Opirama | 4 | 5 |` }];
+    const r = await herramientasExpediente({ textos, documentos: [] }).calcularTablasExpediente.execute!({ documentos: "MATRIZ", encabezado: "equipos sede", sumar: ["Equipos"] }, opciones);
+    expect(r).toMatchObject({ total: { tablas: 2, sumas: { Equipos: 8 } }, avisosTotal: [expect.stringContaining("mismas columnas")] });
+    const conError = await herramientasExpediente({ textos, documentos: [] }).calcularTablasExpediente.execute!({ documentos: "MATRIZ", encabezado: "equipos sede", sumar: ["Meta"] }, opciones);
+    expect(conError).toMatchObject({ avisosTotal: [expect.stringContaining("1 tabla no entró")] });
+  });
+
   it("avisa cuando el nombre no coincide con ningún documento", async () => {
     expect(await calcular({ documentos: "inexistente", encabezado: "velocidad" }, opciones)).toMatchObject({ documentos: [], aviso: expect.any(String) });
   });

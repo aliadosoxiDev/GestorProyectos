@@ -24,6 +24,8 @@ describe("numero", () => {
     expect(numero("$ 1.500")).toBe(1500);
     expect(numero("")).toBeNull();
     expect(numero("N/A")).toBeNaN();
+    expect(numero("0.500")).toBe(0.5);
+    expect(numero("0,25")).toBe(0.25);
   });
 });
 
@@ -60,6 +62,22 @@ describe("calcularTabla", () => {
       "nivel de velocidad",
     );
     expect(calcularTabla(tabla, { donde: [{ columna: "Nula", contiene: "x" }] })).toEqual({ filas: 2, valores: ["Opirama", "Sausagua"] });
+  });
+
+  it("no cuenta ni suma las filas de total o subtotal", () => {
+    const [tabla] = tablasEnCeldas(
+      ["MUNICIPIO | SEDE | EQUIPOS", "SANTA ROSA | SE EL LEMBO | 6", "SANTA ROSA | SE LA HERMOSA | 4", "Subtotal Santa Rosa |  | 10", "TOTAL |  | 10"].join("\n"),
+      "equipos",
+    );
+    expect(calcularTabla(tabla, { filas: "santa rosa", sumar: ["EQUIPOS"] })).toMatchObject({
+      filas: 2,
+      sumas: { EQUIPOS: { total: 10 } },
+      filasDeTotal: ["Subtotal Santa Rosa"],
+    });
+  });
+
+  it("marca como parcial el cálculo sobre una hoja recortada", () => {
+    expect(calcularTabla({ ...matriz, recortada: true }, {})).toMatchObject({ parcial: true });
   });
 
   it("nombra las columnas cuando una no existe", () => {

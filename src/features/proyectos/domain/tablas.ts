@@ -22,21 +22,44 @@ export function palabrasClave(consulta: string): string[] {
 }
 
 /**
- * Una fila de tabla: en Word empieza con `|` y en Excel lleva celdas separadas
- * por ` | `. Una línea con una sola barra no es tabla.
+ * Una fila de tabla: en Word va entre barras (`| a | b |`) y en Excel o en un
+ * PDF lleva celdas separadas por ` | `. Para empezar una tabla, una línea con
+ * una sola separación no cuenta: puede ser prosa.
  */
 const esFila = (linea: string) => linea.trimStart().startsWith("|") || linea.split(" | ").length > 2;
+
+/** Fila de Word: abre y cierra con barra. Las demás son de Excel o de un PDF. */
+const esFilaWord = (fila: string) => fila.trimStart().startsWith("|") && fila.trimEnd().endsWith("|");
+
+/**
+ * Dentro de una tabla de Excel o de PDF también sigue una fila de dos celdas:
+ * el extractor quita las celdas vacías del final y `Sede X | 5` cortaba la tabla.
+ */
+const sigueFila = (linea: string, encabezado: string) =>
+  esFila(linea) || (!esFilaWord(encabezado) && linea.split(" | ").length === 2);
 
 /** Sin las filas vacías de un formulario sin diligenciar: solo gastan contexto. */
 const conContenido = (fila: string) => /[\p{L}\p{N}]/u.test(fila);
 
-/** Cada tabla del texto con contenido, sin filas vacías ni cortar. */
-function* tablasDe(texto: string): Generator<{ pagina: number | null; titulo: string; filas: string[] }> {
+const MARCA_PAGINA = /^\[Página (\d+)\]\s*$/;
+/** La nota que deja el extractor bajo una hoja de más de 5.000 filas. */
+const HOJA_RECORTADA = /^\[Hoja recortada/;
+
+/** Una tabla del texto, con la página donde empieza. */
+type TablaCruda = { pagina: number | null; titulo: string; filas: string[]; recortada: boolean };
+
+/**
+ * Cada tabla del texto con contenido, sin filas vacías ni cortar. Una tabla
+ * que sigue en la página siguiente, con las mismas columnas y sin texto en
+ * medio, es la misma: si no, su primera fila de datos pasaba por encabezado.
+ * Si la página repite el encabezado, se omite.
+ */
+function* tablasDe(texto: string): Generator<TablaCruda> {
   const lineas = texto.split(/\r?\n/);
   let pagina: number | null = null;
   let previas: string[] = [];
   for (let i = 0; i < lineas.length; i++) {
-    const marca = /^\[Página (\d+)\]\s*$/.exec(lineas[i].trim());
+    const marca = MARCA_PAGINA.exec(lineas[i].trim());
     if (marca) {
       pagina = Number(marca[1]);
       continue;
@@ -45,13 +68,38 @@ function* tablasDe(texto: string): Generator<{ pagina: number | null; titulo: st
       if (lineas[i].trim()) previas = [...previas, lineas[i].trim()].slice(-LINEAS_TITULO);
       continue;
     }
+    const inicio = pagina;
     const filas: string[] = [];
-    for (; i < lineas.length && esFila(lineas[i]); i++) filas.push(lineas[i].trim());
+    for (;;) {
+      for (; i < lineas.length && (filas.length ? sigueFila(lineas[i], filas[0]) : esFila(lineas[i])); i++) {
+        const fila = lineas[i].trimEnd();
+        if (!filas.length || fila.trim() !== filas[0].trim()) filas.push(fila);
+      }
+      // ¿Sigue en la página siguiente? Solo líneas vacías y marcas de página en medio.
+      let j = i;
+      let paginaSiguiente: number | null = pagina;
+      let cruzaPagina = false;
+      for (; j < lineas.length; j++) {
+        const m = MARCA_PAGINA.exec(lineas[j].trim());
+        if (m) {
+          paginaSiguiente = Number(m[1]);
+          cruzaPagina = true;
+        } else if (lineas[j].trim()) break;
+      }
+      if (cruzaPagina && j < lineas.length && esFila(lineas[j]) && celdas(lineas[j]).length === celdas(filas[0]).length) {
+        pagina = paginaSiguiente;
+        i = j;
+        continue;
+      }
+      break;
+    }
+    const siguientes = lineas.slice(i, i + 3).map((l) => l.trim());
+    const recortada = siguientes.some((l) => HOJA_RECORTADA.test(l));
     i--;
     const titulo = previas.join("\n").slice(-MAX_TITULO);
     previas = [];
     const utiles = filas.filter(conContenido);
-    if (utiles.length) yield { pagina, titulo, filas: utiles };
+    if (utiles.length) yield { pagina: inicio, titulo, filas: utiles, recortada };
   }
 }
 
@@ -74,6 +122,8 @@ function recortar(filas: string[]) {
   return `${incluidas.join("\n")}\n[Tabla cortada: faltan ${filas.length - incluidas.length} filas. Pide solo las que necesitas con filas.]`;
 }
 
+export const NOTA_HOJA_RECORTADA = "[Hoja recortada al extraer el texto: faltan filas del archivo original. Un conteo o una suma sobre ella es parcial.]";
+
 /**
  * Las tablas del texto que contienen todas las palabras de la consulta, en la
  * tabla o en las líneas que la presentan. Sirve para formularios repetidos
@@ -94,7 +144,8 @@ export function tablasCon(texto: string, consulta: string, filas?: string): Tabl
     const [encabezado, ...cuerpo] = tabla.filas;
     const elegidas = filtro.length ? cuerpo.filter((f) => contiene(f, filtro)) : cuerpo;
     if (filtro.length && !elegidas.length) continue;
-    tablas.push({ pagina: tabla.pagina, titulo: tabla.titulo, tabla: recortar([encabezado, ...elegidas]) });
+    const nota = tabla.recortada ? `\n${NOTA_HOJA_RECORTADA}` : "";
+    tablas.push({ pagina: tabla.pagina, titulo: tabla.titulo, tabla: recortar([encabezado, ...elegidas]) + nota });
   }
   return tablas;
 }
@@ -119,13 +170,25 @@ export function encabezadosDe(texto: string): { tablas: number; encabezados: str
   return { tablas, encabezados: [...encabezados] };
 }
 
-/** Las celdas de una fila, sin las barras de los bordes. */
+/**
+ * Las celdas de una fila. En Word se quitan las barras de los bordes. En Excel
+ * y PDF se separa por ` | ` sin recortar antes: una fila que empieza con una
+ * celda vacía (` | B | C`) conserva esa celda y no corre las columnas.
+ */
 export function celdas(fila: string): string[] {
-  return fila.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  if (esFilaWord(fila)) return fila.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  return fila.trimEnd().split(" | ").map((c) => c.trim());
 }
 
 /** Una tabla en celdas: la primera fila son las columnas. */
-export type TablaEnCeldas = { pagina: number | null; titulo: string; columnas: string[]; filas: string[][] };
+export type TablaEnCeldas = {
+  pagina: number | null;
+  titulo: string;
+  columnas: string[];
+  filas: string[][];
+  /** La hoja tenía más filas de las que se extrajeron: un cálculo sobre ella es parcial. */
+  recortada?: boolean;
+};
 
 /**
  * Las tablas que coinciden con la consulta, completas y en celdas, para
@@ -138,7 +201,13 @@ export function tablasEnCeldas(texto: string, consulta: string): TablaEnCeldas[]
   for (const tabla of tablasDe(texto)) {
     if (!contiene(`${tabla.titulo} ${tabla.filas.join(" ")}`, palabras)) continue;
     const [encabezado, ...cuerpo] = tabla.filas;
-    tablas.push({ pagina: tabla.pagina, titulo: tabla.titulo, columnas: celdas(encabezado), filas: cuerpo.map(celdas) });
+    tablas.push({
+      pagina: tabla.pagina,
+      titulo: tabla.titulo,
+      columnas: celdas(encabezado),
+      filas: cuerpo.map(celdas),
+      ...(tabla.recortada && { recortada: true }),
+    });
   }
   return tablas;
 }

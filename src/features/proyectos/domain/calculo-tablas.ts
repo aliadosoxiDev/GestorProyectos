@@ -32,6 +32,10 @@ export type ResultadoCalculo = {
   valoresOmitidos?: number;
   sumas?: Record<string, Suma>;
   grupos?: { valor: string; filas: number; sumas?: Record<string, number> }[];
+  /** Filas de total o subtotal que no se contaron ni sumaron: su primera celda. */
+  filasDeTotal?: string[];
+  /** La hoja tenía más filas de las que se extrajeron: el resultado es parcial. */
+  parcial?: true;
 };
 
 /** Valores que se listan por tabla, y grupos que se devuelven. */
@@ -41,13 +45,14 @@ const MAX_NO_NUMERICAS = 5;
 /**
  * El número de una celda. Acepta miles con punto o coma ("3.255", "3,255") y
  * decimales con coma o punto ("267,3", "267.3"). Un punto seguido de tres
- * cifras se lee como separador de miles. Vacía es null. NaN si no es número.
+ * cifras se lee como separador de miles, salvo después de un cero ("0.500"
+ * es medio). Vacía es null. NaN si no es número.
  */
 export function numero(celda: string): number | null {
   const t = celda.replace(/[\s$%]/g, "");
   if (!t) return null;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
-  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) return Number(t.replace(/,/g, ""));
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t)) return Number(t.replace(/,/g, ""));
   if (/^-?\d+([.,]\d+)?$/.test(t)) return Number(t.replace(",", "."));
   return NaN;
 }
@@ -58,6 +63,27 @@ const palabras = (s: string) => normalizarNombre(s).split(" ").filter(Boolean);
 function celdaContiene(celda: string, buscado: string) {
   const propias = new Set(palabras(celda));
   return palabras(buscado).every((p) => propias.has(p));
+}
+
+/** Si alguna celda de la fila tiene todas esas palabras completas, repartidas o no. */
+function filaContiene(fila: readonly string[], buscado: readonly string[]) {
+  const propias = new Set(fila.flatMap(palabras));
+  return buscado.every((p) => propias.has(p));
+}
+
+/** Si alguna fila de la tabla contiene esas palabras, con el mismo criterio que `filas` en `calcularTabla`. */
+export function tieneFilasCon(tabla: TablaEnCeldas, filas: string) {
+  const buscado = palabras(filas);
+  return tabla.filas.some((f) => !esFilaDeTotal(f) && filaContiene(f, buscado));
+}
+
+/**
+ * Una fila de total o subtotal: su primera celda con texto empieza por
+ * "total", "subtotal" o "gran total". Sumarla con las demás cuenta dos veces.
+ */
+export function esFilaDeTotal(fila: readonly string[]) {
+  const primera = fila.find((c) => c.trim());
+  return !!primera && /^(sub ?|gran )?total(es)?( |$)/.test(normalizarNombre(primera));
 }
 
 /** El índice de una columna por su nombre: igual sin tildes ni mayúsculas, o que lo contenga si es una sola. */
@@ -101,17 +127,22 @@ export function calcularTabla(tabla: TablaEnCeldas, pedido: PedidoCalculo): Resu
   if (typeof listada !== "number") return fallo(listada)!;
 
   const filtro = pedido.filas ? palabras(pedido.filas) : [];
+  const deTotal: string[] = [];
   const elegidas = tabla.filas.filter((fila) => {
-    if (filtro.length) {
-      const propias = new Set(fila.flatMap(palabras));
-      if (!filtro.every((p) => propias.has(p))) return false;
+    if (filtro.length && !filaContiene(fila, filtro)) return false;
+    if (!condiciones.every(({ i, contiene }) => celdaContiene(fila[i] ?? "", contiene))) return false;
+    if (esFilaDeTotal(fila)) {
+      deTotal.push(fila.find((c) => c.trim())!);
+      return false;
     }
-    return condiciones.every(({ i, contiene }) => celdaContiene(fila[i] ?? "", contiene));
+    return true;
   });
 
   const valores = elegidas.map((f) => f[listada] ?? "").filter(Boolean);
   const resultado: ResultadoCalculo = { filas: elegidas.length, valores: valores.slice(0, MAX_VALORES) };
   if (valores.length > MAX_VALORES) resultado.valoresOmitidos = valores.length - MAX_VALORES;
+  if (deTotal.length) resultado.filasDeTotal = deTotal.slice(0, MAX_NO_NUMERICAS);
+  if (tabla.recortada) resultado.parcial = true;
 
   if (sumadas.length) {
     resultado.sumas = Object.fromEntries(sumadas.map(({ nombre, i }) => {

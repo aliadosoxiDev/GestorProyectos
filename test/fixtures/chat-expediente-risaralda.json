@@ -20,6 +20,12 @@
       "nota": "Ocho tablas de velocidad, 48 sedes listadas, 11 con Nula y 7 de ellas focalizadas. El fallo de diciembre: Hugo contó menos de la mitad."
     },
     {
+      "id": "quinchia-cuantas-nula",
+      "pregunta": "¿Cuántas sedes de la encuesta diagnóstica de Quinchía marcan velocidad de Internet nula?",
+      "debeIncluir": [["11", "once"]],
+      "nota": "Las mismas ocho tablas de quinchia-velocidad-nula: 11 sedes con Nula. El municipio va en el nombre del archivo y no en las filas: calcularTablasExpediente con filas QUINCHIA sobre la serie daba 0 sin aviso."
+    },
+    {
       "id": "guatica-velocidad-nula",
       "pregunta": "En la encuesta diagnóstica de Guática, ¿qué sedes reportan velocidad de Internet nula?",
       "debeIncluir": ["Juan XXIII", "Nuestra Señora del Carmen", "Santa Teresita", "Yarumal", "Tauma", "La Manuelita"],

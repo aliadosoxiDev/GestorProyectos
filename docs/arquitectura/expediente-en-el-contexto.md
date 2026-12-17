@@ -72,8 +72,22 @@ una y lista los valores de una columna de las filas contadas (hasta 60). Las col
 como en el encabezado, sin tildes ni mayúsculas o por una parte si es única. Si no existe, la
 respuesta trae las columnas de la tabla. Una celda vacía suma 0 y las que no son número se
 reportan en `noNumericas`. Los números aceptan miles con punto o coma, y un punto seguido de tres
-cifras se lee como miles. Con varias tablas, `total` suma las filas, las columnas que todas tienen
+cifras se lee como miles, salvo después de un cero (`0.500` es medio). Con varias tablas, `total` suma las filas, las columnas que todas tienen
 y los grupos.
+
+Las filas cuya primera celda con texto empieza por "total", "subtotal" o "gran total" no se
+cuentan ni suman y se nombran en `filasDeTotal`. Un cuadro repetido igual en el mismo documento
+se calcula una vez. `total` trae `avisosTotal` si alguna tabla no entró por faltarle una columna,
+si las tablas sumadas tienen columnas distintas (una hoja de resumen y una de detalle se sumarían
+juntas) o si una hoja se recortó al extraer el texto (más de 5.000 filas), y en ese caso la tabla
+trae `parcial`. Con `filas`, los documentos sin ninguna fila que las contenga van en `sinFilas`
+con el mismo `avisoFilas` de `leerTablasExpediente`: antes cada tabla daba 0 filas y el total 0.
+
+Al leer tablas, `tablasDe` une una tabla que sigue en la página siguiente con las mismas columnas
+y solo marcas de página en medio, y omite el encabezado repetido: si no, la primera fila de datos
+de la página pasaba por encabezado. En Excel y PDF, una vez empezada la tabla también sigue una
+fila de dos celdas, porque el extractor quita las celdas vacías del final. Esas filas se separan
+por ` | ` sin recortar antes, así que una que empieza con una celda vacía no corre las columnas.
 
 Existe porque Hugo sumaba leyendo las filas: con las 45 sedes de Santa Rosa de Cabal en la matriz
 de 4 perfiles dio 599 equipos y son 602. Las instrucciones le piden usarla para todo total o

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encabezadosDe, MAX_TABLA, palabrasClave, tablasCon } from "./tablas";
+import { celdas, encabezadosDe, MAX_TABLA, palabrasClave, tablasCon, tablasEnCeldas } from "./tablas";
 
 const encuesta = `[Página 1]
 # CONECTIVIDAD
@@ -77,5 +77,45 @@ describe("tablasCon", () => {
       encabezados: ["| Sede | Alta | Media | Baja | Nula |", "| 13 | # Computadores |"],
     });
     expect(encabezadosDe("Sin tablas aquí.")).toEqual({ tablas: 0, encabezados: [] });
+  });
+});
+
+describe("tablas partidas", () => {
+  it("une una tabla que sigue en la página siguiente y omite el encabezado repetido", () => {
+    const pdf = [
+      "[Página 3]",
+      "Sedes focalizadas",
+      "MUNICIPIO | SEDE | EQUIPOS",
+      "QUINCHIA | SE OPIRAMA | 4",
+      "",
+      "[Página 4]",
+      "MUNICIPIO | SEDE | EQUIPOS",
+      "QUINCHIA | SE BATERO | 6",
+      "",
+      "[Página 5]",
+      "QUINCHIA | SE MIRACAMPOS | 2",
+    ].join("\n");
+    const tablas = tablasEnCeldas(pdf, "sedes focalizadas");
+    expect(tablas).toHaveLength(1);
+    expect(tablas[0]).toMatchObject({ pagina: 3, columnas: ["MUNICIPIO", "SEDE", "EQUIPOS"] });
+    expect(tablas[0].filas.map((f) => f[1])).toEqual(["SE OPIRAMA", "SE BATERO", "SE MIRACAMPOS"]);
+  });
+
+  it("no une tablas con texto en medio ni con otras columnas", () => {
+    const pdf = ["[Página 1]", "A | B | C", "1 | 2 | 3", "[Página 2]", "Otro cuadro", "A | B | C", "4 | 5 | 6", "[Página 3]", "W | X | Y | Z", "7 | 8 | 9 | 0"].join("\n");
+    expect(encabezadosDe(pdf).tablas).toBe(3);
+  });
+
+  it("sigue una fila de Excel de dos celdas y conserva la celda vacía del inicio", () => {
+    const hoja = ["## Hoja: Sedes", "MUNICIPIO | SEDE | EQUIPOS", "GUATICA | SE TAUMA | 5", "GUATICA | SE YARUMAL", " | SE SIN MUNICIPIO | 3"].join("\n");
+    const [tabla] = tablasEnCeldas(hoja, "equipos");
+    expect(tabla.filas).toEqual([["GUATICA", "SE TAUMA", "5"], ["GUATICA", "SE YARUMAL"], ["", "SE SIN MUNICIPIO", "3"]]);
+    expect(celdas("| Sede | | X |")).toEqual(["Sede", "", "X"]);
+  });
+
+  it("marca la tabla de una hoja recortada al extraer", () => {
+    const hoja = ["## Hoja: Sedes", "SEDE | EQUIPOS | VEL", "SE TAUMA | 5 | 20", "[Hoja recortada: se leyeron las primeras 5.000 de 7.200 filas. No supongas el contenido del resto.]"].join("\n");
+    expect(tablasEnCeldas(hoja, "equipos")[0].recortada).toBe(true);
+    expect(tablasCon(hoja, "equipos")[0].tabla).toContain("Hoja recortada al extraer");
   });
 });
