@@ -85,6 +85,7 @@ se crea con su primer documento.
 - [2026-12 Gestión de los datos de referencia desde la app](planes/2026-12-gestion-de-datos-desde-la-app.md)
 - [2026-12 Agentes de fase con hilos, herramientas y ficha viva](planes/2026-12-agentes-de-fase-con-hilos.md)
 - [2026-12 Presupuesto y cronograma en Estructuración](planes/2026-12-presupuesto-y-cronograma-en-estructuracion.md)
+- [2026-12 Expediente indexado en Postgres: búsqueda sin cargar el texto y hojas en celdas](planes/2026-12-expediente-indexado-en-postgres.md)
 
 ### Incidentes
 
