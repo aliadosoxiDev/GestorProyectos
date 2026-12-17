@@ -148,6 +148,7 @@ Cada paso con `pnpm quality` y `pnpm test:db`, porque todos tocan `data/` o el e
 - **Memoria al extraer libros grandes.** SheetJS carga el libro entero. Con `concurrency: 3` en
   `extraer-texto` puede alcanzar. Si no, una función aparte con concurrencia 1 para libros de más
   de cierto tamaño.
-- **Expedientes a medio indexar.** Con un texto sin índice vigente, la búsqueda carga los textos
-  y busca en memoria: más lenta, pero no pierde documentos. Conviene correr el relleno justo
-  después de migrar.
+- **Expedientes a medio indexar.** Resuelto: la primera búsqueda del turno indexa los textos que
+  faltan (`completarIndice`) y `extraer-texto` reintenta el indexado en un paso aparte. Solo si
+  eso falla se busca en memoria, y queda en el log. El relleno después de migrar evita que el
+  primer turno de cada proyecto pague el indexado.

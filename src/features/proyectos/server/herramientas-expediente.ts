@@ -34,17 +34,22 @@ function avisoSinTexto(sinTexto: readonly string[]) {
  * primera búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son
  * los documentos que la búsqueda no ve (ver `expedienteBuscable`).
  */
-export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, textos }: ExpedienteBuscable) {
+export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, completarIndice, textos }: ExpedienteBuscable) {
   const buscadores = new Map<string, Promise<ReturnType<typeof buscadorDe>>>();
-  /** El buscador de una selección: en Postgres, o en memoria indexado la primera vez y reutilizado en el turno. */
-  function buscarCon(clave: string, seleccion: VersionBuscable[]) {
-    if (indexadas) {
+  /**
+   * Busca en una selección: en Postgres si todo está indexado (o se pudo
+   * completar el índice), si no en memoria, indexado la primera vez y
+   * reutilizado en el turno.
+   */
+  async function buscarCon(clave: string, seleccion: VersionBuscable[], consulta: string) {
+    const enPostgres = indexadas ?? (await completarIndice?.());
+    if (enPostgres) {
       const ids = new Set(seleccion.map((v) => v.versionId));
-      return (consulta: string) => buscarFragmentos(indexadas.filter((v) => ids.has(v.versionId)), consulta);
+      return buscarFragmentos(enPostgres.filter((v) => ids.has(v.versionId)), consulta);
     }
     let buscar = buscadores.get(clave);
     if (!buscar) buscadores.set(clave, (buscar = textos(seleccion).then((cargados) => buscadorDe(cargados))));
-    return async (consulta: string) => (await buscar)(consulta);
+    return (await buscar)(consulta);
   }
   // Los mismos nombres que acepta leerDocumentoExpediente (sin tildes, sin
   // extensión o una parte), más el id de un resultado anterior.
@@ -65,7 +70,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
     execute: async ({ consulta, documento }) => {
       if (!documento) {
         if (!buscables.length) return { resultados: [], aviso: "No hay texto extraído en este expediente", ...avisoSinTexto(sinTexto) };
-        return { ...(await buscarCon("", buscables)(consulta)), ...avisoSinTexto(sinTexto) };
+        return { ...(await buscarCon("", buscables, consulta)), ...avisoSinTexto(sinTexto) };
       }
       const elegido = elegirDocumento(documento);
       if ("candidatos" in elegido) {
@@ -75,7 +80,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
       }
       const { version, nombre } = elegido.doc;
       if (!version) return { resultados: [], ...avisoSinTexto([nombre]) };
-      return buscarCon(version.versionId, [version])(consulta);
+      return buscarCon(version.versionId, [version], consulta);
     },
   });
 }
@@ -98,6 +103,25 @@ function avisoSinFilas(filas: string, sinFilas: readonly string[]) {
 export const MAX_CARACTERES_TABLAS = 60_000;
 /** Documentos que abarca una llamada: una serie por municipio cabe de sobra. */
 const MAX_DOCUMENTOS_TABLAS = 40;
+/**
+ * Caracteres de texto que una llamada de tablas lee de Postgres y recorre. El
+ * primer documento entra aunque pase el tope: si no, un libro grande pedido
+ * por su nombre no se podría consultar. Sin tope, una parte del nombre como
+ * "xlsx" cargaba todos los libros, catálogos de 11 millones incluidos.
+ */
+export const MAX_CARACTERES_LEIDOS_TABLAS = 2_000_000;
+
+/** Los primeros documentos que caben en los topes de una llamada, y los que quedan fuera. */
+export function dentroDelTope<D extends { version: { caracteres: number } }>(elegidos: readonly D[]) {
+  let leidos = 0;
+  const dentro: D[] = [];
+  for (const e of elegidos) {
+    if (dentro.length && (dentro.length >= MAX_DOCUMENTOS_TABLAS || leidos + e.version.caracteres > MAX_CARACTERES_LEIDOS_TABLAS)) break;
+    leidos += e.version.caracteres;
+    dentro.push(e);
+  }
+  return { dentro, fuera: elegidos.slice(dentro.length) };
+}
 
 /** Los documentos cuyo nombre, sin tildes ni mayúsculas, contiene lo pedido: uno solo o toda una serie. */
 function documentosQueContienen<D extends { nombre: string }>(documentos: readonly D[], nombre: string) {
@@ -109,19 +133,20 @@ function documentosQueContienen<D extends { nombre: string }>(documentos: readon
 
 /**
  * Los documentos con texto cuyo nombre contiene lo pedido, con su texto
- * leído de Postgres (hasta `MAX_DOCUMENTOS_TABLAS`), los que quedan fuera por
- * ese tope y los del nombre que no tienen texto.
+ * leído de Postgres (hasta `MAX_DOCUMENTOS_TABLAS` y
+ * `MAX_CARACTERES_LEIDOS_TABLAS`), los que quedan fuera por esos topes y los
+ * del nombre que no tienen texto.
  */
 async function documentosConTexto({ buscables, sinTexto, textos }: ExpedienteBuscable, documentos: string) {
   const elegidos = documentosQueContienen(buscables.map((v) => ({ nombre: v.titulo, version: v })), documentos);
-  const dentro = elegidos.slice(0, MAX_DOCUMENTOS_TABLAS);
+  const { dentro, fuera } = dentroDelTope(elegidos);
   const leidos = new Map((await textos(dentro.map((e) => e.version))).map((t) => [t.documento, t.texto]));
   return {
     elegidos: dentro.flatMap((e) => {
       const texto = leidos.get(e.version.documento);
       return texto ? [{ nombre: e.nombre, texto }] : [];
     }),
-    fuera: elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre),
+    fuera: fuera.map((d) => d.nombre),
     sinTexto: documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre),
   };
 }

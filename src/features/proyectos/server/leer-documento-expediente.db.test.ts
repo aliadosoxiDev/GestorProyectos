@@ -7,6 +7,8 @@ import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
 import { tramoDeTexto } from "../data/tramo-de-texto";
 import { indexarVersion } from "./indexar-texto";
+import { buscarFragmentos } from "./buscar-fragmentos";
+import { herramientaBuscarEnExpediente } from "./herramientas-expediente";
 import { expedienteBuscable, herramientaLeerDocumento } from "./leer-documento-expediente";
 import { conTextoGuardado } from "./textos-expediente";
 
@@ -17,12 +19,12 @@ const opciones = { toolCallId: "leer", messages: [], context: {} };
 const paginas = Array.from({ length: 30 }, (_, i) => `[Página ${i + 1}]\n` + `Contenido de la página ${i + 1} con matrícula rural. `.repeat(40)).join("\n");
 const TEXTO = "Portada del documento técnico\n" + paginas + "\nAnexo final: cronograma de ejecución";
 
-async function proyectoConTexto(textos: Record<string, string | null>) {
+async function proyectoConTexto(textos: Record<string, string | null>, { indexar = true } = {}) {
   const { id: proyectoId } = await crearProyecto();
   for (const [nombre, texto] of Object.entries(textos)) {
     const doc = await crearDocumentoConVersion(proyectoId, nombre);
     await guardarTextoDocumento({ versionId: doc.versionId, version: VERSION_EXTRACCION, estado: texto ? "texto" : "no_legible", paginas: 30, texto, sha256: nombre });
-    if (texto) await indexarVersion(doc.versionId);
+    if (texto && indexar) await indexarVersion(doc.versionId);
   }
   return proyectoId;
 }
@@ -64,6 +66,17 @@ describe("lectura del expediente sin cargar el texto", () => {
       documento: "Documento técnico.pdf", ...leerTramo(TEXTO, { desdeTexto: "Anexo final" }),
     });
     expect(await leer({ documento: "Escaneo" }, opciones)).toMatchObject({ error: expect.stringContaining("no tiene texto legible") });
+  });
+
+  it("la primera búsqueda indexa los textos que faltan y busca en Postgres", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const proyectoId = await proyectoConTexto({ "Documento técnico.pdf": TEXTO, "Anexo.pdf": "Cronograma de obra del anexo" }, { indexar: false });
+    const expediente = expedienteBuscable(await expedienteConMetadatos(proyectoId));
+    expect(expediente.indexadas).toBeUndefined();
+    const salida = await herramientaBuscarEnExpediente(expediente).execute!({ consulta: "cronograma" }, opciones);
+    const indexadas = expedienteBuscable(await expedienteConMetadatos(proyectoId)).indexadas;
+    expect(indexadas?.map((v) => v.titulo)).toEqual(["Documento técnico.pdf", "Anexo.pdf"]);
+    expect(salida).toEqual(await buscarFragmentos(indexadas!, "cronograma"));
   });
 
   it("conTextoGuardado agrega el texto a los metadatos para el chat con un expediente chico", async () => {

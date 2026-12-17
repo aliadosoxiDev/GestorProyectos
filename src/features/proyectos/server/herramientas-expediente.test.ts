@@ -3,13 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 import * as recuperacion from "@/lib/ai/recuperacion";
 import { huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { herramientaBuscarEnExpediente, herramientasExpediente, herramientaTablasExpediente, MAX_CARACTERES_TABLAS } from "./herramientas-expediente";
+import {
+  dentroDelTope, herramientaBuscarEnExpediente, herramientasExpediente, herramientaTablasExpediente,
+  MAX_CARACTERES_LEIDOS_TABLAS, MAX_CARACTERES_TABLAS,
+} from "./herramientas-expediente";
 import { expedienteBuscable, type ExpedienteBuscable } from "./leer-documento-expediente";
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
 vi.mock("../data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
+vi.mock("./indexar-texto", () => ({ indexarVersion: vi.fn(async () => 1) }));
 vi.mock("@/lib/ai/recuperacion", async (original) => {
   const modulo = await original<typeof import("@/lib/ai/recuperacion")>();
   return { ...modulo, buscadorDe: vi.fn(modulo.buscadorDe) };
@@ -165,4 +169,14 @@ it("leerTablasExpediente dice que el filtro de filas está en el nombre del docu
   const r = await herramientaTablasExpediente(enMemoria(textos)).execute!({ documentos: "ENCUESTA_F", encabezado: "velocidad sede", filas: "QUINCHIA" }, opciones);
   expect(r).toMatchObject({ documentos: [], sinFilas: ["ENCUESTA_F - QUINCHÍA.docx"], avisoFilas: expect.stringContaining('pide documentos "ENCUESTA_F - QUINCHÍA.docx" sin filas') });
   expect(r).not.toHaveProperty("sinTablas");
+});
+
+it("una llamada de tablas no lee más que el tope de caracteres, salvo el primer documento", () => {
+  const doc = (nombre: string, caracteres: number) => ({ nombre, version: { caracteres } });
+  const libro = doc("Catálogo.xlsx", 11_000_000);
+  expect(dentroDelTope([libro, doc("Encuesta.docx", 100)])).toEqual({ dentro: [libro], fuera: [doc("Encuesta.docx", 100)] });
+  const encuestas = Array.from({ length: 12 }, (_, i) => doc(`Encuesta ${i}.docx`, 50_000));
+  expect(dentroDelTope(encuestas).fuera).toEqual([]);
+  const grandes = Array.from({ length: 3 }, (_, i) => doc(`Libro ${i}.xlsx`, MAX_CARACTERES_LEIDOS_TABLAS / 2));
+  expect(dentroDelTope(grandes)).toEqual({ dentro: grandes.slice(0, 2), fuera: grandes.slice(2) });
 });

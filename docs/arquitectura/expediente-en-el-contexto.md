@@ -51,9 +51,9 @@ trabaja sobre el texto guardado, los documentos sin texto vigente se nombran en
 `documentosSinTexto`. Para buscar en un solo documento, `buscarEnExpediente` acepta el id de un
 resultado o el nombre como lo acepta `leerDocumentoExpediente` (sin tildes, sin extensión o una
 parte), y si la parte coincide con varios devuelve los candidatos. Si todos los textos del turno
-están indexados, la búsqueda corre en Postgres (ver [el índice](#índice-del-expediente-en-postgres)).
-Si no, el índice BM25 se arma en memoria en la primera búsqueda del turno y se reutiliza
-(`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
+están indexados, o la primera búsqueda del turno logra indexar los que faltan, la búsqueda corre en
+Postgres (ver [el índice](#índice-del-expediente-en-postgres)). Si no, el índice BM25 se arma en
+memoria en la primera búsqueda del turno y se reutiliza (`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
 huella del texto.
 
 ## Tablas de formularios repetidos
@@ -67,7 +67,11 @@ Se quitan las filas vacías y se corta por filas una tabla de más de 8.000 cara
 cuántas faltan. Con `filas` quedan el encabezado y las filas que contienen esas palabras: de la
 matriz de 4 perfiles, una hoja de 39.000 caracteres, las 9 sedes de La Virginia. Sin ese filtro
 Hugo tardó casi cuatro minutos leyendo la hoja por tramos. Cada llamada devuelve
-hasta 60.000 caracteres y 40 documentos. Lo que no cabe se nombra en `pendientes`, y los documentos
+hasta 60.000 caracteres, y lee de Postgres hasta 40 documentos y 2 millones de caracteres de texto
+(`MAX_CARACTERES_LEIDOS_TABLAS`): el primer documento entra aunque pase ese tope, para que un libro
+grande pedido por su nombre se pueda consultar. Sin el tope, una parte del nombre como "xlsx" cargaba
+todos los libros, catálogos de 11 millones de caracteres incluidos. Lo que no cabe se nombra en
+`pendientes`, y los documentos
 sin la tabla en `sinTablas`, con cuántas tablas tienen y la primera fila de hasta cinco. En una hoja
 de cálculo las columnas suelen ser siglas (`VEL_4P`): sin los encabezados, Hugo pidió "perfil" en
 la matriz de 4 perfiles y concluyó que el extractor no había tomado sus cuadros.
@@ -166,7 +170,9 @@ fragmentó o null. `guardarTextoDocumento` borra los fragmentos y deja `indice` 
 cambia. `indexarTexto` (`src/features/proyectos/server/indexar-texto.ts`) fragmenta justo después
 de guardar el texto, en la extracción de Inngest y en la extracción en línea, y
 `guardarFragmentos` solo escribe si la huella del texto guardado sigue siendo la del texto
-fragmentado. Si indexar falla, el texto queda guardado sin fragmentos.
+fragmentado. Si indexar falla, el texto queda guardado sin fragmentos: en Inngest, `extraer-texto`
+lo reintenta en un paso aparte (`indexar`) sin volver a extraer, y si aun así falta, lo indexa la
+primera búsqueda del turno.
 
 Los textos guardados antes del índice, o con otra `VERSION_INDICE`, se indexan con
 `pnpm expediente:indexar` (`pnpm expediente:indexar:prod` en producción, `--proyecto <id>` para
@@ -176,8 +182,13 @@ uno solo). Se puede cortar y volver a correr.
 
 `buscarEnExpediente` busca con `buscarFragmentos` (`src/features/proyectos/server/buscar-fragmentos.ts`)
 cuando `expedienteBuscable` trae `indexadas`: todos los textos buscables del turno están indexados
-con la `VERSION_INDICE` vigente. Si falta uno (el relleno no terminó o indexar falló), el turno
-entero busca en memoria, para no dejar fuera ese documento.
+con la `VERSION_INDICE` vigente. Si falta alguno (el relleno no terminó o indexar falló),
+`completarIndice` los indexa en la primera búsqueda del turno, una sola vez, y la búsqueda sigue en
+Postgres. Indexar lo que falta nunca lee más texto que buscar en memoria, que cargaría el expediente
+entero, y queda hecho para los turnos siguientes. Deja en el log `expediente: indexadas en el turno`
+con cuántas versiones y cuánto tardó. Si indexar falla o un texto cambia mientras tanto, el turno
+busca en memoria y lo registra con `expediente: no se pudo completar el índice`. Con textos
+precargados (el expediente chico del chat) la búsqueda sigue en memoria, que no lee nada más.
 
 Puntúa con el mismo BM25 que la búsqueda en memoria (`puntuar` en `recuperacion.ts`), en tres
 consultas:
@@ -213,8 +224,9 @@ Postgres a 6 ms, 2 MB y 0,1 MB (base local).
 consultan las herramientas: las versiones buscables, los documentos sin texto, las versiones
 indexadas y dos lectores. Cada herramienta lee solo lo que pide:
 
-- `buscarEnExpediente`: Postgres (`buscarFragmentos`). Si falta un índice, carga los textos
-  buscables una vez en el turno y busca en memoria.
+- `buscarEnExpediente`: Postgres (`buscarFragmentos`). Si falta un índice, lo completa
+  (`completarIndice`). Solo si eso falla carga los textos buscables una vez en el turno y busca en
+  memoria.
 - `leerExpediente` y `leerDocumentoExpediente` con `desde`: el tramo con `tramoDeTexto`, que trae
   de Postgres el pedazo, el carácter anterior, el largo y la página de inicio. `lecturaDeParte`
   (`consulta-referencia.ts`) arma con eso la misma lectura que `leerTramo` con el texto entero.

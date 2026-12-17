@@ -24,6 +24,7 @@ vi.mock("@/features/proyectos/server/textos-expediente", () => ({
 }));
 vi.mock("../data/guardar-mensaje", () => ({ guardarMensaje: vi.fn() }));
 vi.mock("@/features/proyectos/server/buscar-fragmentos", () => ({ buscarFragmentos: vi.fn() }));
+vi.mock("@/features/proyectos/server/indexar-texto", () => ({ indexarVersion: vi.fn() }));
 vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
 vi.mock("@/features/proyectos/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));

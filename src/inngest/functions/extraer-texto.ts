@@ -1,4 +1,5 @@
 import { obtenerVersion } from "@/features/proyectos/data/obtener-version";
+import { indexarVersion } from "@/features/proyectos/server/indexar-texto";
 import { extraerYGuardar } from "@/features/proyectos/server/textos-expediente";
 import { descargarDocumento } from "@/lib/storage";
 import { inngest } from "../client";
@@ -10,6 +11,7 @@ import { clasificacionSolicitada, documentoRegistrado } from "../events";
  * el evaluador no lo vuelvan a extraer en cada llamada. Si falla o aún no
  * termina, quien necesite el texto lo extrae en ese momento
  * (`entradasExpediente`), así que esta función solo adelanta el trabajo.
+ * También deja el texto indexado para la búsqueda en Postgres.
  */
 export const extraerTextoFn = inngest.createFunction(
   {
@@ -26,9 +28,14 @@ export const extraerTextoFn = inngest.createFunction(
     const resultado = await step.run("extraer-y-guardar", async () => {
       const version = await obtenerVersion(versionId);
       if (!version) return { versionId, omitido: "El documento ya no existe" };
-      const { estado, paginas, texto } = await extraerYGuardar(version, await descargarDocumento(version.storagePath));
-      return { versionId, estado, paginas, caracteres: texto?.length ?? 0 };
+      const { estado, paginas, texto, indexado } = await extraerYGuardar(version, await descargarDocumento(version.storagePath));
+      return { versionId, estado, paginas, caracteres: texto?.length ?? 0, indexado };
     });
+    // Si indexar falló al guardar, se reintenta aparte sin volver a extraer.
+    // Un error aquí lo reintenta Inngest. Null es un texto que cambió o se borró.
+    if ("indexado" in resultado && resultado.caracteres && !resultado.indexado) {
+      await step.run("indexar", async () => ({ fragmentos: await indexarVersion(versionId) }));
+    }
     if (env.IA_PROVEEDOR === "deepinfra" && "caracteres" in resultado && resultado.caracteres) {
       await step.sendEvent("clasificar-soporte", clasificacionSolicitada.create({ versionId }));
     }

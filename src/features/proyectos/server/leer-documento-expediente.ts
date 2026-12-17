@@ -11,6 +11,7 @@ import { normalizarNombre } from "../domain/organizar-expediente";
 import { textosDeVersiones } from "../data/textos-de-versiones";
 import { tramoDeTexto } from "../data/tramo-de-texto";
 import type { VersionIndexada } from "./buscar-fragmentos";
+import { indexarVersion } from "./indexar-texto";
 import { entradasExpediente } from "./textos-expediente";
 
 /** Un documento del expediente con los metadatos de su texto: lo que un turno carga. El texto se lee aparte. */
@@ -45,14 +46,23 @@ export function documentoPorNombre<D extends { nombre: string }>(
   return { candidatos: parciales.slice(0, MAX_CANDIDATOS).map((d) => d.nombre) };
 }
 
-/** Un documento con texto vigente que Hugo puede buscar y leer. `huella` es la de `huellaTexto`. */
-export type VersionBuscable = { versionId: string; documento: string; titulo: string; huella: string | null };
+/**
+ * Un documento con texto vigente que Hugo puede buscar y leer. `huella` es la
+ * de `huellaTexto` y `caracteres` el largo del texto guardado.
+ */
+export type VersionBuscable = { versionId: string; documento: string; titulo: string; huella: string | null; caracteres: number };
 
 /** Lo que las herramientas del expediente consultan en un turno. Ver `expedienteBuscable`. */
 export type ExpedienteBuscable = {
   buscables: VersionBuscable[];
   sinTexto: string[];
   indexadas?: VersionIndexada[];
+  /**
+   * Indexa en Postgres los textos que faltan y devuelve todas las versiones
+   * indexadas, o null si no pudo. Una sola vez por turno. Solo existe si a
+   * `indexadas` le faltan versiones y ninguna de ellas está precargada.
+   */
+  completarIndice?: () => Promise<VersionIndexada[] | null>;
   /** El texto entero de esas versiones, leído de Postgres una vez por turno. */
   textos: (versiones: readonly VersionBuscable[]) => Promise<TextoConsultable[]>;
   /** Un tramo como `leerTramo`, sin cargar el texto entero si no estaba cargado. Null si ya no tiene texto. */
@@ -72,8 +82,10 @@ export type ExpedienteBuscable = {
  * documentos que pide una herramienta) o con `leer` (por tramos). `precargados`
  * son los textos que el turno ya tiene, por versión. `indexadas` trae las
  * versiones para buscar en Postgres solo si todas están indexadas con la
- * `VERSION_INDICE` vigente: si falta una (el relleno no terminó o indexar
- * falló), la búsqueda carga los textos y busca en memoria, y no la pierde.
+ * `VERSION_INDICE` vigente. Si falta alguna (el relleno no terminó o indexar
+ * falló), `completarIndice` la indexa en la primera búsqueda. Con textos
+ * precargados, o si indexar falla, la búsqueda carga los textos y busca en
+ * memoria, y no pierde documentos.
  */
 export function expedienteBuscable(
   documentos: readonly DocumentoConMetadatos[],
@@ -82,12 +94,15 @@ export function expedienteBuscable(
   const buscables: VersionBuscable[] = [];
   const sinTexto: string[] = [];
   const indexadas: VersionIndexada[] = [];
+  const porIndexar: VersionBuscable[] = [];
   for (const d of documentos) {
     if (documentoDeReferencia(d.sha256)) continue;
     if (d.texto && (d.texto.caracteres ?? 0) > 0 && d.texto.version === VERSION_EXTRACCION) {
       const huella = d.texto.huella ?? null;
-      buscables.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella });
+      const version = { versionId: d.versionId, documento: d.id, titulo: d.nombre, huella, caracteres: d.texto.caracteres ?? 0 };
+      buscables.push(version);
       if (d.texto.indice === VERSION_INDICE && huella) indexadas.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella });
+      else porIndexar.push(version);
     } else {
       sinTexto.push(d.nombre);
     }
@@ -111,7 +126,39 @@ export function expedienteBuscable(
     const parte = await tramoDeTexto(version.versionId, desde, max + 1);
     return parte ? lecturaDeParte(parte, max) : null;
   }
-  return { buscables, sinTexto, ...(indexadas.length === buscables.length && buscables.length > 0 && { indexadas }), textos, leer };
+  if (!buscables.length) return { buscables, sinTexto, textos, leer };
+  if (!porIndexar.length) return { buscables, sinTexto, indexadas, textos, leer };
+  // Con textos precargados (el expediente chico del chat) la búsqueda en memoria no lee nada más.
+  if (porIndexar.some((v) => precargados.has(v.versionId))) return { buscables, sinTexto, textos, leer };
+  let completado: Promise<VersionIndexada[] | null> | undefined;
+  const completarIndice = () => (completado ??= completar(buscables, indexadas, porIndexar));
+  return { buscables, sinTexto, completarIndice, textos, leer };
+}
+
+/**
+ * Indexa las versiones que faltan para que el turno busque en Postgres. Sin
+ * esto, un solo texto sin índice (el relleno no corrió o indexar falló al
+ * extraer) hacía que cada búsqueda cargara el texto de todo el expediente.
+ * Indexar lo que falta nunca lee más que esa búsqueda en memoria, y queda
+ * hecho para los turnos siguientes. Null si algo falla o un texto cambió
+ * mientras tanto: el turno busca en memoria.
+ */
+async function completar(buscables: readonly VersionBuscable[], indexadas: readonly VersionIndexada[], porIndexar: readonly VersionBuscable[]) {
+  const inicio = Date.now();
+  const caracteres = porIndexar.reduce((total, v) => total + v.caracteres, 0);
+  try {
+    const nuevas = new Map<string, VersionIndexada>();
+    for (const v of porIndexar) {
+      if (!v.huella || (await indexarVersion(v.versionId)) === null) throw new Error(`el texto de la versión ${v.versionId} cambió o no tiene huella`);
+      nuevas.set(v.versionId, { versionId: v.versionId, documento: v.documento, titulo: v.titulo, huella: v.huella });
+    }
+    console.warn(`expediente: indexadas en el turno ${porIndexar.length} versiones (${caracteres} caracteres) en ${Date.now() - inicio} ms`);
+    const previas = new Map(indexadas.map((v) => [v.versionId, v]));
+    return buscables.map((v) => previas.get(v.versionId) ?? nuevas.get(v.versionId)!);
+  } catch (err) {
+    console.warn(`expediente: no se pudo completar el índice (${porIndexar.length} versiones sin indexar), la búsqueda va en memoria:`, err);
+    return null;
+  }
 }
 
 /**

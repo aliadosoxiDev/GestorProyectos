@@ -14,15 +14,20 @@ type DocumentoParaExtraer = { versionId: string; nombre: string; mimeType: strin
 export type DocumentoConTexto = DocumentoExpedienteConTexto;
 
 /**
- * Guarda el texto y lo indexa para la búsqueda en Postgres. Si indexar falla,
- * el texto queda guardado sin fragmentos y el relleno
- * (`pnpm expediente:indexar`) lo retoma.
+ * Guarda el texto y lo indexa para la búsqueda en Postgres. Devuelve si quedó
+ * indexado. Si indexar falla, el texto queda guardado sin fragmentos: lo
+ * retoman el paso `indexar` de `extraer-texto`, la primera búsqueda del turno
+ * (`completarIndice`) o el relleno (`pnpm expediente:indexar`).
  */
-async function guardar(versionId: string, extraido: TextoExtraido, sha256: string) {
+async function guardar(versionId: string, extraido: TextoExtraido, sha256: string): Promise<boolean> {
   await guardarTextoDocumento({ versionId, version: VERSION_EXTRACCION, ...extraido, sha256 });
-  if (!extraido.texto) return;
-  await indexarTexto(versionId, extraido.texto).catch((err: unknown) =>
-    console.error(`textos-expediente: no se pudo indexar el texto de la versión ${versionId}:`, err),
+  if (!extraido.texto) return false;
+  return indexarTexto(versionId, extraido.texto).then(
+    (guardados) => guardados !== null,
+    (err: unknown) => {
+      console.error(`textos-expediente: no se pudo indexar el texto de la versión ${versionId}:`, err);
+      return false;
+    },
   );
 }
 
@@ -57,11 +62,14 @@ function semaforo(limite: number) {
   };
 }
 
-/** Extrae el texto de un documento ya descargado y lo guarda para las próximas llamadas. */
-export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint8Array): Promise<TextoExtraido> {
+/**
+ * Extrae el texto de un documento ya descargado y lo guarda para las próximas
+ * llamadas. `indexado` dice si quedó en el índice de Postgres.
+ */
+export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint8Array): Promise<TextoExtraido & { indexado: boolean }> {
   const extraido = await extraerTexto({ ...doc, contenido });
-  await guardar(doc.versionId, extraido, huellaArchivo(contenido));
-  return extraido;
+  const indexado = await guardar(doc.versionId, extraido, huellaArchivo(contenido));
+  return { ...extraido, indexado };
 }
 
 /**
