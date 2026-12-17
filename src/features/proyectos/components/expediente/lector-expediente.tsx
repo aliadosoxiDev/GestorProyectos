@@ -88,7 +88,7 @@ export function LectorExpediente({
   const [enlaceDrive, setEnlaceDrive] = useState("");
   const [revisandoDrive, setRevisandoDrive] = useState(false);
   const [errorDrive, setErrorDrive] = useState<string | null>(null);
-  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker();
+  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(Boolean(pickerDriveDisponible && correoDrive && onCarpetaDrive));
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y

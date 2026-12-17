@@ -66,7 +66,7 @@ function VincularCarpeta({
   const [abierto, setAbierto] = useState(false);
   const [enlace, setEnlace] = useState("");
   const { pendiente, error, ejecutar } = useAccionDrive();
-  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker();
+  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker(pickerDisponible);
   const ocupado = pendiente || abriendoPicker;
 
   async function elegirConPicker(cambiarCuenta = false) {

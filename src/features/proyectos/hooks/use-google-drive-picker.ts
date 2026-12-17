@@ -174,7 +174,8 @@ async function conectarDrive(popup: Window): Promise<void> {
 
     // accounts.google.com envía Cross-Origin-Opener-Policy: mientras el popup
     // está allí, `popup.closed` puede dar true aunque siga abierto. Solo se da
-    // por cerrado cuando además esta pestaña recuperó el foco.
+    // por cerrado cuando además esta pestaña recuperó el foco. Si era un falso
+    // cierre y el usuario termina después, el canal que escucha el hook lo nota.
     const temporizador = setInterval(() => {
       if (resuelto || revisando || !popup.closed || !document.hasFocus()) return;
       revisando = true;
@@ -249,16 +250,35 @@ async function abrirSelectorCarpeta(): Promise<CarpetaElegida | null> {
  *
  * `elegirCarpeta` debe llamarse directo desde el clic, sin awaits antes.
  */
-export function useGoogleDrivePicker() {
+export function useGoogleDrivePicker(habilitado: boolean) {
   const [abriendoPicker, setAbriendoPicker] = useState(false);
   const [errorPicker, setErrorPicker] = useState<string | null>(null);
 
   // Se precargan el script y el estado de la sesión para que el clic no
   // tenga que esperar nada antes de decidir si abre la ventana de acceso.
+  // Sin Picker configurado no se carga nada de Google.
   useEffect(() => {
+    if (!habilitado) return;
     cargarApiPicker().catch(() => {});
     void consultarSesionDrive();
-  }, []);
+
+    // Si la espera se dio por perdida (falso cierre por la COOP) y el usuario
+    // termina de conectar después, se guarda la sesión y se borra el error:
+    // el siguiente clic abre el selector sin pedir acceso otra vez.
+    let canal: BroadcastChannel | null = null;
+    try {
+      canal = new BroadcastChannel(CANAL_AUTH_DRIVE);
+      canal.onmessage = (evento) => {
+        if ((evento.data as { type?: string } | null)?.type !== "GOOGLE_DRIVE_AUTH_SUCCESS") return;
+        void consultarSesionDrive().then((ok) => {
+          if (ok) setErrorPicker(null);
+        });
+      };
+    } catch {
+      canal = null;
+    }
+    return () => canal?.close();
+  }, [habilitado]);
 
   const elegirCarpeta = useCallback(async (opciones?: { cambiarCuenta?: boolean }): Promise<CarpetaElegida | null> => {
     setErrorPicker(null);
