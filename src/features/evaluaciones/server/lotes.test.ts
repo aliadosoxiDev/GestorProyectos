@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { aplicarLotes, ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "./lotes";
+import { aplicarLotes, ExpedienteCambiadoError, leerLote, MAX_HOJA_POR_LOTES, planearLotes, vaPorLotes, verificarPlan } from "./lotes";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 
 const { env, insumos, entradas, filas, generar, presupuesto } = vi.hoisted(() => ({
@@ -58,6 +58,19 @@ it("lee 222 soportes en lotes, recupera el cierre de todos y respeta el presupue
   }
   expect((await partesDeExpediente(finales, presupuesto, "prueba")).cobertura).toEqual(Array(222).fill("texto"));
   expect(generar).toHaveBeenCalledTimes(14);
+});
+
+it("no lee por lotes las hojas de cálculo enormes", async () => {
+  const originales = preparar(222);
+  const hoja = (nombre: string, caracteres: number): DocumentoEntrada => ({
+    ...originales[0], nombre, mimeType: "application/octet-stream", extraido: { estado: "texto", paginas: 0, texto: "x | ".repeat(caracteres / 4) },
+  });
+  originales[0] = hoja("catalogo precios.xlsb", MAX_HOJA_POR_LOTES + 4);
+  originales[1] = hoja("matriz 4 perfiles.xlsx", 40_000);
+  const plan = (await planearLotes("p"))!;
+  expect(plan.fuentes.map((f) => f.versionId)).not.toContain("0");
+  expect(plan.fuentes.map((f) => f.versionId)).toContain("1");
+  expect(vaPorLotes({ mimeType: "application/pdf", nombre: "segmento.pdf" }, 1_000_000)).toBe(true);
 });
 
 it("detiene la lectura si cambian las versiones o el texto", async () => {

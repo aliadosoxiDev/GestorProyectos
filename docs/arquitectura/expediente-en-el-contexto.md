@@ -153,7 +153,12 @@ y calcula cuánto cabe después de la normativa. Si todo el texto cabe se conser
 corridas habituales. Si hay textos que se recortarían por espacio o formato, se envía su
 contenido extraído completo en lotes de hasta 180.000 caracteres y 24 segmentos. Los
 soportes que caben completos pasan directamente al dictamen. Las copias de biblioteca
-y los archivos sin texto quedan fuera de la lectura previa.
+y los archivos sin texto quedan fuera de la lectura previa, y también las hojas de cálculo
+de más de 300.000 caracteres (`MAX_HOJA_POR_LOTES`): son catálogos y modelos de precios de
+miles de filas que el dictamen ve recortados y Hugo consulta por filas con
+`leerTablasExpediente` y `calcularTablasExpediente`. En el expediente de Risaralda (222
+documentos, 57,9 millones de caracteres) la lectura previa habría sido de 331 lotes. Sin las
+copias repetidas y sin esas hojas baja a unos 30.
 
 Cada lote es un paso durable y se leen hasta cinco a la vez. DeepSeek devuelve por
 segmento hasta ocho pares de bloque y requisito, o una lista vacía. Cada bloque contiene
