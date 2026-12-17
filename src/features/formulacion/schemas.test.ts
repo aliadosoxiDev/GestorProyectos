@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRUPOS } from "./capitulos";
+import { GRUPOS } from "./domain/capitulos";
 import { revisionFormulacionSchema, salidaDelGrupo, salidaFormuladorSchema, type SalidaFormulador } from "./schemas";
 
 const arbol = { centro: "Aulas en mal estado", efectos: [{ texto: "Deserción", hijos: [] }], causas: [{ texto: "Sin mantenimiento", hijos: [] }] };

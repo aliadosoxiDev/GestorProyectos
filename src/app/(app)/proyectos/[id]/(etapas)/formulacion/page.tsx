@@ -9,7 +9,7 @@ import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/e
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
-import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/etapas";
+import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
 import { documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
 

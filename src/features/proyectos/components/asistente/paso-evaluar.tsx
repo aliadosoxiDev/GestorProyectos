@@ -1,7 +1,7 @@
 import { FileCheck2, Loader2, Sparkles } from "lucide-react";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { textoMunicipios } from "@/features/catalogos/divipola";
-import { ETAPAS_INICIALES } from "../../estados";
+import { ETAPAS_INICIALES } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";

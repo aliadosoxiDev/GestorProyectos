@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { ideaciones } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
-import { limiteVencimiento } from "../estados";
+import { limiteVencimiento } from "../domain/estados";
 import { avanzarIdeacion } from "./avanzar-ideacion";
 import { crearIdeacion } from "./crear-ideacion";
 import { guardarIdea } from "./guardar-idea";

@@ -22,11 +22,11 @@ import { CarrilHorizontal } from "@/features/proyectos/components/carril-horizon
 import { formatoFechaCorta } from "@/lib/formato";
 import { moverProyecto } from "../actions";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { COLORES_PROYECTO, colorDe } from "../colores";
+import { COLORES_PROYECTO, colorDe } from "../domain/colores";
 import { textoMunicipios } from "@/features/catalogos/divipola";
 import { EstadoBadge } from "@/components/estado/estado-badge";
-import { rutaProyecto } from "../etapas";
-import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../estados";
+import { rutaProyecto } from "../domain/etapas";
+import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../domain/estados";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import { IndicadorHugo } from "./indicador-hugo";
 import type { ProyectoResumen } from "../types";

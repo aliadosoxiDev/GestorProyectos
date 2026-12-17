@@ -2,7 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
-import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/pasos";
+import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/estado";

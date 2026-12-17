@@ -18,7 +18,7 @@ import {
   type EstadoIdeacion,
   type Veredicto,
 } from "@/db/schema";
-import { resolverActividadHugo, VIGENCIA_CORRIDA_MS, VIGENCIA_FORMATOS_MS } from "../actividad-hugo";
+import { resolverActividadHugo, VIGENCIA_CORRIDA_MS, VIGENCIA_FORMATOS_MS } from "../domain/actividad-hugo";
 
 /*
  * Se usa el select normal y no `db.query`: en los `extras` de la API relacional

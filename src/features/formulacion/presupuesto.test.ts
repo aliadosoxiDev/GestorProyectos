@@ -3,7 +3,7 @@ import type { BloqueDocumento } from "@/db/schema";
 import { cronogramaCompleto, partida, presupuestoCompleto } from "@test/fixtures/presupuesto";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 import { pesos } from "@/features/presupuesto/domain/pesos";
-import { revisarFuentes } from "./fuentes";
+import { revisarFuentes } from "./domain/fuentes";
 import { conDatosDeEstructuracion, FUENTE_ESTRUCTURACION, tablaCronograma, tablasPresupuesto } from "./presupuesto";
 import type { SalidaGrupo } from "./schemas";
 

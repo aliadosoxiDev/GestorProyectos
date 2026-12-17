@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentoTecnico, ValidacionFormulacion } from "@/db/schema";
-import { CAPITULOS, GRUPOS } from "./capitulos";
+import { CAPITULOS, GRUPOS } from "./domain/capitulos";
 import { arbol, documentoLatex, nombreCorto, type DatosPortada } from "./documento-latex";
-import { armarDocumento, dictamen, grupoDelDocumento, gruposACorregir } from "./validacion";
+import { armarDocumento, dictamen, grupoDelDocumento, gruposACorregir } from "./domain/validacion";
 
 const DATOS: DatosPortada = {
   proyecto: "Dotación de sedes educativas en Mistrató & Pueblo Rico",

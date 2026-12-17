@@ -1,7 +1,7 @@
 import type { ObservacionFormulacion } from "@/db/schema";
 import { capituloPorId, GRUPOS, type IdGrupo } from "./capitulos";
 import { bloqueEnTexto } from "./documento-texto";
-import type { SalidaGrupo } from "./schemas";
+import type { SalidaGrupo } from "../schemas";
 
 /** Veces que un texto deja un dato por confirmar. */
 const contar = (texto: string) => texto.match(/por confirmar/gi)?.length ?? 0;

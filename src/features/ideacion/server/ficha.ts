@@ -1,7 +1,7 @@
 import "server-only";
 import type { Proyecto } from "@/db/schema";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
-import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";

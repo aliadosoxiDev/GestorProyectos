@@ -17,7 +17,7 @@ import { MenuCuenta } from "@/components/layout/menu-cuenta";
 import { MenuNavegacion, Navegacion } from "@/components/layout/navegacion";
 import { Volver } from "@/components/layout/volver";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { colorDe } from "@/features/proyectos/colores";
+import { colorDe } from "@/features/proyectos/domain/colores";
 import { ListaProyectosSidebar } from "@/features/proyectos/components/lista-proyectos-sidebar";
 import { listarProyectos } from "@/features/proyectos/data/listar-proyectos";
 import { requireUser } from "@/lib/auth";

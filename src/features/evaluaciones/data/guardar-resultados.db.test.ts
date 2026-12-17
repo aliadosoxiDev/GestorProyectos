@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito } from "@/db/schema";
 import { crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import type { SalidaEvaluador } from "../schemas";
-import { consolidarCorridas } from "../consolidar";
+import { consolidarCorridas } from "../domain/consolidar";
 import { guardarResultados } from "./guardar-resultados";
 
 const usage = { entrada: 1_000, salida: 200, cacheLectura: 50, cacheEscritura: 10 };

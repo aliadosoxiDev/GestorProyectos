@@ -4,7 +4,7 @@
 
 El tablero sigue el ciclo de vida acordado con Aliados Oxi (reunión del 5 de diciembre de 2026).
 Cada columna es una etapa y puede agrupar varios estados. La tarjeta muestra en qué parte de la
-etapa va (`features/proyectos/estados.ts`).
+etapa va (`features/proyectos/domain/estados.ts`).
 
 | Columna | Estados | Quién los mueve |
 |---|---|---|
@@ -40,7 +40,7 @@ radicar y la espera de soportes que se piden a la entidad beneficiaria.
 ## Detalle por etapas
 
 El detalle del proyecto tiene una página por etapa: `/proyectos/[id]/ideacion`,
-`/estructuracion` y `/formulacion` (`features/proyectos/etapas.ts`). Comparten un layout con la
+`/estructuracion` y `/formulacion` (`features/proyectos/domain/etapas.ts`). Comparten un layout con la
 ficha, la barra de etapas y Hugo a la derecha, así que la conversación sigue abierta al cambiar
 de etapa. `/proyectos/[id]` lleva a la etapa en que va el proyecto.
 
@@ -67,7 +67,7 @@ agente experto: Ideación ya tiene el suyo, las demás usan el mismo Hugo.
   Aliados Oxi. Muchas veces no se conoce al estructurarlo, así que se agrega después.
 - **Nombre y BPIN**: mientras no hay BPIN el nombre es tentativo, porque la MGA asigna el
   definitivo al registrar los objetivos. La app lo marca así en el tablero, en el detalle y en lo
-  que reciben los modelos (`features/proyectos/identidad.ts`).
+  que reciben los modelos (`features/proyectos/domain/identidad.ts`).
 
 Nombre, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
 **Datos de registro** en el detalle del proyecto. El resto de la ficha solo se corrige desde el
@@ -93,7 +93,7 @@ técnico en [la decisión](../decisiones/2026-12-lectura-expediente-en-route-han
 Al mover un proyecto de *Listo para radicar* a *Radicado* se guarda la fecha de radicación
 (`radicadoEn`). Devolverlo a *Listo para radicar* la borra. Desde esa fecha la app encadena los
 plazos máximos de cada etapa en días hábiles colombianos, sin fines de semana ni festivos
-(`features/proyectos/plazos.ts` y `features/proyectos/dias-habiles.ts`).
+(`features/proyectos/domain/plazos.ts` y `features/proyectos/domain/dias-habiles.ts`).
 
 | Ruta | ART | ENC | DNP | Total |
 |---|---|---|---|---|

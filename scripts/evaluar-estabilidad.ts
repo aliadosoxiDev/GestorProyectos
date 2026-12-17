@@ -18,11 +18,11 @@
  */
 import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import type { DetalleComprobaciones } from "../src/features/evaluaciones/comprobaciones";
-import { consolidarCorridas } from "../src/features/evaluaciones/consolidar";
+import type { DetalleComprobaciones } from "../src/features/evaluaciones/domain/comprobaciones";
+import { consolidarCorridas } from "../src/features/evaluaciones/domain/consolidar";
 import { obtenerInsumos } from "../src/features/evaluaciones/data/obtener-insumos";
-import { medirEstabilidad } from "../src/features/evaluaciones/estabilidad";
-import { cumplimientoDe } from "../src/features/evaluaciones/pasos";
+import { medirEstabilidad } from "../src/features/evaluaciones/domain/estabilidad";
+import { cumplimientoDe } from "../src/features/evaluaciones/domain/pasos";
 import type { SalidaEvaluador } from "../src/features/evaluaciones/schemas";
 import { evaluarExpediente } from "../src/features/evaluaciones/server/evaluar-expediente";
 

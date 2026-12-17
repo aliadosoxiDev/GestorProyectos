@@ -30,7 +30,7 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      que le falta una cifra va como *por confirmar*, igual que el total. Sin presupuesto armado,
      el modelo arma esas tablas con el expediente como antes.
    - **Redacta** (`server/agente-formulador.ts`) por grupos de capítulos
-     (`features/formulacion/capitulos.ts`), cada uno en su paso. El *planteamiento*
+     (`features/formulacion/domain/capitulos.ts`), cada uno en su paso. El *planteamiento*
      (introducción, política pública, justificación, problema y objetivos) va primero: escribe el
      caché y fija el nombre corto, la duración y los árboles de problemas y objetivos. Los otros
      tres grupos (diagnóstico, solución y gestión) corren en paralelo con el planteamiento a la
@@ -41,13 +41,13 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      volvía a escribir el contexto completo.
    - **Valida** (`server/agente-validador.ts`): con el mismo contexto, revisa evidencia,
      coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
-     decide: no pasa si hay una observación alta (`features/formulacion/validacion.ts`).
+     decide: no pasa si hay una observación alta (`features/formulacion/domain/validacion.ts`).
    - Las fuentes de las tablas las revisa el código, sin llamada al modelo
-     (`features/formulacion/fuentes.ts`): una fuente que no nombra un documento del expediente,
+     (`features/formulacion/domain/fuentes.ts`): una fuente que no nombra un documento del expediente,
      una fuente de la idea, la normativa de la biblioteca ni "Elaboración propia" es una
      observación media. Los ejemplos y las plantillas de la biblioteca no valen como fuente: los
      ejemplos traen cifras de otro proyecto.
-     También (`features/formulacion/por-confirmar.ts`): un grupo que deja datos "por confirmar" en
+     También (`features/formulacion/domain/por-confirmar.ts`): un grupo que deja datos "por confirmar" en
      el texto sin declarar ningún vacío es una observación media, porque el equipo solo ve los
      vacíos como lo que hay que conseguir.
    - Si hay observaciones altas o medias sobre algún capítulo (o una general alta), se vuelven a

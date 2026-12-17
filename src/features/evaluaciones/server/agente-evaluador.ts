@@ -22,7 +22,7 @@ import {
 } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
-import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia, TIPOLOGIAS, type Tipologia } from "@/features/catalogos/tipologias";
@@ -36,8 +36,8 @@ import {
   INSTRUCCIONES_COMPROBACIONES,
   preguntasPorId,
   textoComprobaciones,
-} from "../comprobaciones";
-import { corregirSalidaEvaluador } from "../saltos-literales";
+} from "../domain/comprobaciones";
+import { corregirSalidaEvaluador } from "../domain/saltos-literales";
 import { salidaEvaluadorSchema } from "../schemas";
 
 /* -------------------------------------------------------------------------- */

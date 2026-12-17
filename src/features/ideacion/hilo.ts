@@ -1,7 +1,7 @@
 import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./edicion";
-import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./estados";
+import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./domain/estados";
 import { mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { PREGUNTA_NOTA } from "./preguntas";
 

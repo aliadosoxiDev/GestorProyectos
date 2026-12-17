@@ -1,5 +1,5 @@
 import type { BloqueDocumento, CapituloDocumento, CifraEstimadaFase, EdicionFase, ResultadoCorregible } from "@/db/schema";
-import { capituloPorId } from "@/features/formulacion/capitulos";
+import { capituloPorId } from "@/features/formulacion/domain/capitulos";
 
 /**
  * Lo que Hugo cambia en su sitio desde un hilo: fragmentos de un capítulo del

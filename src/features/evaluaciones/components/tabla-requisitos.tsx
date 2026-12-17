@@ -7,7 +7,7 @@ import { AnimatedList } from "@/components/ui/animated-list";
 import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
 import type { DocumentoVisor } from "@/features/proyectos/types";
-import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../filtro-requisitos";
+import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../domain/filtro-requisitos";
 import type { EvaluacionDetalle } from "../types";
 import { DescargarDetalle } from "./descargar-detalle";
 import { TextoIA } from "./texto-ia";

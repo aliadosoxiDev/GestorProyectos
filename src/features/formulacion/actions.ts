@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
-import { dictamenVigente } from "./estados";
+import { dictamenVigente } from "./domain/estados";
 import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
 import { lanzarFormulacion, redactarDocumento } from "./server/lanzar-formulacion";
 

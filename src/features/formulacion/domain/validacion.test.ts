@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObservacionFormulacion } from "@/db/schema";
 import { GRUPOS } from "./capitulos";
-import type { SalidaGrupo } from "./schemas";
+import type { SalidaGrupo } from "../schemas";
 import { cambiosDelHilo, dictamen, gruposACorregir, observacionesDelGrupo } from "./validacion";
 
 const obs = (capitulo: string, severidad: ObservacionFormulacion["severidad"]): ObservacionFormulacion => ({

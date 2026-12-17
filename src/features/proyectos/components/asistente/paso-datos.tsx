@@ -1,6 +1,6 @@
 import { AlertTriangle, Building2, Info } from "lucide-react";
 import type { Modalidad, OpcionVinculacion } from "@/db/schema";
-import { ESTADOS_INICIALES, ETAPAS_INICIALES } from "../../estados";
+import { ESTADOS_INICIALES, ETAPAS_INICIALES } from "../../domain/estados";
 import { avisoFase, FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GRUPOS, IDS_CAPITULOS, type Grupo } from "./capitulos";
+import { GRUPOS, IDS_CAPITULOS, type Grupo } from "./domain/capitulos";
 
 /** Lo que pide la persona al lanzar una formulación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);

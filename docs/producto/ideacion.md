@@ -16,7 +16,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      emergencias declaradas que toquen la necesidad y proyectos parecidos. No busca si el
      territorio es ZOMAC o PDET: eso sale de la tabla oficial. Hasta 8 búsquedas, que se cobran aparte de los tokens.
      Con DeepSeek (`IA_PROVEEDOR=deepinfra`) o el worker local, el modelo busca con las
-     herramientas `buscar_web` y `leer_pagina` (`lib/ai/busqueda-local.ts`) sobre Tavily
+     herramientas `buscar_web` y `leer_pagina` (`lib/ai/herramientas/busqueda-local.ts`) sobre Tavily
      (`TAVILY_API_KEY`) o, sin esa llave, el SearXNG local (`pnpm searxng:start`, `SEARXNG_URL`):
      hasta 8 búsquedas y 16 páginas leídas, y al menos 3 búsquedas antes de poder terminar (sin
      eso Qwen contesta de memoria). Sin ninguno de los dos no hay búsqueda y el ideador
@@ -77,7 +77,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
      o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
      propuso la idea. El código decide si pasa: no pasa si hay una observación de severidad alta
-     (`features/ideacion/validacion.ts`).
+     (`features/ideacion/domain/validacion.ts`).
    - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
      lo sumo dos versiones (`MAX_RONDAS`). Si la segunda tampoco pasa, llega a revisión con las
      observaciones a la vista.
@@ -239,7 +239,7 @@ para el dictamen del validador, con tope de 16.000 tokens.
   (`depurarHallazgos`).
 - Una cifra que encontró la puede poner en la ficha con `editarFicha`, con la URL como fuente.
 - **Las cuentas** (totales, porcentajes, costo por beneficiario) las hace con la herramienta
-  `calcular` (`lib/ai/calculadora.ts`), nunca de memoria: el modelo escribe la expresión con
+  `calcular` (`lib/ai/herramientas/calculadora.ts`), nunca de memoria: el modelo escribe la expresión con
   etiqueta y el código la resuelve con un parser propio, sin `eval`. Una cuenta puede usar el
   resultado de otra por su etiqueta (`{costo total} / 340`). Viene de la calculadora del chat de
   Licitarus. En el trabajo del mensaje queda como "Calculó costo total y costo por estudiante".

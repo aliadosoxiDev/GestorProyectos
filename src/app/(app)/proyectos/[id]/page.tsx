@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
-import { rutaProyecto } from "@/features/proyectos/etapas";
+import { rutaProyecto } from "@/features/proyectos/domain/etapas";
 import { requireUser } from "@/lib/auth";
 
 /** El detalle no tiene página propia: lleva a la etapa en que va el proyecto. */

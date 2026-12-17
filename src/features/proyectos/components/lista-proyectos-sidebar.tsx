@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
-import { COLORES_PROYECTO } from "@/features/proyectos/colores";
+import { COLORES_PROYECTO } from "@/features/proyectos/domain/colores";
 import type { ColorProyecto } from "@/db/schema";
-import type { ActividadHugo } from "../actividad-hugo";
+import type { ActividadHugo } from "../domain/actividad-hugo";
 import {
   SidebarGroup,
   SidebarGroupContent,

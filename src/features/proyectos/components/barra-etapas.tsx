@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Check, Lock } from "lucide-react";
 import type { EstadoProyecto } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { ETAPAS, etapaDe, rutaEtapa } from "../etapas";
+import { ETAPAS, etapaDe, rutaEtapa } from "../domain/etapas";
 
 /**
  * Pestañas de las etapas en la cabecera del detalle. Las etapas ya recorridas

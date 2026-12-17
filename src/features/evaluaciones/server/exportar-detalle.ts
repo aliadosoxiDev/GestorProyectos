@@ -4,8 +4,8 @@ import * as XLSX from "xlsx";
 import type { RespuestaComprobacion, ResultadoRequisito, Veredicto } from "@/db/schema";
 import { convertirDocumento } from "@/lib/documentos/compilador-latex";
 import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
-import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos } from "../filtro-requisitos";
-import { textoPlano } from "../texto-plano";
+import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos } from "../domain/filtro-requisitos";
+import { textoPlano } from "../domain/texto-plano";
 
 /**
  * El detalle por requisito de la última evaluación como descarga: Excel para

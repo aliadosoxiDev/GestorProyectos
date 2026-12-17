@@ -5,7 +5,7 @@ import { ArrowRightIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import type { IdEtapa } from "@/features/proyectos/etapas";
+import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
 import { leerPropuestaAccion, type PropuestaAccionEtapa } from "../acciones-etapa";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";

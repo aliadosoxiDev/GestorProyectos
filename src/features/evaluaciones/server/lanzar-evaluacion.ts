@@ -6,7 +6,7 @@ import { evaluacionSolicitada } from "@/inngest/events";
 import { crearEvaluacion } from "../data/crear-evaluacion";
 import { obtenerInsumos } from "../data/obtener-insumos";
 import { obtenerUltimaEvaluacion } from "../data/obtener-ultima-evaluacion";
-import { evaluacionEnProceso } from "../estados";
+import { evaluacionEnProceso } from "../domain/estados";
 import { huellaEvaluacion } from "./huella";
 
 /** Estados de una evaluación que dejó un resultado. */

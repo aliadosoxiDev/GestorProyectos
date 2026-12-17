@@ -1,8 +1,8 @@
 import { CalendarClock } from "lucide-react";
 import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { formatoDiaCorto, formatoFechaCorta } from "@/lib/formato";
-import { diaEnColombia } from "../dias-habiles";
-import { seguimientoRevision, type SeguimientoRevision } from "../plazos";
+import { diaEnColombia } from "../domain/dias-habiles";
+import { seguimientoRevision, type SeguimientoRevision } from "../domain/plazos";
 
 type Datos = { modalidad: Modalidad; fase: FaseProyecto; opcion: OpcionVinculacion; radicadoEn: Date };
 

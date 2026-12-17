@@ -15,13 +15,13 @@ import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
-import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { estadoConEtapa } from "@/features/proyectos/estados";
+import { estadoConEtapa } from "@/features/proyectos/domain/estados";
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";

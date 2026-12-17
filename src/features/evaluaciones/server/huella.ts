@@ -5,7 +5,7 @@ import type { Requisito } from "@/db/schema";
 import { INDICE } from "@/features/referencia/server/referencia";
 import type { DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
-import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../consolidar";
+import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../domain/consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
 import { INSTRUCCIONES, seccionCriterios, seccionPresupuesto, type EntradaEvaluador } from "./agente-evaluador";
 

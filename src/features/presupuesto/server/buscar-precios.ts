@@ -5,7 +5,7 @@ import { z } from "zod";
 import { referenciasMercado } from "./referencias-mercado";
 import { cotejarPrecios } from "./cotejar-precios";
 import type { Proyecto } from "@/db/schema";
-import { lineasIdentidad } from "@/features/proyectos/identidad";
+import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../propuesta";
 

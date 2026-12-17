@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { formulaciones } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
-import { limiteVencimiento } from "../estados";
+import { limiteVencimiento } from "../domain/estados";
 import { avanzarFormulacion } from "./avanzar-formulacion";
 import { crearFormulacion } from "./crear-formulacion";
 import { marcarFormulacionFallida } from "./marcar-formulacion-fallida";

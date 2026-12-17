@@ -6,7 +6,7 @@ import {
   respuestasEfectivas,
   veredictoPorComprobaciones,
 } from "./comprobaciones";
-import type { ResultadoSalida, SalidaEvaluador } from "./schemas";
+import type { ResultadoSalida, SalidaEvaluador } from "../schemas";
 
 const comprobacion = (id: string, extra: Partial<ComprobacionRequisito> = {}): ComprobacionRequisito => ({
   id,

@@ -7,7 +7,7 @@ import type {
   VotosVeredicto,
 } from "@/db/schema";
 import { accionPorComprobaciones, justificacionPorComprobaciones, veredictoPorComprobaciones } from "./comprobaciones";
-import type { ResultadoSalida, SalidaEvaluador } from "./schemas";
+import type { ResultadoSalida, SalidaEvaluador } from "../schemas";
 
 /**
  * Veces que el agente evalúa el mismo expediente. Un modelo no da siempre el

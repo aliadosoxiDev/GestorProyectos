@@ -1,5 +1,5 @@
 import type { ArbolDocumento, BloqueDocumento, CapituloDocumento, DocumentoTecnico, RamaArbol } from "@/db/schema";
-import { CAPITULOS, type Capitulo } from "./capitulos";
+import { CAPITULOS, type Capitulo } from "./domain/capitulos";
 import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
 
 /**

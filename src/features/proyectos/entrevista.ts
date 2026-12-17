@@ -1,7 +1,7 @@
 import { channel } from "inngest/realtime";
 import { z } from "zod";
 import { ORIGENES } from "@/features/catalogos/origenes";
-import { ESTADOS_INICIALES } from "./estados";
+import { ESTADOS_INICIALES } from "./domain/estados";
 import { CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type ValorLectura } from "./lectura-expediente";
 
 export const mensajeSchema = z.object({

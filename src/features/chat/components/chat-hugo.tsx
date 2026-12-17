@@ -6,7 +6,7 @@ import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { Button } from "@/components/ui/button";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { useEspacioProyecto, type ModoPanelHugo } from "@/features/proyectos/components/espacio-proyecto";
-import type { IdEtapa } from "@/features/proyectos/etapas";
+import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
 import type { PropuestaAccionEtapa } from "../acciones-etapa";
 import { abrirConversacion } from "../actions";

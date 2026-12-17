@@ -11,7 +11,7 @@ import {
   type ContextoEdicion,
 } from "../edicion";
 import { operacionFichaSchema } from "../schemas";
-import { textoObservaciones } from "../validacion";
+import { textoObservaciones } from "../domain/validacion";
 
 /** Lo que devuelve el validador para el borrador de la ficha. */
 type Validar = (perfil: PerfilIdea) => Promise<ValidacionIdea>;

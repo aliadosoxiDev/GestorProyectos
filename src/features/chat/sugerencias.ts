@@ -1,4 +1,4 @@
-import type { IdEtapa } from "@/features/proyectos/etapas";
+import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import type { PromptBarComando } from "@/components/ui/prompt-bar";
 
 /** Preguntas frecuentes: botones con el chat vacío y comandos `/` en la barra. */

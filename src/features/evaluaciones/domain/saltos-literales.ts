@@ -1,4 +1,4 @@
-import type { SalidaEvaluador } from "./schemas";
+import type { SalidaEvaluador } from "../schemas";
 
 /**
  * Algunos modelos locales escapan dos veces los saltos de línea dentro del

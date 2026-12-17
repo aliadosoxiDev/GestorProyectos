@@ -7,9 +7,9 @@ import type { Formulacion } from "@/db/schema";
 import { BotonAbrirHugo } from "@/features/proyectos/components/espacio-proyecto";
 import { BotonRearmarPdf } from "./boton-rearmar-pdf";
 import { BotonRedactarHugo } from "./boton-redactar-hugo";
-import { capituloPorId } from "../capitulos";
-import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../estados";
-import { MAX_RONDAS } from "../validacion";
+import { capituloPorId } from "../domain/capitulos";
+import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "../domain/estados";
+import { MAX_RONDAS } from "../domain/validacion";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
 const BOTON =

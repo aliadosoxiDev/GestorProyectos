@@ -2,7 +2,7 @@
 
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import type { ActividadHugo } from "../actividad-hugo";
+import type { ActividadHugo } from "../domain/actividad-hugo";
 
 /**
  * Pastilla que señala que Hugo está trabajando en un proyecto o esperando

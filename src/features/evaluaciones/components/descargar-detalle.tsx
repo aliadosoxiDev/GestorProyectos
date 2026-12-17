@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, FileSpreadsheet, FileText, FileType2, Loader2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import type { FiltroRequisitos } from "../filtro-requisitos";
+import type { FiltroRequisitos } from "../domain/filtro-requisitos";
 
 const FORMATOS = [
   { id: "xlsx", etiqueta: "Excel", icono: FileSpreadsheet },

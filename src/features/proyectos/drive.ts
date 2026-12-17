@@ -1,5 +1,5 @@
 import type { ArchivoOmitidoDrive } from "@/db/schema";
-import { esDeSistema } from "./archivos-ignorados";
+import { esDeSistema } from "./domain/archivos-ignorados";
 import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./schemas";
 
 /**

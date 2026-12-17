@@ -23,7 +23,7 @@ Hubo tres causas:
 ## Decisión
 
 - **Tres corridas por evaluación** (`CORRIDAS_POR_EVALUACION` en
-  `src/features/evaluaciones/consolidar.ts`). La primera escribe el caché de prompts y las otras
+  `src/features/evaluaciones/domain/consolidar.ts`). La primera escribe el caché de prompts y las otras
   dos lo leen en paralelo. Cada requisito queda con el veredicto de la mayoría y, en un empate, con
   el más exigente. Los votos y lo que dijeron las corridas que no coincidieron se guardan en
   `resultados_requisito` (`votos`, `discrepancias`), y la app marca esos requisitos como "sin

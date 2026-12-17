@@ -23,7 +23,7 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
   ciertas tipologías y puede tener una condición ("solo si el proyecto incluye conectividad").
 - **El modelo responde, el código decide.** El evaluador responde cada comprobación con "si",
   "no" o "no aplica" y una frase de evidencia, antes del veredicto. El veredicto sale de
-  `veredictoPorComprobaciones` (`src/features/evaluaciones/comprobaciones.ts`): todas sí, cumple.
+  `veredictoPorComprobaciones` (`src/features/evaluaciones/domain/comprobaciones.ts`): todas sí, cumple.
   Alguna no, parcial. Ninguna sí, no cumple. Una sin respuesta, o un "no aplica" en una
   comprobación sin condición, cuenta como "no".
 - **La lista es cerrada.** Las instrucciones le dicen al modelo que las comprobaciones son todo lo
@@ -50,7 +50,7 @@ Licitarus resuelve lo mismo en su veredicto de habilitación (`licitarus:lib/cha
   corrida haya respondido igual que la votación. Un requisito con
   comprobaciones que cumple queda sin riesgos: la lista es cerrada.
 - **La huella lleva la versión de la consolidación** (`VERSION_CONSOLIDACION` en
-  `src/features/evaluaciones/consolidar.ts`). Los cambios a cómo se votan las corridas o se
+  `src/features/evaluaciones/domain/consolidar.ts`). Los cambios a cómo se votan las corridas o se
   aplican las comprobaciones no tocan el prompt ni el esquema: sin esa versión, "Volver a evaluar"
   respondía "sin cambios" y dejaba un resultado armado con la regla anterior. Se sube al cambiar
   esa lógica.

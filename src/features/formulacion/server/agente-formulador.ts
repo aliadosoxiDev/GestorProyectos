@@ -5,9 +5,9 @@ import type { DocumentoTecnico } from "@/db/schema";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { CAPITULOS, GRUPOS, type Grupo } from "../capitulos";
+import { CAPITULOS, GRUPOS, type Grupo } from "../domain/capitulos";
 import { salidaDelGrupo, salidaFormuladorSchema, type SalidaGrupo } from "../schemas";
-import { grupoDelDocumento } from "../validacion";
+import { grupoDelDocumento } from "../domain/validacion";
 import type { ContextoFormulacion } from "./contexto";
 
 export const INSTRUCCIONES = `Eres el agente formulador de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Redactas el documento técnico del proyecto con la estructura de la plantilla de la biblioteca, para que la entidad territorial lo radique junto con la MGA.

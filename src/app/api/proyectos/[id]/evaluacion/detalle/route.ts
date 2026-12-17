@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { obtenerDetalleRequisitos } from "@/features/evaluaciones/data/obtener-detalle-requisitos";
-import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
-import { esFiltroRequisitos } from "@/features/evaluaciones/filtro-requisitos";
+import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
+import { esFiltroRequisitos } from "@/features/evaluaciones/domain/filtro-requisitos";
 import { esFormatoDetalle, generarDetalle, respuestaDetalle } from "@/features/evaluaciones/server/exportar-detalle";
 import { requireUser } from "@/lib/auth";
 

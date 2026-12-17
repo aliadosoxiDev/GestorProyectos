@@ -1,6 +1,6 @@
 import type { DocumentoTecnico, ObservacionFormulacion, ValidacionFormulacion } from "@/db/schema";
 import { CAPITULOS, GRUPOS, grupoDe, type Grupo, type IdGrupo } from "./capitulos";
-import type { SalidaGrupo } from "./schemas";
+import type { SalidaGrupo } from "../schemas";
 
 /**
  * Veces que el formulador puede redactar en una formulación: la primera y

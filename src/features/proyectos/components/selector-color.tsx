@@ -5,7 +5,7 @@ import { useOptimistic, useTransition } from "react";
 import type { ColorProyecto } from "@/db/schema";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cambiarColorProyecto } from "../actions";
-import { COLORES, COLORES_PROYECTO } from "../colores";
+import { COLORES, COLORES_PROYECTO } from "../domain/colores";
 
 /**
  * Muestra del color del proyecto. Al pulsarla ofrece la paleta. El borde va por

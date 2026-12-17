@@ -6,7 +6,7 @@ import { crearFormulacion } from "../data/crear-formulacion";
 import { marcarFormulacionFallida } from "../data/marcar-formulacion-fallida";
 import { obtenerUltimaFormulacion } from "../data/obtener-ultima-formulacion";
 import { registrarRevisionFormulacion } from "../data/registrar-revision-formulacion";
-import { formulacionEnProceso, formulacionVencida, limiteVencimiento } from "../estados";
+import { formulacionEnProceso, formulacionVencida, limiteVencimiento } from "../domain/estados";
 
 /** Crea la formulación y la encola. Si no se puede encolar, la deja fallida. */
 export async function lanzarFormulacion(valores: { proyectoId: string; iniciadaPor: string; indicaciones: string | null; basadaEn: string | null }) {

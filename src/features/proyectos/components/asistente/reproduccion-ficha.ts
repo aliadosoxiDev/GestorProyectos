@@ -20,7 +20,7 @@ import {
   type TiemposReproduccion,
   type VistaEdicion,
 } from "@/lib/reproduccion-edicion";
-import { ETAPAS_INICIALES } from "../../estados";
+import { ETAPAS_INICIALES } from "../../domain/estados";
 import type { DatosAsistente } from "./formulario";
 
 /** Orden visual de los campos en la ficha del proyecto, de arriba abajo. */

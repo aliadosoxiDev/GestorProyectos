@@ -33,7 +33,7 @@ de entonces y si se leyó (`leida = false` si quedó en `documentosOmitidos`). E
 requisitos, cada soporte abre la versión que se evaluó.
 
 Al comparar esas versiones con el expediente de hoy (`cambiosDesdeEvaluacion` en
-`features/evaluaciones/cambios-expediente.ts`), la página de Estructuración avisa qué cambió y qué
+`features/evaluaciones/domain/cambios-expediente.ts`), la página de Estructuración avisa qué cambió y qué
 requisitos pueden verse afectados, con el botón «Reevaluar»:
 
 - Un documento con versión nueva o quitado afecta a los requisitos que lo citan como soporte.

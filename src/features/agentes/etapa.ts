@@ -1,7 +1,7 @@
 import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
-import { evaluacionEnProceso } from "@/features/evaluaciones/estados";
-import { cumplimientoDe } from "@/features/evaluaciones/pasos";
-import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/estados";
+import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
+import { cumplimientoDe } from "@/features/evaluaciones/domain/pasos";
+import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/domain/estados";
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
 export type RevisionEtapa =

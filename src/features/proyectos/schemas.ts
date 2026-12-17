@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
-import { ESTADOS_INICIALES } from "./estados";
+import { ESTADOS_INICIALES } from "./domain/estados";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION, lineasAdmitidas } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";

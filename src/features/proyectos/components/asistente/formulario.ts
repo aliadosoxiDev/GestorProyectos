@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TipoIntervencion } from "@/db/schema";
-import type { EstadoInicial } from "../../estados";
+import type { EstadoInicial } from "../../domain/estados";
 import type { CampoLectura } from "../../lectura-expediente";
 import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, crearProyectoSchema, EXIGIDOS_AL_ESTRUCTURAR } from "../../schemas";
 import type { Tipologia } from "@/features/catalogos/tipologias";

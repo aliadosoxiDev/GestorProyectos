@@ -1,7 +1,7 @@
 import { CarpetaFlotante, type ItemCarpeta } from "@/components/ui/carpeta-flotante";
-import { COLORES_PROYECTO, colorDe } from "../colores";
-import { tituloDe } from "../estados";
-import { rutaProyecto } from "../etapas";
+import { COLORES_PROYECTO, colorDe } from "../domain/colores";
+import { tituloDe } from "../domain/estados";
+import { rutaProyecto } from "../domain/etapas";
 import type { ProyectoResumen } from "../types";
 import { IndicadorHugo } from "./indicador-hugo";
 

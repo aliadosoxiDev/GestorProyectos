@@ -4,9 +4,9 @@ import { generateText, Output } from "ai";
 import type { DocumentoTecnico, ObservacionFormulacion } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto } from "@/lib/ai/partes-documento";
-import { documentoEnTexto } from "../documento-texto";
+import { documentoEnTexto } from "../domain/documento-texto";
 import { salidaValidadorSchema } from "../schemas";
-import { dictamen } from "../validacion";
+import { dictamen } from "../domain/validacion";
 import type { ContextoFormulacion } from "./contexto";
 
 export const INSTRUCCIONES = `Eres el agente validador de Aliados Oxi. Revisas con criterio de pasa o no pasa el documento técnico que redactó el agente formulador, antes de que el equipo lo apruebe y la entidad lo radique.

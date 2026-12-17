@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Veredicto } from "@/db/schema";
 import { consolidarCorridas, veredictoMayoritario } from "./consolidar";
-import type { RiesgoSalida, SalidaEvaluador } from "./schemas";
+import type { RiesgoSalida, SalidaEvaluador } from "../schemas";
 
 /** Una corrida con un veredicto por código y los riesgos dados. */
 function corrida(id: string, veredictos: Record<string, Veredicto>, riesgos: RiesgoSalida[] = []): SalidaEvaluador {

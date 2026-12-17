@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cambiarColorProyecto, eliminarProyecto } from "@/features/proyectos/actions";
-import { COLORES, COLORES_PROYECTO } from "@/features/proyectos/colores";
+import { COLORES, COLORES_PROYECTO } from "@/features/proyectos/domain/colores";
 
 /**
  * Menú de acciones poco frecuentes del proyecto. Eliminar queda escondido

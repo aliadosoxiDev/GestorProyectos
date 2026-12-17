@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, Copy, Mail } from "lucide-react";
-import { textoPlano } from "../texto-plano";
+import { textoPlano } from "../domain/texto-plano";
 import { TextoIA } from "./texto-ia";
 
 type EstadoCopia = "inactivo" | "copiado" | "error";

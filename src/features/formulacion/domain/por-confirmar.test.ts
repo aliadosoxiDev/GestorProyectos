@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BloqueDocumento } from "@/db/schema";
 import { revisarPorConfirmar } from "./por-confirmar";
-import type { SalidaGrupo } from "./schemas";
+import type { SalidaGrupo } from "../schemas";
 
 const parrafo = (texto: string): BloqueDocumento => ({ tipo: "parrafo", texto });
 const salida = (vacios: string[], ...capitulos: [string, BloqueDocumento[]][]): SalidaGrupo => ({

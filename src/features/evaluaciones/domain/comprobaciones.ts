@@ -1,5 +1,5 @@
 import type { ComprobacionRequisito, RespuestaComprobacion, Veredicto } from "@/db/schema";
-import type { ResultadoSalida, SalidaEvaluador } from "./schemas";
+import type { ResultadoSalida, SalidaEvaluador } from "../schemas";
 
 /**
  * Comprobaciones: las preguntas concretas en que se parte un requisito del

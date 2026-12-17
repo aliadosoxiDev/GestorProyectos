@@ -1,10 +1,10 @@
 import "server-only";
 import type { DocumentoTecnico } from "@/db/schema";
-import { GRUPOS } from "../capitulos";
+import { GRUPOS } from "../domain/capitulos";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
-import { revisarFuentes } from "../fuentes";
-import { revisarPorConfirmar } from "../por-confirmar";
-import { dictamen, grupoDelDocumento } from "../validacion";
+import { revisarFuentes } from "../domain/fuentes";
+import { revisarPorConfirmar } from "../domain/por-confirmar";
+import { dictamen, grupoDelDocumento } from "../domain/validacion";
 import { validarDocumento } from "./agente-validador";
 import { contextoFormulacion, fuentesConocidas } from "./contexto";
 

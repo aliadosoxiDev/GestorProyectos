@@ -148,7 +148,7 @@ Una función de Inngest `sincronizar-carpeta-drive` recorre la carpeta y sus sub
 - Cada descarga va en su propio paso de Inngest, que devuelve solo metadatos, como
   `extraer-texto` (`src/inngest/functions/extraer-texto.ts`).
 - Se aplican los mismos filtros que en la subida manual: tipos admitidos y archivos ignorados
-  (`src/features/proyectos/archivos-ignorados.ts`).
+  (`src/features/proyectos/domain/archivos-ignorados.ts`).
 - **Documentos, Hojas y Presentaciones de Google** no tienen archivo: se exportan con
   `files.export` a docx, xlsx y pdf respectivamente. Drive limita la exportación a unos 10 MB, y
   los que la superen quedan con error visible. Para ellos se usa `version` en vez de `md5`.

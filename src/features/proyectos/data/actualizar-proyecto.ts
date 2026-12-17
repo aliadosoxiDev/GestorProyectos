@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray, notExists } from "drizzle-orm";
 import { db } from "@/db";
 import { evaluaciones, proyectos, type NuevoProyecto } from "@/db/schema";
-import { ESTADOS_INICIALES } from "../estados";
+import { ESTADOS_INICIALES } from "../domain/estados";
 
 type Cambios = Pick<
   NuevoProyecto,

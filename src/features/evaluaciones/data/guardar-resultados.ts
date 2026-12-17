@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { evaluaciones, evaluacionVersiones, proyectos, requisitos, resultadosRequisito, versionesDocumento } from "@/db/schema";
 import type { ComprobacionRequisito, ResultadoComprobacion } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
-import type { ComprobacionConsolidada, SalidaConsolidada } from "../consolidar";
+import type { ComprobacionConsolidada, SalidaConsolidada } from "../domain/consolidar";
 
 type Consumo = { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
 

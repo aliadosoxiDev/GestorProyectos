@@ -1,5 +1,5 @@
 import { NonRetriableError } from "inngest";
-import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaciones/consolidar";
+import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaciones/domain/consolidar";
 import { guardarResultados } from "@/features/evaluaciones/data/guardar-resultados";
 import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";

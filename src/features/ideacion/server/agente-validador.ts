@@ -6,7 +6,7 @@ import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente 
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { textoDecisiones } from "../preguntas";
 import { salidaValidadorSchema } from "../schemas";
-import { dictamen } from "../validacion";
+import { dictamen } from "../domain/validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";

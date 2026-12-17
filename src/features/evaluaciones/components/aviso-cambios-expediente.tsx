@@ -4,7 +4,7 @@ import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
-import type { CambiosExpediente } from "../cambios-expediente";
+import type { CambiosExpediente } from "../domain/cambios-expediente";
 
 /** Una línea del aviso con los documentos de un tipo de cambio. */
 function Linea({ titulo, nombres }: { titulo: string; nombres: string[] }) {

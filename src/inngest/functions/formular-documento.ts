@@ -2,7 +2,7 @@ import { NonRetriableError } from "inngest";
 import type { ValidacionFormulacion } from "@/db/schema";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
-import { GRUPOS, type Grupo, type IdGrupo } from "@/features/formulacion/capitulos";
+import { GRUPOS, type Grupo, type IdGrupo } from "@/features/formulacion/domain/capitulos";
 import { avanzarFormulacion } from "@/features/formulacion/data/avanzar-formulacion";
 import { guardarFormulacion, type ConsumoFormulacion } from "@/features/formulacion/data/guardar-formulacion";
 import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-formulacion-fallida";
@@ -23,7 +23,7 @@ import {
   gruposACorregir,
   MAX_RONDAS,
   observacionesDelGrupo,
-} from "@/features/formulacion/validacion";
+} from "@/features/formulacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";

@@ -21,7 +21,7 @@ import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
-import { ideacionEnProceso, limiteVencimiento } from "./estados";
+import { ideacionEnProceso, limiteVencimiento } from "./domain/estados";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { conNota, resolverRespuestas } from "./preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";

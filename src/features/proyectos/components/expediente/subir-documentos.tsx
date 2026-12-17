@@ -6,7 +6,7 @@ import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions
 import { archivoSchema, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { esDeSistema } from "@/features/proyectos/archivos-ignorados";
+import { esDeSistema } from "@/features/proyectos/domain/archivos-ignorados";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";

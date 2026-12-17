@@ -1,5 +1,5 @@
 import type { FormatoLlenado } from "@/db/schema";
-import type { PasoConEstado } from "@/features/ideacion/estados";
+import type { PasoConEstado } from "@/features/ideacion/domain/estados";
 
 /** Más que esto sin avanzar es un llenado que se cayó (p. ej. Inngest no estaba corriendo): se puede volver a lanzar. */
 const VIGENCIA_MS = 20 * 60_000;
