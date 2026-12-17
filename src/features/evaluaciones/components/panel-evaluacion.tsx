@@ -201,7 +201,7 @@ function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
           />
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {enCurso
-              ? `El agente está contrastando los documentos con el catálogo de requisitos. Lo hace ${CORRIDAS_POR_EVALUACION} veces y cada requisito queda con el veredicto en que coincide la mayoría. Puede tardar unos minutos según el tamaño de los soportes.`
+              ? `Hugo busca evidencias por lotes si el expediente es extenso y contrasta los soportes con el catálogo de requisitos. Lo hace ${CORRIDAS_POR_EVALUACION} veces y cada requisito queda con el veredicto en que coincide la mayoría. Puede tardar unos minutos según el tamaño de los soportes.`
               : "La evaluación espera turno en la cola de ejecución."}{" "}
             La vista se actualiza sola al terminar.
           </p>

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Requisito } from "@/db/schema";
 import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import { aplicarLotes, type LecturaLotes } from "./lotes";
 import { descargarDocumento } from "@/lib/storage";
 import { evaluarCompletitud, type EntradaEvaluador } from "./agente-evaluador";
 
@@ -17,6 +18,7 @@ export async function evaluarExpediente({
   presupuesto,
   criterios,
   corrida,
+  lectura,
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
@@ -25,11 +27,18 @@ export async function evaluarExpediente({
   criterios: EntradaEvaluador["criterios"];
   /** Número de la corrida dentro de la evaluación (ver `consolidarCorridas`). */
   corrida?: number;
+  lectura?: LecturaLotes;
 }) {
   const entradas = await entradasExpediente(documentos, descargarDocumento);
-  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: entradas, presupuesto, criterios }, { corrida });
+  const seleccion = lectura ? aplicarLotes(entradas, lectura) : entradas;
+  const resultado = await evaluarCompletitud({ proyecto, requisitos, documentos: seleccion, presupuesto, criterios }, { corrida });
   if (resultado.finishReason !== "stop") {
     throw new Error(`El modelo terminó con finishReason=${resultado.finishReason}`);
   }
-  return resultado;
+  const cobertura = resultado.cobertura.map((estado, i) => {
+    if (seleccion[i] === entradas[i]) return estado;
+    if (estado !== "texto") throw new Error("La selección de evidencias no llegó íntegra al dictamen.");
+    return "lotes" as const;
+  });
+  return { ...resultado, cobertura };
 }

@@ -133,7 +133,7 @@ export async function guardarResultados({
       .map((v) => ({
         evaluacionId,
         ...v,
-        leida: v.cobertura ? ["texto", "archivo", "recortado"].includes(v.cobertura) : !omitidosSet.has(v.nombre),
+        leida: v.cobertura ? ["texto", "archivo", "lotes", "recortado"].includes(v.cobertura) : !omitidosSet.has(v.nombre),
       }));
     if (leidas.length > 0) await tx.insert(evaluacionVersiones).values(leidas);
     await tx

@@ -111,6 +111,7 @@ Cómo trabajar:
 - La lista de verificación de la ART que recibes en la biblioteca es la de la modalidad, la opción y la fase del proyecto (en OXI-R, los Anexos 5 y 6 del Manual OXI-R. En la modalidad ordinaria, los Anexos 7, 10, 20 y 21). Los requisitos del catálogo que no están en ella vienen del Manual Operativo o del Decreto 1389 de la modalidad, y se evalúan igual.
 - En OXI-R la carta de presentación es la de los Anexos 9 (prefactibilidad) y 10 (factibilidad) del Manual OXI-R, no las del régimen ordinario (Anexos 6, 11, 19 y 22 de la ART). Si la carta usa un formato del régimen ordinario, márcalo en el requisito de la carta.
 - Si un documento indica otra opción u otra fase (por ejemplo, una carta de prefactibilidad en un proyecto en factibilidad, o el formato de carta de Fiducia en uno por Convenio), márcalo en el requisito de la carta y señálalo como riesgo.
+- Los documentos revisados por lotes llegan como selecciones del texto extraído. Confronta las evidencias de todos los documentos antes de concluir. No pidas un soporte solo porque no aparece en una selección. Señala cualquier duda para revisión humana.
 - Las coincidencias por requisito son fragmentos literales seleccionados por búsqueda. Verifica su pertinencia antes de citarlos. El código sugerido no prueba cumplimiento.
 - Si un documento está recortado, omitido o sin texto, indica en los riesgos qué comprobaciones quedan pendientes de revisión humana. No deduzcas que un soporte falta solo porque no pudiste leerlo.
 - Si el expediente en conjunto corresponde a otra fase u otra opción que la registrada (por ejemplo, el proyecto está registrado en prefactibilidad pero la carta, el DTS y el presupuesto son de factibilidad), aplica siempre la misma regla: evalúa cada requisito tal como lo pide el catálogo de la fase y la opción registradas. Un soporte hecho para la otra fase u opción es "parcial", nunca "cumple" ni "no_aplica", y su acción requerida es corregir la fase u opción registrada en el proyecto o rehacer el soporte. Pon este desfase como el primer riesgo y menciónalo al inicio del resumen.
@@ -127,6 +128,24 @@ Cómo trabajar:
 ${INSTRUCCIONES_COMPROBACIONES}
 
 Escribe en español formal de Colombia.`;
+
+export async function contextoEvaluacion(proyecto: EntradaEvaluador["proyecto"]) {
+  // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
+  const presupuesto = await presupuestoExpediente();
+  const referencia = seleccionarReferencia(INDICE, {
+    uso: "evaluador",
+    modalidad: proyecto.modalidad,
+    opcion: proyecto.opcion,
+    fase: proyecto.fase,
+    linea: proyecto.lineaInversion,
+    maxTokens: Math.floor(presupuesto.maxTokens * 0.4),
+  });
+  return { referencia, presupuesto: { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens, minimoSecundario: 1_000 } };
+}
+
+export function priorizarDocumento(d: DocumentoEntrada) {
+  return { ...d, prioritario: soportePrioritario(d.nombre, d.categoria) };
+}
 
 /**
  * Una corrida del agente. `corrida` numera las corridas de una misma
@@ -150,24 +169,15 @@ export async function evaluarCompletitud(entrada: EntradaEvaluador, { corrida = 
     })
     .join("\n");
 
-  // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
-  const presupuesto = await presupuestoExpediente();
-  const referencia = seleccionarReferencia(INDICE, {
-    uso: "evaluador",
-    modalidad: proyecto.modalidad,
-    opcion: proyecto.opcion,
-    fase: proyecto.fase,
-    linea: proyecto.lineaInversion,
-    maxTokens: Math.floor(presupuesto.maxTokens * 0.4),
-  });
+  const { presupuesto, referencia } = await contextoEvaluacion(proyecto);
   const partesReferencia = await partesDeReferencia(referencia);
   // Punto de caché de una hora al final de la referencia: lo reusan las
   // reevaluaciones del proyecto y los proyectos de la misma modalidad y línea.
   partesReferencia.at(-1)!.providerOptions = CACHE_1H;
 
   const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
-    documentos.map((d) => ({ ...d, prioritario: soportePrioritario(d.nombre, d.categoria) })),
-    { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens, minimoSecundario: 1_000 },
+    documentos.map(priorizarDocumento),
+    presupuesto,
     "una evaluación",
     requisitos.map((r) => ({
       codigo: r.codigo,

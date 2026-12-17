@@ -65,7 +65,31 @@ las grandes, como la sección del Anexo 1 de la línea o los manuales. El evalua
 El contexto es un tope, no una meta: si el expediente y la referencia que aplica pesan 100.000
 tokens, eso es lo que se manda aunque el modelo admita 600.000.
 
-## Cómo se ajusta
+## Lectura por lotes en Estructuración
+
+Con DeepInfra, la función de Inngest `evaluar-completitud` prepara las versiones vigentes
+y calcula cuánto cabe después de la normativa. Si todo el texto cabe se conservan las tres
+corridas habituales. Si hay textos que se recortarían por espacio o formato, se envía su
+contenido extraído completo en lotes de hasta 180.000 caracteres y 24 segmentos. Los
+soportes que caben completos pasan directamente al dictamen. Las copias de biblioteca
+y los archivos sin texto quedan fuera de la lectura previa.
+
+Cada lote es un paso durable. DeepSeek devuelve por segmento hasta ocho pares de bloque
+y requisito, o una lista vacía. Cada bloque contiene hasta 1.000 caracteres. Se comprueba
+que estén todos los segmentos, que los códigos existan y que las posiciones pertenezcan
+al segmento. Los pasos devuelven identificadores y posiciones, nunca el texto del soporte.
+Se comprueban versiones, huellas del texto e insumos antes de cada dictamen. Una nueva
+ficha de clasificación no cambia los límites ya fijados.
+
+`src/features/evaluaciones/server/lotes.ts` reúne el inicio y pasajes literales del original
+dentro del espacio asignado a cada versión. Si no hay pasajes señalados y caben al menos
+3.000 caracteres, intenta recuperar evidencia con BM25. El reparto por lotes permite
+selecciones menores a los umbrales de la lectura directa. Si no quedan siquiera 300
+caracteres por texto que se debe reducir, la evaluación se detiene. Las tres corridas
+reciben la misma selección. La lectura previa no vota y su consumo se suma una sola vez.
+Enviar el texto completo por partes no garantiza que todas las evidencias lleguen al dictamen.
+
+## Cómo se ajusta la lectura directa
 
 1. **Documentos de la biblioteca.** Al extraer el texto se guarda el SHA-256 del archivo en
    `textos_documento.sha256`. Si coincide con una fuente del índice de la biblioteca
@@ -94,7 +118,7 @@ tokens, eso es lo que se manda aunque el modelo admita 600.000.
 
 El evaluador registra la cobertura de la primera corrida por versión en
 `evaluacion_versiones.cobertura`. Se distingue el archivo original, texto extraído,
-recorte, omisión por espacio, falta de texto y copia de referencia. Esto mide qué se
+lectura por lotes, recorte, omisión por espacio, falta de texto y copia de referencia. Esto mide qué se
 envió al modelo. La extracción puede haber resumido información antes del reparto.
 
 `ExpedienteDemasiadoGrandeError` queda para lo que omitir no arregla: escaneados o imágenes que
@@ -104,8 +128,7 @@ superan páginas o bytes, o un expediente en el que no cabe ni un documento.
 
 - El reparto no cuenta los encabezados ni las notas de recorte (unos cientos de tokens).
 - Omitir el más pesado puede dejar sin leer un soporte central (por ejemplo, el documento técnico
-  del proyecto). El aviso lo hace visible, pero no lo resuelve. Para expedientes que no caben de
-  forma habitual, la salida es el RAG o el map-reduce por documento descritos en el
-  [plan archivado](../archivo/2026-12-expediente-que-no-cabe.md).
+  del proyecto). La evaluación con DeepInfra usa la lectura por lotes para evitar esa omisión.
+  Los otros agentes mantienen el reparto directo.
 - La huella reconoce solo copias exactas del archivo. Una versión distinta o un PDF re-exportado
   del mismo documento no se reconoce.

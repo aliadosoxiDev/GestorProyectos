@@ -1,0 +1,93 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { aplicarLotes, leerLote, planearLotes, verificarPlan } from "./lotes";
+import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+
+const { env, insumos, entradas, filas, generar, presupuesto } = vi.hoisted(() => ({
+  env: { IA_PROVEEDOR: "deepinfra" },
+  insumos: vi.fn(), entradas: vi.fn(), filas: vi.fn(), generar: vi.fn(),
+  presupuesto: { maxTokens: 300_000, maxPaginasArchivo: 0, maxBytesArchivo: 0, pdfComoArchivo: false },
+}));
+vi.mock("@/env", () => ({ env }));
+vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
+vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () => ({}) }));
+vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: entradas }));
+vi.mock("../data/obtener-insumos", () => ({ obtenerInsumos: insumos }));
+vi.mock("../data/textos-lote", () => ({ textosLote: filas }));
+vi.mock("./huella", () => ({ huellaEvaluacion: () => "misma" }));
+vi.mock("./agente-evaluador", () => ({ contextoEvaluacion: () => ({ presupuesto }), priorizarDocumento: (d: DocumentoEntrada) => d }));
+vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
+
+function preparar(n: number) {
+  const documentos = Array.from({ length: n }, (_, i) => ({
+    versionId: String(i), nombre: "anexo.txt", texto: { version: 3, texto: "a".repeat(11000) + "Certificación de la sede " + i },
+  }));
+  const originales: DocumentoEntrada[] = documentos.map((d) => ({
+    nombre: d.nombre, mimeType: "text/plain", tamanoBytes: 12000, descargar: vi.fn(),
+    extraido: { estado: "texto", paginas: 0, texto: d.texto.texto },
+  }));
+  insumos.mockResolvedValue({ documentos, proyecto: {}, requisitos: [{ codigo: "R1", comprobaciones: [] }] });
+  entradas.mockResolvedValue(originales);
+  filas.mockImplementation((_: string, ids: string[]) => ids.map((id) => ({ versionId: id, texto: documentos[Number(id)].texto.texto })));
+  return originales;
+}
+
+beforeEach(() => {
+  env.IA_PROVEEDOR = "deepinfra";
+  vi.clearAllMocks();
+});
+
+it("lee 222 soportes en lotes, recupera el cierre de todos y respeta el presupuesto final", async () => {
+  const originales = preparar(222);
+  generar.mockImplementation(({ prompt }: { prompt: string }) => {
+    const { segmentos } = JSON.parse(prompt) as { segmentos: { segmento: number }[] };
+    return {
+      finishReason: "stop", totalUsage: { inputTokens: 200 },
+      output: { segmentos: segmentos.map(({ segmento }) => ({ segmento, evidencias: [{ bloque: 11, codigo: "R1" }] })) },
+    };
+  });
+  const plan = (await planearLotes("p"))!;
+  expect(plan.lotes).toHaveLength(14);
+  expect(JSON.stringify(plan)).not.toContain("Certificación de la sede");
+  const lecturas = await Promise.all(plan.lotes.map((lote) => leerLote("p", plan, lote)));
+  const hallazgos = lecturas.flatMap((l) => l.hallazgos);
+  expect(hallazgos).toHaveLength(222);
+  const finales = aplicarLotes(originales, { plan, hallazgos });
+  for (const [i, d] of finales.entries()) {
+    expect(d.extraido.texto).toContain("Certificación de la sede " + i);
+    expect(d.extraido.texto!.length).toBeLessThanOrEqual(plan.fuentes[i].limite);
+  }
+  expect((await partesDeExpediente(finales, presupuesto, "prueba")).cobertura).toEqual(Array(222).fill("texto"));
+  expect(generar).toHaveBeenCalledTimes(14);
+});
+
+it("detiene la lectura si cambian las versiones o el texto", async () => {
+  preparar(100);
+  const plan = (await planearLotes("p"))!;
+  const datos = await insumos();
+  datos.documentos[0].versionId = "otra";
+  await expect(verificarPlan(datos, plan)).rejects.toThrow(/cambiaron/);
+  filas.mockResolvedValueOnce([{ versionId: "0", texto: "cambio" }]);
+  await expect(leerLote("p", plan, plan.lotes[0])).rejects.toThrow(/cambiaron/);
+  expect(generar).not.toHaveBeenCalled();
+});
+
+it("evita llamadas extra si todo cabe o el proveedor es distinto", async () => {
+  preparar(3);
+  expect(await planearLotes("p")).toBeNull();
+  env.IA_PROVEEDOR = "local";
+  preparar(222);
+  expect(await planearLotes("p")).toBeNull();
+  expect(generar).not.toHaveBeenCalled();
+});
+
+it("reserva espacio incluso con mil soportes y recupera evidencia si la selección queda vacía", async () => {
+  preparar(1000);
+  const masivo = (await planearLotes("p"))!;
+  expect(masivo.fuentes).toHaveLength(1000);
+  expect(masivo.fuentes.every((f) => f.limite === 900)).toBe(true);
+  const originales = preparar(222);
+  const plan = (await planearLotes("p"))!;
+  plan.catalogo[0].nombre = "certificación de la sede";
+  const finales = aplicarLotes(originales, { plan, hallazgos: [] });
+  expect(finales.some((d) => d.extraido.texto?.includes("Coincidencia para R1"))).toBe(true);
+});

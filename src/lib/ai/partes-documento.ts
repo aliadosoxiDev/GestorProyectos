@@ -263,6 +263,29 @@ function topeParejo(textos: Pieza[], disponible: number): number {
   return Infinity;
 }
 
+/** Solo para la reducción de textos ya revisados por lotes con DeepInfra.
+ * Se conserva una selección de cada soporte, sin descartar los más largos. */
+export function limitesParaLotes(documentos: DocumentoEntrada[], presupuesto: Presupuesto) {
+  const piezas = documentos.map((d) => armarPieza(d, presupuesto));
+  const textos = piezas.filter((p) => p.modo === "texto");
+  const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
+  const tope = topeParejo(textos, disponible);
+  const principales = textos.filter((p) => p.doc.prioritario);
+  const anexos = textos.filter((p) => !p.doc.prioritario);
+  const reserva = sumar(principales, (p) => Math.min(tokensDe(p), MIN_TOKENS_POR_DOCUMENTO));
+  const secundario = topeParejo(anexos, disponible - reserva);
+  const priorizar = tope < MIN_TOKENS_POR_DOCUMENTO && anexos.length > 0 && secundario >= 1000;
+  return piezas.map((p) => {
+    if (p.modo !== "texto") return null;
+    const tokens = priorizar ? (p.doc.prioritario ? MIN_TOKENS_POR_DOCUMENTO : secundario) : tope;
+    const limite = Math.min(caracteresDe(p), tokens * CARACTERES_POR_TOKEN);
+    if (limite < 300 && limite < p.texto!.length) {
+      throw new ExpedienteDemasiadoGrandeError("No hay espacio para reunir las evidencias de todos los soportes en el dictamen.");
+    }
+    return limite;
+  });
+}
+
 /** Nombres de los tres documentos más pesados según `medida`, para el mensaje de error. */
 function masPesados(piezas: Pieza[], medida: (p: Pieza) => number): string {
   return [...piezas]

@@ -254,7 +254,7 @@ describe("guardarResultados contra Postgres", () => {
       usage,
       huella: null,
       versiones: [
-        { versionId: leido.versionId, nombre: "mga.pdf" },
+        { versionId: leido.versionId, nombre: "mga.pdf", cobertura: "lotes" as const },
         { versionId: parcial.versionId, nombre: "anexos.pdf", cobertura: "recortado" as const },
         { versionId: omitido.versionId, nombre: "anexos.pdf" },
         { versionId: crypto.randomUUID(), nombre: "borrado.pdf" },
@@ -266,6 +266,7 @@ describe("guardarResultados contra Postgres", () => {
     await guardarResultados(base);
 
     const filas = await db.select().from(evaluacionVersiones).where(eq(evaluacionVersiones.evaluacionId, evaluacion.id));
+    expect(filas.find((v) => v.versionId === leido.versionId)).toMatchObject({ cobertura: "lotes", leida: true });
     expect(filas.find((v) => v.versionId === parcial.versionId)).toMatchObject({ cobertura: "recortado", leida: true });
     expect(filas.map((f) => [f.nombre, f.leida]).sort()).toEqual([
       ["anexos.pdf", false],

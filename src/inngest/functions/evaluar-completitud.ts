@@ -7,6 +7,7 @@ import { obtenerInsumos } from "@/features/evaluaciones/data/obtener-insumos";
 import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
+import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -44,6 +45,23 @@ export const evaluarCompletitudFn = inngest.createFunction(
 
     await step.run("marcar-en-curso", () => marcarEnCurso({ evaluacionId, proyectoId }));
 
+    // Cada lote se lee una sola vez. Las tres corridas votan sobre las mismas evidencias.
+    const plan = await step.run("preparar-lotes", () => planearLotes(proyectoId));
+    const lecturas: Awaited<ReturnType<typeof leerLote>>[] = [];
+    if (plan) {
+      for (const [indice, lote] of plan.lotes.entries()) {
+        const lectura = await step.run(`leer-lote-${indice}`, async () => {
+          try {
+            return await leerLote(proyectoId, plan, lote);
+          } finally {
+            await flushTelemetria();
+          }
+        });
+        lecturas.push(lectura);
+      }
+    }
+    const lectura = plan ? { plan, hallazgos: lecturas.flatMap((l) => l.hallazgos) } : undefined;
+
     // Los binarios se descargan y se usan dentro del mismo paso: la salida de
     // un paso queda guardada en Inngest y debe ser pequeña.
     const corrida = (numero: number) =>
@@ -57,11 +75,12 @@ export const evaluarCompletitudFn = inngest.createFunction(
         if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
 
         try {
-          const resultado = await evaluarExpediente({ ...insumos, corrida: numero });
+          if (plan) await verificarPlan(insumos, plan);
+          const resultado = await evaluarExpediente({ ...insumos, corrida: numero, lectura });
           // La huella y las versiones leídas salen de los mismos insumos que leyó la primera corrida.
           return {
             ...resultado,
-            huella: numero === 1 ? await huellaEvaluacion(insumos) : null,
+            huella: numero === 1 ? plan?.huella ?? await huellaEvaluacion(insumos) : null,
             versiones: numero === 1 ? insumos.documentos.map((d, i) => ({ versionId: d.versionId, nombre: d.nombre, cobertura: resultado.cobertura[i] })) : [],
           };
         } catch (err) {
@@ -80,6 +99,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
     );
     const corridas = [primera, ...resto];
 
+    const consumos = [...lecturas, ...corridas].map((c) => c.usage);
     await step.run("guardar-resultados", () =>
       guardarResultados({
         evaluacionId,
@@ -91,10 +111,10 @@ export const evaluarCompletitudFn = inngest.createFunction(
         omitidos: primera.omitidos,
         referenciaOmitida: primera.referenciaOmitida,
         usage: {
-          entrada: suma(corridas, (c) => c.usage.entrada),
-          salida: suma(corridas, (c) => c.usage.salida),
-          cacheLectura: suma(corridas, (c) => c.usage.cacheLectura),
-          cacheEscritura: suma(corridas, (c) => c.usage.cacheEscritura),
+          entrada: suma(consumos, (c) => c.entrada),
+          salida: suma(consumos, (c) => c.salida),
+          cacheLectura: suma(consumos, (c) => c.cacheLectura),
+          cacheEscritura: suma(consumos, (c) => c.cacheEscritura),
         },
       }),
     );

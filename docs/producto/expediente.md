@@ -52,6 +52,13 @@ Si cambia el texto extraído se invalida la ficha anterior.
 
 ## Lo que leyó una evaluación
 
+En Estructuración con DeepInfra, cuando no cabe todo el texto, Hugo hace una lectura
+previa por lotes de los documentos extensos. En «Revisados por lotes» se pueden consultar
+los archivos cuyo texto extraído se envió por partes y de los que el dictamen recibió una
+selección. El procesamiento añade tiempo y consumo de DeepSeek. Las comprobaciones y la
+carta se deciden después de reunir la evidencia de todos los lotes. El texto extraído
+puede ser parcial, por ejemplo en un PDF escaneado o una tabla resumida.
+
 `evaluacion_versiones` guarda la versión de cada documento que entró a la evaluación, con su nombre
 de entonces y la cobertura del contenido enviado en la primera corrida. Una versión
 recortada cuenta como enviada. Las omitidas, sin texto y de referencia quedan con

@@ -96,6 +96,7 @@ export function ListaExpediente({
           {documentos.some((d) => d.cobertura) && (
             <select aria-label="Cobertura en la última evaluación" className={control} value={estado} onChange={(e) => setEstado(e.target.value)}>
               <option value="">Última evaluación</option>
+              <option value="lotes">Revisados por lotes</option>
               <option value="recortado">Texto recortado</option>
               <option value="omitido">Omitidos</option>
               <option value="sin_texto">Sin texto legible</option>
