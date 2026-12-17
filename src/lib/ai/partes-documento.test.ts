@@ -425,3 +425,19 @@ describe("cobertura en la evaluación", () => {
     expect(imagen.descargar).not.toHaveBeenCalled();
   });
 });
+
+it("recupera evidencia del final por requisito dentro del mismo tope y mantiene la ubicación", async () => {
+  const doc = await entrada(txt("estudio.txt", 20_000));
+  doc.extraido.texto = "Diagnóstico inicial\n" + "antecedentes ".repeat(2000) + "\n[Página 87]\nEl plazo de interventoría es de 14 meses.";
+  const presupuesto = { ...CLAUDE, pdfComoArchivo: false, maxTokens: 2200 };
+  const consultas = [{ codigo: "R12", consulta: "plazo de interventoría" }];
+  const { partes, cobertura } = await partesDeExpediente([doc], presupuesto, "prueba", consultas);
+  const contenido = (partes[1] as { text: string }).text;
+  expect(cobertura).toEqual(["recortado"]);
+  expect(contenido).toContain("Diagnóstico inicial");
+  expect(contenido).toContain("R12, página 87");
+  expect(contenido).toContain("14 meses");
+  expect(contenido.length).toBeLessThanOrEqual(6600);
+  const sinCoincidencia = await partesDeExpediente([doc], presupuesto, "prueba", [{ codigo: "R13", consulta: "fiducia" }]);
+  expect(sinCoincidencia.partes).toEqual((await partesDeExpediente([doc], presupuesto, "prueba")).partes);
+});

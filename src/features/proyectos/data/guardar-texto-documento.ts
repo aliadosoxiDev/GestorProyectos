@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { textosDocumento, versionesDocumento, type EstadoTexto } from "@/db/schema";
 
@@ -23,7 +23,10 @@ export async function guardarTextoDocumento({
     await tx
       .insert(textosDocumento)
       .values({ versionId, ...texto })
-      .onConflictDoUpdate({ target: textosDocumento.versionId, set: texto });
+      .onConflictDoUpdate({ target: textosDocumento.versionId, set: {
+        ...texto,
+        ficha: sql`case when ${textosDocumento.texto} is not distinct from excluded.texto then ${textosDocumento.ficha} else null end`,
+      } });
     await tx.update(versionesDocumento).set({ sha256 }).where(eq(versionesDocumento.id, versionId));
   });
 }

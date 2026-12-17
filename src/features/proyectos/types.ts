@@ -15,6 +15,8 @@ export type DocumentoVisor = {
   mimeType: string;
   tamanoBytes: number;
   esReferencia?: boolean;
+  ficha?: ProyectoDetalle["documentos"][number]["ficha"];
+  estadoTexto?: EstadoTexto;
   cobertura?: ProyectoDetalle["evaluaciones"][number]["versiones"][number]["cobertura"];
   /** De dónde viene. Sin él, se trata como subido a mano. */
   origen?: OrigenDocumento;

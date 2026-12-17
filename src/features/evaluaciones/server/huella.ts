@@ -72,6 +72,7 @@ export async function huellaEvaluacion({
       d.sha256 ?? `${d.storagePath}:${d.tamanoBytes}`,
       d.texto?.version ?? null,
       d.texto?.estado ?? null,
+      d.texto?.ficha?.categoria ?? null,
     ]),
     // El texto que lee el modelo: cambia si cambia una cifra, un origen o el cronograma.
     presupuesto: seccionPresupuesto({ proyecto, presupuesto }),

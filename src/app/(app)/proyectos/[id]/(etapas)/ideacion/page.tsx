@@ -17,7 +17,7 @@ import { estadoPasoIdea, ideacionEnProceso, ideacionVencida } from "@/features/i
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
-import { documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { requireUser } from "@/lib/auth";
 
@@ -80,7 +80,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           plegable
           abiertoPorDefecto={!ideacion}
         >
-          <ExpedienteProyecto proyectoId={proyecto.id} documentos={docs} drive={driveExpediente(proyecto)} />
+          <ExpedienteProyecto clasificacionDisponible={clasificacionDisponible} proyectoId={proyecto.id} documentos={docs} drive={driveExpediente(proyecto)} />
         </PasoEtapa>
 
         <PasoEtapa

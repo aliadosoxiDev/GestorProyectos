@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 export type TextoConsultable = { documento: string; titulo: string; version: string | null; texto: string };
-type Tramo = Omit<TextoConsultable, "texto"> & { pagina: number | null; desde: number; fragmento: string; huella: string };
+export type Tramo = Omit<TextoConsultable, "texto"> & { pagina: number | null; desde: number; fragmento: string; huella: string };
 
 const grupos = [
   "escuela colegio escolar educativo educativa educacion aula estudiante alumnado alumno",
@@ -151,37 +151,39 @@ function palabrasEnOrden(consulta: string) {
   return [...new Set(lista.slice(1).map((t, i) => lista[i] + " " + t))];
 }
 
-/**
- * Recuperación local con BM25 sobre términos y grupos de conceptos: una palabra
- * que aparece en pocos fragmentos pesa más que una que aparece en todos. La
- * frase literal completa va primero. El servicio opcional reordena hasta 24 candidatos.
- */
-export async function recuperar(
-  textos: TextoConsultable[], consulta: string, max = 8, vectorizar?: Vectorizar | null,
-) {
+/** Construye las frecuencias una vez para consultar el mismo corpus por varios requisitos. */
+export function indexarTramos(fragmentos: Iterable<Tramo>) {
+  const tramos: { tramo: Tramo; contenido: string; frecuencias: Map<string, number>; temas: Map<number, number>; contiguos: Set<string>; largo: number }[] = [];
+  const vistos = new Set<string>();
+  for (const tramo of fragmentos) {
+    const contenido = normal(tramo.fragmento);
+    const clave = huellaTexto(contenido.replace(/\s+/g, " ").trim());
+    if (vistos.has(clave)) continue;
+    vistos.add(clave);
+    const lista = terminos(contenido);
+    const frecuencias = new Map<string, number>();
+    const temas = new Map<number, number>();
+    for (const t of lista) {
+      frecuencias.set(t, (frecuencias.get(t) ?? 0) + 1);
+      const c = concepto.get(t);
+      if (c !== undefined) temas.set(c, (temas.get(c) ?? 0) + 1);
+    }
+    const contiguos = new Set(lista.slice(1).map((t, i) => lista[i] + " " + t));
+    tramos.push({ tramo, contenido, frecuencias, temas, contiguos, largo: lista.length });
+  }
+  return tramos;
+}
+
+function* tramosDe(textos: TextoConsultable[]) {
+  for (const texto of textos) yield* fragmentar(texto);
+}
+
+type Indice = ReturnType<typeof indexarTramos>;
+
+function candidatos(tramos: Indice, consulta: string) {
   const palabras = tokens(consulta);
   const frase = normal(consulta.trim());
   const pares = palabrasEnOrden(consulta);
-  const tramos: { tramo: Tramo; exacto: boolean; frecuencias: Map<string, number>; temas: Map<number, number>; contiguos: Set<string>; largo: number }[] = [];
-  const vistos = new Set<string>();
-  for (const texto of textos) {
-    for (const tramo of fragmentar(texto)) {
-      const contenido = normal(tramo.fragmento);
-      const clave = huellaTexto(contenido.replace(/\s+/g, " ").trim());
-      if (vistos.has(clave)) continue;
-      vistos.add(clave);
-      const lista = terminos(contenido);
-      const frecuencias = new Map<string, number>();
-      const temas = new Map<number, number>();
-      for (const t of lista) {
-        frecuencias.set(t, (frecuencias.get(t) ?? 0) + 1);
-        const c = concepto.get(t);
-        if (c !== undefined) temas.set(c, (temas.get(c) ?? 0) + 1);
-      }
-      const contiguos = new Set(lista.slice(1).map((t, i) => lista[i] + " " + t));
-      tramos.push({ tramo, exacto: Boolean(frase) && contenido.includes(frase), frecuencias, temas, contiguos, largo: lista.length });
-    }
-  }
   const n = tramos.length;
   const promedio = tramos.reduce((s, t) => s + t.largo, 0) / Math.max(1, n);
   const idf = (df: number) => Math.log(1 + (n - df + 0.5) / (df + 0.5));
@@ -204,13 +206,29 @@ export async function recuperar(
       else if (c !== undefined && t.temas.has(c)) bm25 += PESO_CONCEPTO * idfConcepto * saturar(t.temas.get(c)!, t.largo);
     }
     for (const par of pares) if (t.contiguos.has(par)) bm25 += PESO_PAR * idfPar(par);
-    return { tramo: t.tramo, exacto: t.exacto, bm25 };
+    return { tramo: t.tramo, exacto: Boolean(frase) && t.contenido.includes(frase), bm25 };
   });
-  const tope = Math.max(0, ...puntuados.map((c) => c.bm25)) || 1;
-  const mejores = puntuados
+  const tope = puntuados.reduce((max, c) => Math.max(max, c.bm25), 0) || 1;
+  return puntuados
     .map((c) => ({ tramo: c.tramo, exacto: c.exacto, puntos: (c.exacto ? 1 : 0) + c.bm25 / tope }))
     .sort((a, b) => b.puntos - a.puntos)
     .slice(0, 24);
+}
+
+export function recuperarLocal(indice: Indice, consulta: string, max: number) {
+  return seleccionar(candidatos(indice, consulta), max);
+}
+
+/**
+ * Recuperación local con BM25 sobre términos y grupos de conceptos: una palabra
+ * que aparece en pocos fragmentos pesa más que una que aparece en todos. La
+ * frase literal completa va primero. El servicio opcional reordena hasta 24 candidatos.
+ */
+export async function recuperar(
+  textos: TextoConsultable[], consulta: string, max = 8, vectorizar?: Vectorizar | null,
+) {
+  const palabras = tokens(consulta);
+  const mejores = candidatos(indexarTramos(tramosDe(textos)), consulta);
   let motor = "local";
   if (mejores.length && palabras.length) {
     const generar = vectorizar === undefined ? await proveedor() : vectorizar;
@@ -228,6 +246,11 @@ export async function recuperar(
       }
     }
   }
+  const resultados = seleccionar(mejores, max);
+  return { motor, resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
+}
+
+function seleccionar(mejores: ReturnType<typeof candidatos>, max: number) {
   const resultados: Tramo[] = [];
   for (const { tramo, puntos } of mejores) {
     if (puntos <= 0) continue;
@@ -235,5 +258,5 @@ export async function recuperar(
     resultados.push(tramo);
     if (resultados.length >= max) break;
   }
-  return { motor, resultados, sinCobertura: terminosSinCobertura(consulta, resultados.map((r) => r.fragmento)) };
+  return resultados;
 }

@@ -1,3 +1,9 @@
+export const CATEGORIAS_EXPEDIENTE = [
+  "Documentos técnicos", "Presupuestos y cronogramas", "Diagnósticos y encuestas",
+  "Certificados y avales", "Documentos jurídicos", "Cotizaciones y precios",
+  "Formación", "Otros",
+] as const;
+
 export function normalizarNombre(nombre: string) {
   return nombre.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
@@ -14,7 +20,6 @@ export function categoriaDocumento(nombre: string) {
   return "Otros";
 }
 
-export function soportePrioritario(nombre: string) {
-  const categoria = categoriaDocumento(nombre);
-  return categoria === "Documentos técnicos" || categoria === "Presupuestos y cronogramas";
+export function soportePrioritario(nombre: string, categoria?: string) {
+  return [categoria, categoriaDocumento(nombre)].some((c) => c === "Documentos técnicos" || c === "Presupuestos y cronogramas");
 }

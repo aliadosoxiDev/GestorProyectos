@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "./index";
-import { documentos, type EstadoTexto, type OrigenDocumento } from "./schema";
+import { documentos, type EstadoTexto, type FichaDocumento, type OrigenDocumento } from "./schema";
 
 /**
  * Consultas del expediente vigente que comparten las features: el expediente
@@ -16,6 +16,8 @@ export type DocumentoExpediente = {
   id: string;
   nombre: string;
   origen: OrigenDocumento;
+  ficha?: FichaDocumento | null;
+  estadoTexto?: EstadoTexto;
   /** Cuándo entró el documento al expediente. */
   createdAt: Date;
   versionId: string;
@@ -30,13 +32,13 @@ export type DocumentoExpediente = {
 };
 
 /** Texto extraído de la versión, o null si aún no se extrae. */
-export type TextoGuardado = { version: number; estado: EstadoTexto; paginas: number; texto: string | null };
+export type TextoGuardado = { ficha?: FichaDocumento | null; version: number; estado: EstadoTexto; paginas: number; texto: string | null };
 
 export type DocumentoExpedienteConTexto = DocumentoExpediente & { texto: TextoGuardado | null };
 
 const COLUMNAS_DOCUMENTO = { id: true, nombre: true, origen: true, createdAt: true } as const;
 const COLUMNAS_VERSION = { id: true, numero: true, createdAt: true, storagePath: true, mimeType: true, tamanoBytes: true, sha256: true } as const;
-const COLUMNAS_TEXTO = { version: true, estado: true, paginas: true, texto: true } as const;
+const COLUMNAS_TEXTO = { ficha: true, version: true, estado: true, paginas: true, texto: true } as const;
 
 /** Documentos vigentes del proyecto. El id desempata: el orden fija lo que lee el modelo y las huellas. */
 const vigentes = (proyectoId: string) => and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn));
@@ -66,10 +68,14 @@ export async function expedienteVigente(proyectoId: string): Promise<DocumentoEx
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
-    with: { versionActual: { columns: COLUMNAS_VERSION } },
+    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: { ficha: true, estado: true } } } } },
   });
   // Un documento sin versión es uno que se está creando: aún no es del expediente.
-  return filas.flatMap(({ versionActual, ...doc }) => (versionActual ? [aplanar(doc, versionActual)] : []));
+  return filas.flatMap(({ versionActual, ...doc }) => {
+    if (!versionActual) return [];
+    const { texto, ...version } = versionActual;
+    return [{ ...aplanar(doc, version), ficha: texto?.ficha, estadoTexto: texto?.estado }];
+  });
 }
 
 /** El expediente vigente con el texto que tenga guardado cada versión actual: lo que leen los agentes. */

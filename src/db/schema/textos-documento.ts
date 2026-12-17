@@ -1,7 +1,15 @@
-import { integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
 import { versionesDocumento } from "./documentos";
 import { estadoTexto } from "./enums";
+
+export type FichaDocumento = {
+  categoria: string;
+  resumen: string;
+  municipios: string[];
+  modelo: string;
+  muestra: boolean;
+};
 
 /**
  * Texto extraído de cada versión de un documento del expediente. Lo guarda la
@@ -20,6 +28,8 @@ export const textosDocumento = pgTable("textos_documento", {
   paginas: integer("paginas").notNull().default(0),
   /** Lo que se manda al modelo como texto (resumen en un CSV). Null si no hay texto. */
   texto: text("texto"),
+  /** Clasificación orientativa por versión. Nunca sustituye al soporte. */
+  ficha: jsonb("ficha").$type<FichaDocumento>(),
   ...timestamps,
 }).enableRLS();
 

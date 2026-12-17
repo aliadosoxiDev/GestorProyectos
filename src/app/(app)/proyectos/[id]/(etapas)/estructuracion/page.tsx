@@ -15,7 +15,7 @@ import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
-import { documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Estructuración" };
@@ -64,7 +64,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
       <PasoEtapa {...propsPaso(pasoExpediente)}
         descripcion="Los soportes que el agente va a revisar. Si la evaluación pide algo que falta, súbelo aquí."
       >
-        <ExpedienteProyecto proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} drive={driveExpediente(proyecto)} />
+        <ExpedienteProyecto clasificacionDisponible={clasificacionDisponible} proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} drive={driveExpediente(proyecto)} />
       </PasoEtapa>
 
       <PasoEtapa {...propsPaso(pasoPresupuesto)} trabajando={armandoPresupuesto}

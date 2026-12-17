@@ -3,6 +3,7 @@ import type { FilePart, TextPart } from "ai";
 import { esImagen, esPdf, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import { MAX_CARACTERES_TEXTO, recortarTexto } from "@/lib/documentos/recortar-texto";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { muestrasExpediente } from "./muestras-expediente";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 
 /**
@@ -12,6 +13,7 @@ import { MIME_WORD } from "@/lib/documentos/texto-office";
 export type DocumentoEntrada = {
   /** En caso de omisión, conservar primero los soportes centrales. */
   prioritario?: boolean;
+  categoria?: string;
   nombre: string;
   mimeType: string;
   tamanoBytes: number;
@@ -270,7 +272,7 @@ function masPesados(piezas: Pieza[], medida: (p: Pieza) => number): string {
     .join(", ");
 }
 
-function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextPart | FilePart> {
+function partesDePieza(p: Pieza, contenido: Uint8Array | undefined, muestra?: string): Array<TextPart | FilePart> {
   const { doc } = p;
   const detalle = p.paginas ? `, ${formatoNumero(p.paginas)} páginas` : "";
   const encabezado: TextPart = { type: "text", text: `--- Documento: ${doc.nombre} (${doc.mimeType}${detalle}) ---` };
@@ -278,7 +280,7 @@ function partesDePieza(p: Pieza, contenido: Uint8Array | undefined): Array<TextP
     return [encabezado, { type: "file", data: contenido, mediaType: doc.mimeType, filename: doc.nombre }];
   }
   if (p.modo === "texto" && p.texto) {
-    const texto = recortarTexto(p.texto, Math.min(p.maxCaracteres, p.topeReparto));
+    const texto = muestra ?? recortarTexto(p.texto, Math.min(p.maxCaracteres, p.topeReparto));
     const aviso = esPdf(doc.mimeType) ? AVISO_TEXTO_PDF : esImagen(doc.mimeType) ? AVISO_TEXTO_IMAGEN : null;
     return [encabezado, { type: "text", text: aviso ? `${aviso}\n${texto}` : texto }];
   }
@@ -309,14 +311,20 @@ export async function partesDeExpediente(
   documentos: DocumentoEntrada[],
   presupuesto: Presupuesto,
   uso: string,
+  consultas: { codigo: string; consulta: string }[] = [],
 ): Promise<ExpedienteArmado> {
   const piezas = documentos.map((d) => armarPieza(d, presupuesto));
   ajustar(piezas, presupuesto, uso);
+  const muestras = muestrasExpediente(piezas.flatMap((p, indice) => {
+    const limite = caracteresDe(p);
+    return p.modo === "texto" && p.texto && limite < p.texto.length && limite >= 3000
+      ? [{ indice, texto: p.texto, limite }] : [];
+  }), consultas);
   // Solo se descarga lo que va como archivo: el resto ya tiene su texto.
   const contenidos = await Promise.all(piezas.map((p) => (p.modo === "archivo" ? p.doc.descargar() : undefined)));
   return {
     cobertura: piezas.map(cobertura),
-    partes: piezas.flatMap((p, i) => partesDePieza(p, contenidos[i])),
+    partes: piezas.flatMap((p, i) => partesDePieza(p, contenidos[i], muestras.get(i))),
     omitidos: piezas.filter((p) => p.modo === "omitido").map((p) => p.doc.nombre),
   };
 }

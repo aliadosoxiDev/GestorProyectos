@@ -2,7 +2,8 @@ import { obtenerVersion } from "@/features/proyectos/data/obtener-version";
 import { extraerYGuardar } from "@/features/proyectos/server/textos-expediente";
 import { descargarDocumento } from "@/lib/storage";
 import { inngest } from "../client";
-import { documentoRegistrado } from "../events";
+import { env } from "@/env";
+import { clasificacionSolicitada, documentoRegistrado } from "../events";
 
 /**
  * Extrae el texto de una versión de un documento al subirla y lo guarda, para que el chat y
@@ -22,11 +23,15 @@ export const extraerTextoFn = inngest.createFunction(
     const { versionId } = event.data;
     // El binario se descarga y se usa dentro del paso: su salida queda
     // guardada en Inngest y debe ser pequeña.
-    return step.run("extraer-y-guardar", async () => {
+    const resultado = await step.run("extraer-y-guardar", async () => {
       const version = await obtenerVersion(versionId);
       if (!version) return { versionId, omitido: "El documento ya no existe" };
       const { estado, paginas, texto } = await extraerYGuardar(version, await descargarDocumento(version.storagePath));
       return { versionId, estado, paginas, caracteres: texto?.length ?? 0 };
     });
+    if (env.IA_PROVEEDOR === "deepinfra" && "caracteres" in resultado && resultado.caracteres) {
+      await step.sendEvent("clasificar-soporte", clasificacionSolicitada.create({ versionId }));
+    }
+    return resultado;
   },
 );

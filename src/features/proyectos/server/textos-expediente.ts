@@ -72,6 +72,7 @@ export async function entradasExpediente(
         const { estado, paginas, texto } = doc.texto;
         return {
           ...base,
+          categoria: doc.texto.ficha?.categoria,
           extraido: { estado, paginas, texto },
           descargar: () => descargar(doc.storagePath),
           referencia: referenciaDe(doc.sha256),

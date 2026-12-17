@@ -78,10 +78,19 @@ tokens, eso es lo que se manda aunque el modelo admita 600.000.
    tope.
 4. **Muestras y omisión.** Si el reparto baja de 2.000 tokens por texto, el evaluador
    reserva hasta 2.000 por soporte prioritario y admite muestras de al menos 1.000 tokens
-   para los demás textos largos. La prioridad se estima por el nombre (MGA, documento
+   para los demás textos largos. La prioridad se estima por la categoría de Hugo o el nombre (MGA, documento
    técnico, presupuesto y cronograma). Si tampoco caben, primero se omiten los anexos
    largos de mayor tamaño y se vuelve a repartir. Los otros agentes mantienen el umbral
    de 2.000 tokens. Cada omitido lleva un encabezado y un aviso en el contexto.
+
+5. **Evidencia de secciones posteriores.** En la evaluación, `src/lib/ai/muestras-expediente.ts`
+   busca en textos recortados con espacio para al menos 3.000 caracteres. Prepara una consulta
+   por requisito con el nombre, la descripción y las preguntas aplicables (hasta 400 caracteres).
+   Reutiliza un índice BM25 local por lote de hasta 800 tramos. Considera hasta cuatro
+   coincidencias por consulta y lote. Conserva al menos la mitad del espacio para el inicio y
+   añade fragmentos literales con página o posición. Si no encuentra coincidencias usa el
+   recorte habitual. Los omitidos quedan fuera de esta búsqueda y los veredictos se siguen
+   consolidando por votación.
 
 El evaluador registra la cobertura de la primera corrida por versión en
 `evaluacion_versiones.cobertura`. Se distingue el archivo original, texto extraído,

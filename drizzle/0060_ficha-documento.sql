@@ -1,0 +1,1 @@
+ALTER TABLE "textos_documento" ADD COLUMN "ficha" jsonb;

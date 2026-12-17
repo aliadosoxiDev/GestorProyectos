@@ -421,6 +421,13 @@
       "when": 1797475693367,
       "tag": "0059_cobertura-expediente",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797476731404,
+      "tag": "0060_ficha-documento",
+      "breakpoints": true
     }
   ]
 }

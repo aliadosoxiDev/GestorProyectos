@@ -32,8 +32,23 @@ La lista se puede plegar y muestra bloques de 40 archivos. La búsqueda por nomb
 ignora tildes y separadores. Con dos caracteres o más se puede ampliar al texto
 extraído de la versión vigente. Se busca la frase literal sin distinguir mayúsculas
 ni acentos en las vocales. Los archivos sin extracción solo se encuentran por nombre.
-Los filtros de formato, categoría estimada por nombre y cobertura se combinan.
+Los filtros de formato, categoría, municipio y cobertura se combinan.
 La cobertura de la última evaluación solo aparece en las versiones que participaron.
+
+## Clasificación por contenido
+
+Con DeepInfra se encola una clasificación de cada versión nueva al terminar la extracción.
+Hugo usa DeepSeek V4.1 Flash y guarda en `textos_documento.ficha` la categoría, un resumen,
+hasta 30 municipios, el modelo y si recibió una muestra (primeros 14.000 y últimos
+4.000 caracteres en textos de más de 18.000). Son pistas para localizar soportes.
+Los municipios del filtro provienen de las fichas. A falta de ficha, la categoría
+se estima por el nombre.
+
+El botón «Clasificar con DeepSeek» encola versiones vigentes pendientes con texto,
+incluidas las que ya estaban en el proyecto. El procesamiento consume llamadas al modelo.
+Se actualiza la página para ver el avance. Inngest procesa hasta tres versiones en paralelo
+y una a la vez por versión. Se excluyen copias de la biblioteca y archivos sin texto.
+Si cambia el texto extraído se invalida la ficha anterior.
 
 ## Lo que leyó una evaluación
 

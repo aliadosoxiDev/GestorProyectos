@@ -1,9 +1,12 @@
 import "server-only";
+import { env } from "@/env";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { enlaceCarpeta } from "../domain/drive";
 import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";
+
+export const clasificacionDisponible = env.IA_PROVEEDOR === "deepinfra";
 
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
 export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
@@ -12,6 +15,8 @@ export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[
   return proyecto.documentos.map((documento) => ({
     id: documento.id,
     nombre: documento.nombre,
+    ficha: documento.ficha,
+    estadoTexto: documento.estadoTexto,
     cobertura: cobertura.get(documento.versionId),
     mimeType: documento.mimeType,
     tamanoBytes: documento.tamanoBytes,

@@ -29,6 +29,10 @@ export const documentoRegistrado = eventType("documento/registrado", {
   }),
 });
 
+export const clasificacionSolicitada = eventType("documento/clasificacion-solicitada", {
+  schema: z.object({ versionId: z.uuid() }),
+});
+
 /** Hay que copiar al expediente lo que cambió en la carpeta de Google Drive vinculada al proyecto. */
 export const carpetaDriveSincronizacion = eventType("drive/sincronizacion-solicitada", {
   schema: z.object({

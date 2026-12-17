@@ -3,6 +3,7 @@ import { actualizarMemoriaFn } from "./actualizar-memoria";
 import { aprenderCriteriosFn } from "./aprender-criterios";
 import { armarPresupuestoFn } from "./armar-presupuesto";
 import { evaluarCompletitudFn } from "./evaluar-completitud";
+import { clasificarSoporteFn } from "./clasificar-soporte";
 import { extraerTextoFn } from "./extraer-texto";
 import { extraerTextoBibliotecaFn } from "./extraer-texto-biblioteca";
 import { formularDocumentoFn } from "./formular-documento";
@@ -13,4 +14,4 @@ import { llenarFormatosFn } from "./llenar-formatos";
 import { recompilarDocumentoFn } from "./recompilar-documento";
 import { programarSincronizacionDriveFn, sincronizarCarpetaDriveFn } from "./sincronizar-carpeta-drive";
 
-export const functions = [entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn];
+export const functions = [entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn];
