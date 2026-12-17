@@ -12,7 +12,7 @@ import {
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import type { OrigenBiblioteca } from "../categorias";
+import type { OrigenBiblioteca } from "../domain/categorias";
 import type { FiltroBiblioteca, FiltroServidor } from "../schemas";
 
 const TODAS = "todas";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import indice from "../../../../contenido/referencia/indice.json";
-import { CATEGORIAS, ENTREGABLES_DE, ORDEN_CATEGORIAS, categoriaDe, formatoDe } from "../categorias";
+import { CATEGORIAS, ENTREGABLES_DE, ORDEN_CATEGORIAS, categoriaDe, formatoDe } from "../domain/categorias";
 
 type Doc = { id: string; tipo: "normativa" | "lista" | "plantilla" | "ejemplo"; archivo: string };
 const documentos = indice.documentos as Doc[];

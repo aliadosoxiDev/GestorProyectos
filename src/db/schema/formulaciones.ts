@@ -21,7 +21,7 @@ export type BloqueDocumento =
 /** Un apartado dentro de un capítulo: 2 es x.y, 3 es x.y.z y 4 es x.y.z.w. */
 export type ApartadoDocumento = { nivel: 2 | 3 | 4; titulo: string; bloques: BloqueDocumento[] };
 
-/** Un capítulo de la plantilla del documento técnico. `id` es de `CAPITULOS` en `features/formulacion/capitulos.ts`. */
+/** Un capítulo de la plantilla del documento técnico. `id` es de `CAPITULOS` en `features/formulacion/domain/capitulos.ts`. */
 export type CapituloDocumento = { id: string; bloques: BloqueDocumento[]; apartados: ApartadoDocumento[] };
 
 /** Una rama del árbol: el efecto o la causa directa y sus indirectos. */

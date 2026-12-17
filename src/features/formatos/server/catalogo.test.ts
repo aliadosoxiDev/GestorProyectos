@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { documentoPorId } from "@/features/referencia/server/referencia";
-import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../catalogo";
+import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../domain/catalogo";
 import { GUIAS } from "./guias";
 
 const perfil = (texto = "Estudiantes de secundaria de colegios públicos") =>

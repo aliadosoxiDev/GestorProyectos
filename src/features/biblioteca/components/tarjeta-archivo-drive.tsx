@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { eliminarDocumentoBiblioteca } from "../actions";
-import type { OrigenBiblioteca } from "../categorias";
+import type { OrigenBiblioteca } from "../domain/categorias";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { MODALIDAD_CORTA } from "./selector-biblioteca";
 

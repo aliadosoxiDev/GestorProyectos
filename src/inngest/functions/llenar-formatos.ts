@@ -1,5 +1,5 @@
 import { NonRetriableError } from "inngest";
-import { datosFormatos, FORMATOS, formatosDelProyecto, type IdFormato } from "@/features/formatos/catalogo";
+import { datosFormatos, FORMATOS, formatosDelProyecto, type IdFormato } from "@/features/formatos/domain/catalogo";
 import { marcarFormatoFallido } from "@/features/formatos/data/marcar-formato-fallido";
 import { marcarFormatoLlenando } from "@/features/formatos/data/marcar-formato-llenando";
 import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos-formatos";

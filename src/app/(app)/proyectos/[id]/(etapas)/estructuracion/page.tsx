@@ -11,7 +11,7 @@ import { AvisoCambiosExpediente } from "@/features/evaluaciones/components/aviso
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
-import { estadoPasoPresupuesto } from "@/features/presupuesto/paso";
+import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";

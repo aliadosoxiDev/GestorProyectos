@@ -7,7 +7,7 @@ el expediente, como si alguien los hubiera subido. Cada formato queda **completo
 
 ## Qué formatos llena
 
-La lista sale de `formatosDelProyecto` (`features/formatos/catalogo.ts`), con lo que eligió el equipo
+La lista sale de `formatosDelProyecto` (`features/formatos/domain/catalogo.ts`), con lo que eligió el equipo
 o, donde no eligió, con la clasificación que propuso la idea:
 
 - **Plantilla de requerimientos MGA** (Excel): nombre, plan de desarrollo, problemática,

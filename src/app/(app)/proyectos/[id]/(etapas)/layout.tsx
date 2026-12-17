@@ -14,7 +14,7 @@ import { aprobarIdea } from "@/features/formatos/actions";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
-import { formatosArrancando, formatosEnProceso } from "@/features/formatos/estados";
+import { formatosArrancando, formatosEnProceso } from "@/features/formatos/domain/estados";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { estadoAgenteFormulacion } from "@/features/formulacion/domain/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";

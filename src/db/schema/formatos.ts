@@ -18,7 +18,7 @@ export const formatosLlenados = pgTable(
     proyectoId: uuid("proyecto_id")
       .notNull()
       .references(() => proyectos.id, { onDelete: "cascade" }),
-    /** Id del formato en la biblioteca de referencia (ver `features/formatos/catalogo.ts`). */
+    /** Id del formato en la biblioteca de referencia (ver `features/formatos/domain/catalogo.ts`). */
     formato: text("formato").notNull(),
     /** Idea aprobada con que se llenó. */
     ideacionId: uuid("ideacion_id").references(() => ideaciones.id, { onDelete: "set null" }),

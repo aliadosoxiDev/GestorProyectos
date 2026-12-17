@@ -10,7 +10,7 @@ import { inngest } from "@/inngest/client";
 import { formatosSolicitados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { listarFormatos } from "./data/listar-formatos";
-import { formatosEnProceso } from "./estados";
+import { formatosEnProceso } from "./domain/estados";
 import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
 
 /**

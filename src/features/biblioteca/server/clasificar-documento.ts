@@ -6,7 +6,7 @@ import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
-import { CATEGORIAS, CATEGORIAS_DE_PROYECTO, ORDEN_CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "../categorias";
+import { CATEGORIAS, CATEGORIAS_DE_PROYECTO, ORDEN_CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "../domain/categorias";
 import { bpinSchema, proyectoBibliotecaSchema, tituloDeArchivo, type MetadatosBiblioteca } from "../schemas";
 
 /** Límite de caracteres enviados al clasificador: portada, índice e inicio más el cierre. */

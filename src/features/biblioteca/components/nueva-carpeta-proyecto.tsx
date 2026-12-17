@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { crearCarpetaBiblioteca } from "../actions";
-import { CATEGORIAS, type CategoriaBiblioteca } from "../categorias";
+import { CATEGORIAS, type CategoriaBiblioteca } from "../domain/categorias";
 
 /**
  * Crea a mano la carpeta de un proyecto dentro de una categoría de proyectos,

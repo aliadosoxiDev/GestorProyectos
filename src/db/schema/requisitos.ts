@@ -6,7 +6,7 @@ import { documentoRequisito, faseProyecto, modalidad, opcionVinculacion } from "
 /**
  * Una pregunta concreta en que se parte un requisito, tomada de la norma que
  * lo exige. El evaluador responde cada una (sí, no, no aplica) y el veredicto
- * del requisito sale de las respuestas (ver `features/evaluaciones/comprobaciones.ts`).
+ * del requisito sale de las respuestas (ver `features/evaluaciones/domain/comprobaciones.ts`).
  */
 export type ComprobacionRequisito = {
   /** Código del requisito y número, p. ej. "OXIR-14.3". */

@@ -1,5 +1,5 @@
 import "server-only";
-import type { IdFormato } from "../catalogo";
+import type { IdFormato } from "../domain/catalogo";
 
 /**
  * Cómo se llena cada formato. Las celdas salen de los originales de la ART

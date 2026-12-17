@@ -3,7 +3,7 @@ import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
-import { DOCUMENTOS } from "./documentos";
+import { DOCUMENTOS } from "./domain/documentos";
 
 /** Una lista de verificación: modalidad, opción de vinculación y fase. */
 export const catalogoSchema = z.object({
@@ -47,7 +47,7 @@ export const requisitoSchema = z
       .optional()
       .transform((v) => v || null),
     obligatorio: z.boolean(),
-    /** Las preguntas en que se parte el requisito (ver `features/evaluaciones/comprobaciones.ts`). */
+    /** Las preguntas en que se parte el requisito (ver `features/evaluaciones/domain/comprobaciones.ts`). */
     comprobaciones: z.array(comprobacionSchema).max(40).default([]),
   })
   // El id sigue al código y a la posición: las evaluaciones guardan su propia copia de la pregunta.

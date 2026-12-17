@@ -1,7 +1,7 @@
 import "server-only";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
-import type { HojaFormato } from "../catalogo";
+import type { HojaFormato } from "../domain/catalogo";
 import { decodificarXml, escaparXml } from "@/lib/documentos/xml";
 
 /**

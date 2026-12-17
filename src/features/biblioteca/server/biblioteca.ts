@@ -5,7 +5,7 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/referencia/server/indice";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
-import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/documentos";
+import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/domain/documentos";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
 import {
   CATEGORIAS,
@@ -18,7 +18,7 @@ import {
   formatoDe,
   type CategoriaBiblioteca,
   type OrigenBiblioteca,
-} from "../categorias";
+} from "../domain/categorias";
 import { listarCarpetasBiblioteca } from "../data/listar-carpetas-biblioteca";
 import type { FiltroBiblioteca } from "../schemas";
 

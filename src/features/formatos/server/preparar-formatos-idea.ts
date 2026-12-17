@@ -1,5 +1,5 @@
 import "server-only";
-import { datosFormatos, formatosDelProyecto } from "../catalogo";
+import { datosFormatos, formatosDelProyecto } from "../domain/catalogo";
 import { obtenerInsumosFormatos } from "../data/obtener-insumos-formatos";
 import { prepararFormatos } from "../data/preparar-formatos";
 import { originalesSubidos } from "./originales";

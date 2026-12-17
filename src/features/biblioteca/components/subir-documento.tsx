@@ -12,7 +12,7 @@ import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";
-import { CATEGORIAS } from "../categorias";
+import { CATEGORIAS } from "../domain/categorias";
 import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, type DestinoSubida } from "../schemas";
 
 type ElementoSubida = {

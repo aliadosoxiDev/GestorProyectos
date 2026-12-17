@@ -6,7 +6,7 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
-import type { Formato } from "../catalogo";
+import type { Formato } from "../domain/catalogo";
 import { GUIAS } from "./guias";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA). Estás armando el expediente de un proyecto en ideación: llenas un formato oficial de la ART con la idea que el equipo ya aprobó.

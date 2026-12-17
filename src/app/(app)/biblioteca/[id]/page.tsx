@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Lineas, PanelCarga, Skeleton, TextoCarga } from "@/components/ui/skeleton";
 import { DetalleDocumento } from "@/features/biblioteca/components/detalle-documento";
-import { CATEGORIAS_DE_APRENDIZAJE } from "@/features/biblioteca/categorias";
+import { CATEGORIAS_DE_APRENDIZAJE } from "@/features/biblioteca/domain/categorias";
 import { AprenderDeDocumento } from "@/features/criterios/components/aprender-de-documento";
 import { fuenteDeDocumento } from "@/features/criterios/fuente";
 import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";

@@ -3,7 +3,7 @@ import type { EstadoTexto } from "@/db/schema";
 import { estimarTokens } from "@/lib/ai/partes-documento";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { descargarDocumento } from "@/lib/storage";
-import { CATEGORIAS } from "../categorias";
+import { CATEGORIAS } from "../domain/categorias";
 import { guardarClasificacionBiblioteca } from "../data/guardar-clasificacion-biblioteca";
 import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
 import { listarProyectosBiblioteca } from "../data/listar-proyectos-biblioteca";

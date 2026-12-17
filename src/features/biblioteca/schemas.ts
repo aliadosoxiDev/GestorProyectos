@@ -3,7 +3,7 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
-import { ORDEN_CATEGORIAS, ORIGENES, esCategoriaDeProyecto, type CategoriaBiblioteca, type OrigenBiblioteca } from "./categorias";
+import { ORDEN_CATEGORIAS, ORIGENES, esCategoriaDeProyecto, type CategoriaBiblioteca, type OrigenBiblioteca } from "./domain/categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */
 export const FORMATOS_FILTRO = ["PDF", "Word", "Excel"] as const;

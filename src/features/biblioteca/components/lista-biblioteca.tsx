@@ -21,7 +21,7 @@ import {
   esCategoriaDeProyecto,
   type CategoriaBiblioteca,
   type OrigenBiblioteca,
-} from "../categorias";
+} from "../domain/categorias";
 import {
   FORMATOS_FILTRO,
   hrefBiblioteca,

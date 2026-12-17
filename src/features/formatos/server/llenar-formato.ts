@@ -3,7 +3,7 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { rutaOriginal } from "@/features/referencia/originales";
 import { documentoPorId } from "@/features/referencia/server/referencia";
 import { descargarDocumento, rutaDocumento, subirArchivo } from "@/lib/storage";
-import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../catalogo";
+import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../domain/catalogo";
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
 import { escribirDocx, parrafosDocx, textoParrafos } from "@/lib/documentos/docx";

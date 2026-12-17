@@ -6,8 +6,8 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { FormatoLlenado } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { FORMATOS, ordenarFormatos, type FormatoDiferido, type IdFormato } from "../catalogo";
-import { formatosEnProceso } from "../estados";
+import { FORMATOS, ordenarFormatos, type FormatoDiferido, type IdFormato } from "../domain/catalogo";
+import { formatosEnProceso } from "../domain/estados";
 import { LlenarFormatos } from "./llenar-formatos";
 
 type FormatoConDocumento = FormatoLlenado & { documento: { id: string; nombre: string } | null };

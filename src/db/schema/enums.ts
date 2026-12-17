@@ -77,7 +77,7 @@ export const colorProyecto = pgEnum("color_proyecto", [
 
 /**
  * Estado del proyecto en su ciclo de vida. El tablero los agrupa por etapa
- * (ver `features/proyectos/estados.ts`): ideación; estructuración (expediente,
+ * (ver `features/proyectos/domain/estados.ts`): ideación; estructuración (expediente,
  * evaluación del agente y revisión humana); formulación; y radicación.
  */
 export const estadoProyecto = pgEnum("estado_proyecto", [
@@ -221,7 +221,7 @@ export const estadoArchivoDrive = pgEnum("estado_archivo_drive", ["activo", "eli
  * proyectos aprobados, observaciones y precios de referencia vienen de fuera (la
  * ART, los ministerios, otras firmas, las gobernaciones y Colombia Compra). Las demás, entre ellas los proyectos que completó la firma
  * (`propios`), son conocimiento propio de Aliados Oxi (ver
- * `src/features/biblioteca/categorias.ts`).
+ * `src/features/biblioteca/domain/categorias.ts`).
  */
 export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "normativa",

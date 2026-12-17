@@ -1,7 +1,7 @@
 import "server-only";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
-import { esOriginalDe, FORMATOS, type Formato, type IdFormato } from "../catalogo";
+import { esOriginalDe, FORMATOS, type Formato, type IdFormato } from "../domain/catalogo";
 
 type Subido = DocumentoReferencia & { subido: NonNullable<DocumentoReferencia["subido"]> };
 

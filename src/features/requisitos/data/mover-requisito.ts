@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requisitos } from "@/db/schema";
-import { moverEnLista, type Direccion } from "../orden";
+import { moverEnLista, type Direccion } from "../domain/orden";
 
 /**
  * Sube o baja un requisito un puesto entre los de su mismo grupo (activos del

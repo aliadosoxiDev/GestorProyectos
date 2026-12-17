@@ -6,7 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { eliminarDocumentoBiblioteca } from "../actions";
-import { esCategoriaDeProyecto } from "../categorias";
+import { esCategoriaDeProyecto } from "../domain/categorias";
 import { filtroBibliotecaSchema, hrefBiblioteca, type DestinoSubida, type FiltroBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";

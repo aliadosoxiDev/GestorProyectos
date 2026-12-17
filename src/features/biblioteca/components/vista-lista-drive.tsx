@@ -4,7 +4,7 @@ import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, FolderIcon } from "lucide-rea
 import Link from "next/link";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { Button } from "@/components/ui/button";
-import type { CategoriaBiblioteca } from "../categorias";
+import type { CategoriaBiblioteca } from "../domain/categorias";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca, type OrdenBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 import { MODALIDAD_CORTA } from "./selector-biblioteca";

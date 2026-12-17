@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { DocumentoRequisito } from "@/db/schema";
 import type { Catalogo } from "@/features/catalogos/catalogo";
 import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "../actions";
-import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../documentos";
+import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../domain/documentos";
 import type { ErroresRequisito } from "../schemas";
 import type { RequisitoCatalogo } from "../types";
 import type { Tipologia } from "@/features/catalogos/tipologias";

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { DocumentoRequisito } from "@/db/schema";
 import type { Catalogo } from "@/features/catalogos/catalogo";
 import { cambiarActivo, moverRequisito } from "../actions";
-import { DOCUMENTOS, DOCUMENTOS_REQUISITO, plantillasDe } from "../documentos";
+import { DOCUMENTOS, DOCUMENTOS_REQUISITO, plantillasDe } from "../domain/documentos";
 import type { RequisitoCatalogo } from "../types";
 import { useFuente } from "./espacio-requisitos";
 import { FormularioRequisito } from "./formulario-requisito";

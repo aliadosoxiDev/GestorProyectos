@@ -13,7 +13,7 @@ import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { actualizarDocumentoBiblioteca } from "../actions";
-import { CATEGORIAS, ORDEN_CATEGORIAS, esCategoriaDeProyecto } from "../categorias";
+import { CATEGORIAS, ORDEN_CATEGORIAS, esCategoriaDeProyecto } from "../domain/categorias";
 import { metadatosBibliotecaSchema, type ErroresBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 

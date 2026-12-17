@@ -34,7 +34,7 @@ Cada requisito declara además el entregable del expediente en que se verifica (
 documentos del contribuyente, MGA con documento técnico y cronograma, matriz de riesgos, estudios,
 presupuesto, predio, certificados de la entidad territorial o soportes sectoriales). La pantalla
 `/requisitos` agrupa por él, con el formato de la carpeta de la ART que corresponde a cada uno
-(`src/features/requisitos/documentos.ts`). Los criterios de elegibilidad, como la localización o la
+(`src/features/requisitos/domain/documentos.ts`). Los criterios de elegibilidad, como la localización o la
 financiación 100 % con Obras por Impuestos, van en la MGA porque ahí los revisa la ART.
 
 En la modalidad ordinaria, la opción también limita las líneas de inversión: con Fiducia solo se
