@@ -52,6 +52,8 @@
     "eval:investigacion": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-investigacion.ts",
     "eval:chat": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-chat.ts",
     "eval:chat:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/evaluar-chat.ts",
+    "expediente:indexar": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
+    "expediente:indexar:prod": "tsx scripts/con-entorno.ts .env.produccion produccion tsx --conditions=react-server scripts/indexar-expediente.ts",
     "eval:estabilidad": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-estabilidad.ts"
   },
   "dependencies": {

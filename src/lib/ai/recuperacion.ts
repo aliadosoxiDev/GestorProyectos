@@ -72,6 +72,72 @@ export function* fragmentar({ texto, ...datos }: TextoConsultable): Generator<Tr
   yield* hasta(texto.length);
 }
 
+/**
+ * Versión del fragmentado y de los términos que se guardan en
+ * `fragmentos_documento`. Si cambian `fragmentar`, `terminos` o los grupos de
+ * conceptos, se sube y el relleno vuelve a indexar.
+ */
+export const VERSION_INDICE = 1;
+
+/** Un fragmento listo para guardar: sus términos en orden (para el `tsvector`), sus grupos de conceptos y su largo en términos. */
+export type FragmentoIndice = {
+  orden: number;
+  desde: number;
+  pagina: number | null;
+  texto: string;
+  terminos: string;
+  temas: number[];
+  largo: number;
+};
+
+/**
+ * Desde qué largo una pestaña de hoja de cálculo se indexa solo por su primer
+ * fragmento, el que trae su nombre y su encabezado. Son catálogos y modelos de
+ * precios de miles de filas: en Risaralda, 9 libros eran el 88 % del índice y
+ * sus filas solo meten ruido en BM25. Se consultan por filas con las
+ * herramientas de tablas. El mismo tope que `MAX_LIBRO_COMPLETO` en la evaluación.
+ */
+export const MAX_HOJA_INDEXADA = 300_000;
+
+/** Dónde empieza y termina cada pestaña de más de `MAX_HOJA_INDEXADA` (`## Hoja: ` del extractor de Excel). */
+function hojasGrandes(texto: string): [number, number][] {
+  const inicios = [...texto.matchAll(/^## Hoja: /gm)].map((m) => m.index);
+  return inicios
+    .map((inicio, i): [number, number] => [inicio, inicios[i + 1] ?? texto.length])
+    .filter(([inicio, fin]) => fin - inicio > MAX_HOJA_INDEXADA);
+}
+
+/**
+ * Los fragmentos de un texto con lo que BM25 necesita de cada uno, calculado
+ * igual que `indexarTramos`: así la búsqueda en Postgres puntúa lo mismo que
+ * la búsqueda en memoria. De una pestaña enorme queda solo el comienzo.
+ */
+export function fragmentosParaIndice(texto: string): FragmentoIndice[] {
+  const fragmentos: FragmentoIndice[] = [];
+  const grandes = hojasGrandes(texto);
+  for (const tramo of fragmentar({ documento: "", titulo: "", version: null, texto })) {
+    // Las ventanas avanzan de a 1.000: la primera que empieza en la pestaña trae su nombre y
+    // encabezado, y la que cruza su final trae el comienzo de la siguiente.
+    if (grandes.some(([inicio, fin]) => tramo.desde >= inicio + 1000 && tramo.desde + tramo.fragmento.length < fin)) continue;
+    const lista = terminos(tramo.fragmento);
+    const temas = new Set<number>();
+    for (const t of lista) {
+      const c = concepto.get(t);
+      if (c !== undefined) temas.add(c);
+    }
+    fragmentos.push({
+      orden: fragmentos.length,
+      desde: tramo.desde,
+      pagina: tramo.pagina,
+      texto: tramo.fragmento,
+      terminos: lista.join(" "),
+      temas: [...temas].sort((a, b) => a - b),
+      largo: lista.length,
+    });
+  }
+  return fragmentos;
+}
+
 type Vectorizar = (entradas: string[]) => Promise<number[][]>;
 
 function coseno(a: number[], b: number[]) {

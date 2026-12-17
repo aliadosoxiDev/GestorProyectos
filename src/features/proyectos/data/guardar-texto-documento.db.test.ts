@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, textosDocumento, versionesDocumento } from "@/db/schema";
+import { documentos, fragmentosDocumento, textosDocumento, versionesDocumento } from "@/db/schema";
+import { huellaTexto } from "@/lib/ai/recuperacion";
+import { indexarTexto } from "../server/indexar-texto";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { guardarTextoDocumento } from "./guardar-texto-documento";
 
@@ -22,6 +24,33 @@ describe("guardarTextoDocumento contra Postgres", () => {
     expect(filas[0]).toMatchObject({ version: 2, estado: "texto", texto: "# Diagnóstico" });
     const [version] = await db.select().from(versionesDocumento).where(eq(versionesDocumento.id, versionId));
     expect(version.sha256).toBe("b");
+  });
+
+  it("calcula la huella y el largo del texto como huellaTexto", async () => {
+    const { versionId } = await nuevaVersion();
+    const texto = "Diagnóstico de la sede Ñame | 12 aulas";
+
+    await guardarTextoDocumento({ versionId, version: 1, estado: "texto", paginas: 0, texto, sha256: "a" });
+
+    const [fila] = await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId));
+    expect(fila).toMatchObject({ huella: huellaTexto(texto), caracteres: texto.length, indice: null });
+  });
+
+  it("conserva los fragmentos si el texto no cambia y los borra si cambia", async () => {
+    const { versionId } = await nuevaVersion();
+    const guardar = (texto: string) => guardarTextoDocumento({ versionId, version: 1, estado: "texto", paginas: 0, texto, sha256: "a" });
+    const fragmentos = () => db.select().from(fragmentosDocumento).where(eq(fragmentosDocumento.versionId, versionId));
+    const indice = async () => (await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId)))[0].indice;
+
+    await guardar("Presupuesto de la obra");
+    expect(await indexarTexto(versionId, "Presupuesto de la obra")).toBe(1);
+    await guardar("Presupuesto de la obra");
+    expect(await fragmentos()).toHaveLength(1);
+    expect(await indice()).not.toBeNull();
+
+    await guardar("Cronograma de la obra");
+    expect(await fragmentos()).toEqual([]);
+    expect(await indice()).toBeNull();
   });
 
   it("se borra con el documento", async () => {

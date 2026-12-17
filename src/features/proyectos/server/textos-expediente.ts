@@ -4,6 +4,7 @@ import { documentoDeReferencia, nombreReferencia } from "@/features/referencia/s
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
+import { indexarTexto } from "./indexar-texto";
 
 /** La versión de un documento cuyo texto se extrae: el texto se guarda por versión. */
 type DocumentoParaExtraer = { versionId: string; nombre: string; mimeType: string };
@@ -11,8 +12,18 @@ type DocumentoParaExtraer = { versionId: string; nombre: string; mimeType: strin
 /** Un documento del expediente, con el archivo de su versión actual y el texto que tenga guardado (o null). */
 export type DocumentoConTexto = DocumentoExpedienteConTexto;
 
-const guardar = (versionId: string, extraido: TextoExtraido, sha256: string) =>
-  guardarTextoDocumento({ versionId, version: VERSION_EXTRACCION, ...extraido, sha256 });
+/**
+ * Guarda el texto y lo indexa para la búsqueda en Postgres. Si indexar falla,
+ * el texto queda guardado sin fragmentos y el relleno
+ * (`pnpm expediente:indexar`) lo retoma.
+ */
+async function guardar(versionId: string, extraido: TextoExtraido, sha256: string) {
+  await guardarTextoDocumento({ versionId, version: VERSION_EXTRACCION, ...extraido, sha256 });
+  if (!extraido.texto) return;
+  await indexarTexto(versionId, extraido.texto).catch((err: unknown) =>
+    console.error(`textos-expediente: no se pudo indexar el texto de la versión ${versionId}:`, err),
+  );
+}
 
 /** El nombre del documento de la biblioteca que es este archivo, o null. */
 function referenciaDe(sha256: string | null): string | null {

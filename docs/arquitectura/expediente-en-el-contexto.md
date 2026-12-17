@@ -127,6 +127,32 @@ del texto. Con 22 preguntas, y la variante elegida entre cuatro sobre esas misma
 diferencia es de una o dos preguntas. Hay que confirmarla con preguntas apartadas antes de
 cambiar la herramienta.
 
+## Índice del expediente en Postgres
+
+`fragmentos_documento` guarda los fragmentos del texto de cada versión, para buscar sin cargar el
+texto en la función. Los arma `fragmentosParaIndice` en `src/lib/ai/recuperacion.ts` con las mismas
+ventanas y términos que el índice en memoria (`fragmentar` y `terminos`): cada fila lleva su
+texto, su posición (`desde`) y página, sus términos en un `tsvector` (`simple`, con posiciones,
+índice GIN), sus grupos de conceptos (`temas`, índice GIN) y su largo en términos. De una pestaña
+de hoja de cálculo de más de 300.000 caracteres (`MAX_HOJA_INDEXADA`) solo se indexa el comienzo,
+con su nombre y su encabezado: son catálogos que se consultan por filas con las herramientas de
+tablas.
+
+`textos_documento` guarda además la `huella` del texto (la misma de `huellaTexto`) y sus
+`caracteres`, que calcula Postgres al guardar, e `indice`, la `VERSION_INDICE` con que se
+fragmentó o null. `guardarTextoDocumento` borra los fragmentos y deja `indice` en null si el texto
+cambia. `indexarTexto` (`src/features/proyectos/server/indexar-texto.ts`) fragmenta justo después
+de guardar el texto, en la extracción de Inngest y en la extracción en línea, y
+`guardarFragmentos` solo escribe si la huella del texto guardado sigue siendo la del texto
+fragmentado. Si indexar falla, el texto queda guardado sin fragmentos.
+
+Los textos guardados antes del índice, o con otra `VERSION_INDICE`, se indexan con
+`pnpm expediente:indexar` (`pnpm expediente:indexar:prod` en producción, `--proyecto <id>` para
+uno solo). Se puede cortar y volver a correr.
+
+Las herramientas todavía buscan con el índice en memoria. El paso siguiente está en
+[el plan](../planes/2026-12-expediente-indexado-en-postgres.md).
+
 ## Presupuesto
 
 `presupuestoExpediente` en `src/lib/ai/models.ts` dice cuánto cabe:

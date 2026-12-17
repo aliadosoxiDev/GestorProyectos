@@ -29,40 +29,22 @@ consultables.
 
 ## Parte A: fragmentos y búsqueda en Postgres
 
-### Esquema
+### Esquema e indexado (hecho)
 
-Tabla nueva `fragmentos_documento`, en su propio archivo de `src/db/schema/`:
+Lo vigente está en [la arquitectura del expediente](../arquitectura/expediente-en-el-contexto.md#índice-del-expediente-en-postgres).
+Cambió respecto de la propuesta inicial:
 
-| Columna | Tipo | Nota |
-|---|---|---|
-| `version_id` | uuid, FK a `versiones_documento`, `on delete cascade` | |
-| `orden` | integer | PK compuesta con `version_id` |
-| `desde`, `hasta` | integer | Posiciones en `textos_documento.texto`, las mismas que usa hoy `leerExpediente` |
-| `pagina` | integer, null | De la marca `[Página N]` |
-| `terminos` | tsvector | `to_tsvector('simple', …)` sobre los términos que ya calcula `terminos()` en `src/lib/ai/recuperacion.ts` (sin tildes, plurales simples y grupos de conceptos). Índice GIN |
-| `largo` | integer | Términos del fragmento, para la normalización por largo de BM25 |
-
-No se guarda el texto del fragmento: se lee con `substring` de `textos_documento.texto` por
-`desde` y `hasta`. Eso evita duplicar decenas de megas por expediente grande.
-
-En `textos_documento` se agregan `huella` (la de `huellaTexto`, para validar `leerExpediente` sin
-cargar el texto) y `caracteres` (para `expedienteGrande` y el inventario).
-
-Migración con `pnpm db:generate`. Si el índice GIN o el tipo `tsvector` no salen bien de
-Drizzle, el índice va con `pnpm db:generate:custom`.
-
-### Indexar
-
-- `extraerYGuardar` (`src/features/proyectos/server/textos-expediente.ts`) guarda los fragmentos
-  junto con el texto, en la misma transacción, usando `fragmentar` tal como está (ventanas de
-  1.200 caracteres con 200 de solapamiento, sin cruzar páginas). Inserción por tandas.
-- Las pestañas que pasan a celdas en la parte B no se indexan como texto si superan
-  `MAX_LIBRO_COMPLETO`: un catálogo de 100.000 filas solo mete ruido en BM25 y se consulta por
-  filas.
-- Relleno de lo existente: una función de Inngest `indexar-fragmentos`, un paso por versión,
-  lanzada por un script para las versiones vigentes con texto de la versión actual del extractor.
-  Mientras una versión no tenga fragmentos, la búsqueda la nombra en `documentosSinTexto`, como
-  hoy con el texto pendiente.
+- **El fragmento guarda su texto.** Leerlo con `substring` de `textos_documento.texto` obliga a
+  Postgres a descomprimir el documento entero por cada candidato: los textos de Risaralda ocupan
+  10 MB comprimidos para 59 millones de caracteres.
+- **Columna `temas`** (grupos de conceptos, índice GIN) para el peso de un sinónimo. Los pares
+  contiguos salen del `tsvector`, que conserva posiciones (`alto <-> chuscal`).
+- **Sin función de Inngest nueva.** El texto se indexa justo después de guardarlo, en el mismo
+  paso de `extraer-texto` y en la extracción en línea. Lo existente se rellena con
+  `pnpm expediente:indexar` (`:prod` en producción).
+- **De una pestaña de más de 300.000 caracteres se indexa solo el comienzo.** Con todo el texto,
+  la base local con Risaralda ocupaba 133 MB en 60.192 fragmentos, el 88 % de 9 catálogos. Así
+  quedan 30 MB en 13.458 fragmentos, y el relleno local tarda 5 segundos.
 
 ### Buscar
 
@@ -157,7 +139,7 @@ y los de cotizaciones del acuerdo marco dan lo mismo o mejor, con menos tokens.
 
 1. **Casos apartados.** Un segundo expediente grande con 8 a 10 preguntas en otro fixture, que no
    se usen para ajustar. Sin esto no se sabe si los cambios generalizan.
-2. **Parte A: esquema, indexado y relleno.** Las herramientas todavía no cambian.
+2. **Parte A: esquema, indexado y relleno.** Hecho. Las herramientas todavía no cambian.
 3. **Parte A: búsqueda y lectura desde Postgres**, comparadas con el BM25 en memoria.
 4. **Parte A: turno sin texto** en el chat y en los agentes de fase.
 5. **Parte B: celdas al extraer y relleno.**
@@ -169,8 +151,8 @@ Cada paso con `pnpm quality` y `pnpm test:db`, porque todos tocan `data/` o el e
 
 ## Riesgos
 
-- **Espacio en Postgres.** Sin texto por fragmento, el costo es el `tsvector` y el GIN. Hay que
-  medir el tamaño con Risaralda antes de rellenar producción.
+- **Espacio en Postgres.** Medido en local con Risaralda: 30 MB. Producción tiene más proyectos,
+  así que conviene revisar el tamaño de la tabla después del relleno.
 - **Orden de la búsqueda.** `ts_rank_cd` solo elige candidatos. Si el pasaje correcto queda fuera
   de los 300, se pierde. Se mide en el paso 3 con el eval de recuperación.
 - **Memoria al extraer libros grandes.** SheetJS carga el libro entero. Con `concurrency: 3` en

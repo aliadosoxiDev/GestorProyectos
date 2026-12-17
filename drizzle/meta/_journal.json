@@ -428,6 +428,20 @@
       "when": 1797476731404,
       "tag": "0060_ficha-documento",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797523390935,
+      "tag": "0061_fragmentos-documento",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797523398612,
+      "tag": "0062_huella-y-caracteres-de-textos",
+      "breakpoints": true
     }
   ]
 }

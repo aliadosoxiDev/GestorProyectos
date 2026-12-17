@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { buscadorDe, fragmentar, huellaTexto, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
+import { buscadorDe, fragmentar, fragmentosParaIndice, MAX_HOJA_INDEXADA, huellaTexto, indexarTramos, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
 
 vi.mock("@/env", () => ({ env: { EMBEDDINGS_URL: "http://localhost:8080/v1/embeddings", EMBEDDINGS_MODELO: "prueba" } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -63,4 +63,35 @@ it("el buscador indexa en la primera consulta y reutiliza ese índice", async ()
   textos.push({ ...doc, documento: "b", texto: "Pupitres nuevos" });
   expect((await buscar("pupitres", 8, null)).resultados).toHaveLength(1);
   expect((await buscadorDe(textos)("pupitres", 8, null)).resultados).toHaveLength(2);
+});
+
+it("fragmentosParaIndice guarda los mismos fragmentos, términos y largos que el índice en memoria", () => {
+  const texto = "[Página 1]\nCompra de alimentos para los comedores escolares\n[Página 2]\n" + "Suministro de pupitres para aulas. ".repeat(60);
+  const fragmentos = fragmentosParaIndice(texto);
+  const enMemoria = indexarTramos(fragmentar({ ...doc, texto }));
+  // El índice en memoria descarta fragmentos repetidos. El de Postgres los guarda todos.
+  const repetidos = [...fragmentar({ ...doc, texto })].length - enMemoria.length;
+  expect(fragmentos).toHaveLength(enMemoria.length + repetidos);
+  for (const t of enMemoria) {
+    const f = fragmentos.find((x) => x.desde === t.tramo.desde)!;
+    expect(f).toMatchObject({ pagina: t.tramo.pagina, texto: t.tramo.fragmento, largo: t.largo });
+    expect(new Set(f.terminos.split(" "))).toEqual(new Set(t.frecuencias.keys()));
+    expect(f.temas).toEqual([...t.temas.keys()].sort((a, b) => a - b));
+  }
+  expect(fragmentos.map((f) => f.orden)).toEqual(fragmentos.map((_, i) => i));
+  expect(fragmentos[0]).toMatchObject({ pagina: 1, terminos: "compra alimento comedore escolar" });
+});
+
+it("fragmentosParaIndice deja de una pestaña enorme solo el comienzo, con su nombre y su encabezado", () => {
+  const fila = "Sede | Municipio | Equipos\n";
+  const catalogo = "## Hoja: Catalogo\nCodigo | Descripcion | Precio\n" + "AMP-1 | Router 4G | 1.200.000\n".repeat(Math.ceil(MAX_HOJA_INDEXADA / 29) + 10);
+  const texto = "## Hoja: Cotizacion\n" + fila.repeat(100) + "\n" + catalogo + "\n## Hoja: Resumen\nTotal | 5\n";
+  const fragmentos = fragmentosParaIndice(texto);
+  const inicioCatalogo = texto.indexOf("## Hoja: Catalogo");
+  const delCatalogo = fragmentos.filter((f) => f.desde + f.texto.length > inicioCatalogo && f.desde < texto.indexOf("## Hoja: Resumen"));
+  expect(delCatalogo.length).toBeLessThanOrEqual(3);
+  expect(delCatalogo.some((f) => f.texto.includes("Codigo | Descripcion | Precio"))).toBe(true);
+  expect(fragmentos.some((f) => f.texto.includes("## Hoja: Resumen"))).toBe(true);
+  expect(fragmentos.filter((f) => f.desde < inicioCatalogo).length).toBeGreaterThan(1);
+  expect(fragmentos.map((f) => f.orden)).toEqual(fragmentos.map((_, i) => i));
 });

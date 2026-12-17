@@ -30,6 +30,18 @@ export const textosDocumento = pgTable("textos_documento", {
   texto: text("texto"),
   /** Clasificación orientativa por versión. Nunca sustituye al soporte. */
   ficha: jsonb("ficha").$type<FichaDocumento>(),
+  /**
+   * Los 16 primeros hexadecimales del SHA-256 del texto, como `huellaTexto`.
+   * Lo calcula Postgres al guardar: valida una lectura por tramos sin cargar el texto.
+   */
+  huella: text("huella"),
+  /** Largo del texto en caracteres, para el inventario y para decidir si el expediente es grande sin cargar el texto. */
+  caracteres: integer("caracteres"),
+  /**
+   * Versión del fragmentado (`VERSION_INDICE`) con que se llenó
+   * `fragmentos_documento`. Null si el texto aún no está indexado o cambió.
+   */
+  indice: integer("indice"),
   ...timestamps,
 }).enableRLS();
 

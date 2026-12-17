@@ -13,6 +13,7 @@ export * from "./proyectos";
 export * from "./documentos";
 export * from "./drive";
 export * from "./textos-documento";
+export * from "./fragmentos-documento";
 export * from "./requisitos";
 export * from "./evaluaciones";
 export * from "./ideaciones";
