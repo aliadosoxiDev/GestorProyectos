@@ -3,6 +3,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
+import { normalizarNombre } from "../domain/organizar-expediente";
+import { tablasCon } from "../domain/tablas";
 import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
 
@@ -70,6 +72,86 @@ export function herramientaBuscarEnExpediente({ textos, sinTexto = [] }: { texto
   });
 }
 
+/** Caracteres de tablas que devuelve una llamada: unos 15.000 tokens. */
+export const MAX_CARACTERES_TABLAS = 60_000;
+/** Documentos que abarca una llamada: una serie por municipio cabe de sobra. */
+const MAX_DOCUMENTOS_TABLAS = 40;
+
+/** Los documentos cuyo nombre, sin tildes ni mayúsculas, contiene lo pedido: uno solo o toda una serie. */
+function documentosQueContienen<D extends { nombre: string }>(documentos: readonly D[], nombre: string) {
+  const buscado = normalizarNombre(nombre);
+  if (!buscado) return [];
+  const exacto = documentos.filter((d) => d.nombre === nombre.trim());
+  return exacto.length ? exacto : documentos.filter((d) => normalizarNombre(d.nombre).includes(buscado));
+}
+
+/**
+ * Todas las tablas que coinciden con un encabezado, en un documento o en una
+ * serie completa (todas las encuestas por municipio). La búsqueda devuelve
+ * ocho fragmentos y una lectura 30.000 caracteres: para contar o comparar
+ * respuestas de formularios repetidos Hugo veía solo una parte y la daba por
+ * el total. Las filas vacías se quitan.
+ */
+export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+  return tool({
+    description:
+      "Devuelve completas todas las tablas que coinciden con un encabezado, en un documento o en todos los que comparten una parte del nombre (por ejemplo, todas las encuestas por municipio). " +
+      "Úsala para contar, sumar o comparar respuestas de formularios o cuadros repetidos: buscarEnExpediente solo trae algunos fragmentos. " +
+      "Las filas vacías se quitan, así que una tabla con solo encabezados es un formulario sin diligenciar. " +
+      "Si trae `pendientes`, no cupieron: pide esos documentos en otra llamada antes de dar totales. Revisa también sinTablas y documentosSinTexto.",
+    inputSchema: z.object({
+      documentos: z.string().trim().min(2).max(200).describe("Nombre del documento o la parte común de una serie, como sale en el inventario (por ejemplo 'ENCUESTA DIAGNÓSTICA_F')."),
+      encabezado: z.string().trim().min(3).max(200).describe("Palabras que aparecen en la tabla o en la pregunta o título que la presenta (por ejemplo 'nivel de velocidad')."),
+    }),
+    execute: async ({ documentos, encabezado }) => {
+      const elegidos = documentosQueContienen(textos.map((t) => ({ nombre: t.titulo, texto: t })), documentos);
+      const sinTextoElegidos = documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre);
+      if (!elegidos.length) {
+        return sinTextoElegidos.length
+          ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
+          : { documentos: [], aviso: "Ningún documento del expediente tiene ese nombre. Usa un nombre o una parte del nombre del inventario." };
+      }
+      const resultado: { documento: string; tablas: ReturnType<typeof tablasCon> }[] = [];
+      const sinTablas: string[] = [];
+      const pendientes: string[] = [];
+      let usados = 0;
+      for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
+        const tablas = tablasCon(texto.texto, encabezado);
+        if (!tablas.length) {
+          sinTablas.push(nombre);
+          continue;
+        }
+        const largo = tablas.reduce((total, t) => total + t.titulo.length + t.tabla.length, 0);
+        // El primero entra aunque sea largo: si no, la llamada no devolvería nada.
+        if (resultado.length && usados + largo > MAX_CARACTERES_TABLAS) {
+          pendientes.push(nombre);
+          continue;
+        }
+        usados += largo;
+        resultado.push({ documento: nombre, tablas });
+      }
+      pendientes.push(...elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre));
+      return {
+        documentos: resultado,
+        ...(sinTablas.length && { sinTablas }),
+        ...(pendientes.length && {
+          pendientes,
+          aviso: `${pendientes.length} documentos no cupieron en esta respuesta. Pídelos en otra llamada, con su nombre, antes de dar totales.`,
+        }),
+        ...avisoSinTexto(sinTextoElegidos),
+      };
+    },
+  });
+}
+
+/** Buscar y leer tablas sobre el mismo texto. Los agentes de fase y el chat las comparten. */
+export function herramientasBusquedaExpediente(buscable: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+  return {
+    buscarEnExpediente: herramientaBuscarEnExpediente(buscable),
+    leerTablasExpediente: herramientaTablasExpediente(buscable),
+  };
+}
+
 /**
  * Las herramientas del expediente en el chat de proyecto. Buscar y ampliar
  * trabajan sobre la instantánea que se preparó para el turno. Leer por nombre
@@ -81,7 +163,7 @@ export function herramientasExpediente({ textos, sinTexto = [], documentos }: {
   documentos: readonly DocumentoConTexto[];
 }) {
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente({ textos, sinTexto }),
+    ...herramientasBusquedaExpediente({ textos, sinTexto }),
     leerExpediente: tool({
       description: "Amplía una coincidencia de buscarEnExpediente. Usa el id de documento, la huella y desde del resultado. Si hay siguiente puedes continuar desde ahí.",
       inputSchema: z.object({

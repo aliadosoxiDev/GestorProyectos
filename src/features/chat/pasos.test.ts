@@ -29,6 +29,26 @@ describe("pasosDe", () => {
     ]);
   });
 
+  it("nombra el documento y las tablas que lee del expediente", () => {
+    const pasos = pasosDe(
+      mensaje([
+        { type: "tool-leerExpediente", toolCallId: "a", state: "output-available", input: { documento: "d1" }, output: { titulo: "Ficha.pdf" } },
+        { type: "tool-leerExpediente", toolCallId: "b", state: "input-available", input: { documento: "d1" } },
+        {
+          type: "tool-leerTablasExpediente",
+          toolCallId: "c",
+          state: "input-available",
+          input: { documentos: "ENCUESTA DIAGNÓSTICA_F", encabezado: "nivel de velocidad" },
+        },
+      ]),
+    );
+    expect(pasos).toEqual([
+      "Leyendo Ficha.pdf",
+      "Leyendo un documento del expediente",
+      'Leyendo las tablas de "nivel de velocidad" en ENCUESTA DIAGNÓSTICA_F',
+    ]);
+  });
+
   it("aguanta la entrada a medio llegar", () => {
     expect(pasosDe(mensaje([{ type: "tool-buscarEnReferencia", toolCallId: "a", state: "input-streaming", input: undefined }]))).toEqual([
       "Buscando en la biblioteca",

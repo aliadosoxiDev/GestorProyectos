@@ -29,6 +29,10 @@ function pasoPropio(l: LlamadaHerramienta): PasoAgente[] | null {
       const consulta = texto(campo(l.input, "consulta"));
       return consulta ? [{ tipo: "busquedaExpediente", consulta }] : [];
     }
+    case "leerTablasExpediente": {
+      const encabezado = texto(campo(l.input, "encabezado"));
+      return encabezado ? [{ tipo: "busquedaExpediente", consulta: encabezado }] : [];
+    }
     case "leerCapitulo": {
       const capitulo = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "capitulo"));
       return capitulo ? [{ tipo: "capitulo", capitulo }] : [];

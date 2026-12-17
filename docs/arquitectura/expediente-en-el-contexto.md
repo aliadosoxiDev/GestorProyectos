@@ -32,6 +32,22 @@ parte), y si la parte coincide con varios devuelve los candidatos. El índice BM
 (`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
 huella del texto.
 
+## Tablas de formularios repetidos
+
+`leerTablasExpediente`, en `src/features/proyectos/server/herramientas-expediente.ts`, devuelve
+todas las tablas que coinciden con un encabezado en los documentos cuyo nombre contiene una parte
+dada: uno solo o una serie entera, como las encuestas por municipio. La extrae `tablasCon` en
+`src/features/proyectos/domain/tablas.ts`. Una tabla coincide si todas las palabras de la consulta
+están en ella o en las tres líneas que la presentan, que es donde un formulario pone la pregunta.
+Se quitan las filas vacías, se corta una tabla de más de 8.000 caracteres y cada llamada devuelve
+hasta 60.000 caracteres y 40 documentos. Lo que no cabe se nombra en `pendientes`, y los documentos
+sin la tabla en `sinTablas`.
+
+Existe porque la búsqueda devuelve ocho fragmentos y una lectura 30.000 caracteres. En diciembre
+de 2026, con 12 encuestas diagnósticas, Hugo respondió bien los municipios cortos pero contó menos
+de la mitad de las sedes de Quinchía (112.000 caracteres) y dijo que Guática tenía tablas en
+blanco. Las tablas de velocidad de las 12 encuestas ocupan 21.000 caracteres con esta herramienta.
+
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
 200 de solapamiento. Ordena candidatos con BM25 sobre términos, grupos de conceptos con
 menor peso y pares de palabras contiguas de la consulta. La frase literal completa va primero.

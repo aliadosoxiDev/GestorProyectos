@@ -1,8 +1,8 @@
 import "server-only";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as recuperacion from "@/lib/ai/recuperacion";
 import { huellaTexto } from "@/lib/ai/recuperacion";
-import { herramientaBuscarEnExpediente, herramientasExpediente } from "./herramientas-expediente";
+import { herramientaBuscarEnExpediente, herramientasExpediente, herramientaTablasExpediente, MAX_CARACTERES_TABLAS } from "./herramientas-expediente";
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
@@ -57,4 +57,43 @@ it("acepta el nombre del documento como lo acepta leerDocumentoExpediente", asyn
   expect(await buscar({ consulta: "Matrícula", documento: "fich" }, opciones)).toMatchObject({ resultados: [], candidatos: ["Ficha.pdf", "Ficha técnica.pdf"] });
   expect(await buscar({ consulta: "Matrícula", documento: "encuesta apia" }, opciones)).toMatchObject({ resultados: [], documentosSinTexto: expect.stringContaining("Encuesta Apía.docx") });
   expect(await buscar({ consulta: "Matrícula", documento: "Presupuesto" }, opciones)).toMatchObject({ resultados: [], aviso: expect.stringContaining("no está en el expediente") });
+});
+
+describe("leerTablasExpediente", () => {
+  const tabla = (sede: string, marca: string) => `Indicar el nivel de velocidad por sede.\n\n| Sede | Media | Baja |\n| ${sede} | ${marca} |\n| | | |`;
+  const encuesta = (municipio: string, texto: string) => ({ documento: municipio, titulo: `ENCUESTA DIAGNÓSTICA_F - ${municipio}.docx`, version: null, texto });
+  const textos = [
+    encuesta("APÍA", tabla("Jordania", "X | ")),
+    encuesta("BALBOA", tabla("Totui", " | X")),
+    encuesta("SANTUARIO", "Todas las instituciones están PENDIENTE."),
+    doc,
+  ];
+  const leer = (entrada: { documentos: string; encabezado: string }, sinTexto: string[] = []) =>
+    herramientaTablasExpediente({ textos, sinTexto }).execute!(entrada, opciones);
+
+  it("trae las tablas de toda la serie y dice qué documentos no tienen la tabla o no tienen texto", async () => {
+    const salida = await leer({ documentos: "encuesta diagnostica", encabezado: "nivel de velocidad" }, ["ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx"]);
+    expect(salida).toMatchObject({
+      documentos: [
+        { documento: "ENCUESTA DIAGNÓSTICA_F - APÍA.docx", tablas: [{ tabla: "| Sede | Media | Baja |\n| Jordania | X |  |" }] },
+        { documento: "ENCUESTA DIAGNÓSTICA_F - BALBOA.docx" },
+      ],
+      sinTablas: ["ENCUESTA DIAGNÓSTICA_F - SANTUARIO.docx"],
+      documentosSinTexto: expect.stringContaining("QUINCHÍA"),
+    });
+    expect(salida).not.toHaveProperty("pendientes");
+  });
+
+  it("deja para otra llamada lo que no cabe, sin perder documentos", async () => {
+    const grande = (n: number) => encuesta(`M${n}`, `Nivel de velocidad\n\n${Array.from({ length: 900 }, (_, i) => `| Sede ${n}-${i} | X |`).join("\n")}`);
+    const muchos = Array.from({ length: 12 }, (_, n) => grande(n));
+    const salida = await herramientaTablasExpediente({ textos: muchos }).execute!({ documentos: "encuesta", encabezado: "nivel de velocidad" }, opciones) as { documentos: unknown[]; pendientes: string[] };
+    expect(salida.documentos.length).toBeGreaterThan(0);
+    expect(salida.documentos.length + salida.pendientes.length).toBe(12);
+    expect(JSON.stringify(salida.documentos).length).toBeLessThan(MAX_CARACTERES_TABLAS * 1.2);
+  });
+
+  it("avisa si ningún documento tiene ese nombre", async () => {
+    expect(await leer({ documentos: "presupuesto", encabezado: "valor total" })).toMatchObject({ documentos: [], aviso: expect.stringContaining("Ningún documento") });
+  });
 });

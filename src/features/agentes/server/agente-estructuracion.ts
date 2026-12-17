@@ -18,7 +18,7 @@ import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { faseAbierta } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
-import { herramientaBuscarEnExpediente } from "@/features/proyectos/server/herramientas-expediente";
+import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
 import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
 import type { registroAccion } from "./conversar-fase";
@@ -151,7 +151,7 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
   };
 
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(expedienteBuscable(contexto.documentos)),
+    ...herramientasBusquedaExpediente(expedienteBuscable(contexto.documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos, (lectura) => lecturas.push(lectura)),
 
     leerRequisitos: tool({
