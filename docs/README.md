@@ -95,6 +95,7 @@ se crea con su primer documento.
 - [2026-12 Con DeepSeek, Hugo no usa herramientas en el hilo de la idea](incidentes/2026-12-hugo-sin-herramientas-en-el-hilo-con-deepseek.md)
 - [2026-12 Al crear un proyecto desde el expediente, Hugo no pudo responder: repitió un cambio hasta el tope](incidentes/2026-12-entrevista-cortada-por-cambios-repetidos.md)
 - [2026-12 Una ideación falló con "invalid status code: 500" porque un deploy cambió sus pasos a mitad de la corrida](incidentes/2026-12-ideacion-cortada-por-deploy.md)
+- [2026-12 En Consultas, Hugo anunció un documento en PDF y Word y no lo generó: la llamada se cortó en el tope de salida](incidentes/2026-12-documento-cortado-en-consultas.md)
 
 ### Archivo
 

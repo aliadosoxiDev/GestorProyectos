@@ -20,10 +20,18 @@ export function rutaArchivo({ carpeta, archivo }: ArchivoHugo, usuarioId?: strin
 /** El nombre sin el UUID que lo hace único. */
 export const nombreVisible = (archivo: string) => archivo.slice(37);
 
-/** La descarga se añade desde el resultado real, incluso si Hugo omite el enlace. */
+const resultadoHerramienta = z.union([archivoHugo, z.object({ archivos: z.array(archivoHugo) })]);
+
+/**
+ * Las descargas de un resultado de generarDocumento, aunque Hugo omita el
+ * enlace. Acepta un archivo suelto (los mensajes guardados antes de que la
+ * herramienta recibiera varios formatos) o la lista de archivos.
+ */
 export function enlaceDocumento(salida: unknown) {
-  const resultado = archivoHugo.safeParse(salida);
+  const resultado = resultadoHerramienta.safeParse(salida);
   if (!resultado.success) return "";
-  const { carpeta, archivo } = resultado.data;
-  return `[Descargar ${nombreVisible(archivo)}](/api/documentos-hugo/${carpeta}/${archivo})`;
+  const archivos = "archivos" in resultado.data ? resultado.data.archivos : [resultado.data];
+  return archivos
+    .map(({ carpeta, archivo }) => `[Descargar ${nombreVisible(archivo)}](/api/documentos-hugo/${carpeta}/${archivo})`)
+    .join("\n\n");
 }

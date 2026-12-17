@@ -2,7 +2,8 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import type { UIMessageChunk } from "ai";
 import {
-  AVISO_SIN_CONSULTA, avisarSinConsulta, conAvisoSinConsulta, documentosCitados, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca,
+  AVISO_RESPUESTA_CORTADA, AVISO_SIN_CONSULTA, avisarRespuestaCortada, avisarSinConsulta, conAvisoRespuestaCortada, conAvisoSinConsulta,
+  documentosCitados, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca,
 } from "./pasos";
 
 const mensaje = (parts: unknown[]): UIMessage => ({ id: "1", role: "assistant", parts }) as UIMessage;
@@ -134,5 +135,40 @@ describe("citas sin consultar el expediente", () => {
     expect(sinConsulta[4]).toMatchObject({ delta: AVISO_SIN_CONSULTA });
     const conConsulta = await correr([{ type: "tool-input-start", toolCallId: "a", toolName: "buscarEnExpediente" }, ...texto, { type: "finish" }]);
     expect(conConsulta.filter((c) => c.type === "text-delta")).toHaveLength(1);
+  });
+});
+
+describe("respuesta cortada por el máximo de salida", () => {
+  const correr = async (chunks: UIMessageChunk[]) => {
+    const salida: UIMessageChunk[] = [];
+    const stream = new ReadableStream<UIMessageChunk>({
+      start(c) {
+        chunks.forEach((chunk) => c.enqueue(chunk));
+        c.close();
+      },
+    }).pipeThrough(avisarRespuestaCortada());
+    const lector = stream.getReader();
+    for (let leido = await lector.read(); !leido.done; leido = await lector.read()) salida.push(leido.value);
+    return salida;
+  };
+
+  it("avisa en el stream cuando la llamada a generarDocumento quedó a medias", async () => {
+    const cortada = await correr([
+      { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Preparo el borrador." }, { type: "text-end", id: "t" },
+      { type: "tool-input-start", toolCallId: "a", toolName: "generarDocumento" },
+      { type: "finish", finishReason: "length" },
+    ]);
+    expect(cortada.filter((c) => c.type === "text-delta").at(-1)).toMatchObject({ delta: AVISO_RESPUESTA_CORTADA });
+    expect(cortada.at(-1)?.type).toBe("finish");
+  });
+
+  it("no avisa si el turno terminó normal", async () => {
+    const normal = await correr([{ type: "finish", finishReason: "stop" }]);
+    expect(normal.map((c) => c.type)).toEqual(["finish"]);
+  });
+
+  it("guarda el mismo aviso", () => {
+    const guardado = conAvisoRespuestaCortada(mensaje([{ type: "text", text: "Preparo el borrador." }]));
+    expect(guardado.parts.at(-1)).toEqual({ type: "text", text: AVISO_RESPUESTA_CORTADA });
   });
 });

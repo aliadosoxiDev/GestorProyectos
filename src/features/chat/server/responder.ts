@@ -1,5 +1,5 @@
 import "server-only";
-import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
+import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import {
   consumeStream,
@@ -35,7 +35,7 @@ import { textoInventario } from "@/features/proyectos/domain/inventario";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { EstadoEtapaChat } from "../acciones-etapa";
-import { avisarSinConsulta, conAvisoSinConsulta, MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
+import { avisarRespuestaCortada, avisarSinConsulta, conAvisoRespuestaCortada, conAvisoSinConsulta, MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
@@ -433,7 +433,7 @@ export async function turnoChat({ contexto, ambito, mensajes, modelo: modeloEleg
           : stepNumber === 0 && exigirConsulta(ambito)
             ? { toolChoice: "required" as const }
             : {},
-      maxOutputTokens: 8_000,
+      maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[esfuerzo],
       // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
       // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
       reasoning: esfuerzo,
@@ -488,9 +488,11 @@ export async function responder({
     onEnd: async ({ responseMessage }) => {
       try {
         const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
-        const mensaje: UIMessage = tieneTexto || documentos.hayDescargas()
+        const cortada = (await Promise.resolve(result.finishReason).catch(() => null)) === "length";
+        const conTexto: UIMessage = tieneTexto || documentos.hayDescargas()
           ? conAvisoSinConsulta(responseMessage, citables)
-          : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: mensajeError }] };
+          : { id: responseMessage.id, role: "assistant", parts: cortada ? [] : [{ type: "text", text: mensajeError }] };
+        const mensaje = cortada ? conAvisoRespuestaCortada(conTexto) : conTexto;
         const uso = await Promise.resolve(result.totalUsage).catch(() => null);
         await guardarMensaje(conversacionId, mensaje, {
           modelo: idModelo,
@@ -511,7 +513,7 @@ export async function responder({
     // Una copia del stream se consume en el servidor: si el navegador se va,
     // la respuesta igual termina y se guarda.
     respuesta: createUIMessageStreamResponse({
-      stream: citables.length ? stream.pipeThrough(avisarSinConsulta(citables)) : stream,
+      stream: (citables.length ? stream.pipeThrough(avisarSinConsulta(citables)) : stream).pipeThrough(avisarRespuestaCortada()),
       consumeSseStream: consumeStream,
     }),
     terminado,

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 
-vi.mock("@/features/conversaciones/server/generar-documento", () => ({ documentosDelTurno: vi.fn(), REGLAS_DOCUMENTOS: "" }));
+vi.mock("@/features/conversaciones/server/generar-documento", () => ({
+  documentosDelTurno: vi.fn(),
+  REGLAS_DOCUMENTOS: "",
+  MAX_SALIDA_CON_DOCUMENTOS: { low: 16_000, medium: 24_000, high: 32_000, xhigh: 64_000, max: 64_000 },
+}));
 vi.mock("@/lib/ai/models", () => ({
   CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } },
   opcionesAnthropic: () => ({}),

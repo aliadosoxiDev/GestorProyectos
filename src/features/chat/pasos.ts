@@ -78,6 +78,34 @@ export function avisarSinConsulta(documentos: readonly string[]): TransformStrea
   });
 }
 
+/**
+ * Lo que se agrega cuando el último paso llegó al máximo de salida. La
+ * respuesta o la llamada a una herramienta quedó a medias: un documento
+ * pedido no se generó aunque Hugo haya dicho que lo preparaba.
+ */
+export const AVISO_RESPUESTA_CORTADA =
+  "Mi respuesta superó el máximo de largo del modelo y quedó cortada. Si pediste un documento, no se generó. Pídemelo de nuevo con un esfuerzo menor o por partes.";
+
+/** Agrega `AVISO_RESPUESTA_CORTADA` al stream, antes de su fin, si el turno terminó por el máximo de salida. */
+export function avisarRespuestaCortada(): TransformStream<UIMessageChunk, UIMessageChunk> {
+  return new TransformStream({
+    transform(chunk, controlador) {
+      if (chunk.type === "finish" && chunk.finishReason === "length") {
+        const id = "aviso-respuesta-cortada";
+        controlador.enqueue({ type: "text-start", id });
+        controlador.enqueue({ type: "text-delta", id, delta: AVISO_RESPUESTA_CORTADA });
+        controlador.enqueue({ type: "text-end", id });
+      }
+      controlador.enqueue(chunk);
+    },
+  });
+}
+
+/** El mensaje que se guarda con el aviso de respuesta cortada, igual que se mostró. */
+export function conAvisoRespuestaCortada(mensaje: UIMessage): UIMessage {
+  return { ...mensaje, parts: [...mensaje.parts, { type: "text", text: AVISO_RESPUESTA_CORTADA }] };
+}
+
 /** El mensaje que se guarda, con el mismo aviso que se mostró. */
 export function conAvisoSinConsulta(mensaje: UIMessage, documentos: readonly string[]): UIMessage {
   const texto = mensaje.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");

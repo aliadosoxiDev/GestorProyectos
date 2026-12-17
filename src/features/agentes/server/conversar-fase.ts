@@ -1,5 +1,5 @@
 import "server-only";
-import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
+import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
@@ -16,7 +16,6 @@ import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseAgente } from "../domain/fases";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
-import type { Esfuerzo } from "@/lib/esfuerzos";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
@@ -29,15 +28,6 @@ const MAX_PASOS = 16;
 
 /** Cada cuánto se publica el texto parcial de Hugo. */
 const INTERVALO_MS = 150;
-
-/** Tope de salida según el esfuerzo: en Claude el razonamiento cuenta dentro del tope. */
-const MAX_SALIDA: Record<Esfuerzo, number> = {
-  low: 4_000,
-  medium: 8_000,
-  high: 16_000,
-  xhigh: 32_000,
-  max: 32_000,
-};
 
 /** Lo que lee el equipo en el hilo cuando la respuesta de Hugo quedó cortada. */
 export const MENSAJE_RESPUESTA_CORTADA_FASE =
@@ -191,7 +181,7 @@ export async function responderEnFase({
       instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`,
       tools: todas,
       abortSignal,
-      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+      maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,
       providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
     };

@@ -1,5 +1,5 @@
 import "server-only";
-import { documentosDelTurno, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
+import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import type {
@@ -34,7 +34,6 @@ import { herramientasFicha } from "./herramientas-ficha";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
-import type { Esfuerzo } from "@/lib/esfuerzos";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
@@ -91,18 +90,6 @@ const MAX_PASOS = 16;
 
 /** Cada cuánto se publica el texto parcial de Hugo. */
 const INTERVALO_MS = 150;
-
-/**
- * Tope de salida según el esfuerzo: en Claude el razonamiento cuenta dentro
- * del tope, y con esfuerzo alto 4000 tokens cortan la respuesta a medias.
- */
-const MAX_SALIDA: Record<Esfuerzo, number> = {
-  low: 4_000,
-  medium: 8_000,
-  high: 16_000,
-  xhigh: 32_000,
-  max: 32_000,
-};
 
 /** Lo que lee el equipo en el hilo cuando la respuesta de Hugo quedó cortada. */
 export const MENSAJE_RESPUESTA_CORTADA =
@@ -284,7 +271,7 @@ export async function responderEnHilo({
       instructions: instrucciones,
       tools: herramientas,
       abortSignal,
-      maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+      maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,
       providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
     };

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { subirArchivo } from "@/lib/storage";
-import { archivoHugo, rutaArchivo } from "../documentos";
+import { archivoHugo, enlaceDocumento, rutaArchivo } from "../documentos";
 import { documentosDelTurno, fuenteDocumento } from "./generar-documento";
 
 vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn() }));
@@ -15,7 +15,7 @@ const contenido = {
 
 describe("documentos del turno", () => {
   it("escapa el contenido y conserva los párrafos", () => {
-    const fuente = fuenteDocumento({ ...contenido, formato: "pdf" });
+    const fuente = fuenteDocumento(contenido);
     expect(fuente).toContain("\\title{Inversión \\& metas}");
     expect(fuente).toContain("75\\%\n\n\\textbackslash{}input\\{otro\\}");
   });
@@ -28,11 +28,11 @@ describe("documentos del turno", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       const turno = documentosDelTurno({ usuarioId: "ana" });
-      const datos = { ...contenido, formato };
+      const datos = { ...contenido, formatos: [formato] };
       const salida = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
-      const resultado = archivoHugo.parse(salida);
+      const [resultado] = (salida as { archivos: unknown[] }).archivos.map((a) => archivoHugo.parse(a));
       expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
-        principal: "documento.tex", formato, archivos: { "documento.tex": fuenteDocumento(datos) },
+        principal: "documento.tex", formato, archivos: { "documento.tex": fuenteDocumento(contenido) },
       });
       expect(subirArchivo).toHaveBeenCalledWith(`generados/ana/${resultado.archivo}`, expect.any(Uint8Array), mime);
       expect(turno.conDescargas("Listo")).toContain(`[Descargar inversion-metas.${formato}](/api/documentos-hugo/personal/${resultado.archivo})`);
@@ -47,13 +47,39 @@ describe("documentos del turno", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("archivo", { headers: { "Content-Type": "application/pdf" } })));
     try {
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
-      const salida = await turno.generarDocumento.execute!({ ...contenido, formato: "pdf" }, { toolCallId: "1", messages: [], context: {} });
-      const { archivo } = archivoHugo.parse(salida);
+      const salida = await turno.generarDocumento.execute!({ ...contenido, formatos: ["pdf"] }, { toolCallId: "1", messages: [], context: {} });
+      const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
       expect(subirArchivo).toHaveBeenCalledWith(`${PROYECTO}/generados/${archivo}`, expect.any(Uint8Array), "application/pdf");
       expect(turno.conDescargas("")).toBe(`[Descargar inversion-metas.pdf](/api/documentos-hugo/${PROYECTO}/${archivo})`);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("genera los dos formatos en una sola llamada y avisa del que falla", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: { body: string }) =>
+      JSON.parse(init.body).formato === "docx"
+        ? new Response("falló", { status: 500 })
+        : new Response("archivo", { headers: { "Content-Type": "application/pdf" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const turno = documentosDelTurno({ usuarioId: "ana" });
+      const salida = await turno.generarDocumento.execute!({ ...contenido, formatos: ["pdf", "docx"] }, { toolCallId: "1", messages: [], context: {} });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(salida).toMatchObject({ archivos: [expect.objectContaining({ carpeta: "personal" })], error: expect.stringContaining("DOCX") });
+      expect(enlaceDocumento(salida)).toMatch(/^\[Descargar inversion-metas\.pdf\]/);
+      expect(turno.hayDescargas()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("muestra la descarga de los mensajes guardados con un solo archivo", () => {
+    const archivo = `${PROYECTO}-informe.pdf`;
+    expect(enlaceDocumento({ carpeta: "personal", archivo })).toBe(`[Descargar informe.pdf](/api/documentos-hugo/personal/${archivo})`);
+    expect(enlaceDocumento({ error: "No se pudo" })).toBe("");
   });
 
   it("rechaza rutas ajenas a las descargas de Hugo", () => {
