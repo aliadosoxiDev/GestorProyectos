@@ -32,7 +32,7 @@ src/
     components/ hooks/      UI de la feature (puede ir al navegador)
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
     <modulo>.ts             Lógica que no es regla de negocio: armado de hilos y mensajes, texto
-                            para los agentes, canales de Realtime (los puros, en `RAIZ_PURA`)
+                            para los agentes, canales de Realtime
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
     ai/                     Modelos por rol (`models.ts`), modelos elegibles, OCR, reparto del expediente y `herramientas/` (búsqueda, fuentes públicas y precios)
@@ -194,9 +194,9 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   solo dependen de otros módulos de dominio, Zod, `node:crypto`, `features/catalogos/`
   y las utilidades puras de `lib/` (`url`, `formato`, `texto`, `hojas-calculo`). Se
   permiten tipos compartidos con `import type`. Ver `src/features/presupuesto/domain/`.
-  Un módulo puro en la raíz de la feature va en `domain/`, salvo los de `RAIZ_PURA` en
-  `test/arquitectura.test.ts`: texto para la interfaz o para un modelo, contratos con
-  Realtime, Storage o el navegador y utilidades genéricas, cada uno con su motivo.
+  Que un módulo sea puro no basta para llevarlo a `domain/`: el texto para la interfaz o
+  para un modelo, los contratos con Realtime, Storage o el navegador y las utilidades
+  genéricas se quedan en la raíz de la feature.
 - **Sesión en el punto de entrada.** Las páginas, route handlers y cada Server Action
   llaman a `requireUser()` antes de usar `data/`. Los módulos de `data/` no validan
   sesión para que Inngest pueda reutilizarlos. Las tablas tienen RLS activo sin
