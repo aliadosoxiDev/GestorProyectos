@@ -73,7 +73,7 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    - Cada paso vuelve a leer los insumos de la base, porque las salidas de los pasos deben ser
      pequeñas. Para que todos los capítulos salgan de la misma versión, el primer paso
      (`fijar-insumos`) guarda una huella de la ficha, el expediente, la idea, la evaluación y el
-     presupuesto (`features/formulacion/huella-insumos.ts`). Antes de redactar o validar, el
+     presupuesto (`features/formulacion/domain/huella-insumos.ts`). Antes de redactar o validar, el
      código la compara. Si algo cambió, la formulación falla sin reintentos y le dice al equipo
      qué cambió para que vuelva a formular. Los documentos cuentan por su archivo y no por el
      texto extraído, que el primer paso puede guardar sin que el documento cambie. Al compilar ya

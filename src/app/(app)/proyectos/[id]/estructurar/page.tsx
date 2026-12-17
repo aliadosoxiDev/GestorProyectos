@@ -6,7 +6,7 @@ import { z } from "zod";
 import { FoldText } from "@/components/ui/fold-text";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { panelesRequisitos } from "@/features/evaluaciones/server/paneles-requisitos";
-import { completarConIdea } from "@/features/ideacion/clasificacion-sugerida";
+import { completarConIdea } from "@/features/ideacion/domain/clasificacion-sugerida";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
 import { datosParaEstructurar } from "@/features/proyectos/components/asistente/formulario";

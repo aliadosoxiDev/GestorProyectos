@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
 import { armarHilo as armarHiloCon, modoCompositor, resumenTrabajo, type HiloActual, type IdeacionHilo, type ItemHilo } from "./hilo";
-import { PREGUNTA_NOTA } from "./preguntas";
+import { PREGUNTA_NOTA } from "./domain/preguntas";
 
 const AHORA = new Date("2026-12-10T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000);

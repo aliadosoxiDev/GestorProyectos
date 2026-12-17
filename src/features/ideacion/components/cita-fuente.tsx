@@ -11,7 +11,7 @@ import {
   segmentosConCitas,
   type FuenteResuelta,
   type ReferenciaCitable,
-} from "../citas";
+} from "../domain/citas";
 
 type ContextoCitas = {
   fuentes: FuenteResuelta[];

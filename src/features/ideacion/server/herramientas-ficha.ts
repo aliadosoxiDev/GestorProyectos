@@ -9,7 +9,7 @@ import {
   sumarCambios,
   type CambioPedido,
   type ContextoEdicion,
-} from "../edicion";
+} from "../domain/edicion";
 import { operacionFichaSchema } from "../schemas";
 import { textoObservaciones } from "../domain/validacion";
 

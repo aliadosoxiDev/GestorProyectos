@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
-import { FASES_AGENTE } from "./fases";
+import { FASES_AGENTE } from "./domain/fases";
 
 /** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */
 export const mensajeFaseSchema = z.object({

@@ -4,7 +4,7 @@ import { generateText, Output } from "ai";
 import type { ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { textoDecisiones } from "../preguntas";
+import { textoDecisiones } from "../domain/preguntas";
 import { salidaValidadorSchema } from "../schemas";
 import { dictamen } from "../domain/validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";

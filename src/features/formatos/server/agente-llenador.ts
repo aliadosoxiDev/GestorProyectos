@@ -3,7 +3,7 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { PerfilIdea, Proyecto } from "@/db/schema";
-import { perfilSinCitas } from "@/features/ideacion/citas";
+import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import type { Formato } from "../catalogo";

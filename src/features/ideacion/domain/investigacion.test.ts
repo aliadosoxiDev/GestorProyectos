@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { depurarFuentes, textoInforme } from "./investigacion";
-import type { InformeInvestigacion } from "./schemas";
+import type { InformeInvestigacion } from "../schemas";
 
 const informe: InformeInvestigacion = {
   secciones: [

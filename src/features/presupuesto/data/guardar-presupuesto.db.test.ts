@@ -9,7 +9,7 @@ import { solicitarArmado } from "./solicitar-armado";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { presupuestos } from "@/db/schema";
-import { MINUTOS_ARMADO_VENCIDO } from "../estado";
+import { MINUTOS_ARMADO_VENCIDO } from "../domain/estado";
 
 const presupuesto = (porcentajeContingente: number): Presupuesto => ({
   componentes: [],

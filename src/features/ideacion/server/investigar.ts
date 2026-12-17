@@ -5,7 +5,7 @@ import type { Proyecto } from "@/db/schema";
 import { descripcionBusqueda } from "@/lib/descripcion-busqueda";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
 import { cotejarInforme, type DiagnosticoCotejo } from "./cotejar-informe";
-import { depurarFuentes, textoInforme } from "../investigacion";
+import { depurarFuentes, textoInforme } from "../domain/investigacion";
 import { informeInvestigacionSchema } from "../schemas";
 import { textoFicha } from "./ficha";
 

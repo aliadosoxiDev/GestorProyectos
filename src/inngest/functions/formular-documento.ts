@@ -9,11 +9,11 @@ import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-for
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
-import { huellaDocumento } from "@/features/formulacion/huella-documento";
+import { huellaDocumento } from "@/features/formulacion/domain/huella-documento";
 import { PROPORCION_REFERENCIA, revisarDocumento } from "@/features/formulacion/server/revisar-documento";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
-import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/huella-insumos";
+import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/domain/huella-insumos";
 import { conDatosDeEstructuracion } from "@/features/formulacion/presupuesto";
 import { contextoFormulacion } from "@/features/formulacion/server/contexto";
 import {

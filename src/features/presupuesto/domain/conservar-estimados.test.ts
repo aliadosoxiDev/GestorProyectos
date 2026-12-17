@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteCifra, Presupuesto } from "@/db/schema";
-import { alertasPresupuesto } from "./domain/alertas";
-import { cifrasEstimadas, motivoPorEstimados } from "./domain/estimados";
-import { vaciosDe } from "./domain/vacios";
+import { alertasPresupuesto } from "./alertas";
+import { cifrasEstimadas, motivoPorEstimados } from "./estimados";
+import { vaciosDe } from "./vacios";
 import { conservarEstimados, estimadosDe } from "./conservar-estimados";
 import { aplicarEdicion, cifraDe } from "./edicion";
 

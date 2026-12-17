@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import type { FuenteCifra } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { ORIGENES } from "../catalogo";
+import { ORIGENES } from "../domain/catalogo";
 
 const COLOR: Record<FuenteCifra["origen"], string> = {
   expediente: "bg-emerald-500",

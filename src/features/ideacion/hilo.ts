@@ -1,9 +1,9 @@
 import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
-import { camposEditados } from "./edicion";
+import { camposEditados } from "./domain/edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./domain/estados";
 import { mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
-import { PREGUNTA_NOTA } from "./preguntas";
+import { PREGUNTA_NOTA } from "./domain/preguntas";
 
 /** Lo que el hilo necesita de cada ideación: todo menos el informe de la investigación. */
 export type IdeacionHilo = Omit<Ideacion, "investigacion">;

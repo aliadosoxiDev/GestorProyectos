@@ -13,7 +13,7 @@ import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo"
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import type { FaseAgente } from "../fases";
+import type { FaseAgente } from "../domain/fases";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import type { Esfuerzo } from "@/lib/esfuerzos";

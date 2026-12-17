@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo } from "@/db/schema";
-import { revertirEdicion } from "../edicion";
+import { revertirEdicion } from "../domain/edicion";
 import { filaAMensaje, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 
 /**

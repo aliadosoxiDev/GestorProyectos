@@ -1,6 +1,6 @@
 import "server-only";
 import { expect, it } from "vitest";
-import { textoInforme } from "../investigacion";
+import { textoInforme } from "../domain/investigacion";
 import { cotejarInforme } from "./cotejar-informe";
 
 const url = "https://ejemplo.gov.co/plan.pdf";

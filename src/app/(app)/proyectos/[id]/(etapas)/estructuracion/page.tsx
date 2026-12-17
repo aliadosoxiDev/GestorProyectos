@@ -10,7 +10,7 @@ import { cambiosDeLaEvaluacion, evaluacionDesactualizada, pasosDelProyecto, type
 import { AvisoCambiosExpediente } from "@/features/evaluaciones/components/aviso-cambios-expediente";
 import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presupuesto";
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
-import { conEstadoVigente } from "@/features/presupuesto/estado";
+import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";

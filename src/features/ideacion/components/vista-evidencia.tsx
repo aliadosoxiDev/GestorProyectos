@@ -3,7 +3,7 @@ import { AlertTriangle, BookOpen, ExternalLink, FileText, Globe } from "lucide-r
 import { useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { cn } from "@/lib/utils";
-import type { FuenteResuelta } from "../citas";
+import type { FuenteResuelta } from "../domain/citas";
 import { TARJETA_INTERNA } from "./estilos-perfil";
 
 export function VistaEvidencia({

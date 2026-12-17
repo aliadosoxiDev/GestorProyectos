@@ -4,9 +4,9 @@ import { claveUrl } from "@/lib/url";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { conservarCronogramaDelEquipo, conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
-import { conservarEstimados } from "@/features/presupuesto/conservar-estimados";
+import { conservarEstimados } from "@/features/presupuesto/domain/conservar-estimados";
 import { guardarPresupuesto } from "@/features/presupuesto/data/guardar-presupuesto";
-import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/estado";
+import { MINUTOS_PARA_ARMAR } from "@/features/presupuesto/domain/estado";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { marcarArmando } from "@/features/presupuesto/data/marcar-armando";
 import { marcarFallido } from "@/features/presupuesto/data/marcar-fallido";
@@ -17,8 +17,8 @@ import {
   preciosPendientes,
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
-} from "@/features/presupuesto/propuesta";
-import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/propuesta-cronograma";
+} from "@/features/presupuesto/domain/propuesta";
+import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/domain/propuesta-cronograma";
 import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
 import { proponerCronograma, proponerPresupuesto } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
@@ -46,7 +46,7 @@ export const armarPresupuestoFn = inngest.createFunction(
     triggers: [presupuestoSolicitado],
     retries: 2,
     concurrency: { key: "event.data.proyectoId", limit: 1 },
-    // Una corrida que pasa del tope se cancela, y la página la da por perdida (`features/presupuesto/estado.ts`).
+    // Una corrida que pasa del tope se cancela, y la página la da por perdida (`features/presupuesto/domain/estado.ts`).
     timeouts: { finish: `${MINUTOS_PARA_ARMAR}m` },
     onFailure: async ({ event, error }) => {
       const { proyectoId } = event.data.event.data as { proyectoId: string };

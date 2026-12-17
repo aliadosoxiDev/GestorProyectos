@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { listoEnVivoSchema } from "@/features/conversaciones/canal";
 import { canalHiloIdea, edicionEnVivoSchema } from "../canal";
 import { tokenHiloIdea } from "../actions";
-import { quitarCitas } from "../citas";
-import type { CampoEditable } from "../edicion";
+import { quitarCitas } from "../domain/citas";
+import type { CampoEditable } from "../domain/edicion";
 import { mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import {
   avanzar,

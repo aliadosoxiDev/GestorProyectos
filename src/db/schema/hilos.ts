@@ -96,7 +96,7 @@ export type EdicionFase =
  * lo pidió. Antes estaba vacío: deshacerlo lo deja vacío otra vez.
  */
 export type CifraEstimadaFase = {
-  /** La cifra con el valor estimado, como una edición de la tabla (`edicionCifraSchema` en `features/presupuesto/edicion.ts`). */
+  /** La cifra con el valor estimado, como una edición de la tabla (`edicionCifraSchema` en `features/presupuesto/domain/edicion.ts`). */
   donde: { campo: string; valor: number } & Record<string, unknown>;
   /** Qué cifra es, para el equipo: "precio de Estudio de suelos". */
   etiqueta: string;

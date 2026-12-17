@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowRight, PackageCheck } from "lucide-react";
 import type { PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { quitarCitas } from "../citas";
-import type { CampoEditable } from "../edicion";
+import { quitarCitas } from "../domain/citas";
+import type { CampoEditable } from "../domain/edicion";
 import { PastillasDeFuenteLibre, TextoConCitas } from "./cita-fuente";
 import { CampoVivo } from "./edicion-en-vivo";
 import { formatoNumero, TARJETA_INTERNA } from "./estilos-perfil";

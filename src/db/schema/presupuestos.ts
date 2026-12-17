@@ -106,7 +106,7 @@ export type Presupuesto = {
   quitadas?: { id: string; concepto: string; componenteId?: string }[];
 };
 
-/** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/catalogo.ts`). */
+/** Secciones de la plantilla de cronograma (ver `ETAPAS_CRONOGRAMA` en `features/presupuesto/domain/catalogo.ts`). */
 export type EtapaCronograma = "preparacion" | "gerencia" | "interventoria" | "ejecucion" | "cierre";
 
 /**
@@ -162,7 +162,7 @@ export const presupuestos = pgTable(
     /**
      * Cuándo se pidió la última corrida de Hugo, o cuándo empezó. Una fila que
      * sigue en `armando` mucho después es de una corrida que se perdió
-     * (ver `features/presupuesto/estado.ts`).
+     * (ver `features/presupuesto/domain/estado.ts`).
      */
     armandoDesde: timestamp("armando_desde", { withTimezone: true }),
     modelo: text("modelo"),

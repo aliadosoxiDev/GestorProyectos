@@ -2,7 +2,7 @@ import "server-only";
 import { compararMercado, type Serie } from "@/lib/mercado";
 import { claveUrl } from "@/lib/url";
 import { pesos } from "../domain/pesos";
-import type { PrecioPendiente, PreciosEncontrados } from "../propuesta";
+import type { PrecioPendiente, PreciosEncontrados } from "../domain/propuesta";
 
 type Oferta = PreciosEncontrados["precios"][number] & { evidencia: string | null; serie?: Serie | null };
 

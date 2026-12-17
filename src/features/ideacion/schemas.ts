@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_OPCIONES, MAX_PREGUNTAS } from "./domain/preguntas";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -6,7 +7,7 @@ import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
-import { CLAVES_CAMPOS_EDITABLES, CLAVES_LISTAS, CLAVES_LISTAS_DE_TEXTO, type OperacionFicha } from "./edicion";
+import { CLAVES_CAMPOS_EDITABLES, CLAVES_LISTAS, CLAVES_LISTAS_DE_TEXTO, type OperacionFicha } from "./domain/edicion";
 
 /** Lo que pide la persona al lanzar una ideación o al pedir ajustes. */
 const indicaciones = z.string().trim().max(3000);
@@ -27,10 +28,6 @@ export const revisionIdeaSchema = z.discriminatedUnion("aprobada", [
   z.object({ ideacionId: z.uuid(), aprobada: z.literal(true), comentario: indicaciones.nullable() }),
   z.object({ ideacionId: z.uuid(), aprobada: z.literal(false), comentario: indicaciones.min(1, "Di qué ajustar") }),
 ]);
-
-/** Máximos que el código impone a lo que pregunta Hugo: el esquema no los fija para no depender del proveedor. */
-export const MAX_PREGUNTAS = 3;
-export const MAX_OPCIONES = 4;
 
 /**
  * Respuestas del equipo a las preguntas de Hugo. Por pregunta: una opción, o

@@ -1,5 +1,5 @@
 import { claveUrl } from "@/lib/url";
-import type { InformeInvestigacion } from "./schemas";
+import type { InformeInvestigacion } from "../schemas";
 
 /**
  * Deja en el informe solo las URL que el investigador de verdad consultó. Un

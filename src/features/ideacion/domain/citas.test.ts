@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteIdea } from "@/db/schema";
 import type { DocumentoVisor } from "@/features/proyectos/types";
-import { perfilBase } from "../../../test/fixtures/perfil-idea";
+import { perfilBase } from "../../../../test/fixtures/perfil-idea";
 import {
   citasEnTexto,
   citasFueraDeRango,

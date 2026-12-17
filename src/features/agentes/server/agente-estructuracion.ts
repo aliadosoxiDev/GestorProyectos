@@ -5,9 +5,9 @@ import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluac
 import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
-import { conEstadoVigente } from "@/features/presupuesto/estado";
+import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { motivoParaNoArmar } from "@/features/presupuesto/server/lanzar-armado";
-import { aplicarEdicion, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/edicion";
+import { aplicarEdicion, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { vaciosDe } from "@/features/presupuesto/domain/vacios";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
@@ -15,9 +15,9 @@ import { indiceParaPrompt } from "@/features/referencia/server/consulta-referenc
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
-import type { RegistroEdiciones } from "../edicion";
-import { faseAbierta } from "../fases";
-import { cotejarSoportes, type Lectura } from "../soportes";
+import type { RegistroEdiciones } from "../domain/edicion";
+import { faseAbierta } from "../domain/fases";
+import { cotejarSoportes, type Lectura } from "../domain/soportes";
 import { herramientaLeerDocumento, textoListaExpediente } from "./expediente";
 import type { registroAccion } from "./conversar-fase";
 

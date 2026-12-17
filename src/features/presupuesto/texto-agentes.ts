@@ -1,7 +1,7 @@
 import type { Cronograma, EquipoCosteado, FaseProyecto, FuenteCifra, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
 import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, TARIFA_GMF, type EquipoCalculado } from "@/features/presupuesto/domain/calculo";
-import { ETAPAS, ETAPAS_CRONOGRAMA } from "./catalogo";
+import { ETAPAS, ETAPAS_CRONOGRAMA } from "./domain/catalogo";
 import { finDe, mesDe, resumenCronograma } from "@/features/presupuesto/domain/cronograma";
 import { pesos, pesosEnLetras, porcentaje } from "@/features/presupuesto/domain/pesos";
 

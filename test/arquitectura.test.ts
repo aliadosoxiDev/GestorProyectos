@@ -109,6 +109,18 @@ const ARCHIVOS_DE_RUTA = new Set([
  * tercero (IA, Inngest, Storage) va en `server/`.
  */
 const PERMITIDOS_EN_DATA = ["server-only", "drizzle-orm", "zod", "src/db", "src/db/schema"];
+/**
+ * Lo que `domain/` puede ejecutar además de otros módulos de dominio: Zod, el
+ * hash de Node, los catálogos fijos y utilidades de texto sin efectos. Si una
+ * regla necesita algo más (BD, red, IA, React), no es una regla pura y va
+ * fuera de `domain/`.
+ */
+const PERMITIDOS_EN_DOMAIN = ["zod", "node:crypto"];
+const DESTINOS_PUROS = [
+  /^src\/features\/[^/]+\/domain\//,
+  /^src\/features\/catalogos\//,
+  /^src\/lib\/(url|formato|texto)$/,
+];
 /** Paquetes de infraestructura permitidos solo en `src/db/` (cableado del pool), no directo en `data/`. */
 const SOLO_EN_DB = ["postgres"];
 const BUILTINS_CON_RED = new Set(["http", "https", "http2", "net", "tls", "dgram", "dns", "child_process"]);
@@ -345,11 +357,16 @@ describe("arquitectura", () => {
     expect(encontrarCiclo(grafo)).toBeNull();
   });
 
-  it("domain/ solo ejecuta reglas del dominio y validaciones de Zod", () => {
+  it("domain/ solo ejecuta reglas del dominio y utilidades puras", () => {
     const violaciones = DE_FEATURES.filter((a) => rel(a).includes("/domain/") && !/\.test\.tsx?$/.test(a))
       .flatMap((archivo) =>
         imports(archivo)
-          .filter((i) => !i.soloTipos && i.especificador !== "zod" && !i.destino?.match(/^src\/features\/[^/]+\/domain\//))
+          .filter(
+            (i) =>
+              !i.soloTipos &&
+              !PERMITIDOS_EN_DOMAIN.includes(i.especificador) &&
+              !(i.destino && DESTINOS_PUROS.some((r) => r.test(i.destino!))),
+          )
           .map((i) => `${rel(archivo)} → ${i.especificador}`),
       );
     expect(violaciones).toEqual([]);

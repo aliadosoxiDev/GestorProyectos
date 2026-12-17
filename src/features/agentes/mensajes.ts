@@ -1,6 +1,6 @@
 import type { DatosMensajeFase, FilaMensajeFase, MensajeFase } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
-import { notaDeEdicion } from "./edicion";
+import { notaDeEdicion } from "./domain/edicion";
 
 /** Un mensaje como lo guarda `mensajes_fase` y como lo usan el hilo y Hugo. */
 export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {

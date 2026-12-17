@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActividadCronograma, Cronograma, FuenteCifra, Presupuesto } from "@/db/schema";
 import { conservarCronogramaDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
 import { completarMeses, cronogramaDePropuesta, extenderContratos, type PropuestaCronograma } from "./propuesta-cronograma";
-import { cronogramaSchema } from "./schemas";
+import { cronogramaSchema } from "../schemas";
 
 const FECHA = "2026-12-12";
 const paula: FuenteCifra = { origen: "equipo", referencia: "paula@aliadosoxi.example", fecha: "2026-12-10" };

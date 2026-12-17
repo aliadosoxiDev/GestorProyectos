@@ -7,8 +7,8 @@ import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase
 import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
-import { cambiosVigentes, registroEdiciones } from "@/features/agentes/edicion";
-import { faseAbierta } from "@/features/agentes/fases";
+import { cambiosVigentes, registroEdiciones } from "@/features/agentes/domain/edicion";
+import { faseAbierta } from "@/features/agentes/domain/fases";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
 import { contextoEstructuracion, herramientasEstructuracion, INSTRUCCIONES_ESTRUCTURACION } from "@/features/agentes/server/agente-estructuracion";
 import { contextoFormulacion, herramientasFormulacion, INSTRUCCIONES_FORMULACION } from "@/features/agentes/server/agente-formulacion";

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
 import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
-import { cambiosVigentes } from "@/features/agentes/edicion";
+import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
@@ -24,7 +24,7 @@ import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hi
 import { estadoAgenteIdeacion } from "@/features/ideacion/domain/estados";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import { cifrasEstimadas } from "@/features/presupuesto/domain/estimados";
-import { conEstadoVigente } from "@/features/presupuesto/estado";
+import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";

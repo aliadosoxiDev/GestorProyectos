@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
-import type { Lectura } from "../soportes";
+import type { Lectura } from "../domain/soportes";
 import { descargarDocumento } from "@/lib/storage";
 
 /** Cómo se busca un documento por el nombre que escribió Hugo: exacto, sin mayúsculas o contenido. */

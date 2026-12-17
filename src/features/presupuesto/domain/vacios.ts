@@ -1,5 +1,5 @@
 import type { Presupuesto } from "@/db/schema";
-import type { EdicionEstimable } from "../edicion";
+import type { EdicionEstimable } from "./edicion";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 

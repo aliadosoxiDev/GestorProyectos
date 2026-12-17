@@ -1,6 +1,6 @@
 import type { Cronograma } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { ETAPAS, ETAPAS_CRONOGRAMA } from "../catalogo";
+import { ETAPAS, ETAPAS_CRONOGRAMA } from "../domain/catalogo";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA, SEMANAS_POR_MES } from "@/features/presupuesto/domain/cronograma";
 import { textoOrigen } from "./origen-cifra";
 

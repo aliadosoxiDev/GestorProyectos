@@ -100,7 +100,7 @@ revisión y el equipo lo puede deshacer.
 - **Un capítulo** (`editarCapitulo`): Hugo lee el capítulo y manda operaciones que buscan el texto
   tal cual: reemplazar un fragmento (vacío lo borra), agregar un párrafo después de un texto, o
   agregar o quitar una fila de una tabla por su título. El código las aplica en
-  `aplicarOperacionesCapitulo` (`features/agentes/edicion.ts`): si un texto no aparece o aparece
+  `aplicarOperacionesCapitulo` (`features/agentes/domain/edicion.ts`): si un texto no aparece o aparece
   más de una vez, o una fila no tiene tantas celdas como columnas, no cambia nada y Hugo recibe el
   error para corregirlo en el mismo turno. Los árboles y las tablas de presupuesto y cronograma no
   se tocan así: van con una versión nueva o en la tabla del presupuesto.

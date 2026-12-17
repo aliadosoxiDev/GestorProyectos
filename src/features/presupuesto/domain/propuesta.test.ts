@@ -7,7 +7,7 @@ import {
   reutilizarPreciosCalculados,
   type PropuestaPresupuesto,
 } from "./propuesta";
-import { presupuestoSchema } from "./schemas";
+import { presupuestoSchema } from "../schemas";
 
 const FECHA = "2026-12-12";
 const DOCUMENTOS = ["Estudio de necesidades.pdf", "Cotización Tecnoandina.pdf"];

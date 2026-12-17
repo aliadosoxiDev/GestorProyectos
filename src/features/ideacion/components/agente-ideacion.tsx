@@ -15,7 +15,7 @@ import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, res
 import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloActual, type IdeacionHilo, type ModoCompositor } from "../hilo";
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
-import { conNota, resolverRespuestas } from "../preguntas";
+import { conNota, resolverRespuestas } from "../domain/preguntas";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";

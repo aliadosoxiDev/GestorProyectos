@@ -123,7 +123,7 @@ export type EventoIdea =
 
 /**
  * Un cambio que Hugo hizo en el perfil desde el hilo sin lanzar otra versión
- * (ver `features/ideacion/edicion.ts`). Sin `operacion`, reescribió un campo:
+ * (ver `features/ideacion/domain/edicion.ts`). Sin `operacion`, reescribió un campo:
  * `campo` es una clave de `CAMPOS_EDITABLES` o de `CAMPOS_DE_VALOR` e
  * `indice`, la posición (desde 1) si es una lista. Con `agregar` o `quitar`,
  * sumó o sacó un elemento de una lista y `indice` es su posición. `antes` y

@@ -31,6 +31,8 @@ src/
     server/                 Terceros y orquestación: IA, Storage, servicios externos
     components/ hooks/      UI de la feature (puede ir al navegador)
     schemas.ts  types.ts    Zod y tipos, seguros para el cliente
+    <modulo>.ts             Lógica pura que no es regla de negocio: armado de hilos y mensajes,
+                            texto para los agentes, canales de Realtime
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
     ai/                     Modelos por rol (`models.ts`), modelos elegibles, OCR, reparto del expediente y `herramientas/` (búsqueda, fuentes públicas y precios)
@@ -186,9 +188,13 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `server/` habla con terceros (IA, Storage, Inngest) y compone pasos. Un módulo que
   lee la BD y luego llama a un proveedor va en `server/`. Las features solo dependen
   de las declaradas en `DEPENDENCIAS` de `test/arquitectura.test.ts`.
-- **Reglas de negocio.** En `domain/` van los cálculos y validaciones sin efectos externos.
-  En ejecución solo dependen de otros módulos de dominio y de Zod. Se permiten tipos
-  compartidos con `import type`. Ver `src/features/presupuesto/domain/`.
+- **Reglas de negocio.** En `domain/` van los cálculos, validaciones, estados y
+  conversiones de datos del negocio, sin efectos externos (lo que Hugo puede editar,
+  cómo se vuelve presupuesto lo que propone el agente, qué citas valen). En ejecución
+  solo dependen de otros módulos de dominio, Zod, `node:crypto`, `features/catalogos/`
+  y las utilidades puras de `lib/` (`url`, `formato`, `texto`). Se permiten tipos
+  compartidos con `import type`. En la raíz de la feature queda la lógica pura que
+  arma lo que se muestra o se le manda a un modelo. Ver `src/features/presupuesto/domain/`.
 - **Sesión en el punto de entrada.** Las páginas, route handlers y cada Server Action
   llaman a `requireUser()` antes de usar `data/`. Los módulos de `data/` no validan
   sesión para que Inngest pueda reutilizarlos. Las tablas tienen RLS activo sin

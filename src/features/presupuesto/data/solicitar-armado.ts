@@ -2,7 +2,7 @@ import "server-only";
 import { lt, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { presupuestos } from "@/db/schema";
-import { MINUTOS_ARMADO_VENCIDO } from "../estado";
+import { MINUTOS_ARMADO_VENCIDO } from "../domain/estado";
 
 /**
  * Deja el presupuesto en `armando` antes de pedírselo a Hugo, para que la

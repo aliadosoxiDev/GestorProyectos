@@ -23,7 +23,7 @@ import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
 import { ideacionEnProceso, limiteVencimiento } from "./domain/estados";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
-import { conNota, resolverRespuestas } from "./preguntas";
+import { conNota, resolverRespuestas } from "./domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { cancelarIdeaSchema, deshacerEdicionSchema, detenerRespuestaSchema, mensajeIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 

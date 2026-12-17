@@ -26,7 +26,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      consulta y los pasa a filtros: `site:` a `include_domains` y `filetype:pdf` a pedir 20
      resultados con los PDF primero. Las frases entre comillas no ayudaron en ningún motor. Al terminar de buscar, una llamada aparte entrega el informe como
      salida estructurada (secciones con hallazgos, cada uno con su URL, y vacíos), y el código
-     lo pasa a Markdown (`features/ideacion/investigacion.ts`). El texto que el modelo escribe
+     lo pasa a Markdown (`features/ideacion/domain/investigacion.ts`). El texto que el modelo escribe
      mientras busca se descarta. Para las páginas leídas, el código coteja URL, identificador
      de evidencia y fragmento literal (sin distinguir tildes, mayúsculas ni comillas). Si una
      cifra del dato no aparece en la cita, el hallazgo lo dice. La página física del PDF la aporta el lector. Las
@@ -56,7 +56,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      que la tabla contradice.
    - **Pregunta** si hace falta. En la primera versión, y una sola vez por ideación, el ideador
      puede devolver hasta 3 preguntas (`MAX_PREGUNTAS`) en vez del perfil, cada una con su porqué
-     y de 2 a 4 opciones (`features/ideacion/preguntas.ts`). Solo pregunta lo que cambia el
+     y de 2 a 4 opciones (`features/ideacion/domain/preguntas.ts`). Solo pregunta lo que cambia el
      perfil de fondo y no resuelven la ficha, los documentos, la investigación ni la norma. La
      ideación queda en `esperando_respuestas` y la función se pausa con `step.waitForEvent`
      hasta 7 días. En el hilo, cada pregunta se responde eligiendo una opción o escribiendo en el
@@ -66,7 +66,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
      Si nadie responde en 7 días, la ideación queda fallida. Las respuestas son decisiones del
      equipo: el ideador y el validador las leen como parte de la ficha y una ideación de ajustes
      las hereda de la idea en que se basa.
-   - **Revisa la forma** por código (`features/ideacion/forma.ts`): un modelo pequeño a veces
+   - **Revisa la forma** por código (`features/ideacion/domain/forma.ts`): un modelo pequeño a veces
      llena un campo con el nombre del campo (`problema_central`) o escribe `"null"` o `$0` como
      texto. `normalizarPerfil` deja como null de verdad los nulos escritos como texto (costo,
      vínculo con la emergencia, fuentes) y `revisarForma` marca con severidad alta los campos que
@@ -92,7 +92,7 @@ expediente, se crea en Estructuración y no pasa por aquí.
    [Formatos del expediente](formatos.md)).
 4. Al pasar a Estructuración (`/proyectos/[id]/estructurar`), la clasificación de la última idea
    aprobada llena lo que el equipo no eligió: modalidad, fase, línea, tipo de intervención y
-   tipología si es de esa línea (`features/ideacion/clasificacion-sugerida.ts`). La opción de
+   tipología si es de esa línea (`features/ideacion/domain/clasificacion-sugerida.ts`). La opción de
    vinculación no se propone: la elige el contribuyente.
 
 ## El hilo del agente
@@ -174,7 +174,7 @@ escritura, y solo si la idea sigue en revisión.
   quitar causas, efectos, objetivos específicos, productos y datos por confirmar
   (`LISTAS_DE_TEXTO`), poner o quitar la cifra de población con su fuente y el costo estimado con su
   base, y agregar o quitar fuentes, alineación con planes y soportes. El código revisa cada operación
-  contra la plantilla (`aplicarOperaciones` en `features/ideacion/edicion.ts`): texto con contenido
+  contra la plantilla (`aplicarOperaciones` en `features/ideacion/domain/edicion.ts`): texto con contenido
   real, listas dentro de sus topes (de 2 a 5 causas y efectos, por ejemplo), sin repetidos, y cada
   cifra o fuente atada a una URL de la investigación, del perfil o de las búsquedas del turno, o al
   nombre exacto de un documento del expediente o de la biblioteca. Lo que no pasa no se aplica y le
@@ -233,7 +233,7 @@ para el dictamen del validador, con tope de 16.000 tokens.
   `RespuestaEnVivo` lo muestra antes de que llegue el texto.
 - **Lo que encontró** con fuente va en `hallazgos` del mensaje, y además se suma al informe de la
   investigación de la idea, en la sección *Encontrado al conversar con el equipo*
-  (`features/ideacion/hallazgos-hilo.ts`). Así los turnos siguientes, el validador y una versión basada
+  (`features/ideacion/domain/hallazgos-hilo.ts`). Así los turnos siguientes, el validador y una versión basada
   en ella lo leen como cualquier otro hallazgo, y un ajuste hereda también esas páginas
   (`obtenerInsumosIdeacion`). Un hallazgo cuya URL no salió en las búsquedas de ese turno se descarta
   (`depurarHallazgos`).
@@ -313,7 +313,7 @@ cita: primero reescribe ese dato. Al quitarla, las citas de las fuentes que segu
 posición, y deshacer la edición las vuelve a subir.
 
 En la vista del perfil (`features/ideacion/components/perfil-idea.tsx` y
-`features/ideacion/components/cita-fuente.tsx`), `features/ideacion/citas.ts` convierte cada marca
+`features/ideacion/components/cita-fuente.tsx`), `features/ideacion/domain/citas.ts` convierte cada marca
 `[n]` en una pastilla interactiva junto al dato. Los perfiles anteriores a las citas no traen marcas:
 sus fuentes quedan en la pestaña *Evidencia* y no se adivina a qué dato respalda cada una. Al pasar
 el cursor, la pastilla muestra el título de la fuente y qué aporta. Al hacer clic abre la página web

@@ -1,8 +1,8 @@
 import { NonRetriableError } from "inngest";
 import type { MensajeIdea } from "@/db/schema";
 import { mensajesParaHugo, pasoDelAjuste, respuestaGuardada } from "@/features/ideacion/conversacion";
-import { ajusteDesdeCambios } from "@/features/ideacion/edicion";
-import { anexarHallazgos } from "@/features/ideacion/hallazgos-hilo";
+import { ajusteDesdeCambios } from "@/features/ideacion/domain/edicion";
+import { anexarHallazgos } from "@/features/ideacion/domain/hallazgos-hilo";
 import { agregarMensajeHilo } from "@/features/ideacion/data/agregar-mensaje-hilo";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";

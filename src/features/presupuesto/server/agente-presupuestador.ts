@@ -17,8 +17,8 @@ import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoEx
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosPresupuesto } from "../data/obtener-insumos-presupuesto";
-import { propuestaPresupuestoSchema } from "../propuesta";
-import { propuestaCronogramaSchema } from "../propuesta-cronograma";
+import { propuestaPresupuestoSchema } from "../domain/propuesta";
+import { propuestaCronogramaSchema } from "../domain/propuesta-cronograma";
 
 /**
  * Lo que lee el presupuestador de la biblioteca: la norma de la modalidad (el

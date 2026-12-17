@@ -12,7 +12,7 @@ import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/serve
 import { IdeaCortadaError } from "@/features/ideacion/server/agente-ideador";
 import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
-import { normalizarPerfil, revisarForma } from "@/features/ideacion/forma";
+import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";

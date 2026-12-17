@@ -2,7 +2,7 @@ import { NonRetriableError } from "inngest";
 import { guardarRevalidacion } from "@/features/formulacion/data/guardar-revalidacion";
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import { dictamenVigente } from "@/features/formulacion/domain/estados";
-import { huellaDocumento } from "@/features/formulacion/huella-documento";
+import { huellaDocumento } from "@/features/formulacion/domain/huella-documento";
 import { revisarDocumento } from "@/features/formulacion/server/revisar-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { guardarPdfRearmado } from "@/features/formulacion/data/guardar-pdf-rearmado";

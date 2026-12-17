@@ -8,10 +8,10 @@ import type { Ideacion, MensajeHilo, PerfilIdea, RespuestaIdea, ValidacionIdea }
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
-import type { ReferenciaCitable } from "../citas";
-import { camposEditados } from "../edicion";
+import type { ReferenciaCitable } from "../domain/citas";
+import { camposEditados } from "../domain/edicion";
 import { enumerar } from "@/lib/formato";
-import { normalizarPerfil } from "../forma";
+import { normalizarPerfil } from "../domain/forma";
 import { ASPECTOS_VALIDACION, type AspectoValidacion } from "../schemas";
 import { MAX_RONDAS } from "../domain/validacion";
 import { useReproduccionEdicion } from "./edicion-en-vivo";

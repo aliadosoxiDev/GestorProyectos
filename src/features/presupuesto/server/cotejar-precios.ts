@@ -1,7 +1,7 @@
 import "server-only";
 import type { Serie } from "@/lib/mercado";
 import type { Fragmento } from "@/lib/ai/herramientas/lectura-web";
-import type { PreciosEncontrados } from "../propuesta";
+import type { PreciosEncontrados } from "../domain/propuesta";
 
 type PrecioLeido = PreciosEncontrados["precios"][number] & { evidencia: string | null; serie?: Serie | null };
 

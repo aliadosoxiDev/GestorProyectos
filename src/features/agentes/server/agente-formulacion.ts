@@ -8,12 +8,12 @@ import { bloqueEnTexto } from "@/features/formulacion/domain/documento-texto";
 import { dictamenVigente, formulacionEnProceso, formulacionVencida } from "@/features/formulacion/domain/estados";
 import { motivoParaNoRedactar } from "@/features/formulacion/server/lanzar-formulacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
-import { conEstadoVigente } from "@/features/presupuesto/estado";
+import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { indiceParaPrompt, leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
-import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../edicion";
-import { faseAbierta } from "../fases";
+import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../domain/edicion";
+import { faseAbierta } from "../domain/fases";
 import { herramientaLeerDocumento, textoListaExpediente } from "./expediente";
 import type { registroAccion } from "./conversar-fase";
 

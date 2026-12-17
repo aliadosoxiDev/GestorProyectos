@@ -1,5 +1,8 @@
 import type { PreguntaIdea, RespuestaIdea } from "@/db/schema";
-import { MAX_OPCIONES, MAX_PREGUNTAS } from "./schemas";
+
+/** Máximos que el código impone a lo que pregunta Hugo: el esquema no los fija para no depender del proveedor. */
+export const MAX_PREGUNTAS = 3;
+export const MAX_OPCIONES = 4;
 
 /** Lo que queda registrado cuando el equipo no responde una pregunta. */
 export const HUGO_DECIDE = "El equipo no respondió. Hugo decide con la evidencia y lo declara en la justificación.";

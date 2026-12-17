@@ -7,7 +7,7 @@ import { cotejarPrecios } from "./cotejar-precios";
 import type { Proyecto } from "@/db/schema";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
-import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../propuesta";
+import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../domain/propuesta";
 
 const preciosConEvidencia = preciosEncontradosSchema.extend({
   precios: z.array(preciosEncontradosSchema.shape.precios.element.extend({

@@ -10,7 +10,7 @@ import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/compone
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { cn } from "@/lib/utils";
 import { solicitarIdea } from "../actions";
-import type { ReferenciaCitable } from "../citas";
+import type { ReferenciaCitable } from "../domain/citas";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../domain/estados";
 import { MesaIdeacion } from "./mesa-ideacion";
 

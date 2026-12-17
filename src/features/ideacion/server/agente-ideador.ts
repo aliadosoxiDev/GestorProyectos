@@ -12,7 +12,7 @@ import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervenci
 import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { normalizarPreguntas, textoDecisiones } from "../preguntas";
+import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";

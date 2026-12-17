@@ -47,7 +47,7 @@ pruebas sin proveedor en la suite habitual y las llamadas con costo en una ejecu
 
 - `7018bfb` vinculó la aprobación a la edición vista y añadió el cotejo literal de soportes
   leídos en el turno al corregir requisitos. `no_cumple` admite ausencia de soporte.
-  `src/features/agentes/soportes.ts` verifica la coincidencia textual. La pertinencia de la
+  `src/features/agentes/domain/soportes.ts` verifica la coincidencia textual. La pertinencia de la
   cita sigue a cargo del equipo. Corregir un requisito deja intactos el resumen, riesgos y carta.
   El cotejo tolera ligaduras, guiones de fin de línea y comillas tipográficas del texto extraído,
   y el error dice qué cita falló para que Hugo la corrija sin adivinar.

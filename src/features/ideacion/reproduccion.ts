@@ -11,7 +11,7 @@ import {
   type ObjetivoEdicion as ObjetivoGenerico,
   type VistaEdicion as VistaGenerica,
 } from "@/lib/reproduccion-edicion";
-import { esCampoEditable, leerCampo, type CampoEditable } from "./edicion";
+import { esCampoEditable, leerCampo, type CampoEditable } from "./domain/edicion";
 
 /**
  * Cómo se ve en la ficha una edición de Hugo: su orbe viaja hasta el campo,

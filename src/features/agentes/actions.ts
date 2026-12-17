@@ -15,7 +15,7 @@ import { canalHiloFase } from "./canal";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
-import { faseAbierta, type FaseAgente } from "./fases";
+import { faseAbierta, type FaseAgente } from "./domain/fases";
 import { deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
 
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */

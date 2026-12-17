@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { InsumosFormulacion } from "./data/obtener-insumos-formulacion";
+import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 
 /**
  * Los insumos que el equipo puede cambiar mientras corre una formulación. Las

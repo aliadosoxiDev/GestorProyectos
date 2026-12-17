@@ -15,7 +15,7 @@ import {
 } from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearEvaluacion, crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
-import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
+import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { agregarMensajeFase } from "./agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./deshacer-edicion-fase";
 

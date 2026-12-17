@@ -2,7 +2,7 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type EdicionFase, type MensajeFase } from "@/db/schema";
-import { NOTA_EDICION_NO_GUARDADA } from "../edicion";
+import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
 

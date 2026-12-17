@@ -1,5 +1,5 @@
 import type { Ideacion, MensajeHilo, MensajeIdea } from "@/db/schema";
-import { etiquetaCambio } from "./edicion";
+import { etiquetaCambio } from "./domain/edicion";
 import { enumerar } from "@/lib/formato";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 

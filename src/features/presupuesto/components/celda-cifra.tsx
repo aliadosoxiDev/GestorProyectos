@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import type { FuenteCifra } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
-import type { EdicionCifra } from "../edicion";
+import type { EdicionCifra } from "../domain/edicion";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { leerCifra } from "@/features/presupuesto/domain/leer-cifra";
 import { OrigenCifra } from "./origen-cifra";

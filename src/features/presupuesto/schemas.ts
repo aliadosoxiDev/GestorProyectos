@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Cronograma, Presupuesto } from "@/db/schema";
-import { ETAPAS_CRONOGRAMA, ORIGENES_CIFRA } from "./catalogo";
+import { ETAPAS_CRONOGRAMA, ORIGENES_CIFRA } from "./domain/catalogo";
 
 /**
  * Forma válida del presupuesto y el cronograma, para lo que proponga Hugo y
