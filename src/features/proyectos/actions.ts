@@ -26,7 +26,8 @@ import { obtenerProyecto } from "./data/obtener-proyecto";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
 import { conversionDrive, idCarpetaDeEnlace } from "./drive";
 import { documentosExpediente } from "./server/documentos-expediente";
-import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta, obtenerCarpeta } from "./server/google-drive";
+import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
+import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
@@ -321,7 +322,8 @@ export async function inspeccionarCarpetaDrive(enlace: string): Promise<Resultad
   if (!carpetaId) return { error: "Pega el enlace de una carpeta de Google Drive." };
 
   try {
-    const [{ nombre }, enDrive] = await Promise.all([obtenerCarpeta(carpetaId), listarArchivosCarpeta(carpetaId)]);
+    const { nombre } = await asegurarAccesoCarpetaDrive(carpetaId);
+    const enDrive = await listarArchivosCarpeta(carpetaId);
     const validos = enDrive.filter((a) => !("omitir" in conversionDrive(a)));
     if (validos.length === 0) {
       return { error: "Esa carpeta no tiene documentos admitidos (PDF, Word, Excel, imágenes o texto)." };
@@ -353,7 +355,7 @@ export async function vincularCarpetaDrive(input: z.input<typeof vincularDriveSc
 
   let nombre: string;
   try {
-    ({ nombre } = await obtenerCarpeta(carpetaId));
+    ({ nombre } = await asegurarAccesoCarpetaDrive(carpetaId));
   } catch (err) {
     if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
     if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };

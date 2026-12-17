@@ -41,6 +41,38 @@ La primera copia corre de inmediato en Inngest. Después se revisa cada hora, o 
 «Sincronizar ahora». Si la carpeta deja de estar compartida, la tarjeta lo avisa y lo ya copiado se
 conserva.
 
+## Selector de carpetas con Google Picker (opcional)
+
+Para evitar que el equipo tenga que compartir manualmente y pegar el enlace, se puede activar el
+**Google Picker API** con alcance `drive.file`. Al elegir una carpeta en el selector, el gestor usa
+un token temporal del usuario (solo en cookie, sin refresh token) para compartir esa carpeta como
+lector con la cuenta de servicio y vincularla automáticamente. La sincronización cada hora sigue
+corriendo con la cuenta de servicio.
+
+1. En Google Cloud, habilita también la **Google Picker API** (*APIs y servicios → Biblioteca*).
+2. En *APIs y servicios → Pantalla de consentimiento de OAuth*, configura la app como **Externa**
+   con el alcance no restringido `https://www.googleapis.com/auth/drive.file`.
+3. En *Credenciales*, crea un **ID de cliente de OAuth 2.0** (Aplicación web) con los orígenes
+   autorizados de la app y la URI de redirección `<origen>/api/google-drive/callback` (por ejemplo
+   `http://localhost:3000/api/google-drive/callback` y el dominio de producción).
+4. En *Credenciales*, crea una **Clave de API** restringida a los referrers de la app y a la
+   **Google Picker API**.
+5. Configura estas variables en `.env.local` y en Vercel:
+
+```bash
+GOOGLE_DRIVE_CLIENT_ID=…apps.googleusercontent.com
+GOOGLE_DRIVE_CLIENT_SECRET=…
+GOOGLE_PICKER_API_KEY=…
+# Opcional: si se omite se calcula como <origen>/api/google-drive/callback
+GOOGLE_DRIVE_REDIRECT_URI=
+```
+
+Sin estas variables, la interfaz conserva el flujo manual de pegar el enlace. Si un usuario elige
+en el Picker una carpeta donde solo es lector y Google no le permite compartirla, el gestor muestra
+el correo de la cuenta de servicio con el enlace precargado para pedir el acceso. El módulo OAuth
+vive en `src/features/proyectos/server/google-drive-oauth.ts` y el hook cliente en
+`src/features/proyectos/hooks/use-google-drive-picker.ts`.
+
 ## Rotar la clave
 
 Crea una clave nueva en la misma cuenta, actualiza `GOOGLE_DRIVE_CREDENCIALES` y borra la anterior

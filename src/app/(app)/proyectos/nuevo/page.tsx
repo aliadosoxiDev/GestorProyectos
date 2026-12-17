@@ -5,6 +5,7 @@ import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { panelesRequisitos } from "@/features/evaluaciones/server/paneles-requisitos";
 import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
 import { correoCuentaServicio } from "@/features/proyectos/server/google-drive";
+import { pickerDriveDisponible } from "@/features/proyectos/server/google-drive-oauth";
 
 export const metadata = { title: "Nuevo proyecto" };
 
@@ -25,6 +26,7 @@ async function NuevoProyecto() {
     <AsistenteProyecto
       usuarioId={usuario.id}
       correoDrive={correoCuentaServicio()}
+      pickerDriveDisponible={pickerDriveDisponible()}
       requisitos={panelesRequisitos}
       evaluarProyecto={solicitarEvaluacion}
     />

@@ -49,6 +49,8 @@ export type TextoVisorDocumento = {
 export type DriveExpediente = {
   /** Correo con que se comparten las carpetas. Null si Drive no está configurado en el gestor. */
   correo: string | null;
+  /** True si el Google Picker está configurado para elegir la carpeta sin pegar el enlace. */
+  pickerDisponible: boolean;
   carpeta: {
     nombre: string;
     enlace: string;

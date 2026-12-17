@@ -3,6 +3,7 @@ import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { enlaceCarpeta } from "../drive";
 import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
 import { correoCuentaServicio } from "./google-drive";
+import { pickerDriveDisponible } from "./google-drive-oauth";
 
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
 export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
@@ -24,6 +25,7 @@ export function driveExpediente(proyecto: ProyectoDetalle): DriveExpediente {
   const c = proyecto.carpetaDrive;
   return {
     correo: correoCuentaServicio(),
+    pickerDisponible: pickerDriveDisponible(),
     carpeta: c
       ? {
           nombre: c.nombre,

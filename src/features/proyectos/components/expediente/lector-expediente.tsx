@@ -12,6 +12,8 @@ import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { inspeccionarCarpetaDrive, prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
+import { enlaceCarpeta } from "@/features/proyectos/drive";
+import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
 import { enParalelo } from "@/lib/en-paralelo";
 import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador, ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/schemas";
@@ -43,6 +45,7 @@ type Estado =
 export function LectorExpediente({
   archivos,
   correoDrive,
+  pickerDriveDisponible,
   carpetaDrive,
   onCarpetaDrive,
   soltarRef,
@@ -61,6 +64,8 @@ export function LectorExpediente({
   archivos: ArchivoLeido[];
   /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
   correoDrive?: string | null;
+  /** True cuando el Google Picker está configurado para elegir la carpeta desde Drive. */
+  pickerDriveDisponible?: boolean;
   carpetaDrive?: CarpetaDriveBorrador | null;
   onCarpetaDrive?: (carpeta: CarpetaDriveBorrador | null) => void;
   onArchivos: (archivos: ArchivoLeido[]) => void;
@@ -83,13 +88,14 @@ export function LectorExpediente({
   const [enlaceDrive, setEnlaceDrive] = useState("");
   const [revisandoDrive, setRevisandoDrive] = useState(false);
   const [errorDrive, setErrorDrive] = useState<string | null>(null);
+  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker();
   const lecturaRef = useRef<AbortController | null>(null);
   /**
    * Carpeta de borrador de este formulario. Se crea con la primera subida y
    * no al renderizar: Next.js no admite valores aleatorios en el prerender.
    */
   const borradorRef = useRef<string | null>(null);
-  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive;
+  const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive || abriendoPicker;
 
   // Al salir de la página se corta la lectura en curso.
   useEffect(() => () => lecturaRef.current?.abort(), []);
@@ -149,13 +155,18 @@ export function LectorExpediente({
     await leer(todos, carpetaDrive ?? null);
   }
 
-  async function vincularDrive() {
-    if (ocupado || bloqueado || enlaceDrive.trim() === "") return;
+  async function vincularDrive(enlaceObjetivo = enlaceDrive, desdePicker = false) {
+    if (ocupado || bloqueado || enlaceObjetivo.trim() === "") return;
     setErrorDrive(null);
+    limpiarErrorPicker();
     setRevisandoDrive(true);
     try {
-      const resultado = await inspeccionarCarpetaDrive(enlaceDrive);
+      const resultado = await inspeccionarCarpetaDrive(enlaceObjetivo);
       if ("error" in resultado) {
+        if (desdePicker) {
+          setEnlaceDrive(enlaceObjetivo);
+          setAbiertoDrive(true);
+        }
         setErrorDrive(resultado.error);
         return;
       }
@@ -165,10 +176,22 @@ export function LectorExpediente({
       setRevisandoDrive(false);
       await leer(archivos, resultado.carpeta);
     } catch {
+      if (desdePicker) {
+        setEnlaceDrive(enlaceObjetivo);
+        setAbiertoDrive(true);
+      }
       setErrorDrive("No se pudo revisar la carpeta en Drive. Intenta de nuevo.");
     } finally {
       setRevisandoDrive(false);
     }
+  }
+
+  async function elegirDriveConPicker(cambiarCuenta = false) {
+    if (ocupado || bloqueado) return;
+    setErrorDrive(null);
+    const elegida = await elegirCarpeta({ cambiarCuenta });
+    if (!elegida) return;
+    await vincularDrive(enlaceCarpeta(elegida.id), true);
   }
 
   async function leer(lista: ArchivoLeido[], drive: CarpetaDriveBorrador | null = carpetaDrive ?? null) {
@@ -353,20 +376,52 @@ export function LectorExpediente({
           />
         </label>
         {correoDrive && onCarpetaDrive && !carpetaDrive && !abiertoDrive && (
-          <button
-            type="button"
-            disabled={ocupado}
-            onClick={() => {
-              setErrorDrive(null);
-              setAbiertoDrive(true);
-            }}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-400"
-          >
-            <IconoDrive className="size-3.5" />
-            Vincular una carpeta de Google Drive
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => {
+                setErrorDrive(null);
+                if (pickerDriveDisponible) {
+                  void elegirDriveConPicker();
+                } else {
+                  setAbiertoDrive(true);
+                }
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-400"
+            >
+              {abriendoPicker ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
+              {abriendoPicker ? "Abriendo Google Drive…" : "Vincular una carpeta de Google Drive"}
+            </button>
+            {pickerDriveDisponible && (
+              <>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => void elegirDriveConPicker(true)}
+                  className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
+                >
+                  Cambiar cuenta de Drive
+                </button>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => {
+                    setErrorDrive(null);
+                    limpiarErrorPicker();
+                    setAbiertoDrive(true);
+                  }}
+                  className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
+                >
+                  O pegar enlace
+                </button>
+              </>
+            )}
+          </>
         )}
       </div>
+
+      {!abiertoDrive && errorPicker && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker}</p>}
 
       {correoDrive && onCarpetaDrive && !carpetaDrive && abiertoDrive && (
         <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white/90 px-3.5 py-3 text-sm dark:border-white/10 dark:bg-[#1e2027]/90">
@@ -399,20 +454,27 @@ export function LectorExpediente({
               {revisandoDrive && <Loader2 className="animate-spin" />}
               Vincular y leer
             </Button>
+            {pickerDriveDisponible && (
+              <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirDriveConPicker()}>
+                {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+                Elegir en Drive
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              disabled={revisandoDrive}
+              disabled={revisandoDrive || abriendoPicker}
               onClick={() => {
                 setAbiertoDrive(false);
                 setErrorDrive(null);
+                limpiarErrorPicker();
               }}
             >
               Cancelar
             </Button>
           </div>
-          {errorDrive && <p className="text-xs text-red-600 dark:text-red-400">{errorDrive}</p>}
+          {(errorPicker || errorDrive) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? errorDrive}</p>}
         </div>
       )}
 

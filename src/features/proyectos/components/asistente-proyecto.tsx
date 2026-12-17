@@ -167,6 +167,8 @@ type PropsAsistente = {
   usuarioId?: string;
   /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
   correoDrive?: string | null;
+  /** True cuando el Google Picker está configurado para elegir la carpeta desde Drive. */
+  pickerDriveDisponible?: boolean;
 };
 
 /**
@@ -255,6 +257,7 @@ function Asistente({
   evaluarProyecto,
   retomado,
   correoDrive,
+  pickerDriveDisponible,
   onGuardado, inicio, clave, volver, usuarioId,
 }: PropsEntrada & { inicio: Borrador | null; clave: string; volver: (actual: Borrador | null) => void }) {
   const modo = inicio?.modo ?? "manual";
@@ -753,6 +756,7 @@ function Asistente({
             onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
             correoDrive={correoDrive}
+            pickerDriveDisponible={pickerDriveDisponible}
             carpetaDrive={carpetaDrive}
             onCarpetaDrive={setCarpetaDrive}
             onArchivos={setArchivosHugo}

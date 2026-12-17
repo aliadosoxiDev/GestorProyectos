@@ -13,6 +13,8 @@ import {
   vincularCarpetaDrive,
   type ResultadoDrive,
 } from "@/features/proyectos/actions";
+import { enlaceCarpeta } from "@/features/proyectos/drive";
+import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
 import type { DriveExpediente } from "@/features/proyectos/types";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
@@ -44,25 +46,95 @@ function useAccionDrive() {
  * expediente cada hora, en un solo sentido.
  */
 export function TarjetaDrive({ proyectoId, drive }: { proyectoId: string; drive: DriveExpediente }) {
-  if (!drive.carpeta) return drive.correo ? <VincularCarpeta proyectoId={proyectoId} correo={drive.correo} /> : null;
+  if (!drive.carpeta) {
+    return drive.correo ? (
+      <VincularCarpeta proyectoId={proyectoId} correo={drive.correo} pickerDisponible={drive.pickerDisponible} />
+    ) : null;
+  }
   return <CarpetaVinculada proyectoId={proyectoId} carpeta={drive.carpeta} correo={drive.correo} />;
 }
 
-function VincularCarpeta({ proyectoId, correo }: { proyectoId: string; correo: string }) {
+function VincularCarpeta({
+  proyectoId,
+  correo,
+  pickerDisponible,
+}: {
+  proyectoId: string;
+  correo: string;
+  pickerDisponible: boolean;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [enlace, setEnlace] = useState("");
   const { pendiente, error, ejecutar } = useAccionDrive();
+  const { elegirCarpeta, abriendoPicker, errorPicker, limpiarErrorPicker } = useGoogleDrivePicker();
+  const ocupado = pendiente || abriendoPicker;
+
+  async function elegirConPicker(cambiarCuenta = false) {
+    if (ocupado) return;
+    const elegida = await elegirCarpeta({ cambiarCuenta });
+    if (!elegida) return;
+    const urlCarpeta = enlaceCarpeta(elegida.id);
+    ejecutar(async () => {
+      const resultado = await vincularCarpetaDrive({ proyectoId, enlace: urlCarpeta });
+      if (resultado) {
+        // Si no se pudo compartir automáticamente (p. ej. carpeta de tercero solo lectura),
+        // mostramos la tarjeta con el enlace precargado y el correo para compartirla a mano.
+        setEnlace(urlCarpeta);
+        setAbierto(true);
+      }
+      return resultado;
+    }, () => setAbierto(false));
+  }
 
   if (!abierto) {
     return (
-      <button
-        type="button"
-        onClick={() => setAbierto(true)}
-        className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline dark:text-slate-400"
-      >
-        <IconoDrive className="size-3.5" />
-        Vincular una carpeta de Google Drive
-      </button>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              if (pickerDisponible) {
+                void elegirConPicker();
+              } else {
+                setAbierto(true);
+              }
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline disabled:cursor-wait disabled:opacity-60 dark:text-slate-400"
+          >
+            {ocupado ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
+            {abriendoPicker
+              ? "Abriendo Google Drive…"
+              : pendiente
+                ? "Vinculando carpeta…"
+                : "Vincular una carpeta de Google Drive"}
+          </button>
+          {pickerDisponible && (
+            <>
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void elegirConPicker(true)}
+                className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
+              >
+                Cambiar cuenta de Drive
+              </button>
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => {
+                  limpiarErrorPicker();
+                  setAbierto(true);
+                }}
+                className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
+              >
+                O pegar enlace
+              </button>
+            </>
+          )}
+        </div>
+        {(errorPicker || error) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? error}</p>}
+      </div>
     );
   }
 
@@ -93,15 +165,30 @@ function VincularCarpeta({ proyectoId, correo }: { proyectoId: string; correo: s
           className="min-w-64 flex-1"
           autoFocus
         />
-        <Button type="submit" size="sm" disabled={pendiente || enlace.trim() === ""}>
+        <Button type="submit" size="sm" disabled={ocupado || enlace.trim() === ""}>
           {pendiente && <Loader2 className="animate-spin" />}
           Vincular
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setAbierto(false)}>
+        {pickerDisponible && (
+          <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => void elegirConPicker()}>
+            {abriendoPicker ? <Loader2 className="animate-spin" /> : <IconoDrive className="size-3.5" />}
+            Elegir en Drive
+          </Button>
+        )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={ocupado}
+          onClick={() => {
+            limpiarErrorPicker();
+            setAbierto(false);
+          }}
+        >
           Cancelar
         </Button>
       </div>
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {(errorPicker || error) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? error}</p>}
     </form>
   );
 }

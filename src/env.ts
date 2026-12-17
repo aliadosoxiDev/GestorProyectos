@@ -47,6 +47,12 @@ const schema = z.object({
   // Google Drive: JSON de la cuenta de servicio con que se leen las carpetas que el equipo
   // comparte (ver docs/operaciones/google-drive.md). Sin ella no se pueden vincular carpetas.
   GOOGLE_DRIVE_CREDENCIALES: z.string().optional(),
+  // Google Picker (opcional): OAuth con alcance `drive.file` para elegir carpetas desde Drive
+  // y compartirlas automáticamente con la cuenta de servicio.
+  GOOGLE_DRIVE_CLIENT_ID: z.string().optional(),
+  GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_PICKER_API_KEY: z.string().optional(),
+  GOOGLE_DRIVE_REDIRECT_URI: z.url().optional(),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),
