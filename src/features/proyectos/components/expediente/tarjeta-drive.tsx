@@ -13,7 +13,7 @@ import {
   vincularCarpetaDrive,
   type ResultadoDrive,
 } from "@/features/proyectos/actions";
-import { enlaceCarpeta } from "@/features/proyectos/domain/drive";
+import { enlaceCarpeta } from "../../domain/drive";
 import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
 import type { DriveExpediente } from "@/features/proyectos/types";
 

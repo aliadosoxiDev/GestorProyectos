@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import type { Presupuesto } from "@/db/schema";
 import { escribirDocx, parrafosDocx } from "@/lib/documentos/docx";
 import { escaparXml } from "@/lib/documentos/xml";
-import { pesos } from "@/features/presupuesto/domain/pesos";
+import { pesos } from "../domain/pesos";
 
 /**
  * El certificado de precios unitarios (`CERT PRECIOS UNIT .docx`): la

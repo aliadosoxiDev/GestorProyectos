@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import type { Cronograma, EquipoCosteado, PartidaPresupuesto, Presupuesto } from "@/db/schema";
-import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
+import { calcularPresupuesto } from "../domain/calculo";
 import { certificadoPreciosUnitarios } from "./certificado";
 import { libroCronograma } from "./excel-cronograma";
 import { libroPresupuesto } from "./excel-presupuesto";

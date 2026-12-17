@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { guardarPresupuesto } from "./data/guardar-presupuesto";
 import { obtenerPresupuesto } from "./data/obtener-presupuesto";
 import { aplicarEdicion, edicionCifraSchema } from "./domain/edicion";
-import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
+import { hoyEnColombia } from "./domain/fecha";
 import { lanzarArmado } from "./server/lanzar-armado";
 
 /**

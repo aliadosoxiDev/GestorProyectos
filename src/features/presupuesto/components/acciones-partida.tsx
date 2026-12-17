@@ -6,7 +6,7 @@ import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../domain/edicion";
-import { pesos } from "@/features/presupuesto/domain/pesos";
+import { pesos } from "../domain/pesos";
 
 /** Manda un cambio al servidor y guarda el error si falla. */
 function useCambio(proyectoId: string) {

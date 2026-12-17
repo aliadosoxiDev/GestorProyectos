@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { AlertTriangle, CalendarRange, Info, Loader2, Sparkles, Table2 } from "lucide-react";
 import type { EquipoCosteado, FaseProyecto, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { alertasPresupuesto, type AlertaPresupuesto } from "@/features/presupuesto/domain/alertas";
-import { calcularPresupuesto, TARIFA_GMF, type EquipoCalculado, type PresupuestoCalculado } from "@/features/presupuesto/domain/calculo";
-import { resumenCronograma } from "@/features/presupuesto/domain/cronograma";
-import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
+import { alertasPresupuesto, type AlertaPresupuesto } from "../domain/alertas";
+import { calcularPresupuesto, TARIFA_GMF, type EquipoCalculado, type PresupuestoCalculado } from "../domain/calculo";
+import { resumenCronograma } from "../domain/cronograma";
+import { pesos, porcentaje } from "../domain/pesos";
 import type { VistaPresupuesto } from "../data/obtener-vista-presupuesto";
 import { AgregarPartida, CeldaIva, QuitarPartida } from "./acciones-partida";
 import { BotonArmarPresupuesto } from "./boton-armar";
@@ -13,7 +13,7 @@ import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
 import { DescargasPresupuesto } from "./descargas";
 import { LeyendaOrigen, OrigenCifra } from "./origen-cifra";
-import { cifrasEstimadas, motivoPorEstimados } from "@/features/presupuesto/domain/estimados";
+import { cifrasEstimadas, motivoPorEstimados } from "../domain/estimados";
 
 type Proyecto = { id: string; opcion: OpcionVinculacion | null; fase: FaseProyecto | null };
 

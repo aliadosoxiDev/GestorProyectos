@@ -12,14 +12,14 @@ import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { inspeccionarCarpetaDrive, prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
-import { enlaceCarpeta } from "@/features/proyectos/domain/drive";
+import { enlaceCarpeta } from "../../domain/drive";
 import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
 import { enParalelo } from "@/lib/en-paralelo";
-import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/domain/archivos-admitidos";
+import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "../../domain/archivos-admitidos";
 import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
-import { esDeSistema } from "@/features/proyectos/domain/archivos-ignorados";
+import { esDeSistema } from "../../domain/archivos-ignorados";
 import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;

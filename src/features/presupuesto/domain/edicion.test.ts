@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteCifra, Presupuesto } from "@/db/schema";
-import { conservarEdicionesDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
+import { conservarEdicionesDelEquipo } from "./conservar-ediciones";
 import { aplicarEdicion, edicionCifraSchema } from "./edicion";
 
 const paula: FuenteCifra = { origen: "equipo", referencia: "Paula", fecha: "2026-12-12" };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActividadCronograma, Cronograma, FuenteCifra, Presupuesto } from "@/db/schema";
-import { conservarCronogramaDelEquipo } from "@/features/presupuesto/domain/conservar-ediciones";
+import { conservarCronogramaDelEquipo } from "./conservar-ediciones";
 import { completarMeses, cronogramaDePropuesta, extenderContratos, type PropuestaCronograma } from "./propuesta-cronograma";
 import { cronogramaSchema } from "../schemas";
 

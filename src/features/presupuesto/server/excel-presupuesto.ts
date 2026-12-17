@@ -1,6 +1,6 @@
 import "server-only";
 import type { EquipoCosteado, Presupuesto } from "@/db/schema";
-import { calcularPresupuesto, TARIFA_GMF, TARIFA_IVA, type EquipoCalculado } from "@/features/presupuesto/domain/calculo";
+import { calcularPresupuesto, TARIFA_GMF, TARIFA_IVA, type EquipoCalculado } from "../domain/calculo";
 import { abrirLibro, altoPara, cerrarLibro, rehacerHoja, type Celda, type FilaNueva } from "./hoja-xlsx";
 
 /**

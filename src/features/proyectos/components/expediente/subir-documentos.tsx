@@ -3,11 +3,11 @@
 import { useState, useTransition } from "react";
 import { FolderUp, Loader2, Upload } from "lucide-react";
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
-import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "@/features/proyectos/domain/archivos-admitidos";
+import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "../../domain/archivos-admitidos";
 import { archivoSchema } from "@/features/proyectos/schemas";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { esDeSistema } from "@/features/proyectos/domain/archivos-ignorados";
+import { esDeSistema } from "../../domain/archivos-ignorados";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";
