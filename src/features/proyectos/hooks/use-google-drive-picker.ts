@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { TIPO_CARPETA } from "../drive";
+import { useCallback, useEffect, useState } from "react";
+import { CANAL_AUTH_DRIVE, TIPO_CARPETA } from "../drive";
 
 type CarpetaElegida = { id: string; nombre: string };
 
@@ -59,7 +59,8 @@ declare global {
   }
 }
 
-const CANAL_AUTH = "hugo-drive-auth";
+/** Cuándo vence el token de Drive del usuario, según el último `status`. Null si no hay sesión o no se sabe. */
+let sesionVenceEn: number | null = null;
 
 let promesaScriptPicker: Promise<void> | null = null;
 
@@ -90,67 +91,72 @@ function cargarApiPicker(): Promise<void> {
   return promesaScriptPicker;
 }
 
-async function tieneSesionDrive(): Promise<boolean> {
+/** Consulta si hay token de Drive vigente y guarda cuándo vence. */
+async function consultarSesionDrive(): Promise<boolean> {
   try {
     const res = await fetch("/api/google-drive/status");
-    return res.ok;
+    const datos = res.ok ? ((await res.json()) as { venceEn?: number }) : null;
+    sesionVenceEn = datos?.venceEn ?? null;
   } catch {
-    return false;
+    sesionVenceEn = null;
   }
+  return sesionVenceEn !== null;
 }
 
-async function conectarDrive(): Promise<void> {
-  // El popup se abre antes del fetch: Safari solo permite window.open cerca
-  // del clic del usuario y cualquier await previo puede bloquearlo.
+/** True si el último `status` dice que el token sigue vigente al menos un minuto más. */
+function sesionVigente(): boolean {
+  return sesionVenceEn !== null && sesionVenceEn > Date.now() + 60_000;
+}
+
+/**
+ * Abre la ventana de acceso en blanco. Debe llamarse sin ningún await previo
+ * desde el clic: Safari y Firefox bloquean `window.open` si se pierde el gesto.
+ */
+function abrirPopupAcceso(): Window {
   const ancho = 600;
   const alto = 700;
   const izquierda = Math.max(0, Math.round(window.screen.width / 2 - ancho / 2));
   const arriba = Math.max(0, Math.round(window.screen.height / 2 - alto / 2));
-  const popup = window.open(
-    "",
-    "Google Drive",
-    `width=${ancho},height=${alto},left=${izquierda},top=${arriba}`,
-  );
-  if (!popup) {
-    throw new Error("El navegador bloqueó la ventana emergente. Habilítala e intenta de nuevo.");
-  }
+  const popup = window.open("", "google-drive-acceso", `width=${ancho},height=${alto},left=${izquierda},top=${arriba}`);
+  if (!popup) throw new Error("El navegador bloqueó la ventana emergente. Habilítala e intenta de nuevo.");
+  return popup;
+}
 
-  let url: string;
+/** Tiempo máximo que se espera a que el usuario termine de conectar Drive. */
+const ESPERA_MAXIMA_ACCESO = 5 * 60_000;
+
+/** Lleva el popup ya abierto al consentimiento de Google y espera a que el callback avise. */
+async function conectarDrive(popup: Window): Promise<void> {
   try {
     const res = await fetch("/api/google-drive/url");
     if (!res.ok) throw new Error("No se pudo iniciar la conexión con Google Drive.");
-    ({ url } = (await res.json()) as { url: string });
+    const { url } = (await res.json()) as { url: string };
+    popup.location.href = url;
   } catch (err) {
     popup.close();
     throw err;
   }
-  popup.location.href = url;
 
   return new Promise((resolve, reject) => {
     let resuelto = false;
+    let revisando = false;
     let canal: BroadcastChannel | null = null;
-
-    function limpiar() {
-      clearInterval(temporizador);
-      window.removeEventListener("message", alRecibirMensaje);
-      canal?.close();
-    }
 
     function terminar(resultado: { ok: true } | { ok: false; error: string }) {
       if (resuelto) return;
       resuelto = true;
-      limpiar();
+      clearInterval(temporizador);
+      clearTimeout(limite);
+      window.removeEventListener("message", alRecibirMensaje);
+      canal?.close();
       if (resultado.ok) resolve();
       else reject(new Error(resultado.error));
     }
 
     function procesarMensaje(datos: unknown) {
       const tipo = (datos as { type?: string } | null)?.type;
-      if (tipo === "GOOGLE_DRIVE_AUTH_SUCCESS") {
-        terminar({ ok: true });
-      } else if (tipo === "GOOGLE_DRIVE_AUTH_ERROR") {
-        terminar({ ok: false, error: "No se pudo conectar con Google Drive." });
-      }
+      if (tipo === "GOOGLE_DRIVE_AUTH_SUCCESS") terminar({ ok: true });
+      else if (tipo === "GOOGLE_DRIVE_AUTH_ERROR") terminar({ ok: false, error: "No se pudo conectar con Google Drive." });
     }
 
     const alRecibirMensaje = (evento: MessageEvent) => {
@@ -159,26 +165,38 @@ async function conectarDrive(): Promise<void> {
     };
 
     try {
-      canal = new BroadcastChannel(CANAL_AUTH);
+      canal = new BroadcastChannel(CANAL_AUTH_DRIVE);
       canal.onmessage = (evento) => procesarMensaje(evento.data);
     } catch {
       canal = null;
     }
-
-    const temporizador = setInterval(() => {
-      if (!popup.closed || resuelto) return;
-      clearInterval(temporizador);
-      void tieneSesionDrive().then((ok) =>
-        terminar(ok ? { ok: true } : { ok: false, error: "Se cerró la ventana de acceso a Google Drive." }),
-      );
-    }, 500);
-
     window.addEventListener("message", alRecibirMensaje);
+
+    // accounts.google.com envía Cross-Origin-Opener-Policy: mientras el popup
+    // está allí, `popup.closed` puede dar true aunque siga abierto. Solo se da
+    // por cerrado cuando además esta pestaña recuperó el foco.
+    const temporizador = setInterval(() => {
+      if (resuelto || revisando || !popup.closed || !document.hasFocus()) return;
+      revisando = true;
+      void consultarSesionDrive().then((ok) => {
+        revisando = false;
+        terminar(ok ? { ok: true } : { ok: false, error: "Se cerró la ventana de acceso a Google Drive." });
+      });
+    }, 1000);
+
+    const limite = setTimeout(
+      () => terminar({ ok: false, error: "Se agotó el tiempo para conectar Google Drive. Intenta de nuevo." }),
+      ESPERA_MAXIMA_ACCESO,
+    );
   });
 }
 
 async function abrirSelectorCarpeta(): Promise<CarpetaElegida | null> {
   const res = await fetch("/api/google-drive/token");
+  if (res.status === 401) {
+    sesionVenceEn = null;
+    throw new Error("La conexión con Google Drive venció. Intenta de nuevo.");
+  }
   if (!res.ok) throw new Error("No se pudo obtener acceso al selector de Google Drive.");
   const { accessToken, appId, pickerApiKey } = (await res.json()) as {
     accessToken: string;
@@ -228,24 +246,34 @@ async function abrirSelectorCarpeta(): Promise<CarpetaElegida | null> {
  * Abre el Google Picker para elegir una carpeta de Google Drive (incluidas
  * unidades compartidas). Si el usuario aún no autorizó el selector, abre el
  * popup de Google OAuth con alcance `drive.file`.
+ *
+ * `elegirCarpeta` debe llamarse directo desde el clic, sin awaits antes.
  */
 export function useGoogleDrivePicker() {
   const [abriendoPicker, setAbriendoPicker] = useState(false);
   const [errorPicker, setErrorPicker] = useState<string | null>(null);
 
+  // Se precargan el script y el estado de la sesión para que el clic no
+  // tenga que esperar nada antes de decidir si abre la ventana de acceso.
+  useEffect(() => {
+    cargarApiPicker().catch(() => {});
+    void consultarSesionDrive();
+  }, []);
+
   const elegirCarpeta = useCallback(async (opciones?: { cambiarCuenta?: boolean }): Promise<CarpetaElegida | null> => {
     setErrorPicker(null);
     setAbriendoPicker(true);
+    let popup: Window | null = null;
     try {
-      await cargarApiPicker();
-      if (opciones?.cambiarCuenta) {
-        await fetch("/api/google-drive/logout", { method: "POST" });
-        await conectarDrive();
-      } else if (!(await tieneSesionDrive())) {
-        await conectarDrive();
+      if (opciones?.cambiarCuenta || !sesionVigente()) {
+        popup = abrirPopupAcceso();
+        await conectarDrive(popup);
+        await consultarSesionDrive();
       }
+      await cargarApiPicker();
       return await abrirSelectorCarpeta();
     } catch (err) {
+      if (popup && !popup.closed) popup.close();
       setErrorPicker(err instanceof Error ? err.message : "No se pudo abrir el selector de Google Drive.");
       return null;
     } finally {

@@ -7,16 +7,16 @@ import {
 } from "@/features/proyectos/server/google-drive-oauth";
 
 export async function GET(request: Request) {
-  await requireUser();
+  const usuario = await requireUser();
   if (!pickerDriveDisponible()) {
     return NextResponse.json({ error: "El selector de Google Drive no está configurado." }, { status: 503 });
   }
 
-  const accessToken = await leerTokenCookieDrive();
-  if (!accessToken) {
+  const token = await leerTokenCookieDrive(usuario.id);
+  if (!token) {
     return NextResponse.json({ error: "No conectado a Google Drive." }, { status: 401 });
   }
 
   const { appId, pickerApiKey } = configOAuthDrive(new URL(request.url).origin);
-  return NextResponse.json({ accessToken, appId, pickerApiKey });
+  return NextResponse.json({ accessToken: token.accessToken, appId, pickerApiKey });
 }

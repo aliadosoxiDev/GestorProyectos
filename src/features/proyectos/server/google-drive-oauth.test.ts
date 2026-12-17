@@ -40,6 +40,7 @@ const {
   asegurarAccesoCarpetaDrive,
   compartirCarpetaConCuentaServicio,
   configOAuthDrive,
+  leerTokenCookieDrive,
   pickerDriveDisponible,
   urlAutorizacionDrive,
 } = await import("./google-drive-oauth");
@@ -68,6 +69,7 @@ describe("OAuth y auto-compartido de Google Drive Picker", () => {
     expect(url.searchParams.get("scope")).toBe(ALCANCE_PICKER_DRIVE);
     expect(url.searchParams.get("state")).toBe("estado-123");
     expect(url.searchParams.get("access_type")).toBe("online");
+    expect(url.searchParams.get("prompt")).toBe("select_account");
     expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/api/google-drive/callback");
   });
 
@@ -93,18 +95,30 @@ describe("OAuth y auto-compartido de Google Drive Picker", () => {
   });
 
   it("comparte automáticamente cuando la cuenta de servicio no ve la carpeta y hay token en cookie", async () => {
-    cookieTokenValor = JSON.stringify({ accessToken: "tok-valido", venceEn: Date.now() + 600_000 });
+    cookieTokenValor = JSON.stringify({ accessToken: "tok-valido", venceEn: Date.now() + 600_000, usuarioId: "u-1" });
     obtenerCarpetaMock
       .mockRejectedValueOnce(new ErrorDriveMock("404", 404))
       .mockResolvedValueOnce({ id: "carpeta-1", nombre: "Expediente 2026" });
     vi.stubGlobal("fetch", vi.fn(async () => json({ id: "perm-1" }, 200)));
 
-    expect(await asegurarAccesoCarpetaDrive("carpeta-1")).toEqual({ id: "carpeta-1", nombre: "Expediente 2026" });
+    expect(await asegurarAccesoCarpetaDrive("carpeta-1", "u-1")).toEqual({ id: "carpeta-1", nombre: "Expediente 2026" });
     expect(obtenerCarpetaMock).toHaveBeenCalledTimes(2);
   });
 
   it("propaga el error de acceso cuando no hay token de Picker en la cookie", async () => {
     obtenerCarpetaMock.mockRejectedValueOnce(new ErrorDriveMock("404", 404));
-    await expect(asegurarAccesoCarpetaDrive("carpeta-1")).rejects.toBeInstanceOf(ErrorDriveMock);
+    await expect(asegurarAccesoCarpetaDrive("carpeta-1", "u-1")).rejects.toBeInstanceOf(ErrorDriveMock);
+  });
+
+  it("ignora el token de la cookie si lo conectó otro usuario del gestor", async () => {
+    cookieTokenValor = JSON.stringify({ accessToken: "tok-ajeno", venceEn: Date.now() + 600_000, usuarioId: "u-2" });
+    expect(await leerTokenCookieDrive("u-1")).toBeNull();
+    expect(await leerTokenCookieDrive("u-2")).toMatchObject({ accessToken: "tok-ajeno" });
+
+    obtenerCarpetaMock.mockRejectedValueOnce(new ErrorDriveMock("404", 404));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(asegurarAccesoCarpetaDrive("carpeta-1", "u-1")).rejects.toBeInstanceOf(ErrorDriveMock);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

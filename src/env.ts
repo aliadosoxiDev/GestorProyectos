@@ -52,7 +52,8 @@ const schema = z.object({
   GOOGLE_DRIVE_CLIENT_ID: z.string().optional(),
   GOOGLE_DRIVE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_PICKER_API_KEY: z.string().optional(),
-  GOOGLE_DRIVE_REDIRECT_URI: z.url().optional(),
+  // Vacía cuenta como ausente: `.env.example` la trae sin valor.
+  GOOGLE_DRIVE_REDIRECT_URI: z.preprocess((v) => (v === "" ? undefined : v), z.url().optional()),
 
   // Inngest (en desarrollo local el Dev Server no los necesita)
   INNGEST_EVENT_KEY: z.string().optional(),

@@ -8,6 +8,9 @@ import { MAX_TAMANO_DOCUMENTO, TIPOS_PERMITIDOS, tipoDeArchivo } from "./schemas
  * qué hay que hacer con cada uno al comparar la carpeta con lo ya copiado.
  */
 
+/** Canal con que el popup de OAuth avisa a la pestaña del gestor que Drive quedó conectado. */
+export const CANAL_AUTH_DRIVE = "hugo-drive-auth";
+
 /** Tipo de las carpetas en Drive. */
 export const TIPO_CARPETA = "application/vnd.google-apps.folder";
 

@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "@/env";
+import { CANAL_AUTH_DRIVE } from "../drive";
 import { correoCuentaServicio, ErrorDrive, obtenerCarpeta } from "./google-drive";
 
 /**
@@ -18,7 +19,6 @@ const API_DRIVE = "https://www.googleapis.com/drive/v3";
 export const ALCANCE_PICKER_DRIVE = "https://www.googleapis.com/auth/drive.file";
 export const COOKIE_TOKEN_DRIVE = "hugo_drive_oauth";
 export const COOKIE_ESTADO_DRIVE = "hugo_drive_oauth_state";
-export const CANAL_AUTH_DRIVE = "hugo-drive-auth";
 
 const tokenGoogleSchema = z.object({
   access_token: z.string().min(1),
@@ -28,7 +28,11 @@ const tokenGoogleSchema = z.object({
 const cookieTokenSchema = z.object({
   accessToken: z.string().min(1),
   venceEn: z.number(),
+  /** Usuario del gestor que conectó Drive: la cookie no sirve a otro que entre en el mismo navegador. */
+  usuarioId: z.string().min(1),
 });
+
+export type TokenCookieDrive = z.infer<typeof cookieTokenSchema>;
 
 /** True cuando el Picker de Google Drive tiene todas sus credenciales configuradas. */
 export function pickerDriveDisponible(): boolean {
@@ -58,7 +62,8 @@ export function urlAutorizacionDrive(origin: string, state: string): string {
     redirect_uri: redirectUri,
     response_type: "code",
     access_type: "online",
-    prompt: "select_account consent",
+    // Sin `consent`: el token dura una hora y no hace falta repetir el consentimiento al reconectar.
+    prompt: "select_account",
     scope: ALCANCE_PICKER_DRIVE,
     state,
   });
@@ -86,16 +91,16 @@ export async function canjearCodigoDrive(code: string, origin: string): Promise<
   return { accessToken: datos.access_token, expiresIn: datos.expires_in };
 }
 
-/** Lee el access token vigente de la cookie del usuario, o null si no existe o ya venció. */
-export async function leerTokenCookieDrive(): Promise<string | null> {
+/** Lee el token vigente de la cookie, o null si no existe, ya venció o lo conectó otro usuario. */
+export async function leerTokenCookieDrive(usuarioId: string): Promise<{ accessToken: string; venceEn: number } | null> {
   const almacen = await cookies();
   const crudo = almacen.get(COOKIE_TOKEN_DRIVE)?.value;
   if (!crudo) return null;
   try {
     const datos = cookieTokenSchema.parse(JSON.parse(crudo));
     // Margen de 60 s para no entregar un token a punto de vencer.
-    if (datos.venceEn <= Date.now() + 60_000) return null;
-    return datos.accessToken;
+    if (datos.venceEn <= Date.now() + 60_000 || datos.usuarioId !== usuarioId) return null;
+    return { accessToken: datos.accessToken, venceEn: datos.venceEn };
   } catch {
     return null;
   }
@@ -145,15 +150,18 @@ export async function compartirCarpetaConCuentaServicio(
  * está compartida y el usuario tiene un token temporal del Picker, intenta
  * compartirla automáticamente como lector y reintenta la lectura.
  */
-export async function asegurarAccesoCarpetaDrive(carpetaId: string): Promise<{ id: string; nombre: string }> {
+export async function asegurarAccesoCarpetaDrive(
+  carpetaId: string,
+  usuarioId: string,
+): Promise<{ id: string; nombre: string }> {
   try {
     return await obtenerCarpeta(carpetaId);
   } catch (err) {
     if (!(err instanceof ErrorDrive) || !err.sinAcceso) throw err;
-    const accessToken = await leerTokenCookieDrive();
-    if (!accessToken) throw err;
+    const token = await leerTokenCookieDrive(usuarioId);
+    if (!token) throw err;
 
-    const resultado = await compartirCarpetaConCuentaServicio(carpetaId, accessToken);
+    const resultado = await compartirCarpetaConCuentaServicio(carpetaId, token.accessToken);
     if (resultado !== "compartida") throw err;
 
     try {

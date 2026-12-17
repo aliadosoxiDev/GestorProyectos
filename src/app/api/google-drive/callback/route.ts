@@ -9,7 +9,7 @@ import {
 } from "@/features/proyectos/server/google-drive-oauth";
 
 export async function GET(request: Request) {
-  await requireUser();
+  const usuario = await requireUser();
   const { searchParams, origin } = new URL(request.url);
   const codigo = searchParams.get("code");
   const estado = searchParams.get("state");
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   try {
     const { accessToken, expiresIn } = await canjearCodigoDrive(codigo, origin);
     const venceEn = Date.now() + expiresIn * 1000;
-    almacen.set(COOKIE_TOKEN_DRIVE, JSON.stringify({ accessToken, venceEn }), {
+    almacen.set(COOKIE_TOKEN_DRIVE, JSON.stringify({ accessToken, venceEn, usuarioId: usuario.id }), {
       httpOnly: true,
       secure: env.NODE_ENV === "production",
       sameSite: "lax",

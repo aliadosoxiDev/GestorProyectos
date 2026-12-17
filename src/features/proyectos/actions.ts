@@ -313,7 +313,7 @@ const enlaceDriveSchema = z.string().trim().min(1).max(500);
  * acceso, obtener su nombre y contar cuántos archivos admitidos tiene.
  */
 export async function inspeccionarCarpetaDrive(enlace: string): Promise<ResultadoInspeccionDrive> {
-  await requireUser();
+  const usuario = await requireUser();
   const limpio = enlaceDriveSchema.safeParse(enlace);
   if (!limpio.success) return { error: "Pega el enlace de una carpeta de Google Drive." };
   const correo = correoCuentaServicio();
@@ -322,7 +322,7 @@ export async function inspeccionarCarpetaDrive(enlace: string): Promise<Resultad
   if (!carpetaId) return { error: "Pega el enlace de una carpeta de Google Drive." };
 
   try {
-    const { nombre } = await asegurarAccesoCarpetaDrive(carpetaId);
+    const { nombre } = await asegurarAccesoCarpetaDrive(carpetaId, usuario.id);
     const enDrive = await listarArchivosCarpeta(carpetaId);
     const validos = enDrive.filter((a) => !("omitir" in conversionDrive(a)));
     if (validos.length === 0) {
@@ -355,7 +355,7 @@ export async function vincularCarpetaDrive(input: z.input<typeof vincularDriveSc
 
   let nombre: string;
   try {
-    ({ nombre } = await asegurarAccesoCarpetaDrive(carpetaId));
+    ({ nombre } = await asegurarAccesoCarpetaDrive(carpetaId, usuario.id));
   } catch (err) {
     if (err instanceof ErrorDrive && err.sinAcceso) return { error: `El gestor no ve esa carpeta. Compártela con ${correo} como lector.` };
     if (err instanceof ErrorDrive && err.status === 400) return { error: err.message };
