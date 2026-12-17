@@ -39,7 +39,10 @@ todas las tablas que coinciden con un encabezado en los documentos cuyo nombre c
 dada: uno solo o una serie entera, como las encuestas por municipio. La extrae `tablasCon` en
 `src/features/proyectos/domain/tablas.ts`. Una tabla coincide si todas las palabras de la consulta
 están en ella o en las tres líneas que la presentan, que es donde un formulario pone la pregunta.
-Se quitan las filas vacías, se corta una tabla de más de 8.000 caracteres y cada llamada devuelve
+Se quitan las filas vacías y se corta por filas una tabla de más de 8.000 caracteres, diciendo
+cuántas faltan. Con `filas` quedan el encabezado y las filas que contienen esas palabras: de la
+matriz de 4 perfiles, una hoja de 39.000 caracteres, las 9 sedes de La Virginia. Sin ese filtro
+Hugo tardó casi cuatro minutos leyendo la hoja por tramos. Cada llamada devuelve
 hasta 60.000 caracteres y 40 documentos. Lo que no cabe se nombra en `pendientes`, y los documentos
 sin la tabla en `sinTablas`, con cuántas tablas tienen y la primera fila de hasta cinco. En una hoja
 de cálculo las columnas suelen ser siglas (`VEL_4P`): sin los encabezados, Hugo pidió "perfil" en

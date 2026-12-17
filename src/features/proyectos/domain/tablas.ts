@@ -55,25 +55,46 @@ function* tablasDe(texto: string): Generator<{ pagina: number | null; titulo: st
   }
 }
 
+const contiene = (texto: string, palabras: string[]) => {
+  const normal = normalizarNombre(texto);
+  return palabras.every((p) => normal.includes(p));
+};
+
+/** La tabla hasta el tope, cortada por filas y diciendo cuántas faltan. */
+function recortar(filas: string[]) {
+  const tabla = filas.join("\n");
+  if (tabla.length <= MAX_TABLA) return tabla;
+  const incluidas: string[] = [];
+  let largo = 0;
+  for (const fila of filas) {
+    if (incluidas.length && largo + fila.length + 1 > MAX_TABLA) break;
+    incluidas.push(fila);
+    largo += fila.length + 1;
+  }
+  return `${incluidas.join("\n")}\n[Tabla cortada: faltan ${filas.length - incluidas.length} filas. Pide solo las que necesitas con filas.]`;
+}
+
 /**
  * Las tablas del texto que contienen todas las palabras de la consulta, en la
  * tabla o en las líneas que la presentan. Sirve para formularios repetidos
  * (una encuesta por municipio): la pregunta va en el párrafo y las respuestas
  * en la tabla, y una búsqueda por fragmentos solo trae algunas.
+ *
+ * Con `filas`, de cada tabla quedan el encabezado y las filas que contienen
+ * esas palabras: de una hoja de cálculo de cientos de filas, las de un
+ * municipio.
  */
-export function tablasCon(texto: string, consulta: string): TablaEncontrada[] {
+export function tablasCon(texto: string, consulta: string, filas?: string): TablaEncontrada[] {
   const palabras = palabrasClave(consulta);
   if (!palabras.length) return [];
+  const filtro = filas ? palabrasClave(filas) : [];
   const tablas: TablaEncontrada[] = [];
-  for (const { pagina, titulo, filas } of tablasDe(texto)) {
-    const contenido = normalizarNombre(`${titulo} ${filas.join(" ")}`);
-    if (!palabras.every((p) => contenido.includes(p))) continue;
-    const tabla = filas.join("\n");
-    tablas.push({
-      pagina,
-      titulo,
-      tabla: tabla.length <= MAX_TABLA ? tabla : `${tabla.slice(0, tabla.lastIndexOf("\n", MAX_TABLA))}\n[Tabla cortada: sigue en el documento.]`,
-    });
+  for (const tabla of tablasDe(texto)) {
+    if (!contiene(`${tabla.titulo} ${tabla.filas.join(" ")}`, palabras)) continue;
+    const [encabezado, ...cuerpo] = tabla.filas;
+    const elegidas = filtro.length ? cuerpo.filter((f) => contiene(f, filtro)) : cuerpo;
+    if (filtro.length && !elegidas.length) continue;
+    tablas.push({ pagina: tabla.pagina, titulo: tabla.titulo, tabla: recortar([encabezado, ...elegidas]) });
   }
   return tablas;
 }

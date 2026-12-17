@@ -44,8 +44,25 @@ describe("tablasCon", () => {
     const hoja = ["## Hoja: PORTATILES", "CÓDIGO | DESCRIPCIÓN | UMBRAL", "ETP-PT-17 | Portátil 14 pulgadas | 5300", ...Array.from({ length: 400 }, (_, i) => `FILA-${i} | relleno de la fila número ${i} | 0`)].join("\n");
     const [tabla] = tablasCon(hoja, "ETP-PT-17");
     expect(tabla.titulo).toBe("## Hoja: PORTATILES");
-    expect(tabla.tabla.length).toBeLessThanOrEqual(MAX_TABLA + 60);
-    expect(tabla.tabla).toMatch(/\[Tabla cortada: sigue en el documento\.\]$/);
+    expect(tabla.tabla.length).toBeLessThanOrEqual(MAX_TABLA + 100);
+    expect(tabla.tabla).toMatch(/\[Tabla cortada: faltan \d+ filas\. Pide solo las que necesitas con filas\.\]$/);
+    expect(tabla.tabla.split("\n")[0]).toBe("CÓDIGO | DESCRIPCIÓN | UMBRAL");
+  });
+
+  it("con filas deja el encabezado y las filas que contienen esas palabras", () => {
+    const hoja = [
+      "## Hoja: Sheet1",
+      "MUNICIPIO | SEDE | VEL_4P | TEC_4P",
+      "LA VIRGINIA | SE MANUELITA SAENZ | 100 | Radio",
+      "GUÁTICA | SE LA MANUELITA | 20 | Radio",
+      "LA VIRGINIA | SE ALFONSO LOPEZ | 250 | Fibra Óptica",
+    ].join("\n");
+    expect(tablasCon(hoja, "VEL_4P", "La Virginia")[0].tabla.split("\n")).toEqual([
+      "MUNICIPIO | SEDE | VEL_4P | TEC_4P",
+      "LA VIRGINIA | SE MANUELITA SAENZ | 100 | Radio",
+      "LA VIRGINIA | SE ALFONSO LOPEZ | 250 | Fibra Óptica",
+    ]);
+    expect(tablasCon(hoja, "VEL_4P", "Santuario")).toEqual([]);
   });
 
   it("exige todas las palabras y no trae nada con una consulta vacía", () => {
