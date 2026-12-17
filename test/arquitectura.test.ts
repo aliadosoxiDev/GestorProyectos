@@ -376,6 +376,16 @@ describe("arquitectura", () => {
     expect(violaciones).toEqual([]);
   });
 
+  it("src/components/ y src/hooks/ no dependen del esquema ni de la base de datos", () => {
+    // UI sin dominio: si necesita un tipo del esquema, lo declara ella misma o vive en una feature.
+    const violaciones = TODOS.filter((a) => /^src\/(components|hooks)\//.test(rel(a))).flatMap((archivo) =>
+      imports(archivo)
+        .filter((i) => i.destino?.startsWith("src/db/") || i.destino === "src/db")
+        .map((i) => `${rel(archivo)} → ${i.especificador}`),
+    );
+    expect(violaciones).toEqual([]);
+  });
+
   it("src/components/ no tiene archivos sueltos en la raíz", () => {
     const sueltos = readdirSync(path.join(SRC, "components")).filter((nombre) =>
       statSync(path.join(SRC, "components", nombre)).isFile(),

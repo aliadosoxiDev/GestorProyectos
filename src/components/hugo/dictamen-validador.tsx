@@ -4,8 +4,10 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
-import type { SeveridadObservacion } from "@/db/schema";
 import { cn } from "@/lib/utils";
+
+/** Gravedad de una observación. Coincide con la del esquema sin depender de él. */
+export type SeveridadObservacion = "alta" | "media" | "baja";
 
 export type ObservacionDictamen = {
   severidad: SeveridadObservacion;
