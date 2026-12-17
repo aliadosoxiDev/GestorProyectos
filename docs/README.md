@@ -94,6 +94,7 @@ se crea con su primer documento.
 - [2026-12 En producción ninguna función de Inngest corre: la app nunca se sincronizó](incidentes/2026-12-inngest-sin-sincronizar-en-produccion.md)
 - [2026-12 Con DeepSeek, Hugo no usa herramientas en el hilo de la idea](incidentes/2026-12-hugo-sin-herramientas-en-el-hilo-con-deepseek.md)
 - [2026-12 Al crear un proyecto desde el expediente, Hugo no pudo responder: repitió un cambio hasta el tope](incidentes/2026-12-entrevista-cortada-por-cambios-repetidos.md)
+- [2026-12 Una ideación falló con "invalid status code: 500" porque un deploy cambió sus pasos a mitad de la corrida](incidentes/2026-12-ideacion-cortada-por-deploy.md)
 
 ### Archivo
 
