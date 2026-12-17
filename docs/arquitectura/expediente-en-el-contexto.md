@@ -4,15 +4,30 @@ El evaluador y el chat incluyen en el contexto inicial las partes del expediente
 `partesDeExpediente` en `src/lib/ai/partes-documento.ts`, a partir de lo que prepara
 `entradasExpediente` en `src/features/proyectos/server/textos-expediente.ts`.
 
+## Expedientes grandes en el chat
+
+Con más de 40 documentos, o más de 150.000 tokens de texto guardado (o del presupuesto del
+modelo, si es menor), el chat de proyecto no recibe el texto de cada documento. Recibe el
+inventario por categoría que usan los agentes de fase (`src/features/proyectos/domain/inventario.ts`)
+y consulta con `buscarEnExpediente`, `leerExpediente` y `leerDocumentoExpediente`. Lo decide
+`expedienteGrande` en `src/features/chat/server/responder.ts`. Repartir el presupuesto entre
+cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba cientos de miles
+de tokens. En este modo no se extrae nada al preparar el turno: se busca en el texto ya guardado
+y `leerDocumentoExpediente` extrae al abrir un documento que no lo tiene.
+
 ## Consulta por tramos
 
 En el chat de proyecto, `src/features/proyectos/server/herramientas-expediente.ts` ofrece
-`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno. Los agentes de
+`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno, y
+`leerDocumentoExpediente` para abrir un documento por su nombre. Los agentes de
 fase usan la misma `buscarEnExpediente` y leen con `leerDocumentoExpediente` desde la
 posición del resultado (ver `docs/producto/agentes-de-fase.md`). La búsqueda
 incluye tramos que se recortaron al preparar el contexto. Quedan fuera los archivos sin
-texto y las copias de la biblioteca, que tienen sus propias herramientas. Para ampliar
-un fragmento se comprueban el identificador del documento y la huella del texto.
+texto y las copias de la biblioteca, que tienen sus propias herramientas. Cuando la búsqueda
+trabaja sobre el texto guardado, los documentos sin texto vigente se nombran en
+`documentosSinTexto`. El índice BM25 se arma en la primera búsqueda del turno y se reutiliza
+(`buscadorDe`). Para ampliar un fragmento se comprueban el identificador del documento y la
+huella del texto.
 
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
 200 de solapamiento. Ordena candidatos con BM25 sobre términos, grupos de conceptos con

@@ -5,7 +5,7 @@ vi.mock("@/features/conversaciones/server/generar-documento", () => ({ documento
 vi.mock("@/lib/ai/models", () => ({
   CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } },
   opcionesAnthropic: () => ({}),
-  presupuestoExpediente: async () => 500_000,
+  presupuestoExpediente: async () => ({ maxTokens: 500_000, maxPaginasArchivo: 0, maxBytesArchivo: 0, pdfComoArchivo: false }),
   modeloChat: vi.fn(),
 }));
 vi.mock("@/features/referencia/server/indice", async () => {
@@ -21,8 +21,11 @@ vi.mock("@/features/proyectos/server/textos-expediente", () => ({
   entradasExpediente: async () => [],
 }));
 vi.mock("../data/guardar-mensaje", () => ({ guardarMensaje: vi.fn() }));
+vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 
-const { prepararExpediente } = await import("./responder");
+const { expedienteGrande, MAX_DOCUMENTOS_COMPLETOS, MAX_TOKENS_COMPLETOS, prepararExpediente } = await import("./responder");
+const { CARACTERES_POR_TOKEN } = await import("@/lib/ai/partes-documento");
+const { VERSION_EXTRACCION } = await import("@/lib/documentos/extraer-texto");
 
 function proyectoBase(datos: Partial<ContextoProyecto> = {}): ContextoProyecto {
   return {
@@ -121,5 +124,32 @@ describe("prepararExpediente", () => {
     expect(texto).toContain("[El expediente todavía no tiene documentos.]");
     expect(texto).not.toContain("=== IDEACIÓN ACTUAL");
     expect(texto).toContain("BIBLIOTECA DE REFERENCIA");
+  });
+});
+
+describe("expediente grande", () => {
+  const documento = (i: number, texto: string | null = "Texto del soporte") => ({
+    id: `d${i}`, nombre: `ENCUESTA DIAGNÓSTICA_F - Municipio ${i}.docx`, origen: "manual" as const, createdAt: new Date(), versionId: `v${i}`,
+    numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null,
+    texto: texto === null ? null : { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 1, texto },
+  });
+
+  it("decide por cantidad de documentos o por el texto guardado", () => {
+    expect(expedienteGrande([documento(1)], 500_000)).toBe(false);
+    expect(expedienteGrande(Array.from({ length: MAX_DOCUMENTOS_COMPLETOS + 1 }, (_, i) => documento(i)), 500_000)).toBe(true);
+    expect(expedienteGrande([documento(1, "a".repeat(MAX_TOKENS_COMPLETOS * CARACTERES_POR_TOKEN + 3))], 500_000)).toBe(true);
+    // Un modelo de poco contexto pasa antes al inventario.
+    expect(expedienteGrande([documento(1, "a".repeat(30_000))], 5_000)).toBe(true);
+  });
+
+  it("manda el inventario y deja buscable el texto guardado", async () => {
+    const documentos = [...Array.from({ length: MAX_DOCUMENTOS_COMPLETOS }, (_, i) => documento(i)), documento(99, null)];
+    const { mensaje, textos, sinTexto } = await prepararExpediente(proyectoBase({ documentos }));
+    const texto = (mensaje.content as Array<{ text?: string }>).map((p) => p.text ?? "").join("\n");
+    expect(texto).toContain(`=== EXPEDIENTE (${documentos.length} documentos) ===`);
+    expect(texto).toContain("ENCUESTA DIAGNÓSTICA_F - […].docx, 41 archivos");
+    expect(texto).not.toContain("Texto del soporte");
+    expect(textos).toHaveLength(MAX_DOCUMENTOS_COMPLETOS);
+    expect(sinTexto).toEqual([documentos.at(-1)!.nombre]);
   });
 });

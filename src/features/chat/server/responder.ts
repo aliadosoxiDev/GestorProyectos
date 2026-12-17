@@ -14,7 +14,7 @@ import {
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
-import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { errorDeContexto, estimarTokens, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
@@ -25,7 +25,9 @@ import { estadoConEtapa } from "@/features/proyectos/domain/estados";
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import { expedienteBuscable } from "@/features/proyectos/server/leer-documento-expediente";
+import { textoInventario } from "@/features/proyectos/domain/inventario";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { EstadoEtapaChat } from "../acciones-etapa";
@@ -52,7 +54,7 @@ export const MAX_PASOS = 6;
 
 const INSTRUCCIONES = `Eres Hugo, el asistente de consulta de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia bajo la Metodología General Ajustada (MGA) y el mecanismo de Obras por Impuestos.
 
-Respondes preguntas del equipo sobre UN proyecto: su ficha, su propuesta de ideación (si ya existe) y los documentos de su expediente (si ya se cargaron). Todo va al inicio de la conversación.
+Respondes preguntas del equipo sobre UN proyecto: su ficha, su propuesta de ideación (si ya existe) y los documentos de su expediente (si ya se cargaron). Todo va al inicio de la conversación. Si el expediente es grande, al inicio solo va su inventario y el texto se consulta con las herramientas.
 
 Alcance de este chat vs el agente de la etapa:
 - Puedes consultar, analizar y crear documentos independientes. Desde aquí NO modificas directamente el perfil MGA ni apruebas etapas.
@@ -66,6 +68,7 @@ Cómo responder:
 - Para los datos concretos del proyecto, básate solo en la ficha, la ideación y los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
 - Si el expediente tiene documentos, cita de dónde sale cada dato con su nombre exacto entre corchetes, por ejemplo [Certificado CDP 2026.pdf], y la página si la sabes.
 - Si el expediente aún no tiene documentos (por ejemplo, en etapa de ideación), apoya al equipo igualmente usando la ficha del proyecto, la propuesta de ideación (si existe) y la biblioteca normativa de referencia para orientar enfoque, modalidad, línea de inversión, planteamiento MGA, focalización territorial y soportes por conseguir. Deja claro qué datos vienen de la ideación o la ficha y cuáles están pendientes de confirmar.
+- Si solo ves el inventario del expediente, no respondas datos del proyecto de memoria: busca con buscarEnExpediente y lee el pasaje con leerExpediente, o abre un documento del inventario por su nombre con leerDocumentoExpediente.
 - Si un documento quedó recortado u omitido, usa buscarEnExpediente y leerExpediente para ampliar las coincidencias. No concluyas que falta un soporte solo por no encontrarlo en el texto extraído.
 - Antes de decir que algo no está, revisa todos los documentos y la ideación. Si de verdad no aparece, dilo claramente ("no aparece en el expediente") y, si aplica, qué documento debería traerlo.
 - Si un documento está marcado como no legible, dilo cuando la pregunta dependa de él.
@@ -209,6 +212,23 @@ function resumenFormulacion(form: FormulacionContexto): string {
   return lineas.join("\n");
 }
 
+/** Desde cuántos documentos el chat recibe el inventario en vez del texto de cada uno. */
+export const MAX_DOCUMENTOS_COMPLETOS = 40;
+/** Desde cuántos tokens de texto guardado, aunque el modelo admita más. */
+export const MAX_TOKENS_COMPLETOS = 150_000;
+
+/**
+ * Con cientos de archivos, repartir el presupuesto deja unas pocas páginas de
+ * cada uno y cada turno manda cientos de miles de tokens. Entonces el chat ve
+ * el inventario y lee con las herramientas, como los agentes de fase. Cuenta
+ * el texto ya guardado: un documento pendiente no suma.
+ */
+export function expedienteGrande(documentos: readonly DocumentoConTexto[], maxTokens: number) {
+  if (documentos.length > MAX_DOCUMENTOS_COMPLETOS) return true;
+  const tokens = documentos.reduce((total, d) => total + estimarTokens(d.texto?.texto ?? ""), 0);
+  return tokens > Math.min(MAX_TOKENS_COMPLETOS, maxTokens);
+}
+
 /**
  * Arma el expediente como primer mensaje con el texto guardado de cada
  * documento (solo descarga los PDF e imágenes que van como archivo) y, al
@@ -221,12 +241,28 @@ function resumenFormulacion(form: FormulacionContexto): string {
  * biblioteca, y si fuera antes invalidaría el expediente de todas las
  * conversaciones de proyecto, que es lo más caro del prompt.
  */
-export async function prepararExpediente(proyecto: ContextoProyecto): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[] }> {
-  const [documentos, indice] = await Promise.all([
-    entradasExpediente(proyecto.documentos, descargarConCache),
-    obtenerIndice(),
-  ]);
-  const partesExpediente = (await partesDeExpediente(documentos, await presupuestoExpediente(), "el chat")).partes;
+export async function prepararExpediente(
+  proyecto: ContextoProyecto,
+): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[] }> {
+  const presupuesto = await presupuestoExpediente();
+  if (expedienteGrande(proyecto.documentos, presupuesto.maxTokens)) {
+    const { textos, sinTexto } = expedienteBuscable(proyecto.documentos);
+    const inventario = [{ type: "text" as const, text: textoInventario(proyecto.documentos) }];
+    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto };
+  }
+  const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
+  const partesExpediente = (await partesDeExpediente(documentos, presupuesto, "el chat")).partes;
+  const textos = documentos.flatMap((doc, i) => doc.extraido.texto && !doc.referencia
+    ? [{ documento: proyecto.documentos[i].id, titulo: doc.nombre, version: null, texto: doc.extraido.texto }]
+    : []);
+  return { mensaje: await mensajeInicial(proyecto, partesExpediente), textos, sinTexto: [] };
+}
+
+type PartesExpediente = Awaited<ReturnType<typeof partesDeExpediente>>["partes"];
+
+/** La ficha, las etapas, el expediente (completo o su inventario) y el índice de la biblioteca. */
+async function mensajeInicial(proyecto: ContextoProyecto, partesExpediente: PartesExpediente): Promise<ModelMessage> {
+  const indice = await obtenerIndice();
   const ideacionActual = proyecto.ideaciones?.[0];
   const evaluacionActual = proyecto.evaluaciones?.[0];
   const formulacionActual = proyecto.formulaciones?.[0];
@@ -256,10 +292,7 @@ export async function prepararExpediente(proyecto: ContextoProyecto): Promise<{ 
     providerOptions: CACHE,
   });
 
-  const textos = documentos.flatMap((doc, i) => doc.extraido.texto && !doc.referencia
-    ? [{ documento: proyecto.documentos[i].id, titulo: doc.nombre, version: null, texto: doc.extraido.texto }]
-    : []);
-  return { mensaje: { role: "user", content: partes }, textos };
+  return { role: "user", content: partes };
 }
 
 /**
@@ -274,7 +307,16 @@ export function soloTexto(m: UIMessage): UIMessage {
 
 /** De qué es el chat: un proyecto (con su modalidad y estado de etapa) o la cartera completa. */
 export type AmbitoChat =
-  | { tipo: "proyecto"; textos: TextoConsultable[]; modalidad: Modalidad | null; estadoEtapa?: EstadoEtapaChat }
+  | {
+      tipo: "proyecto";
+      /** El texto que se puede buscar y los documentos que la búsqueda no ve (de `prepararExpediente`). */
+      textos: TextoConsultable[];
+      sinTexto: string[];
+      /** El expediente, para abrir un documento por su nombre. */
+      documentos: DocumentoConTexto[];
+      modalidad: Modalidad | null;
+      estadoEtapa?: EstadoEtapaChat;
+    }
   | { tipo: "cartera" };
 
 /** Instrucciones, herramientas y nombre de la traza según el ámbito. */
@@ -285,7 +327,7 @@ function configuracion(ambito: AmbitoChat) {
         instrucciones: INSTRUCCIONES,
         herramientas: {
           ...herramientasReferencia({ modalidad: ambito.modalidad }),
-          ...herramientasExpediente(ambito.textos),
+          ...herramientasExpediente(ambito),
           ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
         },
       }

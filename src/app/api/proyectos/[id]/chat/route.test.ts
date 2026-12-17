@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   m.obtenerContexto.mockResolvedValue({ id: PROYECTO_ID, documentos: [] });
   m.asegurarConversacion.mockResolvedValue(true);
-  m.prepararExpediente.mockResolvedValue({ mensaje: { role: "user", content: [] }, textos: [] });
+  m.prepararExpediente.mockResolvedValue({ mensaje: { role: "user", content: [] }, textos: [], sinTexto: [] });
   m.listarMensajes.mockResolvedValue([]);
   m.responder.mockResolvedValue({ respuesta: new Response("ok"), terminado: Promise.resolve() });
 });

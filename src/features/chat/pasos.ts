@@ -48,6 +48,10 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
         return "Buscando en el expediente";
       case "leerExpediente":
         return "Leyendo un documento del expediente";
+      case "leerDocumentoExpediente": {
+        const documento = texto(campo(salida, "documento")) ?? texto(campo(entrada, "documento"));
+        return documento ? `Leyendo ${documento}` : "Leyendo un documento del expediente";
+      }
       case "buscarEnReferencia": {
         const consulta = texto(campo(entrada, "consulta"));
         return consulta ? `Buscando "${consulta}" en la biblioteca` : "Buscando en la biblioteca";

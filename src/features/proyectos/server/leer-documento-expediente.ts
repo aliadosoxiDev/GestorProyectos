@@ -2,18 +2,20 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
-import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
-import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import type { TextoConsultable } from "@/lib/ai/recuperacion";
-import type { Lectura } from "../domain/soportes";
 import { descargarDocumento } from "@/lib/storage";
+import { normalizarNombre } from "../domain/organizar-expediente";
+import { entradasExpediente, type DocumentoConTexto } from "./textos-expediente";
 
 /** Hasta cuántos candidatos se devuelven cuando un nombre parcial coincide con varios documentos. */
 const MAX_CANDIDATOS = 12;
 
 const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
+
+/** Lo que devuelve una lectura del expediente: el tramo leído y el nombre del documento. */
+export type LecturaExpediente = { documento: string } & ReturnType<typeof leerTramo>;
 
 /**
  * Cómo se busca un documento por el nombre que escribió Hugo: exacto, sin
@@ -40,13 +42,22 @@ export function documentoPorNombre<D extends { nombre: string }>(
  * Los textos que Hugo puede buscar: los ya extraídos con la versión vigente
  * del extractor, para que las posiciones coincidan con leerDocumentoExpediente.
  * Las copias de la biblioteca quedan fuera, tienen sus propias herramientas.
+ * `sinTexto` nombra los soportes que la búsqueda no ve (texto pendiente, de
+ * una versión anterior del extractor o ilegible): justo después de subir
+ * cientos de archivos son muchos, y Hugo no debe concluir que algo falta.
  */
-export function textosBuscables(documentos: readonly DocumentoConTexto[]): TextoConsultable[] {
-  return documentos.flatMap((d) =>
-    d.texto?.texto && d.texto.version === VERSION_EXTRACCION && !documentoDeReferencia(d.sha256)
-      ? [{ documento: d.id, titulo: d.nombre, version: null, texto: d.texto.texto }]
-      : [],
-  );
+export function expedienteBuscable(documentos: readonly DocumentoConTexto[]): { textos: TextoConsultable[]; sinTexto: string[] } {
+  const textos: TextoConsultable[] = [];
+  const sinTexto: string[] = [];
+  for (const d of documentos) {
+    if (documentoDeReferencia(d.sha256)) continue;
+    if (d.texto?.texto && d.texto.version === VERSION_EXTRACCION) {
+      textos.push({ documento: d.id, titulo: d.nombre, version: null, texto: d.texto.texto });
+    } else {
+      sinTexto.push(d.nombre);
+    }
+  }
+  return { textos, sinTexto };
 }
 
 /**
@@ -56,7 +67,7 @@ export function textosBuscables(documentos: readonly DocumentoConTexto[]): Texto
  */
 export function herramientaLeerDocumento(
   documentos: readonly DocumentoConTexto[],
-  registrar?: (lectura: Lectura) => void,
+  registrar?: (lectura: LecturaExpediente) => void,
 ) {
   return tool({
     description:

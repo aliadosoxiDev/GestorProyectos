@@ -56,6 +56,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/proyectos/[id]/
     ambito: {
       tipo: "proyecto",
       textos: expediente.textos,
+      sinTexto: expediente.sinTexto,
+      documentos: proyecto.documentos,
       modalidad: proyecto.modalidad,
       estadoEtapa: {
         estadoProyecto: proyecto.estado,

@@ -1,5 +1,5 @@
 import type { FichaDocumento } from "@/db/schema";
-import { CATEGORIAS_EXPEDIENTE, categoriaDocumento, normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
+import { CATEGORIAS_EXPEDIENTE, categoriaDocumento, normalizarNombre } from "./organizar-expediente";
 
 /** Lo que el inventario necesita de cada documento del expediente. */
 export type DocumentoInventario = {

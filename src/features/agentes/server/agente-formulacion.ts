@@ -15,8 +15,8 @@ import type { ContextoFase } from "../data/obtener-contexto-fase";
 import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../domain/edicion";
 import { faseAbierta } from "../domain/fases";
 import { herramientaBuscarEnExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { textoInventario } from "../domain/inventario";
-import { herramientaLeerDocumento, textosBuscables } from "./expediente";
+import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
 import type { registroAccion } from "./conversar-fase";
 
 export const INSTRUCCIONES_FORMULACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Formulación: redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y dejarlo listo para que una persona lo apruebe.
@@ -118,7 +118,7 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
     (formulacion && ediciones.capitulo(formulacion.id, id)) ?? documento?.capitulos.find((c) => c.id === id);
 
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(textosBuscables(contexto.documentos)),
+    buscarEnExpediente: herramientaBuscarEnExpediente(expedienteBuscable(contexto.documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
 
     leerCapitulo: tool({

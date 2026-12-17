@@ -227,8 +227,23 @@ export function recuperarLocal(indice: Indice, consulta: string, max: number) {
 export async function recuperar(
   textos: TextoConsultable[], consulta: string, max = 8, vectorizar?: Vectorizar | null,
 ) {
+  return recuperarEn(indexarTramos(tramosDe(textos)), consulta, max, vectorizar);
+}
+
+/**
+ * Búsqueda sobre un corpus fijo que arma el índice en la primera consulta y lo
+ * reutiliza en las siguientes. Con cientos de archivos, indexar es lo caro: un
+ * turno de Hugo con varias búsquedas no vuelve a fragmentar todo el expediente.
+ */
+export function buscadorDe(textos: TextoConsultable[]) {
+  let indice: Indice | null = null;
+  return (consulta: string, max = 8, vectorizar?: Vectorizar | null) =>
+    recuperarEn((indice ??= indexarTramos(tramosDe(textos))), consulta, max, vectorizar);
+}
+
+async function recuperarEn(indice: Indice, consulta: string, max: number, vectorizar?: Vectorizar | null) {
   const palabras = tokens(consulta);
-  const mejores = candidatos(indexarTramos(tramosDe(textos)), consulta);
+  const mejores = candidatos(indice, consulta);
   let motor = "local";
   if (mejores.length && palabras.length) {
     const generar = vectorizar === undefined ? await proveedor() : vectorizar;

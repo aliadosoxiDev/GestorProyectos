@@ -1,33 +1,68 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { huellaTexto, recuperar, type TextoConsultable } from "@/lib/ai/recuperacion";
+import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
+import { herramientaLeerDocumento } from "./leer-documento-expediente";
+import type { DocumentoConTexto } from "./textos-expediente";
+
+/** Cuántos nombres de documentos sin texto se listan en el aviso. */
+const MAX_SIN_TEXTO_LISTADOS = 10;
+
+/** El aviso de los documentos que la búsqueda no vio, o nada si los vio todos. */
+function avisoSinTexto(sinTexto: readonly string[]) {
+  if (!sinTexto.length) return {};
+  const listados = sinTexto.slice(0, MAX_SIN_TEXTO_LISTADOS).join(", ");
+  const resto = sinTexto.length > MAX_SIN_TEXTO_LISTADOS ? ` y ${sinTexto.length - MAX_SIN_TEXTO_LISTADOS} más` : "";
+  return {
+    documentosSinTexto:
+      `${sinTexto.length} ${sinTexto.length === 1 ? "documento no entró" : "documentos no entraron"} en la búsqueda porque no tienen texto extraído o legible: ${listados}${resto}. ` +
+      "Si la pregunta depende de ellos, ábrelos con leerDocumentoExpediente antes de decir que algo no está.",
+  };
+}
 
 /**
  * Búsqueda BM25 en el texto extraído del expediente. La usan el chat de
  * proyecto y los agentes de fase: con cientos de archivos es la forma de
- * encontrar un dato sin abrirlos uno por uno.
+ * encontrar un dato sin abrirlos uno por uno. El índice se arma en la primera
+ * búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son los
+ * documentos que la búsqueda no ve (ver `expedienteBuscable`).
  */
-export function herramientaBuscarEnExpediente(textos: TextoConsultable[]) {
+export function herramientaBuscarEnExpediente({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+  const buscadores = new Map<string, ReturnType<typeof buscadorDe>>();
   return tool({
-    description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa.",
+    description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. Si trae documentosSinTexto, esos archivos no se buscaron.",
     inputSchema: z.object({
       consulta: z.string().trim().min(2).max(300),
       documento: z.string().optional().describe("Id exacto de una búsqueda anterior o nombre de archivo"),
     }),
     execute: async ({ consulta, documento }) => {
-      const disponibles = textos.filter((t) => !documento || t.documento === documento || t.titulo === documento);
-      if (!disponibles.length) return { resultados: [], aviso: "No hay texto extraído para esa selección en este expediente" };
-      return recuperar(disponibles, consulta);
+      const fuera = avisoSinTexto(documento ? sinTexto.filter((n) => n === documento) : sinTexto);
+      const clave = documento ?? "";
+      let buscar = buscadores.get(clave);
+      if (!buscar) {
+        const disponibles = textos.filter((t) => !documento || t.documento === documento || t.titulo === documento);
+        if (!disponibles.length) return { resultados: [], aviso: "No hay texto extraído para esa selección en este expediente", ...fuera };
+        buscar = buscadorDe(disponibles);
+        buscadores.set(clave, buscar);
+      }
+      return { ...(await buscar(consulta)), ...fuera };
     },
   });
 }
 
-/** Solo tiene acceso a la instantánea que se preparó para este turno del proyecto. */
-export function herramientasExpediente(textos: TextoConsultable[]) {
+/**
+ * Las herramientas del expediente en el chat de proyecto. Buscar y ampliar
+ * trabajan sobre la instantánea que se preparó para el turno. Leer por nombre
+ * sirve para abrir un documento del inventario o uno que no tenía texto.
+ */
+export function herramientasExpediente({ textos, sinTexto = [], documentos }: {
+  textos: TextoConsultable[];
+  sinTexto?: readonly string[];
+  documentos: readonly DocumentoConTexto[];
+}) {
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(textos),
+    buscarEnExpediente: herramientaBuscarEnExpediente({ textos, sinTexto }),
     leerExpediente: tool({
       description: "Amplía una coincidencia de buscarEnExpediente. Usa el id de documento, la huella y desde del resultado. Si hay siguiente puedes continuar desde ahí.",
       inputSchema: z.object({
@@ -39,5 +74,6 @@ export function herramientasExpediente(textos: TextoConsultable[]) {
         return { documento, titulo: doc.titulo, huella, ...leerTramo(doc.texto, { desde, max: 12000 }) };
       },
     }),
+    leerDocumentoExpediente: herramientaLeerDocumento(documentos),
   };
 }

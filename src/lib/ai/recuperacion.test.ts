@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fragmentar, huellaTexto, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
+import { buscadorDe, fragmentar, huellaTexto, objetoCompatible, recuperar, terminosSinCobertura } from "./recuperacion";
 
 vi.mock("@/env", () => ({ env: { EMBEDDINGS_URL: "http://localhost:8080/v1/embeddings", EMBEDDINGS_MODELO: "prueba" } }));
 afterEach(() => vi.unstubAllGlobals());
@@ -53,4 +53,14 @@ it("reporta solo palabras ausentes de todos los resultados, por término y por c
   expect(terminosSinCobertura("cualquier cosa", [])).toEqual([]);
   const { sinCobertura } = await recuperar([doc], "pupitres de madera", 8, null);
   expect(sinCobertura).toEqual(["madera"]);
+});
+
+it("el buscador indexa en la primera consulta y reutiliza ese índice", async () => {
+  const textos = [doc];
+  const buscar = buscadorDe(textos);
+  expect((await buscar("pupitres", 8, null)).resultados).toHaveLength(1);
+  // Un texto que llega después no entra: el índice ya se armó.
+  textos.push({ ...doc, documento: "b", texto: "Pupitres nuevos" });
+  expect((await buscar("pupitres", 8, null)).resultados).toHaveLength(1);
+  expect((await buscadorDe(textos)("pupitres", 8, null)).resultados).toHaveLength(2);
 });

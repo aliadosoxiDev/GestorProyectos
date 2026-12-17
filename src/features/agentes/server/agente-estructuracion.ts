@@ -19,8 +19,8 @@ import type { RegistroEdiciones } from "../domain/edicion";
 import { faseAbierta } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
 import { herramientaBuscarEnExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { textoInventario } from "../domain/inventario";
-import { herramientaLeerDocumento, textosBuscables } from "./expediente";
+import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
 import type { registroAccion } from "./conversar-fase";
 
 export const INSTRUCCIONES_ESTRUCTURACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Estructuración: reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos de la modalidad antes de pasar a Formulación.
@@ -151,7 +151,7 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
   };
 
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(textosBuscables(contexto.documentos)),
+    buscarEnExpediente: herramientaBuscarEnExpediente(expedienteBuscable(contexto.documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos, (lectura) => lecturas.push(lectura)),
 
     leerRequisitos: tool({

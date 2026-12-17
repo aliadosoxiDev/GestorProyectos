@@ -58,13 +58,18 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, y `leerDocumentoExpediente`, en
   tramos y con el texto que se extrajo al subir cada documento) y
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
-- El contexto no trae el texto del expediente sino su inventario (`domain/inventario.ts`): los
+- El contexto no trae el texto del expediente sino su inventario (`proyectos/domain/inventario.ts`): los
   documentos por categoría con el resumen y los municipios de la ficha de clasificación. Los
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
   línea con sus variantes. Con cientos de archivos Hugo ve de qué está hecho el expediente y
   busca el dato en vez de abrir archivos por el nombre.
-- `leerDocumentoExpediente` acepta el nombre sin tildes, mayúsculas ni extensión. Si una parte
-  del nombre coincide con varios documentos no abre ninguno: devuelve los candidatos.
+- `leerDocumentoExpediente` (`proyectos/server/leer-documento-expediente.ts`) acepta el nombre sin
+  tildes, mayúsculas ni extensión. Si una parte del nombre coincide con varios documentos no abre
+  ninguno: devuelve los candidatos.
+- `buscarEnExpediente` arma el índice en la primera búsqueda del turno y lo reutiliza. Busca solo
+  en el texto ya extraído con la versión vigente del extractor. Los documentos que quedan fuera
+  (pendientes o ilegibles) se nombran en `documentosSinTexto` para que Hugo los abra antes de decir
+  que algo no está.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.
