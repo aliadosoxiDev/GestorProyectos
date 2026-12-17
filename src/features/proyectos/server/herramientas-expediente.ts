@@ -1,17 +1,15 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
-import { leerTramo } from "@/features/referencia/server/consulta-referencia";
+import { buscadorDe } from "@/lib/ai/recuperacion";
 import { normalizarNombre } from "../domain/organizar-expediente";
 import { calcularTabla, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
 import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
-import { buscarFragmentos, type VersionIndexada } from "./buscar-fragmentos";
-import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
-import type { DocumentoConTexto } from "./textos-expediente";
-
-/** Lo que se puede consultar: los textos del turno, los documentos sin texto y, si todos están indexados, sus versiones en Postgres. */
-type Buscable = { textos: TextoConsultable[]; sinTexto?: readonly string[]; indexadas?: readonly VersionIndexada[] };
+import { buscarFragmentos } from "./buscar-fragmentos";
+import {
+  documentoPorNombre, herramientaLeerDocumento,
+  type DocumentoConMetadatos, type ExpedienteBuscable, type VersionBuscable,
+} from "./leer-documento-expediente";
 
 /** Cuántos nombres de documentos sin texto se listan en el aviso. */
 const MAX_SIN_TEXTO_LISTADOS = 10;
@@ -36,28 +34,27 @@ function avisoSinTexto(sinTexto: readonly string[]) {
  * primera búsqueda del turno y se reutiliza en las siguientes. `sinTexto` son
  * los documentos que la búsqueda no ve (ver `expedienteBuscable`).
  */
-export function herramientaBuscarEnExpediente({ textos, sinTexto = [], indexadas }: Buscable) {
-  const buscadores = new Map<string, ReturnType<typeof buscadorDe>>();
-  const indexadaDe = new Map(indexadas?.map((v) => [v.documento, v]));
+export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, textos }: ExpedienteBuscable) {
+  const buscadores = new Map<string, Promise<ReturnType<typeof buscadorDe>>>();
   /** El buscador de una selección: en Postgres, o en memoria indexado la primera vez y reutilizado en el turno. */
-  function buscarCon(clave: string, seleccion: TextoConsultable[]) {
+  function buscarCon(clave: string, seleccion: VersionBuscable[]) {
     if (indexadas) {
-      const versiones = clave ? [indexadaDe.get(clave)!] : indexadas;
-      return (consulta: string) => buscarFragmentos(versiones, consulta);
+      const ids = new Set(seleccion.map((v) => v.versionId));
+      return (consulta: string) => buscarFragmentos(indexadas.filter((v) => ids.has(v.versionId)), consulta);
     }
     let buscar = buscadores.get(clave);
-    if (!buscar) buscadores.set(clave, (buscar = buscadorDe(seleccion)));
-    return buscar;
+    if (!buscar) buscadores.set(clave, (buscar = textos(seleccion).then((cargados) => buscadorDe(cargados))));
+    return async (consulta: string) => (await buscar)(consulta);
   }
   // Los mismos nombres que acepta leerDocumentoExpediente (sin tildes, sin
   // extensión o una parte), más el id de un resultado anterior.
   const elegibles = [
-    ...textos.map((t) => ({ nombre: t.titulo, texto: t as TextoConsultable | null })),
-    ...sinTexto.map((nombre) => ({ nombre, texto: null })),
+    ...buscables.map((v) => ({ nombre: v.titulo, version: v as VersionBuscable | null })),
+    ...sinTexto.map((nombre) => ({ nombre, version: null })),
   ];
   function elegirDocumento(documento: string) {
-    const porId = textos.find((t) => t.documento === documento);
-    return porId ? { doc: { nombre: porId.titulo, texto: porId } } : documentoPorNombre(elegibles, documento);
+    const porId = buscables.find((v) => v.documento === documento);
+    return porId ? { doc: { nombre: porId.titulo, version: porId } } : documentoPorNombre(elegibles, documento);
   }
   return tool({
     description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. Si trae documentosSinTexto, esos archivos no se buscaron.",
@@ -67,8 +64,8 @@ export function herramientaBuscarEnExpediente({ textos, sinTexto = [], indexadas
     }),
     execute: async ({ consulta, documento }) => {
       if (!documento) {
-        if (!textos.length) return { resultados: [], aviso: "No hay texto extraído en este expediente", ...avisoSinTexto(sinTexto) };
-        return { ...(await buscarCon("", textos)(consulta)), ...avisoSinTexto(sinTexto) };
+        if (!buscables.length) return { resultados: [], aviso: "No hay texto extraído en este expediente", ...avisoSinTexto(sinTexto) };
+        return { ...(await buscarCon("", buscables)(consulta)), ...avisoSinTexto(sinTexto) };
       }
       const elegido = elegirDocumento(documento);
       if ("candidatos" in elegido) {
@@ -76,9 +73,9 @@ export function herramientaBuscarEnExpediente({ textos, sinTexto = [], indexadas
           ? { resultados: [], aviso: "Ese nombre coincide con varios documentos. Elige uno y pásalo completo, o busca sin documento.", candidatos: elegido.candidatos }
           : { resultados: [], aviso: "Ese documento no está en el expediente. Usa un nombre del inventario o busca sin documento." };
       }
-      const { texto, nombre } = elegido.doc;
-      if (!texto) return { resultados: [], ...avisoSinTexto([nombre]) };
-      return buscarCon(texto.documento, [texto])(consulta);
+      const { version, nombre } = elegido.doc;
+      if (!version) return { resultados: [], ...avisoSinTexto([nombre]) };
+      return buscarCon(version.versionId, [version])(consulta);
     },
   });
 }
@@ -111,13 +108,32 @@ function documentosQueContienen<D extends { nombre: string }>(documentos: readon
 }
 
 /**
+ * Los documentos con texto cuyo nombre contiene lo pedido, con su texto
+ * leído de Postgres (hasta `MAX_DOCUMENTOS_TABLAS`), los que quedan fuera por
+ * ese tope y los del nombre que no tienen texto.
+ */
+async function documentosConTexto({ buscables, sinTexto, textos }: ExpedienteBuscable, documentos: string) {
+  const elegidos = documentosQueContienen(buscables.map((v) => ({ nombre: v.titulo, version: v })), documentos);
+  const dentro = elegidos.slice(0, MAX_DOCUMENTOS_TABLAS);
+  const leidos = new Map((await textos(dentro.map((e) => e.version))).map((t) => [t.documento, t.texto]));
+  return {
+    elegidos: dentro.flatMap((e) => {
+      const texto = leidos.get(e.version.documento);
+      return texto ? [{ nombre: e.nombre, texto }] : [];
+    }),
+    fuera: elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre),
+    sinTexto: documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre),
+  };
+}
+
+/**
  * Todas las tablas que coinciden con un encabezado, en un documento o en una
  * serie completa (todas las encuestas por municipio). La búsqueda devuelve
  * ocho fragmentos y una lectura 30.000 caracteres: para contar o comparar
  * respuestas de formularios repetidos Hugo veía solo una parte y la daba por
  * el total. Las filas vacías se quitan.
  */
-export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+export function herramientaTablasExpediente(expediente: ExpedienteBuscable) {
   return tool({
     description:
       "Devuelve completas todas las tablas que coinciden con un encabezado, en un documento o en todos los que comparten una parte del nombre (por ejemplo, todas las encuestas por municipio). " +
@@ -132,8 +148,7 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
       filas: z.string().trim().min(2).max(200).optional().describe("Para tablas largas, como una hoja de cálculo: solo el encabezado y las filas que contienen estas palabras (por ejemplo 'LA VIRGINIA')."),
     }),
     execute: async ({ documentos, encabezado, filas }) => {
-      const elegidos = documentosQueContienen(textos.map((t) => ({ nombre: t.titulo, texto: t })), documentos);
-      const sinTextoElegidos = documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre);
+      const { elegidos, fuera, sinTexto: sinTextoElegidos } = await documentosConTexto(expediente, documentos);
       if (!elegidos.length) {
         return sinTextoElegidos.length
           ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
@@ -144,14 +159,14 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
       const sinFilas: string[] = [];
       const pendientes: string[] = [];
       let usados = 0;
-      for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
-        const tablas = tablasCon(texto.texto, encabezado, filas);
-        if (!tablas.length && filas && tablasCon(texto.texto, encabezado).length) {
+      for (const { nombre, texto } of elegidos) {
+        const tablas = tablasCon(texto, encabezado, filas);
+        if (!tablas.length && filas && tablasCon(texto, encabezado).length) {
           sinFilas.push(nombre);
           continue;
         }
         if (!tablas.length) {
-          const { tablas: total, encabezados } = encabezadosDe(texto.texto);
+          const { tablas: total, encabezados } = encabezadosDe(texto);
           sinTablas.push(total ? { documento: nombre, tablas: total, encabezados } : { documento: nombre, tablas: 0 });
           continue;
         }
@@ -164,7 +179,7 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
         usados += largo;
         resultado.push({ documento: nombre, tablas });
       }
-      pendientes.push(...elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre));
+      pendientes.push(...fuera);
       return {
         documentos: resultado,
         ...(sinFilas.length && { sinFilas, avisoFilas: avisoSinFilas(filas!, sinFilas) }),
@@ -233,7 +248,7 @@ function totalDe(resultados: ResultadoCalculo[]) {
  * un encabezado, en un documento o en una serie. Hugo sumaba leyendo las
  * filas y se equivocaba en columnas largas.
  */
-export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: TextoConsultable[]; sinTexto?: readonly string[] }) {
+export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
   return tool({
     description:
       "Cuenta, suma o agrupa filas de tablas del expediente y devuelve el resultado calculado: úsala siempre para totales, conteos o promedios en vez de sumar tú. " +
@@ -253,8 +268,7 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
       listar: nombreColumna.optional().describe("Columna cuyos valores se listan de las filas contadas (por ejemplo Sede). Sin ella, la primera."),
     }),
     execute: async ({ documentos, encabezado, ...pedido }) => {
-      const elegidos = documentosQueContienen(textos.map((t) => ({ nombre: t.titulo, texto: t })), documentos);
-      const sinTextoElegidos = documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre);
+      const { elegidos, fuera, sinTexto: sinTextoElegidos } = await documentosConTexto(expediente, documentos);
       if (!elegidos.length) {
         return sinTextoElegidos.length
           ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
@@ -265,8 +279,8 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
       const sinFilas: string[] = [];
       const calculadas: { columnas: string[]; resultado: ResultadoCalculo }[] = [];
       let conError = 0;
-      for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
-        const tablas = sinRepetir(tablasEnCeldas(texto.texto, encabezado));
+      for (const { nombre, texto } of elegidos) {
+        const tablas = sinRepetir(tablasEnCeldas(texto, encabezado));
         if (!tablas.length) {
           sinTablas.push(nombre);
           continue;
@@ -287,7 +301,6 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
           }),
         });
       }
-      const fuera = elegidos.slice(MAX_DOCUMENTOS_TABLAS).map((d) => d.nombre);
       const avisos = avisosTotal(calculadas, conError);
       return {
         documentos: porDocumento,
@@ -302,34 +315,33 @@ export function herramientaCalcularTablas({ textos, sinTexto = [] }: { textos: T
   });
 }
 
-/** Buscar, leer y calcular tablas sobre el mismo texto. Los agentes de fase y el chat las comparten. */
-export function herramientasBusquedaExpediente(buscable: Buscable) {
+/** Buscar y calcular tablas sobre el mismo expediente. Los agentes de fase y el chat las comparten. */
+export function herramientasBusquedaExpediente(expediente: ExpedienteBuscable) {
   return {
-    buscarEnExpediente: herramientaBuscarEnExpediente(buscable),
-    leerTablasExpediente: herramientaTablasExpediente(buscable),
-    calcularTablasExpediente: herramientaCalcularTablas(buscable),
+    buscarEnExpediente: herramientaBuscarEnExpediente(expediente),
+    leerTablasExpediente: herramientaTablasExpediente(expediente),
+    calcularTablasExpediente: herramientaCalcularTablas(expediente),
   };
 }
 
 /**
- * Las herramientas del expediente en el chat de proyecto. Buscar y ampliar
- * trabajan sobre la instantánea que se preparó para el turno. Leer por nombre
- * sirve para abrir un documento del inventario o uno que no tenía texto.
+ * Las herramientas del expediente en el chat de proyecto. Ampliar lee de
+ * Postgres solo el tramo pedido. Leer por nombre sirve para abrir un
+ * documento del inventario o uno que no tenía texto.
  */
-export function herramientasExpediente({ textos, sinTexto = [], indexadas, documentos }: Buscable & {
-  documentos: readonly DocumentoConTexto[];
-}) {
+export function herramientasExpediente({ documentos, ...expediente }: ExpedienteBuscable & { documentos: readonly DocumentoConMetadatos[] }) {
   return {
-    ...herramientasBusquedaExpediente({ textos, sinTexto, indexadas }),
+    ...herramientasBusquedaExpediente(expediente),
     leerExpediente: tool({
       description: "Amplía una coincidencia de buscarEnExpediente. Usa el id de documento, la huella y desde del resultado. Si hay siguiente puedes continuar desde ahí.",
       inputSchema: z.object({
         documento: z.string(), huella: z.string(), desde: z.number().int().nonnegative(),
       }),
       execute: async ({ documento, huella, desde }) => {
-        const doc = textos.find((t) => t.documento === documento);
-        if (!doc || huellaTexto(doc.texto) !== huella) return { aviso: "Documento ausente o modificado. Repite la búsqueda en el expediente" };
-        return { documento, titulo: doc.titulo, huella, ...leerTramo(doc.texto, { desde, max: 12000 }) };
+        const version = expediente.buscables.find((v) => v.documento === documento);
+        const lectura = version && version.huella === huella ? await expediente.leer(version, { desde, max: 12000 }) : null;
+        if (!version || !lectura) return { aviso: "Documento ausente o modificado. Repite la búsqueda en el expediente" };
+        return { documento, titulo: version.titulo, huella, ...lectura };
       },
     }),
     leerDocumentoExpediente: herramientaLeerDocumento(documentos),

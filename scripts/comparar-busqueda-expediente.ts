@@ -12,7 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { expedienteConTexto } from "../src/db/expediente";
+import { expedienteConMetadatos } from "../src/db/expediente";
 import { buscarFragmentos } from "../src/features/proyectos/server/buscar-fragmentos";
 import { expedienteBuscable } from "../src/features/proyectos/server/leer-documento-expediente";
 import { buscadorDe, type Tramo } from "../src/lib/ai/recuperacion";
@@ -47,11 +47,12 @@ async function main() {
   if (!proyectoId) throw new Error("Falta el proyecto: pasa un archivo de casos o --proyecto <id>");
   const consultas = [...(casos?.preguntas.map((p) => p.pregunta) ?? []), ...CONSULTAS_HUGO, ...(values.consulta ?? [])];
 
-  let inicio = Date.now();
-  const documentos = await expedienteConTexto(proyectoId);
-  const cargar = Date.now() - inicio;
-  const { textos, indexadas } = expedienteBuscable(documentos);
+  const expediente = expedienteBuscable(await expedienteConMetadatos(proyectoId));
+  const { indexadas } = expediente;
   if (!indexadas) throw new Error("Hay textos sin indexar: corre pnpm expediente:indexar");
+  let inicio = Date.now();
+  const textos = await expediente.textos(expediente.buscables);
+  const cargar = Date.now() - inicio;
   const caracteres = textos.reduce((t, x) => t + x.texto.length, 0);
   console.log(`${textos.length} textos, ${(caracteres / 1e6).toFixed(1)} millones de caracteres, cargados en ${cargar} ms.`);
 

@@ -12,8 +12,9 @@ inventario por categoría que usan los agentes de fase (`src/features/proyectos/
 y consulta con `buscarEnExpediente`, `leerExpediente` y `leerDocumentoExpediente`. Lo decide
 `expedienteGrande` en `src/features/chat/server/responder.ts`. Repartir el presupuesto entre
 cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba cientos de miles
-de tokens. En este modo no se extrae nada al preparar el turno: se busca en el texto ya guardado
-y `leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Como todo el texto
+de tokens. En este modo no se extrae ni se carga texto al preparar el turno (ver
+[el turno sin texto](#turno-sin-texto)): se busca en el texto ya guardado y
+`leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Como todo el texto
 llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EXPEDIENTE_GRANDE`).
 `pnpm eval:chat` mide este modo con preguntas de respuesta conocida (ver
 [la guía](../operaciones/eval-chat.md)).
@@ -21,7 +22,7 @@ llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EX
 ## Consulta por tramos
 
 En el chat de proyecto, `src/features/proyectos/server/herramientas-expediente.ts` ofrece
-`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno, y
+`buscarEnExpediente` y `leerExpediente` sobre el texto guardado, y
 `leerDocumentoExpediente` para abrir un documento por su nombre. Los agentes de
 fase usan la misma `buscarEnExpediente` y leen con `leerDocumentoExpediente` desde la
 posición del resultado (ver `docs/producto/agentes-de-fase.md`). La búsqueda
@@ -181,8 +182,33 @@ entre 30 y 500 ms por búsqueda. Frente a la búsqueda en memoria anterior, en 1
 Una consulta sin términos (solo palabras de menos de tres letras o vacías) no devuelve nada. En
 memoria podía devolver los fragmentos con la frase literal.
 
-La lectura (`leerExpediente`, `leerDocumentoExpediente`) y las tablas todavía usan el texto cargado
-en el turno. El paso siguiente está en [el plan](../planes/2026-12-expediente-indexado-en-postgres.md).
+## Turno sin texto
+
+El chat de proyecto (`obtenerContexto`) y los agentes de fase (`obtenerContextoFase`) cargan el
+expediente con `expedienteConMetadatos` (`src/db/expediente.ts`): estado, versión del extractor,
+ficha, huella, `caracteres` e índice de cada texto, sin el texto. `expedienteGrande` decide con
+`caracteres`. Con Risaralda, preparar el turno pasó de 730 ms, 77 MB de memoria y 58 MB leídos de
+Postgres a 6 ms, 2 MB y 0,1 MB (base local).
+
+`expedienteBuscable` (`src/features/proyectos/server/leer-documento-expediente.ts`) arma lo que
+consultan las herramientas: las versiones buscables, los documentos sin texto, las versiones
+indexadas y dos lectores. Cada herramienta lee solo lo que pide:
+
+- `buscarEnExpediente`: Postgres (`buscarFragmentos`). Si falta un índice, carga los textos
+  buscables una vez en el turno y busca en memoria.
+- `leerExpediente` y `leerDocumentoExpediente` con `desde`: el tramo con `tramoDeTexto`, que trae
+  de Postgres el pedazo, el carácter anterior, el largo y la página de inicio. `lecturaDeParte`
+  (`consulta-referencia.ts`) arma con eso la misma lectura que `leerTramo` con el texto entero.
+- `leerDocumentoExpediente` con `desdeTexto`: el texto de ese documento, para encontrar la frase.
+- `leerTablasExpediente` y `calcularTablasExpediente`: el texto de los documentos elegidos por
+  nombre (hasta 40), una vez por turno.
+
+Con un expediente chico el chat manda el texto completo, así que lo carga (`conTextoGuardado`) y
+las herramientas reutilizan ese texto en vez de volver a leerlo.
+
+Una sola herramienta todavía puede leer mucho: `leerTablasExpediente` sobre un libro con
+catálogos carga sus 11 millones de caracteres. La [parte B del plan](../planes/2026-12-expediente-indexado-en-postgres.md)
+lo cambia por celdas guardadas.
 
 ## Presupuesto
 

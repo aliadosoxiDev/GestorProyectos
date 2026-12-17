@@ -1,9 +1,10 @@
 import "server-only";
-import type { DocumentoExpedienteConTexto } from "@/db/expediente";
+import type { DocumentoExpedienteConMetadatos, DocumentoExpedienteConTexto } from "@/db/expediente";
 import { documentoDeReferencia, nombreReferencia } from "@/features/referencia/server/referencia";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
+import { textosDeVersiones } from "../data/textos-de-versiones";
 import { indexarTexto } from "./indexar-texto";
 
 /** La versión de un documento cuyo texto se extrae: el texto se guarda por versión. */
@@ -100,4 +101,14 @@ export async function entradasExpediente(
       });
     }),
   );
+}
+
+/**
+ * Los documentos con el texto guardado de su versión actual, a partir de los
+ * metadatos. Para el chat con un expediente chico, que manda todo el texto:
+ * con uno grande el turno solo lee lo que piden las herramientas.
+ */
+export async function conTextoGuardado(documentos: readonly DocumentoExpedienteConMetadatos[]): Promise<DocumentoConTexto[]> {
+  const textos = new Map((await textosDeVersiones(documentos.flatMap((d) => (d.texto ? [d.versionId] : [])))).map((t) => [t.versionId, t.texto]));
+  return documentos.map((d) => ({ ...d, texto: d.texto && { ...d.texto, texto: textos.get(d.versionId) ?? null } }));
 }

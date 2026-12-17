@@ -5,6 +5,7 @@ import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConText
 
 vi.mock("../data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
 vi.mock("./indexar-texto", () => ({ indexarTexto: vi.fn(async () => 1) }));
+vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
 
 const doc = (i: number, sha256: string | null = null): DocumentoConTexto => ({
   id: `doc-${i}`,

@@ -19,9 +19,12 @@ vi.mock("./modelo-chat", () => ({ modeloChat: vi.fn() }));
 vi.mock("./paso-final", () => ({ pasoFinal: vi.fn() }));
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({
   entradasExpediente: async () => [],
+  conTextoGuardado: async (documentos: unknown[]) => documentos,
 }));
 vi.mock("../data/guardar-mensaje", () => ({ guardarMensaje: vi.fn() }));
 vi.mock("@/features/proyectos/server/buscar-fragmentos", () => ({ buscarFragmentos: vi.fn() }));
+vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
+vi.mock("@/features/proyectos/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 
 const { expedienteGrande, MAX_DOCUMENTOS_COMPLETOS, MAX_TOKENS_COMPLETOS, prepararExpediente } = await import("./responder");
@@ -133,7 +136,8 @@ describe("expediente grande", () => {
   const documento = (i: number, texto: string | null = "Texto del soporte") => ({
     id: `d${i}`, nombre: `ENCUESTA DIAGNÓSTICA_F - Municipio ${i}.docx`, origen: "manual" as const, createdAt: new Date(), versionId: `v${i}`,
     numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null,
-    texto: texto === null ? null : { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 1, texto },
+    // Un turno carga los metadatos: el largo del texto y no el texto.
+    texto: texto === null ? null : { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 1, caracteres: texto.length, huella: "h" },
   });
 
   it("decide por cantidad de documentos o por el texto guardado", () => {
@@ -146,13 +150,13 @@ describe("expediente grande", () => {
 
   it("manda el inventario y deja buscable el texto guardado", async () => {
     const documentos = [...Array.from({ length: MAX_DOCUMENTOS_COMPLETOS }, (_, i) => documento(i)), documento(99, null)];
-    const { mensaje, textos, sinTexto, grande } = await prepararExpediente(proyectoBase({ documentos }));
+    const { mensaje, expediente, grande } = await prepararExpediente(proyectoBase({ documentos }));
     expect(grande).toBe(true);
     const texto = (mensaje.content as Array<{ text?: string }>).map((p) => p.text ?? "").join("\n");
     expect(texto).toContain(`=== EXPEDIENTE (${documentos.length} documentos) ===`);
     expect(texto).toContain("ENCUESTA DIAGNÓSTICA_F - […].docx, 41 archivos");
     expect(texto).not.toContain("Texto del soporte");
-    expect(textos).toHaveLength(MAX_DOCUMENTOS_COMPLETOS);
-    expect(sinTexto).toEqual([documentos.at(-1)!.nombre]);
+    expect(expediente.buscables).toHaveLength(MAX_DOCUMENTOS_COMPLETOS);
+    expect(expediente.sinTexto).toEqual([documentos.at(-1)!.nombre]);
   });
 });

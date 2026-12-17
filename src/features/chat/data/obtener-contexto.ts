@@ -1,7 +1,7 @@
 import "server-only";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { expedienteConTexto } from "@/db/expediente";
+import { expedienteConMetadatos } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, proyectos } from "@/db/schema";
 
 /**
@@ -85,7 +85,7 @@ export async function obtenerContexto(proyectoId: string) {
       },
     },
   }),
-  expedienteConTexto(proyectoId),
+  expedienteConMetadatos(proyectoId),
   ]);
   return proyecto ? { ...proyecto, documentos } : null;
 }

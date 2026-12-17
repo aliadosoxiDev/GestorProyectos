@@ -2,9 +2,9 @@
 
 Con el expediente de Risaralda (222 documentos, 57,9 millones de caracteres, unos 36 millones sin
 duplicados) el chat y los agentes de fase ya consultan con herramientas en vez de recibir el texto.
-Pero cada turno sigue cargando el texto de todos los documentos: `obtenerContexto` y
-`obtenerContextoFase` usan `expedienteConTexto`, y `buscadorDe` arma el índice BM25 en memoria en
-la primera búsqueda. Eso es transferencia desde Postgres, memoria de la función y CPU que crecen
+Pero cada turno seguía cargando el texto de todos los documentos: `obtenerContexto` y
+`obtenerContextoFase` usaban `expedienteConTexto`, y `buscadorDe` armaba el índice BM25 en memoria en
+la primera búsqueda. Eso era transferencia desde Postgres, memoria de la función y CPU que crecen
 con el expediente aunque la respuesta use dos documentos.
 
 Además, `leerTablasExpediente` y `calcularTablasExpediente` reconstruyen las tablas de un Excel
@@ -62,26 +62,21 @@ Cambió respecto de la propuesta inicial:
 - **La comparación es un script** (`pnpm eval:busqueda-expediente`) y no una variante de
   `eval:recuperacion`, que corre en vitest sin base de datos. Resultado: 21 de 21 consultas iguales.
 
-### Leer
+### Leer y turno sin texto (hecho)
 
-- `leerExpediente` valida la huella con la columna nueva y lee 12.000 caracteres por `substring`,
-  con margen para que `leerTramo` corte en límite de línea y diga dónde sigue.
-- `leerDocumentoExpediente` igual, por nombre. Si el documento no tiene texto, extrae como hoy.
-- `leerTablasExpediente` y `calcularTablasExpediente` cargan el texto completo solo de los
-  documentos elegidos por nombre (hasta 40, como ahora). Con la parte B, los Excel dejan de
-  pasar por ahí.
+Lo vigente está en [la arquitectura del expediente](../arquitectura/expediente-en-el-contexto.md#turno-sin-texto).
+Cambió respecto de la propuesta inicial:
 
-### Turno sin texto
+- **La página del tramo la calcula Postgres** (`tramoDeTexto`), con la misma regla que `paginaEn`.
+  `leerTramo` se partió en dos para que `lecturaDeParte` dé la misma lectura con solo el pedazo.
+- **`desdeTexto` sigue cargando el texto de ese documento**: la búsqueda de la frase
+  (`posicionDeTexto`) necesita el texto entero.
+- **Las herramientas reciben un lector y no los textos** (`expedienteBuscable`), que lee de Postgres
+  una vez por turno lo que piden. En el expediente chico el lector parte con los textos ya cargados.
 
-- `src/db/expediente.ts`: `expedienteConMetadatos`, con ficha, estado, versión del extractor,
-  `huella` y `caracteres`, sin `texto`.
-- `obtenerContexto` (chat) y `obtenerContextoFase` lo usan. `expedienteGrande` cuenta con
-  `caracteres`.
-- En un expediente chico (40 documentos o menos y bajo 150.000 tokens) el chat sigue mandando el
-  texto completo: ese camino carga el texto, como ahora, porque lo va a enviar.
-
-Punto de control: `pnpm eval:chat:prod` con el mismo acierto, y en el reporte la memoria y el
-tiempo de preparar el turno antes y después.
+Medición con Risaralda en la base local: preparar el turno pasó de 730 ms, 77 MB de memoria y
+58 MB leídos de Postgres a 6 ms, 2 MB y 0,1 MB. El acierto de `eval:chat` en
+[la guía](../operaciones/eval-chat.md). Falta medirlo con `eval:chat:prod` después del relleno.
 
 ## Parte B: hojas de cálculo en celdas
 
@@ -136,7 +131,7 @@ y los de cotizaciones del acuerdo marco dan lo mismo o mejor, con menos tokens.
    Risaralda hasta que exista.
 2. **Parte A: esquema, indexado y relleno.** Hecho. Las herramientas todavía no cambian.
 3. **Parte A: búsqueda desde Postgres**, comparada con el BM25 en memoria. Hecho.
-4. **Parte A: lectura desde Postgres y turno sin texto** en el chat y en los agentes de fase.
+4. **Parte A: lectura desde Postgres y turno sin texto** en el chat y en los agentes de fase. Hecho.
 5. **Parte B: celdas al extraer y relleno.**
 6. **Parte B: herramientas de tablas sobre celdas.**
 7. **Documentación.** Lo vigente pasa a `docs/arquitectura/expediente-en-el-contexto.md` y este
@@ -153,6 +148,6 @@ Cada paso con `pnpm quality` y `pnpm test:db`, porque todos tocan `data/` o el e
 - **Memoria al extraer libros grandes.** SheetJS carga el libro entero. Con `concurrency: 3` en
   `extraer-texto` puede alcanzar. Si no, una función aparte con concurrencia 1 para libros de más
   de cierto tamaño.
-- **Expedientes a medio indexar.** Con un texto sin índice vigente, el turno busca en memoria
-  (paso 3). En el paso 4 el turno ya no tendrá el texto: entonces el relleno sí debe terminar antes
-  de desplegar, o esas versiones se nombran como sin texto.
+- **Expedientes a medio indexar.** Con un texto sin índice vigente, la búsqueda carga los textos
+  y busca en memoria: más lenta, pero no pierde documentos. Conviene correr el relleno justo
+  después de migrar.

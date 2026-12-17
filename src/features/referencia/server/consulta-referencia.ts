@@ -239,16 +239,38 @@ export function leerTramo(
       inicio = pos;
     }
   }
-  let fin = Math.min(texto.length, inicio + max);
-  if (fin < texto.length) {
-    const salto = texto.lastIndexOf("\n", fin);
-    if (salto > inicio + max / 2) fin = salto + 1;
+  return lecturaDeParte(
+    { texto: texto.slice(inicio, inicio + max + 1), previo: inicio > 0 ? texto[inicio - 1] : "", inicio, total: texto.length, pagina: paginaEn(texto, inicio) },
+    max,
+    avisos,
+  );
+}
+
+/**
+ * Un pedazo de un texto largo, para leer sin tenerlo entero: `texto` empieza
+ * en `inicio` y trae al menos `max + 1` caracteres (o hasta el final), `previo`
+ * es el carácter anterior (o vacío al comienzo), `total` el largo del texto y
+ * `pagina` la de `inicio` como la calcula `paginaEn`.
+ */
+export type ParteDeTexto = { texto: string; previo: string; inicio: number; total: number; pagina: number | null };
+
+/** La lectura de `leerTramo` a partir de un pedazo del texto: da lo mismo que con el texto entero. */
+export function lecturaDeParte(parte: ParteDeTexto, max = CARACTERES_POR_LECTURA, avisos: string[] = []): Lectura {
+  const { inicio, total } = parte;
+  let fin = Math.min(total, inicio + max);
+  if (fin < total) {
+    const salto = parte.texto.lastIndexOf("\n", fin - inicio);
+    if (salto >= 0 && inicio + salto > inicio + max / 2) fin = inicio + salto + 1;
   }
-  const tramo = texto.slice(inicio, fin);
-  const pagIni = paginaEn(texto, inicio);
-  const pagFin = paginaEn(texto, Math.max(inicio, fin - 1));
+  const tramo = parte.texto.slice(0, fin - inicio);
+  // La última marca que termina antes de `fin`, como paginaEn(texto, fin - 1). Con el carácter
+  // previo, una marca al comienzo del pedazo solo cuenta si empieza una línea.
+  const marcas = [...(parte.previo + tramo).matchAll(/^\[Página (\d+)\]$/gm)];
+  const ultima = marcas.at(-1);
+  const pagIni = parte.pagina;
+  const pagFin = fin - 1 > inicio && ultima ? Number(ultima[1]) : pagIni;
   if (inicio > 0) avisos.push("Esta lectura empieza en la mitad del documento: lo anterior se lee con desde=0.");
-  const falta = texto.length - fin;
+  const falta = total - fin;
   if (falta > 0) {
     avisos.push(
       `Faltan ${formatoNumero(falta)} caracteres: llama de nuevo con desde=${fin} antes de concluir que algo no está.`,
@@ -256,7 +278,7 @@ export function leerTramo(
   }
   return {
     texto: tramo,
-    rango: `${formatoNumero(inicio + 1)}-${formatoNumero(fin)} de ${formatoNumero(texto.length)} caracteres`,
+    rango: `${formatoNumero(inicio + 1)}-${formatoNumero(fin)} de ${formatoNumero(total)} caracteres`,
     paginas: pagIni === null ? null : pagIni === pagFin ? `${pagIni}` : `${pagIni} a ${pagFin}`,
     ...(falta > 0 ? { siguiente: fin } : {}),
     ...(avisos.length > 0 ? { aviso: avisos.join(" ") } : {}),

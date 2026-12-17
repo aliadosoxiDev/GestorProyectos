@@ -71,8 +71,8 @@ async function main() {
   const expediente = await prepararExpediente(proyecto);
   const ambito = ambitoProyecto(proyecto, expediente);
   console.log(
-    `${proyecto.nombre}\n${proyecto.documentos.length} documentos, ${expediente.textos.length} con texto buscable, ` +
-      `${expediente.sinTexto.length} sin texto. ${expediente.grande ? "Expediente grande: inventario y herramientas." : "Expediente completo en el contexto."}`,
+    `${proyecto.nombre}\n${proyecto.documentos.length} documentos, ${expediente.expediente.buscables.length} con texto buscable, ` +
+      `${expediente.expediente.sinTexto.length} sin texto${expediente.expediente.indexadas ? ", búsqueda en Postgres" : ", búsqueda en memoria"}. ${expediente.grande ? "Expediente grande: inventario y herramientas." : "Expediente completo en el contexto."}`,
   );
 
   const corridas: Corrida[] = [];

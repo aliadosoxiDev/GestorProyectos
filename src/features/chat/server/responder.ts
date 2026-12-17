@@ -14,7 +14,7 @@ import {
 import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
-import { errorDeContexto, estimarTokens, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { CARACTERES_POR_TOKEN, errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
@@ -25,9 +25,12 @@ import { estadoConEtapa } from "@/features/proyectos/domain/estados";
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
-import { expedienteBuscable } from "@/features/proyectos/server/leer-documento-expediente";
-import type { VersionIndexada } from "@/features/proyectos/server/buscar-fragmentos";
+import { conTextoGuardado, entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import {
+  expedienteBuscable, type DocumentoConMetadatos, type ExpedienteBuscable,
+} from "@/features/proyectos/server/leer-documento-expediente";
+import { huellaTexto } from "@/lib/ai/recuperacion";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
@@ -36,7 +39,6 @@ import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
-import type { TextoConsultable } from "@/lib/ai/recuperacion";
 import { herramientasExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientasEtapa } from "./herramientas-etapa";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
@@ -229,11 +231,11 @@ export const MAX_TOKENS_COMPLETOS = 150_000;
  * Con cientos de archivos, repartir el presupuesto deja unas pocas páginas de
  * cada uno y cada turno manda cientos de miles de tokens. Entonces el chat ve
  * el inventario y lee con las herramientas, como los agentes de fase. Cuenta
- * el texto ya guardado: un documento pendiente no suma.
+ * el texto ya guardado, por su largo y sin cargarlo: un documento pendiente no suma.
  */
-export function expedienteGrande(documentos: readonly DocumentoConTexto[], maxTokens: number) {
+export function expedienteGrande(documentos: readonly DocumentoConMetadatos[], maxTokens: number) {
   if (documentos.length > MAX_DOCUMENTOS_COMPLETOS) return true;
-  const tokens = documentos.reduce((total, d) => total + estimarTokens(d.texto?.texto ?? ""), 0);
+  const tokens = documentos.reduce((total, d) => total + Math.ceil((d.texto?.caracteres ?? 0) / CARACTERES_POR_TOKEN), 0);
   return tokens > Math.min(MAX_TOKENS_COMPLETOS, maxTokens);
 }
 
@@ -251,19 +253,26 @@ export function expedienteGrande(documentos: readonly DocumentoConTexto[], maxTo
  */
 export async function prepararExpediente(
   proyecto: ContextoProyecto,
-): Promise<{ mensaje: ModelMessage; textos: TextoConsultable[]; sinTexto: string[]; indexadas?: VersionIndexada[]; grande: boolean }> {
+): Promise<{ mensaje: ModelMessage; expediente: ExpedienteBuscable; grande: boolean }> {
   const presupuesto = await presupuestoExpediente();
   if (expedienteGrande(proyecto.documentos, presupuesto.maxTokens)) {
-    const { textos, sinTexto, indexadas } = expedienteBuscable(proyecto.documentos);
     const inventario = [{ type: "text" as const, text: textoInventario(proyecto.documentos) }];
-    return { mensaje: await mensajeInicial(proyecto, inventario), textos, sinTexto, indexadas, grande: true };
+    return { mensaje: await mensajeInicial(proyecto, inventario), expediente: expedienteBuscable(proyecto.documentos), grande: true };
   }
-  const documentos = await entradasExpediente(proyecto.documentos, descargarConCache);
+  // Chico: el texto va completo en el contexto, así que se carga y las herramientas lo reutilizan.
+  const conTexto = await conTextoGuardado(proyecto.documentos);
+  const documentos = await entradasExpediente(conTexto, descargarConCache);
   const partesExpediente = (await partesDeExpediente(documentos, presupuesto, "el chat")).partes;
-  const textos = documentos.flatMap((doc, i) => doc.extraido.texto && !doc.referencia
-    ? [{ documento: proyecto.documentos[i].id, titulo: doc.nombre, version: null, texto: doc.extraido.texto }]
-    : []);
-  return { mensaje: await mensajeInicial(proyecto, partesExpediente), textos, sinTexto: [], grande: false };
+  // Lo recién extraído también se puede buscar, aunque no se haya guardado.
+  const extraidos = conTexto.map((d, i) => {
+    const { texto, estado, paginas } = documentos[i].extraido;
+    if (!texto || documentos[i].referencia) return { ...d, texto: null };
+    return { ...d, texto: { ficha: d.texto?.ficha, version: VERSION_EXTRACCION, estado, paginas, huella: huellaTexto(texto), caracteres: texto.length, indice: null } };
+  });
+  const precargados = new Map(conTexto.flatMap((d, i) => (documentos[i].extraido.texto ? [[d.versionId, documentos[i].extraido.texto!] as const] : [])));
+  // Todo el expediente está en el contexto: no hay documentos que la búsqueda deba nombrar como no vistos.
+  const expediente = { ...expedienteBuscable(extraidos, precargados), sinTexto: [] };
+  return { mensaje: await mensajeInicial(proyecto, partesExpediente), expediente, grande: false };
 }
 
 type PartesExpediente = Awaited<ReturnType<typeof partesDeExpediente>>["partes"];
@@ -317,15 +326,12 @@ export function soloTexto(m: UIMessage): UIMessage {
 export type AmbitoChat =
   | {
       tipo: "proyecto";
-      /** El texto que se puede buscar y los documentos que la búsqueda no ve (de `prepararExpediente`). */
-      textos: TextoConsultable[];
-      sinTexto: string[];
-      /** Las versiones para buscar en Postgres, si todas están indexadas (de `expedienteBuscable`). */
-      indexadas?: VersionIndexada[];
+      /** Lo que las herramientas buscan y leen (de `prepararExpediente`). */
+      expediente: ExpedienteBuscable;
       /** Si el contexto lleva solo el inventario (de `prepararExpediente`): el turno tiene más pasos. */
       grande?: boolean;
       /** El expediente, para abrir un documento por su nombre. */
-      documentos: DocumentoConTexto[];
+      documentos: DocumentoConMetadatos[];
       modalidad: Modalidad | null;
       estadoEtapa?: EstadoEtapaChat;
     }
@@ -338,9 +344,7 @@ export function ambitoProyecto(
 ): AmbitoChat {
   return {
     tipo: "proyecto",
-    textos: expediente.textos,
-    sinTexto: expediente.sinTexto,
-    indexadas: expediente.indexadas,
+    expediente: expediente.expediente,
     grande: expediente.grande,
     documentos: proyecto.documentos,
     modalidad: proyecto.modalidad,
@@ -363,7 +367,7 @@ function configuracion(ambito: AmbitoChat) {
         pasos: ambito.grande ? MAX_PASOS_EXPEDIENTE_GRANDE : MAX_PASOS,
         herramientas: {
           ...herramientasReferencia({ modalidad: ambito.modalidad }),
-          ...herramientasExpediente(ambito),
+          ...herramientasExpediente({ ...ambito.expediente, documentos: ambito.documentos }),
           ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
         },
       }

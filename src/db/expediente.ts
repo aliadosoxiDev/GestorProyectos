@@ -42,13 +42,22 @@ export type TextoGuardado = {
   huella?: string | null;
   /** La `VERSION_INDICE` con que está en `fragmentos_documento`, o null si no está indexado. */
   indice?: number | null;
+  /** Largo del texto en caracteres, calculado por Postgres. */
+  caracteres?: number | null;
 };
+
+/** Lo guardado de una versión sin el texto: lo que un turno necesita para decidir qué leer. */
+export type MetadatosTexto = Omit<TextoGuardado, "texto">;
+
+/** Un documento vigente con los metadatos de su texto, sin el texto. */
+export type DocumentoExpedienteConMetadatos = DocumentoExpediente & { texto: MetadatosTexto | null };
 
 export type DocumentoExpedienteConTexto = DocumentoExpediente & { texto: TextoGuardado | null };
 
 const COLUMNAS_DOCUMENTO = { id: true, nombre: true, origen: true, createdAt: true } as const;
 const COLUMNAS_VERSION = { id: true, numero: true, createdAt: true, storagePath: true, mimeType: true, tamanoBytes: true, sha256: true } as const;
-const COLUMNAS_TEXTO = { ficha: true, version: true, estado: true, paginas: true, texto: true, huella: true, indice: true } as const;
+const COLUMNAS_METADATOS = { ficha: true, version: true, estado: true, paginas: true, huella: true, indice: true, caracteres: true } as const;
+const COLUMNAS_TEXTO = { ...COLUMNAS_METADATOS, texto: true } as const;
 
 /** Documentos vigentes del proyecto. El id desempata: el orden fija lo que lee el modelo y las huellas. */
 const vigentes = (proyectoId: string) => and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn));
@@ -95,6 +104,26 @@ export async function expedienteConTexto(proyectoId: string): Promise<DocumentoE
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
     with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: COLUMNAS_TEXTO } } } },
+  });
+  return filas.flatMap(({ versionActual, ...doc }) => {
+    if (!versionActual) return [];
+    const { texto, ...version } = versionActual;
+    return [{ ...aplanar(doc, version), texto: texto ?? null }];
+  });
+}
+
+/**
+ * El expediente vigente con los metadatos del texto (estado, versión del
+ * extractor, ficha, huella, largo e índice) y sin el texto: lo que carga un
+ * turno del chat o de un agente de fase. El texto se lee después, por
+ * tramos o por documento, con lo que piden las herramientas.
+ */
+export async function expedienteConMetadatos(proyectoId: string): Promise<DocumentoExpedienteConMetadatos[]> {
+  const filas = await db.query.documentos.findMany({
+    where: vigentes(proyectoId),
+    orderBy: orden,
+    columns: COLUMNAS_DOCUMENTO,
+    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: COLUMNAS_METADATOS } } } },
   });
   return filas.flatMap(({ versionActual, ...doc }) => {
     if (!versionActual) return [];

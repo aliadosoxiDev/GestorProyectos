@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { expedienteConTexto } from "@/db/expediente";
+import { expedienteConMetadatos } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, presupuestos, proyectos } from "@/db/schema";
 
 /**
@@ -13,7 +13,7 @@ import { evaluaciones, formulaciones, ideaciones, presupuestos, proyectos } from
 export async function obtenerContextoFase(proyectoId: string) {
   const [proyecto, docs, idea, evaluacion, presupuesto, formulacion] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
-    expedienteConTexto(proyectoId),
+    expedienteConMetadatos(proyectoId),
     db.query.ideaciones.findFirst({
       where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
       orderBy: [desc(ideaciones.createdAt)],

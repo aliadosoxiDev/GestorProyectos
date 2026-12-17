@@ -1,14 +1,20 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { leerTramo } from "@/features/referencia/server/consulta-referencia";
+import type { DocumentoExpedienteConMetadatos } from "@/db/expediente";
+import { CARACTERES_POR_LECTURA, lecturaDeParte, leerTramo, type Lectura } from "@/features/referencia/server/consulta-referencia";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { VERSION_INDICE, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { descargarDocumento } from "@/lib/storage";
 import { normalizarNombre } from "../domain/organizar-expediente";
+import { textosDeVersiones } from "../data/textos-de-versiones";
+import { tramoDeTexto } from "../data/tramo-de-texto";
 import type { VersionIndexada } from "./buscar-fragmentos";
-import { entradasExpediente, type DocumentoConTexto } from "./textos-expediente";
+import { entradasExpediente } from "./textos-expediente";
+
+/** Un documento del expediente con los metadatos de su texto: lo que un turno carga. El texto se lee aparte. */
+export type DocumentoConMetadatos = DocumentoExpedienteConMetadatos;
 
 /** Hasta cuántos candidatos se devuelven cuando un nombre parcial coincide con varios documentos. */
 const MAX_CANDIDATOS = 12;
@@ -39,37 +45,73 @@ export function documentoPorNombre<D extends { nombre: string }>(
   return { candidatos: parciales.slice(0, MAX_CANDIDATOS).map((d) => d.nombre) };
 }
 
-/**
- * Los textos que Hugo puede buscar: los ya extraídos con la versión vigente
- * del extractor, para que las posiciones coincidan con leerDocumentoExpediente.
- * Las copias de la biblioteca quedan fuera, tienen sus propias herramientas.
- * `sinTexto` nombra los soportes que la búsqueda no ve (texto pendiente, de
- * una versión anterior del extractor o ilegible): justo después de subir
- * cientos de archivos son muchos, y Hugo no debe concluir que algo falta.
- * `indexadas` trae las versiones para buscar en Postgres solo si todos los
- * textos están indexados con la `VERSION_INDICE` vigente: si falta uno (el
- * relleno no terminó o indexar falló), la búsqueda sigue en memoria y no lo pierde.
- */
-export function expedienteBuscable(documentos: readonly DocumentoConTexto[]): {
-  textos: TextoConsultable[];
+/** Un documento con texto vigente que Hugo puede buscar y leer. `huella` es la de `huellaTexto`. */
+export type VersionBuscable = { versionId: string; documento: string; titulo: string; huella: string | null };
+
+/** Lo que las herramientas del expediente consultan en un turno. Ver `expedienteBuscable`. */
+export type ExpedienteBuscable = {
+  buscables: VersionBuscable[];
   sinTexto: string[];
   indexadas?: VersionIndexada[];
-} {
-  const textos: TextoConsultable[] = [];
+  /** El texto entero de esas versiones, leído de Postgres una vez por turno. */
+  textos: (versiones: readonly VersionBuscable[]) => Promise<TextoConsultable[]>;
+  /** Un tramo como `leerTramo`, sin cargar el texto entero si no estaba cargado. Null si ya no tiene texto. */
+  leer: (version: VersionBuscable, opciones: { desde: number; max: number }) => Promise<Lectura | null>;
+};
+
+/**
+ * Lo que Hugo puede buscar y leer: los documentos con texto extraído por la
+ * versión vigente del extractor, para que las posiciones coincidan con
+ * leerDocumentoExpediente. Las copias de la biblioteca quedan fuera, tienen
+ * sus propias herramientas. `sinTexto` nombra los soportes que la búsqueda no
+ * ve (texto pendiente, de una versión anterior del extractor o ilegible):
+ * justo después de subir cientos de archivos son muchos, y Hugo no debe
+ * concluir que algo falta.
+ *
+ * Solo usa los metadatos: el texto se lee con `textos` (entero, de los
+ * documentos que pide una herramienta) o con `leer` (por tramos). `precargados`
+ * son los textos que el turno ya tiene, por versión. `indexadas` trae las
+ * versiones para buscar en Postgres solo si todas están indexadas con la
+ * `VERSION_INDICE` vigente: si falta una (el relleno no terminó o indexar
+ * falló), la búsqueda carga los textos y busca en memoria, y no la pierde.
+ */
+export function expedienteBuscable(
+  documentos: readonly DocumentoConMetadatos[],
+  precargados: ReadonlyMap<string, string> = new Map(),
+): ExpedienteBuscable {
+  const buscables: VersionBuscable[] = [];
   const sinTexto: string[] = [];
   const indexadas: VersionIndexada[] = [];
   for (const d of documentos) {
     if (documentoDeReferencia(d.sha256)) continue;
-    if (d.texto?.texto && d.texto.version === VERSION_EXTRACCION) {
-      textos.push({ documento: d.id, titulo: d.nombre, version: null, texto: d.texto.texto });
-      if (d.texto.indice === VERSION_INDICE && d.texto.huella) {
-        indexadas.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella: d.texto.huella });
-      }
+    if (d.texto && (d.texto.caracteres ?? 0) > 0 && d.texto.version === VERSION_EXTRACCION) {
+      const huella = d.texto.huella ?? null;
+      buscables.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella });
+      if (d.texto.indice === VERSION_INDICE && huella) indexadas.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella });
     } else {
       sinTexto.push(d.nombre);
     }
   }
-  return { textos, sinTexto, ...(indexadas.length === textos.length && textos.length > 0 && { indexadas }) };
+  const cargados = new Map<string, Promise<string | null>>([...precargados].map(([v, t]) => [v, Promise.resolve(t)]));
+  async function textos(versiones: readonly VersionBuscable[]) {
+    const faltan = versiones.filter((v) => !cargados.has(v.versionId)).map((v) => v.versionId);
+    if (faltan.length) {
+      const leidos = textosDeVersiones(faltan).then((filas) => new Map(filas.map((f) => [f.versionId, f.texto])));
+      for (const id of faltan) cargados.set(id, leidos.then((m) => m.get(id) ?? null));
+    }
+    const leidos = await Promise.all(versiones.map(async (v) => ({ v, texto: await cargados.get(v.versionId)! })));
+    return leidos.flatMap(({ v, texto }) => (texto ? [{ documento: v.documento, titulo: v.titulo, version: null, texto }] : []));
+  }
+  async function leer(version: VersionBuscable, { desde, max }: { desde: number; max: number }) {
+    const cargado = cargados.get(version.versionId);
+    if (cargado) {
+      const texto = await cargado;
+      return texto ? leerTramo(texto, { desde, max }) : null;
+    }
+    const parte = await tramoDeTexto(version.versionId, desde, max + 1);
+    return parte ? lecturaDeParte(parte, max) : null;
+  }
+  return { buscables, sinTexto, ...(indexadas.length === buscables.length && buscables.length > 0 && { indexadas }), textos, leer };
 }
 
 /**
@@ -78,7 +120,7 @@ export function expedienteBuscable(documentos: readonly DocumentoConTexto[]): {
  * expediente en cada turno: lee lo que la pregunta necesita.
  */
 export function herramientaLeerDocumento(
-  documentos: readonly DocumentoConTexto[],
+  documentos: readonly DocumentoConMetadatos[],
   registrar?: (lectura: LecturaExpediente) => void,
 ) {
   return tool({
@@ -99,12 +141,33 @@ export function herramientaLeerDocumento(
           : { error: "Ese documento no está en el expediente. Usa un nombre del inventario o búscalo con buscarEnExpediente." };
       }
       const { doc } = encontrado;
-      const [entrada] = await entradasExpediente([doc], descargarDocumento);
-      const texto = entrada?.extraido.texto;
-      if (!texto) return { documento: doc.nombre, error: "El documento no tiene texto legible (puede ser una imagen escaneada sin OCR)." };
-      const lectura = { documento: doc.nombre, ...leerTramo(texto, { desde, desdeTexto }) };
+      const leida = await leerDocumento(doc, { desde, desdeTexto });
+      if (!leida) return { documento: doc.nombre, error: "El documento no tiene texto legible (puede ser una imagen escaneada sin OCR)." };
+      const lectura = { documento: doc.nombre, ...leida };
       registrar?.(lectura);
       return lectura;
     },
   });
+}
+
+/**
+ * Lee un tramo de un documento. Con texto vigente guardado, lee de Postgres
+ * solo el tramo, salvo con `desdeTexto`, que necesita el texto entero para
+ * encontrar la frase. Si no hay texto vigente, lo extrae ahora y lo guarda.
+ * Null si el documento no tiene texto legible.
+ */
+async function leerDocumento(doc: DocumentoConMetadatos, { desde, desdeTexto }: { desde?: number; desdeTexto?: string }): Promise<Lectura | null> {
+  if (doc.texto && doc.texto.version === VERSION_EXTRACCION) {
+    if (!doc.texto.caracteres) return null;
+    if (desdeTexto && desde === undefined) {
+      const [guardado] = await textosDeVersiones([doc.versionId]);
+      if (guardado) return leerTramo(guardado.texto, { desdeTexto });
+    } else {
+      const parte = await tramoDeTexto(doc.versionId, desde ?? 0, CARACTERES_POR_LECTURA + 1);
+      if (parte) return lecturaDeParte(parte);
+    }
+  }
+  const [entrada] = await entradasExpediente([{ ...doc, texto: null }], descargarDocumento);
+  const texto = entrada?.extraido.texto;
+  return texto ? leerTramo(texto, { desde, desdeTexto }) : null;
 }

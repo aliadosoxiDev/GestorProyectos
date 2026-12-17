@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   indiceParaPrompt,
+  lecturaDeParte,
   leerTramo,
   piezasConsultables,
   posicionDeTexto,
@@ -156,5 +157,27 @@ describe("leerTramo", () => {
     const l = leerTramo(texto, { desdeTexto: "9.9 no existe" });
     expect(l.texto.startsWith("[Página 3]")).toBe(true);
     expect(l.aviso).toContain("no aparece");
+  });
+});
+
+describe("lectura por pedazos", () => {
+  it("da lo mismo que leerTramo con el texto entero", () => {
+    const lineas = Array.from({ length: 400 }, (_, i) => (i % 37 === 5 ? `[Página ${i}]` : `Línea ${i} ${"x".repeat(i % 50)}`));
+    const textos = ["Texto sin páginas\n" + lineas.filter((l) => !l.startsWith("[")).join("\n"), "Intro\n" + lineas.join("\n"), lineas.join("\n") + "\n[Página 999]"];
+    for (const texto of textos) {
+      for (const max of [200, 1000, 30_000]) {
+        for (let desde = 0; desde <= texto.length + 10; desde += 97) {
+          const inicio = Math.min(desde, texto.length);
+          const completo = leerTramo(texto, { desde, max });
+          // La página de inicio la calcula Postgres. Aquí se toma de leerTramo con un tramo de un carácter.
+          const pagina = leerTramo(texto, { desde, max: 1 }).paginas?.split(" a ")[0];
+          const parte = lecturaDeParte(
+            { texto: texto.slice(inicio, inicio + max + 1), previo: inicio > 0 ? texto[inicio - 1] : "", inicio, total: texto.length, pagina: pagina ? Number(pagina) : null },
+            max,
+          );
+          expect(parte, `desde ${desde}, max ${max}`).toEqual(completo);
+        }
+      }
+    }
   });
 });
