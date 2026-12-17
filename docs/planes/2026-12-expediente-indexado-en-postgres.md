@@ -137,8 +137,10 @@ y los de cotizaciones del acuerdo marco dan lo mismo o mejor, con menos tokens.
 
 ## Orden
 
-1. **Casos apartados.** Un segundo expediente grande con 8 a 10 preguntas en otro fixture, que no
-   se usen para ajustar. Sin esto no se sabe si los cambios generalizan.
+1. **Casos apartados.** Pendiente: falta elegir el expediente. Un segundo expediente grande con 8 a
+   10 preguntas en otro fixture, que no se usen para ajustar. Sin esto no se sabe si los cambios
+   generalizan. Los pasos siguientes avanzan sin él, pero sus mediciones solo valen para
+   Risaralda hasta que exista.
 2. **Parte A: esquema, indexado y relleno.** Hecho. Las herramientas todavía no cambian.
 3. **Parte A: búsqueda y lectura desde Postgres**, comparadas con el BM25 en memoria.
 4. **Parte A: turno sin texto** en el chat y en los agentes de fase.

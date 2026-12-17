@@ -51,6 +51,13 @@ respuestas se comprobaron en la matriz de 4 perfiles, las encuestas diagnóstica
 sobre la designación de velocidades. El `proyectoId` es el de la base local. Para correrlos contra
 producción, cambia el id por el del proyecto allí.
 
+### Pendiente: casos apartados
+
+Todos los casos son del expediente de Risaralda, el mismo con el que se ajustaron las
+herramientas. Falta un segundo expediente grande con preguntas que no se usen para ajustar (ver
+[el plan](../planes/2026-12-expediente-indexado-en-postgres.md)). Hasta entonces, un acierto en
+este eval no dice si el cambio generaliza.
+
 ## Cómo se corre
 
 ```bash
