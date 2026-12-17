@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { AlertTriangle, BookOpen, ExternalLink, FileText, Globe } from "lucide-react";
+import { BookOpen, ExternalLink, FileText, Globe } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
+import type { EventoIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import type { FuenteResuelta } from "../domain/citas";
 import { TARJETA_INTERNA } from "./estilos-perfil";
@@ -13,6 +14,7 @@ export function VistaEvidencia({
   investigacion,
   busquedasWeb,
   documentosOmitidos,
+  lectura,
 }: {
   fuentes: FuenteResuelta[];
   resaltada: number | null;
@@ -20,8 +22,20 @@ export function VistaEvidencia({
   investigacion: string | null;
   busquedasWeb: number;
   documentosOmitidos: string[];
+  lectura?: Extract<EventoIdea, { tipo: "lectura" }>;
 }) {
   const reducir = useReducedMotion();
+  const cobertura = lectura?.cobertura;
+  type Grupo = [string, string[], boolean?];
+  const detalle: Grupo[] = cobertura ? [
+    ["Lectura completa", cobertura.completos],
+    ["Lectura parcial", cobertura.parciales, true],
+    ["Sin texto legible", cobertura.sinTexto, true],
+    ["Copias de la biblioteca", cobertura.biblioteca],
+    ["Duplicados", cobertura.copias.map((c) => `${c.nombre}, copia de ${c.original}`)],
+  ] : [["Documentos leídos", lectura?.documentos ?? []]];
+  detalle.push(["Omitidos por espacio", documentosOmitidos, true]);
+  const grupos = detalle.filter(([, nombres]) => nombres.length > 0);
 
   useEffect(() => {
     if (!resaltada) return;
@@ -32,11 +46,27 @@ export function VistaEvidencia({
 
   return (
     <div className="space-y-4">
-      {documentosOmitidos.length > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>No cupieron en la llamada y Hugo no los leyó: {documentosOmitidos.join(", ")}.</span>
-        </div>
+      {grupos.length > 0 && (
+        <section className={cn(TARJETA_INTERNA, "p-4 text-sm")}>
+          <h4 className="font-semibold">Cobertura del expediente</h4>
+          <p className="mt-1 mb-3 text-xs text-slate-500 dark:text-slate-400">
+            {cobertura
+              ? "La lectura completa incluye el archivo o todo el texto extraído. La parcial incluye una selección. Abre cada grupo para ver los nombres."
+              : "Esta versión no distingue entre lecturas completas y parciales."}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {grupos.map(([titulo, nombres, alerta]) => (
+              <details key={titulo} className={cn("min-w-0 self-start rounded-lg border p-2.5",
+                alerta ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200"
+                  : "border-slate-200 dark:border-white/10")}>
+                <summary className="cursor-pointer font-medium">{titulo} ({nombres.length})</summary>
+                <ul className="mt-2 max-h-60 space-y-1.5 overflow-y-auto text-xs break-words">
+                  {nombres.map((nombre, i) => <li key={i}>{nombre}</li>)}
+                </ul>
+              </details>
+            ))}
+          </div>
+        </section>
       )}
 
       {fuentes.length > 0 && (

@@ -194,7 +194,7 @@ const sumar = (piezas: Pieza[], f: (p: Pieza) => number) => piezas.reduce((acc, 
  * Lanza `ExpedienteDemasiadoGrandeError` antes de llamar al modelo solo si lo
  * que va como archivo excede los límites, o si ni omitiendo cabe.
  */
-function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
+function ajustarArchivos(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
   const excede = () =>
     sumar(piezas, tokensDe) > presupuesto.maxTokens ||
     sumar(enArchivo(piezas), (p) => p.paginas) > presupuesto.maxPaginasArchivo ||
@@ -218,7 +218,10 @@ function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
         `y ${(presupuesto.maxBytesArchivo / 1024 / 1024).toFixed(0)} MB. Divide o comprime ${masPesados(archivos, (p) => p.doc.tamanoBytes)}.`,
     );
   }
+}
 
+function ajustar(piezas: Pieza[], presupuesto: Presupuesto, uso: string): void {
+  ajustarArchivos(piezas, presupuesto, uso);
   for (;;) {
     const textos = piezas.filter((p) => p.modo === "texto");
     const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
@@ -263,10 +266,11 @@ function topeParejo(textos: Pieza[], disponible: number): number {
   return Infinity;
 }
 
-/** Solo para la reducción de textos ya revisados por lotes con DeepInfra.
+/** Calcula el espacio de cada selección antes de leer por lotes.
  * Se conserva una selección de cada soporte, sin descartar los más largos. */
 export function limitesParaLotes(documentos: DocumentoEntrada[], presupuesto: Presupuesto) {
   const piezas = documentos.map((d) => armarPieza(d, presupuesto));
+  ajustarArchivos(piezas, presupuesto, "la lectura por lotes");
   const textos = piezas.filter((p) => p.modo === "texto");
   const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
   const tope = topeParejo(textos, disponible);

@@ -10,6 +10,8 @@ import { marcarIdeacionFallida } from "@/features/ideacion/data/marcar-ideacion-
 import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos-ideacion";
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { IdeaCortadaError } from "@/features/ideacion/server/agente-ideador";
+import { CambioExpediente, leerLoteIdea, planearLectura, type LecturaIdea } from "@/features/ideacion/server/lotes";
+import { sinCopias } from "@/features/ideacion/domain/lectura";
 import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
@@ -102,7 +104,7 @@ export const idearProyectoFn = inngest.createFunction(
 
       await avanzar({ estado: "investigando" });
       try {
-        const resultado = await investigarTerritorio(proyecto, { indicaciones, documentos: documentos.map((d) => d.nombre) });
+        const resultado = await investigarTerritorio(proyecto, { indicaciones, documentos: sinCopias(documentos).unicos.map((d) => d.nombre) });
         if (resultado) {
           await anotar({
             tipo: "investigacion",
@@ -120,6 +122,40 @@ export const idearProyectoFn = inngest.createFunction(
 
     const usos: Uso[] = investigacion ? [investigacion.usage] : [];
 
+    // Los lotes se comparten entre las preguntas y las propuestas. Limitar la
+    // concurrencia también acota las descargas de libros de gran tamaño.
+    const plan = await step.run("planear-lectura", async () => {
+      try {
+        return await planearLectura(await insumos());
+      } catch (err) {
+        if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
+        throw err;
+      }
+    });
+    const lectura: LecturaIdea | undefined = plan ? { plan, hallazgos: [], filas: [] } : undefined;
+    if (plan && lectura) {
+      const simultaneos = 3;
+      for (let i = 0; i < plan.lotes.length; i += simultaneos) {
+        const resultados = await Promise.all(plan.lotes.slice(i, i + simultaneos).map((lote, j) =>
+          step.run(`leer-lote-${i + j}`, async () => {
+            try {
+              return await leerLoteIdea(plan, lote, await insumos(), eleccion);
+            } catch (err) {
+              if (err instanceof CambioExpediente) throw new NonRetriableError(err.message);
+              throw err;
+            } finally {
+              await flushTelemetria();
+            }
+          }),
+        ));
+        for (const resultado of resultados) {
+          lectura.filas.push(...resultado.filas);
+          lectura.hallazgos.push(...resultado.hallazgos);
+          if (resultado.usage) usos.push(resultado.usage);
+        }
+      }
+    }
+
     /** Una propuesta del ideador. Solo la primera puede traer preguntas en vez del perfil. */
     const idear = (id: string, numero: number, observaciones: string | null) =>
       step.run(id, async (): Promise<Idea> => {
@@ -129,6 +165,7 @@ export const idearProyectoFn = inngest.createFunction(
           const resultado = await idearConDocumentos({
             proyecto,
             documentos,
+            lectura,
             investigacion,
             indicaciones,
             anterior,
@@ -148,7 +185,7 @@ export const idearProyectoFn = inngest.createFunction(
           // Los nulos escritos como texto ("null", "$0") quedan como null de verdad.
           return { ...resultado, perfil: resultado.perfil && normalizarPerfil(resultado.perfil) };
         } catch (err) {
-          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof IdeaCortadaError) {
+          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof IdeaCortadaError || err instanceof CambioExpediente) {
             throw new NonRetriableError(err.message);
           }
           throw err;
@@ -208,13 +245,13 @@ export const idearProyectoFn = inngest.createFunction(
           await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
           return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
         }
-        const { proyecto, documentos, respuestas } = await insumos();
+        const { proyecto, respuestas } = await insumos();
         try {
           const resultado = await validarPerfil({
             proyecto,
             perfil: propuesta.perfil!,
             investigacion,
-            documentos: documentos.map((d) => d.nombre),
+            documentos: propuesta.leidos.documentos,
             respuestas,
             ronda: numero,
           });

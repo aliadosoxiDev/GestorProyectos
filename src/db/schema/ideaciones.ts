@@ -89,6 +89,14 @@ export type ValidacionIdea = {
   observaciones: ObservacionIdea[];
 };
 
+export type CoberturaIdea = {
+  completos: string[];
+  parciales: string[];
+  sinTexto: string[];
+  biblioteca: string[];
+  copias: { nombre: string; original: string }[];
+};
+
 /**
  * Lo que hizo el agente en una corrida, en el orden en que pasó. Queda para
  * que el equipo vea qué consultó y qué decidió, no solo el resultado.
@@ -110,6 +118,8 @@ export type EventoIdea =
       tipo: "lectura";
       en: string;
       ronda: number;
+      /** Opcional en las lecturas anteriores al desglose por cobertura. */
+      cobertura?: CoberturaIdea;
       /** Documentos del expediente que leyó. */
       documentos: string[];
       /** Documentos de la biblioteca de Aliados Oxi que leyó. */

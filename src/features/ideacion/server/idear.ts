@@ -1,17 +1,15 @@
 import "server-only";
-import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
-import { descargarDocumento } from "@/lib/storage";
+import type { DocumentoExpedienteConMetadatos } from "@/db/expediente";
 import { idearPerfil, type EntradaIdeador } from "./agente-ideador";
+import { aplicarLectura, prepararEntradas, type LecturaIdea } from "./lotes";
 
-/**
- * Prepara los documentos que subió el equipo (texto guardado y, si van como
- * archivo, el binario) y se los pasa al ideador. Los binarios viven solo
- * dentro de esta llamada: no deben salir de un paso de Inngest.
- */
+/** Reconstruye las mismas selecciones para cada ronda, sin guardar los archivos en Inngest. */
 export async function idearConDocumentos({
-  documentos,
-  ...entrada
-}: Omit<EntradaIdeador, "documentos"> & { documentos: DocumentoConTexto[] }) {
-  const entradas = await entradasExpediente(documentos, descargarDocumento);
-  return idearPerfil({ ...entrada, documentos: entradas });
+  documentos, lectura, ...entrada
+}: Omit<EntradaIdeador, "documentos"> & { documentos: DocumentoExpedienteConMetadatos[]; lectura?: LecturaIdea }) {
+  const { entradas, versiones, copias } = await prepararEntradas(documentos);
+  const seleccion = lectura ? aplicarLectura(entradas, versiones, lectura) : entradas;
+  const parciales = seleccion.map((d, i) => d !== entradas[i] ||
+    /\[(?:Resumen del CSV:|Documento recortado:|Hoja recortada:|Se omitieron .* filas del catálogo)/.test(d.extraido.texto ?? ""));
+  return idearPerfil({ ...entrada, documentos: seleccion, parciales, copias });
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type TextPart } from "ai";
 import type { z } from "zod";
-import type { LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
+import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -23,6 +23,8 @@ import type { Esfuerzo } from "@/lib/esfuerzos";
 export const INSTRUCCIONES = `Eres el agente de ideación de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). El proyecto lo presenta un contribuyente con Aliados Oxi y lo recibe una entidad territorial.
 
 Te llega un proyecto que todavía es una idea: una necesidad en un territorio, a veces con algunos documentos. Tu trabajo es convertirla en el perfil de un proyecto que pueda pasar a estructuración, con la lógica de la identificación de la MGA: problema, causas y efectos, población, objetivos y alternativa.
+
+Las selecciones parciales solo acreditan lo que muestran. No afirmes que un dato falta en el archivo completo si no aparece en la selección. Cita el nombre exacto del soporte y, cuando corresponda, identifica la hoja en la explicación. Distingue precios de catálogo de cotizaciones específicas para el proyecto.
 
 La necesidad que escribió el equipo manda:
 - El problema central parte de la necesidad de la ficha, de las indicaciones y de las decisiones del equipo. Puedes precisarlo con la evidencia, pero no lo cambies por otro problema para que encaje en una modalidad, en una emergencia o en lo que encontró la investigación. Si la evidencia apunta a otro problema, dilo en "vacios" o pregunta.
@@ -138,6 +140,8 @@ export async function referenciaIdeacion(
 export type EntradaIdeador = {
   proyecto: Proyecto;
   documentos: DocumentoEntrada[];
+  parciales?: boolean[];
+  copias?: CoberturaIdea["copias"];
   investigacion: Pick<Investigacion, "informe" | "fuentes"> | null;
   indicaciones: string | null;
   anterior: { perfil: PerfilIdea; comentario: string | null } | null;
@@ -159,20 +163,33 @@ export type ResultadoIdeador = {
   modelo: string;
   omitidos: string[];
   /** Lo que leyó, para la traza: documentos del expediente y de la biblioteca. */
-  leidos: { documentos: string[]; referencia: string[] };
+  leidos: { documentos: string[]; referencia: string[]; cobertura: CoberturaIdea };
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
 };
 
-export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion } = entrada;
-
+export async function contextoIdeador(proyecto: Proyecto) {
   // La referencia ocupa hasta el 30 % del presupuesto y lo subido el resto.
   const presupuesto = await presupuestoExpediente();
   const referencia = await referenciaIdeacion(proyecto, proyecto.lineaInversion, Math.floor(presupuesto.maxTokens * 0.3));
 
+  return { referencia, presupuesto: { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens } };
+}
+
+export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
+  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion } = entrada;
+
+  const { referencia, presupuesto } = await contextoIdeador(proyecto);
   const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
-    documentos, { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens }, "una ideación",
+    documentos, presupuesto, "una ideación",
   );
+  const detalle: CoberturaIdea = { completos: [], parciales: [], sinTexto: [], biblioteca: [], copias: entrada.copias ?? [] };
+  cobertura.forEach((modo, i) => {
+    const nombre = documentos[i].nombre;
+    if (modo === "referencia") detalle.biblioteca.push(nombre);
+    else if (modo === "sin_texto") detalle.sinTexto.push(nombre);
+    else if (modo === "recortado" || (modo === "texto" && entrada.parciales?.[i])) detalle.parciales.push(nombre);
+    else if (modo === "texto" || modo === "archivo") detalle.completos.push(nombre);
+  });
   // La segunda ronda relee lo mismo desde el caché.
   const ultima = partesDocumentos.at(-1);
   if (ultima) ultima.providerOptions = CACHE;
@@ -257,6 +274,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         modelo: idModelo,
         omitidos,
         leidos: {
+          cobertura: detalle,
           documentos: documentos.filter((_, i) => ["texto", "archivo", "recortado"].includes(cobertura[i])).map((d) => d.nombre),
           referencia: [...new Set(referencia.titulos)],
         },

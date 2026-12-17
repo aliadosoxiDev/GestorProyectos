@@ -1,0 +1,79 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { sinCopias } from "../domain/lectura";
+import { aplicarLectura, CambioExpediente, leerLoteIdea, planDeLectura } from "./lotes";
+
+const { textos, generar } = vi.hoisted(() => ({ textos: vi.fn(), generar: vi.fn() }));
+vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: textos }));
+vi.mock("@/features/proyectos/server/textos-expediente", () => ({}));
+vi.mock("@/lib/storage", () => ({}));
+vi.mock("./agente-ideador", () => ({}));
+vi.mock("@/features/conversaciones/server/modelo-elegido", () => ({ modeloElegido: () => ({ modelo: {} }) }));
+vi.mock("@/lib/ai/models", () => ({ muestreoDeterminista: () => ({}) }));
+vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
+beforeEach(() => { vi.clearAllMocks(); });
+
+const presupuesto = { maxTokens: 350_000, pdfComoArchivo: false, maxPaginasArchivo: 0, maxBytesArchivo: 0 };
+function entrada(nombre: string, texto: string): DocumentoEntrada {
+  return { nombre, mimeType: "application/octet-stream", tamanoBytes: texto.length,
+    extraido: { estado: "texto", paginas: 0, texto }, descargar: vi.fn() };
+}
+
+function datos(versiones: string[]) {
+  return {
+    proyecto: { nombre: "Dotación de portátiles", departamento: "Risaralda", municipios: [] },
+    documentos: versiones.map((versionId) => ({ versionId })), respuestas: [],
+  } as unknown as Parameters<typeof leerLoteIdea>[2];
+}
+
+it("solo agrupa archivos con la misma huella conocida y conserva el nombre original", () => {
+  const a = { nombre: "A", sha256: "igual" };
+  const b = { nombre: "B", sha256: "igual" };
+  const c = { nombre: "A", sha256: null };
+  expect(sinCopias([a, b, c, c])).toEqual({ unicos: [a, c, c], copias: [{ nombre: "B", original: "A" }] });
+});
+
+it("reúne 222 soportes con siete copias, sin omitir los grandes ni guardar su texto en el plan", async () => {
+  const archivos = Array.from({ length: 222 }, (_, i) => ({ nombre: `sede-${i}`, sha256: String(i % 215) }));
+  const { unicos, copias } = sinCopias(archivos);
+  const versiones = unicos.map((d) => d.sha256);
+  const entradas = unicos.map((d) => entrada(d.nombre, "a".repeat(11000) + "Matrícula " + d.nombre));
+  textos.mockImplementation((ids: string[]) => ids.map((versionId) => ({ versionId, texto: entradas[Number(versionId)].extraido.texto })));
+  generar.mockImplementation(({ prompt }: { prompt: string }) => {
+    const { segmentos } = JSON.parse(prompt) as { segmentos: { segmento: number }[] };
+    return { finishReason: "stop", totalUsage: { inputTokens: 123 },
+      output: { segmentos: segmentos.map(({ segmento }) => ({ segmento, evidencias: [{ bloque: 11, codigo: "poblacion" }] })) } };
+  });
+  expect(copias).toHaveLength(7);
+  expect((await partesDeExpediente(entradas, presupuesto, "idea")).omitidos.length).toBeGreaterThan(0);
+  const plan = planDeLectura(entradas, versiones, presupuesto);
+  expect(JSON.stringify(plan)).not.toContain("Matrícula");
+  const lotes = await Promise.all(plan.lotes.map((l) => leerLoteIdea(plan, l, datos(versiones))));
+  expect(lotes.length).toBeGreaterThan(1);
+  expect(lotes[0].usage?.entrada).toBe(123);
+  const lectura = { plan, hallazgos: lotes.flatMap((l) => l.hallazgos), filas: [] };
+  const finales = aplicarLectura(entradas, versiones, lectura);
+  for (const d of finales) expect(d.extraido.texto).toContain("Matrícula " + d.nombre);
+  const resultado = await partesDeExpediente(finales, presupuesto, "idea");
+  expect(resultado.cobertura).toEqual(Array(215).fill("texto"));
+  expect(resultado.omitidos).toEqual([]);
+  expect(() => aplicarLectura(entradas, versiones.slice(1), lectura)).toThrow(CambioExpediente);
+});
+
+it("selecciona filas de otra hoja al final de un XLSB, sin pagar IA por el catálogo", async () => {
+  const libro = "## Hoja: Catálogo\nCódigo | Producto | Precio\n" + "1 | Silla | 500\n".repeat(4000) +
+    "2 | Portátiles Risaralda | 850\n## Hoja: Cotización\nÍtem | Cantidad | Valor\n3 | 700 | 1500\nTotal | 1050000";
+  const entradas = [entrada("oferta.xlsb", libro), entrada("carta.txt", "Corta")];
+  const plan = planDeLectura(entradas, ["a", "b"], { ...presupuesto, maxTokens: 200 });
+  textos.mockResolvedValue([{ versionId: "a", texto: libro }]);
+  const lote = await leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones));
+  expect(generar).not.toHaveBeenCalled();
+  const [seleccion, carta] = aplicarLectura(entradas, plan.versiones, { plan, ...lote });
+  expect(carta).toBe(entradas[1]);
+  expect(seleccion.extraido.texto).toContain("## Hoja: Catálogo\nCódigo | Producto | Precio");
+  expect(seleccion.extraido.texto).toContain("2 | Portátiles Risaralda | 850");
+  expect(seleccion.extraido.texto).toContain("## Hoja: Cotización\nÍtem | Cantidad | Valor\n3 | 700 | 1500\nTotal | 1050000");
+  expect(seleccion.extraido.texto!.length).toBeLessThanOrEqual(plan.fuentes[0].limite);
+  textos.mockResolvedValue([{ versionId: "a", texto: libro + "cambio" }]);
+  await expect(leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones))).rejects.toThrow(CambioExpediente);
+});

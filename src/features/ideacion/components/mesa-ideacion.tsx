@@ -96,6 +96,7 @@ export function MesaIdeacion({
           investigacion={ideacion.investigacion}
           busquedasWeb={ideacion.busquedasWeb}
           documentosOmitidos={ideacion.documentosOmitidos}
+          lectura={ideacion.traza.findLast((e) => e.tipo === "lectura")}
           onPedirAjusteDeDato={enRevision ? agregarAlAjuste : undefined}
         />
       </div>

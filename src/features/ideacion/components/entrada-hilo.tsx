@@ -337,7 +337,9 @@ function pasosDeTraza(eventos: EventoIdea[]): string[] {
         // Lo leído se repite igual en cada versión: se cuenta en la primera.
         if (e.ronda > 1) return [];
         return [
-          ...(e.documentos.length > 0 ? [`Leyó ${e.documentos.join(", ")}`] : []),
+          ...(e.cobertura
+            ? [`Lectura completa de ${e.cobertura.completos.length} documentos, parcial de ${e.cobertura.parciales.length}`]
+            : e.documentos.length > 0 ? [`Leyó ${e.documentos.join(", ")}`] : []),
           ...(e.referencia.length > 0 ? [`Consultó en la biblioteca ${e.referencia.join(", ")}`] : []),
           ...(e.omitidos.length > 0 ? [`No alcanzó a leer ${e.omitidos.join(", ")}`] : []),
         ];

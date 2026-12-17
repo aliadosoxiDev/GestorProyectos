@@ -1,3 +1,5 @@
+import "server-only";
+
 /** Las posiciones se refieren al texto extraído de una versión, nunca al nombre de archivo. */
 export type FuenteLote = { versionId: string; longitud: number; limite: number };
 export type Segmento = { versionId: string; inicio: number; fin: number };
@@ -9,20 +11,21 @@ const MAX_SEGMENTOS = 24;
 const BLOQUE = 1_000;
 
 /** Un archivo muy largo continúa en otro paso. El plan no transporta texto. */
-export function dividirEnLotes(fuentes: FuenteLote[]): Segmento[][] {
+export function dividirEnLotes(fuentes: FuenteLote[], disponible = MAX_CARACTERES): Segmento[][] {
+  const maximo = Math.max(1, Math.min(disponible, MAX_CARACTERES));
   const lotes: Segmento[][] = [];
   let lote: Segmento[] = [];
   let ocupado = 0;
   for (const { versionId, longitud, limite } of fuentes) {
     if (longitud <= limite) continue;
     for (let inicio = 0; inicio < longitud;) {
-      if (lote.length >= MAX_SEGMENTOS || ocupado === MAX_CARACTERES ||
-          (ocupado && longitud - inicio > MAX_CARACTERES - ocupado)) {
+      if (lote.length >= MAX_SEGMENTOS || ocupado === maximo ||
+          (ocupado && longitud - inicio > maximo - ocupado)) {
         lotes.push(lote);
         lote = [];
         ocupado = 0;
       }
-      const fin = Math.min(longitud, inicio + MAX_CARACTERES);
+      const fin = Math.min(longitud, inicio + maximo);
       lote.push({ versionId, inicio, fin });
       ocupado += fin - inicio;
       inicio = fin;
@@ -69,8 +72,8 @@ export function validarSeleccion(lote: Segmento[], seleccion: Seleccion[], codig
 }
 
 /** El modelo solo elige posiciones. Las citas se reconstruyen desde el texto original. */
-export function sintetizarTexto(texto: string, limite: number, hallazgos: Hallazgo[]) {
-  const aviso = "\n[Texto revisado por lotes. Selección parcial para el dictamen.]\n";
+export function sintetizarTexto(texto: string, limite: number, hallazgos: Hallazgo[], destino = "el dictamen") {
+  const aviso = `\n[Texto revisado por lotes. Selección parcial para ${destino}.]\n`;
   // Intercala las selecciones para que una sección inicial no ocupe todo el espacio.
   const porSegmento = new Map<number, Hallazgo[]>();
   for (const h of hallazgos) {

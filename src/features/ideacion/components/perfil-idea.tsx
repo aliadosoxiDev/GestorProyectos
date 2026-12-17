@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Coins, Layers, ListChecks, MapPin, Scale, Sparkles, Target, Users } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RubberSegment, type RubberSegmentItem } from "@/components/ui/rubber-segment";
-import type { PerfilIdea } from "@/db/schema";
+import type { EventoIdea, PerfilIdea } from "@/db/schema";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -39,6 +39,7 @@ export function VistaPerfilIdea({
   investigacion,
   busquedasWeb = 0,
   documentosOmitidos = [],
+  lectura,
   onPedirAjusteDeDato,
   edicion,
 }: {
@@ -49,6 +50,7 @@ export function VistaPerfilIdea({
   investigacion?: string | null;
   busquedasWeb?: number;
   documentosOmitidos?: string[];
+  lectura?: Extract<EventoIdea, { tipo: "lectura" }>;
   onPedirAjusteDeDato?: (texto: string) => void;
   /** Campos que Hugo está reescribiendo desde el hilo. Null si no edita. */
   edicion?: VistaEdicion | null;
@@ -254,6 +256,7 @@ export function VistaPerfilIdea({
               investigacion={investigacion ?? null}
               busquedasWeb={busquedasWeb}
               documentosOmitidos={documentosOmitidos}
+              lectura={lectura}
             />
           )}
         </motion.div>
