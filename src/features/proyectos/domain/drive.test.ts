@@ -95,6 +95,25 @@ describe("planSincronizacion", () => {
     expect(plan.desaparecidos).toEqual([]);
   });
 
+  it("omite un archivo nuevo idéntico a uno del expediente o a otro nuevo de la carpeta", () => {
+    const plan = planSincronizacion(
+      [
+        archivo("copia", { ruta: "B/matriz.xlsb", md5: "md5-a" }),
+        archivo("n1", { ruta: "C/anexo.pdf", md5: "igual" }),
+        archivo("n2", { ruta: "D/anexo.pdf", md5: "igual" }),
+        archivo("g1", { mimeType: "application/vnd.google-apps.document", md5: null, tamano: null, ruta: "G1" }),
+        archivo("g2", { mimeType: "application/vnd.google-apps.document", md5: null, tamano: null, ruta: "G2" }),
+        archivo("de-quitado", { md5: "md5-q" }),
+      ],
+      [copiado("a", { ruta: "A/matriz.xlsb" }), copiado("q", { documentoId: null })],
+    );
+    expect(plan.nuevos.map((a) => a.id)).toEqual(["n1", "g1", "g2", "de-quitado"]);
+    expect(plan.omitidos).toEqual([
+      { ruta: "B/matriz.xlsb", motivo: "Idéntico a A/matriz.xlsb" },
+      { ruta: "D/anexo.pdf", motivo: "Idéntico a C/anexo.pdf" },
+    ]);
+  });
+
   it("anota los archivos que no se copian", () => {
     expect(planSincronizacion([archivo("v", { ruta: "video.mp4", mimeType: "video/mp4" })], []).omitidos).toEqual([
       { ruta: "video.mp4", motivo: "Tipo de archivo no admitido" },

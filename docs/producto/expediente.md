@@ -19,6 +19,10 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
 - Subir un archivo con el nombre de un documento del expediente ofrece «Reemplazar» (versión
   nueva) o «Conservar ambos» (documento nuevo). El navegador calcula el SHA-256: si coincide con el
   de la versión actual no se crea nada y se quita la copia subida.
+- Un archivo nuevo idéntico (mismo SHA-256) a un documento vigente del expediente no se sube, y
+  de una tanda con el mismo archivo en dos subcarpetas se sube uno solo. La subida lo avisa con el
+  nombre del documento igual. En el expediente de Risaralda, dos hojas de 11 millones de caracteres
+  subidas dos veces eran el 38 % del texto que leían los agentes.
 - Volver a llenar un formato de la ART agrega una versión al documento que dejó la corrida anterior.
 - Quitar un documento lo borra con sus archivos si ninguna evaluación leyó alguna de sus versiones.
   Si alguna lo leyó, solo se marca con `eliminadoEn`: sale del expediente y la evaluación puede
@@ -99,6 +103,7 @@ metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/pro
 | Cambio en Drive | Qué hace el gestor |
 |---|---|
 | Archivo nuevo | Lo descarga y crea el documento con `origen = drive` y su versión 1 |
+| Archivo nuevo con el MD5 de uno ya copiado o de otro nuevo | No lo descarga y lo anota en los omitidos como idéntico al otro. Si cambia, se copia |
 | `version` distinta y otro MD5 (o un archivo de Google) | Lo descarga. Si el SHA-256 cambió crea una versión, si no solo guarda la versión de Drive |
 | Solo cambió la ruta o la `version` con el mismo MD5 | Actualiza nombre y ruta sin descargar ni crear versión |
 | Ya no aparece | Lo marca como eliminado en Drive y el expediente pide conservarlo o quitarlo |

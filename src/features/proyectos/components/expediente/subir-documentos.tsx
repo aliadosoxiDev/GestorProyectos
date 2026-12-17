@@ -20,7 +20,10 @@ type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoByt
 /** Qué hacer con un archivo que se llama igual que un documento del expediente. */
 type ModoRepetidos = "reemplazar" | "ambos";
 
-/** SHA-256 del archivo en hexadecimal: el servidor lo usa para no crear una versión idéntica a la actual. */
+/**
+ * SHA-256 del archivo en hexadecimal. Con él no se sube una copia de otro
+ * documento del expediente ni se crea una versión idéntica a la actual.
+ */
 async function huellaArchivo(archivo: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -100,6 +103,9 @@ export function SubirDocumentos({
       const supabase = createClient();
       const fallos: string[] = [];
       const sinCambios: string[] = [];
+      const copias: string[] = [];
+      /** Huella y nombre de cada archivo nuevo de esta tanda: una carpeta repite archivos en sus subcarpetas. */
+      const enEstaTanda = new Map<string, string>();
 
       let terminados = 0;
       setProgreso(`Subiendo 0 de ${lista.length}`);
@@ -114,13 +120,27 @@ export function SubirDocumentos({
           });
           if (!validacion.success) throw new Error(validacion.error.issues[0].message);
           const datos = validacion.data;
-          const { bucket, storagePath, token } = await prepararSubida(datos);
+          const reemplazaA = modo === "reemplazar" ? (reemplazables.get(datos.nombre) ?? null) : null;
+          const sha256 = await huellaArchivo(archivo).catch(() => null);
+          // Un reemplazo lo compara el servidor con la versión actual. Un archivo nuevo no se sube si ya está.
+          if (sha256 && !reemplazaA) {
+            const igual = enEstaTanda.get(sha256);
+            if (igual) {
+              copias.push(`${datos.nombre} es idéntico a ${igual}, que va en esta misma subida. Se subió una sola vez.`);
+              return;
+            }
+            enEstaTanda.set(sha256, datos.nombre);
+          }
+          const preparada = await prepararSubida({ ...datos, sha256: reemplazaA ? null : sha256 });
+          if ("duplicado" in preparada) {
+            copias.push(`${datos.nombre} es idéntico a ${preparada.duplicado}, que ya está en el expediente. No se subió.`);
+            return;
+          }
+          const { bucket, storagePath, token } = preparada;
           const { error } = await supabase.storage
             .from(bucket)
             .uploadToSignedUrl(storagePath, token, archivo, { contentType: datos.mimeType });
           if (error) throw error;
-          const reemplazaA = modo === "reemplazar" ? (reemplazables.get(datos.nombre) ?? null) : null;
-          const sha256 = await huellaArchivo(archivo).catch(() => null);
           const registrado = await registrarDocumento({ ...datos, storagePath, sha256, reemplazaA });
           if (registrado.sinCambios) sinCambios.push(datos.nombre);
           else if (!reemplazaA) onSubido?.({ id: registrado.id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
@@ -133,7 +153,7 @@ export function SubirDocumentos({
       });
 
       setErrores(fallos);
-      setAvisos(sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`));
+      setAvisos([...sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`), ...copias]);
       setProgreso(null);
     });
   }

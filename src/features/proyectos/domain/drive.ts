@@ -124,12 +124,17 @@ export type PlanSincronizacion = {
 
 /**
  * Compara la carpeta con lo copiado. Un archivo que el equipo quitó del
- * expediente se ignora aunque cambie en Drive.
+ * expediente se ignora aunque cambie en Drive. Un archivo nuevo con el mismo
+ * MD5 que uno del expediente, o que otro nuevo de la carpeta, se omite: el
+ * mismo archivo en dos subcarpetas hacía que los agentes leyeran dos veces lo
+ * mismo. Sigue en la carpeta, así que se copia si su contenido cambia.
  */
 export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados: readonly ArchivoCopiado[]): PlanSincronizacion {
   const plan: PlanSincronizacion = { nuevos: [], cambiados: [], metadatos: [], desaparecidos: [], reaparecidos: [], omitidos: [] };
   const porId = new Map(copiados.map((c) => [c.archivoId, c]));
   const presentes = new Set(enDrive.map((a) => a.id));
+  /** Ruta de cada contenido que ya está o va a estar en el expediente. */
+  const porMd5 = new Map(copiados.flatMap((c) => (c.md5 && c.documentoId && c.vigente ? [[c.md5, c.ruta] as const] : [])));
 
   for (const archivo of enDrive) {
     const copiado = porId.get(archivo.id);
@@ -141,6 +146,12 @@ export function planSincronizacion(enDrive: readonly ArchivoEnDrive[], copiados:
       continue;
     }
     if (!copiado) {
+      const igual = archivo.md5 ? porMd5.get(archivo.md5) : undefined;
+      if (igual) {
+        plan.omitidos.push({ ruta: archivo.ruta, motivo: `Idéntico a ${igual}` });
+        continue;
+      }
+      if (archivo.md5) porMd5.set(archivo.md5, archivo.ruta);
       plan.nuevos.push({ ...archivo, ...conversion });
       continue;
     }

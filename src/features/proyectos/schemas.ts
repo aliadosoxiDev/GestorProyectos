@@ -164,6 +164,9 @@ export const archivoSchema = z.object({
 /** SHA-256 de un archivo en hexadecimal, como lo calcula el navegador al subirlo. */
 export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, "Huella de archivo inválida");
 
+/** Un documento nuevo antes de subirlo: con su huella, el servidor rechaza una copia de otro del expediente. */
+export const prepararSubidaSchema = archivoSchema.extend({ sha256: sha256Schema.nullable().default(null) });
+
 export const registrarDocumentoSchema = archivoSchema.extend({
   storagePath: z.string().min(1),
   sha256: sha256Schema.nullable().default(null),

@@ -21,6 +21,7 @@ import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { cambiarTipologia as guardarTipologia } from "./data/cambiar-tipologia";
 import { buscarContenido } from "./data/buscar-contenido";
 import { crearDocumento } from "./data/crear-documento";
+import { documentoConHuella } from "./data/documento-con-huella";
 import { crearVersionDocumento } from "./data/crear-version-documento";
 import { cambiarEstadoCarpetaDrive } from "./data/cambiar-estado-carpeta-drive";
 import { decidirEliminadoEnOrigen } from "./data/decidir-eliminado-en-origen";
@@ -40,11 +41,11 @@ import { pasaPorAsistente, puedeMover, radicacionAlMover } from "./domain/estado
 import {
   archivoBorradorSchema,
   archivoLeidoSchema,
-  archivoSchema,
   cambiarTipologiaSchema,
   type CarpetaDriveBorrador,
   crearProyectoSchema,
   datosRegistroSchema,
+  prepararSubidaSchema,
   registrarDocumentoSchema,
 } from "./schemas";
 import type { DocumentoVisor } from "./types";
@@ -116,11 +117,17 @@ export async function cambiarTipologia(input: z.input<typeof cambiarTipologiaSch
 /**
  * Los archivos van directo del navegador a Supabase Storage con una URL
  * firmada: no pasan por el servidor (las Server Actions limitan el cuerpo).
+ * Con la huella, si el expediente ya tiene un documento idéntico no da URL y
+ * devuelve su nombre en `duplicado`: los agentes leerían dos veces lo mismo.
  */
-export async function prepararSubida(input: z.input<typeof archivoSchema>) {
+export async function prepararSubida(
+  input: z.input<typeof prepararSubidaSchema>,
+): Promise<{ duplicado: string } | Awaited<ReturnType<typeof crearUrlDeSubida>>> {
   await requireUser();
-  const datos = archivoSchema.parse(input);
+  const { sha256, ...datos } = prepararSubidaSchema.parse(input);
   await asegurarProyecto(datos.proyectoId);
+  const duplicado = sha256 ? await documentoConHuella(datos.proyectoId, sha256) : null;
+  if (duplicado) return { duplicado };
   return crearUrlDeSubida(rutaDocumento(datos.proyectoId, datos.nombre));
 }
 
