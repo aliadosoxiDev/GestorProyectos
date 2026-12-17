@@ -4,7 +4,7 @@ import { z } from "zod";
 import { buscadorDe, huellaTexto, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { normalizarNombre } from "../domain/organizar-expediente";
-import { tablasCon } from "../domain/tablas";
+import { encabezadosDe, tablasCon } from "../domain/tablas";
 import { documentoPorNombre, herramientaLeerDocumento } from "./leer-documento-expediente";
 import type { DocumentoConTexto } from "./textos-expediente";
 
@@ -98,7 +98,8 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
       "Devuelve completas todas las tablas que coinciden con un encabezado, en un documento o en todos los que comparten una parte del nombre (por ejemplo, todas las encuestas por municipio). " +
       "Úsala para contar, sumar o comparar respuestas de formularios o cuadros repetidos: buscarEnExpediente solo trae algunos fragmentos. " +
       "Las filas vacías se quitan, así que una tabla con solo encabezados es un formulario sin diligenciar. " +
-      "Si trae `pendientes`, no cupieron: pide esos documentos en otra llamada antes de dar totales. Revisa también sinTablas y documentosSinTexto.",
+      "Si trae `pendientes`, no cupieron: pide esos documentos en otra llamada antes de dar totales. " +
+      "En sinTablas van los documentos sin una tabla que coincida: si tienen tablas, trae sus encabezados; vuelve a pedirlas con esas palabras (en hojas de cálculo suelen ser siglas) y no digas que el documento no tiene tablas. Revisa también documentosSinTexto.",
     inputSchema: z.object({
       documentos: z.string().trim().min(2).max(200).describe("Nombre del documento o la parte común de una serie, como sale en el inventario (por ejemplo 'ENCUESTA DIAGNÓSTICA_F')."),
       encabezado: z.string().trim().min(3).max(200).describe("Palabras que aparecen en la tabla o en la pregunta o título que la presenta (por ejemplo 'nivel de velocidad')."),
@@ -112,13 +113,14 @@ export function herramientaTablasExpediente({ textos, sinTexto = [] }: { textos:
           : { documentos: [], aviso: "Ningún documento del expediente tiene ese nombre. Usa un nombre o una parte del nombre del inventario." };
       }
       const resultado: { documento: string; tablas: ReturnType<typeof tablasCon> }[] = [];
-      const sinTablas: string[] = [];
+      const sinTablas: { documento: string; tablas: number; encabezados?: string[] }[] = [];
       const pendientes: string[] = [];
       let usados = 0;
       for (const { nombre, texto } of elegidos.slice(0, MAX_DOCUMENTOS_TABLAS)) {
         const tablas = tablasCon(texto.texto, encabezado);
         if (!tablas.length) {
-          sinTablas.push(nombre);
+          const { tablas: total, encabezados } = encabezadosDe(texto.texto);
+          sinTablas.push(total ? { documento: nombre, tablas: total, encabezados } : { documento: nombre, tablas: 0 });
           continue;
         }
         const largo = tablas.reduce((total, t) => total + t.titulo.length + t.tabla.length, 0);

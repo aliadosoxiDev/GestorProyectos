@@ -30,17 +30,9 @@ const esFila = (linea: string) => linea.trimStart().startsWith("|") || linea.spl
 /** Sin las filas vacías de un formulario sin diligenciar: solo gastan contexto. */
 const conContenido = (fila: string) => /[\p{L}\p{N}]/u.test(fila);
 
-/**
- * Las tablas del texto que contienen todas las palabras de la consulta, en la
- * tabla o en las líneas que la presentan. Sirve para formularios repetidos
- * (una encuesta por municipio): la pregunta va en el párrafo y las respuestas
- * en la tabla, y una búsqueda por fragmentos solo trae algunas.
- */
-export function tablasCon(texto: string, consulta: string): TablaEncontrada[] {
-  const palabras = palabrasClave(consulta);
-  if (!palabras.length) return [];
+/** Cada tabla del texto con contenido, sin filas vacías ni cortar. */
+function* tablasDe(texto: string): Generator<{ pagina: number | null; titulo: string; filas: string[] }> {
   const lineas = texto.split(/\r?\n/);
-  const tablas: TablaEncontrada[] = [];
   let pagina: number | null = null;
   let previas: string[] = [];
   for (let i = 0; i < lineas.length; i++) {
@@ -59,10 +51,24 @@ export function tablasCon(texto: string, consulta: string): TablaEncontrada[] {
     const titulo = previas.join("\n").slice(-MAX_TITULO);
     previas = [];
     const utiles = filas.filter(conContenido);
-    if (!utiles.length) continue;
-    const contenido = normalizarNombre(`${titulo} ${utiles.join(" ")}`);
+    if (utiles.length) yield { pagina, titulo, filas: utiles };
+  }
+}
+
+/**
+ * Las tablas del texto que contienen todas las palabras de la consulta, en la
+ * tabla o en las líneas que la presentan. Sirve para formularios repetidos
+ * (una encuesta por municipio): la pregunta va en el párrafo y las respuestas
+ * en la tabla, y una búsqueda por fragmentos solo trae algunas.
+ */
+export function tablasCon(texto: string, consulta: string): TablaEncontrada[] {
+  const palabras = palabrasClave(consulta);
+  if (!palabras.length) return [];
+  const tablas: TablaEncontrada[] = [];
+  for (const { pagina, titulo, filas } of tablasDe(texto)) {
+    const contenido = normalizarNombre(`${titulo} ${filas.join(" ")}`);
     if (!palabras.every((p) => contenido.includes(p))) continue;
-    const tabla = utiles.join("\n");
+    const tabla = filas.join("\n");
     tablas.push({
       pagina,
       titulo,
@@ -70,4 +76,24 @@ export function tablasCon(texto: string, consulta: string): TablaEncontrada[] {
     });
   }
   return tablas;
+}
+
+/** Cuántos encabezados se muestran de un documento cuyas tablas no coincidieron. */
+const MAX_ENCABEZADOS = 5;
+const MAX_ENCABEZADO = 300;
+
+/**
+ * La primera fila de las tablas distintas del texto. Cuando ninguna coincide
+ * con la consulta, Hugo ve cómo se llaman las columnas (en una hoja de
+ * cálculo suelen ser siglas como VEL_4P) y puede pedirlas con esas palabras
+ * en vez de concluir que el documento no tiene tablas.
+ */
+export function encabezadosDe(texto: string): { tablas: number; encabezados: string[] } {
+  let tablas = 0;
+  const encabezados = new Set<string>();
+  for (const { filas } of tablasDe(texto)) {
+    tablas++;
+    if (encabezados.size < MAX_ENCABEZADOS) encabezados.add(filas[0].slice(0, MAX_ENCABEZADO));
+  }
+  return { tablas, encabezados: [...encabezados] };
 }

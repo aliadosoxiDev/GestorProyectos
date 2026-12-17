@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TABLA, palabrasClave, tablasCon } from "./tablas";
+import { encabezadosDe, MAX_TABLA, palabrasClave, tablasCon } from "./tablas";
 
 const encuesta = `[Página 1]
 # CONECTIVIDAD
@@ -52,5 +52,13 @@ describe("tablasCon", () => {
     expect(tablasCon(encuesta, "velocidad satelital")).toEqual([]);
     expect(palabrasClave("de la con")).toEqual([]);
     expect(tablasCon(encuesta, "de la")).toEqual([]);
+  });
+
+  it("cuenta las tablas y da la primera fila de cada una, sin repetir", () => {
+    expect(encabezadosDe(encuesta)).toEqual({
+      tablas: 3,
+      encabezados: ["| Sede | Alta | Media | Baja | Nula |", "| 13 | # Computadores |"],
+    });
+    expect(encabezadosDe("Sin tablas aquí.")).toEqual({ tablas: 0, encabezados: [] });
   });
 });

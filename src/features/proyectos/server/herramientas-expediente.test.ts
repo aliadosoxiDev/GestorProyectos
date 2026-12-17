@@ -78,7 +78,7 @@ describe("leerTablasExpediente", () => {
         { documento: "ENCUESTA DIAGNÓSTICA_F - APÍA.docx", tablas: [{ tabla: "| Sede | Media | Baja |\n| Jordania | X |  |" }] },
         { documento: "ENCUESTA DIAGNÓSTICA_F - BALBOA.docx" },
       ],
-      sinTablas: ["ENCUESTA DIAGNÓSTICA_F - SANTUARIO.docx"],
+      sinTablas: [{ documento: "ENCUESTA DIAGNÓSTICA_F - SANTUARIO.docx", tablas: 0 }],
       documentosSinTexto: expect.stringContaining("QUINCHÍA"),
     });
     expect(salida).not.toHaveProperty("pendientes");
@@ -91,6 +91,12 @@ describe("leerTablasExpediente", () => {
     expect(salida.documentos.length).toBeGreaterThan(0);
     expect(salida.documentos.length + salida.pendientes.length).toBe(12);
     expect(JSON.stringify(salida.documentos).length).toBeLessThan(MAX_CARACTERES_TABLAS * 1.2);
+  });
+
+  it("muestra los encabezados de un documento cuyas tablas no coinciden", async () => {
+    const hoja = encuesta("PERFILES", "## Hoja: Sheet1\nMUNICIPIO | SEDE | VEL_4P | TEC_4P\nAPÍA | La Floresta | 100 | Radio");
+    const salida = await herramientaTablasExpediente({ textos: [hoja] }).execute!({ documentos: "perfiles", encabezado: "perfil" }, opciones);
+    expect(salida).toMatchObject({ documentos: [], sinTablas: [{ tablas: 1, encabezados: ["MUNICIPIO | SEDE | VEL_4P | TEC_4P"] }] });
   });
 
   it("avisa si ningún documento tiene ese nombre", async () => {

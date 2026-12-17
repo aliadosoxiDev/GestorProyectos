@@ -41,7 +41,9 @@ dada: uno solo o una serie entera, como las encuestas por municipio. La extrae `
 están en ella o en las tres líneas que la presentan, que es donde un formulario pone la pregunta.
 Se quitan las filas vacías, se corta una tabla de más de 8.000 caracteres y cada llamada devuelve
 hasta 60.000 caracteres y 40 documentos. Lo que no cabe se nombra en `pendientes`, y los documentos
-sin la tabla en `sinTablas`.
+sin la tabla en `sinTablas`, con cuántas tablas tienen y la primera fila de hasta cinco. En una hoja
+de cálculo las columnas suelen ser siglas (`VEL_4P`): sin los encabezados, Hugo pidió "perfil" en
+la matriz de 4 perfiles y concluyó que el extractor no había tomado sus cuadros.
 
 Existe porque la búsqueda devuelve ocho fragmentos y una lectura 30.000 caracteres. En diciembre
 de 2026, con 12 encuestas diagnósticas, Hugo respondió bien los municipios cortos pero contó menos
