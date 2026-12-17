@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Circle, Download, ExternalLink, FileCode2, Loader2, PencilLine } from "lucide-react";
-import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { DictamenValidador } from "@/components/hugo/dictamen-validador";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";

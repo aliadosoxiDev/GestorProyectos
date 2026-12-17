@@ -19,7 +19,7 @@ Primera línea: **Obras por Impuestos para la Reconstrucción**.
 ```
 src/
   app/                      Solo rutas: páginas, layouts y route handlers
-  components/               UI genérica (comun/, hugo/, layout/, providers/, ui/) sin dominio. No importa de features/
+  components/               UI genérica (documentos/, estado/, hugo/, layout/, preferencias/, providers/, ui/) sin dominio. No importa de features/
   db/
     index.ts                Cliente Drizzle
     expediente.ts           Consultas del expediente vigente que comparten los `data/` de varias features

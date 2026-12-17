@@ -2,8 +2,8 @@
 
 import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
-import { AutoRefresco } from "@/components/comun/auto-refresco";
-import { IconoDrive } from "@/components/comun/icono-drive";
+import { AutoRefresco } from "@/components/estado/auto-refresco";
+import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

@@ -2,7 +2,7 @@ import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { PasoEtapa } from "@/components/layout/paso-etapa";
 import { PanelEvaluacion, PanelRevision } from "@/features/evaluaciones/components/panel-evaluacion";
 import { evaluacionEnProceso } from "@/features/evaluaciones/estados";

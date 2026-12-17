@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDownLeft, Loader2 } from "lucide-react";
-import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 
 /**

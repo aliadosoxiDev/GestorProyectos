@@ -3,8 +3,8 @@ import { EyeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor } from "../../types";
-import { IconoDocumento } from "@/components/comun/icono-documento";
-import { IconoDrive } from "@/components/comun/icono-drive";
+import { IconoDocumento } from "@/components/documentos/icono-documento";
+import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { QuitarDocumento } from "@/features/proyectos/components/expediente/quitar-documento";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
 

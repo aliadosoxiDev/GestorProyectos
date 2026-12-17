@@ -2,7 +2,7 @@
 
 import { Info, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { AutoRefresco } from "@/components/comun/auto-refresco";
+import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThoughtLine } from "@/components/ui/thought-line";

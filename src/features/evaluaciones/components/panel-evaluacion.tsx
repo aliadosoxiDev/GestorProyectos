@@ -13,7 +13,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { EstadoBadge } from "@/components/comun/estado-badge";
+import { EstadoBadge } from "@/components/estado/estado-badge";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { MagicBento, type MagicBentoItem } from "@/components/ui/magic-bento";

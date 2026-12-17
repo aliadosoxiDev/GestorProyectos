@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { SelectorTema } from "@/components/layout/selector-tema";
+import { SelectorTema } from "@/components/preferencias/selector-tema";
 
 type Props = {
   titulo: string;

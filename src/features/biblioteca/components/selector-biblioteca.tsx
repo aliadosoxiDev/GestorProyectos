@@ -2,7 +2,7 @@
 
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { IconoDocumento } from "@/components/comun/icono-documento";
+import { IconoDocumento } from "@/components/documentos/icono-documento";
 import {
   DropdownMenu,
   DropdownMenuContent,

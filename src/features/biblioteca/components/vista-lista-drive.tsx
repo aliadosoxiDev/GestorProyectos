@@ -2,7 +2,7 @@
 
 import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, FolderIcon } from "lucide-react";
 import Link from "next/link";
-import { IconoDocumento } from "@/components/comun/icono-documento";
+import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { Button } from "@/components/ui/button";
 import type { CategoriaBiblioteca } from "../categorias";
 import { hrefDocumentoBiblioteca, type FiltroBiblioteca, type OrdenBiblioteca } from "../schemas";
