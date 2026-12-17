@@ -80,7 +80,8 @@ Opciones:
 | `--salida reporte.json` | Guarda cada respuesta y cada llamada con su entrada y el tamaño del resultado |
 
 Por corrida reporta si es correcta, qué faltó o sobró, los segundos, los pasos (y si llegó al
-tope de `MAX_PASOS_EXPEDIENTE_GRANDE`), las herramientas que usó y los tokens. Al final da el
+tope de `MAX_PASOS_EXPEDIENTE_GRANDE`), las herramientas que usó, los tokens y si citó documentos
+del expediente sin consultarlo (en la app esa respuesta lleva un aviso). Al final da el
 total de correctas y los promedios.
 
 Gasta dinero: cada corrida es un turno completo del chat, de hasta 12 pasos con un expediente

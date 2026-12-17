@@ -20,6 +20,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { generateText, type UIMessage } from "ai";
 import { obtenerContexto } from "../src/features/chat/data/obtener-contexto";
+import { documentosCitados, HERRAMIENTAS_EXPEDIENTE } from "../src/features/chat/pasos";
 import { ambitoProyecto, prepararExpediente, turnoChat } from "../src/features/chat/server/responder";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
@@ -55,6 +56,8 @@ type Corrida = Calificacion & {
   llamadas: Llamada[];
   tokens: { entrada: number; cacheLectura: number; salida: number };
   respuesta: string;
+  /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: en la app llevaría el aviso. */
+  citasSinConsulta?: string[];
   error?: string;
 };
 
@@ -107,6 +110,9 @@ async function main() {
             salida: r.totalUsage.outputTokens ?? 0,
           },
           respuesta,
+          citasSinConsulta: llamadas.some((l) => HERRAMIENTAS_EXPEDIENTE.has(l.herramienta))
+            ? []
+            : documentosCitados(respuesta, proyecto.documentos.map((d) => d.nombre)),
         };
       } catch (error) {
         corrida = {
@@ -137,6 +143,7 @@ function imprimir(c: Corrida) {
   if (usos) console.log(`  Herramientas: ${usos}`);
   if (c.faltantes.length) console.log(`  Falta: ${c.faltantes.join(" | ")}`);
   if (c.sobrantes.length) console.log(`  Sobra: ${c.sobrantes.join(" | ")}`);
+  if (c.citasSinConsulta?.length) console.log(`  Cita sin consultar el expediente: ${c.citasSinConsulta.join(" | ")}`);
   if (c.error) console.log(`  ${c.error}`);
 }
 
@@ -151,6 +158,7 @@ function resumen(corridas: Corrida[]) {
   console.log(`  Segundos por corrida: ${promedio(corridas.map((c) => c.segundos)).toFixed(0)} (máximo ${Math.max(...corridas.map((c) => c.segundos))})`);
   console.log(`  Pasos por corrida: ${promedio(corridas.map((c) => c.pasos)).toFixed(1)}, al tope en ${corridas.filter((c) => c.alTope).length}`);
   console.log(`  Tokens de entrada por corrida: ${miles(promedio(corridas.map((c) => c.tokens.entrada)))}`);
+  console.log(`  Citan documentos sin consultar el expediente: ${corridas.filter((c) => c.citasSinConsulta?.length).length}`);
   const usos = contar(corridas.flatMap((c) => c.llamadas.map((l) => l.herramienta)));
   console.log(`  Herramientas: ${Object.entries(usos).sort((a, b) => b[1] - a[1]).map(([h, k]) => `${h} ${k}`).join(", ") || "ninguna"}`);
 }

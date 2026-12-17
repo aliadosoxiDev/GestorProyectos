@@ -6,6 +6,7 @@ vi.mock("@/lib/ai/models", () => ({
   CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } },
   opcionesAnthropic: () => ({}),
   presupuestoExpediente: async () => ({ maxTokens: 500_000, maxPaginasArchivo: 0, maxBytesArchivo: 0, pdfComoArchivo: false }),
+  puedeExigirHerramienta: () => true,
   modeloChat: vi.fn(),
 }));
 vi.mock("@/features/referencia/server/indice", async () => {
@@ -158,5 +159,24 @@ describe("expediente grande", () => {
     expect(texto).not.toContain("Texto del soporte");
     expect(expediente.buscables).toHaveLength(MAX_DOCUMENTOS_COMPLETOS);
     expect(expediente.sinTexto).toEqual([documentos.at(-1)!.nombre]);
+  });
+});
+
+describe("turno con expediente grande", () => {
+  it("exige una consulta en el primer paso y solo ahí", async () => {
+    const { turnoChat } = await import("./responder");
+    const { modeloChat } = await import("./modelo-chat");
+    vi.mocked(modeloChat).mockResolvedValue({ id: "m", modelo: {} as never, esfuerzo: "medium" });
+    const { expedienteBuscable } = await import("@/features/proyectos/server/leer-documento-expediente");
+    const turno = (grande: boolean) => turnoChat({
+      contexto: { role: "user", content: "Proyecto" },
+      ambito: { tipo: "proyecto", expediente: expedienteBuscable([]), grande, documentos: [], modalidad: null },
+      mensajes: [],
+    });
+
+    const { opciones } = await turno(true);
+    expect(opciones.prepareStep({ stepNumber: 0, messages: [] })).toEqual({ toolChoice: "required" });
+    expect(opciones.prepareStep({ stepNumber: 1, messages: [] })).toEqual({});
+    expect((await turno(false)).opciones.prepareStep({ stepNumber: 0, messages: [] })).toEqual({});
   });
 });

@@ -11,7 +11,7 @@ import {
   type ModelMessage,
   type UIMessage,
 } from "ai";
-import { CACHE, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CACHE, opcionesAnthropic, presupuestoExpediente, puedeExigirHerramienta } from "@/lib/ai/models";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { CARACTERES_POR_TOKEN, errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
@@ -35,7 +35,7 @@ import { textoInventario } from "@/features/proyectos/domain/inventario";
 import type { Modalidad } from "@/db/schema";
 import type { ContextoProyecto } from "../data/obtener-contexto";
 import type { EstadoEtapaChat } from "../acciones-etapa";
-import { MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
+import { avisarSinConsulta, conAvisoSinConsulta, MENSAJE_FALLIDO, sinLlamadasEscritas } from "../pasos";
 import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
@@ -393,6 +393,16 @@ export type EntradaTurno = {
  * archivos a Storage). Lo usan `responder` y `pnpm eval:chat`, para que el
  * eval mida las mismas instrucciones, herramientas y pasos que producción.
  */
+/** Si el primer paso debe llamar una herramienta: expediente grande y un proveedor que lo respeta. */
+function exigirConsulta(ambito: AmbitoChat) {
+  return ambito.tipo === "proyecto" && Boolean(ambito.grande) && puedeExigirHerramienta();
+}
+
+/** Los nombres del expediente cuya cita sin consulta lleva aviso: solo con el expediente grande, donde Hugo ve el inventario. */
+function documentosCitables(ambito: AmbitoChat): string[] {
+  return ambito.tipo === "proyecto" && ambito.grande ? ambito.documentos.map((d) => d.nombre) : [];
+}
+
 export async function turnoChat({ contexto, ambito, mensajes, modelo: modeloElegido, esfuerzo: esfuerzoElegido }: EntradaTurno) {
   const { id: idModelo, modelo, esfuerzo } = await modeloChat(modeloElegido, esfuerzoElegido);
   const { funcion, instrucciones: base, pasos, herramientas } = configuracion(ambito);
@@ -414,8 +424,15 @@ export async function turnoChat({ contexto, ambito, mensajes, modelo: modeloEleg
       // El último paso va sin herramientas: si el modelo se gastó los demás
       // buscando en la biblioteca, igual responde con lo que leyó en vez de
       // terminar sin texto (lo que en pantalla parecía un chat bloqueado).
+      // Con el expediente grande solo se ve el inventario: el primer paso
+      // consulta antes de responder, donde el proveedor lo respeta. Si no, el
+      // aviso de `avisarSinConsulta` marca la respuesta que cita sin consultar.
       prepareStep: ({ stepNumber, messages }: { stepNumber: number; messages: ModelMessage[] }) =>
-        stepNumber === pasos - 1 ? pasoFinal(instrucciones, messages) : {},
+        stepNumber === pasos - 1
+          ? pasoFinal(instrucciones, messages)
+          : stepNumber === 0 && exigirConsulta(ambito)
+            ? { toolChoice: "required" as const }
+            : {},
       maxOutputTokens: 8_000,
       // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`.
       // En Claude manda el `effort` de providerOptions, que tiene el mismo valor.
@@ -455,6 +472,7 @@ export async function responder({
     marcarTerminado = resolve;
   });
 
+  const citables = documentosCitables(entrada.ambito);
   const stream = toUIMessageStream({
     stream: result.stream,
     originalMessages: mensajes,
@@ -471,7 +489,7 @@ export async function responder({
       try {
         const tieneTexto = responseMessage.parts.some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
         const mensaje: UIMessage = tieneTexto || documentos.hayDescargas()
-          ? responseMessage
+          ? conAvisoSinConsulta(responseMessage, citables)
           : { id: responseMessage.id, role: "assistant", parts: [{ type: "text", text: mensajeError }] };
         const uso = await Promise.resolve(result.totalUsage).catch(() => null);
         await guardarMensaje(conversacionId, mensaje, {
@@ -492,7 +510,10 @@ export async function responder({
   return {
     // Una copia del stream se consume en el servidor: si el navegador se va,
     // la respuesta igual termina y se guarda.
-    respuesta: createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream }),
+    respuesta: createUIMessageStreamResponse({
+      stream: citables.length ? stream.pipeThrough(avisarSinConsulta(citables)) : stream,
+      consumeSseStream: consumeStream,
+    }),
     terminado,
   };
 }

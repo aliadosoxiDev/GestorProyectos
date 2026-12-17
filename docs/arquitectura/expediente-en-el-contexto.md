@@ -19,6 +19,25 @@ llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EX
 `pnpm eval:chat` mide este modo con preguntas de respuesta conocida (ver
 [la guía](../operaciones/eval-chat.md)).
 
+### Respuestas sin consultar el expediente
+
+Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre de 2026 dio los
+totales de la matriz de 4 perfiles en un solo paso, sin herramientas, con pestaña y filas, y la
+matrícula era otra. Por eso, con el expediente grande:
+
+- **El primer paso exige una herramienta** (`toolChoice: "required"` en `prepareStep` de
+  `turnoChat`) con el worker local y DeepInfra. Claude con razonamiento no lo admite: el SDK lo
+  pasa a `auto` (`puedeExigirHerramienta` en `src/lib/ai/models.ts`).
+- **Una respuesta que cita un documento del expediente sin haberlo consultado lleva un aviso**
+  (`avisarSinConsulta` y `conAvisoSinConsulta` en `src/features/chat/pasos.ts`), en el stream y
+  en el mensaje guardado. Cuenta como consulta cualquier herramienta del expediente, no la
+  biblioteca. `documentosCitados` reconoce el nombre entre corchetes, sin extensión, tildes ni
+  mayúsculas.
+
+`pnpm eval:chat` cuenta las corridas que llevarían el aviso. Los agentes de fase no tienen esta
+comprobación: su contexto trae la evaluación con los soportes de cada requisito, y citarlos sin
+abrirlos puede ser correcto.
+
 ## Consulta por tramos
 
 En el chat de proyecto, `src/features/proyectos/server/herramientas-expediente.ts` ofrece

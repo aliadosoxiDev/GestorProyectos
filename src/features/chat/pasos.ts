@@ -1,4 +1,5 @@
-import { getToolName, isToolUIPart, type UIMessage } from "ai";
+import { getToolName, isToolUIPart, type UIMessage, type UIMessageChunk } from "ai";
+import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
 
 /** Lo que se guarda y se muestra cuando la respuesta termina sin haber escrito nada. */
 export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
@@ -20,6 +21,69 @@ function campo(objeto: unknown, clave: string): unknown {
 }
 
 const HERRAMIENTAS_BIBLIOTECA = new Set(["buscarEnReferencia", "leerReferencia"]);
+
+/** Las herramientas que leen el expediente del proyecto. */
+export const HERRAMIENTAS_EXPEDIENTE = new Set([
+  "buscarEnExpediente", "leerExpediente", "leerDocumentoExpediente", "leerTablasExpediente", "calcularTablasExpediente",
+]);
+
+/** Lo que se agrega a una respuesta que cita documentos del expediente sin haberlos consultado en el turno. */
+export const AVISO_SIN_CONSULTA =
+  "Respondí con el inventario del expediente, sin abrir los documentos en este turno. Si necesitas una cifra o un dato exacto, pídeme que lo verifique en el documento.";
+
+const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
+
+/**
+ * Los documentos del expediente que el texto cita entre corchetes. Con un
+ * expediente grande Hugo solo ve el inventario: si cita un documento sin
+ * haber consultado el expediente en el turno, la cifra no salió de ahí. En
+ * diciembre de 2026 dio la matrícula de la matriz de 4 perfiles con pestaña
+ * y filas, sin haberla abierto, y era otra. Con Claude no se puede exigir una
+ * herramienta (con razonamiento el SDK pasa a `auto`), así que se avisa.
+ */
+export function documentosCitados(texto: string, documentos: readonly string[]): string[] {
+  const citas = [...texto.matchAll(/\[([^\]\n]{3,300})\]/g)].map((m) => normalizarNombre(sinExtension(m[1].trim())));
+  if (!citas.length) return [];
+  return documentos.filter((d) => {
+    const nombre = normalizarNombre(sinExtension(d));
+    return nombre.length >= 3 && citas.some((c) => c === nombre || c.includes(nombre) || (c.length >= 8 && nombre.includes(c)));
+  });
+}
+
+/** Si el mensaje consultó el expediente con alguna herramienta. */
+export function consultoExpediente(mensaje: UIMessage): boolean {
+  return mensaje.parts.some((p) => isToolUIPart(p) && HERRAMIENTAS_EXPEDIENTE.has(getToolName(p)));
+}
+
+/**
+ * Agrega `AVISO_SIN_CONSULTA` al stream, antes de su fin, si la respuesta
+ * cita documentos del expediente sin haber llamado una herramienta del
+ * expediente. Así el aviso se ve mientras se responde, no solo al recargar.
+ */
+export function avisarSinConsulta(documentos: readonly string[]): TransformStream<UIMessageChunk, UIMessageChunk> {
+  let texto = "";
+  let consulto = false;
+  return new TransformStream({
+    transform(chunk, controlador) {
+      if (chunk.type === "text-delta") texto += chunk.delta;
+      if ((chunk.type === "tool-input-start" || chunk.type === "tool-input-available") && HERRAMIENTAS_EXPEDIENTE.has(chunk.toolName)) consulto = true;
+      if (chunk.type === "finish" && !consulto && documentosCitados(texto, documentos).length) {
+        const id = "aviso-sin-consulta";
+        controlador.enqueue({ type: "text-start", id });
+        controlador.enqueue({ type: "text-delta", id, delta: AVISO_SIN_CONSULTA });
+        controlador.enqueue({ type: "text-end", id });
+      }
+      controlador.enqueue(chunk);
+    },
+  });
+}
+
+/** El mensaje que se guarda, con el mismo aviso que se mostró. */
+export function conAvisoSinConsulta(mensaje: UIMessage, documentos: readonly string[]): UIMessage {
+  const texto = mensaje.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+  if (consultoExpediente(mensaje) || !documentosCitados(texto, documentos).length) return mensaje;
+  return { ...mensaje, parts: [...mensaje.parts, { type: "text", text: AVISO_SIN_CONSULTA }] };
+}
 
 /**
  * Hugo solo consultó la biblioteca en este turno, sin tocar la cartera ni el
