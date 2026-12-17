@@ -1,0 +1,99 @@
+import type { FichaDocumento } from "@/db/schema";
+import { CATEGORIAS_EXPEDIENTE, categoriaDocumento, normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
+
+/** Lo que el inventario necesita de cada documento del expediente. */
+export type DocumentoInventario = {
+  nombre: string;
+  texto: { ficha?: FichaDocumento | null; estado: string; paginas: number } | null;
+};
+
+/** Archivos con el mismo nombre salvo el final que se resumen en una línea. */
+const MIN_SERIE = 3;
+/** Una variante más larga ya es un título propio (un decreto con fecha al inicio), no un municipio o un número. */
+const MAX_VARIANTE = 40;
+const MAX_RESUMEN = 220;
+
+/** "ENCUESTA_F - APÍA.docx" → prefijo "ENCUESTA_F - ", variante "APÍA", extensión ".docx". */
+function partesNombre(nombre: string) {
+  const punto = nombre.lastIndexOf(".");
+  const extension = punto > 0 && nombre.length - punto <= 6 ? nombre.slice(punto) : "";
+  const base = extension ? nombre.slice(0, punto) : nombre;
+  const corte = /^(.*\S\s*[-_]\s*)([^-_]+)$/.exec(base);
+  if (!corte || normalizarNombre(corte[1]).length < 4 || corte[2].trim().length > MAX_VARIANTE) return null;
+  return { prefijo: corte[1], variante: corte[2].trim(), extension };
+}
+
+function resumenCorto(resumen: string) {
+  const corto = resumen.length <= MAX_RESUMEN ? resumen.trim() : `${resumen.slice(0, resumen.lastIndexOf(" ", MAX_RESUMEN))}…`;
+  return /[.…!?]$/.test(corto) ? corto : `${corto}.`;
+}
+
+function detalle(d: DocumentoInventario) {
+  if (!d.texto) return ", texto pendiente";
+  const paginas = d.texto.paginas ? `, ${d.texto.paginas} págs.` : "";
+  return d.texto.estado !== "texto" ? `${paginas}, sin texto legible` : paginas;
+}
+
+function lineaDocumento(d: DocumentoInventario) {
+  const ficha = d.texto?.ficha;
+  const resumen = ficha ? `: ${resumenCorto(ficha.resumen)}` : "";
+  const municipios = ficha?.municipios.length ? ` Municipios: ${ficha.municipios.join(", ")}.` : "";
+  return `- ${d.nombre}${detalle(d)}${resumen}${municipios}`;
+}
+
+function lineaSerie(prefijo: string, extension: string, miembros: { doc: DocumentoInventario; variante: string }[]) {
+  const sinTexto = miembros.filter(({ doc }) => doc.texto && doc.texto.estado !== "texto").length;
+  const aviso = sinTexto ? `, ${sinTexto} sin texto legible` : "";
+  const ejemplo = miembros.find(({ doc }) => doc.texto?.ficha);
+  const resumen = ejemplo ? ` Por ejemplo ${ejemplo.variante}: ${resumenCorto(ejemplo.doc.texto!.ficha!.resumen)}` : "";
+  return `- ${prefijo}[…]${extension}, ${miembros.length} archivos${aviso}. Variantes: ${miembros.map((m) => m.variante).join(", ")}.${resumen}`;
+}
+
+/**
+ * La lista del expediente para el contexto de Hugo, por categoría y con la
+ * ficha de cada soporte. Los archivos que solo cambian al final del nombre (una
+ * encuesta por municipio) van en una línea: con cientos de archivos la lista
+ * sigue cabiendo y se ve de qué está hecho el expediente.
+ */
+export function textoInventario(documentos: readonly DocumentoInventario[]): string {
+  if (documentos.length === 0) return "=== EXPEDIENTE ===\nTodavía no hay documentos en el expediente.";
+  const porCategoria = new Map<string, DocumentoInventario[]>();
+  for (const d of documentos) {
+    const categoria = d.texto?.ficha?.categoria ?? categoriaDocumento(d.nombre);
+    porCategoria.set(categoria, [...(porCategoria.get(categoria) ?? []), d]);
+  }
+  const orden = [...CATEGORIAS_EXPEDIENTE as readonly string[], ...porCategoria.keys()];
+  const secciones = [...new Set(orden)].flatMap((categoria) => {
+    const docs = porCategoria.get(categoria);
+    if (!docs) return [];
+    const series = new Map<string, { prefijo: string; extension: string; miembros: { doc: DocumentoInventario; variante: string }[] }>();
+    for (const doc of docs) {
+      const partes = partesNombre(doc.nombre);
+      if (!partes) continue;
+      const clave = normalizarNombre(partes.prefijo) + partes.extension.toLowerCase();
+      const serie = series.get(clave) ?? { prefijo: partes.prefijo, extension: partes.extension, miembros: [] };
+      serie.miembros.push({ doc, variante: partes.variante });
+      series.set(clave, serie);
+    }
+    const agrupados = new Set<DocumentoInventario>();
+    const lineas: string[] = [];
+    for (const doc of docs) {
+      if (agrupados.has(doc)) continue;
+      const partes = partesNombre(doc.nombre);
+      const serie = partes && series.get(normalizarNombre(partes.prefijo) + partes.extension.toLowerCase());
+      if (serie && serie.miembros.length >= MIN_SERIE) {
+        serie.miembros.forEach((m) => agrupados.add(m.doc));
+        lineas.push(lineaSerie(serie.prefijo, serie.extension, serie.miembros));
+      } else {
+        lineas.push(lineaDocumento(doc));
+      }
+    }
+    return [`${categoria} (${docs.length}):\n${lineas.join("\n")}`];
+  });
+  return [
+    `=== EXPEDIENTE (${documentos.length} documentos) ===`,
+    "Solo ves el inventario. Para encontrar un dato usa buscarEnExpediente y para leer un documento leerDocumentoExpediente. " +
+      "En una línea con […] el nombre de cada archivo se arma con la variante en ese lugar.",
+    ...secciones,
+  ].join("\n\n");
+}

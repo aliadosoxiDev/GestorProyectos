@@ -6,8 +6,10 @@ El evaluador y el chat incluyen en el contexto inicial las partes del expediente
 
 ## Consulta por tramos
 
-En el chat de proyecto, `src/features/chat/server/herramientas-expediente.ts` ofrece
-`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno. La búsqueda
+En el chat de proyecto, `src/features/proyectos/server/herramientas-expediente.ts` ofrece
+`buscarEnExpediente` y `leerExpediente` sobre el texto extraído para el turno. Los agentes de
+fase usan la misma `buscarEnExpediente` y leen con `leerDocumentoExpediente` desde la
+posición del resultado (ver `docs/producto/agentes-de-fase.md`). La búsqueda
 incluye tramos que se recortaron al preparar el contexto. Quedan fuera los archivos sin
 texto y las copias de la biblioteca, que tienen sus propias herramientas. Para ampliar
 un fragmento se comprueban el identificador del documento y la huella del texto.

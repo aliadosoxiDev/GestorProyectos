@@ -55,8 +55,16 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   y `RespuestaEnVivoFase` la muestra con lo que va leyendo y buscando.
 - Herramientas comunes: búsqueda en internet (hasta 4 por turno), la biblioteca de Aliados Oxi
   (`buscarEnReferencia`, `leerReferencia`), la calculadora (`calcular`), el expediente
-  (`leerDocumentoExpediente`, en tramos y con el texto que se extrajo al subir cada documento) y
+  (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, y `leerDocumentoExpediente`, en
+  tramos y con el texto que se extrajo al subir cada documento) y
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
+- El contexto no trae el texto del expediente sino su inventario (`domain/inventario.ts`): los
+  documentos por categoría con el resumen y los municipios de la ficha de clasificación. Los
+  archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
+  línea con sus variantes. Con cientos de archivos Hugo ve de qué está hecho el expediente y
+  busca el dato en vez de abrir archivos por el nombre.
+- `leerDocumentoExpediente` acepta el nombre sin tildes, mayúsculas ni extensión. Si una parte
+  del nombre coincide con varios documentos no abre ninguno: devuelve los candidatos.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.
@@ -70,8 +78,8 @@ Cada fase pone sus instrucciones, su contexto y sus herramientas:
 
 | Fase | Contexto | Herramientas propias |
 |---|---|---|
-| Estructuración (`server/agente-estructuracion.ts`) | ficha, lista del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
-| Formulación (`server/agente-formulacion.ts`) | ficha, lista del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
+| Estructuración (`server/agente-estructuracion.ts`) | ficha, inventario del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
+| Formulación (`server/agente-formulacion.ts`) | ficha, inventario del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
 

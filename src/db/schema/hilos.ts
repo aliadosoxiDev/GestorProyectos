@@ -60,6 +60,8 @@ export type PasoAgente =
   | PasoHugo
   /** Leyó un documento del expediente. */
   | { tipo: "expediente"; documento: string }
+  /** Buscó palabras en el texto del expediente. */
+  | { tipo: "busquedaExpediente"; consulta: string }
   /** Leyó un capítulo del documento técnico. */
   | { tipo: "capitulo"; capitulo: string }
   /** Leyó el detalle de requisitos de la evaluación. */

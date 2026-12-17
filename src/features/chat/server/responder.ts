@@ -34,7 +34,7 @@ import { guardarMensaje } from "../data/guardar-mensaje";
 import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import type { TextoConsultable } from "@/lib/ai/recuperacion";
-import { herramientasExpediente } from "./herramientas-expediente";
+import { herramientasExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientasEtapa } from "./herramientas-etapa";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
 import { modeloChat } from "./modelo-chat";

@@ -14,7 +14,9 @@ import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../domain/edicion";
 import { faseAbierta } from "../domain/fases";
-import { herramientaLeerDocumento, textoListaExpediente } from "./expediente";
+import { herramientaBuscarEnExpediente } from "@/features/proyectos/server/herramientas-expediente";
+import { textoInventario } from "../domain/inventario";
+import { herramientaLeerDocumento, textosBuscables } from "./expediente";
 import type { registroAccion } from "./conversar-fase";
 
 export const INSTRUCCIONES_FORMULACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Formulación: redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y dejarlo listo para que una persona lo apruebe.
@@ -100,7 +102,7 @@ export async function contextoFormulacion(contexto: ContextoFase, cambiados: str
   return [
     textoFicha(proyecto),
     `Estado del proyecto: ${proyecto.estado}.`,
-    textoListaExpediente(contexto.documentos),
+    textoInventario(contexto.documentos),
     textoEtapasAnteriores(contexto),
     textoFormulacion(contexto.formulacion, cambiados),
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
@@ -116,6 +118,7 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
     (formulacion && ediciones.capitulo(formulacion.id, id)) ?? documento?.capitulos.find((c) => c.id === id);
 
   return {
+    buscarEnExpediente: herramientaBuscarEnExpediente(textosBuscables(contexto.documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
 
     leerCapitulo: tool({
