@@ -7,6 +7,7 @@ import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
 import { extensionArchivo } from "@/lib/hojas-calculo";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { Button } from "@/components/ui/button";
+import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
@@ -14,6 +15,17 @@ import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
 import { QuitarDocumento } from "./quitar-documento";
 import { VisorDocumentoModal } from "./visor-documento-modal";
+
+const OPCIONES_COBERTURA = [
+  { value: "", label: "Última evaluación" },
+  { value: "lotes", label: "Revisados por lotes" },
+  { value: "recortado", label: "Texto recortado" },
+  { value: "omitido", label: "Omitidos" },
+  { value: "sin_texto", label: "Sin texto legible" },
+  { value: "texto", label: "Texto sin recorte adicional" },
+  { value: "archivo", label: "Archivo original" },
+  { value: "referencia", label: "Referencia" },
+];
 
 /**
  * Lista interactiva del expediente del proyecto. Al hacer clic en cualquier
@@ -79,31 +91,17 @@ export function ListaExpediente({
               value={consulta} onChange={(e) => { setConsulta(e.target.value); setResultado(null); setError(false); }} />
           </div>
           {municipios.size > 0 && (
-            <select aria-label="Municipio identificado por Hugo" className={control} value={municipio} onChange={(e) => setMunicipio(e.target.value)}>
-              <option value="">Todos los municipios</option>
-              {[...municipios].sort((a, b) => a.localeCompare(b, "es")).map((m) => <option key={m}>{m}</option>)}
-            </select>
+            <GlideSelect ariaLabel="Municipio identificado por Hugo" searchable menuWidth={240} value={municipio} onChange={setMunicipio}
+              options={[{ value: "", label: "Todos los municipios" }, ...[...municipios].sort((a, b) => a.localeCompare(b, "es"))]} />
           )}
-          <select aria-label="Categoría" className={control} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-            <option value="">Todas las categorías</option>
-            {[...categorias].sort(([a], [b]) => a.localeCompare(b, "es")).map(([grupo, n]) =>
-              <option key={grupo} value={grupo}>{grupo} ({n})</option>)}
-          </select>
-          <select aria-label="Formato" className={control} value={formato} onChange={(e) => setFormato(e.target.value)}>
-            <option value="">Todos los formatos</option>
-            {[...formatos].filter(Boolean).sort().map((f) => <option key={f} value={f}>{f.toUpperCase()}</option>)}
-          </select>
+          <GlideSelect ariaLabel="Categoría" menuWidth={260} value={categoria} onChange={setCategoria}
+            options={[{ value: "", label: "Todas las categorías" },
+              ...[...categorias].sort(([a], [b]) => a.localeCompare(b, "es")).map(([grupo, n]) => ({ value: grupo, label: grupo, tag: n }))]} />
+          <GlideSelect ariaLabel="Formato" value={formato} onChange={setFormato}
+            options={[{ value: "", label: "Todos los formatos" },
+              ...[...formatos].filter(Boolean).sort().map((f) => ({ value: f, label: f.toUpperCase() }))]} />
           {documentos.some((d) => d.cobertura) && (
-            <select aria-label="Cobertura en la última evaluación" className={control} value={estado} onChange={(e) => setEstado(e.target.value)}>
-              <option value="">Última evaluación</option>
-              <option value="lotes">Revisados por lotes</option>
-              <option value="recortado">Texto recortado</option>
-              <option value="omitido">Omitidos</option>
-              <option value="sin_texto">Sin texto legible</option>
-              <option value="texto">Texto sin recorte adicional</option>
-              <option value="archivo">Archivo original</option>
-              <option value="referencia">Referencia</option>
-            </select>
+            <GlideSelect ariaLabel="Cobertura en la última evaluación" menuWidth={240} value={estado} onChange={setEstado} options={OPCIONES_COBERTURA} />
           )}
           {hayFiltros && <Button type="button" variant="ghost" size="sm" onClick={() => {
             setConsulta(""); setMunicipio(""); setCategoria(""); setFormato(""); setEstado(""); setResultado(null); setError(false);
