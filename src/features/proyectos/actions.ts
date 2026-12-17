@@ -9,7 +9,7 @@ import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { carpetaGenerados } from "@/features/conversaciones/documentos";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
-import { env } from "@/env";
+import { clasificacionDisponible } from "./server/clasificacion-disponible";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { pendientesClasificacion } from "./data/pendientes-clasificacion";
 import { clasificacionSolicitada, carpetaDriveSincronizacion, documentoRegistrado, entrevistaSolicitada } from "@/inngest/events";
@@ -475,11 +475,11 @@ export async function buscarTextoExpediente(proyectoId: string, consulta: string
 
 export async function clasificarPendientes(proyectoId: string) {
   await requireUser();
-  if (env.IA_PROVEEDOR !== "deepinfra") throw new Error("Clasificación no disponible");
+  if (!clasificacionDisponible()) throw new Error("Clasificación no disponible");
   const pendientes = await pendientesClasificacion(z.uuid().parse(proyectoId));
   const versiones = pendientes.filter((d) => !documentoDeReferencia(d.sha256));
   for (let i = 0; i < versiones.length; i += 100) {
     await inngest.send(versiones.slice(i, i + 100).map(({ versionId }) => clasificacionSolicitada.create({ versionId })));
   }
-  return versiones.length;
+  return versiones.map(({ versionId }) => versionId);
 }

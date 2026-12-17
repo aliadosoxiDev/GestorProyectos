@@ -45,15 +45,17 @@ La cobertura de la última evaluación solo aparece en las versiones que partici
 ## Clasificación por contenido
 
 Con DeepInfra se encola una clasificación de cada versión nueva al terminar la extracción.
-Hugo usa DeepSeek V4.1 Flash y guarda en `textos_documento.ficha` la categoría, un resumen,
+En local la clasificación es manual y usa el primer modelo cargado en el worker.
+Hugo guarda en `textos_documento.ficha` la categoría, un resumen,
 hasta 30 municipios, el modelo y si recibió una muestra (primeros 14.000 y últimos
 4.000 caracteres en textos de más de 18.000). Son pistas para localizar soportes.
 Los municipios del filtro provienen de las fichas. A falta de ficha, la categoría
 se estima por el nombre.
 
-El botón «Clasificar con DeepSeek» encola versiones vigentes pendientes con texto,
+El botón «Clasificar con Hugo» está disponible con DeepInfra y en local.
+Encola versiones vigentes pendientes con texto,
 incluidas las que ya estaban en el proyecto. El procesamiento consume llamadas al modelo.
-Se actualiza la página para ver el avance. Inngest procesa hasta tres versiones en paralelo
+La lista actualiza el avance del lote solicitado cada seis segundos mientras está abierta. Inngest procesa hasta tres versiones en paralelo
 y una a la vez por versión. Se excluyen copias de la biblioteca y archivos sin texto.
 Si cambia el texto extraído se invalida la ficha anterior.
 

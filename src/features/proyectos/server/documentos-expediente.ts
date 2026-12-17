@@ -1,12 +1,12 @@
 import "server-only";
-import { env } from "@/env";
+import { clasificacionDisponible as puedeClasificar } from "./clasificacion-disponible";
 import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { enlaceCarpeta } from "../domain/drive";
 import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";
 
-export const clasificacionDisponible = env.IA_PROVEEDOR === "deepinfra";
+export const clasificacionDisponible = puedeClasificar();
 
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
 export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
@@ -17,6 +17,7 @@ export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[
     nombre: documento.nombre,
     ficha: documento.ficha,
     estadoTexto: documento.estadoTexto,
+    versionActualId: documento.versionId,
     cobertura: cobertura.get(documento.versionId),
     mimeType: documento.mimeType,
     tamanoBytes: documento.tamanoBytes,

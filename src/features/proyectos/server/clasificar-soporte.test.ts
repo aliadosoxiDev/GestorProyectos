@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { nombreModelo } from "@/lib/ai/models";
 import { clasificarSoporte } from "./clasificar-soporte";
 
 const { generar, guardar, leer, env } = vi.hoisted(() => ({
@@ -6,7 +7,7 @@ const { generar, guardar, leer, env } = vi.hoisted(() => ({
 }));
 vi.mock("@/env", () => ({ env }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
-vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), MODELO_DEEPINFRA: "deepseek", muestreoDeterminista: () => ({}) }));
+vi.mock("@/lib/ai/models", () => ({ modeloPorId: (id: string) => id, nombreModelo: vi.fn(async () => "deepseek"), muestreoDeterminista: () => ({}) }));
 vi.mock("@/features/referencia/server/referencia", () => ({ documentoDeReferencia: (hash: string) => hash === "manual" }));
 vi.mock("../data/guardar-ficha-documento", () => ({ guardarFichaDocumento: guardar }));
 vi.mock("../data/obtener-para-clasificar", () => ({ obtenerParaClasificar: leer }));
@@ -29,6 +30,17 @@ it("limita el texto de entrada, conserva el cierre y guarda la ficha sin repetir
   expect(prompt).toContain("Cierre");
   expect(prompt.length).toBeLessThan(18_100);
   expect(guardar).toHaveBeenCalledWith("v2", texto, expect.objectContaining({ muestra: true, municipios: ["Apía"], modelo: "deepseek" }));
+});
+
+it("clasifica con el modelo cargado en local y registra su identificador", async () => {
+  env.IA_PROVEEDOR = "local";
+  vi.mocked(nombreModelo).mockResolvedValueOnce("modelo-local");
+  leer.mockResolvedValueOnce({ texto: "Texto", nombre: "Acta" });
+  generar.mockResolvedValueOnce({ output: { categoria: "Otros", resumen: "Acta", municipios: [] } });
+  await clasificarSoporte("local");
+  expect(nombreModelo).toHaveBeenCalledWith("lector");
+  expect(generar).toHaveBeenLastCalledWith(expect.objectContaining({ model: "modelo-local" }));
+  expect(guardar).toHaveBeenCalledWith("local", "Texto", expect.objectContaining({ modelo: "modelo-local" }));
 });
 
 it("no usa otro proveedor al cambiar la configuración", async () => {

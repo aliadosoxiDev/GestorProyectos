@@ -17,6 +17,8 @@ export type DocumentoVisor = {
   esReferencia?: boolean;
   ficha?: ProyectoDetalle["documentos"][number]["ficha"];
   estadoTexto?: EstadoTexto;
+  /** Identifica la versión vigente sin fijar el visor a una versión histórica. */
+  versionActualId?: string;
   cobertura?: ProyectoDetalle["evaluaciones"][number]["versiones"][number]["cobertura"];
   /** De dónde viene. Sin él, se trata como subido a mano. */
   origen?: OrigenDocumento;

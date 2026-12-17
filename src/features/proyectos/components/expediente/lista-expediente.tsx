@@ -1,11 +1,14 @@
 "use client";
 
-import { BookOpen, ChevronDown, EyeIcon, Search } from "lucide-react";
-import { useState, useTransition } from "react";
+import { BookOpen, ChevronDown, EyeIcon, Loader2, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { categoriaDocumento, normalizarNombre } from "../../domain/organizar-expediente";
 import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
 import { extensionArchivo } from "@/lib/hojas-calculo";
 import { AnimatedList } from "@/components/ui/animated-list";
+import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
+import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
@@ -80,10 +83,11 @@ export function ListaExpediente({
         </Button>
         <span aria-live="polite" className="text-xs text-muted-foreground">{visibles.length} de {documentos.length} archivos</span>
       </div>
+      {(clasificados > 0 || (clasificacionDisponible && pendientes > 0)) && (
+        <EstadoClasificacion key={proyectoId} proyectoId={proyectoId} documentos={documentos}
+          clasificados={clasificados} pendientes={clasificacionDisponible ? pendientes : 0} />
+      )}
       {!plegado && <>
-        {(clasificados > 0 || (clasificacionDisponible && pendientes > 0)) && (
-          <EstadoClasificacion proyectoId={proyectoId} clasificados={clasificados} pendientes={clasificacionDisponible ? pendientes : 0} />
-        )}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-[1_1_16rem]">
             <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
@@ -200,25 +204,72 @@ function Resultados({ proyectoId, documentos }: { proyectoId: string; documentos
   );
 }
 
-function EstadoClasificacion({ proyectoId, clasificados, pendientes }: {
-  proyectoId: string; clasificados: number; pendientes: number;
+function EstadoClasificacion({ proyectoId, documentos, clasificados, pendientes }: {
+  proyectoId: string; documentos: DocumentoVisor[]; clasificados: number; pendientes: number;
 }) {
+  const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [mensaje, setMensaje] = useState("");
+  const [lote, setLote] = useState<Set<string> | null>(null);
+
+  // Pueden terminar de extraerse más archivos mientras Hugo trabaja en este lote.
+  const vigentes = documentos.filter((d) => d.versionActualId && lote?.has(d.versionActualId));
+  const listos = vigentes.filter((d) => d.ficha).length;
+  const total = vigentes.length;
+  const activo = listos < total;
+
+  useEffect(() => {
+    if (!activo) return;
+    const intervalo = setInterval(() => router.refresh(), 6000);
+    const espera = setTimeout(() => {
+      setLote(null);
+      setMensaje("Sin avances en tres minutos. Hugo podría seguir trabajando. Revisa los pendientes antes de reintentar.");
+    }, 180_000);
+    return () => {
+      clearInterval(intervalo);
+      clearTimeout(espera);
+    };
+  }, [activo, listos, total, router]);
+
+  function clasificar() {
+    setMensaje("");
+    setLote(null);
+    iniciar(async () => {
+      try {
+        const versiones = await clasificarPendientes(proyectoId);
+        if (versiones.length) setLote(new Set(versiones));
+        else setMensaje("No quedan archivos pendientes.");
+      } catch {
+        setMensaje("No se pudo completar el envío. Intenta de nuevo.");
+      }
+      router.refresh();
+    });
+  }
+
+  if (activo) {
+    return (
+      <div className="space-y-2 rounded-xl bg-blue-50 px-3 py-2.5 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+        <div role="status" className="flex flex-wrap items-center gap-2 font-semibold">
+          <OrbeHugo className="size-5" />
+          {listos ? "Hugo está clasificando los archivos" : "En cola para que Hugo clasifique los archivos"}
+          <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden />
+          <span className="ml-auto tabular-nums">{listos} de {total} clasificados</span>
+        </div>
+        <progress aria-label="Clasificación del lote" className="block h-1.5 w-full overflow-hidden rounded-full accent-blue-600" value={listos} max={total} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span>Hugo clasificó {clasificados} por contenido. Los demás se agrupan por nombre.</span>
-      {pendientes > 0 && <>
-        <Button type="button" variant="outline" size="sm" disabled={enviando} onClick={() => iniciar(async () => {
-          try {
-            const n = await clasificarPendientes(proyectoId);
-            setMensaje(n ? `En cola para clasificar con DeepSeek (${n}). Actualiza la página para ver el avance.` : "No quedan archivos pendientes. Actualiza la página.");
-          } catch {
-            setMensaje("No se pudo completar el envío. Intenta de nuevo.");
-          }
-        })}>{enviando ? "Enviando…" : `Clasificar con DeepSeek (${pendientes})`}</Button>
-        <span role="status">{mensaje}</span>
-      </>}
+      <span>Hugo clasificó {clasificados} por contenido.{clasificados < documentos.length && " Los demás se agrupan por nombre."}</span>
+      {pendientes > 0 && (
+        <button type="button" className={BOTON_AGENTE.primario} disabled={enviando} onClick={clasificar}>
+          {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <OrbeHugo className="size-4" />}
+          {enviando ? "Enviando…" : `Clasificar con Hugo (${pendientes})`}
+        </button>
+      )}
+      <span role="status">{mensaje || (total > 0 && "Clasificación del lote completada.")}</span>
     </div>
   );
 }
