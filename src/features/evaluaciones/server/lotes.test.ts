@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { aplicarLotes, leerLote, planearLotes, verificarPlan } from "./lotes";
+import { aplicarLotes, ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "./lotes";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 
 const { env, insumos, entradas, filas, generar, presupuesto } = vi.hoisted(() => ({
@@ -65,9 +65,9 @@ it("detiene la lectura si cambian las versiones o el texto", async () => {
   const plan = (await planearLotes("p"))!;
   const datos = await insumos();
   datos.documentos[0].versionId = "otra";
-  await expect(verificarPlan(datos, plan)).rejects.toThrow(/cambiaron/);
+  await expect(verificarPlan(datos, plan)).rejects.toThrow(ExpedienteCambiadoError);
   filas.mockResolvedValueOnce([{ versionId: "0", texto: "cambio" }]);
-  await expect(leerLote("p", plan, plan.lotes[0])).rejects.toThrow(/cambiaron/);
+  await expect(leerLote("p", plan, plan.lotes[0])).rejects.toThrow(ExpedienteCambiadoError);
   expect(generar).not.toHaveBeenCalled();
 });
 
@@ -90,4 +90,18 @@ it("reserva espacio incluso con mil soportes y recupera evidencia si la selecci�
   plan.catalogo[0].nombre = "certificación de la sede";
   const finales = aplicarLotes(originales, { plan, hallazgos: [] });
   expect(finales.some((d) => d.extraido.texto?.includes("Coincidencia para R1"))).toBe(true);
+});
+
+it("no falla el lote si el modelo cita bloques o códigos que no existen", async () => {
+  preparar(100);
+  generar.mockResolvedValue({
+    finishReason: "stop", totalUsage: { inputTokens: 100 },
+    output: { segmentos: [{ segmento: 0, evidencias: [{ bloque: 999, codigo: "R1" }, { bloque: 0, codigo: "X9" }, { bloque: 11, codigo: "R1" }] }] },
+  });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const plan = (await planearLotes("p"))!;
+  const { hallazgos } = await leerLote("p", plan, plan.lotes[0]);
+  expect(hallazgos).toEqual([{ versionId: "0", desde: 11_000, codigo: "R1" }]);
+  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/2 evidencias descartadas/));
+  warn.mockRestore();
 });

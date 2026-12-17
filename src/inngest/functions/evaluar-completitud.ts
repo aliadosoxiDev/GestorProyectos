@@ -7,11 +7,18 @@ import { obtenerInsumos } from "@/features/evaluaciones/data/obtener-insumos";
 import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
-import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
+import { ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { evaluacionRevisada, evaluacionSolicitada } from "../events";
+
+/** Lotes que se leen a la vez: los independientes no esperan uno tras otro, sin saturar al proveedor. */
+const LOTES_EN_PARALELO = 5;
+
+/** Errores que un reintento no arregla: fallan la evaluación de una vez, con su mensaje. */
+const sinReintento = (err: unknown) =>
+  err instanceof ExpedienteDemasiadoGrandeError || err instanceof ExpedienteCambiadoError ? new NonRetriableError(err.message) : err;
 
 const suma = <T>(items: readonly T[], valor: (item: T) => number) => items.reduce((total, item) => total + valor(item), 0);
 
@@ -49,15 +56,19 @@ export const evaluarCompletitudFn = inngest.createFunction(
     const plan = await step.run("preparar-lotes", () => planearLotes(proyectoId));
     const lecturas: Awaited<ReturnType<typeof leerLote>>[] = [];
     if (plan) {
-      for (const [indice, lote] of plan.lotes.entries()) {
-        const lectura = await step.run(`leer-lote-${indice}`, async () => {
-          try {
-            return await leerLote(proyectoId, plan, lote);
-          } finally {
-            await flushTelemetria();
-          }
-        });
-        lecturas.push(lectura);
+      for (let desde = 0; desde < plan.lotes.length; desde += LOTES_EN_PARALELO) {
+        const tanda = plan.lotes.slice(desde, desde + LOTES_EN_PARALELO);
+        lecturas.push(...(await Promise.all(tanda.map((lote, i) =>
+          step.run(`leer-lote-${desde + i}`, async () => {
+            try {
+              return await leerLote(proyectoId, plan, lote);
+            } catch (err) {
+              throw sinReintento(err);
+            } finally {
+              await flushTelemetria();
+            }
+          }),
+        ))));
       }
     }
     const lectura = plan ? { plan, hallazgos: lecturas.flatMap((l) => l.hallazgos) } : undefined;
@@ -84,8 +95,7 @@ export const evaluarCompletitudFn = inngest.createFunction(
             versiones: numero === 1 ? insumos.documentos.map((d, i) => ({ versionId: d.versionId, nombre: d.nombre, cobertura: resultado.cobertura[i] })) : [],
           };
         } catch (err) {
-          if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
-          throw err;
+          throw sinReintento(err);
         } finally {
           await flushTelemetria();
         }

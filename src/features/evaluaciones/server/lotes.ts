@@ -20,7 +20,13 @@ type Insumos = NonNullable<Awaited<ReturnType<typeof obtenerInsumos>>>;
 export type PlanLotes = NonNullable<Awaited<ReturnType<typeof planearLotes>>>;
 export type LecturaLotes = { plan: PlanLotes; hallazgos: Hallazgo[] };
 
-const CAMBIO_EXPEDIENTE = "El expediente o los requisitos cambiaron durante la lectura por lotes. Vuelve a evaluar para usar las versiones vigentes.";
+/** El expediente cambió a mitad de la evaluación: reintentar no lo arregla. */
+export class ExpedienteCambiadoError extends Error {
+  constructor() {
+    super("El expediente o los requisitos cambiaron durante la lectura por lotes. Vuelve a evaluar para usar las versiones vigentes.");
+    this.name = "ExpedienteCambiadoError";
+  }
+}
 
 /** Una ficha de clasificación puede finalizar entre pasos. Las prioridades ya
  * están fijadas en los límites. Se comprueban los demás insumos y las versiones. */
@@ -35,7 +41,7 @@ async function firma(insumos: Insumos) {
 export async function verificarPlan(insumos: Insumos, plan: PlanLotes) {
   if (insumos.documentos.length !== plan.versiones.length ||
       insumos.documentos.some((d, i) => d.versionId !== plan.versiones[i]) ||
-      await firma(insumos) !== plan.firma) throw new Error(CAMBIO_EXPEDIENTE);
+      await firma(insumos) !== plan.firma) throw new ExpedienteCambiadoError();
 }
 
 /** El plan lleva el catálogo y las posiciones, nunca el texto de los soportes. */
@@ -84,12 +90,12 @@ const respuestaLote = z.object({
 });
 
 export async function leerLote(proyectoId: string, plan: PlanLotes, lote: Segmento[]) {
-  if (env.IA_PROVEEDOR !== "deepinfra") throw new Error(CAMBIO_EXPEDIENTE);
+  if (env.IA_PROVEEDOR !== "deepinfra") throw new ExpedienteCambiadoError();
   const filas = await textosLote(proyectoId, lote.map((s) => s.versionId));
   const segmentos = lote.map((parte, segmento) => {
     const doc = filas.find((d) => d.versionId === parte.versionId);
     const fuente = plan.fuentes.find((f) => f.versionId === parte.versionId);
-    if (!doc?.texto || huellaTexto(doc.texto) !== fuente?.huella) throw new Error(CAMBIO_EXPEDIENTE);
+    if (!doc?.texto || huellaTexto(doc.texto) !== fuente?.huella) throw new ExpedienteCambiadoError();
     return { segmento, nombre: doc.nombre, bloques: bloques(doc.texto, parte) };
   });
   const { output, finishReason, totalUsage } = await generateText({
@@ -106,8 +112,12 @@ No emitas veredictos ni deduzcas faltantes de este lote. Los demás soportes se 
     telemetry: { functionId: "evaluacion-leer-lote" },
   });
   if (finishReason !== "stop") throw new Error("La lectura del lote terminó antes de completar los segmentos.");
+  const { hallazgos, descartadas, sinRespuesta } = validarSeleccion(lote, output.segmentos, new Set(plan.catalogo.map((r) => r.codigo)));
+  if (descartadas || sinRespuesta) {
+    console.warn(`leerLote: ${descartadas} evidencias descartadas y ${sinRespuesta} de ${lote.length} segmentos sin respuesta`);
+  }
   return {
-    hallazgos: validarSeleccion(lote, output.segmentos, new Set(plan.catalogo.map((r) => r.codigo))),
+    hallazgos,
     usage: {
       entrada: totalUsage.inputTokens ?? 0,
       salida: totalUsage.outputTokens ?? 0,
@@ -139,7 +149,7 @@ export function aplicarLotes(entradas: DocumentoEntrada[], lectura: LecturaLotes
     const fuente = porVersion.get(plan.versiones[i]);
     if (!fuente) return d;
     const original = d.extraido.texto;
-    if (!original || huellaTexto(original) !== fuente.huella) throw new Error(CAMBIO_EXPEDIENTE);
+    if (!original || huellaTexto(original) !== fuente.huella) throw new ExpedienteCambiadoError();
     const texto = alternativas.get(i) ?? sintetizarTexto(original, fuente.limite, porDocumento.get(fuente.versionId) ?? []);
     return { ...d, extraido: { ...d.extraido, texto } };
   });

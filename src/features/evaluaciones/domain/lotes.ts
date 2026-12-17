@@ -40,24 +40,32 @@ export function bloques(texto: string, { inicio, fin }: Segmento) {
   return lista;
 }
 
-/** Exige una respuesta por segmento, aunque no tenga coincidencias. */
-export function validarSeleccion(lote: Segmento[], seleccion: Seleccion[], codigos: Set<string>): Hallazgo[] {
+/**
+ * Descarta lo que no corresponde al lote o al catálogo en vez de fallar: con
+ * muestreo determinista, reintentar devolvería la misma respuesta. Un segmento
+ * sin respuesta queda sin evidencias y su soporte se sintetiza solo con el inicio.
+ */
+export function validarSeleccion(lote: Segmento[], seleccion: Seleccion[], codigos: Set<string>) {
   const vistos = new Set<number>();
   const hallazgos: Hallazgo[] = [];
+  let descartadas = 0;
   for (const { segmento, evidencias } of seleccion) {
     const parte = lote[segmento];
-    if (!parte || vistos.has(segmento)) throw new Error("Segmento desconocido o repetido en la lectura por lotes.");
+    if (!parte || vistos.has(segmento)) {
+      descartadas += evidencias.length;
+      continue;
+    }
     vistos.add(segmento);
     for (const { bloque, codigo } of evidencias) {
       const desde = parte.inicio + bloque * BLOQUE;
       if (!Number.isInteger(bloque) || bloque < 0 || desde >= parte.fin || !codigos.has(codigo)) {
-        throw new Error("La evidencia no corresponde al lote o al catálogo.");
+        descartadas++;
+        continue;
       }
       hallazgos.push({ versionId: parte.versionId, desde, codigo });
     }
   }
-  if (vistos.size !== lote.length) throw new Error("La lectura del lote quedó incompleta.");
-  return hallazgos;
+  return { hallazgos, descartadas, sinRespuesta: lote.length - vistos.size };
 }
 
 /** El modelo solo elige posiciones. Las citas se reconstruyen desde el texto original. */

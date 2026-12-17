@@ -74,11 +74,15 @@ contenido extraído completo en lotes de hasta 180.000 caracteres y 24 segmentos
 soportes que caben completos pasan directamente al dictamen. Las copias de biblioteca
 y los archivos sin texto quedan fuera de la lectura previa.
 
-Cada lote es un paso durable. DeepSeek devuelve por segmento hasta ocho pares de bloque
-y requisito, o una lista vacía. Cada bloque contiene hasta 1.000 caracteres. Se comprueba
-que estén todos los segmentos, que los códigos existan y que las posiciones pertenezcan
-al segmento. Los pasos devuelven identificadores y posiciones, nunca el texto del soporte.
-Se comprueban versiones, huellas del texto e insumos antes de cada dictamen. Una nueva
+Cada lote es un paso durable y se leen hasta cinco a la vez. DeepSeek devuelve por
+segmento hasta ocho pares de bloque y requisito, o una lista vacía. Cada bloque contiene
+hasta 1.000 caracteres. Se descartan los códigos que no existen, las posiciones fuera del
+segmento y los segmentos desconocidos o repetidos. Un segmento sin respuesta queda sin
+evidencias. Ninguno de esos casos detiene la evaluación: con muestreo determinista, un
+reintento devolvería lo mismo. Los descartes quedan en el registro del servidor. Los pasos
+devuelven identificadores y posiciones, nunca el texto del soporte. Se comprueban
+versiones, huellas del texto e insumos antes de cada dictamen. Si cambiaron, la evaluación
+falla sin reintentos (`ExpedienteCambiadoError`) y pide volver a evaluar. Una nueva
 ficha de clasificación no cambia los límites ya fijados.
 
 `src/features/evaluaciones/server/lotes.ts` reúne el inicio y pasajes literales del original
