@@ -1,7 +1,7 @@
 import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./domain/edicion";
-import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "./domain/estados";
+import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO, pasoEnCurso } from "./domain/estados";
 import { mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { PREGUNTA_NOTA } from "./domain/preguntas";
 
@@ -21,6 +21,8 @@ export type ItemHilo =
       activo: boolean;
       /** Qué hace ahora, si sigue. */
       paso: string | null;
+      /** La tarea en curso, que cierra la traza mientras sigue. */
+      enCurso: string | null;
       eventos: EventoIdea[];
       /** Para corridas anteriores a la traza: lo que se sabe por los totales. */
       busquedasWeb: number;
@@ -141,6 +143,7 @@ export function armarHilo({
       id: `${i.id}:trabajo`,
       activo,
       paso: activo ? PASOS_EN_PROCESO[i.estado as keyof typeof PASOS_EN_PROCESO] : null,
+      enCurso: activo ? pasoEnCurso(i.estado, i.rondas, i.traza) : null,
       eventos: i.traza,
       busquedasWeb: i.busquedasWeb,
       rondas: i.rondas,

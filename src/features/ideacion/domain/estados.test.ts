@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EstadoIdeacion, PerfilIdea, ValidacionIdea } from "@/db/schema";
-import { estadoPasoIdea } from "./estados";
+import { estadoPasoIdea, pasoEnCurso } from "./estados";
 
 const AHORA = new Date("2026-12-10T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000);
@@ -44,5 +44,22 @@ describe("estadoPasoIdea", () => {
     expect(estadoPasoIdea(ideacion("esperando_revision"), AHORA)).toEqual({ estado: "actual", detalle: "Espera tu revisión" });
     expect(estadoPasoIdea(ideacion("rechazada"), AHORA)).toEqual({ estado: "alerta", detalle: "Ajustes solicitados" });
     expect(estadoPasoIdea(ideacion("aprobada"), AHORA)).toEqual({ estado: "hecho", detalle: "Aprobada" });
+  });
+});
+
+describe("pasoEnCurso", () => {
+  it("cierra la traza con la lectura mientras el ideador trabaja tras la investigación", () => {
+    expect(pasoEnCurso("ideando", 1, [{ tipo: "investigacion" }])).toBe("Lee el expediente y arma el perfil");
+  });
+
+  it("distingue el perfil con respuestas, la corrección y la validación", () => {
+    expect(pasoEnCurso("ideando", 1, [{ tipo: "investigacion" }, { tipo: "preguntas" }])).toBe("Arma el perfil con las respuestas del equipo");
+    expect(pasoEnCurso("ideando", 2, [])).toBe("Corrige el perfil con las observaciones del validador");
+    expect(pasoEnCurso("validando", 2, [])).toBe("El validador revisa la versión 2");
+  });
+
+  it("no agrega paso si la corrida espera al equipo o terminó", () => {
+    expect(pasoEnCurso("esperando_respuestas", 1, [])).toBeNull();
+    expect(pasoEnCurso("aprobada", 1, [])).toBeNull();
   });
 });

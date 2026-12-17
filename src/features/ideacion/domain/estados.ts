@@ -31,6 +31,26 @@ export const PASOS_EN_PROCESO: Record<"pendiente" | "investigando" | "ideando" |
   validando: "El validador revisa la idea",
 };
 
+/**
+ * Lo que Hugo hace ahora, como último paso de la traza. La traza solo anota
+ * lo terminado: sin este paso, mientras lee un expediente grande el último
+ * resultado (p. ej. la investigación) parece la tarea en curso.
+ */
+export function pasoEnCurso(estado: EstadoIdeacion, rondas: number, eventos: readonly { tipo: string }[]): string | null {
+  switch (estado) {
+    case "investigando":
+      return "Busca en internet datos del territorio";
+    case "ideando":
+      if (rondas > 1) return "Corrige el perfil con las observaciones del validador";
+      if (eventos.some((e) => e.tipo === "preguntas")) return "Arma el perfil con las respuestas del equipo";
+      return "Lee el expediente y arma el perfil";
+    case "validando":
+      return rondas > 1 ? `El validador revisa la versión ${rondas}` : "El validador revisa el perfil";
+    default:
+      return null;
+  }
+}
+
 /** Cómo se pinta un paso de la etapa de ideación. */
 export type EstadoPasoIdeacion = "hecho" | "actual" | "pendiente" | "alerta";
 

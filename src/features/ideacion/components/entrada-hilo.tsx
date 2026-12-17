@@ -47,7 +47,7 @@ export function EntradaHilo({
         <ThoughtLine
           label={item.paso ? `${item.paso}…` : "Trabajando…"}
           doneLabel={resumenTrabajo(item)}
-          steps={pasosDeTraza(item.eventos)}
+          steps={item.enCurso ? [...pasosDeTraza(item.eventos), item.enCurso] : pasosDeTraza(item.eventos)}
           working={item.activo}
           showTimer={false}
           collapseOnSettle
