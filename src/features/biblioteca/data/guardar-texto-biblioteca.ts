@@ -35,13 +35,14 @@ export async function guardarTextoBiblioteca(id: string, { secciones, ...datos }
       .where(eq(documentosBiblioteca.id, id))
       .returning({ id: documentosBiblioteca.id });
     if (filas.length === 0) return;
-    await reemplazar(tx, id, secciones);
+    await reemplazarSecciones(tx, id, secciones);
   });
 }
 
-type Transaccion = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Transaccion = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function reemplazar(tx: Transaccion, id: string, secciones: SeccionParaGuardar[]) {
+/** Borra las secciones del documento y guarda las nuevas, dentro de la transacción que guarda su texto. */
+export async function reemplazarSecciones(tx: Transaccion, id: string, secciones: SeccionParaGuardar[]) {
   await tx.delete(seccionesBiblioteca).where(eq(seccionesBiblioteca.documentoId, id));
   if (secciones.length === 0) return;
   await tx.insert(seccionesBiblioteca).values(
@@ -60,5 +61,5 @@ async function reemplazar(tx: Transaccion, id: string, secciones: SeccionParaGua
 
 /** Reemplaza las secciones de un documento sin tocar su texto: para partir uno que se guardó entero. */
 export async function guardarSeccionesBiblioteca(id: string, secciones: SeccionParaGuardar[]) {
-  await db.transaction((tx) => reemplazar(tx, id, secciones));
+  await db.transaction((tx) => reemplazarSecciones(tx, id, secciones));
 }

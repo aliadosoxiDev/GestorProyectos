@@ -11,7 +11,10 @@ de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
 - **La ART.** La función de Inngest `sincronizar-biblioteca-art`
   (`src/inngest/functions/sincronizar-biblioteca-art.ts`), que se lanza desde `/biblioteca`, lee la
   página oficial de OXI-R o la de OXI tradicional, compara cada anexo por ETag, Last-Modified y SHA-256, descarga los
-  nuevos o cambiados, los sube a `referencia/app/art/<slug>-<sha16>.<ext>` y extrae el texto. Los
+  nuevos o cambiados, extrae su texto, los sube a `referencia/app/art/<slug>-<sha16>.<ext>` y
+  guarda binario, texto y secciones en una sola transacción. Mientras tanto los agentes leen la
+  versión anterior. Si la versión nueva de un documento con texto no se puede leer, o el Anexo 1
+  no se puede partir por línea, la sincronización de ese anexo falla y la anterior sigue en uso. Los
   que la página deja de publicar quedan marcados `retirado_de_fuente`: siguen en uso, la
   pantalla los marca, el índice que ve Hugo avisa que pueden no estar vigentes y los agentes
   los reciben con el mismo aviso. El retiro cambia la huella de la evaluación. Las reglas que reconocen cada anexo

@@ -4,15 +4,15 @@ import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "@/features/bibl
 import { completarSecciones } from "@/features/biblioteca/server/secciones";
 import { descargarYGuardarAnexoArt, planearSincronizacionArt } from "@/features/biblioteca/server/sincronizar-art";
 import { inngest } from "../client";
-import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "../events";
+import { bibliotecaArtSincronizacion } from "../events";
 
 const DESCARGAS_SIMULTANEAS = 4;
 
 /**
- * Revisa una página oficial de la ART (OXI Reconstrucción u OXI Tradicional),
- * descarga los anexos nuevos o actualizados, sube su binario a Storage y
- * dispara la extracción de texto sin reclasificar con IA. El Anexo 1 se
- * guarda partido por línea de inversión.
+ * Revisa una página oficial de la ART (OXI Reconstrucción u OXI Tradicional) y
+ * descarga los anexos nuevos o actualizados. Cada uno se guarda en un paso,
+ * con su binario, su texto y, el Anexo 1, sus secciones por línea de
+ * inversión, sin reclasificar con IA.
  */
 export const sincronizarBibliotecaArtFn = inngest.createFunction(
   {
@@ -49,7 +49,6 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
 
     const nuevos: string[] = [];
     const actualizados: string[] = [];
-    const porExtraer: string[] = [];
     const fallidos: { slug: string; error: string }[] = [];
 
     for (let i = 0; i < plan.porDescargar.length; i += DESCARGAS_SIMULTANEAS) {
@@ -70,10 +69,8 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
           fallidos.push({ slug: r.slug, error: r.error });
         } else if (r.resultado === "nuevo" && r.documentoId) {
           nuevos.push(r.documentoId);
-          if (r.requiereExtraccion) porExtraer.push(r.documentoId);
         } else if (r.resultado === "actualizado" && r.documentoId) {
           actualizados.push(r.documentoId);
-          if (r.requiereExtraccion) porExtraer.push(r.documentoId);
         }
       }
     }
@@ -90,13 +87,6 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
 
     // El Anexo 1 que quedó entero (se guardó antes de partirlo) se parte por línea de inversión.
     await step.run("completar-secciones", () => completarSecciones());
-
-    if (porExtraer.length > 0) {
-      await step.sendEvent(
-        "extraer-textos-art",
-        porExtraer.map((documentoId) => documentoBibliotecaRegistrado.create({ documentoId, sinClasificar: true })),
-      );
-    }
 
     const totalCambios = nuevos.length + actualizados.length;
     const ahora = new Date();

@@ -45,6 +45,11 @@ function guardarTexto(id: string, texto: Omit<TextoBiblioteca, "secciones"> & Pa
   return guardarTextoBiblioteca(id, { secciones: [], ...texto });
 }
 
+/** Lo que extrae la sincronización de un archivo de la ART antes de guardarlo. */
+function extraccion(texto: string, secciones: TextoBiblioteca["secciones"] = []) {
+  return { estado: "texto" as const, versionExtraccion: 3, paginas: 2, texto, tokens: texto.length, secciones };
+}
+
 const ANEXO_9 = {
   slug: "anexo-9-oxi-r-carta-prefactibilidad",
   titulo: "Anexo 9. Carta prefactibilidad",
@@ -66,6 +71,7 @@ const ANEXO_9 = {
   origenEtag: '"etag-1"',
   origenLastModified: "Wed, 21 Oct 2026 20:21:42 GMT",
   ahora: new Date("2026-12-17T11:00:00Z"),
+  extraccion: extraccion("Carta de presentación, versión 1."),
 };
 
 async function nuevo(slug: string) {
@@ -383,6 +389,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       origenEtag: '"etag-1"',
       origenLastModified: "Wed, 21 Oct 2026 20:21:42 GMT",
       ahora: t1,
+      extraccion: extraccion("Carta, versión 1."),
     });
     expect(creado).toMatchObject({ slug: "anexo-9-oxi-r-carta-prefactibilidad", nuevo: true, storagePathAnterior: null });
     if (creado.conflicto) throw new Error("No debía chocar");
@@ -410,6 +417,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       origenEtag: '"etag-2"',
       origenLastModified: "Thu, 17 Dec 2026 10:00:00 GMT",
       ahora: t2,
+      extraccion: extraccion("Carta, versión 2."),
     });
     expect(actualizado).toMatchObject({ id: creado.id, nuevo: false, storagePathAnterior: ruta1 });
 
@@ -449,6 +457,27 @@ describe("documentos de la biblioteca contra Postgres", () => {
     await guardarDocumentoSincronizado({ ...ANEXO_9, usos: ["chat"], sha256: "2".repeat(64), ahora: new Date("2026-12-18T11:00:00Z") });
 
     expect(await listarDocumentosBiblioteca()).toEqual([expect.objectContaining({ slug: ANEXO_9.slug, usos: ["formulador", "chat"] })]);
+  });
+
+  it("una actualización de la ART guarda el texto y las secciones nuevas con el binario, sin pasar por un estado sin texto", async () => {
+    const seccion = (id: string, texto: string) => ({ id, titulo: id, paginas: [1, 2] as [number, number], tokens: texto.length, texto });
+    const anexo1 = { ...ANEXO_9, slug: "anexo-1-oxi-r-requisitos-viabilidad", storagePath: "referencia/app/art/anexo-1-v1.pdf" };
+    const creado = await guardarDocumentoSincronizado({ ...anexo1, extraccion: extraccion("Versión 1", [seccion("01-agua", "Agua v1"), seccion("02-energia", "Energía v1")]) });
+    if (creado.conflicto) throw new Error("No debía chocar");
+
+    await guardarDocumentoSincronizado({
+      ...anexo1,
+      storagePath: "referencia/app/art/anexo-1-v2.pdf",
+      sha256: "2".repeat(64),
+      extraccion: extraccion("Versión 2", [seccion("01-agua", "Agua v2")]),
+    });
+
+    expect(await listarDocumentosBiblioteca()).toEqual([
+      expect.objectContaining({ id: creado.id, estado: "texto", sha256: "2".repeat(64), storagePath: "referencia/app/art/anexo-1-v2.pdf", tokens: 9 }),
+    ]);
+    expect(await obtenerTextoBiblioteca(creado.id)).toBe("Versión 2");
+    expect(await listarSeccionesBiblioteca()).toEqual([expect.objectContaining({ documentoId: creado.id, seccion: "01-agua" })]);
+    expect(await obtenerTextosSecciones([{ documentoId: creado.id, seccion: "01-agua" }])).toEqual(new Map([[`${creado.id}/01-agua`, "Agua v2"]]));
   });
 
   it("la sincronización no pisa un archivo que el equipo subió con el mismo id", async () => {

@@ -5,7 +5,6 @@ import { leerConTope } from "@/lib/leer-con-tope";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { eliminarArchivos, esRutaExterna, rutaBibliotecaSincronizada, rutaExternaBiblioteca, subirArchivo } from "@/lib/storage";
 import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
-import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
 import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
 import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
 import {
@@ -17,6 +16,7 @@ import {
   type EnlaceArt,
   type FuenteArt,
 } from "../domain/anexos-art";
+import { esAnexo1 } from "@/features/referencia/domain/anexo-1";
 import { seccionesDe } from "./secciones";
 
 const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
@@ -188,14 +188,18 @@ export async function planearSincronizacionArt(fuente: FuenteArt = FUENTE_ART_OX
 }
 
 export type ResultadoDescargaAnexo =
-  | { resultado: "sin_cambios"; slug: string; documentoId: null; requiereExtraccion: false }
-  | { resultado: "nuevo" | "actualizado"; slug: string; documentoId: string; requiereExtraccion: boolean };
+  | { resultado: "sin_cambios"; slug: string; documentoId: null }
+  | { resultado: "nuevo" | "actualizado"; slug: string; documentoId: string };
 
 /**
  * Descarga un archivo desde la página de la ART, verifica su huella SHA-256 y,
- * si es nuevo o cambió de contenido, lo sube a Storage (cuando cabe en el tope
- * de 50 MB de producción) o extrae su texto en memoria y enlaza el original
- * directo al portal de la ART.
+ * si es nuevo o cambió de contenido, extrae su texto, sube el binario a
+ * Storage (cuando cabe en el tope de 50 MB de producción; si no, el original
+ * se enlaza al portal de la ART) y guarda todo junto. Mientras tanto los
+ * agentes siguen leyendo la versión anterior. Si la versión nueva de un
+ * documento con texto no se puede leer, o el Anexo 1 no se puede partir por
+ * línea de inversión, falla sin tocar nada: la anterior sigue en uso y la
+ * pantalla muestra el error de la sincronización.
  */
 export async function descargarYGuardarAnexoArt(
   item: AnexoPorDescargar,
@@ -237,20 +241,31 @@ export async function descargarYGuardarAnexoArt(
       retirados: [],
       ahora,
     });
-    return { resultado: "sin_cambios", slug: item.clasificacion.slug, documentoId: null, requiereExtraccion: false };
+    return { resultado: "sin_cambios", slug: item.clasificacion.slug, documentoId: null };
   }
 
   const mimeType = inferirMimeType(item.enlace.archivo, res.headers.get("content-type"));
+  const { slug } = item.clasificacion;
+  const { estado, paginas, texto } = await extraerTexto({ nombre: item.enlace.archivo, mimeType, contenido });
+  const secciones = seccionesDe(slug, texto);
+  const reemplazaTexto = item.existenteId !== null && item.estadoAnterior === "texto";
+  if (reemplazaTexto && estado !== "texto") {
+    throw new Error(`La versión nueva de ${item.enlace.archivo} no se pudo leer (${estado}): se mantiene la anterior.`);
+  }
+  if (reemplazaTexto && esAnexo1(slug) && secciones.length === 0) {
+    throw new Error(`La versión nueva de ${item.enlace.archivo} no se pudo partir por línea de inversión: se mantiene la anterior.`);
+  }
+
   const guardarEnExterno = contenido.byteLength > MAX_BYTES_STORAGE;
   const storagePath = guardarEnExterno
-    ? rutaExternaBiblioteca(item.clasificacion.slug)
-    : rutaBibliotecaSincronizada(item.clasificacion.slug, sha256, item.enlace.archivo);
+    ? rutaExternaBiblioteca(slug)
+    : rutaBibliotecaSincronizada(slug, sha256, item.enlace.archivo);
   if (!guardarEnExterno) {
     await subirArchivo(storagePath, contenido, mimeType);
   }
 
   const guardado = await guardarDocumentoSincronizado({
-    slug: item.clasificacion.slug,
+    slug,
     titulo: item.clasificacion.titulo,
     descripcion: item.clasificacion.descripcion,
     categoria: item.clasificacion.categoria,
@@ -270,6 +285,14 @@ export async function descargarYGuardarAnexoArt(
     origenEtag: etag,
     origenLastModified: lastModified,
     ahora,
+    extraccion: {
+      estado,
+      versionExtraccion: VERSION_EXTRACCION,
+      paginas,
+      texto,
+      tokens: texto ? estimarTokens(texto) : 0,
+      secciones,
+    },
   });
 
   if (guardado.conflicto) {
@@ -289,24 +312,5 @@ export async function descargarYGuardarAnexoArt(
     );
   }
 
-  if (guardarEnExterno) {
-    // Como el binario supera el tope de 50 MB de Storage, extraemos el texto aquí en memoria y lo publicamos.
-    const { estado, paginas, texto } = await extraerTexto({ nombre: item.enlace.archivo, mimeType, contenido });
-    await guardarTextoBiblioteca(guardado.id, {
-      estado,
-      versionExtraccion: VERSION_EXTRACCION,
-      paginas,
-      texto,
-      tokens: texto ? estimarTokens(texto) : 0,
-      sha256,
-      secciones: seccionesDe(guardado.slug, texto),
-    });
-  }
-
-  return {
-    resultado: guardado.nuevo ? "nuevo" : "actualizado",
-    slug: guardado.slug,
-    documentoId: guardado.id,
-    requiereExtraccion: !guardarEnExterno,
-  };
+  return { resultado: guardado.nuevo ? "nuevo" : "actualizado", slug: guardado.slug, documentoId: guardado.id };
 }

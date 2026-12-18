@@ -28,7 +28,7 @@ const DESCRIPCION_SIN_LECTURA: Record<Exclude<EstadoTexto, "texto">, string> = {
  */
 export async function extraerDocumentoBiblioteca(
   id: string,
-  { nota, publicarDirecto = false }: { nota?: string; publicarDirecto?: boolean } = {},
+  { nota }: { nota?: string } = {},
 ) {
   const archivo = await obtenerArchivoBiblioteca(id);
   if (!archivo) return { id, omitido: "El archivo ya no existe" };
@@ -37,16 +37,16 @@ export async function extraerDocumentoBiblioteca(
   const { estado, paginas, texto } = await extraerTexto({ nombre: archivo.archivo, mimeType: archivo.mimeType, contenido });
   const conTexto = estado === "texto" && texto !== null;
   await guardarTextoBiblioteca(id, {
-    estado: conTexto ? (publicarDirecto ? "texto" : null) : estado,
+    estado: conTexto ? null : estado,
     versionExtraccion: VERSION_EXTRACCION,
     paginas,
     texto,
     tokens: texto ? estimarTokens(texto) : 0,
     sha256: huellaArchivo(contenido),
     secciones: seccionesDe(archivo.slug, texto),
-    ...(estado !== "texto" && !nota && !publicarDirecto ? { descripcion: DESCRIPCION_SIN_LECTURA[estado] } : {}),
+    ...(estado !== "texto" && !nota ? { descripcion: DESCRIPCION_SIN_LECTURA[estado] } : {}),
   });
-  return { id, estado, clasificar: conTexto && !publicarDirecto, paginas, caracteres: texto?.length ?? 0 };
+  return { id, estado, clasificar: conTexto, paginas, caracteres: texto?.length ?? 0 };
 }
 
 /**
