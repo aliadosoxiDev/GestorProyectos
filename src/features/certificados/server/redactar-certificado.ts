@@ -8,6 +8,7 @@ import { escribirCertificado, leerParaCertificado, type LecturaCertificado, type
 import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
 import { pendientesDelWord } from "../domain/revision";
 import { docxCertificado } from "./docx-certificado";
+import { logosDelEstructurador } from "./logos";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -80,8 +81,11 @@ export async function escribirYGuardarCertificado({
     tablas: lectura.tablas,
   };
 
-  pendientes.push(...pendientesDelWord(contenido, tipo.firma !== "estructurador"));
-  const bytes = await docxCertificado(contenido, pieDePagina(certificado.ficha, proyecto.nombre), { revision: tipo.firma !== "estructurador" });
+  const estructurador = tipo.firma === "estructurador";
+  pendientes.push(...pendientesDelWord(contenido, !estructurador));
+  // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
+  const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
+  const bytes = await docxCertificado(contenido, pieDePagina(certificado.ficha, proyecto.nombre), { revision: !estructurador, logos });
   const nombre = `${nombreCertificado(tipo, pedido.ambito)}.docx`;
   const storagePath = rutaDocumento(proyecto.id, nombre);
   await subirArchivo(storagePath, bytes, DOCX_MIME);

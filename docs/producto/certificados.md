@@ -42,7 +42,10 @@ Hugo los propone si el expediente los sustenta (`propuesto: true`):
   sede y el cuadro de cotización. Para servicios que presta una firma (gerencia, interventoría,
   formación) lleva la descripción del proyecto, la cobertura, el alcance del servicio, el personal
   requerido y el cuadro por rol. No va para el personal que contrata el estructurador ni para
-  costos sin proveedor.
+  costos sin proveedor. En el encabezado lleva, en vez del membrete de la entidad, el logo de Aliados
+  (viene con la app, en `server/logos/`) y los de sus socios en la unión temporal: las imágenes PNG
+  o JPEG del expediente cuyo nombre empieza por «Logo», a lo sumo dos (`logosDelExpediente` en
+  `domain/logos.ts`). Si el proyecto no tiene, va solo el de Aliados.
 
 Por ahora solo hay paquete para Reconstrucción. En la modalidad ordinaria la página remite a
 *Formatos del expediente* en Ideación, que llena los modelos de la ART. En Reconstrucción esa

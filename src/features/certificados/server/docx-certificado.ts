@@ -2,6 +2,7 @@ import "server-only";
 import JSZip from "jszip";
 import type { CertificadoRedactado, FirmaCertificado, NumeralCertificado, TablaCertificado } from "@/db/schema";
 import { escaparXml } from "@/lib/documentos/xml";
+import type { LogoDocx } from "../domain/logos";
 
 /**
  * Convierte lo que Hugo redactó en un Word de tamaño carta, listo para que la
@@ -187,6 +188,8 @@ function firmas(lista: readonly FirmaCertificado[]): string {
 export type OpcionesDocx = {
   /** El renglón de Proyectó, Revisó y Aprobó de la entidad. No va en una carta a un proveedor. */
   revision?: boolean;
+  /** Logos que van a la derecha del encabezado en lugar del membrete: los del estructurador en una cotización. */
+  logos?: readonly LogoDocx[];
 };
 
 function cuerpo(c: CertificadoRedactado, { revision = true }: OpcionesDocx): string {
@@ -225,6 +228,8 @@ const TIPOS =
   '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
   '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
   '<Default Extension="xml" ContentType="application/xml"/>' +
+  '<Default Extension="png" ContentType="image/png"/>' +
+  '<Default Extension="jpeg" ContentType="image/jpeg"/>' +
   '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
   '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
   '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>' +
@@ -260,8 +265,47 @@ const AJUSTES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:setti
 
 const gris = { cursiva: true, tam: 9, color: "808080" };
 
-function encabezado(membrete: string) {
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${texto(membrete, { ...gris, alineacion: "center" })}</w:hdr>`;
+/** Alto de los logos del encabezado: 1,5 cm en EMU. El ancho sale de la proporción de cada imagen, con tope de 6,5 cm. */
+const ALTO_LOGO = 548640;
+const ANCHO_MAXIMO_LOGO = 2340000;
+
+const rIdLogo = (i: number) => `rIdLogo${i + 1}`;
+
+function dibujo(logo: LogoDocx, i: number) {
+  const ancho = Math.min(Math.round((ALTO_LOGO * logo.ancho) / Math.max(logo.alto, 1)), ANCHO_MAXIMO_LOGO);
+  const alto = ancho === ANCHO_MAXIMO_LOGO ? Math.round((ancho * logo.alto) / Math.max(logo.ancho, 1)) : ALTO_LOGO;
+  const nombre = escaparXml(logo.nombre);
+  return (
+    `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${ancho}" cy="${alto}"/><wp:docPr id="${i + 1}" name="${nombre}"/>` +
+    '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${i + 1}" name="${nombre}"/><pic:cNvPicPr/></pic:nvPicPr>` +
+    `<pic:blipFill><a:blip r:embed="${rIdLogo(i)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+    `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${ancho}" cy="${alto}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>` +
+    "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+  );
+}
+
+/** El encabezado: los logos a la derecha si los hay, o el membrete que dejó Hugo. */
+function encabezado(membrete: string, logos: readonly LogoDocx[]) {
+  if (logos.length === 0) {
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${texto(membrete, { ...gris, alineacion: "center" })}</w:hdr>`;
+  }
+  const separador = '<w:r><w:t xml:space="preserve">   </w:t></w:r>';
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS} xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">` +
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="240"/><w:jc w:val="right"/></w:pPr>${logos.map(dibujo).join(separador)}</w:p></w:hdr>`
+  );
+}
+
+const archivoLogo = (logo: LogoDocx, i: number) => `logo${i + 1}.${logo.extension}`;
+
+function relsEncabezado(logos: readonly LogoDocx[]) {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    logos.map((l, i) => `<Relationship Id="${rIdLogo(i)}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${archivoLogo(l, i)}"/>`).join("") +
+    "</Relationships>"
+  );
 }
 
 function pie(linea: string) {
@@ -283,7 +327,12 @@ export async function docxCertificado(c: CertificadoRedactado, pieDePagina: stri
   zip.file("word/document.xml", documento);
   zip.file("word/styles.xml", ESTILOS);
   zip.file("word/settings.xml", AJUSTES);
-  zip.file("word/header1.xml", encabezado(c.membrete));
+  const logos = opciones.logos ?? [];
+  zip.file("word/header1.xml", encabezado(c.membrete, logos));
+  if (logos.length > 0) {
+    zip.file("word/_rels/header1.xml.rels", relsEncabezado(logos));
+    logos.forEach((l, i) => zip.file(`word/media/${archivoLogo(l, i)}`, l.bytes));
+  }
   zip.file("word/footer1.xml", pie(pieDePagina));
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }

@@ -38,6 +38,33 @@ const certificado: CertificadoRedactado = {
 };
 
 describe("docxCertificado", () => {
+  it("pone los logos a la derecha del encabezado en lugar del membrete, sin deformarlos", async () => {
+    const png = (ancho: number, alto: number) => {
+      const b = new Uint8Array(24);
+      b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+      new DataView(b.buffer).setUint32(16, ancho);
+      new DataView(b.buffer).setUint32(20, alto);
+      return b;
+    };
+    const logos = [
+      { nombre: "Aliados", bytes: png(240, 240), extension: "png" as const, ancho: 240, alto: 240 },
+      { nombre: "SMP & ProRisaralda", bytes: png(692, 287), extension: "png" as const, ancho: 692, alto: 287 },
+    ];
+    const zip = await JSZip.loadAsync(await docxCertificado(certificado, "Proyecto", { logos }));
+    const encabezado = await zip.file("word/header1.xml")!.async("string");
+    expect(encabezado).not.toContain("Membrete");
+    expect(encabezado).toContain('<w:jc w:val="right"/>');
+    expect(encabezado).toContain('cx="548640" cy="548640"');
+    expect(encabezado).toContain('cx="1322853" cy="548640"');
+    expect(encabezado).toContain('name="SMP &amp; ProRisaralda"');
+    expect(await zip.file("word/_rels/header1.xml.rels")!.async("string")).toContain('Target="media/logo2.png"');
+    expect(zip.file("word/media/logo1.png")).not.toBeNull();
+
+    const sinLogos = await JSZip.loadAsync(await docxCertificado(certificado, "Proyecto"));
+    expect(await sinLogos.file("word/header1.xml")!.async("string")).toContain("Membrete de la Gobernación");
+    expect(sinLogos.file("word/_rels/header1.xml.rels")).toBeNull();
+  });
+
   it("arma un Word válido con el texto, la tabla, la firma y los marcadores resaltados", async () => {
     const bytes = await docxCertificado(certificado, "Proyecto ID MGA 1897046");
     const textos = (await parrafosDocx(bytes)).map((p) => p.texto);
