@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 import { recortarHtml } from "@/lib/documentos/recortar-html";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
-import { descargarDocumento, esRutaExterna } from "@/lib/storage";
+import { descargarDocumento, esRutaExterna, rutaMiniatura, subirArchivo } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { leerTexto } from "./indice";
 import type { DocumentoReferencia } from "./referencia";
@@ -268,46 +268,69 @@ function htmlDeImagenMiniatura(bytes: Uint8Array, mime: string) {
 }
 
 /**
- * Genera una vista previa en miniatura a 720 px de ancho para las tarjetas de
- * la biblioteca: Word y Excel desde su formato real, PDF con la página 1
- * reconstruida (incluyendo escaneos), imágenes incrustadas, y respaldo al
- * texto extraído si el original no está o falla la conversión.
+ * La miniatura dibujada desde el original: Word y Excel desde su formato real,
+ * PDF con la página 1 reconstruida (incluyendo escaneos) e imágenes
+ * incrustadas. Null si el formato no tiene dibujo propio o la conversión falla:
+ * entonces va el respaldo con el texto extraído.
  */
-export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Response> {
+async function miniaturaDesdeOriginal(doc: DocumentoReferencia): Promise<string | null> {
   const { storagePath, mimeType } = doc.subido;
   const ext = extensionDe(doc.archivo);
-  const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
-  if (esRutaExterna(storagePath)) {
-    return pagina(await miniaturaDesdeTexto(doc));
-  }
-
   const esImagen = mimeType?.startsWith("image/") || ES_IMAGEN.has(ext);
   const esPdf = mimeType === "application/pdf" || ext === ".pdf";
   const esExcel = esHojaDeCalculo(mimeType, doc.archivo);
   const esWord = mimeType === MIME_WORD || ext === ".docx";
   const esCsv = mimeType === "text/csv" || ext === ".csv";
   const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);
+  // Sin dibujo propio no vale la pena descargar el original.
+  if (!esImagen && !esPdf && !esExcel && !esWord && !esCsv && !esTexto) return null;
 
   try {
     const bytes = await descargarDocumento(storagePath);
 
     if (esImagen) {
       const mime = mimeType?.startsWith("image/") ? mimeType : MIME_POR_EXTENSION[ext];
-      if (mime && bytes.byteLength <= MAX_IMAGEN_BYTES) return pagina(htmlDeImagenMiniatura(bytes, mime));
+      if (mime && bytes.byteLength <= MAX_IMAGEN_BYTES) return htmlDeImagenMiniatura(bytes, mime);
     } else if (esPdf) {
-      return pagina(await htmlDePdfMiniatura(bytes));
+      return await htmlDePdfMiniatura(bytes);
     } else if (esExcel) {
-      return pagina(`<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`);
+      return `<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`;
     } else if (esCsv) {
-      return pagina(`<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`);
+      return `<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`;
     } else if (esWord) {
-      return pagina(`<div class="documento">${await htmlDeWordMiniatura(bytes)}</div>`);
+      return `<div class="documento">${await htmlDeWordMiniatura(bytes)}</div>`;
     } else if (esTexto) {
-      return pagina(`<pre class="texto-plano">${escapar(decodificarTexto(bytes).slice(0, 3000))}</pre>`);
+      return `<pre class="texto-plano">${escapar(decodificarTexto(bytes).slice(0, 3000))}</pre>`;
     }
   } catch (err) {
     console.warn(`miniatura: usando respaldo de texto para ${doc.id}:`, err);
   }
+  return null;
+}
 
-  return pagina(await miniaturaDesdeTexto(doc));
+/**
+ * Vista previa en miniatura a 720 px de ancho para las tarjetas de la
+ * biblioteca, con respaldo al texto extraído si el original no está o falla la
+ * conversión. La que sale del original se guarda en Storage (`rutaMiniatura`)
+ * y las siguientes veces se sirve esa, mucho más liviana, sin volver a descargar el
+ * original, que puede pesar decenas de MB. El respaldo con texto no se guarda:
+ * el texto puede no estar extraído todavía.
+ */
+export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Response> {
+  const { storagePath } = doc.subido;
+  const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
+  const guardada = esRutaExterna(storagePath) ? null : rutaMiniatura(storagePath);
+  if (guardada) {
+    const cuerpo = await descargarDocumento(guardada).then((bytes) => decodificarTexto(bytes), () => null);
+    if (cuerpo) return pagina(cuerpo);
+  }
+
+  const cuerpo = esRutaExterna(storagePath) ? null : await miniaturaDesdeOriginal(doc);
+  if (cuerpo === null) return pagina(await miniaturaDesdeTexto(doc));
+  if (guardada) {
+    await subirArchivo(guardada, new TextEncoder().encode(cuerpo), "text/html; charset=utf-8").catch((err: unknown) =>
+      console.warn(`miniatura: no se pudo guardar la de ${doc.id}:`, err),
+    );
+  }
+  return pagina(cuerpo);
 }

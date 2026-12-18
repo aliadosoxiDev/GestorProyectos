@@ -52,6 +52,22 @@ export function rutaExternaBiblioteca(slug: string) {
 }
 
 /**
+ * Sube cuando cambie cómo se dibujan las miniaturas: las guardadas con la
+ * versión anterior dejan de usarse y se vuelven a generar.
+ */
+const VERSION_MINIATURA = 1;
+
+/**
+ * Dónde se guarda la miniatura ya dibujada de un archivo de la biblioteca,
+ * para no descargar el original cada vez que se muestra la tarjeta. Cada
+ * original tiene su propia ruta (un archivo nuevo nunca pisa la de otro), así
+ * que la miniatura sirve mientras exista el original.
+ */
+export function rutaMiniatura(storagePath: string) {
+  return `miniaturas/v${VERSION_MINIATURA}/${storagePath}.html`;
+}
+
+/**
  * Carpeta de los archivos que se suben para que Hugo llene un proyecto que
  * aún no existe. Va por usuario para que nadie lea los de otro. Al crear el
  * proyecto se mueven a su carpeta (ver `moverArchivo`).

@@ -6,7 +6,7 @@ import { inngest } from "@/inngest/client";
 import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "@/inngest/events";
 import { estadoVisible } from "@/features/referencia/server/indice";
 import { requireUser, type Usuario } from "@/lib/auth";
-import { crearUrlDeSubida, eliminarArchivos, esRutaExterna, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
+import { crearUrlDeSubida, eliminarArchivos, esRutaExterna, PREFIJO_BIBLIOTECA, rutaBiblioteca, rutaMiniatura } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
 import { actualizarSincronizacionBiblioteca } from "./data/actualizar-sincronizacion-biblioteca";
 import { buscarPorHuella } from "./data/buscar-por-huella";
@@ -160,7 +160,7 @@ export async function eliminarDocumentoBiblioteca(slugDocumento: string) {
   const storagePath = await borrarDocumento(slug);
   if (!storagePath) throw new Error("Documento no encontrado");
   if (!esRutaExterna(storagePath)) {
-    await eliminarArchivos([storagePath]).catch((err: unknown) =>
+    await eliminarArchivos([storagePath, rutaMiniatura(storagePath)]).catch((err: unknown) =>
       console.error("eliminarDocumentoBiblioteca: no se pudo borrar el original de Storage:", err),
     );
   }

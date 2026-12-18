@@ -3,7 +3,7 @@ import type { EstadoTexto } from "@/db/schema";
 import { estimarTokens } from "@/lib/ai/partes-documento";
 import { leerConTope } from "@/lib/leer-con-tope";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { eliminarArchivos, esRutaExterna, rutaBibliotecaSincronizada, rutaExternaBiblioteca, subirArchivo } from "@/lib/storage";
+import { eliminarArchivos, esRutaExterna, rutaBibliotecaSincronizada, rutaExternaBiblioteca, rutaMiniatura, subirArchivo } from "@/lib/storage";
 import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
 import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
 import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
@@ -307,7 +307,7 @@ export async function descargarYGuardarAnexoArt(
   }
 
   if (guardado.storagePathAnterior && guardado.storagePathAnterior !== storagePath && !esRutaExterna(guardado.storagePathAnterior)) {
-    await eliminarArchivos([guardado.storagePathAnterior]).catch((err: unknown) =>
+    await eliminarArchivos([guardado.storagePathAnterior, rutaMiniatura(guardado.storagePathAnterior)]).catch((err: unknown) =>
       console.error("descargarYGuardarAnexoArt: no se pudo borrar versión anterior en Storage:", err),
     );
   }
