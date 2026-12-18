@@ -139,7 +139,7 @@ export function PasoEvaluar({
             )}
           </div>
         )}
-        {proyectoId && <ListaDocumentos proyectoId={proyectoId} documentos={documentos} />}
+        {proyectoId && <ListaDocumentos proyectoId={proyectoId} documentos={documentos} alturaMaxima="max-h-64" />}
       </div>
 
       <div
