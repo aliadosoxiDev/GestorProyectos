@@ -7,7 +7,7 @@ import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalida
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { CATEGORIAS, CATEGORIAS_DE_PROYECTO, ORDEN_CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "../domain/categorias";
-import { bpinSchema, proyectoBibliotecaSchema, tituloDeArchivo, type MetadatosBiblioteca } from "../schemas";
+import { bpinSchema, proyectoBibliotecaSchema, tituloDeArchivo, type UbicacionBiblioteca } from "../schemas";
 
 /** Límite de caracteres enviados al clasificador: portada, índice e inicio más el cierre. */
 const MAX_INICIO = 28_000;
@@ -105,7 +105,7 @@ function limpiarTextoVisible(texto: string): string {
 }
 
 /** Ajusta la salida del modelo a las restricciones de la tabla y las reglas de UI. */
-export function normalizarClasificacion(salida: SalidaClasificacionBiblioteca, archivo: string): MetadatosBiblioteca {
+export function normalizarClasificacion(salida: SalidaClasificacionBiblioteca, archivo: string): UbicacionBiblioteca {
   const tituloLimpio = limpiarTextoVisible(salida.titulo).slice(0, 200).trim();
   const titulo = tituloLimpio.length >= 3 ? tituloLimpio : tituloDeArchivo(archivo);
 
@@ -148,7 +148,7 @@ export async function clasificarDocumentoBiblioteca({
   texto: string;
   nota?: string;
   proyectosExistentes?: { categoria: CategoriaBiblioteca; proyecto: string }[];
-}): Promise<MetadatosBiblioteca> {
+}): Promise<UbicacionBiblioteca> {
   const fragmento = fragmentoParaClasificar(texto);
   const prompt = [
     `Nombre del archivo: ${archivo}`,

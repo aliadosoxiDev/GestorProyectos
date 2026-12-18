@@ -131,6 +131,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
+      usos: ["evaluador" as const, "chat" as const],
     });
 
     expect(ok).toBe(true);
@@ -141,6 +142,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       proyecto: null,
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
+      usos: ["evaluador", "chat"],
     });
     expect(
       await actualizarDocumentoBiblioteca("no-existe", {
@@ -153,6 +155,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
         modalidades: null,
         opciones: null,
         fases: null,
+        usos: ["chat" as const],
       }),
     ).toBe(false);
   });
@@ -166,6 +169,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: null,
       opciones: null,
       fases: null,
+      usos: ["chat" as const],
     };
     for (const [slug, proyecto] of [["uso-suelo", "Sede SENA Pensilvania"], ["pbot", "Sede SENA Pensilvania"], ["suelto", null]] as const) {
       const { id } = await nuevo(slug);
@@ -260,6 +264,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: null,
       opciones: null,
       fases: null,
+      usos: ["chat" as const],
     };
 
     // Sin estado: Hugo todavía lo está ubicando.
@@ -304,6 +309,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: null,
       opciones: null,
       fases: null,
+      usos: ["chat" as const],
     };
     const texto = { versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" };
     const [porHugo, sinClasificar, escaneado] = await Promise.all(

@@ -13,11 +13,12 @@ de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
   página oficial de OXI-R o la de OXI tradicional, compara cada anexo por ETag, Last-Modified y SHA-256, descarga los
   nuevos o cambiados, los sube a `referencia/app/art/<slug>-<sha16>.<ext>` y extrae el texto. Los
   que la página deja de publicar quedan marcados `retirado_de_fuente`: siguen en uso, la
-  pantalla los marca y el índice que ve Hugo avisa que pueden no estar vigentes. Las reglas que reconocen cada anexo
+  pantalla los marca, el índice que ve Hugo avisa que pueden no estar vigentes y los agentes
+  los reciben con el mismo aviso. El retiro cambia la huella de la evaluación. Las reglas que reconocen cada anexo
   (slug, categoría, modalidades, opciones, fases y usos) están en
   `src/features/biblioteca/domain/anexos-art.ts`.
 - **El equipo.** Lo que se sube en `/biblioteca` entra con la categoría elegida y sin `usos`, así
-  que solo lo consulta Hugo en el chat.
+  que solo lo consulta Hugo en el chat hasta que alguien marque, al editarlo, qué agentes lo leen.
 - **La carga inicial.** La migración `drizzle/0067_biblioteca_sin_estaticos.sql` pasó a la base
   los 38 documentos que antes vivían en el repositorio (los modelos de la firma, el Decreto 1389,
   la guía de la plataforma y las copias de los anexos de la ART), con sus usos y las secciones del
@@ -30,7 +31,9 @@ sincronización de ese anexo falla con un mensaje que pide renombrar uno de los 
 ## Quién lee qué
 
 La columna `usos` dice qué agentes reciben el documento (`evaluador`, `formulador`, `chat`,
-`ideador`). Sin valor, solo el chat. Una actualización de la ART no cambia los usos de un
+`ideador`). Sin valor, solo el chat. Se cambia en el formulario de edición de `/biblioteca`
+("Quién lo lee además de Hugo"): Hugo lo lee siempre y se marcan los agentes. La clasificación
+automática de Hugo no los toca, y una actualización de la ART tampoco cambia los usos de un
 documento que ya existe.
 
 | Documentos | Usos |

@@ -13,8 +13,8 @@ import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { actualizarDocumentoBiblioteca } from "../actions";
-import { CATEGORIAS, ORDEN_CATEGORIAS, esCategoriaDeProyecto } from "../domain/categorias";
-import { metadatosBibliotecaSchema, type ErroresBiblioteca } from "../schemas";
+import { CATEGORIAS, LECTORES, ORDEN_CATEGORIAS, esCategoriaDeProyecto } from "../domain/categorias";
+import { AGENTES_LECTORES, metadatosBibliotecaSchema, type ErroresBiblioteca } from "../schemas";
 import type { ArchivoBiblioteca } from "../server/biblioteca";
 
 type Campos = {
@@ -27,12 +27,18 @@ type Campos = {
   modalidades: Modalidad[];
   opciones: OpcionVinculacion[];
   fases: FaseProyecto[];
+  usos: AgenteLector[];
 };
+
+type AgenteLector = (typeof AGENTES_LECTORES)[number];
+
+const esAgente = (u: string): u is AgenteLector => (AGENTES_LECTORES as readonly string[]).includes(u);
 
 const OPCIONES_CATEGORIA = ORDEN_CATEGORIAS.map((c) => ({ value: c, label: CATEGORIAS[c].nombre }));
 const OPCIONES_MODALIDAD = MODALIDADES.map((m) => ({ value: m, label: MODALIDADES_PROYECTO[m].nombre }));
 const OPCIONES_OPCION = OPCIONES.map((o) => ({ value: o, label: OPCIONES_VINCULACION[o].nombre }));
 const OPCIONES_FASE = FASES.map((f) => ({ value: f, label: FASES_PROYECTO[f].nombre }));
+const OPCIONES_LECTOR = AGENTES_LECTORES.map((a) => ({ value: a, label: LECTORES[a] }));
 
 /** Mientras no se marque ninguna, el disparador dice que aplica a todas. */
 const resumen = (todas: string) => (marcadas: readonly { label: ReactNode }[], total: number) =>
@@ -67,6 +73,7 @@ export function FormularioDocumento({
     modalidades: documento.subido?.modalidades ?? [],
     opciones: documento.subido?.opciones ?? [],
     fases: documento.subido?.fases ?? [],
+    usos: (documento.subido?.usos ?? []).filter(esAgente),
   });
   const [errores, setErrores] = useState<ErroresBiblioteca>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
@@ -269,6 +276,25 @@ export function FormularioDocumento({
               </Campo>
             </div>
           </fieldset>
+
+          <Campo
+            etiqueta="Quién lo lee además de Hugo"
+            ayuda="Hugo lo consulta siempre en el chat. Los agentes marcados lo reciben como norma al evaluar, formular o idear un proyecto que coincida con dónde aplica."
+            errores={errores.usos}
+          >
+            {(id) => (
+              <GlideSelect
+                id={id}
+                multiple
+                options={OPCIONES_LECTOR}
+                value={campos.usos}
+                onChange={(v) => cambiar("usos", v as AgenteLector[])}
+                formatSummary={(marcadas) => (marcadas.length === 0 ? "Solo Hugo" : marcadas.map((m) => String(m.label)).join(", "))}
+                placeholder="Solo Hugo"
+                fullWidth
+              />
+            )}
+          </Campo>
         </form>
 
         <SheetFooter className="flex-row items-center justify-end border-t border-slate-100 dark:border-white/10">

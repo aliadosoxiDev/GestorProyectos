@@ -1,5 +1,5 @@
 import "server-only";
-import type { EstadoTexto, FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { EstadoTexto, FaseProyecto, Modalidad, OpcionVinculacion, UsoReferencia } from "@/db/schema";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
@@ -74,6 +74,7 @@ export type ArchivoBiblioteca = {
     modalidades: Modalidad[];
     opciones: OpcionVinculacion[];
     fases: FaseProyecto[];
+    usos: UsoReferencia[];
   } | null;
   /** Presente en los documentos sincronizados automáticamente desde la ART. */
   sincronizacion: {
@@ -163,6 +164,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
           modalidades: doc.modalidades ?? [],
           opciones: doc.opciones ?? [],
           fases: doc.fases ?? [],
+          usos: doc.usos,
         }
       : null,
     sincronizacion: doc.sincronizacion ?? null,

@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { documentosBiblioteca } from "@/db/schema";
-import type { MetadatosBiblioteca } from "../schemas";
+import type { UbicacionBiblioteca } from "../schemas";
 
 /**
  * Guarda la ubicación y el resumen propuestos por Hugo y deja el archivo
@@ -10,7 +10,7 @@ import type { MetadatosBiblioteca } from "../schemas";
  * los que siguen sin estado: si alguien ya lo editó o se publicó por otro
  * camino, no pisa esos datos. Devuelve false si no actualizó nada.
  */
-export async function guardarClasificacionBiblioteca(id: string, datos: MetadatosBiblioteca) {
+export async function guardarClasificacionBiblioteca(id: string, datos: UbicacionBiblioteca) {
   const filas = await db
     .update(documentosBiblioteca)
     .set({ ...datos, estado: "texto", ubicacionPendiente: false })

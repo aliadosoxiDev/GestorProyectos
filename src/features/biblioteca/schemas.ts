@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { FaseProyecto, Modalidad, OpcionVinculacion, UsoReferencia } from "@/db/schema";
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
@@ -113,6 +113,18 @@ const alcance = <T extends string>(valores: readonly [T, ...T[]]) =>
     .default([])
     .transform((v) => (v.length > 0 ? [...new Set(v)] : null));
 
+/** Los agentes que pueden leer un documento además de Hugo, en el orden en que se guardan. */
+export const AGENTES_LECTORES = ["evaluador", "formulador", "ideador"] as const satisfies readonly UsoReferencia[];
+
+/**
+ * Quién lee el documento. Hugo lo lee siempre en el chat: se marca solo a qué
+ * agentes les llega además. Se guarda con `chat` y en orden fijo.
+ */
+export const usosSchema = z
+  .array(z.enum(AGENTES_LECTORES))
+  .default([])
+  .transform((v): UsoReferencia[] => [...AGENTES_LECTORES.filter((a) => v.includes(a)), "chat"]);
+
 /**
  * Código BPIN del Banco de Proyectos (13 o 14 dígitos, empieza por el año). Se
  * aceptan espacios o puntos al escribirlo y se guardan solo los dígitos.
@@ -153,6 +165,7 @@ export const metadatosBibliotecaSchema = z
     modalidades: alcance(MODALIDADES),
     opciones: alcance(OPCIONES),
     fases: alcance(FASES),
+    usos: usosSchema,
   })
   .transform((d) => (esCategoriaDeProyecto(d.categoria) ? d : { ...d, proyecto: null }));
 
@@ -180,6 +193,8 @@ export const destinoSubidaSchema = z
 export type DestinoSubida = z.output<typeof destinoSubidaSchema>;
 
 export type MetadatosBiblioteca = z.output<typeof metadatosBibliotecaSchema>;
+/** Lo que propone Hugo al ubicar un archivo: quién lo lee no lo decide él, lo marca el equipo. */
+export type UbicacionBiblioteca = Omit<MetadatosBiblioteca, "usos">;
 export type ErroresBiblioteca = Partial<Record<keyof z.input<typeof metadatosBibliotecaSchema>, string[]>>;
 
 export const sha256Schema = z
