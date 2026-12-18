@@ -6,6 +6,7 @@ import { guardarRevision } from "./guardar-revision";
 import { contenidosParaRevision } from "./contenidos-para-revision";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { agregarCertificado } from "./agregar-certificado";
+import { archivosDelPaquete } from "./archivos-del-paquete";
 import { agregarPropuestos } from "./agregar-propuestos";
 import { descartarCertificado } from "./descartar-certificado";
 import { encolarCertificado } from "./encolar-certificado";
@@ -162,5 +163,26 @@ describe("paquete de certificados contra Postgres", () => {
     });
     expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ modalidad: proyecto.modalidad, municipios: proyecto.municipios, documentos: 0 });
     expect(await obtenerProyectoCertificados(crypto.randomUUID())).toBeUndefined();
+  });
+
+  it("trae para el zip el Word actual de cada documento activo y el anexo, sin los quitados", async () => {
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: null });
+    await agregarPropuestos({ proyectoId: proyecto.id, filas: [{ tipo: "alcalde", ambito: "Apía", motivo: "21 sedes." }, { tipo: "alcalde", ambito: "Balboa", motivo: "9 sedes." }], indicaciones: null });
+    await guardarPlanCertificados(plan(proyecto.id, "zip"));
+    const filas = await db.select({ id: certificados.id, tipo: certificados.tipo, ambito: certificados.ambito }).from(certificados).where(eq(certificados.proyectoId, proyecto.id));
+    const id = (tipo: string, ambito = "") => filas.find((f) => f.tipo === tipo && f.ambito === ambito)!.id;
+    await guardarCertificado(redactado(proyecto.id, id("afectacion"), "afectacion"));
+    await guardarCertificado(redactado(proyecto.id, id("alcalde", "Apía"), "apia"));
+    await guardarCertificado(redactado(proyecto.id, id("alcalde", "Balboa"), "balboa"));
+    await descartarCertificado({ proyectoId: proyecto.id, id: id("alcalde", "Balboa"), descartado: true, tipos: PROPUESTOS });
+
+    const paquete = await archivosDelPaquete(proyecto.id);
+    expect(paquete?.archivos.map((a) => [a.tipo, a.ambito, a.storagePath]).sort()).toEqual([
+      ["afectacion", "", `${proyecto.id}/cert-afectacion.docx`],
+      ["alcalde", "Apía", `${proyecto.id}/cert-apia.docx`],
+    ]);
+    expect(paquete?.anexo).toEqual({ nombre: `anexo-zip.xlsx`, storagePath: `${proyecto.id}/anexo-zip.xlsx` });
+    expect(await archivosDelPaquete(crypto.randomUUID())).toBeNull();
   });
 });

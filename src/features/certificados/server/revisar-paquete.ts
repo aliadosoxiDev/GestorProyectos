@@ -2,11 +2,22 @@ import "server-only";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { modelo, opcionesAnthropic } from "@/lib/ai/models";
+import { archivosDelPaquete } from "../data/archivos-del-paquete";
 import { listarCertificados } from "../data/listar-certificados";
 import { contenidosParaRevision } from "../data/contenidos-para-revision";
 import { guardarRevision } from "../data/guardar-revision";
 import { nombreCertificado, tipoCertificado } from "../domain/catalogo";
+import { cruzarConAnexo, filasDelAnexo, type DocumentoCruce } from "../domain/cruce";
 import { revisarIdentidad } from "../domain/revision";
+import { hojasDelArchivo } from "./anexo-excel";
+
+/** Lo que no cuadra entre el paquete y el anexo, contado en código. Sin anexo legible no hay cruce. */
+async function cruceConAnexo(proyectoId: string, documentos: readonly DocumentoCruce[]) {
+  const anexo = (await archivosDelPaquete(proyectoId))?.anexo;
+  if (!anexo) return [];
+  const filas = filasDelAnexo(await hojasDelArchivo(anexo.storagePath));
+  return filas ? cruzarConAnexo(filas, documentos) : [];
+}
 
 /** Lectura independiente de los textos finales, con los totales de las tablas largas. */
 export async function revisarPaquete(proyectoId: string, fallo = false) {
@@ -20,7 +31,11 @@ export async function revisarPaquete(proyectoId: string, fallo = false) {
     return [{ nombre: nombreCertificado(t, ambito), requisito: t.requisito, fuentes, contenido }];
   });
   if (documentos.length !== versiones.length) throw new Error("El paquete cambió durante la revisión.");
-  const hallazgos = revisarIdentidad(plan.fichaMaestra, documentos);
+  const cruce = filas.flatMap(({ tipo, ambito, contenido }) => {
+    const t = tipoCertificado(tipo);
+    return contenido && t ? [{ nombre: nombreCertificado(t, ambito), tipo, alcance: t.alcance, ambito, contenido }] : [];
+  });
+  const hallazgos = [...revisarIdentidad(plan.fichaMaestra, documentos), ...(await cruceConAnexo(proyectoId, cruce))];
   const entrada = JSON.stringify({ datos: plan.fichaMaestra.datos, filasAnexo: plan.fichaMaestra.filasAnexo, avisos: plan.avisos, documentos }, (k, v) => {
     if (k === "tablas") return undefined;
     if (k === "filas" && Array.isArray(v) && v.length > 10) return { cantidad: v.length, primeras: v.slice(0, 2), ultima: v.at(-1) };

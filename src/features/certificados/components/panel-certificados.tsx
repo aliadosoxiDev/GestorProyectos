@@ -109,11 +109,23 @@ export function PanelCertificados({
             </p>
           </div>
         ) : (
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            {ninguno
-              ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y redacta cada uno como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo."
-              : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300">
+              {ninguno
+                ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y redacta cada uno como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo."
+                : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
+            </p>
+            {listos > 0 && (
+              <a
+                href={`/api/proyectos/${proyectoId}/certificados/paquete`}
+                className={LINK_DESCARGA}
+                title="Descargar el paquete numerado y en carpetas, con el anexo, como se envía a la entidad"
+              >
+                <Download size={13} />
+                Paquete en zip
+              </a>
+            )}
+          </div>
         )}
 
         {plan && <PlanDelPaquete proyectoId={proyectoId} plan={plan} />}

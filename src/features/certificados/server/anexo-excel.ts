@@ -28,6 +28,9 @@ async function hojasDe(documento: Pick<DocumentoExpediente, "storagePath">): Pro
   }));
 }
 
+/** Las hojas de un archivo guardado, p. ej. el anexo que generó el plan. */
+export const hojasDelArchivo = (storagePath: string) => hojasDe({ storagePath });
+
 /** El libro de Excel del anexo: título, encabezado con filtro y las filas, con anchos según el contenido. */
 export function libroAnexo(tabla: TablaAnexo): Uint8Array {
   const aoa = [[tabla.titulo], [], tabla.columnas, ...tabla.filas];

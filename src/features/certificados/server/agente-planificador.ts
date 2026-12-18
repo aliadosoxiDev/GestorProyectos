@@ -35,7 +35,7 @@ function pedidoPlan(insumos: InsumosCertificados) {
       ? `La entidad territorial es el departamento: propón un certificado del alcalde por cada municipio con activos del proyecto, con el nombre como está en la ficha (${proyecto.municipios.join(", ") || "sin municipios en la ficha"}).`
       : "La entidad territorial es el municipio: no propongas certificados de alcalde, porque el alcalde ya firma como representante legal.",
     "Para el de plan de vida o etnodesarrollo busca la población étnica por municipio (encuestas diagnósticas, SIMAT, resguardos) y cuéntala con contarEnAnexo o calcularTablasExpediente. No lo propongas sin una cifra que lo sustente.",
-    "Para las cotizaciones mira el presupuesto y el documento técnico: un grupo por tipo de proveedor de los bienes con ficha técnica.",
+    "Para las cotizaciones mira el presupuesto y el documento técnico: un grupo por tipo de proveedor, tanto de los bienes con ficha técnica como de los servicios que presta una firma (gerencia, interventoría, formación).",
   ].join("\n");
 }
 

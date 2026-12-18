@@ -36,9 +36,13 @@ Hugo los propone si el expediente los sustenta (`propuesto: true`):
   ART adaptado a OXI-R.
 - **Plan de vida o etnodesarrollo**, uno por municipio con población étnica: lo firman planeación
   municipal y la autoridad étnica, con la tabla de la población étnica por establecimiento.
-- **Solicitud de cotización**, una por grupo de bienes: la firma quien estructura el proyecto, no la
-  entidad, y es el soporte del estudio de mercado (requisito 9). Lleva las fichas técnicas, las
-  cantidades por municipio y por sede y el cuadro de cotización.
+- **Solicitud de cotización**, una por grupo de ítems que se contrata con un mismo tipo de
+  proveedor: la firma quien estructura el proyecto, no la entidad, y es el soporte del estudio de
+  mercado (requisito 9). Para bienes lleva las fichas técnicas, las cantidades por municipio y por
+  sede y el cuadro de cotización. Para servicios que presta una firma (gerencia, interventoría,
+  formación) lleva la descripción del proyecto, la cobertura, el alcance del servicio, el personal
+  requerido y el cuadro por rol. No va para el personal que contrata el estructurador ni para
+  costos sin proveedor.
 
 Por ahora solo hay paquete para Reconstrucción. En la modalidad ordinaria la página remite a
 *Formatos del expediente* en Ideación, que llena los modelos de la ART. En Reconstrucción esa
@@ -84,6 +88,14 @@ sección ya no llena los certificados del gobernador, el alcalde ni planeación 
 7. Al terminar se pide la extracción del texto de los documentos nuevos y del anexo, para que el
    chat y el evaluador los lean.
 
+*Paquete en zip* (`/api/proyectos/[id]/certificados/paquete`) baja el paquete como se envía a la
+entidad: un número por tipo en el orden del catálogo, contando solo los que tienen Word. Un tipo
+con un documento va en la raíz y uno con varios en su carpeta con subnúmeros
+(`6. Certificados de los alcaldes/6.01 Certificado del alcalde de Apía.docx`). Los de proyecto
+dicen quién firma entre paréntesis y el anexo va en la raíz. El orden sale de `rutasDelPaquete` en
+`domain/paquete.ts`. El zip se sube a la carpeta de generados del proyecto y se descarga con una URL
+firmada, porque puede pasar del límite de una respuesta.
+
 El equipo ajusta el paquete en la página: *Quitar* saca del paquete un documento que Hugo propuso
 (su Word se queda en el expediente), *Devolver* lo regresa y *Agregar* suma uno para un municipio de
 la ficha, una secretaría o un grupo, que Hugo redacta de inmediato. *Rehacer* vuelve a redactar uno
@@ -127,7 +139,10 @@ solo cubre archivos.
 Cuando terminan los tipos de documento, o al quitar o devolver uno, Inngest recibe
 `certificados/revision-solicitada`. La función `revisar-certificados` compara únicamente el conjunto
 completo de Word activos en su versión generada. El código contrasta el ID MGA y el nombre de
-las fichas. En una lectura independiente, Hugo compara los contenidos estructurados enviados
+las fichas, y cruza el paquete con el anexo (`cruzarConAnexo` en `domain/cruce.ts`): si hay
+certificados de alcalde, cada municipio del anexo tiene el suyo, cada documento de un municipio
+tiene filas de ese municipio, y la cantidad de sedes o activos que dice la ficha de un documento es
+la del anexo, la de su municipio o el total. En una lectura independiente, Hugo compara los contenidos estructurados enviados
 al generador de Word, los requisitos, las fuentes declaradas y la ficha maestra. Las tablas de más
 de diez filas se resumen con su tamaño, las primeras dos filas y la última. Por encima de 400 000
 caracteres de entrada se avisa al equipo para que complete la revisión manualmente.
