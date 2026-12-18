@@ -53,7 +53,7 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   if (!hugo.anexo) {
     avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
   } else {
-    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos));
+    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos), proyecto.municipios);
     if (!armado.bytes) {
       avisos.push(armado.error);
     } else {

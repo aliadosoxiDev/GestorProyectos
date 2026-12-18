@@ -98,7 +98,7 @@ type Lector = ReturnType<typeof lectorDeLibros>;
 function herramientasDe(insumos: InsumosCertificados, leerLibro: Lector) {
   const { proyecto, documentos, plan } = insumos;
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
-  const tablas = herramientasTablas(leerLibro, plan?.anexo ?? null);
+  const tablas = herramientasTablas(leerLibro, plan?.anexo ?? null, proyecto.municipios);
   const herramientas: ToolSet = {
     ...herramientasBusquedaExpediente(expedienteBuscable(documentos)),
     leerDocumentoExpediente: herramientaLeerDocumento(documentos),
@@ -182,7 +182,7 @@ export type Correccion = { anterior: SalidaCertificado; errores: string[]; datos
 
 function pedidoCorreccion({ errores, datos }: Correccion) {
   const lista = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
-  return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}\n\nDatos confirmados:\n${lista(datos)}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo. La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento.`;
+  return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}${datos.length ? `\n\nDatos confirmados:\n${lista(datos)}` : ""}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo. La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento.`;
 }
 
 /**

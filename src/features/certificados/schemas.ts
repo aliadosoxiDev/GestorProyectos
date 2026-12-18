@@ -32,7 +32,7 @@ const firma = z.object({
  */
 export const certificadoRedactadoSchema = z.object({
   certificado: z.object({
-    membrete: texto("Texto del membrete, p. ej. [Membrete de la Gobernación de Risaralda]."),
+    membrete: texto("Solo la entidad que expide, en una línea, p. ej. [Membrete de la Gobernación de Risaralda]. El texto del documento va en los demás campos."),
     titulo: texto("Título arriba del documento, p. ej. SOLICITUD DE COTIZACIÓN. Vacío en un certificado."),
     lugarYFecha: texto("Ciudad y fecha, con la fecha entre corchetes: Pereira, Risaralda, [día] de [mes] de [año]."),
     destinatario: z.array(z.string()).describe("Líneas del destinatario si es una carta (Señores, entidad, dependencia, ciudad). Vacío si no."),
@@ -51,7 +51,7 @@ export const certificadoRedactadoSchema = z.object({
     cierre: z.array(z.string()).describe("Párrafos finales antes de la firma: a solicitud de quién y con qué destino se expide, o el saludo de una carta."),
     firmas: z.array(firma).min(1).max(2).describe("Quien firma. Dos si firman dos partes, que van lado a lado."),
     despuesDeFirma: z.array(numeral).describe("Secciones que van después de la firma, como las especificaciones de una solicitud de cotización. Vacío en un certificado."),
-    notaParaLaEntidad: texto("Lo que la entidad debe revisar o conseguir antes de firmar, en un párrafo corto con cifras. Se imprime en un recuadro que se borra."),
+    notaParaLaEntidad: texto("Lo que la entidad debe revisar o conseguir antes de firmar, en un párrafo corto con cifras (menos de 1.800 caracteres). Para la entidad, no para el equipo: sin nombres de herramientas ni de Hugo. Se imprime en un recuadro que se borra."),
   }) satisfies z.ZodType<Omit<CertificadoRedactado, "tablas">>,
   pendientes: z.array(z.string()).describe("Cada dato entre corchetes o soporte que falta, en una frase corta que dice qué es y quién lo da."),
   fuentes: z.array(z.string()).describe("Nombres exactos de los documentos del expediente de donde salió lo que escribiste."),

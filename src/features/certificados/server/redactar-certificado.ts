@@ -9,6 +9,7 @@ import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
 import { alMunicipioDelDocumento } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
+import { cifrasPorMunicipio, erroresDeForma, limpiarForma, municipiosDelAnexo } from "../domain/forma";
 import { docxCertificado } from "./docx-certificado";
 import { logosDelEstructurador } from "./logos";
 
@@ -81,43 +82,48 @@ export async function escribirYGuardarCertificado({
   const pedido = insumos.pedidos.find((p) => p.id === id);
   if (!pedido) throw new Error(`El documento ${id} no es del proyecto`);
   const leerLibro = lectorDeLibros(documentos);
-  const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null);
+  const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null, proyecto.municipios);
   const municipal = tipo.alcance === "municipio" && !!pedido.ambito;
   const conTablasDe = async (certificado: CertificadoRedactado): Promise<CertificadoRedactado> => {
     const erroresTablas: string[] = [];
-    return {
+    return limpiarForma({
       ...certificado,
       numerales: await conTablas(certificado.numerales, armar, lectura, pedido.ambito, municipal, erroresTablas),
       despuesDeFirma: await conTablas(certificado.despuesDeFirma ?? [], armar, lectura, pedido.ambito, municipal, erroresTablas),
       tablas: lectura.tablas,
       erroresTablas,
-    };
+    }, proyecto.municipios);
   };
 
   let hugo = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro });
   let contenido = await conTablasDe(hugo.certificado);
 
-  // El control del paquete corre aquí, antes del Word: Hugo corrige una vez lo que falló y el código remata lo confirmado.
+  // El control corre aquí, antes del Word: Hugo corrige una vez lo que falló y el código remata lo confirmado.
   const ficha = insumos.plan?.fichaMaestra ?? null;
-  if (ficha) {
-    const documento = { ficha, tipo, ambito: pedido.ambito, sedes: await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo, pedido.ambito) };
-    const errores = erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido });
-    if (errores.length) {
-      try {
-        const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
-        const corregido = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos: datosConfirmados(documento) } });
-        hugo = { ...corregido, usage: { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida } };
-        contenido = await conTablasDe(corregido.certificado);
-      } catch (err) {
-        console.error("certificados: Hugo no pudo corregir el documento, se guarda la primera entrega:", err);
-      }
+  const sedes = await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo, pedido.ambito);
+  const municipios = sedes ? municipiosDelAnexo(sedes) : new Map();
+  const documento = ficha ? { ficha, tipo, ambito: pedido.ambito, sedes } : null;
+  // La forma y las cifras por municipio se revisan con cualquier modelo y aunque el paquete no tenga ficha maestra.
+  const deForma = (c: CertificadoRedactado) => [...erroresDeForma(c), ...cifrasPorMunicipio(c, municipios)];
+  const errores = [...deForma(contenido), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
+  if (errores.length) {
+    try {
+      const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
+      const datos = documento ? datosConfirmados(documento) : [];
+      const corregido = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos } });
+      hugo = { ...corregido, usage: { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida } };
+      contenido = await conTablasDe(corregido.certificado);
+    } catch (err) {
+      console.error("certificados: Hugo no pudo corregir el documento, se guarda la primera entrega:", err);
     }
-    contenido = corregirDocumento({ ...documento, contenido });
   }
+  if (documento) contenido = corregirDocumento({ ...documento, contenido });
+  // Lo que siguió mal después de corregir queda a la vista del equipo.
+  const sinCorregir = deForma(contenido);
   const erroresTablas = contenido.erroresTablas ?? [];
 
   const estructurador = tipo.firma === "estructurador";
-  const pendientes = [...hugo.pendientes, ...erroresTablas, ...pendientesDelWord(contenido, !estructurador)];
+  const pendientes = [...hugo.pendientes, ...erroresTablas, ...sinCorregir, ...pendientesDelWord(contenido, !estructurador)];
   // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
   const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
   const bytes = await docxCertificado(contenido, pieDePagina(contenido.ficha, proyecto.nombre), { revision: !estructurador, logos });

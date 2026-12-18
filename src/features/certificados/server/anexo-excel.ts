@@ -8,6 +8,7 @@ import { columnasSedes, consolidar, type Evidencia } from "../domain/consolidar"
 import { descargarDocumento } from "@/lib/storage";
 import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
 import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
+import { municipioDeLaFicha } from "../domain/forma";
 
 const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
 
@@ -91,15 +92,23 @@ export function lectorDeLibros(documentos: readonly DocumentoExpediente[]) {
 
 type Lector = ReturnType<typeof lectorDeLibros>;
 
+/** Los municipios del anexo con el nombre de la ficha del proyecto: el libro fuente suele traerlos en mayúsculas y sin tildes. */
+function conMunicipiosDeLaFicha(tabla: TablaAnexo, municipios: readonly string[]): TablaAnexo {
+  const col = tabla.columnas.findIndex((c) => /^municipio\b/.test(claveEncabezado(c)));
+  if (col < 0 || !municipios.length) return tabla;
+  const nombre = municipioDeLaFicha(municipios);
+  return { ...tabla, filas: tabla.filas.map((f) => f.map((v, i) => (i === col && typeof v === "string" ? nombre(v) : v))) };
+}
+
 /** Arma la tabla del anexo con los libros del expediente, o dice qué no cuadró. */
-async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector): Promise<TablaAnexo | { error: string }> {
+async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector, municipios: readonly string[] = []): Promise<TablaAnexo | { error: string }> {
   const principal = await leer(fuente.documento);
   if ("error" in principal) return principal;
   const comp = fuente.complemento ? await leer(fuente.complemento.documento) : null;
   const tabla = armarAnexo({ ...fuente, documento: principal.documento.nombre }, principal.hojas, comp && !("error" in comp) ? comp.hojas : null);
   if ("error" in tabla) return tabla;
   if (tabla.filas.length === 0) return { error: `La tabla de ${principal.documento.nombre} no tiene filas.` };
-  return tabla;
+  return conMunicipiosDeLaFicha(tabla, municipios);
 }
 
 /** El anexo en Excel con la fuente que Hugo ya probó. */
@@ -107,8 +116,9 @@ export async function anexoDelExpediente(
   fuente: FuenteAnexo,
   leer: Lector,
   leerPdf: () => Promise<Evidencia[]>,
+  municipios: readonly string[] = [],
 ) {
-  const tabla = await tablaDelAnexo(fuente, leer);
+  const tabla = await tablaDelAnexo(fuente, leer, municipios);
   if ("error" in tabla) return { error: `No se armó el anexo. ${tabla.error}` };
   const { dane, municipio } = columnasSedes(tabla);
   const pdf = dane >= 0 ? await leerPdf() : [];
@@ -152,12 +162,12 @@ const columnasNombradas = (spec: TablaDeDatos) => [
  * Arma las tablas de un documento con las filas del anexo del proyecto o de
  * un libro del expediente. Cada libro se lee una vez.
  */
-export function armadorDeTablas(leer: Lector, anexo: FuenteAnexo | null) {
+export function armadorDeTablas(leer: Lector, anexo: FuenteAnexo | null, municipios: readonly string[] = []) {
   let delAnexo: Promise<TablaAnexo | { error: string }> | null = null;
   const fuente = async (spec: TablaDeDatos): Promise<Fuente | { error: string }> => {
     if (!spec.origen) {
       if (!anexo) return { error: "El proyecto no tiene anexo definido: usa un libro del expediente como origen." };
-      delAnexo ??= tablaDelAnexo(anexo, leer);
+      delAnexo ??= tablaDelAnexo(anexo, leer, municipios);
       return delAnexo;
     }
     const libro = await leer(spec.origen.documento);
@@ -191,8 +201,8 @@ const MAX_FILAS_MUESTRA = 40;
  * las filas reales. Las tablas quedan con un ID que Hugo cita en el numeral,
  * y el código las vuelve a armar al escribir cada documento con su ámbito.
  */
-export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null) {
-  const armar = armadorDeTablas(leer, anexo);
+export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null, municipios: readonly string[] = []) {
+  const armar = armadorDeTablas(leer, anexo, municipios);
   const tablas: Record<string, TablaDeDatos> = {};
   const herramientas = {
     verHojasExcel: verHojasExcel(leer),
