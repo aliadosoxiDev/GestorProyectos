@@ -1,0 +1,266 @@
+# Modelo central MGA: el proyecto como datos y los documentos como vistas
+
+Revisión del 18 de diciembre de 2026. Amplía y absorbe
+[Marco lógico estructurado, coherencia y respaldo de cada dato](2026-12-marco-logico-y-coherencia.md):
+de ese plan se conservan tal cual el **respaldo de un dato**, la **sincronización cuando una
+persona edita** y la **captura de evidencia sin fricción**. Aquí no se repiten.
+
+## Diagnóstico
+
+La app está construida alrededor de los agentes y los documentos, no del proyecto de inversión.
+
+1. **La MGA vive en la prosa.** `DocumentoTecnico` (`db/schema/formulaciones.ts`) son capítulos
+   con párrafos y tablas de texto. La cadena de valor es una tabla de strings que el modelo
+   escribe "con nombres del catálogo cuando los conozca". La coherencia entre problema,
+   objetivos, productos, indicadores, actividades y presupuesto la revisa un LLM.
+2. **Cuatro fuentes de verdad sin vínculos.** `PerfilIdea` (listas de texto sin id), el
+   presupuesto (estructurado), el documento técnico (prosa) y la plantilla de requerimientos MGA
+   en Excel (la llena otro agente, `features/formatos/domain/catalogo.ts`). Un cambio en una no
+   llega a las otras.
+3. **Los datos del proyecto viven dentro de las corridas.** `ideaciones`, `presupuestos` y
+   `formulaciones` mezclan la ejecución del agente (estado, tokens, rondas) con el artefacto. La
+   verdad del proyecto es "el JSON de la última corrida aprobada".
+4. **Faltan módulos enteros de la MGA.** No hay estudio de necesidades (oferta, demanda,
+   déficit), alternativas comparables, costos de operación, beneficios, flujo económico ni
+   indicadores de decisión, ni programación por vigencia, fuentes de financiación,
+   regionalización o focalización como datos.
+5. **"Listo para radicar" no exige nada.** `registrarRevisionFormulacion`
+   (`features/formulacion/data/registrar-revision-formulacion.ts`) deja el proyecto en `listo` al
+   aprobar, y `dictamenVigente` (`features/formulacion/domain/estados.ts`) solo comprueba que el
+   dictamen sea de la edición actual, no que sea favorable. Además el tablero permite
+   `en_formulacion → listo` a mano (`features/proyectos/domain/estados.ts`).
+6. **OXI-R es un enum y un texto.** La diferencia con el régimen ordinario es qué catálogo de
+   requisitos se carga y `vinculoEmergencia: string | null`. No hay un registro de la afectación
+   por sede o sitio que permita responder qué parte de cada peso corresponde a un daño acreditado.
+
+Lo que sí funciona y se toma como modelo: el presupuesto (insumos con origen por cifra, el código
+calcula, lo del equipo no se pisa), las comprobaciones por requisito con veredicto calculado
+(`features/evaluaciones/domain/comprobaciones.ts`), las citas cotejadas (`cotejarSoportes`), los
+fragmentos con página y las reglas de arquitectura que hace cumplir `test/arquitectura.test.ts`.
+
+## Principio
+
+**El proyecto es un modelo de datos. Los agentes proponen cambios a ese modelo, una persona los
+acepta cuando hace falta, el código calcula y comprueba, y los documentos se generan desde él.**
+
+| Tarea | Responsable |
+|---|---|
+| Proponer causas, alternativas, riesgos y supuestos | Hugo |
+| Extraer cifras del expediente con su cita | Hugo, verificado por `cotejarSoportes` |
+| Decidir si dos cifras coinciden, si una relación existe o si falta algo | Código |
+| Presupuesto, flujo económico e indicadores de decisión | Código |
+| Validar códigos de producto e indicador | Catálogo del DNP en la base |
+| Reglas normativas explícitas (territorio elegible, topes, requisitos por fase) | Código |
+| Interpretar una excepción normativa o aprobar la solución técnica | Persona responsable |
+| Redactar la prosa (justificación, diagnóstico, análisis) | Hugo, sobre datos ya fijados |
+
+Mientras dure este plan no se agregan agentes, proveedores de modelos ni funciones
+conversacionales nuevas.
+
+## Modelo de datos
+
+### Decisión: un documento versionado por proyecto, no una tabla por concepto
+
+Una fila por proyecto en `modelos_mga`, con el modelo en `jsonb` validado con Zod, `version`
+para no pisar un guardado posterior (el patrón de `presupuestos`) y ids estables que pone el
+código. Se descarta normalizar cada concepto (causas, productos, indicadores...) en tablas
+propias porque:
+
+- El modelo se edita y se aprueba como una unidad. Guardar, comparar versiones y tomar una foto
+  al aprobar es copiar un `jsonb`. Con quince tablas, la foto y el control de concurrencia son
+  mucho más caros.
+- La integridad que importa es interna (un producto apunta a un objetivo del mismo proyecto). La
+  garantiza una función pura `revisarReferencias(modelo)` con tests, que corre antes de cada
+  guardado y rechaza el cambio si deja un id colgando.
+- La consulta entre proyectos (por ejemplo, todos los productos con cierto código DNP) no es
+  central hoy. Si llega a serlo, se resuelve con índices sobre rutas del `jsonb` o una vista.
+
+Van en tablas relacionales solo los datos de referencia y lo que tiene ciclo de vida propio:
+
+| Tabla | Qué guarda |
+|---|---|
+| `modelos_mga` | El modelo vigente del proyecto, `version`, `actualizadoPor` |
+| `versiones_modelo_mga` | Fotos inmutables: al aprobar una formulación, al declarar listo y al radicar, con el motivo |
+| `catalogo_productos_dnp`, `catalogo_indicadores_dnp` | Catálogo de productos e indicadores, con la versión de la publicación de la que salió |
+| `parametros_evaluacion` | Tasa de descuento, razones precio cuenta y demás parámetros del DNP, con vigencia y fuente |
+| `excepciones_radicacion` | Excepciones internas justificadas (ver Control de radicación) |
+| `observaciones_radicacion` | Devoluciones de la ART o del ministerio, plazo y respuesta (fase 8) |
+
+### Forma del modelo
+
+Todo elemento lleva `id`. Toda cifra que importa es un `Dato<T>` con el respaldo del plan de
+marco lógico (con fuente, confirmado o sin respaldo).
+
+```ts
+type Dato<T> = { valor: T | null; respaldo: Respaldo; actualizadoPor: string; actualizadoEn: string };
+
+type ModeloMga = {
+  identificacion: {
+    alineacion: { id; instrumento: "pnd" | "departamental" | "municipal" | "sectorial" | "reconstruccion"; programa; meta: string | null; respaldo }[];
+    problema: { enunciado: string; magnitud: Dato<{ cantidad: number; unidad: string; anio: number }> };
+    causas: { id; texto; padreId: string | null }[];   // padreId null: causa directa
+    efectos: { id; texto; padreId: string | null }[];
+    participantes: { id; actor; entidad; posicion: "cooperante" | "beneficiario" | "oponente" | "perjudicado"; interes; contribucion }[];
+    poblacion: { afectada: Dato<number>; objetivo: Dato<number>; caracteristicas: { id; categoria; valor: Dato<number> }[] };
+    objetivoGeneral: string;
+    objetivosEspecificos: { id; texto; causaIds: string[] }[];
+  };
+  /** Sedes o sitios de intervención: la unidad donde se cuentan beneficiarios, cantidades y, en OXI-R, la afectación. */
+  sitios: { id; nombre; codigoOficial: string | null; municipio: string /* DIVIPOLA */; coordenadas: [number, number] | null;
+            beneficiarios: Dato<number>; afectacion: AfectacionOxiR | null }[];
+  preparacion: {
+    necesidades: { id; bien; unidad; serie: { anio; oferta: Dato<number>; demanda: Dato<number> }[] }[];
+    alternativas: { id; nombre; descripcion; seleccionada: boolean; costoInversion: Dato<number> | null; motivo: string }[];
+    productos: { id; objetivoId; codigoDnp: string | null; nombre; unidad; sitioIds: string[];
+                 indicadores: { id; codigoDnp: string | null; nombre; unidad; meta: Dato<number> }[];
+                 actividades: { id; nombre; etapa: "preinversion" | "inversion" | "operacion"; componenteId: string | null }[] }[];
+    riesgos: { id; nivel: "proposito" | "componente" | "actividad"; refId: string | null; tipo; descripcion;
+               probabilidad: 1 | 2 | 3 | 4 | 5; impacto: 1 | 2 | 3 | 4 | 5; efectos; mitigacion }[];
+    operacion: { responsable: string; costoAnual: Dato<number>; compromiso: Respaldo } | null;
+    beneficios: { id; tipo: "beneficio" | "costo_evitado" | "ingreso"; descripcion; serie: { anio; cantidad: Dato<number>; valorUnitario: Dato<number> }[] }[];
+  };
+  evaluacion: { metodo: "costo_beneficio" | "costo_eficiencia"; horizonteAnios: number; parametros: string /* id de parametros_evaluacion */ };
+  programacion: {
+    metasPorVigencia: { indicadorId; vigencia: number; meta: number }[];
+    fuentes: { id; tipo: "oxi" | "entidad_territorial" | "otra"; entidad: string; vigencia: number; valor: Dato<number> }[];
+    focalizacion: { id; categoria: string; beneficiarios: Dato<number> }[];
+  };
+};
+```
+
+Lo que **no** se guarda porque se calcula: valor total y duración (del presupuesto y el
+cronograma), árboles de problemas y objetivos (de causas, efectos y objetivos), regionalización
+(de sitios y partidas), costo por beneficiario y por unidad de producto, flujo económico e
+indicadores de decisión.
+
+### Cambios en tablas existentes
+
+- **Presupuesto.** `ComponentePresupuesto` queda atado a un producto (`productoId`), y
+  `PartidaPresupuesto` gana `distribucion: { sitioId; cantidad }[]` opcional. Con eso la
+  regionalización y la meta por sitio salen de las mismas cantidades. La regla del plan de
+  presupuesto ("los componentes son los productos") pasa de ser una instrucción al modelo a
+  ser una relación.
+- **Proyecto.** `proyectos` no cambia en esta etapa. El contribuyente como entidad (NIT, soportes,
+  alianzas) queda fuera: afecta la carta y los requisitos del contribuyente, no la coherencia de
+  la MGA.
+- **Ideación.** `PerfilIdea` sigue siendo el registro de la idea. Al aprobarla se arma el
+  borrador del modelo. Desde la fase 3, el ideador propone directamente sobre el modelo.
+- **Formulación.** `DocumentoTecnico` se conserva para las corridas viejas. Las nuevas guardan
+  prosa con marcadores y la versión del modelo con que se armaron.
+
+## Control de radicación
+
+Una función pura `revisarRadicacion(proyecto, modelo, presupuesto, evaluacion, formulacion,
+excepciones)` devuelve los bloqueos. La usan tres lugares: la acción que aprueba la formulación,
+la transición a `listo` y el resumen del proyecto. **Aprobar el documento técnico ya no mueve el
+proyecto a `listo`.** Declararlo listo es un paso aparte, de una persona responsable, que solo se
+habilita sin bloqueos y que guarda una foto en `versiones_modelo_mga`.
+
+| Control | Desde qué fase existe |
+|---|---|
+| Dictamen vigente y **favorable** de la formulación | 0 |
+| Revisión de requisitos aprobada, sin `no_cumple` en obligatorios | 0 |
+| Presupuesto sin alertas altas ni partidas sin precio | 0 |
+| Referencias del modelo completas (causa sin objetivo, objetivo sin producto...) | 2 |
+| Productos e indicadores con código válido del catálogo | 2 |
+| Elegibilidad territorial y sectorial del régimen | 2 |
+| Datos clave con respaldo | 3 |
+| Documento generado de la versión vigente del modelo | 4 |
+| En OXI-R, todo sitio con intervención tiene afectación acreditada | 5 |
+| Evaluación económica calculada y con supuestos respaldados | 7 |
+| Observaciones de la ART o del ministerio sin responder | 8 |
+
+Una excepción interna se registra con requisito, motivo, quién y cuándo, y se muestra en el
+resumen. Un requisito marcado como obligatorio por la norma **no** admite excepción: la tabla de
+requisitos gana el campo `exceptuable` y por defecto es `false`.
+
+## OXI y OXI-R
+
+La selección de catálogo por modalidad, opción y fase se mantiene. Se agregan reglas en código y
+un bloque propio de OXI-R.
+
+- **Elegibilidad** (`features/elegibilidad/`, fase 2): funciones puras sobre los municipios del
+  proyecto, la línea, la tipología y la opción. Usan los catálogos que ya existen
+  (`features/catalogos/territorios-oxi.ts`, ZOMAC, DIVIPOLA). Cada regla cita el artículo o
+  anexo del que sale. Responde temprano, desde Ideación, si el proyecto es viable en el régimen.
+- **Afectación OXI-R por sitio** (fase 5): estado previo, evento, daño identificado, evidencia
+  (documentos del expediente con cita), registro o certificación que la acredita, intervención
+  propuesta y su relación con el daño. Con la `distribucion` de las partidas, el código calcula
+  qué parte del presupuesto va a sitios con afectación acreditada y marca lo que no.
+- **Versión normativa.** Los catálogos de requisitos y del DNP y los parámetros de evaluación
+  llevan versión. La foto al declarar listo y al radicar guarda con cuáles se armó el proyecto,
+  para que una actualización posterior no lo vuelva incoherente sin aviso.
+
+## Documentos como vistas
+
+Desde la fase 4, cada entregable se arma desde el modelo y no lo redacta un agente:
+
+| Entregable | Qué pone el código | Qué escribe Hugo |
+|---|---|---|
+| Documento técnico | Árboles, cadena de valor, población, tablas de presupuesto, cronograma, riesgos, indicadores y cifras (marcadores) | Justificación, diagnóstico, descripción de alternativas, análisis |
+| Plantilla de requerimientos MGA (Excel) | Todas sus hojas | Nada. Deja de llenarla un agente |
+| Matriz de riesgos | Desde `riesgos` | Nada |
+| Resumen para MGA Web y PIIP | Una vista con los campos en el orden de las pantallas, para copiar | Nada |
+
+No se plantea cargar la MGA Web automáticamente.
+
+## Requisitos a lo largo del ciclo
+
+Hoy la revisión de requisitos castiga a un proyecto propio por no tener lo que precisamente se
+está formulando. Cada requisito del catálogo gana dos campos:
+
+- `exigibleDesde`: `ideacion`, `estructuracion`, `formulacion` o `radicacion`. Antes de esa etapa
+  el requisito aparece como pendiente, no como incumplido.
+- `verificaCon`: `expediente` (lo lee el evaluador como hoy), `modelo` (lo comprueba el código
+  sobre el modelo, por ejemplo "cadena de valor con productos del catálogo") o `tercero` (un
+  soporte que firma otro y que solo se puede pedir).
+
+El `origen` del proyecto pesa: en uno `externo` la revisión arranca completa desde el expediente
+recibido, y en uno `propio` sigue las etapas.
+
+En la interfaz, la feature `evaluaciones` pasa a llamarse **revisión de requisitos**, para no
+confundirla con el módulo de Evaluación de la MGA. El código conserva el nombre: renombrar
+tablas y carpetas no aporta nada.
+
+## Fases
+
+Cada fase deja algo usable y se puede detener ahí.
+
+| # | Fase | Entrega | Depende de |
+|---:|---|---|---|
+| 0 | Control de radicación y deuda normativa | Aprobar exige dictamen favorable. Se quita `en_formulacion → listo` del tablero. `revisarRadicacion` con los controles de fase 0. Contraste de los JSON de OXI-R con los Anexos 5 y 6 ya sincronizados, y README corregido | Nada |
+| 1 | Núcleo del modelo | `modelos_mga`, `versiones_modelo_mga`, feature `mga` declarada en `DEPENDENCIAS`. Identificación, sitios y cadena de valor. Armado inicial desde la idea aprobada, los árboles de la última formulación y los componentes del presupuesto. Panel de solo lectura | 0 |
+| 2 | Catálogo DNP, coherencia y elegibilidad | Catálogo en la base. Comprobaciones del plan de marco lógico más las de sitios y presupuesto. Reglas de elegibilidad. Todo entra en `revisarRadicacion` y en la validación de formulación, que deja de pedirle esas cosas al LLM | 1 |
+| 3 | Hugo trabaja sobre el modelo | Herramientas para proponer y fijar datos con cita. Respaldo con un clic. El ideador entrega el borrador del modelo. Edición del modelo en el panel | 2 |
+| 4 | Documentos desde los datos | Marcadores en la prosa, tablas y árboles desde el modelo, plantilla MGA y matriz de riesgos generadas por código, foto al aprobar | 3 |
+| 5 | Afectaciones OXI-R | Registro por sitio, `distribucion` en partidas, cálculo de lo acreditado | 1 (puede adelantarse) |
+| 6 | Preparación completa | Necesidades, alternativas comparables, operación y mantenimiento, beneficios, riesgos estructurados | 3 |
+| 7 | Evaluación y programación | Flujo económico e indicadores en código con `parametros_evaluacion`, sensibilidad, metas por vigencia, fuentes, regionalización calculada, focalización | 6 |
+| 8 | Requisitos por etapa y subsanaciones | `exigibleDesde`, `verificaCon` y `exceptuable` en el catálogo. Observaciones de radicación con plazo y respuesta, y nueva foto al responder | 2 |
+
+En paralelo, desde la fase 0, el banco de casos de referencia de
+[Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados
+aprobados, devueltos y rechazados de **dos o tres tipologías** y no de las catorce líneas. La
+métrica principal es la tasa de **falsos cumplimientos** (requisito o dato marcado bien cuando
+no lo está), seguida de las contradicciones que se escapan entre entregables.
+
+## Qué se pausa
+
+Agentes nuevos, más proveedores de modelos, más herramientas de búsqueda, mejoras del LaTeX y
+del diseño de documentos, funciones conversacionales nuevas y la ampliación de tipologías fuera
+del piloto.
+
+## Preguntas abiertas
+
+- ¿Cuáles son las dos o tres tipologías del piloto? La candidata natural es educación (dotación
+  e infraestructura), porque es la única con tipologías en `features/catalogos/tipologias.ts`,
+  pero decide la cartera real.
+- ¿Qué proporción de la cartera actual es OXI-R? Si es la mayoría, la fase 5 va justo después de
+  la 1.
+- ¿De dónde sale el catálogo de productos e indicadores del DNP (publicación vigente o la copia
+  del equipo) y cada cuánto se actualiza?
+- ¿Qué parámetros de evaluación del DNP rigen hoy y qué método (costo-beneficio o
+  costo-eficiencia) se espera por línea? Se cargan con su fuente, no de memoria.
+- ¿Quién es la persona responsable que declara un proyecto listo para radicar?
+- ¿En OXI-R el registro va solo por la PIIP o también por la MGA Web? Cambia la vista de la
+  fase 4.

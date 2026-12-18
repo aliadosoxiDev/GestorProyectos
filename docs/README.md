@@ -88,6 +88,7 @@ se crea con su primer documento.
 - [2026-12 Agentes de fase con hilos, herramientas y ficha viva](planes/2026-12-agentes-de-fase-con-hilos.md)
 - [2026-12 Presupuesto y cronograma en Estructuración](planes/2026-12-presupuesto-y-cronograma-en-estructuracion.md)
 - [2026-12 Expediente indexado en Postgres: búsqueda sin cargar el texto y hojas en celdas](planes/2026-12-expediente-indexado-en-postgres.md)
+- [2026-12 Modelo central MGA: el proyecto como datos y los documentos como vistas](planes/2026-12-modelo-central-mga.md)
 - [2026-12 Marco lógico estructurado, coherencia y respaldo de cada dato](planes/2026-12-marco-logico-y-coherencia.md)
 
 ### Incidentes

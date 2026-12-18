@@ -1,5 +1,9 @@
 # Marco lógico estructurado, coherencia y respaldo de cada dato
 
+> Absorbido por [Modelo central MGA](2026-12-modelo-central-mga.md), que define el modelo, las fases
+> y el control de radicación. De este plan siguen vigentes el respaldo de un dato, la sincronización
+> cuando una persona edita y la captura de evidencia.
+
 Hugo redacta un documento técnico completo, pero la lógica de la MGA vive en la prosa. El árbol
 de problemas sale estructurado (`arbolSchema` en `features/formulacion/schemas.ts`), pero solo
 sirve para dibujar el documento. No tiene identidad propia y no se relaciona con productos,
