@@ -1,14 +1,14 @@
-import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVinculacion } from "./enums";
+import { categoriaBiblioteca, estadoTexto, faseProyecto, modalidad, opcionVinculacion, usoReferencia } from "./enums";
 
 /**
- * Archivos que el equipo sube a la biblioteca desde la app (un concepto del
- * tributarista, un formato nuevo de la ART) o que se sincronizan desde una
- * fuente oficial externa (como la página OXI-R de la ART). Se suman a los del
- * índice del repositorio (`contenido/referencia/indice.json`) y Hugo los
- * consulta igual. El texto lo extrae la función de Inngest
- * `extraer-texto-biblioteca`.
+ * La biblioteca de referencia completa: los archivos que se sincronizan desde
+ * las páginas oficiales de la ART (manuales, anexos, listas y formatos), los
+ * que el equipo sube desde la app (un concepto del tributarista, un proyecto
+ * aprobado) y los modelos propios de la firma. Es la única fuente: Hugo y los
+ * agentes la leen de aquí. El texto lo extraen la sincronización con la ART y
+ * la función de Inngest `extraer-texto-biblioteca`.
  */
 export const documentosBiblioteca = pgTable(
   "documentos_biblioteca",
@@ -41,11 +41,20 @@ export const documentosBiblioteca = pgTable(
     ubicacionPendiente: boolean("ubicacion_pendiente").notNull().default(false),
     /** Null: aplica a todas. */
     modalidades: modalidad("modalidades").array(),
+    /**
+     * Quién lo lee. Null: solo Hugo en el chat. Los agentes (evaluador,
+     * formulador, ideación) reciben únicamente los documentos que los nombran.
+     */
+    usos: usoReferencia("usos").array(),
     opciones: opcionVinculacion("opciones").array(),
     fases: faseProyecto("fases").array(),
     /** Nombre del archivo original. */
     archivo: text("archivo").notNull(),
-    /** Ruta en Storage: `referencia/app/<uuid>-<nombre>`. */
+    /**
+     * Ruta en Storage: `referencia/app/<uuid>-<nombre>` (o `referencia/<sha256>.<ext>`
+     * en los que venían del repositorio). `externo/<slug>` si el original pesa
+     * más que el tope del bucket y se abre en la página de la ART.
+     */
     storagePath: text("storage_path").notNull().unique(),
     mimeType: text("mime_type").notNull(),
     tamanoBytes: bigint("tamano_bytes", { mode: "number" }).notNull(),
@@ -84,6 +93,30 @@ export const documentosBiblioteca = pgTable(
 ).enableRLS();
 
 export type DocumentoBiblioteca = typeof documentosBiblioteca.$inferSelect;
+
+/**
+ * Secciones de un documento largo que se lee por partes: hoy el Anexo 1 de
+ * cada modalidad, partido por línea de inversión. Cada agente recibe solo la
+ * sección de la línea del proyecto. Se reemplazan cada vez que se extrae el
+ * texto del documento.
+ */
+export const seccionesBiblioteca = pgTable(
+  "secciones_biblioteca",
+  {
+    documentoId: uuid("documento_id")
+      .notNull()
+      .references(() => documentosBiblioteca.id, { onDelete: "cascade" }),
+    /** Id estable de la sección, como `04-educacion-publica`. */
+    seccion: text("seccion").notNull(),
+    orden: integer("orden").notNull(),
+    titulo: text("titulo").notNull(),
+    paginaDesde: integer("pagina_desde").notNull(),
+    paginaHasta: integer("pagina_hasta").notNull(),
+    tokens: integer("tokens").notNull(),
+    texto: text("texto").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.documentoId, t.seccion] })],
+).enableRLS();
 
 /**
  * Estado de la última sincronización de una fuente oficial externa (como los

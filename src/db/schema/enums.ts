@@ -223,6 +223,13 @@ export const estadoArchivoDrive = pgEnum("estado_archivo_drive", ["activo", "eli
  * (`propios`), son conocimiento propio de Aliados Oxi (ver
  * `src/features/biblioteca/domain/categorias.ts`).
  */
+/**
+ * Quién lee un documento de la biblioteca: los agentes que lo reciben en su
+ * contexto (evaluador, formulador, ideación) y Hugo en el chat. Un archivo
+ * subido desde la app lo lee solo Hugo mientras nadie diga otra cosa.
+ */
+export const usoReferencia = pgEnum("uso_referencia", ["evaluador", "formulador", "chat", "ideador"]);
+
 export const categoriaBiblioteca = pgEnum("categoria_biblioteca", [
   "normativa",
   "listas",
@@ -281,5 +288,6 @@ export type OrigenDocumento = (typeof origenDocumento.enumValues)[number];
 export type EstadoCarpetaDrive = (typeof estadoCarpetaDrive.enumValues)[number];
 export type EstadoArchivoDrive = (typeof estadoArchivoDrive.enumValues)[number];
 export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number];
+export type UsoReferencia = (typeof usoReferencia.enumValues)[number];
 export type RolAcceso = (typeof rolAcceso.enumValues)[number];
 export type EstadoPropuestaCriterios = (typeof estadoPropuestaCriterios.enumValues)[number];
