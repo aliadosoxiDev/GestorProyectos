@@ -15,6 +15,16 @@ export function formatoFechaCorta(fecha: Date | string) {
   return `${bogota.getUTCDate()} ${MESES[bogota.getUTCMonth()]}`;
 }
 
+/** Día, mes y hora en hora de Colombia ("17 dic, 7:36 p. m."), sin depender de ICU. */
+export function formatoFechaHoraCorta(fecha: Date | string) {
+  const bogota = new Date(new Date(fecha).getTime() - 5 * 60 * 60 * 1000);
+  const horas24 = bogota.getUTCHours();
+  const periodo = horas24 >= 12 ? "p. m." : "a. m.";
+  const horas12 = horas24 % 12 || 12;
+  const minutos = String(bogota.getUTCMinutes()).padStart(2, "0");
+  return `${bogota.getUTCDate()} ${MESES[bogota.getUTCMonth()]}, ${horas12}:${minutos} ${periodo}`;
+}
+
 /**
  * Día civil guardado a medianoche UTC ("29 dic"), como las fechas de los
  * plazos. Sin restar la hora de Colombia, que lo correría al día anterior.

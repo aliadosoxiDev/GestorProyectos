@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { FoldText } from "@/components/ui/fold-text";
 import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
-import { RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
+import { BarraSincronizacionArt, RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { filtroBibliotecaSchema, hrefDocumentoBiblioteca } from "@/features/biblioteca/schemas";
 import { prepararBiblioteca } from "@/features/biblioteca/server/biblioteca";
@@ -21,12 +21,13 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
   if (typeof crudos.doc === "string" && crudos.doc) {
     redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
   }
-  const { grupos } = await prepararBiblioteca(filtro);
+  const { grupos, sincronizacionArt } = await prepararBiblioteca(filtro);
   const pendientes = grupos.flatMap((g) => g.archivos).filter((a) => a.subido && a.subido.estado === null).length;
 
   return (
     <>
-      <RefrescarMientrasProcesa pendientes={pendientes} />
+      <RefrescarMientrasProcesa pendientes={pendientes} sincronizando={sincronizacionArt?.estado === "en_curso"} />
+      <BarraSincronizacionArt sincronizacion={sincronizacionArt} admin={usuario.admin} />
       <ListaBiblioteca grupos={grupos} filtro={filtro} admin={usuario.admin} />
     </>
   );

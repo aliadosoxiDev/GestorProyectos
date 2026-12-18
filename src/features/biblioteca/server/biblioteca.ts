@@ -7,6 +7,7 @@ import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/re
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/domain/documentos";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
+import { FUENTE_ART_OXI_R } from "../domain/anexos-art";
 import {
   CATEGORIAS,
   ENTREGABLES_DE,
@@ -20,6 +21,7 @@ import {
   type OrigenBiblioteca,
 } from "../domain/categorias";
 import { listarCarpetasBiblioteca } from "../data/listar-carpetas-biblioteca";
+import { obtenerSincronizacionBiblioteca } from "../data/obtener-sincronizacion-biblioteca";
 import type { FiltroBiblioteca } from "../schemas";
 
 /** Sección navegable de un documento extenso (por ejemplo, una línea del Anexo 1). */
@@ -73,6 +75,25 @@ export type ArchivoBiblioteca = {
     opciones: OpcionVinculacion[];
     fases: FaseProyecto[];
   } | null;
+  /** Presente en los documentos sincronizados automáticamente desde la ART. */
+  sincronizacion: {
+    fuente: string;
+    origenUrl: string | null;
+    sincronizadoEn: string | null;
+    verificadoEn: string | null;
+    retirado: boolean;
+  } | null;
+};
+
+export type ResumenSincronizacionArt = {
+  estado: string;
+  urlPagina: string;
+  ultimaVerificacionEn: string | null;
+  ultimoCambioEn: string | null;
+  totalDocumentos: number;
+  nuevosUltimoCiclo: number;
+  actualizadosUltimoCiclo: number;
+  error: string | null;
 };
 
 export type GrupoBiblioteca = {
@@ -88,6 +109,7 @@ export type GrupoBiblioteca = {
 export type Biblioteca = {
   grupos: GrupoBiblioteca[];
   total: number;
+  sincronizacionArt: ResumenSincronizacionArt | null;
 };
 
 export type DetalleDocumentoBiblioteca = {
@@ -141,6 +163,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
           fases: doc.fases ?? [],
         }
       : null,
+    sincronizacion: doc.sincronizacion ?? null,
   };
 }
 
@@ -158,7 +181,11 @@ async function textoCompleto(doc: DocumentoReferencia) {
  * la biblioteca las muestra como carpetas a las que se puede subir.
  */
 export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Biblioteca> {
-  const [{ documentos }, carpetas] = await Promise.all([obtenerIndiceCompleto(), listarCarpetasBiblioteca()]);
+  const [{ documentos }, carpetas, sync] = await Promise.all([
+    obtenerIndiceCompleto(),
+    listarCarpetasBiblioteca(),
+    obtenerSincronizacionBiblioteca(FUENTE_ART_OXI_R),
+  ]);
   const visibles = documentos.filter((d) => aplica(d, filtro));
   const grupos = ORDEN_CATEGORIAS.map((categoria) => ({
     categoria,
@@ -175,6 +202,18 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
         : [],
     })),
     total: visibles.length,
+    sincronizacionArt: sync
+      ? {
+          estado: sync.estado,
+          urlPagina: sync.urlPagina,
+          ultimaVerificacionEn: sync.ultimaVerificacionEn?.toISOString() ?? null,
+          ultimoCambioEn: sync.ultimoCambioEn?.toISOString() ?? null,
+          totalDocumentos: sync.totalDocumentos,
+          nuevosUltimoCiclo: sync.nuevosUltimoCiclo,
+          actualizadosUltimoCiclo: sync.actualizadosUltimoCiclo,
+          error: sync.error,
+        }
+      : null,
   };
 }
 

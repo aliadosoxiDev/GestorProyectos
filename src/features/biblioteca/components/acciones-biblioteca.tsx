@@ -1,14 +1,15 @@
 "use client";
 
-import { PencilLineIcon, Trash2Icon } from "lucide-react";
+import { PencilLineIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
-import { eliminarDocumentoBiblioteca } from "../actions";
+import { formatoFechaHoraCorta } from "@/lib/formato";
+import { eliminarDocumentoBiblioteca, sincronizarBibliotecaArt } from "../actions";
 import { esCategoriaDeProyecto } from "../domain/categorias";
 import { filtroBibliotecaSchema, hrefBiblioteca, type DestinoSubida, type FiltroBiblioteca } from "../schemas";
-import type { ArchivoBiblioteca } from "../server/biblioteca";
+import type { ArchivoBiblioteca, ResumenSincronizacionArt } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
 import { SubirDocumento } from "./subir-documento";
 
@@ -98,13 +99,70 @@ export function AccionesDocumento({ archivo, filtro }: { archivo: ArchivoBibliot
   );
 }
 
-/** Mientras haya archivos cuyo texto se está extrayendo, vuelve a pedir la página para ver cuándo terminan. */
-export function RefrescarMientrasProcesa({ pendientes }: { pendientes: number }) {
+/** Mientras haya archivos extrayendo texto o una sincronización en curso, vuelve a pedir la página. */
+export function RefrescarMientrasProcesa({ pendientes, sincronizando = false }: { pendientes: number; sincronizando?: boolean }) {
   const router = useRouter();
   useEffect(() => {
-    if (pendientes === 0) return;
+    if (pendientes === 0 && !sincronizando) return;
     const intervalo = window.setInterval(() => router.refresh(), 4_000);
     return () => window.clearInterval(intervalo);
-  }, [pendientes, router]);
+  }, [pendientes, sincronizando, router]);
   return null;
+}
+
+/** Estado de sincronización con los anexos OXI-R de la ART y botón manual para admins. */
+export function BarraSincronizacionArt({
+  sincronizacion,
+  admin,
+}: {
+  sincronizacion: ResumenSincronizacionArt | null;
+  admin: boolean;
+}) {
+  const router = useRouter();
+  const [pendiente, iniciar] = useTransition();
+  const [errorLocal, setErrorLocal] = useState<string | null>(null);
+  const enCurso = pendiente || sincronizacion?.estado === "en_curso";
+  const ultimaVerificacion = sincronizacion?.ultimaVerificacionEn
+    ? formatoFechaHoraCorta(sincronizacion.ultimaVerificacionEn)
+    : null;
+  const cambios = (sincronizacion?.nuevosUltimoCiclo ?? 0) + (sincronizacion?.actualizadosUltimoCiclo ?? 0);
+  const errorVisible = errorLocal ?? (sincronizacion?.estado === "error" ? sincronizacion.error : null);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium text-slate-800 dark:text-slate-100">Anexos OXI-R de la ART</span>
+        {enCurso ? (
+          <span>Validando cambios en el portal oficial...</span>
+        ) : ultimaVerificacion ? (
+          <span>
+            Última verificación: {ultimaVerificacion}
+            {cambios > 0 ? `, ${cambios} actualizado${cambios === 1 ? "" : "s"}` : ", al día"}
+          </span>
+        ) : (
+          <span>Sin sincronizar todavía, se valida una vez al día automáticamente.</span>
+        )}
+        {errorVisible && <span className="text-red-600 dark:text-red-400">{errorVisible}</span>}
+      </div>
+
+      {admin && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={enCurso}
+          onClick={() => {
+            setErrorLocal(null);
+            iniciar(async () => {
+              const res = await sincronizarBibliotecaArt();
+              if ("error" in res) setErrorLocal(res.error);
+              else router.refresh();
+            });
+          }}
+        >
+          <RefreshCwIcon className={enCurso ? "animate-spin" : undefined} />
+          {enCurso ? "Sincronizando" : "Sincronizar ahora"}
+        </Button>
+      )}
+    </div>
+  );
 }

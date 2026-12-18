@@ -49,8 +49,8 @@ export function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "updatedAt">
   return ahora - fila.updatedAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
 }
 
-/** Un archivo subido desde la app, con la forma de los del índice. */
-export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): DocumentoReferencia {
+/** Un archivo subido desde la app o sincronizado desde la ART, con la forma de los del índice. */
+export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now(), heredado?: DocumentoReferencia): DocumentoReferencia {
   return {
     id: fila.slug,
     titulo: fila.titulo,
@@ -59,7 +59,7 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): Docum
     version: fila.version,
     ...(fila.bpin ? { bpin: fila.bpin } : {}),
     ...(fila.proyecto ? { proyecto: fila.proyecto } : {}),
-    usos: ["chat"],
+    usos: heredado?.usos ?? ["chat"],
     ...(fila.modalidades?.length ? { modalidades: fila.modalidades } : {}),
     ...(fila.opciones?.length ? { opciones: fila.opciones } : {}),
     ...(fila.fases?.length ? { fases: fila.fases } : {}),
@@ -74,14 +74,63 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now()): Docum
       estado: estadoVisible(fila, ahora),
       ubicacionPendiente: fila.ubicacionPendiente,
     },
+    ...(fila.fuenteExterna
+      ? {
+          sincronizacion: {
+            fuente: fila.fuenteExterna,
+            origenUrl: fila.origenUrl ?? null,
+            sincronizadoEn: fila.sincronizadoEn?.toISOString() ?? null,
+            verificadoEn: fila.verificadoEn?.toISOString() ?? null,
+            retirado: fila.retiradoDeFuente,
+          },
+        }
+      : {}),
   };
 }
 
-/** Repositorio y app juntos. Un slug de la app que choque con un id del repositorio no entra. */
+/**
+ * Repositorio y app juntos. Los documentos sincronizados desde una fuente
+ * oficial (`fuenteExterna`) reemplazan a la copia estática del repositorio si
+ * comparten `id`, heredando sus usos. Un archivo subido a mano que choque con
+ * un id existente no entra.
+ */
 export function unirIndice(indice: IndiceReferencia, filas: FilaBiblioteca[]): IndiceReferencia {
-  const ids = new Set(indice.documentos.map((d) => d.id));
   const ahora = Date.now();
-  return { documentos: [...indice.documentos, ...filas.filter((f) => !ids.has(f.slug)).map((f) => documentoDeFila(f, ahora))] };
+  const sincronizadosPorSlug = new Map<string, FilaBiblioteca>();
+  for (const fila of filas) {
+    if (fila.fuenteExterna) sincronizadosPorSlug.set(fila.slug, fila);
+  }
+
+  const documentos: DocumentoReferencia[] = [];
+  const ids = new Set<string>();
+
+  for (const doc of indice.documentos) {
+    const sync = sincronizadosPorSlug.get(doc.id);
+    if (sync) {
+      documentos.push(documentoDeFila(sync, ahora, doc));
+      sincronizadosPorSlug.delete(doc.id);
+    } else {
+      documentos.push(doc);
+    }
+    ids.add(doc.id);
+  }
+
+  for (const fila of filas) {
+    if (fila.fuenteExterna) {
+      if (sincronizadosPorSlug.has(fila.slug)) {
+        documentos.push(documentoDeFila(fila, ahora));
+        ids.add(fila.slug);
+        sincronizadosPorSlug.delete(fila.slug);
+      }
+      continue;
+    }
+    if (!ids.has(fila.slug)) {
+      documentos.push(documentoDeFila(fila, ahora));
+      ids.add(fila.slug);
+    }
+  }
+
+  return { documentos };
 }
 
 /**
@@ -104,8 +153,9 @@ export async function obtenerIndiceCompleto(): Promise<IndiceReferencia> {
 /** Un documento del repositorio o subido desde la app, tenga o no texto. */
 export async function buscarDocumento(id: string): Promise<DocumentoReferencia | null> {
   const delRepositorio = documentoPorId(id);
-  if (delRepositorio) return delRepositorio;
   const fila = await obtenerDocumentoSubidoPorSlug(id);
+  if (fila?.fuenteExterna) return documentoDeFila(fila, Date.now(), delRepositorio ?? undefined);
+  if (delRepositorio) return delRepositorio;
   return fila ? documentoDeFila(fila) : null;
 }
 

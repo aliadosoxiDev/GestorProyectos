@@ -5,17 +5,22 @@ import { obtenerDocumentoSubidoPorSlug } from "@/features/referencia/data/obtene
 import { obtenerTextoBiblioteca } from "@/features/referencia/data/obtener-texto-biblioteca";
 import { obtenerTextosBiblioteca } from "@/features/referencia/data/obtener-textos-biblioteca";
 import { actualizarDocumentoBiblioteca } from "./actualizar-documento-biblioteca";
+import { actualizarSincronizacionBiblioteca } from "./actualizar-sincronizacion-biblioteca";
 import { buscarPorHuella } from "./buscar-por-huella";
 import { crearCarpetaBiblioteca } from "./crear-carpeta-biblioteca";
 import { listarCarpetasBiblioteca } from "./listar-carpetas-biblioteca";
 import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
 import { guardarClasificacionBiblioteca } from "./guardar-clasificacion-biblioteca";
+import { guardarDocumentoSincronizado } from "./guardar-documento-sincronizado";
 import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
+import { listarDocumentosFuente } from "./listar-documentos-fuente";
 import { listarProyectosBiblioteca } from "./listar-proyectos-biblioteca";
+import { marcarDocumentosVerificados } from "./marcar-documentos-verificados";
 import { marcarExtraccionFallida } from "./marcar-extraccion-fallida";
 import { obtenerArchivoBiblioteca } from "./obtener-archivo-biblioteca";
 import { obtenerParaClasificar } from "./obtener-para-clasificar";
+import { obtenerSincronizacionBiblioteca } from "./obtener-sincronizacion-biblioteca";
 import { publicarTextoSinClasificar } from "./publicar-texto-sin-clasificar";
 import { slugsOcupados } from "./slugs-ocupados";
 
@@ -315,5 +320,87 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
     expect(await buscarPorHuella(huella)).toMatchObject([{ id, slug, titulo: "Concepto tributario", estado: "texto" }]);
     expect(await buscarPorHuella("b".repeat(64))).toEqual([]);
+  });
+
+  it("sincroniza, actualiza y marca como retirados los anexos de una fuente oficial", async () => {
+    const t1 = new Date("2026-12-17T11:00:00Z");
+    const ruta1 = `referencia/app/${crypto.randomUUID()}-anexo-9.docx`;
+    const creado = await guardarDocumentoSincronizado({
+      slug: "anexo-9-oxi-r-carta-prefactibilidad",
+      titulo: "Anexo 9. Carta prefactibilidad",
+      descripcion: "Formato oficial de carta.",
+      categoria: "plantillas",
+      version: "1.0",
+      modalidades: ["oxi_reconstruccion"],
+      opciones: null,
+      fases: ["prefactibilidad"],
+      archivo: "anexo-9.docx",
+      storagePath: ruta1,
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      tamanoBytes: 12_000,
+      sha256: "1".repeat(64),
+      fuenteExterna: "art-oxi-r",
+      origenUrl: "https://www.renovacionterritorio.gov.co/sites/default/files/inline-files/anexo-9.docx",
+      origenEntidadId: "uuid-9",
+      origenEtag: '"etag-1"',
+      origenLastModified: "Wed, 21 Oct 2026 20:21:42 GMT",
+      ahora: t1,
+    });
+    expect(creado).toMatchObject({ slug: "anexo-9-oxi-r-carta-prefactibilidad", nuevo: true, storagePathAnterior: null });
+
+    const t2 = new Date("2026-12-18T11:00:00Z");
+    const ruta2 = `referencia/app/${crypto.randomUUID()}-anexo-9-v2.docx`;
+    const actualizado = await guardarDocumentoSincronizado({
+      slug: "anexo-9-oxi-r-carta-prefactibilidad",
+      titulo: "Anexo 9. Carta prefactibilidad v2",
+      descripcion: "Formato oficial de carta.",
+      categoria: "plantillas",
+      version: "2.0",
+      modalidades: ["oxi_reconstruccion"],
+      opciones: null,
+      fases: ["prefactibilidad"],
+      archivo: "anexo-9-v2.docx",
+      storagePath: ruta2,
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      tamanoBytes: 14_000,
+      sha256: "2".repeat(64),
+      fuenteExterna: "art-oxi-r",
+      origenUrl: "https://www.renovacionterritorio.gov.co/sites/default/files/inline-files/anexo-9-v2.docx",
+      origenEntidadId: "uuid-9-v2",
+      origenEtag: '"etag-2"',
+      origenLastModified: "Thu, 17 Dec 2026 10:00:00 GMT",
+      ahora: t2,
+    });
+    expect(actualizado).toMatchObject({ id: creado.id, nuevo: false, storagePathAnterior: ruta1 });
+
+    const deFuente = await listarDocumentosFuente("art-oxi-r");
+    expect(deFuente).toHaveLength(1);
+    expect(deFuente[0]).toMatchObject({
+      slug: "anexo-9-oxi-r-carta-prefactibilidad",
+      origenEtag: '"etag-2"',
+      retiradoDeFuente: false,
+    });
+
+    const t3 = new Date("2026-12-19T11:00:00Z");
+    await marcarDocumentosVerificados({ vigentes: [], retirados: [creado.id], ahora: t3 });
+    expect((await listarDocumentosFuente("art-oxi-r"))[0]).toMatchObject({ retiradoDeFuente: true, verificadoEn: t3 });
+
+    await actualizarSincronizacionBiblioteca({
+      fuente: "art-oxi-r",
+      urlPagina: "https://www.renovacionterritorio.gov.co/obras-por-impuestos-para-la-reconstruccion",
+      estado: "ok",
+      ultimaVerificacionEn: t3,
+      ultimoCambioEn: t2,
+      totalDocumentos: 21,
+      nuevosUltimoCiclo: 0,
+      actualizadosUltimoCiclo: 1,
+      error: null,
+    });
+    expect(await obtenerSincronizacionBiblioteca("art-oxi-r")).toMatchObject({
+      estado: "ok",
+      totalDocumentos: 21,
+      actualizadosUltimoCiclo: 1,
+      error: null,
+    });
   });
 });

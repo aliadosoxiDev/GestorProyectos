@@ -47,6 +47,15 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
     nota: z.string().trim().max(600).optional(),
     /** Se subió dentro de una carpeta: su categoría y subcarpeta no se cambian. */
     carpetaElegida: z.boolean().optional(),
+    /** Ya trae clasificación determinística (ej. sincronizado desde la ART): solo extrae texto y publica. */
+    sinClasificar: z.boolean().optional(),
+  }),
+});
+
+/** Hay que validar y sincronizar los anexos OXI-R publicados por la ART. */
+export const bibliotecaArtSincronizacion = eventType("biblioteca/art-sincronizacion-solicitada", {
+  schema: z.object({
+    fuente: z.literal("art-oxi-r"),
   }),
 });
 

@@ -40,6 +40,14 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
     paginas: 3,
     tokens: 1_200,
     sha256: "abc",
+    fuenteExterna: null,
+    origenUrl: null,
+    origenEntidadId: null,
+    origenEtag: null,
+    origenLastModified: null,
+    sincronizadoEn: null,
+    verificadoEn: null,
+    retiradoDeFuente: false,
     subidoPor: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -100,11 +108,34 @@ describe("índice unido de la biblioteca", () => {
     ]);
   });
 
-  it("un slug que choca con un id del repositorio no tapa el documento original", () => {
+  it("un slug que choca con un id del repositorio no tapa el documento original si fue subido a mano", () => {
     const repetido = INDICE.documentos[0].id;
     const { documentos } = unirIndice(INDICE, [fila({ slug: repetido })]);
     expect(documentos.filter((d) => d.id === repetido)).toHaveLength(1);
     expect(documentos).toHaveLength(INDICE.documentos.length);
+  });
+
+  it("un documento sincronizado de la ART reemplaza su copia estática del repositorio y hereda sus usos", () => {
+    const estatico = INDICE.documentos.find((d) => d.id === "manual-operativo-oxi-r")!;
+    const { documentos } = unirIndice(INDICE, [
+      fila({
+        slug: "manual-operativo-oxi-r",
+        titulo: "Manual Operativo OXI-R v2",
+        categoria: "normativa",
+        fuenteExterna: "art-oxi-r",
+        origenUrl: "https://www.renovacionterritorio.gov.co/sites/default/files/inline-files/manual-v2.pdf",
+        sincronizadoEn: new Date("2026-12-17T11:00:00Z"),
+        verificadoEn: new Date("2026-12-17T11:00:00Z"),
+      }),
+    ]);
+
+    const coincidencias = documentos.filter((d) => d.id === "manual-operativo-oxi-r");
+    expect(coincidencias).toHaveLength(1);
+    expect(coincidencias[0]).toMatchObject({
+      titulo: "Manual Operativo OXI-R v2",
+      usos: estatico.usos,
+      sincronizacion: { fuente: "art-oxi-r", retirado: false },
+    });
   });
 
   it("Hugo lo ve en el índice y lo puede leer según la modalidad del proyecto", () => {
@@ -139,9 +170,19 @@ describe("índice unido de la biblioteca", () => {
     expect(textos.get(delRepositorio)?.length).toBeGreaterThan(0);
   });
 
-  it("busca primero en el repositorio y después en la base", async () => {
+  it("prefiere la versión sincronizada de la ART si existe, si no cae al repositorio o al subido manual", async () => {
+    m.obtener.mockResolvedValueOnce(null);
     expect((await buscarDocumento(INDICE.documentos[0].id))?.id).toBe(INDICE.documentos[0].id);
-    expect(m.obtener).not.toHaveBeenCalled();
+
+    m.obtener.mockResolvedValueOnce(
+      fila({
+        slug: "manual-operativo-oxi-r",
+        titulo: "Manual Operativo actualizado",
+        categoria: "normativa",
+        fuenteExterna: "art-oxi-r",
+      }),
+    );
+    expect((await buscarDocumento("manual-operativo-oxi-r"))?.titulo).toBe("Manual Operativo actualizado");
 
     m.obtener.mockResolvedValueOnce(fila()).mockResolvedValueOnce(null);
     expect((await buscarDocumento("concepto-tributario-oxi-r"))?.subido?.storagePath).toBe("referencia/app/x-concepto.pdf");

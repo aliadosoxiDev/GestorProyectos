@@ -3,18 +3,20 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
-import { documentoBibliotecaRegistrado } from "@/inngest/events";
+import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "@/inngest/events";
 import { estadoVisible } from "@/features/referencia/server/indice";
 import { documentoDeReferencia, INDICE } from "@/features/referencia/server/referencia";
 import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
+import { actualizarSincronizacionBiblioteca } from "./data/actualizar-sincronizacion-biblioteca";
 import { buscarPorHuella } from "./data/buscar-por-huella";
 import { crearCarpetaBiblioteca as guardarCarpeta } from "./data/crear-carpeta-biblioteca";
 import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
 import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
+import { FUENTE_ART_OXI_R, URL_PAGINA_ART_OXI_R } from "./domain/anexos-art";
 import {
   carpetaProyectoSchema,
   destinoSubidaSchema,
@@ -176,4 +178,29 @@ export async function crearCarpetaBiblioteca(datos: z.input<typeof carpetaProyec
   await guardarCarpeta({ ...parsed.data, creadoPor: usuario.id });
   refresh();
   return { nombre: parsed.data.nombre };
+}
+
+/** Dispara manualmente la validación y sincronización de los anexos OXI-R de la ART. */
+export async function sincronizarBibliotecaArt(): Promise<{ ok: true } | { error: string }> {
+  exigirAdmin(await requireUser());
+  await actualizarSincronizacionBiblioteca({
+    fuente: FUENTE_ART_OXI_R,
+    urlPagina: URL_PAGINA_ART_OXI_R,
+    estado: "en_curso",
+    error: null,
+  });
+  try {
+    await inngest.send(bibliotecaArtSincronizacion.create({ fuente: FUENTE_ART_OXI_R }));
+  } catch (err: unknown) {
+    const mensaje = err instanceof Error ? err.message : "No se pudo iniciar la sincronización";
+    await actualizarSincronizacionBiblioteca({
+      fuente: FUENTE_ART_OXI_R,
+      urlPagina: URL_PAGINA_ART_OXI_R,
+      estado: "error",
+      error: mensaje,
+    });
+    return { error: "No se pudo iniciar la sincronización con la ART. Inténtalo de nuevo." };
+  }
+  refresh();
+  return { ok: true };
 }

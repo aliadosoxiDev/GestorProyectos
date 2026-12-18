@@ -59,6 +59,11 @@ export function DetalleDocumento({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          {archivo.sincronizacion && (
+            <span className="rounded-full bg-emerald-100/80 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+              {archivo.sincronizacion.retirado ? "Retirado del portal ART" : "Sincronizado con la ART"}
+            </span>
+          )}
           <span className="rounded-full bg-slate-200/70 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-white/10 dark:text-slate-200">
             {archivo.origenNombre}
           </span>
@@ -85,6 +90,17 @@ export function DetalleDocumento({
                 <span className="truncate" title={archivo.archivo}>
                   {archivo.archivo}
                 </span>
+                {archivo.sincronizacion?.origenUrl && (
+                  <a
+                    href={archivo.sincronizacion.origenUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline dark:text-sky-400"
+                  >
+                    <span>Fuente oficial ART</span>
+                    <ExternalLinkIcon size={11} />
+                  </a>
+                )}
               </div>
             </div>
           </div>

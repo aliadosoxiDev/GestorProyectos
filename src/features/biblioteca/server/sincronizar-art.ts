@@ -1,0 +1,267 @@
+import "server-only";
+import type { EstadoTexto } from "@/db/schema";
+import { huellaArchivo } from "@/lib/documentos/extraer-texto";
+import { eliminarArchivos, rutaBiblioteca, subirArchivo } from "@/lib/storage";
+import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
+import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
+import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
+import {
+  clasificarAnexoArtOxiR,
+  extraerEnlacesArtOxiR,
+  FUENTE_ART_OXI_R,
+  URL_PAGINA_ART_OXI_R,
+  type ClasificacionAnexoArt,
+  type EnlaceArtOxiR,
+} from "../domain/anexos-art";
+
+const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
+const TIMEOUT_PAGINA_MS = 20_000;
+const TIMEOUT_HEAD_MS = 15_000;
+const TIMEOUT_DESCARGA_MS = 45_000;
+const MAX_BYTES_ANEXO = 48 * 1024 * 1024;
+const MIN_ENLACES_ESPERADOS = 5;
+const HEAD_CONCURRENCIA = 6;
+
+const MIME_POR_EXTENSION: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xls": "application/vnd.ms-excel",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".doc": "application/msword",
+};
+
+function inferirMimeType(archivo: string, contentType: string | null): string {
+  const limpio = contentType?.split(";")[0]?.trim().toLowerCase();
+  if (limpio && limpio !== "application/octet-stream" && limpio !== "binary/octet-stream") {
+    return limpio;
+  }
+  const punto = archivo.lastIndexOf(".");
+  const ext = punto >= 0 ? archivo.slice(punto).toLowerCase() : "";
+  return MIME_POR_EXTENSION[ext] ?? "application/octet-stream";
+}
+
+async function consultarCabeceras(url: string): Promise<{ etag: string | null; lastModified: string | null }> {
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(TIMEOUT_HEAD_MS),
+    });
+    if (!res.ok) return { etag: null, lastModified: null };
+    return {
+      etag: res.headers.get("etag")?.trim() || null,
+      lastModified: res.headers.get("last-modified")?.trim() || null,
+    };
+  } catch {
+    return { etag: null, lastModified: null };
+  }
+}
+
+function coincideCabecera(
+  existente: Pick<DocumentoFuente, "origenUrl" | "origenEntidadId" | "origenEtag" | "origenLastModified" | "estado">,
+  enlace: EnlaceArtOxiR,
+  cabeceras: { etag: string | null; lastModified: string | null },
+): boolean {
+  if (existente.estado !== "texto" && existente.estado !== "sin_texto" && existente.estado !== "no_legible") {
+    return false;
+  }
+  if (existente.origenUrl !== enlace.url) return false;
+  if (enlace.entidadId && existente.origenEntidadId && existente.origenEntidadId !== enlace.entidadId) {
+    return false;
+  }
+  const tieneEtag = Boolean(cabeceras.etag && existente.origenEtag);
+  const tieneLastMod = Boolean(cabeceras.lastModified && existente.origenLastModified);
+  if (!tieneEtag && !tieneLastMod) return false;
+  if (tieneEtag && cabeceras.etag !== existente.origenEtag) return false;
+  if (tieneLastMod && cabeceras.lastModified !== existente.origenLastModified) return false;
+  return true;
+}
+
+export type AnexoPorDescargar = {
+  enlace: EnlaceArtOxiR;
+  clasificacion: ClasificacionAnexoArt;
+  etag: string | null;
+  lastModified: string | null;
+  existenteId: string | null;
+  sha256Anterior: string | null;
+  estadoAnterior: EstadoTexto | null;
+};
+
+export type PlanSincronizacionArt = {
+  totalEnPagina: number;
+  porDescargar: AnexoPorDescargar[];
+  vigentes: MetadatosVerificados[];
+  retirados: string[];
+};
+
+/**
+ * Lee la página oficial OXI-R de la ART, compara los enlaces contra lo guardado
+ * en `documentos_biblioteca` y determina qué archivos hay que descargar.
+ */
+export async function planearSincronizacionArt(): Promise<PlanSincronizacionArt> {
+  const res = await fetch(URL_PAGINA_ART_OXI_R, {
+    headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
+    signal: AbortSignal.timeout(TIMEOUT_PAGINA_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`La página de la ART respondió con estado ${res.status}`);
+  }
+  const html = await res.text();
+  const enlaces = extraerEnlacesArtOxiR(html);
+  if (enlaces.length < MIN_ENLACES_ESPERADOS) {
+    throw new Error(`Solo se encontraron ${enlaces.length} documentos en la página de la ART. Se cancela para proteger la biblioteca.`);
+  }
+
+  const existentes = await listarDocumentosFuente(FUENTE_ART_OXI_R);
+  const porSlug = new Map(existentes.map((d) => [d.slug, d]));
+
+  const clasificados = enlaces.map((enlace) => ({
+    enlace,
+    clasificacion: clasificarAnexoArtOxiR(enlace),
+  }));
+
+  // Deduplicar por slug por si la página enlazara dos veces el mismo anexo.
+  const unicos: typeof clasificados = [];
+  const slugsVistos = new Set<string>();
+  for (const item of clasificados) {
+    if (slugsVistos.has(item.clasificacion.slug)) continue;
+    slugsVistos.add(item.clasificacion.slug);
+    unicos.push(item);
+  }
+
+  const porDescargar: AnexoPorDescargar[] = [];
+  const vigentes: MetadatosVerificados[] = [];
+
+  for (let i = 0; i < unicos.length; i += HEAD_CONCURRENCIA) {
+    const lote = unicos.slice(i, i + HEAD_CONCURRENCIA);
+    const cabecerasLote = await Promise.all(
+      lote.map(({ enlace, clasificacion }) =>
+        porSlug.has(clasificacion.slug) ? consultarCabeceras(enlace.url) : Promise.resolve({ etag: null, lastModified: null }),
+      ),
+    );
+
+    lote.forEach(({ enlace, clasificacion }, j) => {
+      const existente = porSlug.get(clasificacion.slug);
+      const cabeceras = cabecerasLote[j];
+      if (existente && coincideCabecera(existente, enlace, cabeceras)) {
+        vigentes.push({
+          id: existente.id,
+          titulo: clasificacion.titulo,
+          origenUrl: enlace.url,
+          origenEntidadId: enlace.entidadId,
+          origenEtag: cabeceras.etag,
+          origenLastModified: cabeceras.lastModified,
+        });
+      } else {
+        porDescargar.push({
+          enlace,
+          clasificacion,
+          etag: cabeceras.etag,
+          lastModified: cabeceras.lastModified,
+          existenteId: existente?.id ?? null,
+          sha256Anterior: existente?.sha256 ?? null,
+          estadoAnterior: existente?.estado ?? null,
+        });
+      }
+    });
+  }
+
+  const retirados = existentes.filter((d) => !slugsVistos.has(d.slug) && !d.retiradoDeFuente).map((d) => d.id);
+
+  return {
+    totalEnPagina: unicos.length,
+    porDescargar,
+    vigentes,
+    retirados,
+  };
+}
+
+export type ResultadoDescargaAnexo =
+  | { resultado: "sin_cambios"; slug: string; documentoId: null }
+  | { resultado: "nuevo" | "actualizado"; slug: string; documentoId: string };
+
+/**
+ * Descarga un archivo desde la página de la ART, verifica su huella SHA-256 y,
+ * si es nuevo o cambió de contenido, lo sube a Storage y actualiza la BD.
+ */
+export async function descargarYGuardarAnexoArt(item: AnexoPorDescargar): Promise<ResultadoDescargaAnexo> {
+  const res = await fetch(item.enlace.url, {
+    headers: { "User-Agent": USER_AGENT },
+    signal: AbortSignal.timeout(TIMEOUT_DESCARGA_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`Error ${res.status} al descargar ${item.enlace.archivo}`);
+  }
+  const contenido = new Uint8Array(await res.arrayBuffer());
+  if (contenido.byteLength === 0) {
+    throw new Error(`El archivo ${item.enlace.archivo} llegó vacío`);
+  }
+  if (contenido.byteLength > MAX_BYTES_ANEXO) {
+    throw new Error(`El archivo ${item.enlace.archivo} supera el límite de 48 MB`);
+  }
+
+  const sha256 = huellaArchivo(contenido);
+  const etag = res.headers.get("etag")?.trim() || item.etag;
+  const lastModified = res.headers.get("last-modified")?.trim() || item.lastModified;
+  const ahora = new Date();
+
+  if (
+    item.existenteId &&
+    item.sha256Anterior === sha256 &&
+    (item.estadoAnterior === "texto" || item.estadoAnterior === "sin_texto" || item.estadoAnterior === "no_legible")
+  ) {
+    await marcarDocumentosVerificados({
+      vigentes: [
+        {
+          id: item.existenteId,
+          titulo: item.clasificacion.titulo,
+          origenUrl: item.enlace.url,
+          origenEntidadId: item.enlace.entidadId,
+          origenEtag: etag,
+          origenLastModified: lastModified,
+        },
+      ],
+      retirados: [],
+      ahora,
+    });
+    return { resultado: "sin_cambios", slug: item.clasificacion.slug, documentoId: null };
+  }
+
+  const mimeType = inferirMimeType(item.enlace.archivo, res.headers.get("content-type"));
+  const storagePath = rutaBiblioteca(item.enlace.archivo);
+  await subirArchivo(storagePath, contenido, mimeType);
+
+  const guardado = await guardarDocumentoSincronizado({
+    slug: item.clasificacion.slug,
+    titulo: item.clasificacion.titulo,
+    descripcion: item.clasificacion.descripcion,
+    categoria: item.clasificacion.categoria,
+    version: item.clasificacion.version,
+    modalidades: item.clasificacion.modalidades,
+    opciones: item.clasificacion.opciones,
+    fases: item.clasificacion.fases,
+    archivo: item.enlace.archivo,
+    storagePath,
+    mimeType,
+    tamanoBytes: contenido.byteLength,
+    sha256,
+    fuenteExterna: FUENTE_ART_OXI_R,
+    origenUrl: item.enlace.url,
+    origenEntidadId: item.enlace.entidadId,
+    origenEtag: etag,
+    origenLastModified: lastModified,
+    ahora,
+  });
+
+  if (guardado.storagePathAnterior) {
+    await eliminarArchivos([guardado.storagePathAnterior]).catch((err: unknown) =>
+      console.error("descargarYGuardarAnexoArt: no se pudo borrar versión anterior en Storage:", err),
+    );
+  }
+
+  return {
+    resultado: guardado.nuevo ? "nuevo" : "actualizado",
+    slug: guardado.slug,
+    documentoId: guardado.id,
+  };
+}

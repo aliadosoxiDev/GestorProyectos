@@ -52,6 +52,14 @@ export type DocumentoReferencia = {
     /** Categoría, título y alcance provisionales: Hugo no lo ubicó y nadie lo ha revisado. */
     ubicacionPendiente: boolean;
   };
+  /** Presente cuando el documento se sincroniza automáticamente desde una fuente oficial externa (como la ART). */
+  sincronizacion?: {
+    fuente: string;
+    origenUrl: string | null;
+    sincronizadoEn: string | null;
+    verificadoEn: string | null;
+    retirado: boolean;
+  };
 };
 
 export type IndiceReferencia = { documentos: DocumentoReferencia[] };

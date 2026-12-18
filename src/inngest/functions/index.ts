@@ -12,6 +12,7 @@ import { conversarIdeaFn } from "./conversar-idea";
 import { idearProyectoFn } from "./idear-proyecto";
 import { llenarFormatosFn } from "./llenar-formatos";
 import { recompilarDocumentoFn } from "./recompilar-documento";
+import { programarSincronizacionArtFn, sincronizarBibliotecaArtFn } from "./sincronizar-biblioteca-art";
 import { programarSincronizacionDriveFn, sincronizarCarpetaDriveFn } from "./sincronizar-carpeta-drive";
 
-export const functions = [entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn];
+export const functions = [entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn, sincronizarBibliotecaArtFn, programarSincronizacionArtFn];

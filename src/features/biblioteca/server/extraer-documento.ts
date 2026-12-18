@@ -25,7 +25,10 @@ const DESCRIPCION_SIN_LECTURA: Record<Exclude<EstadoTexto, "texto">, string> = {
  * el siguiente paso de Inngest lo clasifica con Hugo y lo publica. Un PDF
  * escaneado queda `sin_texto`: la pantalla avisa que Hugo no lo puede leer.
  */
-export async function extraerDocumentoBiblioteca(id: string, { nota }: { nota?: string } = {}) {
+export async function extraerDocumentoBiblioteca(
+  id: string,
+  { nota, publicarDirecto = false }: { nota?: string; publicarDirecto?: boolean } = {},
+) {
   const archivo = await obtenerArchivoBiblioteca(id);
   if (!archivo) return { id, omitido: "El archivo ya no existe" };
 
@@ -33,15 +36,15 @@ export async function extraerDocumentoBiblioteca(id: string, { nota }: { nota?: 
   const { estado, paginas, texto } = await extraerTexto({ nombre: archivo.archivo, mimeType: archivo.mimeType, contenido });
   const conTexto = estado === "texto" && texto !== null;
   await guardarTextoBiblioteca(id, {
-    estado: conTexto ? null : estado,
+    estado: conTexto ? (publicarDirecto ? "texto" : null) : estado,
     versionExtraccion: VERSION_EXTRACCION,
     paginas,
     texto,
     tokens: texto ? estimarTokens(texto) : 0,
     sha256: huellaArchivo(contenido),
-    ...(estado !== "texto" && !nota ? { descripcion: DESCRIPCION_SIN_LECTURA[estado] } : {}),
+    ...(estado !== "texto" && !nota && !publicarDirecto ? { descripcion: DESCRIPCION_SIN_LECTURA[estado] } : {}),
   });
-  return { id, estado, clasificar: conTexto, paginas, caracteres: texto?.length ?? 0 };
+  return { id, estado, clasificar: conTexto && !publicarDirecto, paginas, caracteres: texto?.length ?? 0 };
 }
 
 /**
