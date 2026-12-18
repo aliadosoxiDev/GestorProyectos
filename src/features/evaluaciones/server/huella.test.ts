@@ -146,4 +146,16 @@ describe("huellaEvaluacion", () => {
     expect(conManualNuevo).not.toBe(original);
     expect(await huellaEvaluacion(base)).toBe(original);
   });
+
+  it("cambia si la ART retira un documento que lee el evaluador", async () => {
+    const { INDICE_PRUEBA } = await import("@test/fixtures/indice-referencia");
+    const original = await huellaEvaluacion(base);
+    const sincronizacion = { fuente: "art-oxi-r", origenUrl: null, sincronizadoEn: null, verificadoEn: null, retirado: true };
+    indice.actual = {
+      documentos: INDICE_PRUEBA.documentos.map((d) => (d.id === "manual-operativo-oxi-r" ? { ...d, sincronizacion } : d)),
+    };
+    const conRetiro = await huellaEvaluacion(base);
+    indice.actual = INDICE_PRUEBA;
+    expect(conRetiro).not.toBe(original);
+  });
 });

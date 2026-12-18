@@ -45,7 +45,7 @@ export function resolverPieza(
   const [docId, seccionId] = id.trim().split("/", 2);
   const doc = documentosConsultables(indice, uso, modalidad).find((d) => d.id === docId);
   if (!doc) return null;
-  const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256 };
+  const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256, retirado: Boolean(doc.sincronizacion?.retirado) };
   if (seccionId) {
     const s = doc.secciones?.find((x) => x.id === seccionId);
     if (!s) return null;

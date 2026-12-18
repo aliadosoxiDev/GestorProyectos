@@ -30,7 +30,7 @@ const HUELLA_AGENTE = sha256({
  *
  * La biblioteca entra por lo que recibe el evaluador para este proyecto: cada
  * pieza con el SHA-256 de su archivo, así que una versión nueva de un anexo
- * de la ART (o uno que deja de caber) cambia la huella.
+ * de la ART, uno que deja de caber o uno que la ART retira cambia la huella.
  * El presupuesto de Estructuración entra por el texto que lee el modelo.
  * Los documentos entran por el SHA-256 del archivo de su versión actual (o,
  * si aún no se conoce, por su ruta y tamaño: una ruta nueva es una subida
@@ -52,7 +52,7 @@ export async function huellaEvaluacion({
   const { referencia } = await contextoEvaluacion(proyecto);
   return sha256({
     agente: HUELLA_AGENTE,
-    referencia: referencia.piezas.map((p) => [p.id, p.version, p.sha256, p.tokens]),
+    referencia: referencia.piezas.map((p) => [p.id, p.version, p.sha256, p.tokens, p.retirado]),
     modelo: await nombreModelo("evaluador"),
     proyecto: {
       nombre: proyecto.nombre,

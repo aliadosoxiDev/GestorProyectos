@@ -183,4 +183,19 @@ describe("partesDeReferencia", () => {
     expect(texto).toContain("no cupo en esta llamada");
     expect(texto).not.toContain("no tiene línea de inversión registrada");
   });
+
+  it("un documento que la ART retiró sigue llegando, con el aviso de que puede no estar vigente", async () => {
+    const sincronizacion = { fuente: "art-oxi-tradicional", origenUrl: null, sincronizadoEn: null, verificadoEn: null, retirado: true };
+    const indice = {
+      documentos: INDICE.documentos.map((d) => (d.id === "manual-operativo-oxi" ? { ...d, sincronizacion } : d)),
+    };
+    const opciones = { uso: "evaluador", modalidad: "oxi_tradicional", opcion: "fiducia", fase: "factibilidad", linea: null, maxTokens: SIN_TOPE } as const;
+    const s = seleccionarReferencia(indice, opciones);
+    expect(s.piezas.find((p) => p.id === "manual-operativo-oxi")?.retirado).toBe(true);
+    const partes = (await partesDeReferencia(s)).map((p) => p.text);
+    const manual = partes.find((t) => t.startsWith("--- Referencia: Manual Operativo") && t.includes("ya no publica"));
+    expect(manual).toBeDefined();
+    expect(partes.filter((t) => t.includes("ya no publica"))).toHaveLength(1);
+    expect(seleccionarReferencia(INDICE, opciones).piezas.every((p) => !p.retirado)).toBe(true);
+  });
 });

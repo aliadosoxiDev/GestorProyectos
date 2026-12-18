@@ -110,6 +110,8 @@ export type PiezaReferencia = {
   ruta: string;
   /** SHA-256 del archivo de donde sale: cambia cuando la ART publica una versión nueva. */
   sha256: string;
+  /** La ART lo quitó de su página: sigue en la biblioteca, pero puede no estar vigente. */
+  retirado: boolean;
 };
 
 export type SeleccionReferencia = {
@@ -166,7 +168,7 @@ export function seleccionarReferencia(
     if (modalidad && doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
     if (doc.opciones && (!opcion || !doc.opciones.includes(opcion))) continue;
     if (doc.fases && (!fase || !doc.fases.includes(fase))) continue;
-    const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256 };
+    const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256, retirado: Boolean(doc.sincronizacion?.retirado) };
     if (esAnexo1(doc.id)) {
       // Del Anexo 1 va solo la sección de la línea, y de un solo anexo (sin modalidad entran los dos).
       const seccion = linea && !conSectorial && doc.secciones ? seccionDeLinea(doc.secciones, linea) : undefined;
@@ -216,6 +218,15 @@ const AVISO_SIN_SECCION: Record<Exclude<SeleccionReferencia["seccionSectorial"],
 };
 
 /**
+ * Un documento que la ART quitó de su página sigue llegando al agente: puede
+ * ser una reorganización de la página y no un reemplazo, y quitarlo dejaría
+ * al evaluador sin la norma. Va con este aviso para que no lo dé por vigente.
+ */
+const AVISO_RETIRADO =
+  "[La ART ya no publica este documento en su página: puede no estar vigente. " +
+  "Úsalo como referencia, pero si un requisito depende solo de él, dilo en la observación.]";
+
+/**
  * Partes de la biblioteca para el prompt. Cada documento lleva un encabezado
  * con su título, versión y páginas para que el modelo cite la norma.
  */
@@ -245,7 +256,8 @@ export async function partesDeReferencia(
     const detalle = [p.tipo, p.version && `versión ${p.version}`, p.paginas && `páginas ${p.paginas[0]} a ${p.paginas[1]}`]
       .filter(Boolean)
       .join(", ");
-    partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---\n${texto}` });
+    const aviso = p.retirado ? `\n${AVISO_RETIRADO}` : "";
+    partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---${aviso}\n${texto}` });
   }
   if (seleccion.seccionSectorial !== "incluida" && (avisoSinSeccion || seleccion.seccionSectorial !== "sin_linea")) {
     partes.push({ type: "text", text: AVISO_SIN_SECCION[seleccion.seccionSectorial] });
