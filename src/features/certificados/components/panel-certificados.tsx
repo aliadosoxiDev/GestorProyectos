@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { CertificadoListado, PaqueteCertificados, PlanListado } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
 import { paqueteEnProceso, revisionReciente } from "../domain/estados";
+import { ConfirmarPropuesta } from "./confirmar-propuesta";
 import { AgregarCertificado, QuitarCertificado, RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
 
 const LINK_DESCARGA =
@@ -54,6 +55,8 @@ export function PanelCertificados({
   const listos = activos.filter((c) => c.estado === "listo" && c.documento).length;
   const terminados = activos.filter((c) => c.estado === "listo" || c.estado === "fallido").length;
   const revisando = !!(plan?.fichaMaestra && paquete.clave && !plan.revision && !paquete.desactualizado);
+  const seleccion = plan?.fichaMaestra?.seleccion;
+  const porConfirmar = seleccion && !seleccion.aprobadas;
   const ninguno = certificados.length === 0;
 
   const etiqueta =
@@ -105,14 +108,14 @@ export function PanelCertificados({
               className="font-medium text-slate-900 dark:text-slate-100"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Hugo lee el expediente una vez por tipo de documento y después escribe cada uno. Los de varios municipios salen a la vez.
+              {planificando ? "Podrás revisar la propuesta antes de generar los Word." : "Hugo lee el expediente una vez por tipo de documento y redacta en paralelo los de varios municipios."}
             </p>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300">
-              {ninguno
-                ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y redacta cada uno como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo."
+              {porConfirmar ? "Revisa el anexo y confirma la propuesta antes de redactar los Word." : ninguno
+                ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y espera tu confirmación antes de redactar. Lo que solo sabe la entidad queda resaltado en amarillo."
                 : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
             </p>
             {listos > 0 && !paquete.control.bloqueos.length && (
@@ -130,7 +133,11 @@ export function PanelCertificados({
 
         {plan && <PlanDelPaquete proyectoId={proyectoId} plan={plan} />}
 
+        {porConfirmar && plan?.fichaMaestra ? (
+          <ConfirmarPropuesta key={plan.updatedAt.getTime()} proyectoId={proyectoId} ficha={plan.fichaMaestra} desactualizado={paquete.desactualizado} />
+        ) : <>
         {plan?.estado === "listo" && <RevisionDelPaquete paquete={paquete} />}
+        {seleccion?.exclusiones && <p className="text-sm">Decisiones del equipo. {seleccion.exclusiones}</p>}
 
         <div className="space-y-4 pt-1">
           {tipos.map((tipo) =>
@@ -151,6 +158,7 @@ export function PanelCertificados({
             ),
           )}
         </div>
+        </>}
       </div>
     </div>
   );
@@ -186,7 +194,7 @@ function PlanDelPaquete({ proyectoId, plan }: { proyectoId: string; plan: PlanLi
             </p>
           ) : (
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {plan.anexo ? "La relación que usan todos los documentos. La entidad la valida en la última columna." : "Sin anexo. Los documentos se redactaron con los libros del expediente."}
+              {plan.anexo ? "La relación que usan todos los documentos. La entidad la valida en la última columna." : "Revisa las fuentes y prepara una nueva propuesta."}
             </p>
           )}
         </div>
@@ -213,7 +221,7 @@ function PlanDelPaquete({ proyectoId, plan }: { proyectoId: string; plan: PlanLi
           {plan.resumen && <p>{plan.resumen}</p>}
           {plan.avisos.length > 0 && (
             <ul className="list-disc space-y-0.5 pl-4 text-amber-700 dark:text-amber-300">
-              {plan.avisos.map((a) => (
+              {plan.avisos.filter(a => !plan.fichaMaestra?.seleccion?.aprobadas || !/^Falta sustentar el dato de la ficha maestra “(Nombre del proyecto|ID MGA)”/.test(a)).map((a) => (
                 <li key={a}>{a}</li>
               ))}
             </ul>
@@ -384,8 +392,8 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
   const { plan, clave, desactualizado, cambiosExpediente } = paquete;
   const revision = plan?.revision;
   let estado = "Hugo comparará los documentos cuando estén todos redactados y vigentes.";
-  if (desactualizado) estado = "Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo para actualizarlos antes de enviar.";
-  else if (!plan?.fichaMaestra) estado = "Vuelve a redactar todo para generar la ficha maestra y revisar el paquete.";
+  if (desactualizado) estado = "Cambió el proyecto, la idea, el presupuesto o una fuente del paquete. Prepara una nueva propuesta antes de enviar.";
+  else if (!plan?.fichaMaestra) estado = "Prepara una nueva propuesta para revisar la ficha y los documentos.";
   else if (revision?.error) estado = "No se pudo completar la revisión automática. Compara los documentos antes de enviarlos.";
   else if (revision) estado = revision.hallazgos.length ? "Confirma estas diferencias antes de enviar." : "Hugo no detectó diferencias. Revisa los pendientes y los soportes antes de enviar.";
   else if (clave) estado = revisionReciente(paquete.certificados)
@@ -416,7 +424,7 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
       <p className="mt-1 text-xs">{estado}</p>
       {!desactualizado && plan?.fichaMaestra && cambiosExpediente > 0 && (
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          {cambiosExpediente === 1 ? "Hay 1 archivo nuevo o cambiado" : `Hay ${cambiosExpediente} archivos nuevos o cambiados`} en el expediente desde que se preparó el paquete. Rehacer un documento los tiene en cuenta. Para que entren en la ficha maestra, vuelve a redactar todo.
+          {cambiosExpediente === 1 ? "Hay 1 archivo nuevo o cambiado" : `Hay ${cambiosExpediente} archivos nuevos o cambiados`} en el expediente desde que se preparó el paquete. Rehacer un documento los tiene en cuenta. Para que entren en la ficha maestra, prepara una nueva propuesta.
         </p>
       )}
       {!!revision?.hallazgos.length && (

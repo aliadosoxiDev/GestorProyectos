@@ -10,9 +10,7 @@ const BOTON =
   "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10";
 
 /**
- * Lanza el paquete: Hugo arma el anexo, decide qué documentos van y los
- * redacta, con indicaciones opcionales (el nombre oficial de la MGA, quién
- * firma, qué corregir).
+ * Prepara la propuesta y el anexo con las indicaciones del equipo.
  */
 export function RedactarCertificados({ proyectoId, primeraVez, indicacionesPrevias }: { proyectoId: string; primeraVez: boolean; indicacionesPrevias: string | null }) {
   const [pendiente, iniciar] = useTransition();
@@ -40,7 +38,7 @@ export function RedactarCertificados({ proyectoId, primeraVez, indicacionesPrevi
         </button>
         <button type="button" onClick={redactar} disabled={pendiente} className={BOTON}>
           {primeraVez ? <FileSignature size={14} /> : <RotateCcw size={14} />}
-          {pendiente ? "Enviando…" : primeraVez ? "Redactar certificados" : "Volver a redactar todo"}
+          {pendiente ? "Enviando…" : primeraVez ? "Preparar propuesta" : "Preparar nueva propuesta"}
         </button>
       </div>
       {abierto && (

@@ -25,16 +25,26 @@ export function pendientesDelWord(contenido: CertificadoRedactado, revision: boo
 }
 
 /** Compara identificadores literales sin depender de la lectura del modelo. */
-export function revisarIdentidad(ficha: FichaMaestra, documentos: { nombre: string; contenido: CertificadoRedactado }[]) {
+export function campoIdentidad(dato: string) {
+  const etiqueta = claveEncabezado(dato).replace(/:$/, "").trim();
+  if (/^(?:codigo id mga|codigo mga|id mga|mga id|id del proyecto mga)$/.test(etiqueta)) return "ID MGA";
+  if (/^(nombre (oficial )?del proyecto|proyecto)( \(mga\))?$/.test(etiqueta)) return "Nombre del proyecto";
+  return null;
+}
+
+export function revisarIdentidad(ficha: FichaMaestra, documentos: { tipo?: string; nombre: string; contenido: CertificadoRedactado }[]) {
   const avisos: string[] = [];
   for (const campo of ["ID MGA", "Nombre del proyecto"]) {
     const esperado = ficha.datos.find(d => d.campo === campo)?.valor;
     const valores = new Map<string, string[]>();
     for (const d of documentos) {
-      for (const f of d.contenido.ficha ?? []) {
-        const etiqueta = claveEncabezado(f.dato).replace(/:$/, "");
-        const coincide = campo === "ID MGA" ? /^(id mga|codigo mga|mga id|id del proyecto mga)$/.test(etiqueta) : /^(nombre del proyecto|nombre oficial del proyecto|proyecto)$/.test(etiqueta);
-        if (!coincide || !f.detalle.trim() || f.detalle.includes("[")) continue;
+      const campos = (d.contenido.ficha ?? []).filter(f => campoIdentidad(f.dato) === campo);
+      if (ficha.seleccion?.aprobadas && d.tipo !== "etnico" && d.tipo !== "cotizacion" &&
+          !campos.some(f => f.detalle.trim() && !f.detalle.includes("["))) {
+        avisos.push(`${d.nombre}. Falta ${campo} en la ficha del documento.`);
+      }
+      for (const f of campos) {
+        if (!f.detalle.trim() || f.detalle.includes("[")) continue;
         const valor = claveEncabezado(f.detalle);
         valores.set(valor, [...(valores.get(valor) ?? []), d.nombre]);
       }

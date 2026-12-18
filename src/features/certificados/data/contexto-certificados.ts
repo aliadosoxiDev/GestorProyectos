@@ -1,0 +1,24 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { db } from "@/db";
+import { ideaciones, presupuestos, proyectos } from "@/db/schema";
+
+/** La huella solo incluye los datos que se entregan a Hugo, sin fechas de edición. */
+export async function contextoCertificados(proyectoId: string) {
+  const [proyecto, idea, presupuesto] = await Promise.all([
+    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
+    db.query.ideaciones.findFirst({
+      where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
+      orderBy: [desc(ideaciones.createdAt)],
+      columns: { perfil: true },
+    }),
+    db.query.presupuestos.findFirst({ where: eq(presupuestos.proyectoId, proyectoId) }),
+  ]);
+  if (!proyecto) return null;
+  const perfil = idea?.perfil ?? null;
+  const huellaInterna = createHash("sha256").update(JSON.stringify([
+    { ...proyecto, updatedAt: undefined, color: undefined }, perfil, presupuesto?.presupuesto, presupuesto?.cronograma,
+  ])).digest("hex");
+  return { proyecto, idea: perfil, presupuesto: presupuesto ?? null, huellaInterna };
+}

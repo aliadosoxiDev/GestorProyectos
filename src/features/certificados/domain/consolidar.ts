@@ -2,11 +2,15 @@ import { claveEncabezado, type TablaAnexo } from "./anexo";
 
 export type Evidencia = { nombre: string; versionId: string; numero: number; codigos: string[]; legible: boolean };
 
-export function columnasSedes(tabla: TablaAnexo) {
+export function columnaDane(columnas: readonly string[]) {
+  return columnas.findIndex(c => /^(codigo )?dane( de( la)?)? sede( educativa)?$|^codigo sede dane$|^dane anterior$/.test(claveEncabezado(c).replaceAll("_", " ")));
+}
+
+export function columnasSedes(tabla: { columnas: readonly string[] }) {
   const nombres = tabla.columnas.map(c => claveEncabezado(c).replaceAll("_", " "));
   return {
     municipio: nombres.findIndex(c => /^municipio\b/.test(c)),
-    dane: nombres.findIndex(c => /^(codigo )?dane (de (la )?)?sede$|^codigo sede dane$/.test(c)),
+    dane: columnaDane(nombres),
     estado: nombres.indexOf("estado documental"),
     uso: nombres.indexOf("habitabilidad"),
     matricula: nombres.indexOf("matricula"),
@@ -67,5 +71,28 @@ export function consolidar(tabla: TablaAnexo, pdf: Evidencia[]) {
       referencias.push([codigo, sedes.get(codigo)!, doc.nombre, String(doc.numero)]);
     }
   }
-  return { titulos, resumen, totales, referencias, fuentes: [...fuentes], errores: [...errores], municipios: [...grupos.values()].map(g => g.nombre).filter(m => m !== "Sin municipio") };
+  const mencionesPdf = fuentes.size;
+  const avisos: string[] = [];
+  const soporte = tabla.columnas.findIndex(c => /^(soporte principal|evidencia principal|documento de soporte)$/.test(claveEncabezado(c)));
+  const porNombre = new Map<string, Evidencia[]>();
+  for (const doc of pdf) {
+    const id = doc.nombre.match(/^(D[0-9]+)(?=\b)/i)?.[1].toUpperCase();
+    if (id) porNombre.set(id, [...(porNombre.get(id) ?? []), doc]);
+  }
+  let sinArchivo = 0;
+  const enlaces: string[][] = [];
+  for (const f of tabla.filas) {
+    const id = String(f[soporte] ?? "").trim().match(/^(D[0-9]+)\b/i)?.[1].toUpperCase();
+    if (!id || dane < 0) continue;
+    const candidatos = porNombre.get(id) ?? [];
+    const doc = candidatos.length === 1 ? candidatos[0] : null;
+    if (doc) fuentes.add(doc.versionId);
+    else sinArchivo++;
+    enlaces.push([String(f[dane]), String(f[municipio] ?? ""), id, doc?.nombre ?? (candidatos.length ? "Nombre ambiguo" : "Sin coincidencia"), doc ? String(doc.numero) : ""]);
+  }
+  if (enlaces.length) avisos.push(`Se identificaron por nombre ${enlaces.length - sinArchivo} de ${enlaces.length} soportes principales. Verifica el contenido y las referencias sin coincidencia única.`);
+  const geo = tabla.columnas.flatMap((c,i) => /^(geo[r]+eferenciacion|coordenadas|latitud|longitud)/.test(claveEncabezado(c)) ? [i] : []);
+  const incompletas = tabla.filas.filter(f => geo.some(i => Number(f[i]) === 0 || /^0(?:[.,]0+)?[, ]+0$/.test(claveEncabezado(f[i]))));
+  if (incompletas.length) avisos.push(`Revisa ${incompletas.length} filas con coordenadas vacías o en cero. Códigos o filas de ejemplo: ${incompletas.slice(0,6).map(f => f[dane] ?? f[0]).join(", ")}.`);
+  return { mencionesPdf, avisos, enlaces, titulos, resumen, totales, referencias, fuentes: [...fuentes], errores: [...errores], municipios: [...grupos.values()].map(g => g.nombre).filter(m => m !== "Sin municipio") };
 }

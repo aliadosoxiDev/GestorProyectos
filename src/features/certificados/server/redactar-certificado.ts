@@ -6,7 +6,7 @@ import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { certificadosDelProyecto, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
 import { escribirCertificado, leerParaCertificado, type LecturaCertificado, type Pedido } from "./agente-certificador";
 import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
-import { pendientesDelWord } from "../domain/revision";
+import { campoIdentidad, pendientesDelWord } from "../domain/revision";
 import { docxCertificado } from "./docx-certificado";
 import { logosDelEstructurador } from "./logos";
 
@@ -14,7 +14,7 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 
 /** Pie de página del certificado: el proyecto por su código MGA si Hugo lo encontró. */
 function pieDePagina(ficha: { dato: string; detalle: string }[], nombreProyecto: string) {
-  const id = ficha.find((f) => /id\s*mga|c[oó]digo/i.test(f.dato) && !/^\[/.test(f.detalle.trim()))?.detalle.trim();
+  const id = ficha.find((f) => campoIdentidad(f.dato) === "ID MGA" && !/^\[/.test(f.detalle.trim()))?.detalle.trim();
   return id ? `Proyecto ID MGA ${id}` : nombreProyecto.slice(0, 120);
 }
 

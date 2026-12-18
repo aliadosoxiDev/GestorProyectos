@@ -10,10 +10,12 @@ import { descartarCertificado } from "./data/descartar-certificado";
 import { encolarCertificado } from "./data/encolar-certificado";
 import { listarCertificados } from "./data/listar-certificados";
 import { obtenerProyectoCertificados } from "./data/obtener-proyecto-certificados";
+import { aprobarPlan } from "./data/aprobar-plan";
+import { seleccionarDocumentos } from "./domain/seleccion";
 import { prepararCertificados } from "./data/preparar-certificados";
 import { ambitoNormalizado, certificadosDelProyecto } from "./domain/catalogo";
 import { paqueteEnProceso } from "./domain/estados";
-import { agregarCertificadoSchema, certificadoDelProyectoSchema, redactarCertificadosSchema } from "./schemas";
+import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, redactarCertificadosSchema } from "./schemas";
 
 /** El proyecto con los tipos del paquete, si hay. Falla si no existe, no lleva certificados o Hugo ya está trabajando. */
 async function proyectoDisponible(proyectoId: string) {
@@ -26,27 +28,43 @@ async function proyectoDisponible(proyectoId: string) {
   return { proyecto, tipos, paquete };
 }
 
-/**
- * Hugo prepara el paquete del proyecto (anexo y documentos que propone) y
- * redacta todos los documentos. Los deja en cola aquí para que la página los
- * muestre de inmediato. El trabajo corre en Inngest.
- */
+/** El primer paso solo prepara la propuesta y el anexo. */
 export async function redactarCertificados(input: { proyectoId: string; indicaciones?: string }) {
   await requireUser();
   const { proyectoId, indicaciones } = redactarCertificadosSchema.parse(input);
-  const { tipos } = await proyectoDisponible(proyectoId);
+  await proyectoDisponible(proyectoId);
 
-  await prepararCertificados({ proyectoId, fijos: tipos.filter((t) => !t.propuesto).map((t) => t.id), indicaciones: indicaciones || null });
+  await prepararCertificados({ proyectoId, soloPlan: true, fijos: [], indicaciones: indicaciones || null });
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: true, ids: [] }));
   refresh();
+}
+
+export async function confirmarCertificados(input: Aprobacion) {
+  await requireUser();
+  const entrada = aprobacionSchema.parse(input);
+  const { proyectoId } = entrada;
+  const { paquete } = await proyectoDisponible(proyectoId);
+  const { plan } = paquete;
+  if (!plan?.fichaMaestra || !plan.anexo || paquete.desactualizado) throw new Error("Prepara de nuevo el anexo antes de aprobar.");
+  const { fichaMaestra, filas } = seleccionarDocumentos(plan.fichaMaestra, entrada);
+  const ids = await aprobarPlan(proyectoId, plan.updatedAt, fichaMaestra, filas);
+  await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: ids.map(f => f.id) }));
+  refresh();
+}
+
+async function paqueteEditable(proyectoId: string) {
+  const datos = await proyectoDisponible(proyectoId);
+  const seleccion = datos.paquete.plan?.fichaMaestra?.seleccion;
+  if (seleccion && !seleccion.aprobadas) throw new Error("Confirma la propuesta antes de redactar documentos individuales.");
+  return datos;
 }
 
 /** Vuelve a redactar un documento del paquete con las indicaciones que ya tenía. */
 export async function rehacerCertificado(input: { proyectoId: string; certificadoId: string }) {
   await requireUser();
   const { proyectoId, certificadoId } = certificadoDelProyectoSchema.parse(input);
-  const { paquete } = await proyectoDisponible(proyectoId);
-  if (paquete.desactualizado) throw new Error("Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo.");
+  const { paquete } = await paqueteEditable(proyectoId);
+  if (paquete.desactualizado) throw new Error("Cambiaron los datos o las fuentes del proyecto. Prepara otra propuesta.");
 
   const fila = await encolarCertificado({ proyectoId, id: certificadoId });
   if (!fila) throw new Error("Ese documento no está en el paquete");
@@ -58,7 +76,7 @@ export async function rehacerCertificado(input: { proyectoId: string; certificad
 export async function quitarCertificado(input: { proyectoId: string; certificadoId: string; quitar: boolean }) {
   await requireUser();
   const { proyectoId, certificadoId, quitar } = certificadoDelProyectoSchema.extend({ quitar: z.boolean() }).parse(input);
-  const { tipos } = await proyectoDisponible(proyectoId);
+  const { tipos } = await paqueteEditable(proyectoId);
 
   const cambio = await descartarCertificado({ proyectoId, id: certificadoId, descartado: quitar, tipos: tipos.filter((t) => t.propuesto).map((t) => t.id) });
   if (!cambio) throw new Error("Ese documento va siempre en el paquete");
@@ -70,11 +88,11 @@ export async function quitarCertificado(input: { proyectoId: string; certificado
 export async function agregarCertificado(input: { proyectoId: string; tipo: string; ambito: string }) {
   await requireUser();
   const { proyectoId, tipo: idTipo, ambito } = agregarCertificadoSchema.parse(input);
-  const { proyecto, tipos, paquete } = await proyectoDisponible(proyectoId);
+  const { proyecto, tipos, paquete } = await paqueteEditable(proyectoId);
   const tipo = tipos.find((t) => t.id === idTipo && t.propuesto);
   if (!tipo) throw new Error("Ese documento no aplica a este proyecto");
 
-  if (paquete.desactualizado) throw new Error("Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo.");
+  if (paquete.desactualizado) throw new Error("Cambiaron los datos o las fuentes del proyecto. Prepara otra propuesta.");
   const normalizado = tipo.alcance === "municipio" ? ambitoNormalizado(ambito, proyecto.municipios) : ambito;
   if (!normalizado) throw new Error("El municipio no figura en la ficha del proyecto.");
   const fila = await agregarAlPaquete({

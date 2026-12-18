@@ -63,3 +63,14 @@ describe("cruzarConAnexo", () => {
 it("en un departamento detecta la omisión del grupo entero de alcaldes", () => {
   expect(cruzarConAnexo(anexo, [], true)).toHaveLength(2);
 });
+
+it("rechaza tablas municipales ausentes, repetidas o con otra sede aunque coincida el total", () => {
+  const matriz = { columnas: ["Municipio", "Código DANE sede"], filas: [["Apía", "166045000023"], ["Apía", "166045000287"]] };
+  const alcalde = doc({ tipo: "alcalde", alcance: "municipio", ambito: "Apía" });
+  expect(cruzarConAnexo(matriz, [alcalde])).toHaveLength(1);
+  for (const segundo of ["166045000023", "166045000099", "166045000287"]) {
+    alcalde.contenido.numerales = [{ titulo: "", parrafos: [], notas: [], vinetas: [],
+      tabla: { columnas: ["Código DANE de la sede"], filas: [["166045000023"], [segundo]] } }];
+    expect(cruzarConAnexo(matriz, [alcalde])).toHaveLength(segundo === "166045000287" ? 0 : 1);
+  }
+});

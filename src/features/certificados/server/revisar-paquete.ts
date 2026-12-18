@@ -29,7 +29,7 @@ export async function revisarPaquete(proyectoId: string, fallo = false) {
   const documentos = filas.flatMap(({ tipo, ambito, contenido, fuentes }) => {
     const t = tipoCertificado(tipo);
     if (!contenido || !t) return [];
-    return [{ nombre: nombreCertificado(t, ambito), requisito: t.requisito, fuentes, contenido }];
+    return [{ tipo, nombre: nombreCertificado(t, ambito), requisito: t.requisito, fuentes, contenido }];
   });
   if (documentos.length !== versiones.length) throw new Error("El paquete cambió durante la revisión.");
   const cruce = filas.flatMap(({ tipo, ambito, contenido }) => {

@@ -16,6 +16,15 @@ export function controlEnvio(filas: Fila[], ficha: FichaMaestra | null, vigente:
   for (const tipo of CERTIFICADOS_OXI_R) {
     if (!tipo.propuesto && !activos.some(f => f.tipo === tipo.id)) bloqueos.add(`Falta el ${tipo.nombre.toLowerCase()}.`);
   }
+  const seleccion = ficha?.seleccion;
+  if (control && !seleccion) bloqueos.add("Prepara una nueva propuesta para confirmar los documentos y los datos MGA.");
+  if (seleccion && !seleccion.aprobadas) bloqueos.add("Confirma la ficha y los documentos del paquete.");
+  for (const esperado of seleccion?.aprobadas ?? []) {
+    if (esperado.tipo === "alcalde") continue;
+    if (!activos.some(f => f.tipo === esperado.tipo && f.ambito === esperado.ambito)) {
+      bloqueos.add(`Falta el documento aprobado para ${esperado.ambito} (${esperado.tipo}). Inclúyelo de nuevo o prepara otra propuesta.`);
+    }
+  }
   const alcaldes = new Set(activos.filter(f => f.tipo === "alcalde").map(f => claveEncabezado(f.ambito)));
   const esperados = control?.departamental ? control.municipios : [];
   for (const m of esperados) {

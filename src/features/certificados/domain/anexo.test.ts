@@ -111,3 +111,14 @@ it("no asigna el estado de otra sede con claves incompletas o repetidas en cualq
   expect(tabla.filas.map(f => f[2])).toEqual([null, null, null, null, null, "Verde"]);
   expect(tabla.avisos.join(" ")).toMatch(/clave incompleta.*2 claves ambiguas/);
 });
+
+it("evita confundir la institución con la sede en matrices con dos códigos DANE", () => {
+  const hojas = [{ nombre: "Sedes", filas: [
+    ["CODIGO_DANE", "DANE_ANTERIOR", "SEDE"],
+    ["166045000023", "166045000287", "Santa Inés"],
+  ] }];
+  const codigo = { titulo: "Código DANE sede", origen: "CODIGO_DANE" };
+  expect(armarAnexo({ ...fuente, columnas: [codigo] }, hojas, null)).toHaveProperty("error");
+  expect(armarAnexo({ ...fuente, columnas: [{ ...codigo, origen: "DANE_ANTERIOR" }] }, hojas, null))
+    .toMatchObject({ filas: [[1, "166045000287", null]] });
+});

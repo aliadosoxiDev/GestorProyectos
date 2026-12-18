@@ -28,10 +28,11 @@ it("consolida menciones únicas y no convierte una mención en prueba de habitab
 
 it("permite pendientes de firma y bloquea la omisión de los doce alcaldes", () => {
   const municipios = Array.from({ length: 12 }, (_, i) => "Municipio " + i);
-  const ficha = { datos: [], versiones: [], filasAnexo: 306, control: { municipios, departamental: true, errores: [] } };
+  const ficha = { datos: [], versiones: [], filasAnexo: 306, seleccion: { propuestas: [], aprobadas: [], exclusiones: "Solo aplican los fijos y los alcaldes." }, control: { municipios, departamental: true, errores: [] } };
   const revision = { clave: "v", hallazgos: [], error: false };
   const fijos = ["afectacion", "planeacion", "precios", "unico"].map(tipo => ({ tipo, ambito: "", pendientes: ["Completar firma"], descartado: false }));
   const alcaldes = municipios.map(ambito => ({ tipo: "alcalde", ambito, pendientes: [], descartado: false }));
+  expect(controlEnvio([...fijos, ...alcaldes], { ...ficha, seleccion: undefined }, true, revision).bloqueos).toHaveLength(1);
   expect(controlEnvio(fijos, ficha, true, revision).bloqueos).toHaveLength(12);
   expect(controlEnvio([...fijos, ...alcaldes], ficha, true, revision)).toMatchObject({ bloqueos: [], pendientes: 4 });
   expect(controlEnvio([...fijos, ...alcaldes], ficha, false, revision).bloqueos).toHaveLength(1);
@@ -93,4 +94,16 @@ it.skipIf(!origen)("contrasta el paquete de Risaralda con la distribución y los
     expect(doc.texto).toContain(tema);
     expect(doc.texto).toContain("cotizacion");
   }
+});
+
+it("distingue coincidencias de nombre, duplicados y coordenadas faltantes", () => {
+  const tabla = { titulo: "Anexo", columnas: ["Código DANE sede", "Municipio", "Soporte principal", "Georreferenciación"],
+    filas: [["166045000023", "Apía", "D0304: visita", 0]], avisos: [] };
+  const pdf = { nombre: "D0304.pdf", versionId: "v", numero: 1, codigos: [], legible: true };
+  const datos = consolidar(tabla, [pdf]);
+  expect(datos.referencias).toEqual([]);
+  expect(datos.enlaces[0][3]).toBe(pdf.nombre);
+  expect(datos.avisos.join(" ")).toContain("coordenadas");
+  expect(datos.fuentes).toEqual(["v"]);
+  expect(consolidar(tabla, [pdf, { ...pdf, nombre: "D0304 (2).pdf" }]).enlaces[0][3]).toBe("Nombre ambiguo");
 });

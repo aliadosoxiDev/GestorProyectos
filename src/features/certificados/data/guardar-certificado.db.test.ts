@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
+import { aprobarPlan } from "./aprobar-plan";
+import { proyectos } from "@/db/schema";
 import { codigosEnPdf } from "./codigos-en-pdf";
 import { certificados, documentos, textosDocumento, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
 import { guardarRevision } from "./guardar-revision";
@@ -207,7 +209,7 @@ it("lee códigos completos en el PDF indicado y bloquea el ZIP al retirar esa fu
   await guardarPlanCertificados({
     ...plan(proyectoId, "control"),
     fichaMaestra: { datos: [], versiones: [fuente.versionId], fuentes: [fuente.versionId], filasAnexo: 1,
-      control: { municipios: [], departamental: false, errores: [] } },
+      seleccion: { propuestas: [], aprobadas: [], exclusiones: "No aplican otros documentos." }, control: { municipios: [], departamental: false, errores: [] } },
   });
   for (const { id, tipo } of await listarPorRedactar(proyectoId)) await guardarCertificado(redactado(proyectoId, id, tipo));
   const paquete = await listarCertificados(proyectoId);
@@ -216,4 +218,23 @@ it("lee códigos completos en el PDF indicado y bloquea el ZIP al retirar esa fu
   expect((await archivosDelPaquete(proyectoId))?.bloqueos).toEqual([]);
   await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, fuente.id));
   expect((await archivosDelPaquete(proyectoId))?.bloqueos.length).toBeGreaterThan(0);
+});
+
+it("espera la confirmación, encola una sola vez y detecta cambios internos sin modificar archivos", async () => {
+  const { id: proyectoId } = await crearProyecto();
+  await prepararCertificados({ proyectoId, fijos: [], indicaciones: null, soloPlan: true });
+  const { huellaInterna } = (await obtenerInsumosCertificados({ proyectoId }))!;
+  await guardarPlanCertificados({ ...plan(proyectoId, "propuesta"),
+    fichaMaestra: { datos: [], versiones: [], filasAnexo: 1, huellaInterna, seleccion: { propuestas: [] } } });
+  const { plan: anterior } = await listarCertificados(proyectoId);
+  expect(await listarPorRedactar(proyectoId)).toEqual([]);
+  const ficha = { ...anterior!.fichaMaestra!, seleccion: { propuestas: [], aprobadas: [] } };
+  const confirmar = () => aprobarPlan(proyectoId, anterior!.updatedAt, ficha, [{ tipo: "afectacion", ambito: "", motivo: "Fijo" }]);
+  const ids = await confirmar();
+  expect(ids).toHaveLength(1);
+  await expect(confirmar()).rejects.toThrow(/cambió/);
+  expect((await listarCertificados(proyectoId)).desactualizado).toBe(false);
+  await db.update(proyectos).set({ nombre: "Proyecto cambiado" }).where(eq(proyectos.id, proyectoId));
+  expect((await listarCertificados(proyectoId)).desactualizado).toBe(true);
+  await expect(obtenerInsumosCertificados({ proyectoId, ids: [ids[0].id] })).rejects.toThrow(PaqueteDesactualizadoError);
 });

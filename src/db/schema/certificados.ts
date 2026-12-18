@@ -13,7 +13,15 @@ export type DatoMaestro = {
   versionId: string | null;
 };
 
+export type PropuestaCertificado = { tipo: string; ambito: string; motivo: string };
+
 export type FichaMaestra = {
+  huellaInterna?: string;
+  seleccion?: {
+    propuestas: PropuestaCertificado[];
+    aprobadas?: PropuestaCertificado[];
+    exclusiones?: string;
+  };
   datos: DatoMaestro[];
   filasAnexo: number | null;
   versionAnexo?: string | null;

@@ -98,3 +98,16 @@ export const agregarCertificadoSchema = z.object({
   tipo: z.enum(["sectorial", "alcalde", "etnico", "cotizacion"]),
   ambito: z.string().trim().min(2, "Escribe el municipio, la secretaría o el grupo.").max(160),
 });
+
+const ambitos = z.array(z.string().trim().min(2).max(200)).max(500);
+export const aprobacionSchema = z.object({
+  proyectoId: z.uuid(),
+  version: z.uuid(),
+  nombre: z.string().trim().min(3).max(2000).regex(/^[^\[\]]+$/),
+  mga: z.string().trim().regex(/^\d{1,20}$/, "Escribe el ID MGA en cifras."),
+  sectorial: ambitos,
+  etnico: ambitos,
+  cotizacion: ambitos,
+  exclusiones: z.string().trim().max(2000),
+});
+export type Aprobacion = z.infer<typeof aprobacionSchema>;

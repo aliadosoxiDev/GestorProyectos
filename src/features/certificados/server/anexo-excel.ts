@@ -63,6 +63,14 @@ export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, [])): Ui
     referencias["!cols"] = [22, 28, 75, 12].map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(libro, referencias, "Referencias");
   }
+  if (datos.enlaces.length) {
+    const hoja = XLSX.utils.aoa_to_sheet([
+      ["Coincidencias por nombre de archivo. Verificar la sede y el contenido antes de firmar."],
+      ["Código DANE sede", "Municipio", "Referencia", "Archivo", "Versión"], ...datos.enlaces,
+    ]);
+    hoja["!cols"] = [22, 28, 16, 75, 12].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(libro, hoja, "Soportes");
+  }
   return XLSX.write(libro, { type: "array", bookType: "xlsx" }) as Uint8Array;
 }
 
@@ -105,10 +113,10 @@ export async function anexoDelExpediente(
   const { dane, municipio } = columnasSedes(tabla);
   const pdf = dane >= 0 ? await leerPdf() : [];
   const datos = consolidar(tabla, pdf);
-  const avisos = [...tabla.avisos];
+  const avisos = [...tabla.avisos, ...datos.avisos];
   const sinTexto = pdf.filter(d => !d.legible).length;
   if (sinTexto) avisos.push(`${sinTexto} PDF sin texto para cruzar. Revisa esos soportes manualmente.`);
-  if (pdf.length) avisos.push(`${datos.fuentes.length} de ${pdf.length} PDF mencionan códigos de sede del anexo. Verifica si acreditan la afectación.`);
+  if (pdf.length) avisos.push(`${datos.mencionesPdf} de ${pdf.length} PDF mencionan códigos de sede del anexo. Verifica si acreditan la afectación.`);
   return { bytes: libroAnexo(tabla, datos), filas: tabla.filas.length, avisos, fuentes: datos.fuentes,
     municipios: municipio >= 0 ? datos.municipios : null, errores: [...tabla.avisos, ...datos.errores] };
 }
@@ -259,6 +267,10 @@ export function herramientasAnexo(leer: Lector) {
         if ("error" in tabla) {
           const libro = await leer(fuente.documento);
           return { error: tabla.error, ...("error" in libro ? {} : { hojas: encabezadosDelLibro(libro.hojas) }) };
+        }
+        const validacion = consolidar(tabla, []);
+        if (validacion.errores.length || tabla.avisos.length) {
+          return { error: [...validacion.errores, ...tabla.avisos].join(" "), sugerencia: "Verifica los códigos de sede, las claves y la cobertura del complemento." };
         }
         const principal = await leer(fuente.documento);
         if ("error" in principal) return principal;

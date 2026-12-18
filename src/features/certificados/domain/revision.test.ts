@@ -58,3 +58,17 @@ describe("ficha maestra y revisión cruzada", () => {
     expect(claveRevision([{ ...listo, estado: "redactando" }])).toBeNull();
   });
 });
+
+it("exige la identidad confirmada en las fichas sin imponerla a los documentos sin ficha", () => {
+  const ficha = { datos: [], versiones: [], filasAnexo: 1, seleccion: { propuestas: [], aprobadas: [] } };
+  const docs = ["alcalde", "etnico", "cotizacion"].map(tipo => ({ ...documento("[ID]"), tipo }));
+  expect(revisarIdentidad(ficha, docs)).toHaveLength(2);
+});
+
+it("reconoce las dos etiquetas MGA de los certificados departamentales y municipales", () => {
+  const { fichaMaestra } = construirFicha([dato, { ...dato, campo: "Nombre del proyecto", valor: "Dotación" }], [soporte], [], null);
+  const doc = documento("999");
+  doc.contenido.ficha[0].dato = "Código ID MGA";
+  doc.contenido.ficha.push({ dato: "Nombre del proyecto (MGA)", detalle: "Otro proyecto" });
+  expect(revisarIdentidad(fichaMaestra, [doc])).toHaveLength(2);
+});

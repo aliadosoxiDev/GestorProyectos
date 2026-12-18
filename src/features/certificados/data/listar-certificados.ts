@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
+import { contextoCertificados } from "./contexto-certificados";
 import { controlEnvio } from "../domain/control";
 import { claveRevision } from "../domain/revision";
 import { vigenciaFicha } from "../domain/ficha-maestra";
@@ -39,8 +40,10 @@ export async function listarCertificados(proyectoId: string) {
   const versiones = archivos.flatMap(d => d.version && !salidas.has(d.id) && d.id !== plan?.anexoDocumentoId ? [d.version] : []);
   const anexo = plan?.estado === "listo" && plan.tieneAnexo ? vigente(plan.anexo) : null;
   const vigencia = plan?.fichaMaestra ? vigenciaFicha(plan.fichaMaestra, versiones, anexo?.versionId ?? null) : null;
-  const desactualizado = vigencia?.desactualizado ?? false;
-  const clave = claveRevision(lista);
+  const huella = plan?.fichaMaestra?.huellaInterna;
+  const desactualizado = !!vigencia?.desactualizado || (!!huella && huella !== (await contextoCertificados(proyectoId))?.huellaInterna);
+  const seleccion = plan?.fichaMaestra?.seleccion;
+  const clave = seleccion && !seleccion.aprobadas ? null : claveRevision(lista);
   const revision = !desactualizado && plan?.revision?.clave === clave ? plan.revision : null;
   const completo = !!clave && !desactualizado && plan?.estado === "listo" && !!anexo;
   return {

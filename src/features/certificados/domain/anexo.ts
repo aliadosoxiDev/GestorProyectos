@@ -90,6 +90,15 @@ export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], comp
   const ubicada = ubicarTabla(principal, fuente.hoja, [...columnasDe(fuente.columnas), ...claves]);
   if ("error" in ubicada) return { error: `${fuente.documento}: ${ubicada.error}` };
 
+  const encabezados = ubicada.hoja.filas[ubicada.fila].map(claveEncabezado);
+  if (encabezados.includes("dane_anterior") && encabezados.includes("codigo_dane") && encabezados.includes("sede")) {
+    const sede = fuente.columnas.find(c => claveEncabezado(c.origen) === "dane_anterior");
+    if (!sede || claveEncabezado(sede.titulo) !== "codigo dane sede" ||
+        fuente.columnas.some(c => c !== sede && claveEncabezado(c.titulo) === "codigo dane sede") ||
+        (comp && !comp.clave.map(claveEncabezado).includes("dane_anterior"))) {
+      return { error: "En esta matriz CODIGO_DANE identifica la institución. Usa DANE_ANTERIOR como Código DANE sede y como clave del cruce." };
+    }
+  }
   const n = fuente.columnas.length;
   const datos = filasDeDatos(ubicada.hoja, ubicada.fila, ubicada.posiciones.slice(0, n));
   const avisos: string[] = [];

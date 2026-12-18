@@ -56,7 +56,7 @@ export function vigenciaFicha(ficha: FichaMaestra, versiones: readonly string[],
 /** Una fuente de la ficha o el anexo cambió después de planificar: reintentar no lo arregla. */
 export class PaqueteDesactualizadoError extends Error {
   constructor() {
-    super("Cambió una fuente de la ficha maestra o del anexo desde la planificación. Vuelve a redactar todo para actualizarlos.");
+    super("Cambiaron los datos o las fuentes del proyecto. Prepara otra propuesta.");
     this.name = "PaqueteDesactualizadoError";
   }
 }

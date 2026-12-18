@@ -9,7 +9,7 @@ import { certificados, planesCertificados } from "@/db/schema";
  * indicaciones del equipo. Los que el equipo quitó no se tocan. Si uno ya
  * tenía documento, lo conserva hasta que el nuevo lo reemplace.
  */
-export async function prepararCertificados({ proyectoId, fijos, indicaciones }: { proyectoId: string; fijos: readonly string[]; indicaciones: string | null }) {
+export async function prepararCertificados({ proyectoId, fijos, indicaciones, soloPlan }: { soloPlan?: boolean; proyectoId: string; fijos: readonly string[]; indicaciones: string | null }) {
   await db.transaction(async (tx) => {
     await tx
       .insert(planesCertificados)
@@ -18,6 +18,7 @@ export async function prepararCertificados({ proyectoId, fijos, indicaciones }: 
         target: planesCertificados.proyectoId,
         set: { estado: "pendiente", anexo: null, fichaMaestra: null, revision: null, resumen: null, avisos: [], indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` },
       });
+    if (soloPlan) return;
     if (fijos.length > 0) {
       await tx
         .insert(certificados)

@@ -1,7 +1,6 @@
 import "server-only";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { codigosEnPdf } from "../data/codigos-en-pdf";
-import { agregarPropuestos } from "../data/agregar-propuestos";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { ambitoNormalizado, esDepartamental, tipoCertificado } from "../domain/catalogo";
@@ -79,7 +78,7 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo, delAnexo);
   avisos.push(...ficha.avisos);
   if (!archivo) errores.push("Falta el anexo de sedes o activos.");
-  const propuestas = propuestosValidos(hugo.propuestos, proyecto);
+  const propuestas = propuestosValidos(hugo.propuestos, proyecto).filter(p => p.tipo !== "alcalde");
   if (departamental) {
     for (const nombre of municipios) {
       const ambito = ambitoNormalizado(nombre, proyecto.municipios);
@@ -91,7 +90,9 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   }
   ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
   ficha.fichaMaestra.control = { municipios, errores, departamental };
-  const guardado = await guardarPlanCertificados({
+  ficha.fichaMaestra.huellaInterna = insumos.huellaInterna;
+  ficha.fichaMaestra.seleccion = { propuestas };
+  return guardarPlanCertificados({
     fichaMaestra: ficha.fichaMaestra,
     proyectoId: proyecto.id,
     anexo: archivo ? hugo.anexo : null,
@@ -102,6 +103,4 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
     tokensEntrada: hugo.usage.entrada,
     tokensSalida: hugo.usage.salida,
   });
-  await agregarPropuestos({ proyectoId: proyecto.id, filas: propuestas, indicaciones: plan?.indicaciones ?? null });
-  return guardado;
 }

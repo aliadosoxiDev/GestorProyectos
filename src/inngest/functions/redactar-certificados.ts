@@ -44,7 +44,7 @@ export const redactarCertificadosFn = inngest.createFunction(
             await flushTelemetria();
           }
         })
-        // Sin plan se redactan igual los que van siempre, sin anexo.
+        // La redacción espera la aprobación de la ficha y de los documentos.
         .catch(async (err: unknown) => {
           await step.run("plan-fallido", () => marcarPlanCertificados({ proyectoId, estado: "fallido", error: mensajeDe(err) }));
           return null;
@@ -52,12 +52,13 @@ export const redactarCertificadosFn = inngest.createFunction(
       if (plan?.versiones.length) {
         await step.sendEvent("extraer-anexo", plan.versiones.map((versionId) => documentoRegistrado.create({ versionId })));
       }
+      return { proyectoId, preparado: !!plan };
     }
 
     const tipos = await step.run("por-redactar", () => listarPorRedactar(proyectoId));
 
     const porTipo = new Map<string, string[]>();
-    for (const f of tipos) if (planificar || event.data.ids.includes(f.id)) porTipo.set(f.tipo, [...(porTipo.get(f.tipo) ?? []), f.id]);
+    for (const f of tipos) if (event.data.ids.includes(f.id)) porTipo.set(f.tipo, [...(porTipo.get(f.tipo) ?? []), f.id]);
     if (porTipo.size > 0) {
       await step.sendEvent(
         "redactar-tipos",

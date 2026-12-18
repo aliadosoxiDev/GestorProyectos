@@ -1,8 +1,9 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
-import { certificados, ideaciones, planesCertificados, presupuestos, proyectos } from "@/db/schema";
+import { certificados, planesCertificados } from "@/db/schema";
+import { contextoCertificados } from "./contexto-certificados";
 import { PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
 
 /**
@@ -12,15 +13,9 @@ import { PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maest
  * piden (`ids`). Null si el proyecto no existe.
  */
 export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { proyectoId: string; ids?: readonly string[] }) {
-  const [proyecto, expediente, idea, presupuesto, plan, pedidos, generados] = await Promise.all([
-    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
+  const [contexto, expediente, plan, pedidos, generados] = await Promise.all([
+    contextoCertificados(proyectoId),
     expedienteConMetadatos(proyectoId),
-    db.query.ideaciones.findFirst({
-      where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
-      orderBy: [desc(ideaciones.createdAt)],
-      columns: { perfil: true },
-    }),
-    db.query.presupuestos.findFirst({ where: eq(presupuestos.proyectoId, proyectoId) }),
     db.query.planesCertificados.findFirst({
       where: eq(planesCertificados.proyectoId, proyectoId),
       columns: { estado: true, fichaMaestra: true, anexoDocumentoId: true, anexo: true, resumen: true, indicaciones: true },
@@ -33,7 +28,7 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
       : Promise.resolve([]),
     db.select({ id: certificados.documentoId }).from(certificados).where(eq(certificados.proyectoId, proyectoId)),
   ]);
-  if (!proyecto) return null;
+  if (!contexto) return null;
   const excluir = new Set(generados.map(d => d.id));
   const documentos = expediente.filter(d => !excluir.has(d.id) && d.id !== plan?.anexoDocumentoId);
   if (plan && plan.estado !== "listo") {
@@ -42,10 +37,10 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
     plan.resumen = null;
   }
   const versionAnexo = (plan?.anexo && expediente.find(d => d.id === plan.anexoDocumentoId)?.versionId) || null;
-  if (ids.length && plan?.fichaMaestra && vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado) {
+  if (ids.length && plan?.fichaMaestra && ((plan.fichaMaestra.huellaInterna && plan.fichaMaestra.huellaInterna !== contexto.huellaInterna) || vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado)) {
     throw new PaqueteDesactualizadoError();
   }
-  return { proyecto, documentos, idea: idea?.perfil ?? null, presupuesto: presupuesto ?? null, plan: plan ?? null, pedidos };
+  return { ...contexto, documentos, plan: plan ?? null, pedidos };
 }
 
 export type InsumosCertificados = NonNullable<Awaited<ReturnType<typeof obtenerInsumosCertificados>>>;
