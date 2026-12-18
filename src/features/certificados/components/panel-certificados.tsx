@@ -115,7 +115,7 @@ export function PanelCertificados({
                 ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y redacta cada uno como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo."
                 : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
             </p>
-            {listos > 0 && (
+            {listos > 0 && !paquete.control.bloqueos.length && (
               <a
                 href={`/api/proyectos/${proyectoId}/certificados/paquete`}
                 className={LINK_DESCARGA}
@@ -393,7 +393,26 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
     : "La revisión no terminó. Comprueba los documentos manualmente antes de enviar.";
   return (
     <section className="rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
-      <h3 className="font-medium">Revisión cruzada del paquete</h3>
+      <h3 className="font-medium">Control antes del envío</h3>
+      <dl className="my-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+        {[
+          ["Filas del anexo", plan?.fichaMaestra?.filasAnexo ?? "Sin anexo"],
+          ["Alcaldes", `${paquete.control.alcaldes} de ${paquete.control.esperados}`],
+          ["Planes de vida", paquete.control.etnicos],
+          ["Cotizaciones", paquete.control.cotizaciones],
+          ["Pendientes en Word", paquete.control.pendientes],
+        ].map(([nombre, valor]) => (
+          <div key={nombre} className="rounded-lg bg-slate-50 p-2 dark:bg-white/5">
+            <dt>{nombre}</dt><dd className="mt-1 font-semibold tabular-nums">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {!!paquete.control.bloqueos.length && (
+        <div className="mb-3 text-xs text-red-800 dark:text-red-300">
+          <p className="font-medium">Para habilitar el ZIP, resuelve estos puntos</p>
+          <ul className="list-disc pl-4">{paquete.control.bloqueos.map(b => <li key={b}>{b}</li>)}</ul>
+        </div>
+      )}
       <p className="mt-1 text-xs">{estado}</p>
       {!desactualizado && plan?.fichaMaestra && cambiosExpediente > 0 && (
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -402,7 +421,7 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
       )}
       {!!revision?.hallazgos.length && (
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-800 dark:text-amber-300">
-          {revision.hallazgos.map(h => <li key={h}>{h}</li>)}
+          {revision.hallazgos.filter(h => !paquete.control.bloqueos.includes(h)).map(h => <li key={h}>{h}</li>)}
         </ul>
       )}
     </section>

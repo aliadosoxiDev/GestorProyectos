@@ -13,10 +13,11 @@ import { hojasDelArchivo } from "./anexo-excel";
 
 /** Lo que no cuadra entre el paquete y el anexo, contado en código. Sin anexo legible no hay cruce. */
 async function cruceConAnexo(proyectoId: string, documentos: readonly DocumentoCruce[]) {
-  const anexo = (await archivosDelPaquete(proyectoId))?.anexo;
+  const paquete = await archivosDelPaquete(proyectoId);
+  const anexo = paquete?.anexo;
   if (!anexo) return [];
   const filas = filasDelAnexo(await hojasDelArchivo(anexo.storagePath));
-  return filas ? cruzarConAnexo(filas, documentos) : [];
+  return filas ? cruzarConAnexo(filas, documentos, paquete.departamental) : ["No se pudo identificar la tabla del anexo."];
 }
 
 /** Lectura independiente de los textos finales, con los totales de las tablas largas. */
@@ -36,6 +37,10 @@ export async function revisarPaquete(proyectoId: string, fallo = false) {
     return contenido && t ? [{ nombre: nombreCertificado(t, ambito), tipo, alcance: t.alcance, ambito, contenido }] : [];
   });
   const hallazgos = [...revisarIdentidad(plan.fichaMaestra, documentos), ...(await cruceConAnexo(proyectoId, cruce))];
+  for (const doc of documentos) {
+    for (const error of doc.contenido.erroresTablas ?? []) hallazgos.push(`${doc.nombre}. ${error}`);
+  }
+  const bloqueos = [...hallazgos];
   const entrada = JSON.stringify({ datos: plan.fichaMaestra.datos, filasAnexo: plan.fichaMaestra.filasAnexo, avisos: plan.avisos, documentos }, (k, v) => {
     if (k === "tablas") return undefined;
     if (k === "filas" && Array.isArray(v) && v.length > 10) return { cantidad: v.length, primeras: v.slice(0, 2), ultima: v.at(-1) };
@@ -55,5 +60,5 @@ export async function revisarPaquete(proyectoId: string, fallo = false) {
     hallazgos.push(...salida.output.hallazgos);
   }
   if (excesivo) hallazgos.push("El paquete excede el tamaño de la revisión automática. Compara manualmente los documentos.");
-  await guardarRevision(proyectoId, { clave, hallazgos: [...new Set(hallazgos)], error: fallo || excesivo }, plan.updatedAt);
+  await guardarRevision(proyectoId, { clave, bloqueos, hallazgos: [...new Set(hallazgos)], error: fallo || excesivo }, plan.updatedAt);
 }

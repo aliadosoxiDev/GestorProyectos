@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { certificados, documentos, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
+import { codigosEnPdf } from "./codigos-en-pdf";
+import { certificados, documentos, textosDocumento, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
 import { guardarRevision } from "./guardar-revision";
 import { contenidosParaRevision } from "./contenidos-para-revision";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
@@ -183,6 +184,36 @@ describe("paquete de certificados contra Postgres", () => {
       ["alcalde", "Apía", `${proyecto.id}/cert-apia.docx`],
     ]);
     expect(paquete?.anexo).toEqual({ nombre: `anexo-zip.xlsx`, storagePath: `${proyecto.id}/anexo-zip.xlsx` });
+    expect(paquete?.bloqueos.length).toBeGreaterThan(0);
+    await marcarCertificados({ proyectoId: proyecto.id, ids: [id("afectacion")], estado: "fallido" });
+    expect((await archivosDelPaquete(proyecto.id))?.archivos.map(a => a.tipo)).toEqual(["alcalde"]);
+    await guardarPlanCertificados({ ...plan(proyecto.id, "sin-anexo"), anexo: null, archivo: null });
+    expect((await archivosDelPaquete(proyecto.id))?.anexo).toBeNull();
     expect(await archivosDelPaquete(crypto.randomUUID())).toBeNull();
   });
+});
+
+it("lee códigos completos en el PDF indicado y bloquea el ZIP al retirar esa fuente", async () => {
+  const { id: proyectoId } = await crearProyecto();
+  const fuente = await crearDocumentoConVersion(proyectoId);
+  await db.insert(textosDocumento).values({
+    versionId: fuente.versionId, version: 1, estado: "texto",
+    texto: "DANE 166045000023, sede 166045000023. Identificador distinto 11660450000234.",
+  });
+  const { documentos: inventario } = (await obtenerInsumosCertificados({ proyectoId }))!;
+  const pdf = await codigosEnPdf(inventario);
+  expect(pdf).toMatchObject([{ versionId: fuente.versionId, legible: true, codigos: ["166045000023"] }]);
+  await prepararCertificados({ proyectoId, fijos: ["afectacion", "planeacion", "precios", "unico"], indicaciones: null });
+  await guardarPlanCertificados({
+    ...plan(proyectoId, "control"),
+    fichaMaestra: { datos: [], versiones: [fuente.versionId], fuentes: [fuente.versionId], filasAnexo: 1,
+      control: { municipios: [], departamental: false, errores: [] } },
+  });
+  for (const { id, tipo } of await listarPorRedactar(proyectoId)) await guardarCertificado(redactado(proyectoId, id, tipo));
+  const paquete = await listarCertificados(proyectoId);
+  expect(paquete.control.bloqueos).toHaveLength(1);
+  await guardarRevision(proyectoId, { clave: paquete.clave!, hallazgos: [], error: false, bloqueos: [] }, paquete.plan!.updatedAt);
+  expect((await archivosDelPaquete(proyectoId))?.bloqueos).toEqual([]);
+  await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, fuente.id));
+  expect((await archivosDelPaquete(proyectoId))?.bloqueos.length).toBeGreaterThan(0);
 });

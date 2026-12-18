@@ -59,3 +59,7 @@ describe("cruzarConAnexo", () => {
     expect(cruzarConAnexo(anexo, docs)).toEqual([]);
   });
 });
+
+it("en un departamento detecta la omisión del grupo entero de alcaldes", () => {
+  expect(cruzarConAnexo(anexo, [], true)).toHaveLength(2);
+});

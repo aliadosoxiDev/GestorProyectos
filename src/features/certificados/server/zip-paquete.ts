@@ -14,8 +14,10 @@ import type { archivosDelPaquete } from "../data/archivos-del-paquete";
  * descarga reemplaza la anterior. Null si no hay nada que descargar.
  */
 export async function urlZipPaquete(proyectoId: string, paquete: NonNullable<Awaited<ReturnType<typeof archivosDelPaquete>>>) {
+  if (paquete.bloqueos.length) return null;
   const entradas = rutasDelPaquete(paquete.archivos, paquete.anexo, esDepartamental(paquete.proyecto));
   if (entradas.length === 0) return null;
+  if (new Set(entradas.map(e => e.ruta.toLowerCase())).size !== entradas.length) throw new Error("Hay nombres repetidos en el paquete.");
 
   const zip = new JSZip();
   await Promise.all(entradas.map(async (e) => zip.file(e.ruta, await descargarDocumento(e.storagePath))));

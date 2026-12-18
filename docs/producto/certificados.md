@@ -67,7 +67,7 @@ sección ya no llena los certificados del gobernador, el alcalde ni planeación 
    Excel original, no el texto extraído, que redondea los códigos DANE de 12 cifras. Después Hugo
    propone los documentos que dependen del expediente con su ámbito y su motivo. El código descarta
    los que no aplican (alcaldes en un proyecto municipal), normaliza el municipio a como está en la
-   ficha y los suma al paquete. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
+   ficha y los suma al paquete. En proyectos departamentales completa los alcaldes que faltan según el anexo. Los que el equipo quitó no vuelven. Si el plan falla, los fijos se
    redactan igual, sin anexo.
 3. La función `redactar-certificados` manda un `certificados/tipo-solicitado` por tipo. La
    función `redactar-certificados-tipo` lee **una vez** por tipo (los doce alcaldes comparten la
@@ -142,8 +142,8 @@ solo cubre archivos.
 Cuando terminan los tipos de documento, o al quitar o devolver uno, Inngest recibe
 `certificados/revision-solicitada`. La función `revisar-certificados` compara únicamente el conjunto
 completo de Word activos en su versión generada. El código contrasta el ID MGA y el nombre de
-las fichas, y cruza el paquete con el anexo (`cruzarConAnexo` en `domain/cruce.ts`): si hay
-certificados de alcalde, cada municipio del anexo tiene el suyo, cada documento de un municipio
+las fichas, y cruza el paquete con el anexo (`cruzarConAnexo` en `domain/cruce.ts`): en proyectos
+departamentales, cada municipio del anexo tiene certificado de alcalde, cada documento de un municipio
 tiene filas de ese municipio, y la cantidad de sedes o activos que dice la ficha de un documento es
 la del anexo, la de su municipio o el total. En una lectura independiente, Hugo compara los contenidos estructurados enviados
 al generador de Word, los requisitos, las fuentes declaradas y la ficha maestra. Las tablas de más
@@ -152,3 +152,42 @@ caracteres de entrada se avisa al equipo para que complete la revisión manualme
 La revisión queda ligada a las versiones del paquete y se oculta si cambia un Word o una fuente
 de la ficha o del anexo.
 No comprueba la maquetación ni reemplaza la revisión de los soportes originales por el equipo.
+
+## Control antes del envío
+
+El panel y la ruta de descarga comparten el control del paquete. Los planes anteriores a este
+control requieren volver a redactar todo. Se puede bajar cada borrador por separado. El ZIP
+requiere un anexo actual, los cuatro documentos fijos, los alcaldes que correspondan y todos
+los Word activos en su versión generada con revisión completa. Si alguien quitó un alcalde
+necesario, usa *Devolver*. La ruta devuelve HTTP 409 cuando hay bloqueos.
+
+Los cruces con claves vacías o ambiguas dejan vacías las columnas complementarias.
+Los problemas del cruce, las tablas que no se pudieron armar, los códigos DANE inválidos
+o duplicados, las matrículas incompletas y las contradicciones de identidad o de cantidades
+detectadas en código bloquean el ZIP. Los hallazgos de la lectura de Hugo son avisos para
+el equipo. Los campos de firma, las notas y las validaciones de la entidad permanecen en el Word.
+
+La primera hoja conserva el inventario del libro principal. Si tiene Municipio, Resumen
+agrupa las filas y suma la matrícula cuando existe. Los estados documentales y de habitabilidad
+se cuentan por separado. Los valores son una foto del momento de generación. Si cambia una
+fuente hay que regenerar el paquete.
+
+Con la columna Código DANE sede, el sistema busca los códigos de doce dígitos en el texto
+extraído de los PDF del expediente. Referencias relaciona cada coincidencia con el nombre
+y la versión del PDF. Una mención requiere verificación humana. No acredita por sí sola un
+daño ni determina la habitabilidad. Los PDF asociados son fuentes del paquete. Los PDF
+sin texto se cuentan en los avisos. Se necesita un inventario de sedes o activos en Excel
+o CSV y, si aplica, un libro complementario.
+
+## Prueba local de Risaralda
+
+La variable CERTIFICADOS_RISARALDA admite una carpeta descomprimida o la ruta del ZIP generado.
+Los originales se leen localmente. Sin la variable, las pruebas sintéticas siguen funcionando.
+
+```sh
+CERTIFICADOS_RISARALDA="/ruta/al/paquete.zip" pnpm exec vitest run src/features/certificados/server/risaralda.test.ts
+```
+
+El caso de referencia comprueba los 24 Word, el ID MGA, las menciones de los firmantes,
+las cantidades municipales, los tres planes de vida y las cuatro cotizaciones. Contrasta
+el resumen con las 306 sedes, los 12 municipios y la matrícula total de 30.216.

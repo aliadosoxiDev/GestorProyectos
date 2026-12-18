@@ -29,7 +29,7 @@ export function valorAnexo(v: Valor): string | number | Date | null {
 
 /** Valor para unir filas de dos hojas: el mismo código escrito como número o como texto coincide. */
 function valorClave(v: Valor): string {
-  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(v);
+  if (typeof v === "number") return String(v);
   return claveEncabezado(v).replace(/\.0+$/, "");
 }
 
@@ -83,6 +83,9 @@ const columnasDe = (cols: readonly ColumnaAnexo[]) => cols.map((c) => c.origen);
  */
 export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
   const comp = fuente.complemento;
+  if (comp && (!comp.clave.length || comp.clave.length !== comp.claveComplemento.length)) {
+    return { error: "Las claves del cruce deben tener la misma cantidad de columnas y al menos una." };
+  }
   const claves = comp ? comp.clave : [];
   const ubicada = ubicarTabla(principal, fuente.hoja, [...columnasDe(fuente.columnas), ...claves]);
   if ("error" in ubicada) return { error: `${fuente.documento}: ${ubicada.error}` };
@@ -99,16 +102,32 @@ export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], comp
     } else {
       const m = comp.columnas.length;
       const posClave = ubicadaComp.posiciones.slice(m);
-      const indice = new Map<string, Valor[]>();
+      const clave = (f: Valor[], posiciones: number[]) => {
+        const partes = posiciones.map(p => valorClave(f[p]));
+        return partes.every(Boolean) ? JSON.stringify(partes) : null;
+      };
+      const indice = new Map<string, Valor[] | null>();
+      let incompletas = 0;
       for (const f of filasDeDatos(ubicadaComp.hoja, ubicadaComp.fila, ubicadaComp.posiciones)) {
-        const k = posClave.map((p) => valorClave(f[p])).join("|");
-        if (!indice.has(k)) indice.set(k, f);
+        const k = clave(f, posClave);
+        if (!k) incompletas++;
+        else indice.set(k, indice.has(k) ? null : f);
       }
       const posClavePrincipal = ubicada.posiciones.slice(n);
+      const vistas = new Set<string>();
+      const repetidas = new Set<string>();
+      for (const f of datos) {
+        const k = clave(f, posClavePrincipal);
+        if (!k) incompletas++;
+        else if (vistas.has(k) || indice.get(k) === null) repetidas.add(k);
+        else vistas.add(k);
+      }
+      if (incompletas) avisos.push(`${incompletas} filas con clave incompleta. Se excluyeron del cruce.`);
+      if (repetidas.size) avisos.push(`${repetidas.size} claves ambiguas. Se excluyeron del cruce.`);
       let sinPareja = 0;
       agregar = (f) => {
-        const k = posClavePrincipal.map((p) => valorClave(f[p])).join("|");
-        const par = indice.get(k);
+        const k = clave(f, posClavePrincipal);
+        const par = k && !repetidas.has(k) ? indice.get(k) : null;
         if (!par) sinPareja++;
         return ubicadaComp.posiciones.slice(0, m).map((p) => (par ? valorAnexo(par[p]) : null));
       };

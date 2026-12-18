@@ -1,41 +1,29 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { certificados, planesCertificados, proyectos } from "@/db/schema";
+import { proyectos, versionesDocumento } from "@/db/schema";
+import { esDepartamental } from "../domain/catalogo";
+import { listarCertificados } from "./listar-certificados";
 
-const conArchivo = {
-  columns: { nombre: true, eliminadoEn: true },
-  with: { versionActual: { columns: { storagePath: true } } },
-} as const;
-
-type Documento = { nombre: string; eliminadoEn: Date | null; versionActual: { storagePath: string } | null } | null;
-
-/** La ruta del archivo actual, o null si alguien quitó el documento del expediente. */
-const vigente = (d: Documento) => (d && !d.eliminadoEn && d.versionActual ? { nombre: d.nombre, storagePath: d.versionActual.storagePath } : null);
-
-/**
- * Los archivos del paquete que se envía a la entidad: el Word actual de cada
- * documento que el equipo no quitó y el anexo del plan, con la entidad y los
- * municipios del proyecto para saber quién firma. Null si el proyecto no existe.
- */
+/** Usa las versiones evaluadas por el panel, incluso si se publica otra mientras se arma el ZIP. */
 export async function archivosDelPaquete(proyectoId: string) {
-  const [proyecto, filas, plan] = await Promise.all([
+  const [proyecto, paquete] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { entidad: true, municipios: true } }),
-    db.query.certificados.findMany({
-      where: and(eq(certificados.proyectoId, proyectoId), eq(certificados.descartado, false)),
-      columns: { tipo: true, ambito: true, createdAt: true },
-      with: { documento: conArchivo },
-    }),
-    db.query.planesCertificados.findFirst({
-      where: and(eq(planesCertificados.proyectoId, proyectoId), eq(planesCertificados.estado, "listo")),
-      columns: { anexoDocumentoId: true },
-      with: { anexo: conArchivo },
-    }),
+    listarCertificados(proyectoId),
   ]);
   if (!proyecto) return null;
-  const archivos = filas.flatMap(({ documento, ...c }) => {
-    const archivo = vigente(documento);
-    return archivo ? [{ tipo: c.tipo, ambito: c.ambito, creado: c.createdAt, storagePath: archivo.storagePath }] : [];
-  });
-  return { proyecto, archivos, anexo: plan ? vigente(plan.anexo) : null };
+  const { plan, control, certificados } = paquete;
+  const anexo = plan?.anexo;
+  const activos = certificados.filter(c => !c.descartado && c.estado === "listo" && c.documento && c.documento.versionId === c.versionGeneradaId);
+  const ids = activos.map(c => c.documento!.versionId);
+  if (anexo) ids.push(anexo.versionId);
+  const versiones = ids.length ? await db.select({ id: versionesDocumento.id, ruta: versionesDocumento.storagePath })
+    .from(versionesDocumento).where(inArray(versionesDocumento.id, ids)) : [];
+  const rutas = new Map(versiones.map(v => [v.id, v.ruta]));
+  const archivos = activos.map(c => ({ tipo: c.tipo, ambito: c.ambito, creado: c.createdAt, storagePath: rutas.get(c.documento!.versionId)! }));
+  const departamental = esDepartamental(proyecto);
+  const bloqueos = [...control.bloqueos];
+  if (ids.some(id => !rutas.has(id))) bloqueos.push("Faltan archivos del paquete.");
+  if (plan?.fichaMaestra?.control && departamental !== plan.fichaMaestra.control.departamental) bloqueos.push("Cambió la entidad. Vuelve a redactar el paquete.");
+  return { proyecto, departamental, bloqueos, archivos, anexo: anexo ? { nombre: anexo.nombre, storagePath: rutas.get(anexo.versionId)! } : null };
 }

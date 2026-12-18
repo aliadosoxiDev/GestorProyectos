@@ -21,11 +21,13 @@ export type FichaMaestra = {
   versiones: string[];
   /** Las versiones que sostienen la ficha y el anexo: si una cambia, hay que volver a planificar. */
   fuentes?: string[];
+  control?: { municipios: string[]; errores: string[]; departamental: boolean };
 };
 
 export type RevisionPaquete = {
   clave: string;
   hallazgos: string[];
+  bloqueos?: string[];
   error: boolean;
 };
 
@@ -110,6 +112,7 @@ export type FuenteAnexo = {
  * textos entre corchetes salen resaltados para que la entidad los complete.
  */
 export type CertificadoRedactado = {
+  erroresTablas?: string[];
   membrete: string;
   /** Título arriba del documento, p. ej. SOLICITUD DE COTIZACIÓN. Vacío en un certificado. */
   titulo?: string;

@@ -71,18 +71,19 @@ export async function escribirYGuardarCertificado({
   const leerLibro = lectorDeLibros(documentos);
   const hugo = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro });
 
-  const pendientes = [...hugo.pendientes];
+  const erroresTablas: string[] = [];
   const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null);
   const certificado = hugo.certificado;
   const contenido: CertificadoRedactado = {
     ...certificado,
-    numerales: await conTablas(certificado.numerales, armar, lectura, pedido.ambito, pendientes),
-    despuesDeFirma: await conTablas(certificado.despuesDeFirma, armar, lectura, pedido.ambito, pendientes),
+    numerales: await conTablas(certificado.numerales, armar, lectura, pedido.ambito, erroresTablas),
+    despuesDeFirma: await conTablas(certificado.despuesDeFirma, armar, lectura, pedido.ambito, erroresTablas),
     tablas: lectura.tablas,
+    erroresTablas,
   };
 
   const estructurador = tipo.firma === "estructurador";
-  pendientes.push(...pendientesDelWord(contenido, !estructurador));
+  const pendientes = [...hugo.pendientes, ...erroresTablas, ...pendientesDelWord(contenido, !estructurador)];
   // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
   const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
   const bytes = await docxCertificado(contenido, pieDePagina(certificado.ficha, proyecto.nombre), { revision: !estructurador, logos });

@@ -1,5 +1,6 @@
 import "server-only";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
+import { codigosEnPdf } from "../data/codigos-en-pdf";
 import { agregarPropuestos } from "../data/agregar-propuestos";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
@@ -44,16 +45,24 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   const hugo = await planificarConHugo({ insumos, leerLibro });
 
   const avisos: string[] = [];
+  const departamental = esDepartamental(proyecto);
+  const errores: string[] = [];
+  let municipios = proyecto.municipios;
+  let fuentesPdf: string[] = [];
   let filasAnexo: number | null = null;
   let archivo: { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number } | null = null;
   if (!hugo.anexo) {
     avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
   } else {
-    const armado = await anexoDelExpediente(hugo.anexo, leerLibro);
-    if ("error" in armado) {
+    const armado = await anexoDelExpediente(hugo.anexo, leerLibro, () => codigosEnPdf(documentos));
+    if (!armado.bytes) {
       avisos.push(armado.error);
     } else {
       filasAnexo = armado.filas;
+      fuentesPdf = armado.fuentes;
+      errores.push(...armado.errores);
+      if (armado.municipios) municipios = armado.municipios;
+      else if (departamental) errores.push("Falta la columna Municipio en el anexo.");
       avisos.push(...armado.avisos);
       const nombre = nombreAnexo(hugo.anexo.titulo);
       const storagePath = rutaDocumento(proyecto.id, nombre);
@@ -69,6 +78,19 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   const delAnexo = archivo && hugo.anexo ? [hugo.anexo.documento, ...(hugo.anexo.complemento ? [hugo.anexo.complemento.documento] : [])] : [];
   const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo, delAnexo);
   avisos.push(...ficha.avisos);
+  if (!archivo) errores.push("Falta el anexo de sedes o activos.");
+  const propuestas = propuestosValidos(hugo.propuestos, proyecto);
+  if (departamental) {
+    for (const nombre of municipios) {
+      const ambito = ambitoNormalizado(nombre, proyecto.municipios);
+      if (!ambito) errores.push(`El municipio ${nombre} del anexo no figura en el proyecto.`);
+      else if (!propuestas.some(p => p.tipo === "alcalde" && p.ambito === ambito)) {
+        propuestas.push({ tipo: "alcalde", ambito, motivo: "El municipio tiene activos en el proyecto." });
+      }
+    }
+  }
+  ficha.fichaMaestra.fuentes = [...new Set([...(ficha.fichaMaestra.fuentes ?? []), ...fuentesPdf])].sort();
+  ficha.fichaMaestra.control = { municipios, errores, departamental };
   const guardado = await guardarPlanCertificados({
     fichaMaestra: ficha.fichaMaestra,
     proyectoId: proyecto.id,
@@ -80,6 +102,6 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
     tokensEntrada: hugo.usage.entrada,
     tokensSalida: hugo.usage.salida,
   });
-  await agregarPropuestos({ proyectoId: proyecto.id, filas: propuestosValidos(hugo.propuestos, proyecto), indicaciones: plan?.indicaciones ?? null });
+  await agregarPropuestos({ proyectoId: proyecto.id, filas: propuestas, indicaciones: plan?.indicaciones ?? null });
   return guardado;
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
+import { controlEnvio } from "../domain/control";
 import { claveRevision } from "../domain/revision";
 import { vigenciaFicha } from "../domain/ficha-maestra";
 
@@ -40,13 +41,16 @@ export async function listarCertificados(proyectoId: string) {
   const vigencia = plan?.fichaMaestra ? vigenciaFicha(plan.fichaMaestra, versiones, anexo?.versionId ?? null) : null;
   const desactualizado = vigencia?.desactualizado ?? false;
   const clave = claveRevision(lista);
+  const revision = !desactualizado && plan?.revision?.clave === clave ? plan.revision : null;
+  const completo = !!clave && !desactualizado && plan?.estado === "listo" && !!anexo;
   return {
+    control: controlEnvio(lista, plan?.fichaMaestra ?? null, completo, revision),
     certificados: lista,
     desactualizado,
     /** Archivos nuevos o cambiados desde la planificación que no son fuente de la ficha ni del anexo. */
     cambiosExpediente: vigencia?.cambios ?? 0,
     clave,
-    plan: plan ? { ...plan, anexo, revision: !desactualizado && plan.revision?.clave === clave ? plan.revision : null } : null,
+    plan: plan ? { ...plan, anexo, revision } : null,
   };
 }
 

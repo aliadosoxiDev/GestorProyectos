@@ -25,12 +25,12 @@ const CANTIDAD = /(\d{1,3}(?:\.\d{3})+|\d+)\s+(sedes|activos|predios)\b/i;
 /**
  * Cruza el paquete con el anexo en código, sin depender de la lectura del
  * modelo. El anexo tiene una fila por sede o activo, así que:
- * - si hay certificados de alcalde, cada municipio del anexo tiene el suyo,
+ * - en un proyecto departamental, cada municipio del anexo tiene el suyo,
  * - un documento de un municipio tiene filas de ese municipio en el anexo,
  * - la cantidad de sedes o activos que dice la ficha de un documento es la
  *   del anexo: la de su municipio, o el total en los de todo el proyecto.
  */
-export function cruzarConAnexo(anexo: { columnas: readonly string[]; filas: readonly (readonly Valor[])[] }, documentos: readonly DocumentoCruce[]): string[] {
+export function cruzarConAnexo(anexo: { columnas: readonly string[]; filas: readonly (readonly Valor[])[] }, documentos: readonly DocumentoCruce[], departamental = false): string[] {
   const hallazgos: string[] = [];
   const total = anexo.filas.length;
   const col = anexo.columnas.findIndex((c) => /^municipio\b/.test(claveEncabezado(c)));
@@ -44,7 +44,7 @@ export function cruzarConAnexo(anexo: { columnas: readonly string[]; filas: read
     }
 
     const alcaldes = new Set(documentos.filter((d) => d.tipo === "alcalde").map((d) => claveEncabezado(d.ambito)));
-    if (alcaldes.size > 0) {
+    if (departamental || alcaldes.size > 0) {
       for (const [k, m] of porMunicipio) {
         if (!alcaldes.has(k)) hallazgos.push(`El anexo tiene ${filas(m.filas)} de ${m.nombre} y el paquete no tiene certificado del alcalde de ${m.nombre}.`);
       }

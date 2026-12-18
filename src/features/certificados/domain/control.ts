@@ -1,0 +1,32 @@
+import type { FichaMaestra, RevisionPaquete } from "@/db/schema";
+import { claveEncabezado } from "./anexo";
+import { CERTIFICADOS_OXI_R } from "./catalogo";
+
+type Fila = { tipo: string; ambito: string; descartado: boolean; pendientes: string[] };
+
+/** Las notas de firma y los campos de la entidad se conservan en los borradores. */
+export function controlEnvio(filas: Fila[], ficha: FichaMaestra | null, vigente: boolean, revision: RevisionPaquete | null) {
+  const activos = filas.filter(f => !f.descartado);
+  const control = ficha?.control;
+  const bloqueos = new Set(control?.errores);
+  if (!control) bloqueos.add("Vuelve a redactar el paquete para comprobar su cobertura.");
+  if (!vigente) bloqueos.add("Hay documentos sin terminar, eliminados o desactualizados.");
+  if (!revision || revision.error) bloqueos.add("Falta completar la revisión cruzada.");
+  for (const h of revision?.bloqueos ?? []) bloqueos.add(h);
+  for (const tipo of CERTIFICADOS_OXI_R) {
+    if (!tipo.propuesto && !activos.some(f => f.tipo === tipo.id)) bloqueos.add(`Falta el ${tipo.nombre.toLowerCase()}.`);
+  }
+  const alcaldes = new Set(activos.filter(f => f.tipo === "alcalde").map(f => claveEncabezado(f.ambito)));
+  const esperados = control?.departamental ? control.municipios : [];
+  for (const m of esperados) {
+    if (!alcaldes.has(claveEncabezado(m))) bloqueos.add(`Falta el certificado del alcalde de ${m}.`);
+  }
+  return {
+    bloqueos: [...bloqueos],
+    alcaldes: alcaldes.size,
+    esperados: esperados.length,
+    etnicos: activos.filter(f => f.tipo === "etnico").length,
+    cotizaciones: activos.filter(f => f.tipo === "cotizacion").length,
+    pendientes: activos.reduce((n, f) => n + f.pendientes.length, 0),
+  };
+}

@@ -156,7 +156,7 @@ describe("herramientasAnexo", () => {
     expect(bien).toMatchObject({ ok: true, filas: 1, muestra: [[1, "166045000123", "SE GUARNE", null]] });
     expect(definido()?.columnas).toHaveLength(2);
 
-    const armado = await anexoDelExpediente(definido()!, leer);
+    const armado = await anexoDelExpediente(definido()!, leer, async () => []);
     expect(armado).toMatchObject({ filas: 1, avisos: [] });
     expect(descargarDocumento).toHaveBeenCalledTimes(1);
   });

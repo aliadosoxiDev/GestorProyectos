@@ -101,3 +101,13 @@ describe("fuenteDeLibro", () => {
     expect(fuenteDeLibro([seguimiento], null, ["NADA"])).toEqual({ error: expect.stringContaining("NADA") });
   });
 });
+
+it("no asigna el estado de otra sede con claves incompletas o repetidas en cualquiera de los libros", () => {
+  const complemento = { documento: "Estado.xlsx", hoja: null, clave: ["Código"], claveComplemento: ["Código"], columnas: [{ origen: "Uso", titulo: "Uso" }] };
+  const principal = { nombre: "Sedes", filas: [["Sede", "Código"], ["A", null], ["B", ""], ["C", 1], ["D", 2], ["E", 2], ["F", 3]] };
+  const uso = { nombre: "Uso", filas: [["Código", "Uso"], [null, "Verde"], [1, "Rojo"], ["1", "Verde"], [2, "Rojo"], [3, "Verde"]] };
+  const tabla = armarAnexo({ ...fuente, columnas: [{ origen: "Sede", titulo: "Sede" }], complemento }, [principal], [uso]);
+  if ("error" in tabla) throw new Error(tabla.error);
+  expect(tabla.filas.map(f => f[2])).toEqual([null, null, null, null, null, "Verde"]);
+  expect(tabla.avisos.join(" ")).toMatch(/clave incompleta.*2 claves ambiguas/);
+});

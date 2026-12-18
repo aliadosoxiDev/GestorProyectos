@@ -4,6 +4,7 @@ import * as XLSX from "xlsx";
 import { z } from "zod";
 import type { DocumentoExpediente } from "@/db/expediente";
 import type { FuenteAnexo, TablaDeDatos } from "@/db/schema";
+import { columnasSedes, consolidar, type Evidencia } from "../domain/consolidar";
 import { descargarDocumento } from "@/lib/storage";
 import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
 import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
@@ -12,8 +13,8 @@ const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
 
 /** El documento del expediente por su nombre exacto o, si no, por una parte única del nombre. */
 export function documentoPorNombre<D extends Pick<DocumentoExpediente, "nombre">>(documentos: readonly D[], nombre: string): D | null {
-  const exacto = documentos.find((d) => d.nombre === nombre);
-  if (exacto) return exacto;
+  const exacto = documentos.filter((d) => d.nombre === nombre);
+  if (exacto.length) return exacto.length === 1 ? exacto[0] : null;
   const buscado = claveEncabezado(nombre.replace(HOJA_DE_CALCULO, ""));
   const parecidos = documentos.filter((d) => claveEncabezado(d.nombre).includes(buscado));
   return parecidos.length === 1 ? parecidos[0] : null;
@@ -32,7 +33,7 @@ async function hojasDe(documento: Pick<DocumentoExpediente, "storagePath">): Pro
 export const hojasDelArchivo = (storagePath: string) => hojasDe({ storagePath });
 
 /** El libro de Excel del anexo: título, encabezado con filtro y las filas, con anchos según el contenido. */
-export function libroAnexo(tabla: TablaAnexo): Uint8Array {
+export function libroAnexo(tabla: TablaAnexo, datos = consolidar(tabla, [])): Uint8Array {
   const aoa = [[tabla.titulo], [], tabla.columnas, ...tabla.filas];
   const hoja = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
   hoja["!cols"] = tabla.columnas.map((c, i) => {
@@ -41,7 +42,27 @@ export function libroAnexo(tabla: TablaAnexo): Uint8Array {
   });
   hoja["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 2, c: 0 }, e: { r: 2 + tabla.filas.length, c: tabla.columnas.length - 1 } }) };
   const libro = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(libro, hoja, "Anexo");
+  const { municipio, dane, estado } = columnasSedes(tabla);
+  XLSX.utils.book_append_sheet(libro, hoja, dane >= 0 ? "Sedes" : "Anexo");
+  if (municipio >= 0) {
+    const { titulos, resumen, totales } = datos;
+    const filas = [["Resumen por municipio"], [], titulos, ...resumen, ["Total", ...totales]];
+    if (estado >= 0 && totales[0]) filas.push(["Porcentaje", "", ...totales.slice(1, 5).map(n => n / totales[0])]);
+    const resumenHoja = XLSX.utils.aoa_to_sheet(filas);
+    if (estado >= 0 && totales[0]) {
+      for (const c of ["C","D","E","F"]) resumenHoja[c + filas.length].z = "0.0%";
+    }
+    resumenHoja["!cols"] = titulos.map(t => ({ wch: Math.max(22, t.length + 3) }));
+    XLSX.utils.book_append_sheet(libro, resumenHoja, "Resumen");
+  }
+  if (datos.referencias.length) {
+    const referencias = XLSX.utils.aoa_to_sheet([
+      ["Coincidencias de código DANE en PDF. Verificar el soporte antes de certificar."],
+      ["Código DANE sede", "Municipio", "Archivo", "Versión"], ...datos.referencias,
+    ]);
+    referencias["!cols"] = [22, 28, 75, 12].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(libro, referencias, "Referencias");
+  }
   return XLSX.write(libro, { type: "array", bookType: "xlsx" }) as Uint8Array;
 }
 
@@ -77,10 +98,19 @@ async function tablaDelAnexo(fuente: FuenteAnexo, leer: Lector): Promise<TablaAn
 export async function anexoDelExpediente(
   fuente: FuenteAnexo,
   leer: Lector,
-): Promise<{ bytes: Uint8Array; filas: number; avisos: string[] } | { error: string }> {
+  leerPdf: () => Promise<Evidencia[]>,
+) {
   const tabla = await tablaDelAnexo(fuente, leer);
   if ("error" in tabla) return { error: `No se armó el anexo. ${tabla.error}` };
-  return { bytes: libroAnexo(tabla), filas: tabla.filas.length, avisos: tabla.avisos };
+  const { dane, municipio } = columnasSedes(tabla);
+  const pdf = dane >= 0 ? await leerPdf() : [];
+  const datos = consolidar(tabla, pdf);
+  const avisos = [...tabla.avisos];
+  const sinTexto = pdf.filter(d => !d.legible).length;
+  if (sinTexto) avisos.push(`${sinTexto} PDF sin texto para cruzar. Revisa esos soportes manualmente.`);
+  if (pdf.length) avisos.push(`${datos.fuentes.length} de ${pdf.length} PDF mencionan códigos de sede del anexo. Verifica si acreditan la afectación.`);
+  return { bytes: libroAnexo(tabla, datos), filas: tabla.filas.length, avisos, fuentes: datos.fuentes,
+    municipios: municipio >= 0 ? datos.municipios : null, errores: [...tabla.avisos, ...datos.errores] };
 }
 
 const columna = z.object({
@@ -229,6 +259,14 @@ export function herramientasAnexo(leer: Lector) {
         if ("error" in tabla) {
           const libro = await leer(fuente.documento);
           return { error: tabla.error, ...("error" in libro ? {} : { hojas: encabezadosDelLibro(libro.hojas) }) };
+        }
+        const principal = await leer(fuente.documento);
+        if ("error" in principal) return principal;
+        fuente.documento = principal.documento.nombre;
+        if (fuente.complemento) {
+          const comp = await leer(fuente.complemento.documento);
+          if ("error" in comp) return comp;
+          fuente.complemento.documento = comp.documento.nombre;
         }
         definido = fuente;
         armar = armadorDeTablas(leer, fuente);

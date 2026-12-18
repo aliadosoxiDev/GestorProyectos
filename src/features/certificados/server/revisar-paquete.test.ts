@@ -40,6 +40,7 @@ describe("revisión independiente", () => {
     expect(mocks.generar.mock.calls[0][0].prompt).toMatch(/120 sedes.*118 sedes/);
     expect(mocks.guardar).toHaveBeenCalledWith("p", {
       clave: "v1,v2",
+      bloqueos: [expect.stringMatching(/456.*123/)],
       hallazgos: [expect.stringMatching(/456.*123/), "Verificar 120 frente a 118 sedes."],
       error: false,
     }, plan.updatedAt);
