@@ -8,7 +8,7 @@ export type Seleccion = { segmento: number; evidencias: { bloque: number; codigo
 
 const MAX_CARACTERES = 180_000;
 const MAX_SEGMENTOS = 24;
-const BLOQUE = 1_000;
+export const BLOQUE = 1_000;
 
 /** Un archivo muy largo continúa en otro paso. El plan no transporta texto. */
 export function dividirEnLotes(fuentes: FuenteLote[], disponible = MAX_CARACTERES): Segmento[][] {

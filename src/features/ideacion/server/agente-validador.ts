@@ -1,8 +1,9 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output } from "ai";
+import { generarIdea, presupuestoIdeacion } from "./generacion";
+import { Output } from "ai";
 import type { ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
-import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { textoDecisiones } from "../domain/preguntas";
 import { salidaValidadorSchema } from "../schemas";
@@ -61,7 +62,7 @@ export async function validarPerfil({
   ronda: number;
 }) {
   // El validador lee la sección del Anexo 1 de la línea que propuso la idea.
-  const presupuesto = await presupuestoExpediente();
+  const presupuesto = await presupuestoIdeacion();
   const referencia = await referenciaIdeacion(
     { ...proyecto, modalidad: proyecto.modalidad ?? perfil.clasificacion.modalidad },
     proyecto.lineaInversion ?? perfil.clasificacion.lineaInversion,
@@ -71,7 +72,7 @@ export async function validarPerfil({
   return propagateAttributes(
     { traceName: "validar-idea", sessionId: proyecto.id, tags: ["validador", "ideacion", `ronda-${ronda}`] },
     async () => {
-      const resultado = await generateText({
+      const resultado = await generarIdea({
         model: await modelo("validador"),
         instructions: INSTRUCCIONES,
         messages: [

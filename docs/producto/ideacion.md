@@ -44,12 +44,19 @@ expediente, se crea en Estructuración y no pasa por aquí.
      ficha, el territorio y las indicaciones. Prioriza cotizaciones, presupuestos y totales.
      Conserva el nombre de la hoja y su encabezado. La selección está limitada a las filas
      disponibles en la extracción. Los otros textos largos se leen por lotes de hasta
-     180.000 caracteres y 24 segmentos. El modelo indica posiciones para cinco aspectos
-     del perfil. Cada paso guarda posiciones y consumo. Antes de reconstruir los pasajes
+     180.000 caracteres y 24 segmentos. Con proveedores remotos el modelo indica posiciones
+     para cinco aspectos del perfil. Con `IA_PROVEEDOR=local`, BM25 ordena los bloques de
+     cada segmento según el proyecto y esos cinco aspectos y selecciona hasta ocho sin
+     llamar al modelo. Cada paso guarda posiciones y consumo. Antes de reconstruir los pasajes
      literales se revisan las versiones y las huellas de los textos seleccionados.
      Las preguntas y las dos propuestas reutilizan la lectura. En Evidencia se distinguen
      archivos completos, parciales, duplicados, copias de biblioteca, archivos sin texto
      y omisiones. Las versiones antiguas conservan el detalle disponible en su traza.
+   - **Worker local** (`server/generacion.ts`). El presupuesto conjunto de biblioteca y
+     expediente del ideador tiene un tope de 120.000 tokens estimados. El validador puede
+     usar hasta la mitad de ese presupuesto para la biblioteca. Ambos reciben la respuesta
+     por partes, validan el objeto completo y dejan los reintentos a Inngest. Cada llamada
+     tiene un límite de 15 minutos y de 5 minutos entre fragmentos.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
      Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la

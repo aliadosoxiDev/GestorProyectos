@@ -4,6 +4,8 @@ import { huellaTexto } from "@/lib/ai/recuperacion";
 import { sinCopias } from "../domain/lectura";
 import { aplicarLectura, CambioExpediente, leerLoteIdea, planDeLectura } from "./lotes";
 
+const { env } = vi.hoisted(() => ({ env: { IA_PROVEEDOR: "anthropic" } }));
+vi.mock("@/env", () => ({ env }));
 const { textos, tramos, generar } = vi.hoisted(() => ({ textos: vi.fn(), tramos: vi.fn(), generar: vi.fn() }));
 vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: textos }));
 vi.mock("@/features/proyectos/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
@@ -14,6 +16,7 @@ vi.mock("@/features/conversaciones/server/modelo-elegido", () => ({ modeloElegid
 vi.mock("@/lib/ai/models", () => ({ muestreoDeterminista: () => ({}) }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
 beforeEach(() => {
+  env.IA_PROVEEDOR = "anthropic";
   vi.clearAllMocks();
   tramos.mockResolvedValue([]);
 });
@@ -110,4 +113,19 @@ it("lee de Postgres solo el tramo de cada segmento y da los mismos bloques que c
   tramos.mockResolvedValue([{ indice: 0, versionId: "a", nombre: "", mimeType: "", huella: "otra", largo: largos[0].length, texto: "" }]);
   porVersion.a = largos[0] + "cambio";
   await expect(leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones))).rejects.toThrow(CambioExpediente);
+});
+
+it("en local conserva evidencia de los 222 soportes sin consultas al modelo por lote", async () => {
+  env.IA_PROVEEDOR = "local";
+  const entradas = Array.from({ length: 222 }, (_, i) =>
+    entrada(`sede-${i}`, "a".repeat(11000) + `Dotación de portátiles en Risaralda, sede ${i}`));
+  const versiones = entradas.map((_, i) => String(i));
+  const local = { ...presupuesto, maxTokens: 84_000, minimoSecundario: 100 };
+  const plan = planDeLectura(entradas, versiones, local);
+  textos.mockImplementation((ids: string[]) => ids.map((versionId) => ({ versionId, texto: entradas[Number(versionId)].extraido.texto })));
+  const lotes = await Promise.all(plan.lotes.map((lote) => leerLoteIdea(plan, lote, datos(versiones))));
+  expect(generar).not.toHaveBeenCalled();
+  const finales = aplicarLectura(entradas, versiones, { plan, hallazgos: lotes.flatMap((l) => l.hallazgos), filas: [] });
+  finales.forEach((d, i) => expect(d.extraido.texto).toContain(`Risaralda, sede ${i}`));
+  expect((await partesDeExpediente(finales, local, "idea")).omitidos).toEqual([]);
 });

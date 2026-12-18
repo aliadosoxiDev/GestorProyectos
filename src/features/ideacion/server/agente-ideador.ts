@@ -1,6 +1,7 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output, type TextPart } from "ai";
+import { generarIdea, presupuestoIdeacion } from "./generacion";
+import { Output, type TextPart } from "ai";
 import type { z } from "zod";
 import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -10,7 +11,7 @@ import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CACHE, CACHE_1H, opcionesAnthropic } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
@@ -170,7 +171,7 @@ export type ResultadoIdeador = {
 
 export async function contextoIdeador(proyecto: Proyecto) {
   // La referencia ocupa hasta el 30 % del presupuesto y lo subido el resto.
-  const presupuesto = await presupuestoExpediente();
+  const presupuesto = await presupuestoIdeacion();
   const referencia = await referenciaIdeacion(proyecto, proyecto.lineaInversion, Math.floor(presupuesto.maxTokens * 0.3));
 
   return { referencia, presupuesto: { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens } };
@@ -233,7 +234,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   return propagateAttributes(
     { traceName: "idear-perfil", sessionId: proyecto.id, tags: ["ideador", `ronda-${ronda}`] },
     async () => {
-      const resultado = await generateText({
+      const resultado = await generarIdea({
         model: elegido.modelo,
         instructions: INSTRUCCIONES,
         messages: [
