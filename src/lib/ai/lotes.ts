@@ -44,6 +44,23 @@ export function bloques(texto: string, { inicio, fin }: Segmento) {
 }
 
 /**
+ * Los mismos bloques que `bloques` con el texto entero, armados solo con el
+ * tramo `[inicio, fin)` que trajo Postgres. Null si el tramo no sirve para
+ * esa garantía: no vino, el texto no es el del plan (otra huella) o su largo
+ * no coincide con el de JavaScript (caracteres fuera del plano básico, como
+ * un emoji, corren las posiciones). Quien llama lee entonces el texto entero.
+ */
+export function bloquesDeTramo(
+  tramo: { huella: string | null; largo: number; texto: string } | undefined,
+  fuente: { huella: string; longitud: number },
+  parte: Segmento,
+) {
+  if (!tramo?.huella || tramo.huella !== fuente.huella || Number(tramo.largo) !== fuente.longitud) return null;
+  if (tramo.texto.length !== parte.fin - parte.inicio) return null;
+  return bloques(tramo.texto, { ...parte, inicio: 0, fin: parte.fin - parte.inicio });
+}
+
+/**
  * Descarta lo que no corresponde al lote o al catálogo en vez de fallar: con
  * muestreo determinista, reintentar devolvería la misma respuesta. Un segmento
  * sin respuesta queda sin evidencias y su soporte se sintetiza solo con el inicio.

@@ -1,8 +1,9 @@
 import "server-only";
 import { textosDeVersiones } from "@/features/proyectos/data/textos-de-versiones";
+import { tramosDeLote } from "@/features/proyectos/data/tramos-de-lote";
 import { conTextoGuardado, entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import { seleccionarEvidencias } from "@/lib/ai/leer-lote";
-import { bloques, dividirEnLotes, sintetizarTexto, type Hallazgo, type Segmento } from "@/lib/ai/lotes";
+import { bloques, bloquesDeTramo, dividirEnLotes, sintetizarTexto, type Hallazgo, type Segmento } from "@/lib/ai/lotes";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { limitesParaLotes, type DocumentoEntrada, type Presupuesto } from "@/lib/ai/partes-documento";
@@ -80,18 +81,24 @@ export async function leerLoteIdea(plan: Plan, lote: Segmento[], datos: Insumos,
     indicaciones, textoDecisiones(respuestas)].filter(Boolean).join(" ").slice(0, 6000);
   const ids = lote.map((s) => s.versionId);
   if (ids.some((id) => !documentos.some((d) => d.versionId === id))) throw new CambioExpediente();
-  const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
   const fuentes = ids.map((id) => plan.fuentes.find((f) => f.versionId === id)!);
   const primera = fuentes[0];
   if (primera.libro) {
+    // Un libro se recorre entero una sola vez: necesita todas sus filas.
     const { versionId, limite } = primera;
-    const indices = seleccionarFilas(verificarTexto(primera, textos.get(versionId)), consulta, limite);
+    const [guardado] = await textosDeVersiones([versionId]);
+    const indices = seleccionarFilas(verificarTexto(primera, guardado?.texto), consulta, limite);
     return { filas: [{ versionId, indices }], hallazgos: [], usage: null };
   }
+  // Solo el tramo de cada segmento. El texto entero, solo si el tramo no se puede verificar.
+  const tramos = await tramosDeLote(proyecto.id, lote);
+  const desdeTramo = lote.map((parte, i) => bloquesDeTramo(tramos.find((t) => t.indice === i), fuentes[i], parte));
+  const faltan = [...new Set(lote.filter((_, i) => !desdeTramo[i]).map((s) => s.versionId))];
+  const textos = new Map((await textosDeVersiones(faltan)).map((t) => [t.versionId, t.texto]));
   const segmentos = lote.map((parte, segmento) => {
     const fuente = fuentes[segmento];
-    const texto = verificarTexto(fuente, textos.get(parte.versionId));
-    return { segmento, nombre: fuente.nombre, bloques: bloques(texto, parte) };
+    const lista = desdeTramo[segmento] ?? bloques(verificarTexto(fuente, textos.get(parte.versionId)), parte);
+    return { segmento, nombre: fuente.nombre, bloques: lista };
   });
   const resultado = await seleccionarEvidencias({
     lote, segmentos, proyecto: consulta, catalogo: aspectos, model: (await modeloElegido("ideador", eleccion, "low")).modelo, functionId: "ideacion-leer-lote",

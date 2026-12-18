@@ -1,17 +1,22 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { huellaTexto } from "@/lib/ai/recuperacion";
 import { sinCopias } from "../domain/lectura";
 import { aplicarLectura, CambioExpediente, leerLoteIdea, planDeLectura } from "./lotes";
 
-const { textos, generar } = vi.hoisted(() => ({ textos: vi.fn(), generar: vi.fn() }));
+const { textos, tramos, generar } = vi.hoisted(() => ({ textos: vi.fn(), tramos: vi.fn(), generar: vi.fn() }));
 vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: textos }));
+vi.mock("@/features/proyectos/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({}));
 vi.mock("@/lib/storage", () => ({}));
 vi.mock("./agente-ideador", () => ({}));
 vi.mock("@/features/conversaciones/server/modelo-elegido", () => ({ modeloElegido: () => ({ modelo: {} }) }));
 vi.mock("@/lib/ai/models", () => ({ muestreoDeterminista: () => ({}) }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  tramos.mockResolvedValue([]);
+});
 
 const presupuesto = { maxTokens: 350_000, pdfComoArchivo: false, maxPaginasArchivo: 0, maxBytesArchivo: 0 };
 function entrada(nombre: string, texto: string): DocumentoEntrada {
@@ -75,5 +80,34 @@ it("selecciona filas de otra hoja al final de un XLSB, sin pagar IA por el catá
   expect(seleccion.extraido.texto).toContain("## Hoja: Cotización\nÍtem | Cantidad | Valor\n3 | 700 | 1500\nTotal | 1050000");
   expect(seleccion.extraido.texto!.length).toBeLessThanOrEqual(plan.fuentes[0].limite);
   textos.mockResolvedValue([{ versionId: "a", texto: libro + "cambio" }]);
+  await expect(leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones))).rejects.toThrow(CambioExpediente);
+});
+
+it("lee de Postgres solo el tramo de cada segmento y da los mismos bloques que con el texto entero", async () => {
+  const largos = ["x".repeat(9000) + "Matrícula de la sede", "y".repeat(7000) + "Cotización de portátiles"];
+  const entradas = largos.map((texto, i) => entrada(`soporte-${i}`, texto));
+  const plan = planDeLectura(entradas, ["a", "b"], { ...presupuesto, maxTokens: 2000 });
+  const porVersion: Record<string, string> = { a: largos[0], b: largos[1] };
+  const prompts: string[] = [];
+  generar.mockImplementation(({ prompt }: { prompt: string }) => {
+    prompts.push(prompt);
+    return { finishReason: "stop", totalUsage: { inputTokens: 1 }, output: { segmentos: [] } };
+  });
+  textos.mockImplementation((ids: string[]) => ids.map((versionId) => ({ versionId, texto: porVersion[versionId] })));
+  for (const lote of plan.lotes) await leerLoteIdea(plan, lote, datos(plan.versiones));
+  const conTextoEntero = [...prompts];
+  prompts.length = 0;
+  textos.mockClear();
+  tramos.mockImplementation((_: string, lote: { versionId: string; inicio: number; fin: number }[]) => lote.map((s, indice) => ({
+    indice, versionId: s.versionId, nombre: "", mimeType: "", huella: huellaTexto(porVersion[s.versionId]),
+    largo: porVersion[s.versionId].length, texto: porVersion[s.versionId].slice(s.inicio, s.fin),
+  })));
+  for (const lote of plan.lotes) await leerLoteIdea(plan, lote, datos(plan.versiones));
+  expect(prompts).toEqual(conTextoEntero);
+  expect(textos).not.toHaveBeenCalledWith(expect.arrayContaining(["a"]));
+
+  // Un tramo que no coincide con el plan (otra huella) obliga a leer el texto entero, que detecta el cambio.
+  tramos.mockResolvedValue([{ indice: 0, versionId: "a", nombre: "", mimeType: "", huella: "otra", largo: largos[0].length, texto: "" }]);
+  porVersion.a = largos[0] + "cambio";
   await expect(leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones))).rejects.toThrow(CambioExpediente);
 });

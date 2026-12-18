@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { aplicarLotes, ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "./lotes";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { huellaTexto } from "@/lib/ai/recuperacion";
 
-const { env, insumos, entradas, filas, generar, presupuesto } = vi.hoisted(() => ({
+const { env, insumos, entradas, filas, tramos, generar, presupuesto } = vi.hoisted(() => ({
   env: { IA_PROVEEDOR: "deepinfra" },
-  insumos: vi.fn(), entradas: vi.fn(), filas: vi.fn(), generar: vi.fn(),
+  insumos: vi.fn(), entradas: vi.fn(), filas: vi.fn(), tramos: vi.fn(), generar: vi.fn(),
   presupuesto: { maxTokens: 300_000, maxPaginasArchivo: 0, maxBytesArchivo: 0, pdfComoArchivo: false },
 }));
 vi.mock("@/env", () => ({ env }));
@@ -13,6 +14,7 @@ vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () =>
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: entradas }));
 vi.mock("../data/obtener-insumos", () => ({ obtenerInsumos: insumos }));
 vi.mock("../data/textos-lote", () => ({ textosLote: filas }));
+vi.mock("@/features/proyectos/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
 vi.mock("./huella", () => ({ huellaEvaluacion: () => "misma" }));
 vi.mock("./agente-evaluador", () => ({ contextoEvaluacion: () => ({ presupuesto }), priorizarDocumento: (d: DocumentoEntrada) => d }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
@@ -34,6 +36,7 @@ function preparar(n: number) {
 beforeEach(() => {
   env.IA_PROVEEDOR = "deepinfra";
   vi.clearAllMocks();
+  tramos.mockResolvedValue([]);
 });
 
 it("lee 222 soportes en lotes, recupera el cierre de todos y respeta el presupuesto final", async () => {
@@ -131,4 +134,37 @@ it("no falla el lote si el modelo cita bloques o códigos que no existen", async
   expect(hallazgos).toEqual([{ versionId: "0", desde: 11_000, codigo: "R1" }]);
   expect(warn).toHaveBeenCalledWith(expect.stringMatching(/2 evidencias descartadas/));
   warn.mockRestore();
+});
+
+it("lee solo el tramo de cada segmento con los mismos hallazgos, y el texto entero si el tramo no se verifica", async () => {
+  preparar(100);
+  const enteros = filas.getMockImplementation()!;
+  filas.mockImplementation((p: string, ids: string[]) => enteros(p, ids).map((f: object) => ({ ...f, nombre: "anexo.txt", mimeType: "text/plain" })));
+  generar.mockImplementation(({ prompt }: { prompt: string }) => {
+    const { segmentos } = JSON.parse(prompt) as { segmentos: { segmento: number }[] };
+    return { finishReason: "stop", totalUsage: { inputTokens: 1 },
+      output: { segmentos: segmentos.map(({ segmento }) => ({ segmento, evidencias: [{ bloque: 11, codigo: "R1" }] })) } };
+  });
+  const plan = (await planearLotes("p"))!;
+  const conTextoEntero = await leerLote("p", plan, plan.lotes[0]);
+  const prompt = generar.mock.calls[0][0].prompt;
+  const { documentos } = await insumos();
+  const texto = (id: string) => documentos[Number(id)].texto.texto as string;
+  tramos.mockImplementation((_: string, lote: { versionId: string; inicio: number; fin: number }[]) => lote.map((s, indice) => ({
+    indice, versionId: s.versionId, nombre: "anexo.txt", mimeType: "text/plain",
+    huella: huellaTexto(texto(s.versionId)), largo: texto(s.versionId).length, texto: texto(s.versionId).slice(s.inicio, s.fin),
+  })));
+  filas.mockClear();
+  generar.mockClear();
+  expect(await leerLote("p", plan, plan.lotes[0])).toEqual(conTextoEntero);
+  expect(generar.mock.calls[0][0].prompt).toBe(prompt);
+  expect(filas).not.toHaveBeenCalled();
+
+  // Un libro se lee entero: sus posiciones son del texto compactado.
+  tramos.mockImplementation((_: string, lote: { versionId: string }[]) => lote.map((s, indice) => ({
+    indice, versionId: s.versionId, nombre: "oferta.xlsx", mimeType: "", huella: huellaTexto(texto(s.versionId)),
+    largo: texto(s.versionId).length, texto: "",
+  })));
+  await leerLote("p", plan, plan.lotes[0]);
+  expect(filas).toHaveBeenCalled();
 });

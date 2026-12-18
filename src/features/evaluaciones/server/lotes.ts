@@ -10,8 +10,10 @@ import { entradasExpediente } from "@/features/proyectos/server/textos-expedient
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { obtenerInsumos } from "../data/obtener-insumos";
 import { textosLote } from "../data/textos-lote";
+import { tramosDeLote } from "@/features/proyectos/data/tramos-de-lote";
+import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { comprobacionesDelProyecto } from "../domain/comprobaciones";
-import { bloques, dividirEnLotes, sintetizarTexto, type Hallazgo, type Segmento } from "@/lib/ai/lotes";
+import { bloques, bloquesDeTramo, dividirEnLotes, sintetizarTexto, type Hallazgo, type Segmento } from "@/lib/ai/lotes";
 import { compactarEntradas, textoParaEvaluar } from "../domain/libro-compacto";
 import { contextoEvaluacion, priorizarDocumento } from "./agente-evaluador";
 import { huellaEvaluacion } from "./huella";
@@ -82,8 +84,22 @@ export async function planearLotes(proyectoId: string) {
 
 export async function leerLote(proyectoId: string, plan: PlanLotes, lote: Segmento[]) {
   if (env.IA_PROVEEDOR !== "deepinfra") throw new ExpedienteCambiadoError();
-  const filas = await textosLote(proyectoId, lote.map((s) => s.versionId));
+  // Solo el tramo de cada segmento. Los libros se compactan antes de partirse,
+  // así que sus posiciones no son del texto guardado: esos se leen enteros, como
+  // cualquier segmento cuyo tramo no se pueda verificar.
+  const tramos = await tramosDeLote(proyectoId, lote);
+  const desdeTramo = lote.map((parte, i) => {
+    const tramo = tramos.find((t) => t.indice === i);
+    const fuente = plan.fuentes.find((f) => f.versionId === parte.versionId);
+    if (!tramo || !fuente || esHojaDeCalculo(tramo.mimeType, tramo.nombre)) return null;
+    const lista = bloquesDeTramo(tramo, fuente, parte);
+    return lista && { nombre: tramo.nombre, bloques: lista };
+  });
+  const faltan = [...new Set(lote.filter((_, i) => !desdeTramo[i]).map((s) => s.versionId))];
+  const filas = faltan.length ? await textosLote(proyectoId, faltan) : [];
   const segmentos = lote.map((parte, segmento) => {
+    const leido = desdeTramo[segmento];
+    if (leido) return { segmento, ...leido };
     const doc = filas.find((d) => d.versionId === parte.versionId);
     const fuente = plan.fuentes.find((f) => f.versionId === parte.versionId);
     const texto = doc?.texto && textoParaEvaluar(doc, doc.texto).texto;
