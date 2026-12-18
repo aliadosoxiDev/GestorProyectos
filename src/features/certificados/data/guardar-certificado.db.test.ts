@@ -1,11 +1,17 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { certificados, documentos, versionesDocumento, type CertificadoRedactado } from "@/db/schema";
+import { certificados, documentos, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
 import { crearProyecto } from "@test/db/fixtures";
+import { agregarCertificado } from "./agregar-certificado";
+import { agregarPropuestos } from "./agregar-propuestos";
+import { descartarCertificado } from "./descartar-certificado";
+import { encolarCertificado } from "./encolar-certificado";
 import { guardarCertificado } from "./guardar-certificado";
+import { guardarPlanCertificados } from "./guardar-plan-certificados";
 import { listarCertificados } from "./listar-certificados";
-import { marcarCertificadoFallido } from "./marcar-certificado-fallido";
+import { listarPorRedactar } from "./listar-por-redactar";
+import { marcarCertificados } from "./marcar-certificados";
 import { obtenerInsumosCertificados } from "./obtener-insumos-certificados";
 import { obtenerProyectoCertificados } from "./obtener-proyecto-certificados";
 import { prepararCertificados } from "./preparar-certificados";
@@ -14,11 +20,10 @@ const contenido = { membrete: "[Membrete]", numerales: [] } as unknown as Certif
 
 const archivo = (proyectoId: string, nombre: string) => ({ nombre, storagePath: `${proyectoId}/${nombre}`, mimeType: "application/octet-stream", tamanoBytes: 10 });
 
-const redactado = (proyectoId: string, sufijo: string, conAnexo: boolean) => ({
+const redactado = (proyectoId: string, id: string, sufijo: string) => ({
   proyectoId,
-  tipo: "afectacion",
+  id,
   documento: archivo(proyectoId, `cert-${sufijo}.docx`),
-  anexo: conAnexo ? archivo(proyectoId, `anexo-${sufijo}.xlsx`) : null,
   contenido,
   pendientes: ["Número del decreto"],
   fuentes: ["Seguimiento_UNGRD_Sedes.xlsx"],
@@ -27,55 +32,101 @@ const redactado = (proyectoId: string, sufijo: string, conAnexo: boolean) => ({
   tokensSalida: 50,
 });
 
-describe("certificados contra Postgres", () => {
-  it("registra el Word y el anexo, y al rehacerlo les agrega una versión nueva", async () => {
+const FIJOS = ["afectacion", "unico"];
+const PROPUESTOS = ["alcalde", "etnico"];
+
+const anexo: FuenteAnexo = { titulo: "Anexo A", documento: "Seguimiento.xlsx", hoja: null, columnas: [{ titulo: "Sede", origen: "SEDE" }], complemento: null, columnaParaLaEntidad: null };
+
+const plan = (proyectoId: string, sufijo: string) => ({
+  proyectoId,
+  anexo,
+  archivo: archivo(proyectoId, `anexo-${sufijo}.xlsx`),
+  resumen: "306 sedes en 12 municipios.",
+  avisos: [],
+  modelo: "claude",
+  tokensEntrada: 10,
+  tokensSalida: 5,
+});
+
+describe("paquete de certificados contra Postgres", () => {
+  it("deja en cola los fijos y los propuestos, y lo que el equipo quitó no vuelve", async () => {
     const proyecto = await crearProyecto({ estado: "ideacion" });
-    await prepararCertificados({ proyectoId: proyecto.id, tipos: ["afectacion", "unico"], indicaciones: "ID MGA 1897046" });
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: "ID MGA 1897046" });
+    await agregarPropuestos({
+      proyectoId: proyecto.id,
+      filas: [
+        { tipo: "alcalde", ambito: "Apía", motivo: "21 sedes." },
+        { tipo: "alcalde", ambito: "Balboa", motivo: "9 sedes." },
+      ],
+      indicaciones: "ID MGA 1897046",
+    });
+    expect((await listarPorRedactar(proyecto.id)).map((f) => f.tipo).sort()).toEqual(["afectacion", "alcalde", "alcalde", "unico"]);
 
-    const primero = await guardarCertificado(redactado(proyecto.id, "uno", true));
-    expect(primero.versiones).toHaveLength(2);
+    const { certificados: lista } = await listarCertificados(proyecto.id);
+    const balboa = lista.find((c) => c.ambito === "Balboa")!;
+    expect(await descartarCertificado({ proyectoId: proyecto.id, id: balboa.id, descartado: true, tipos: PROPUESTOS })).toBe(true);
+    const unico = lista.find((c) => c.tipo === "unico")!;
+    expect(await descartarCertificado({ proyectoId: proyecto.id, id: unico.id, descartado: true, tipos: PROPUESTOS })).toBe(false);
 
-    await prepararCertificados({ proyectoId: proyecto.id, tipos: ["afectacion"], indicaciones: null });
-    const segundo = await guardarCertificado(redactado(proyecto.id, "dos", true));
+    // Al volver a lanzar el paquete, Hugo vuelve a proponer Balboa, pero el equipo lo quitó.
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: null });
+    await agregarPropuestos({ proyectoId: proyecto.id, filas: [{ tipo: "alcalde", ambito: "Balboa", motivo: "9 sedes." }], indicaciones: null });
+    expect((await listarPorRedactar(proyecto.id)).map((f) => f.id)).not.toContain(balboa.id);
+    expect(await encolarCertificado({ proyectoId: proyecto.id, id: balboa.id })).toBeNull();
 
-    const lista = await listarCertificados(proyecto.id);
+    // Si el equipo lo agrega, vuelve y queda en cola.
+    const devuelto = await agregarCertificado({ proyectoId: proyecto.id, tipo: "alcalde", ambito: "Balboa", indicaciones: null });
+    expect(devuelto.id).toBe(balboa.id);
+    expect((await listarPorRedactar(proyecto.id)).map((f) => f.id)).toContain(balboa.id);
+  });
+
+  it("registra el Word y, al rehacerlo, le agrega una versión nueva, y el anexo del plan queda en el expediente", async () => {
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: "ID MGA 1897046" });
+    const { certificados: lista } = await listarCertificados(proyecto.id);
     const afectacion = lista.find((c) => c.tipo === "afectacion")!;
-    expect(afectacion).toMatchObject({ estado: "listo", pendientes: ["Número del decreto"], fuentes: ["Seguimiento_UNGRD_Sedes.xlsx"], indicaciones: null });
-    expect(afectacion.documento?.nombre).toBe("cert-dos.docx");
-    expect(afectacion.anexo?.nombre).toBe("anexo-dos.xlsx");
-    expect(lista.find((c) => c.tipo === "unico")).toMatchObject({ estado: "pendiente", indicaciones: "ID MGA 1897046", documento: null });
 
-    const docs = await db.select({ id: documentos.id }).from(documentos).where(eq(documentos.proyectoId, proyecto.id));
-    expect(docs).toHaveLength(2);
-    const [fila] = await db.select().from(certificados).where(eq(certificados.tipo, "afectacion"));
+    const primero = await guardarCertificado(redactado(proyecto.id, afectacion.id, "uno"));
+    await encolarCertificado({ proyectoId: proyecto.id, id: afectacion.id });
+    const segundo = await guardarCertificado(redactado(proyecto.id, afectacion.id, "dos"));
+    expect(segundo.versiones).not.toContain(primero.versiones[0]);
+
+    const anexoUno = await guardarPlanCertificados(plan(proyecto.id, "uno"));
+    const anexoDos = await guardarPlanCertificados(plan(proyecto.id, "dos"));
+    expect(anexoUno.versiones).toHaveLength(1);
+
+    const paquete = await listarCertificados(proyecto.id);
+    expect(paquete.certificados.find((c) => c.id === afectacion.id)).toMatchObject({
+      estado: "listo",
+      pendientes: ["Número del decreto"],
+      documento: { nombre: "cert-dos.docx" },
+    });
+    expect(paquete.certificados.find((c) => c.tipo === "unico")).toMatchObject({ estado: "pendiente", indicaciones: "ID MGA 1897046", documento: null });
+    expect(paquete.plan).toMatchObject({ estado: "listo", resumen: "306 sedes en 12 municipios.", indicaciones: "ID MGA 1897046", anexo: { nombre: "anexo-dos.xlsx" } });
+
+    const [fila] = await db.select().from(certificados).where(eq(certificados.id, afectacion.id));
     const versiones = await db.select().from(versionesDocumento).where(eq(versionesDocumento.documentoId, fila.documentoId!));
     expect(versiones.map((v) => v.numero).sort()).toEqual([1, 2]);
-    expect(segundo.versiones).not.toContain(primero.versiones[0]);
+    const docs = await db.select({ id: documentos.id }).from(documentos).where(eq(documentos.proyectoId, proyecto.id));
+    expect(docs).toHaveLength(2);
+    expect(anexoDos.versiones[0]).not.toBe(anexoUno.versiones[0]);
   });
 
-  it("si alguien quitó el Word, crea otro, y sin anexo nuevo suelta el anterior", async () => {
-    const proyecto = await crearProyecto({ estado: "ideacion" });
-    await prepararCertificados({ proyectoId: proyecto.id, tipos: ["afectacion"], indicaciones: null });
-    await guardarCertificado(redactado(proyecto.id, "uno", true));
-    const [antes] = await listarCertificados(proyecto.id);
-    await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, antes.documento!.id));
-
-    await guardarCertificado(redactado(proyecto.id, "dos", false));
-
-    const [despues] = await listarCertificados(proyecto.id);
-    expect(despues.documento?.id).not.toBe(antes.documento!.id);
-    expect(despues.anexo).toBeNull();
-  });
-
-  it("marca el fallo sin quitar el documento y trae los insumos y la modalidad", async () => {
+  it("marca el fallo sin quitar el documento y trae los insumos con el plan y los pedidos", async () => {
     const proyecto = await crearProyecto({ estado: "expediente" });
-    await prepararCertificados({ proyectoId: proyecto.id, tipos: ["precios"], indicaciones: "usar el simulador" });
-    await marcarCertificadoFallido({ proyectoId: proyecto.id, tipo: "precios", error: "Sin red" });
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: ["precios"], indicaciones: "usar el simulador" });
+    const { certificados: [precios] } = await listarCertificados(proyecto.id);
+    await marcarCertificados({ proyectoId: proyecto.id, ids: [precios.id], estado: "fallido", error: "Sin red" });
 
-    const [fila] = await listarCertificados(proyecto.id);
+    const { certificados: [fila] } = await listarCertificados(proyecto.id);
     expect(fila).toMatchObject({ estado: "fallido", error: "Sin red" });
-    expect(await obtenerInsumosCertificados({ proyectoId: proyecto.id, tipo: "precios" })).toMatchObject({ indicaciones: "usar el simulador", idea: null, presupuesto: null });
-    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ modalidad: proyecto.modalidad, documentos: 0 });
+    expect(await obtenerInsumosCertificados({ proyectoId: proyecto.id, ids: [precios.id] })).toMatchObject({
+      plan: { indicaciones: "usar el simulador", anexo: null },
+      pedidos: [{ id: precios.id, tipo: "precios", ambito: "", indicaciones: "usar el simulador" }],
+      idea: null,
+      presupuesto: null,
+    });
+    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ modalidad: proyecto.modalidad, municipios: proyecto.municipios, documentos: 0 });
     expect(await obtenerProyectoCertificados(crypto.randomUUID())).toBeUndefined();
   });
 });

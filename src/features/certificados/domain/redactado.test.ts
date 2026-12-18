@@ -5,9 +5,12 @@ const numeral = (parrafos: string[], filas = 0) => ({ titulo: "PRIMERO", parrafo
 
 describe("certificadoSinCuerpo", () => {
   it("rechaza numerales vacíos o de una palabra y acepta texto o tabla", () => {
-    expect(certificadoSinCuerpo({ numerales: [] })).toBe(true);
-    expect(certificadoSinCuerpo({ numerales: [numeral(["", "Ver anexo."])] })).toBe(true);
-    expect(certificadoSinCuerpo({ numerales: [numeral([], 2)] })).toBe(false);
-    expect(certificadoSinCuerpo({ numerales: [numeral(["Que los precios del proyecto corresponden a los de la región."])] })).toBe(false);
+    const sin = { introduccion: [] };
+    expect(certificadoSinCuerpo({ ...sin, numerales: [] })).toBe(true);
+    expect(certificadoSinCuerpo({ ...sin, numerales: [numeral(["", "Ver anexo."])] })).toBe(true);
+    expect(certificadoSinCuerpo({ ...sin, numerales: [numeral([], 2)] })).toBe(false);
+    expect(certificadoSinCuerpo({ ...sin, numerales: [{ ...numeral([]), tablaDeDatos: "T1" }] })).toBe(false);
+    expect(certificadoSinCuerpo({ ...sin, numerales: [numeral(["Que los precios del proyecto corresponden a los de la región."])] })).toBe(false);
+    expect(certificadoSinCuerpo({ introduccion: ["Conociendo su experiencia en el mercado, solicitamos su propuesta económica."], numerales: [] })).toBe(false);
   });
 });

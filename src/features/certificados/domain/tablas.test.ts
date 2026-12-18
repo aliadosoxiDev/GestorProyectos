@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { ColumnaTablaDeDatos, TablaDeDatos } from "@/db/schema";
+import { armarTablaDeDatos, cifra, type Fuente } from "./tablas";
+
+const anexo: Fuente = {
+  columnas: ["No.", "Municipio", "Institución educativa", "Código DANE sede", "Sede", "Zona", "Matrícula", "Habitabilidad"],
+  filas: [
+    [1, "Apía", "IE SANTO TOMAS", "166045000023", "SE PRINCIPAL", "URBANA", 453, "Habitable (Verde)"],
+    [2, "Apía", "IE SANTO TOMAS", "166045000287", "SE SANTA INES", "URBANA", 18, "Uso restringido (Amarillo)"],
+    [3, "Apía", "CE JORDANIA", "266045000681", "SE JORDANIA", "RURAL", 30, null],
+    [4, "Balboa", "IE TAMBORES", "266075000022", "SE TAMBORES", "RURAL", 1200, "No habitable (Rojo)"],
+  ],
+};
+
+const col = (titulo: string, tipo: ColumnaTablaDeDatos["tipo"], columna: string | null = null, valores: string[] | null = null): ColumnaTablaDeDatos => ({ titulo, tipo, columna, valores });
+
+const spec = (s: Partial<TablaDeDatos>): TablaDeDatos => ({ origen: null, filtro: [], agruparPor: [], ordenarPor: [], columnas: [], total: false, ...s });
+
+describe("armarTablaDeDatos", () => {
+  it("agrupa por municipio y establecimiento, cuenta por zona, suma la matrícula y cierra con el total", () => {
+    const tabla = armarTablaDeDatos(
+      anexo,
+      spec({
+        agruparPor: ["Municipio", "Institución educativa"],
+        columnas: [
+          col("Municipio", "valor", "Municipio"),
+          col("Establecimiento", "valor", "Institución educativa"),
+          col("Sedes", "contar"),
+          col("Urbanas", "contarSi", "Zona", ["Urbana"]),
+          col("Rurales", "contarSi", "Zona", ["Rural"]),
+          col("Matrícula", "sumar", "Matrícula"),
+        ],
+        total: true,
+      }),
+      "",
+    );
+    expect(tabla).toEqual({
+      columnas: ["Municipio", "Establecimiento", "Sedes", "Urbanas", "Rurales", "Matrícula"],
+      filas: [
+        ["Apía", "CE JORDANIA", "1", "0", "1", "30"],
+        ["Apía", "IE SANTO TOMAS", "2", "2", "0", "471"],
+        ["Balboa", "IE TAMBORES", "1", "0", "1", "1.200"],
+        ["Total", "", "4", "2", "2", "1.701"],
+      ],
+      filasDeDatos: 4,
+    });
+  });
+
+  it("filtra por el ámbito del documento sin importar tildes, numera y deja columnas para la entidad", () => {
+    const tabla = armarTablaDeDatos(
+      anexo,
+      spec({
+        filtro: [{ columna: "municipio", valores: ["{ambito}"] }],
+        ordenarPor: ["Sede"],
+        columnas: [col("No.", "numero"), col("Sede", "valor", "Sede"), col("Código DANE sede", "valor", "Código DANE sede"), col("Docentes", "vacia")],
+      }),
+      "APIA",
+    );
+    expect(tabla).toMatchObject({
+      filas: [
+        ["1", "SE JORDANIA", "266045000681", "[ ]"],
+        ["2", "SE PRINCIPAL", "166045000023", "[ ]"],
+        ["3", "SE SANTA INES", "166045000287", "[ ]"],
+      ],
+      filasDeDatos: 3,
+    });
+  });
+
+  it("cuenta valores distintos y las celdas vacías como (vacío)", () => {
+    const tabla = armarTablaDeDatos(
+      anexo,
+      spec({
+        agruparPor: ["Municipio"],
+        columnas: [col("Municipio", "valor", "Municipio"), col("Establecimientos", "distintos", "Institución educativa"), col("Sin concepto", "contarSi", "Habitabilidad", ["(vacío)"])],
+        total: true,
+      }),
+      "",
+    );
+    expect(tabla).toMatchObject({ filas: [["Apía", "2", "1"], ["Balboa", "1", "0"], ["Total", "3", "1"]] });
+  });
+
+  it("dice qué columnas no existen y cuáles hay", () => {
+    expect(armarTablaDeDatos(anexo, spec({ columnas: [col("X", "valor", "Coordenadas")] }), "")).toEqual({
+      error: expect.stringMatching(/Coordenadas.*Columnas: No\., Municipio/),
+    });
+  });
+});
+
+describe("cifra", () => {
+  it("lee números y cifras escritas en formato colombiano o inglés", () => {
+    expect(cifra(12)).toBe(12);
+    expect(cifra("1.534")).toBe(1534);
+    expect(cifra("30.216")).toBe(30216);
+    expect(cifra("12,5")).toBe(12.5);
+    expect(cifra("5.108863")).toBeCloseTo(5.108863);
+    expect(cifra("SE 12")).toBeNull();
+  });
+});

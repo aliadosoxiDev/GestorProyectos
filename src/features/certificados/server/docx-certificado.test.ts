@@ -5,7 +5,7 @@ import type { CertificadoRedactado } from "@/db/schema";
 import { parrafosDocx } from "@/lib/documentos/docx";
 import { descargarDocumento } from "@/lib/storage";
 import type { DocumentoExpediente } from "@/db/expediente";
-import { anexoDelExpediente, herramientasAnexo, lectorDeLibros, libroAnexo } from "./anexo-excel";
+import { anexoDelExpediente, armadorDeTablas, herramientasAnexo, herramientasTablas, lectorDeLibros, libroAnexo } from "./anexo-excel";
 
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 import { anchosColumnas, docxCertificado, trozos } from "./docx-certificado";
@@ -33,9 +33,8 @@ const certificado: CertificadoRedactado = {
     },
   ],
   cierre: ["Se expide a solicitud de la UT."],
-  firma: { nombre: "[NOMBRE COMPLETO]", cargo: "Gobernador de Risaralda", entidad: "Departamento de Risaralda" },
+  firmas: [{ nombre: "[NOMBRE COMPLETO]", cargo: "Gobernador de Risaralda", entidad: "Departamento de Risaralda" }],
   notaParaLaEntidad: "Validar 69 sedes.",
-  anexo: null,
 };
 
 describe("docxCertificado", () => {
@@ -57,6 +56,26 @@ describe("docxCertificado", () => {
     expect(documento).toContain('<w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">[día]</w:t>');
     expect(await zip.file("word/footer1.xml")!.async("string")).toContain("Proyecto ID MGA 1897046");
     expect(await zip.file("word/header1.xml")!.async("string")).toContain("Membrete de la Gobernación");
+  });
+
+  it("pone dos firmas lado a lado, las secciones después de la firma y omite el renglón de revisión si se pide", async () => {
+    const cotizacion: CertificadoRedactado = {
+      ...certificado,
+      titulo: "SOLICITUD DE COTIZACIÓN",
+      referencia: { etiqueta: "ASUNTO", texto: "Propuesta económica de computadores." },
+      verbo: "",
+      firmas: [
+        { nombre: "[NOMBRE COMPLETO]", cargo: "Secretario(a) de Planeación Municipal", entidad: "Municipio de Mistrató" },
+        { nombre: "[NOMBRE COMPLETO]", cargo: "Autoridad étnica", entidad: "[Resguardo]" },
+      ],
+      despuesDeFirma: [{ titulo: "ELEMENTOS REQUERIDOS", seccion: true, parrafos: [], tabla: null, notas: [], vinetas: ["Garantía mínima de [tres (3)] años."] }],
+    };
+    const bytes = await docxCertificado(cotizacion, "Proyecto", { revision: false });
+    const textos = (await parrafosDocx(bytes)).map((p) => p.texto);
+    expect(textos).toEqual(expect.arrayContaining(["SOLICITUD DE COTIZACIÓN", "ASUNTO: Propuesta económica de computadores.", "Autoridad étnica", "ELEMENTOS REQUERIDOS"]));
+    expect(textos.indexOf("ELEMENTOS REQUERIDOS")).toBeGreaterThan(textos.indexOf("Autoridad étnica"));
+    expect(textos.some((t) => t.startsWith("Proyectó"))).toBe(false);
+    expect(textos).not.toContain("CERTIFICA");
   });
 
   it("separa los marcadores y reparte el ancho de las columnas sin pasarse", () => {
@@ -113,5 +132,42 @@ describe("herramientasAnexo", () => {
     const armado = await anexoDelExpediente(definido()!, leer);
     expect(armado).toMatchObject({ filas: 1, avisos: [] });
     expect(descargarDocumento).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("herramientasTablas", () => {
+  const libro = () => {
+    const l = XLSX.utils.book_new();
+    const filas = [["Notas del diagnóstico"], ["MUNICIPIO", "SEDE", "INDIGENAS"], ["Mistrató", "SE GETE", 20], ["MISTRATO", "SE CITABARA", 5], ["Apía", "SE GUARNE", 0]];
+    XLSX.utils.book_append_sheet(l, XLSX.utils.aoa_to_sheet(filas), "Encuesta");
+    return new Uint8Array(XLSX.write(l, { type: "array", bookType: "xlsx" }));
+  };
+  const documentos = [{ id: "d2", nombre: "Encuestas.xlsx", storagePath: "p/e.xlsx" }] as DocumentoExpediente[];
+  const opciones = { toolCallId: "1", messages: [], context: {} };
+
+  it("arma una tabla sobre un libro, filtrada por el ámbito, y la vuelve a armar para otro ámbito", async () => {
+    vi.mocked(descargarDocumento).mockReset().mockImplementation(async () => libro());
+    const leer = lectorDeLibros(documentos);
+    const { herramientas, tablas } = herramientasTablas(leer, null);
+    const spec = {
+      origen: { documento: "Encuestas.xlsx", hoja: null },
+      filtro: [{ columna: "MUNICIPIO", valores: ["{ambito}"] }],
+      agruparPor: [],
+      ordenarPor: ["SEDE"],
+      columnas: [
+        { titulo: "Sede", tipo: "valor" as const, columna: "SEDE", valores: null },
+        { titulo: "Indígenas", tipo: "sumar" as const, columna: "INDIGENAS", valores: null },
+      ],
+      total: true,
+    };
+    const prueba = await herramientas.armarTabla.execute!({ ...spec, ambitoDePrueba: "Mistrató" }, opciones);
+    expect(prueba).toMatchObject({ id: "T1", filas: [["SE CITABARA", "5"], ["SE GETE", "20"], ["Total", "25"]] });
+    expect(tablas().T1).toEqual(spec);
+
+    const sinAnexo = await herramientas.armarTabla.execute!({ ...spec, origen: null, ambitoDePrueba: null }, opciones);
+    expect(sinAnexo).toEqual({ error: expect.stringContaining("no tiene anexo") });
+
+    const otra = await armadorDeTablas(leer, null)(tablas().T1, "Apía");
+    expect(otra).toMatchObject({ filas: [["SE GUARNE", "0"], ["Total", "0"]] });
   });
 });

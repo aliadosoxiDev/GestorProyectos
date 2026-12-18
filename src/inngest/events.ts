@@ -137,11 +137,25 @@ export const formatosSolicitados = eventType("formatos/solicitados", {
   }),
 });
 
-/** Se pide a Hugo que redacte con el expediente los certificados de la entidad territorial de un proyecto. */
+/**
+ * Se pide a Hugo el paquete de certificados de un proyecto. Con `planificar`
+ * primero prepara el paquete (anexo y documentos propuestos) y después redacta
+ * todo lo que quedó en cola. Sin él, redacta solo los documentos `ids`.
+ */
 export const certificadosSolicitados = eventType("certificados/solicitados", {
   schema: z.object({
     proyectoId: z.uuid(),
-    tipos: z.array(z.string()).min(1),
+    planificar: z.boolean(),
+    ids: z.array(z.uuid()),
+  }),
+});
+
+/** Hugo redacta los documentos de un tipo del paquete: lee una vez y escribe cada uno. */
+export const certificadosTipoSolicitado = eventType("certificados/tipo-solicitado", {
+  schema: z.object({
+    proyectoId: z.uuid(),
+    tipo: z.string(),
+    ids: z.array(z.uuid()).min(1),
   }),
 });
 

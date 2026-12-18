@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FuenteAnexo } from "@/db/schema";
-import { armarAnexo, claveEncabezado, contarAnexo, encabezadosDelLibro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
+import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
 
 const seguimiento: Hoja = {
   nombre: "Hoja1",
@@ -89,21 +89,15 @@ describe("encabezadosDelLibro", () => {
   });
 });
 
-describe("contarAnexo", () => {
-  const tabla = { titulo: "A", columnas: ["No.", "Municipio", "Soporte"], avisos: [], filas: [[1, "APIA", "Localizado"], [2, "APIA", null], [3, "BALBOA", "Localizado"]] };
-
-  it("cuenta por grupo y por valor, con el total", () => {
-    expect(contarAnexo(tabla, "municipio", "Soporte")).toEqual({
+describe("fuenteDeLibro", () => {
+  it("toma la tabla donde están las columnas pedidas, con todas sus columnas y sin totales", () => {
+    expect(fuenteDeLibro([resumen, seguimiento], null, ["SEDE"])).toEqual({
+      columnas: ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"],
       filas: [
-        { grupo: "APIA", total: 2, porValor: { Localizado: 1, "(vacío)": 1 } },
-        { grupo: "BALBOA", total: 1, porValor: { Localizado: 1, "(vacío)": 0 } },
+        ["APIA", "166045000123", "SE GUARNE", "No habitable (Rojo)"],
+        ["BALBOA", "266075000456", "SE LA BODEGA", "Habitable (Verde)"],
       ],
-      total: { total: 3, porValor: { Localizado: 2, "(vacío)": 1 } },
     });
-    expect(contarAnexo(tabla, null, null)).toEqual({ filas: [{ grupo: "Total", total: 3, porValor: {} }], total: { total: 3, porValor: {} } });
-  });
-
-  it("avisa si la columna no existe", () => {
-    expect(contarAnexo(tabla, "Sede", null)).toEqual({ error: expect.stringContaining("Columnas: No., Municipio, Soporte") });
+    expect(fuenteDeLibro([seguimiento], null, ["NADA"])).toEqual({ error: expect.stringContaining("NADA") });
   });
 });

@@ -1,20 +1,32 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { certificados } from "@/db/schema";
+import { certificados, planesCertificados } from "@/db/schema";
 
 /**
- * Deja en pendiente los certificados que Hugo va a redactar, con las
- * indicaciones del equipo. Si uno ya tenía documento, lo conserva hasta que el
- * nuevo lo reemplace.
+ * Deja en cola el paquete del proyecto: el plan, que Hugo vuelve a preparar,
+ * los documentos que van siempre y los que ya estaban en el paquete, con las
+ * indicaciones del equipo. Los que el equipo quitó no se tocan. Si uno ya
+ * tenía documento, lo conserva hasta que el nuevo lo reemplace.
  */
-export async function prepararCertificados({ proyectoId, tipos, indicaciones }: { proyectoId: string; tipos: readonly string[]; indicaciones: string | null }) {
-  if (tipos.length === 0) return;
-  await db
-    .insert(certificados)
-    .values(tipos.map((tipo) => ({ proyectoId, tipo, indicaciones })))
-    .onConflictDoUpdate({
-      target: [certificados.proyectoId, certificados.tipo],
-      set: { estado: "pendiente", indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` },
-    });
+export async function prepararCertificados({ proyectoId, fijos, indicaciones }: { proyectoId: string; fijos: readonly string[]; indicaciones: string | null }) {
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(planesCertificados)
+      .values({ proyectoId, indicaciones })
+      .onConflictDoUpdate({
+        target: planesCertificados.proyectoId,
+        set: { estado: "pendiente", indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` },
+      });
+    if (fijos.length > 0) {
+      await tx
+        .insert(certificados)
+        .values(fijos.map((tipo) => ({ proyectoId, tipo, ambito: "", indicaciones })))
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(certificados)
+      .set({ estado: "pendiente", indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` })
+      .where(and(eq(certificados.proyectoId, proyectoId), eq(certificados.descartado, false)));
+  });
 }

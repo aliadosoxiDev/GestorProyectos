@@ -1,0 +1,74 @@
+import "server-only";
+import { rutaDocumento, subirArchivo } from "@/lib/storage";
+import { agregarPropuestos } from "../data/agregar-propuestos";
+import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
+import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
+import { ambitoNormalizado, esDepartamental, tipoCertificado } from "../domain/catalogo";
+import type { SalidaPlan } from "../schemas";
+import { planificarConHugo } from "./agente-planificador";
+import { anexoDelExpediente, lectorDeLibros } from "./anexo-excel";
+
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * Los documentos que Hugo propuso y sí aplican: tipos que se proponen, sin
+ * alcaldes si el proyecto es de un municipio, con el municipio como está en
+ * la ficha y sin repetidos.
+ */
+export function propuestosValidos(propuestos: SalidaPlan["propuestos"], proyecto: { entidad: string | null; municipios: readonly string[] }) {
+  const departamental = esDepartamental(proyecto);
+  const vistos = new Set<string>();
+  return propuestos.flatMap((p) => {
+    const tipo = tipoCertificado(p.tipo);
+    if (!tipo?.propuesto || (tipo.id === "alcalde" && !departamental)) return [];
+    const ambito = tipo.alcance === "municipio" ? ambitoNormalizado(p.ambito, proyecto.municipios) : p.ambito.trim().replace(/\s+/g, " ");
+    const clave = `${tipo.id}|${ambito.toLowerCase()}`;
+    if (!ambito || vistos.has(clave)) return [];
+    vistos.add(clave);
+    return [{ tipo: tipo.id, ambito, motivo: p.motivo.trim() }];
+  });
+}
+
+/** El nombre del archivo del anexo, sin caracteres que estorben en la ruta. */
+const nombreAnexo = (titulo: string) => `${titulo.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "Anexo A"}.xlsx`;
+
+/**
+ * Hugo prepara el paquete: define el anexo compartido, que queda en el
+ * expediente, y suma al paquete los documentos que propone. Devuelve las
+ * versiones creadas para extraer su texto.
+ */
+export async function planificarCertificados(insumos: InsumosCertificados) {
+  const { proyecto, documentos, plan } = insumos;
+  const leerLibro = lectorDeLibros(documentos);
+  const hugo = await planificarConHugo({ insumos, leerLibro });
+
+  const avisos: string[] = [];
+  let archivo: { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number } | null = null;
+  if (!hugo.anexo) {
+    avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
+  } else {
+    const armado = await anexoDelExpediente(hugo.anexo, leerLibro);
+    if ("error" in armado) {
+      avisos.push(armado.error);
+    } else {
+      avisos.push(...armado.avisos);
+      const nombre = nombreAnexo(hugo.anexo.titulo);
+      const storagePath = rutaDocumento(proyecto.id, nombre);
+      await subirArchivo(storagePath, armado.bytes, XLSX_MIME);
+      archivo = { nombre, storagePath, mimeType: XLSX_MIME, tamanoBytes: armado.bytes.byteLength };
+    }
+  }
+
+  const guardado = await guardarPlanCertificados({
+    proyectoId: proyecto.id,
+    anexo: archivo ? hugo.anexo : null,
+    archivo,
+    resumen: hugo.resumen,
+    avisos,
+    modelo: hugo.modelo,
+    tokensEntrada: hugo.usage.entrada,
+    tokensSalida: hugo.usage.salida,
+  });
+  await agregarPropuestos({ proyectoId: proyecto.id, filas: propuestosValidos(hugo.propuestos, proyecto), indicaciones: plan?.indicaciones ?? null });
+  return guardado;
+}

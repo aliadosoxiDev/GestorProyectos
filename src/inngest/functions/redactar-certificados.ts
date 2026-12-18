@@ -1,22 +1,24 @@
 import { NonRetriableError } from "inngest";
-import { marcarCertificadoFallido } from "@/features/certificados/data/marcar-certificado-fallido";
-import { marcarCertificadoRedactando } from "@/features/certificados/data/marcar-certificado-redactando";
+import { listarPorRedactar } from "@/features/certificados/data/listar-por-redactar";
+import { marcarCertificados } from "@/features/certificados/data/marcar-certificados";
+import { marcarPlanCertificados } from "@/features/certificados/data/marcar-plan-certificados";
 import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
 import { tipoCertificado } from "@/features/certificados/domain/catalogo";
-import { redactarCertificado } from "@/features/certificados/server/redactar-certificado";
+import { planificarCertificados } from "@/features/certificados/server/planificar-certificados";
+import type { LecturaCertificado } from "@/features/certificados/server/agente-certificador";
+import { escribirYGuardarCertificado, leerTipoCertificado } from "@/features/certificados/server/redactar-certificado";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { certificadosSolicitados, documentoRegistrado } from "../events";
+import { certificadosSolicitados, certificadosTipoSolicitado, documentoRegistrado } from "../events";
+
+const mensajeDe = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * Hugo redacta con el expediente los certificados que debe firmar la entidad
- * territorial (afectación, planeación, precios, único) y los deja en el
- * expediente con su anexo. No depende de la etapa del proyecto: usa lo que
- * haya.
- *
- * Cada certificado es un paso durable y corren a la vez: si uno falla, Inngest
- * reintenta solo ese, y si se agotan los intentos queda fallido sin tumbar a
- * los demás.
+ * El paquete de certificados que firma la entidad territorial, redactado por
+ * Hugo con el expediente sin depender de la etapa. Con `planificar`, Hugo
+ * primero define el anexo compartido y propone los documentos que dependen
+ * del expediente. Después cada tipo se redacta en su propia función, a la vez:
+ * si uno falla no tumba a los demás.
  */
 export const redactarCertificadosFn = inngest.createFunction(
   {
@@ -26,33 +28,108 @@ export const redactarCertificadosFn = inngest.createFunction(
     concurrency: { key: "event.data.proyectoId", limit: 1 },
   },
   async ({ event, step }) => {
-    const { proyectoId, tipos } = event.data;
+    const { proyectoId, planificar } = event.data;
+
+    if (planificar) {
+      const plan = await step
+        .run("planificar", async () => {
+          await marcarPlanCertificados({ proyectoId, estado: "redactando" });
+          const insumos = await obtenerInsumosCertificados({ proyectoId });
+          if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+          try {
+            return await planificarCertificados(insumos);
+          } finally {
+            await flushTelemetria();
+          }
+        })
+        // Sin plan se redactan igual los que van siempre, sin anexo.
+        .catch(async (err: unknown) => {
+          await step.run("plan-fallido", () => marcarPlanCertificados({ proyectoId, estado: "fallido", error: mensajeDe(err) }));
+          return null;
+        });
+      if (plan?.versiones.length) {
+        await step.sendEvent("extraer-anexo", plan.versiones.map((versionId) => documentoRegistrado.create({ versionId })));
+      }
+    }
+
+    const porRedactar = planificar ? await step.run("por-redactar", () => listarPorRedactar(proyectoId)) : null;
+    const ids = porRedactar ? porRedactar.map((f) => f.id) : event.data.ids;
+    const tipos = porRedactar ?? (await step.run("tipos", async () => (await obtenerInsumosCertificados({ proyectoId, ids }))?.pedidos ?? []));
+
+    const porTipo = new Map<string, string[]>();
+    for (const f of tipos) if (ids.includes(f.id)) porTipo.set(f.tipo, [...(porTipo.get(f.tipo) ?? []), f.id]);
+    if (porTipo.size > 0) {
+      await step.sendEvent(
+        "redactar-tipos",
+        [...porTipo].map(([tipo, idsTipo]) => certificadosTipoSolicitado.create({ proyectoId, tipo, ids: idsTipo })),
+      );
+    }
+    return { proyectoId, tipos: Object.fromEntries([...porTipo].map(([t, i]) => [t, i.length])) };
+  },
+);
+
+/**
+ * Los documentos de un tipo: Hugo lee una vez el expediente (los doce
+ * alcaldes comparten la lectura) y escribe cada documento en un paso propio,
+ * con la lectura en caché. Si un documento agota sus reintentos queda
+ * fallido sin detener a los demás.
+ */
+export const redactarCertificadosTipoFn = inngest.createFunction(
+  {
+    id: "redactar-certificados-tipo",
+    triggers: [certificadosTipoSolicitado],
+    retries: 2,
+    concurrency: { key: "event.data.proyectoId", limit: 3 },
+  },
+  async ({ event, step }) => {
+    const { proyectoId, tipo: idTipo, ids } = event.data;
+    const tipo = tipoCertificado(idTipo);
+    if (!tipo) {
+      await step.run("tipo-desconocido", () => marcarCertificados({ proyectoId, ids, estado: "fallido", error: `No existe el documento ${idTipo}` }));
+      return { proyectoId, listos: 0, fallidos: ids.length };
+    }
+
+    const insumosDe = async () => {
+      const insumos = await obtenerInsumosCertificados({ proyectoId, ids });
+      if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+      return insumos;
+    };
+
+    const lectura = await step
+      .run("leer", async () => {
+        await marcarCertificados({ proyectoId, ids, estado: "redactando" });
+        try {
+          return await leerTipoCertificado({ insumos: await insumosDe(), tipo });
+        } finally {
+          await flushTelemetria();
+        }
+      })
+      .catch(async (err: unknown) => {
+        await step.run("lectura-fallida", () => marcarCertificados({ proyectoId, ids, estado: "fallido", error: mensajeDe(err) }));
+        return null;
+      });
+    if (!lectura) return { proyectoId, listos: 0, fallidos: ids.length };
 
     const resultados = await Promise.all(
-      tipos.map((id) =>
+      ids.map((id) =>
         step
-          .run(`redactar-${id}`, async () => {
-            const tipo = tipoCertificado(id);
-            if (!tipo) throw new NonRetriableError(`No existe el certificado ${id}`);
-            await marcarCertificadoRedactando({ proyectoId, tipo: id });
-            const insumos = await obtenerInsumosCertificados({ proyectoId, tipo: id });
-            if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+          .run(`escribir-${id}`, async () => {
             try {
-              return await redactarCertificado({ insumos, tipo });
+              // La lectura vuelve del paso como JSON: los mensajes del SDK son JSON, así que llegan iguales.
+              return await escribirYGuardarCertificado({ insumos: await insumosDe(), tipo, id, lectura: lectura as unknown as LecturaCertificado });
             } finally {
               await flushTelemetria();
             }
           })
           .catch(async (err: unknown) => {
-            const mensaje = err instanceof Error ? err.message : String(err);
-            await step.run(`fallo-${id}`, () => marcarCertificadoFallido({ proyectoId, tipo: id, error: mensaje }));
+            await step.run(`fallo-${id}`, () => marcarCertificados({ proyectoId, ids: [id], estado: "fallido", error: mensajeDe(err) }));
             return null;
           }),
       ),
     );
 
     const versiones = resultados.flatMap((r) => r?.versiones ?? []);
-    // El texto se extrae como el de cualquier subida, para que el chat y el evaluador lean los certificados.
+    // El texto se extrae como el de cualquier subida, para que el chat y el evaluador lean los documentos.
     if (versiones.length > 0) {
       await step.sendEvent("extraer-textos", versiones.map((versionId) => documentoRegistrado.create({ versionId })));
     }

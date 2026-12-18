@@ -1,0 +1,122 @@
+import type { TablaCertificado, TablaDeDatos } from "@/db/schema";
+import { claveEncabezado, type Valor } from "./anexo";
+
+/** Filas con su encabezado: el anexo del proyecto o una tabla de un libro del expediente. */
+export type Fuente = { columnas: readonly string[]; filas: readonly (readonly Valor[])[] };
+
+/** Lo que se pone en una celda que la entidad debe llenar. */
+const VACIA = "[ ]";
+
+const AMBITO = /\{ambito\}/gi;
+
+const numero = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
+
+/** El número de una celda: un número, o un texto como "1.534" o "12,5". Null si no es cifra. */
+export function cifra(v: Valor): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$|^-?\d+\.\d+$/.test(t)) return null;
+  // Con coma decimal o puntos de miles se lee en formato colombiano. Un solo punto con decimales, en formato inglés.
+  if (/^-?\d+\.\d+$/.test(t) && !/^-?\d{1,3}\.\d{3}$/.test(t)) return Number(t);
+  return Number(t.replace(/\./g, "").replace(",", "."));
+}
+
+/** Una celda como texto para el Word: fechas en día, mes y año, y lo demás tal cual. */
+function texto(v: Valor): string {
+  if (v === null || v === undefined) return "";
+  if (v instanceof Date) return new Intl.DateTimeFormat("es-CO", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(v);
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  return String(v).trim();
+}
+
+/** Clave de comparación de un valor: el mismo municipio con o sin tilde, o el mismo código como número o texto, coinciden. */
+const clave = (v: Valor) => claveEncabezado(v === null || v === undefined || String(v).trim() === "" ? "(vacío)" : typeof v === "number" ? String(v) : (v as string));
+
+const comparar = new Intl.Collator("es", { numeric: true, sensitivity: "base" }).compare;
+
+export type TablaArmada = TablaCertificado & { filasDeDatos: number };
+
+/**
+ * Arma la tabla con las filas de la fuente: filtra (con `{ambito}` cambiado
+ * por el municipio o el grupo del documento), agrupa, cuenta y suma, y agrega
+ * la fila de total. Así las cifras del certificado cuadran con la fuente.
+ */
+export function armarTablaDeDatos(fuente: Fuente, spec: TablaDeDatos, ambito: string): TablaArmada | { error: string } {
+  const indices = new Map(fuente.columnas.map((c, i) => [claveEncabezado(c), i]));
+  const faltan = new Set<string>();
+  const pos = (columna: string | null) => {
+    const i = columna === null ? undefined : indices.get(claveEncabezado(columna));
+    if (i === undefined) faltan.add(columna ?? "(sin columna)");
+    return i ?? -1;
+  };
+
+  const filtros = spec.filtro.map((f) => ({
+    i: pos(f.columna),
+    valores: new Set(f.valores.map((v) => clave(v.replace(AMBITO, ambito)))),
+  }));
+  const grupo = spec.agruparPor.map(pos);
+  const orden = spec.ordenarPor.map(pos);
+  const columnas = spec.columnas.map((c) => ({
+    ...c,
+    i: c.tipo === "contar" || c.tipo === "numero" || c.tipo === "vacia" ? -1 : pos(c.columna),
+    valores: new Set((c.valores ?? []).map((v) => clave(v.replace(AMBITO, ambito)))),
+  }));
+  if (faltan.size > 0) return { error: `La fuente no tiene las columnas ${[...faltan].join(", ")}. Columnas: ${fuente.columnas.join(", ")}.` };
+  if (columnas.length === 0) return { error: "La tabla no tiene columnas." };
+
+  const filas = fuente.filas.filter((f) => filtros.every(({ i, valores }) => valores.has(clave(f[i]))));
+  const ordenar = (a: readonly Valor[], b: readonly Valor[]) => {
+    for (const i of orden) {
+      const c = comparar(texto(a[i]), texto(b[i]));
+      if (c !== 0) return c;
+    }
+    return 0;
+  };
+
+  // Sin agrupar, cada fila de la fuente es un grupo de una fila.
+  let grupos: (readonly Valor[])[][];
+  if (grupo.length === 0) {
+    grupos = [...filas].sort(ordenar).map((f) => [f]);
+  } else {
+    const porClave = new Map<string, (readonly Valor[])[]>();
+    for (const f of filas) {
+      const k = grupo.map((i) => clave(f[i])).join("|");
+      porClave.set(k, [...(porClave.get(k) ?? []), f]);
+    }
+    grupos = [...porClave.values()].sort((a, b) => {
+      for (const i of [...grupo, ...orden]) {
+        const c = comparar(texto(a[0][i]), texto(b[0][i]));
+        if (c !== 0) return c;
+      }
+      return 0;
+    });
+  }
+
+  const calcular = (c: (typeof columnas)[number], filasGrupo: readonly (readonly Valor[])[], n: number): string => {
+    switch (c.tipo) {
+      case "valor":
+        return texto(filasGrupo[0]?.[c.i]);
+      case "numero":
+        return String(n);
+      case "contar":
+        return numero.format(filasGrupo.length);
+      case "contarSi":
+        return numero.format(filasGrupo.filter((f) => c.valores.has(clave(f[c.i]))).length);
+      case "sumar":
+        return numero.format(filasGrupo.reduce((s, f) => s + (cifra(f[c.i]) ?? 0), 0));
+      case "distintos":
+        return numero.format(new Set(filasGrupo.map((f) => clave(f[c.i]))).size);
+      case "vacia":
+        return VACIA;
+    }
+  };
+
+  const cuerpo = grupos.map((g, k) => columnas.map((c) => calcular(c, g, k + 1)));
+  if (spec.total && cuerpo.length > 0) {
+    const total = columnas.map((c) => (c.tipo === "valor" || c.tipo === "numero" ? "" : calcular(c, filas, 0)));
+    total[0] = "Total";
+    cuerpo.push(total);
+  }
+  return { columnas: columnas.map((c) => c.titulo), filas: cuerpo, filasDeDatos: filas.length };
+}

@@ -1,0 +1,106 @@
+import "server-only";
+import { propagateAttributes } from "@langfuse/tracing";
+import { generateText, isStepCount, Output, type ModelMessage, type ToolSet } from "ai";
+import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
+import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
+import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
+import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import type { FuenteAnexo } from "@/db/schema";
+import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
+import { CERTIFICADOS_OXI_R, esDepartamental } from "../domain/catalogo";
+import { planCertificadosSchema, type SalidaPlan } from "../schemas";
+import { contextoProyecto, INSTRUCCIONES_HUGO } from "./agente-certificador";
+import { herramientasAnexo, type lectorDeLibros } from "./anexo-excel";
+
+const MAX_PASOS = 24;
+
+const MAX_REANUDACIONES = 2;
+
+/** Lo que va en el anexo del proyecto: una sola relación que usan todos los documentos del paquete. */
+const GUIA_ANEXO = `El anexo del proyecto es una sola relación en Excel de los activos o sedes beneficiarias que usan todos los documentos del paquete: el certificado de afectación, el de la secretaría del sector, los de los alcaldes y los de plan de vida. Defínelo con definirAnexo sobre el libro del expediente que tenga una fila por activo o sede (el seguimiento de la UNGRD, la base de sedes, la matriz del diagnóstico), con estas columnas si están: municipio, establecimiento o institución, su código DANE, el código DANE de la sede, sede, zona (urbana o rural), matrícula o población, coordenadas, estado del soporte de afectación, habitabilidad, nivel de daño, fecha de visita, entidad que evaluó, documento de soporte y lo pendiente. Si otro libro completa cada fila (coordenadas, matrícula, población étnica), agrégalo como complemento con una columna clave que identifique la fila en los dos (un código, no un nombre). Deja al final una columna vacía para que la entidad valide cada fila. Título: "Anexo A. Relación de ... y estado de afectación".`;
+
+function pedidoPlan(insumos: InsumosCertificados) {
+  const { proyecto } = insumos;
+  const propuestos = CERTIFICADOS_OXI_R.filter((t) => t.propuesto);
+  return [
+    "=== TU TAREA: PREPARAR EL PAQUETE DE DOCUMENTOS ===",
+    "Antes de redactar, define el anexo del proyecto y propone qué documentos del paquete van según lo que muestra el expediente.",
+    GUIA_ANEXO,
+    "Van siempre, no los listes: certificado de afectación, de planeación, de precios y único.",
+    "Estos dependen del expediente. Propón cada uno que aplique, con su ámbito y el motivo con la cifra o el documento:",
+    ...propuestos.map((t) => `- ${t.id} (${t.nombre}): ${t.cuando}`),
+    esDepartamental(proyecto)
+      ? `La entidad territorial es el departamento: propón un certificado del alcalde por cada municipio con activos del proyecto, con el nombre como está en la ficha (${proyecto.municipios.join(", ") || "sin municipios en la ficha"}).`
+      : "La entidad territorial es el municipio: no propongas certificados de alcalde, porque el alcalde ya firma como representante legal.",
+    "Para el de plan de vida o etnodesarrollo busca la población étnica por municipio (encuestas diagnósticas, SIMAT, resguardos) y cuéntala con contarEnAnexo o calcularTablasExpediente. No lo propongas sin una cifra que lo sustente.",
+    "Para las cotizaciones mira el presupuesto y el documento técnico: un grupo por tipo de proveedor de los bienes con ficha técnica.",
+  ].join("\n");
+}
+
+export type PlanDeHugo = SalidaPlan & { anexo: FuenteAnexo | null; modelo: string; usage: { entrada: number; salida: number } };
+
+/**
+ * Hugo prepara el paquete: lee el expediente, define el anexo compartido con
+ * las herramientas del Excel y propone los documentos que dependen del
+ * expediente (secretaría del sector, alcaldes, plan de vida, cotizaciones).
+ */
+export async function planificarConHugo({ insumos, leerLibro }: { insumos: InsumosCertificados; leerLibro: ReturnType<typeof lectorDeLibros> }): Promise<PlanDeHugo> {
+  const { proyecto, documentos } = insumos;
+  const anexo = herramientasAnexo(leerLibro);
+  const herramientas: ToolSet = {
+    ...herramientasBusquedaExpediente(expedienteBuscable(documentos)),
+    leerDocumentoExpediente: herramientaLeerDocumento(documentos),
+    ...herramientasReferencia({ modalidad: proyecto.modalidad }),
+    calcular: herramientaCalcular,
+    ...anexo.herramientas,
+  };
+
+  return propagateAttributes({ traceName: "planificar-certificados", sessionId: proyecto.id, tags: ["certificados", "plan"] }, async () => {
+    const usage = { entrada: 0, salida: 0 };
+    const sumar = (u: { inputTokens?: number; outputTokens?: number }) => {
+      usage.entrada += u.inputTokens ?? 0;
+      usage.salida += u.outputTokens ?? 0;
+    };
+    const mensajes: ModelMessage[] = [{ role: "user", content: `${await contextoProyecto(insumos)}\n\n${pedidoPlan(insumos)}` }];
+
+    for (let intento = 0; intento <= MAX_REANUDACIONES; intento++) {
+      const lectura = await generateText({
+        model: await modelo("formulador"),
+        instructions: INSTRUCCIONES_HUGO,
+        messages: mensajes,
+        tools: herramientas,
+        stopWhen: isStepCount(MAX_PASOS),
+        maxOutputTokens: 12_000,
+        providerOptions: opcionesAnthropic({ effort: "medium" }),
+        telemetry: { functionId: "planificar-certificados-lectura" },
+      });
+      sumar(lectura.totalUsage);
+      mensajes.push(...lectura.response.messages);
+      if (lectura.rawFinishReason !== "pause_turn") break;
+    }
+
+    const salida = await generateText({
+      model: await modelo("formulador"),
+      instructions: INSTRUCCIONES_HUGO,
+      messages: [
+        ...mensajes,
+        {
+          role: "user",
+          content:
+            "Terminaste de leer. Entrega lo que propones para el paquete. Solo documentos que el expediente sustenta, con el ámbito como está en la ficha y el motivo con la cifra. El anexo es el que quedó definido con definirAnexo.",
+        },
+      ],
+      tools: herramientas,
+      toolChoice: "none",
+      output: Output.object({ schema: planCertificadosSchema }),
+      maxOutputTokens: 6_000,
+      providerOptions: opcionesAnthropic({ effort: "low" }),
+      telemetry: { functionId: "planificar-certificados" },
+    });
+    sumar(salida.totalUsage);
+    if (salida.finishReason !== "stop") throw new Error(`El plan terminó con finishReason=${salida.finishReason}`);
+
+    return { ...salida.output, anexo: anexo.definido(), modelo: await nombreModelo("formulador"), usage };
+  });
+}

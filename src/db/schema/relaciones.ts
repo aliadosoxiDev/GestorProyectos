@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { certificados } from "./certificados";
+import { certificados, planesCertificados } from "./certificados";
 import { conversaciones, mensajesChat } from "./conversaciones";
 import { documentos, versionesDocumento } from "./documentos";
 import { archivosDrive, carpetasDrive } from "./drive";
@@ -26,6 +26,7 @@ export const proyectosRelations = relations(proyectos, ({ one, many }) => ({
   formulaciones: many(formulaciones),
   formatos: many(formatosLlenados),
   certificados: many(certificados),
+  planCertificados: one(planesCertificados),
   presupuesto: one(presupuestos),
   conversaciones: many(conversaciones),
   hilos: many(hilos),
@@ -129,7 +130,11 @@ export const mensajesChatRelations = relations(mensajesChat, ({ one }) => ({
 export const certificadosRelations = relations(certificados, ({ one }) => ({
   proyecto: one(proyectos, { fields: [certificados.proyectoId], references: [proyectos.id] }),
   documento: one(documentos, { fields: [certificados.documentoId], references: [documentos.id], relationName: "certificado" }),
-  anexo: one(documentos, { fields: [certificados.anexoDocumentoId], references: [documentos.id], relationName: "anexoCertificado" }),
+}));
+
+export const planesCertificadosRelations = relations(planesCertificados, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [planesCertificados.proyectoId], references: [proyectos.id] }),
+  anexo: one(documentos, { fields: [planesCertificados.anexoDocumentoId], references: [documentos.id], relationName: "anexoCertificados" }),
 }));
 
 export const formatosLlenadosRelations = relations(formatosLlenados, ({ one }) => ({

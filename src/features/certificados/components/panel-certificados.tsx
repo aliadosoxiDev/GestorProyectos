@@ -1,56 +1,68 @@
-import { AlertCircle, CheckCircle2, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleDashed, Clock, Download, Loader2, PencilLine, Table2 } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
-import type { CertificadoListado } from "../data/listar-certificados";
-import type { TipoCertificado } from "../domain/catalogo";
-import { certificadosEnProceso } from "../domain/estados";
-import { RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
-
-type Fila = { tipo: TipoCertificado; certificado: CertificadoListado | null };
+import type { CertificadoListado, PaqueteCertificados, PlanListado } from "../data/listar-certificados";
+import { firmaCertificado, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
+import { paqueteEnProceso } from "../domain/estados";
+import { AgregarCertificado, QuitarCertificado, RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
 
 const LINK_DESCARGA =
   "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10";
 
+function Descarga({ proyectoId, documento, etiqueta }: { proyectoId: string; documento: { id: string; nombre: string }; etiqueta: string }) {
+  return (
+    <a href={`/api/proyectos/${proyectoId}/documentos/${documento.id}`} className={LINK_DESCARGA} title={`Descargar ${documento.nombre}`}>
+      <Download size={13} />
+      {etiqueta}
+    </a>
+  );
+}
+
 /**
- * Los certificados que la entidad territorial debe firmar, redactados por Hugo
- * con lo que hay en el expediente. Cada uno se descarga en Word, con su anexo
- * en Excel si lo lleva, y muestra lo que la entidad debe completar.
+ * El paquete de documentos que firma la entidad territorial, redactado por
+ * Hugo con lo que hay en el expediente: el anexo compartido, los
+ * certificados que van siempre y los que Hugo propone (la secretaría del
+ * sector, los alcaldes, los de plan de vida, las cotizaciones), que el equipo
+ * puede quitar o agregar. Cada uno se descarga en Word con lo que falta.
  */
 export function PanelCertificados({
   proyectoId,
   tipos,
   motivo,
-  certificados,
+  paquete,
+  municipios,
   tieneDocumentos,
 }: {
   proyectoId: string;
   tipos: readonly TipoCertificado[];
   motivo: string | null;
-  certificados: CertificadoListado[];
+  paquete: PaqueteCertificados;
+  municipios: readonly string[];
   tieneDocumentos: boolean;
 }) {
   if (motivo) return <Aviso>{motivo}</Aviso>;
 
-  const filas: Fila[] = tipos.map((tipo) => ({ tipo, certificado: certificados.find((c) => c.tipo === tipo.id) ?? null }));
-  const activo = certificadosEnProceso(certificados);
-  const redactando = filas.filter((f) => f.certificado?.estado === "redactando");
-  const total = filas.length;
-  const listos = filas.filter((f) => f.certificado?.estado === "listo").length;
-  const terminados = filas.filter((f) => f.certificado?.estado === "listo" || f.certificado?.estado === "fallido").length;
-  const enCurso = filas.filter((f) => f.certificado?.estado === "pendiente" || f.certificado?.estado === "redactando").length;
-  const indicaciones = certificados.find((c) => c.indicaciones)?.indicaciones ?? null;
+  const { plan, certificados } = paquete;
+  const activos = certificados.filter((c) => !c.descartado);
+  const activo = paqueteEnProceso(paquete);
+  const planificando = plan?.estado === "pendiente" || plan?.estado === "redactando";
+  const redactando = activos.filter((c) => c.estado === "redactando");
+  const listos = activos.filter((c) => c.estado === "listo").length;
+  const terminados = activos.filter((c) => c.estado === "listo" || c.estado === "fallido").length;
   const ninguno = certificados.length === 0;
 
   const etiqueta =
-    redactando.length === 1
-      ? `Hugo está leyendo el expediente para el ${redactando[0].tipo.nombre.toLowerCase()}…`
-      : redactando.length > 1
-        ? `Hugo está redactando ${redactando.length} certificados a la vez…`
-        : "Hugo está preparando los certificados…";
+    activo && planificando
+      ? "Hugo está armando el anexo y decidiendo qué documentos van…"
+      : redactando.length === 1
+        ? `Hugo está redactando el ${nombreDe(tipos, redactando[0]).toLowerCase()}…`
+        : redactando.length > 1
+          ? `Hugo está redactando ${redactando.length} documentos…`
+          : "Hugo está preparando los documentos…";
 
   return (
     <div className="space-y-4">
@@ -70,11 +82,11 @@ export function PanelCertificados({
           {activo ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
               <Loader2 size={12} className="animate-spin" />
-              {terminados} de {terminados + enCurso} listos
+              {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} listos`}
             </span>
           ) : (
             <div className="min-w-64 flex-1 sm:max-w-md">
-              <RedactarCertificados proyectoId={proyectoId} primeraVez={ninguno} indicacionesPrevias={indicaciones} />
+              <RedactarCertificados proyectoId={proyectoId} primeraVez={ninguno} indicacionesPrevias={plan?.indicaciones ?? null} />
             </div>
           )}
         </div>
@@ -92,25 +104,46 @@ export function PanelCertificados({
               className="font-medium text-slate-900 dark:text-slate-100"
             />
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cada certificado tarda unos minutos: Hugo busca, lee las tablas y cuenta en el expediente antes de escribir.
+              Hugo lee el expediente una vez por tipo de documento y después escribe cada uno. Los de varios municipios salen a la vez.
             </p>
           </div>
         ) : (
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {ninguno
-              ? "Hugo lee el expediente, cuenta en las tablas y redacta cada certificado como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo para que lo complete antes de firmar."
-              : `${listos} de ${total} certificados en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
+              ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y redacta cada uno como lo pide la ART. Lo que solo sabe la entidad queda resaltado en amarillo."
+              : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
           </p>
         )}
 
-        <ul className="space-y-1.5 pt-1">
-          {filas.map((f) => (
-            <FilaCertificado key={f.tipo.id} proyectoId={proyectoId} fila={f} activo={activo} />
-          ))}
-        </ul>
+        {plan && <PlanDelPaquete proyectoId={proyectoId} plan={plan} />}
+
+        <div className="space-y-4 pt-1">
+          {tipos.map((tipo) =>
+            tipo.propuesto ? (
+              <GrupoPropuesto
+                key={tipo.id}
+                proyectoId={proyectoId}
+                tipo={tipo}
+                filas={certificados.filter((c) => c.tipo === tipo.id)}
+                municipios={municipios}
+                planListo={plan?.estado === "listo"}
+                activo={activo}
+              />
+            ) : (
+              <ul key={tipo.id}>
+                <FilaCertificado proyectoId={proyectoId} tipo={tipo} certificado={activos.find((c) => c.tipo === tipo.id) ?? null} activo={activo} />
+              </ul>
+            ),
+          )}
+        </div>
       </div>
     </div>
   );
+}
+
+function nombreDe(tipos: readonly TipoCertificado[], c: CertificadoListado) {
+  const tipo = tipos.find((t) => t.id === c.tipo);
+  return tipo ? nombreCertificado(tipo, c.ambito) : "documento";
 }
 
 function Aviso({ children }: { children: React.ReactNode }) {
@@ -122,16 +155,106 @@ function Aviso({ children }: { children: React.ReactNode }) {
   );
 }
 
-function FilaCertificado({ proyectoId, fila, activo }: { proyectoId: string; fila: Fila; activo: boolean }) {
-  const { tipo, certificado: c } = fila;
-  const redactando = c?.estado === "redactando";
-  const descarga = (d: { id: string; nombre: string }, etiqueta: string) => (
-    <a href={`/api/proyectos/${proyectoId}/documentos/${d.id}`} className={LINK_DESCARGA} title={`Descargar ${d.nombre}`}>
-      <Download size={13} />
-      {etiqueta}
-    </a>
+/** El anexo compartido y lo que Hugo le dice al equipo sobre el paquete. */
+function PlanDelPaquete({ proyectoId, plan }: { proyectoId: string; plan: PlanListado }) {
+  if (plan.estado === "pendiente" || plan.estado === "redactando") return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2.5 dark:border-white/8 dark:bg-white/[0.03]">
+      <div className="flex flex-wrap items-center gap-3">
+        <Table2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{plan.anexo?.nombre.replace(/\.xlsx$/i, "") ?? "Anexo del proyecto"}</p>
+          {plan.estado === "fallido" ? (
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
+              <AlertCircle size={12} className="shrink-0" />
+              Hugo no pudo preparar el paquete. {plan.error ?? ""}
+            </p>
+          ) : (
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {plan.anexo ? "La relación que usan todos los documentos. La entidad la valida en la última columna." : "Sin anexo. Los documentos se redactaron con los libros del expediente."}
+            </p>
+          )}
+        </div>
+        {plan.anexo && <Descarga proyectoId={proyectoId} documento={plan.anexo} etiqueta="Excel" />}
+      </div>
+      {(plan.resumen || plan.avisos.length > 0) && (
+        <div className="ml-8 space-y-1 text-xs text-slate-600 dark:text-slate-300">
+          {plan.resumen && <p>{plan.resumen}</p>}
+          {plan.avisos.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4 text-amber-700 dark:text-amber-300">
+              {plan.avisos.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
+}
 
+/** Los documentos de un tipo que Hugo propone: uno por municipio, secretaría o grupo. */
+function GrupoPropuesto({
+  proyectoId,
+  tipo,
+  filas,
+  municipios,
+  planListo,
+  activo,
+}: {
+  proyectoId: string;
+  tipo: TipoCertificado;
+  filas: CertificadoListado[];
+  municipios: readonly string[];
+  planListo: boolean;
+  activo: boolean;
+}) {
+  const activos = filas.filter((c) => !c.descartado);
+  const quitados = filas.filter((c) => c.descartado);
+  const usados = new Set(activos.map((c) => c.ambito));
+  const opciones = tipo.alcance === "municipio" ? municipios.filter((m) => !usados.has(m)) : null;
+
+  return (
+    <section className="space-y-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          {tipo.plural ?? tipo.nombre}
+          {activos.length > 1 && <span className="ml-1.5 font-normal tabular-nums">{activos.length}</span>}
+        </h3>
+        {!activo && <AgregarCertificado proyectoId={proyectoId} tipo={tipo.id} alcance={tipo.alcance} opciones={opciones} />}
+      </div>
+      {activos.length > 0 ? (
+        <ul className="space-y-1.5">
+          {activos.map((c) => (
+            <FilaCertificado key={c.id} proyectoId={proyectoId} tipo={tipo} certificado={c} activo={activo} />
+          ))}
+        </ul>
+      ) : (
+        <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+          {planListo ? "Hugo no lo propuso con lo que hay en el expediente." : "Hugo decide si va al leer el expediente."}
+        </p>
+      )}
+      {quitados.length > 0 && (
+        <details className="px-1">
+          <summary className="cursor-pointer list-none text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+            {quitados.length === 1 ? "1 quitado por el equipo" : `${quitados.length} quitados por el equipo`}
+          </summary>
+          <ul className="mt-1.5 space-y-1">
+            {quitados.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
+                <span>{nombreCertificado(tipo, c.ambito)}</span>
+                {!activo && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar={false} />}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function FilaCertificado({ proyectoId, tipo, certificado: c, activo }: { proyectoId: string; tipo: TipoCertificado; certificado: CertificadoListado | null; activo: boolean }) {
+  const redactando = c?.estado === "redactando";
   return (
     <li
       className={cn(
@@ -144,16 +267,19 @@ function FilaCertificado({ proyectoId, fila, activo }: { proyectoId: string; fil
       <div className="flex flex-wrap items-center gap-3">
         <IconoDocumento nombre="x.docx" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{tipo.nombre}</p>
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{nombreCertificado(tipo, c?.ambito ?? "")}</p>
           <Estado certificado={c} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {c?.documento && descarga(c.documento, "Word")}
-          {c?.anexo && descarga(c.anexo, "Anexo")}
-          {c && !activo && <RehacerCertificado proyectoId={proyectoId} tipo={tipo.id} indicaciones={c.indicaciones} />}
+          {c?.documento && <Descarga proyectoId={proyectoId} documento={c.documento} etiqueta="Word" />}
+          {c && !activo && <RehacerCertificado proyectoId={proyectoId} certificadoId={c.id} />}
+          {c && !activo && tipo.propuesto && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar />}
         </div>
       </div>
-      <p className="ml-9 text-xs text-slate-500 dark:text-slate-400">{tipo.firma === "representante" ? "Lo firma el representante legal de la entidad." : "Lo firma la secretaría de planeación."}</p>
+      <p className="ml-9 text-xs text-slate-500 dark:text-slate-400">
+        {firmaCertificado(tipo)}
+        {c?.motivo && tipo.propuesto && <span className="ml-1">{c.motivo}</span>}
+      </p>
       {c?.estado === "listo" && (c.pendientes.length > 0 || c.fuentes.length > 0) && (
         <details className="group ml-9">
           <summary className="cursor-pointer list-none text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
@@ -166,9 +292,7 @@ function FilaCertificado({ proyectoId, fila, activo }: { proyectoId: string; fil
               ))}
             </ul>
           )}
-          {c.fuentes.length > 0 && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Documentos que leyó Hugo: {c.fuentes.join(", ")}.</p>
-          )}
+          {c.fuentes.length > 0 && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Documentos que leyó Hugo: {c.fuentes.join(", ")}.</p>}
         </details>
       )}
     </li>

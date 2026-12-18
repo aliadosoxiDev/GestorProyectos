@@ -1,6 +1,6 @@
 import "server-only";
 import JSZip from "jszip";
-import type { CertificadoRedactado, TablaCertificado } from "@/db/schema";
+import type { CertificadoRedactado, FirmaCertificado, NumeralCertificado, TablaCertificado } from "@/db/schema";
 import { escaparXml } from "@/lib/documentos/xml";
 
 /**
@@ -138,15 +138,70 @@ function recuadroNota(nota: string) {
 /** Una tabla cuya última fila empieza por "Total" se imprime con esa fila en negrita. */
 const terminaEnTotal = (t: TablaCertificado) => /^total/i.test(t.filas.at(-1)?.[0]?.trim() ?? "");
 
-function cuerpo(c: CertificadoRedactado): string {
+function numerales(lista: readonly NumeralCertificado[]): string[] {
+  const partes: string[] = [];
+  for (const n of lista) {
+    const [primero, ...resto] = n.parrafos;
+    const tituloTexto = n.titulo.trim();
+    if (n.seccion && tituloTexto) {
+      partes.push(texto(tituloTexto, { negrita: true, alineacion: "center", antes: 240, despues: 120, mantenerConSiguiente: true }));
+      if (primero) partes.push(texto(primero));
+    } else {
+      const titulo = tituloTexto ? run(`${tituloTexto} `, { negrita: true }) : "";
+      const sigueTabla = Boolean(n.tabla) && resto.length === 0;
+      if (titulo || primero) partes.push(parrafo(titulo + runs(primero ?? ""), { mantenerConSiguiente: sigueTabla || !primero }));
+    }
+    for (const p of resto) partes.push(texto(p));
+    if (n.tabla && n.tabla.columnas.length) partes.push(tabla(n.tabla, { tam: n.tabla.columnas.length > 5 ? 8 : 9, ultimaEsTotal: terminaEnTotal(n.tabla) }));
+    for (const p of n.notas) partes.push(texto(p));
+    for (const v of n.vinetas) partes.push(parrafo(run("•\t") + runs(v), { sangria: 720, colgante: 360 }));
+  }
+  return partes;
+}
+
+const LINEA_FIRMA = "______________________________________";
+
+/** Una firma, o dos lado a lado en una tabla sin bordes. */
+function firmas(lista: readonly FirmaCertificado[]): string {
+  const bloque = (f: FirmaCertificado, alineacion: "left" | "center") =>
+    [
+      texto(LINEA_FIRMA, { alineacion, despues: 0 }),
+      texto(f.nombre, { negrita: true, alineacion, despues: 0 }),
+      texto(f.cargo, { alineacion, despues: 0 }),
+      texto(f.entidad, { alineacion, despues: 0 }),
+    ].join("");
+  const espacio = parrafo("", { despues: 720 });
+  if (lista.length < 2) return espacio + (lista[0] ? bloque(lista[0], "left") : "") + parrafo("", { despues: 240 });
+  const ancho = Math.floor(ANCHO / lista.length);
+  const celdas = lista
+    .map((f) => `<w:tc><w:tcPr><w:tcW w:w="${ancho}" w:type="dxa"/></w:tcPr>${bloque(f, "center")}</w:tc>`)
+    .join("");
+  return (
+    espacio +
+    `<w:tbl><w:tblPr><w:tblW w:w="${ANCHO}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>` +
+    `<w:tblGrid>${lista.map(() => `<w:gridCol w:w="${ancho}"/>`).join("")}</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${celdas}</w:tr></w:tbl>` +
+    parrafo("", { despues: 240 })
+  );
+}
+
+export type OpcionesDocx = {
+  /** El renglón de Proyectó, Revisó y Aprobó de la entidad. No va en una carta a un proveedor. */
+  revision?: boolean;
+};
+
+function cuerpo(c: CertificadoRedactado, { revision = true }: OpcionesDocx): string {
   const partes: string[] = [];
   if (c.notaParaLaEntidad.trim()) partes.push(recuadroNota(c.notaParaLaEntidad));
+  if (c.titulo?.trim()) partes.push(texto(c.titulo, { negrita: true, tam: 12, alineacion: "center", despues: 240 }));
   partes.push(texto(c.lugarYFecha, { alineacion: "left", despues: 240 }));
 
   if (c.destinatario.length) partes.push(texto(c.destinatario.join("\n"), { alineacion: "left", despues: 240 }));
-  if (c.referencia) partes.push(parrafo(run("Referencia: ", { negrita: true }) + runs(c.referencia), { alineacion: "left", despues: 240 }));
+  if (c.referencia?.texto.trim()) {
+    const etiqueta = c.referencia.etiqueta.trim().replace(/:$/, "") || "Referencia";
+    partes.push(parrafo(run(`${etiqueta}: `, { negrita: true }) + runs(c.referencia.texto), { alineacion: "left", despues: 240 }));
+  }
 
-  const verbo = () => texto(c.verbo, { negrita: true, tam: 12, alineacion: "center", antes: 120, despues: 240 });
+  const verbo = () => (c.verbo.trim() ? texto(c.verbo, { negrita: true, tam: 12, alineacion: "center", antes: 120, despues: 240 }) : "");
   if (c.quienCertifica.trim()) partes.push(texto(c.quienCertifica, { negrita: true, tam: 12, alineacion: "center", antes: 120, despues: 60 }));
   if (!c.verboDespuesDeFicha) partes.push(verbo());
 
@@ -154,25 +209,12 @@ function cuerpo(c: CertificadoRedactado): string {
   if (c.ficha.length) partes.push(tabla({ columnas: ["Dato", "Detalle"], filas: c.ficha.map((f) => [f.dato, f.detalle]) }, { tam: 9 }));
   if (c.verboDespuesDeFicha) partes.push(verbo());
 
-  for (const n of c.numerales) {
-    const [primero, ...resto] = n.parrafos;
-    const titulo = n.titulo.trim() ? run(`${n.titulo.trim()} `, { negrita: true }) : "";
-    if (titulo || primero) partes.push(parrafo(titulo + runs(primero ?? ""), { mantenerConSiguiente: Boolean(n.tabla) && resto.length === 0 }));
-    for (const p of resto) partes.push(texto(p));
-    if (n.tabla && n.tabla.columnas.length) partes.push(tabla(n.tabla, { tam: n.tabla.columnas.length > 5 ? 8 : 9, ultimaEsTotal: terminaEnTotal(n.tabla) }));
-    for (const p of n.notas) partes.push(texto(p));
-    for (const v of n.vinetas) partes.push(parrafo(run("•\t") + runs(v), { sangria: 720, colgante: 360 }));
-  }
-
+  partes.push(...numerales(c.numerales));
   for (const p of c.cierre) partes.push(texto(p, { antes: 120 }));
 
-  // Espacio para la firma.
-  partes.push(parrafo("", { despues: 720 }));
-  partes.push(texto("______________________________________", { alineacion: "left", despues: 0 }));
-  partes.push(texto(c.firma.nombre, { negrita: true, alineacion: "left", despues: 0 }));
-  partes.push(texto(c.firma.cargo, { alineacion: "left", despues: 0 }));
-  partes.push(texto(c.firma.entidad, { alineacion: "left", despues: 360 }));
-  partes.push(texto("Proyectó: [nombre y cargo]     Revisó: [nombre y cargo]     Aprobó: [nombre y cargo]", { tam: 8, alineacion: "left" }));
+  partes.push(firmas(c.firmas));
+  if (revision) partes.push(texto("Proyectó: [nombre y cargo]     Revisó: [nombre y cargo]     Aprobó: [nombre y cargo]", { tam: 8, alineacion: "left" }));
+  if (c.despuesDeFirma?.length) partes.push(...numerales(c.despuesDeFirma));
   return partes.join("");
 }
 
@@ -227,9 +269,9 @@ function pie(linea: string) {
 }
 
 /** El Word del certificado. `pieDePagina` identifica el proyecto en cada página. */
-export async function docxCertificado(c: CertificadoRedactado, pieDePagina: string): Promise<Uint8Array> {
+export async function docxCertificado(c: CertificadoRedactado, pieDePagina: string, opciones: OpcionesDocx = {}): Promise<Uint8Array> {
   const documento =
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${cuerpo(c)}` +
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${cuerpo(c, opciones)}` +
     `<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/>` +
     `<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1247" w:left="1418" w:header="709" w:footer="567" w:gutter="0"/></w:sectPr>` +
     "</w:body></w:document>";

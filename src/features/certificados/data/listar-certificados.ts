@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { certificados } from "@/db/schema";
+import { certificados, planesCertificados } from "@/db/schema";
 
 const columnasDocumento = {
   columns: { id: true, nombre: true, eliminadoEn: true },
@@ -13,15 +13,27 @@ type DocumentoFila = { id: string; nombre: string; eliminadoEn: Date | null; ver
 /** Un documento que alguien quitó del expediente ya no es del certificado. */
 const vigente = (d: DocumentoFila) => (d && !d.eliminadoEn && d.versionActual ? { id: d.id, nombre: d.nombre, ...d.versionActual } : null);
 
-/** Los certificados del proyecto con el Word y el anexo que dejaron en el expediente. */
+/** El paquete del proyecto: el plan con su anexo y cada documento con el Word que dejó en el expediente. */
 export async function listarCertificados(proyectoId: string) {
-  const filas = await db.query.certificados.findMany({
-    where: eq(certificados.proyectoId, proyectoId),
-    orderBy: [asc(certificados.createdAt)],
-    columns: { contenido: false },
-    with: { documento: columnasDocumento, anexo: columnasDocumento },
-  });
-  return filas.map(({ documento, anexo, ...c }) => ({ ...c, documento: vigente(documento), anexo: vigente(anexo) }));
+  const [filas, plan] = await Promise.all([
+    db.query.certificados.findMany({
+      where: eq(certificados.proyectoId, proyectoId),
+      orderBy: [asc(certificados.ambito), asc(certificados.createdAt)],
+      columns: { contenido: false },
+      with: { documento: columnasDocumento },
+    }),
+    db.query.planesCertificados.findFirst({
+      where: eq(planesCertificados.proyectoId, proyectoId),
+      columns: { anexo: false },
+      with: { anexo: columnasDocumento },
+    }),
+  ]);
+  return {
+    certificados: filas.map(({ documento, ...c }) => ({ ...c, documento: vigente(documento) })),
+    plan: plan ? { ...plan, anexo: vigente(plan.anexo) } : null,
+  };
 }
 
-export type CertificadoListado = Awaited<ReturnType<typeof listarCertificados>>[number];
+export type PaqueteCertificados = Awaited<ReturnType<typeof listarCertificados>>;
+export type CertificadoListado = PaqueteCertificados["certificados"][number];
+export type PlanListado = NonNullable<PaqueteCertificados["plan"]>;

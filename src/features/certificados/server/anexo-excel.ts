@@ -3,9 +3,10 @@ import { tool } from "ai";
 import * as XLSX from "xlsx";
 import { z } from "zod";
 import type { DocumentoExpediente } from "@/db/expediente";
-import type { FuenteAnexo } from "@/db/schema";
+import type { FuenteAnexo, TablaDeDatos } from "@/db/schema";
 import { descargarDocumento } from "@/lib/storage";
-import { armarAnexo, claveEncabezado, contarAnexo, encabezadosDelLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
+import { armarAnexo, claveEncabezado, encabezadosDelLibro, fuenteDeLibro, type Hoja, type TablaAnexo } from "../domain/anexo";
+import { armarTablaDeDatos, type Fuente, type TablaArmada } from "../domain/tablas";
 
 const HOJA_DE_CALCULO = /\.(xlsx|xlsm|xls|csv)$/i;
 
@@ -84,28 +85,125 @@ const columna = z.object({
   origen: z.string().describe("Encabezado EXACTO de la columna en la hoja, como lo devuelve verHojasExcel."),
 });
 
+/** Ve las hojas de un libro con sus encabezados exactos. */
+const verHojasExcel = (leer: Lector) =>
+  tool({
+    description:
+      "Muestra las hojas de un libro de Excel del expediente, con los encabezados exactos de cada una y cuántas filas tiene. Úsala antes de definirAnexo o de armarTabla con un libro como origen, para nombrar las columnas tal como están en el archivo.",
+    inputSchema: z.object({ documento: z.string().describe("Nombre del libro como sale en el inventario.") }),
+    execute: async ({ documento }) => {
+      const libro = await leer(documento);
+      return "error" in libro ? libro : { documento: libro.documento.nombre, hojas: encabezadosDelLibro(libro.hojas) };
+    },
+  });
+
+/** Las columnas de la fuente que nombra una tabla: las que hay que encontrar en el libro. */
+const columnasNombradas = (spec: TablaDeDatos) => [
+  ...new Set([
+    ...spec.filtro.map((f) => f.columna),
+    ...spec.agruparPor,
+    ...spec.ordenarPor,
+    ...spec.columnas.flatMap((c) => (c.columna ? [c.columna] : [])),
+  ]),
+];
+
 /**
- * Las herramientas con que Hugo arma el anexo mientras lee: ver las hojas y
- * encabezados reales de un libro y probar la definición del anexo. La última
- * definición que funcionó es la que se usa: Hugo no puede entregar un anexo
- * que el código no pudo armar.
+ * Arma las tablas de un documento con las filas del anexo del proyecto o de
+ * un libro del expediente. Cada libro se lee una vez.
+ */
+export function armadorDeTablas(leer: Lector, anexo: FuenteAnexo | null) {
+  let delAnexo: Promise<TablaAnexo | { error: string }> | null = null;
+  const fuente = async (spec: TablaDeDatos): Promise<Fuente | { error: string }> => {
+    if (!spec.origen) {
+      if (!anexo) return { error: "El proyecto no tiene anexo definido: usa un libro del expediente como origen." };
+      delAnexo ??= tablaDelAnexo(anexo, leer);
+      return delAnexo;
+    }
+    const libro = await leer(spec.origen.documento);
+    if ("error" in libro) return libro;
+    return fuenteDeLibro(libro.hojas, spec.origen.hoja, columnasNombradas(spec));
+  };
+  return async (spec: TablaDeDatos, ambito: string): Promise<TablaArmada | { error: string; columnas?: string[] }> => {
+    const f = await fuente(spec);
+    if ("error" in f) return f;
+    const tabla = armarTablaDeDatos(f, spec, ambito);
+    return "error" in tabla ? { ...tabla, columnas: [...f.columnas] } : tabla;
+  };
+}
+
+const columnaTabla = z.object({
+  titulo: z.string().describe("Título de la columna en el certificado."),
+  tipo: z
+    .enum(["valor", "numero", "contar", "contarSi", "sumar", "distintos", "vacia"])
+    .describe(
+      "valor: el de la columna de la fuente (agrupando, el de la primera fila del grupo). numero: consecutivo. contar: filas. contarSi: filas cuya columna está en valores. sumar: suma de la columna. distintos: valores distintos de la columna. vacia: celda para que la entidad la llene.",
+    ),
+  columna: z.string().nullable().describe("Encabezado exacto de la columna de la fuente. Null en numero, contar y vacia."),
+  valores: z.array(z.string()).nullable().describe('Solo en contarSi: los valores que se cuentan, p. ej. ["Urbana"] o ["(vacío)"].'),
+});
+
+const MAX_FILAS_MUESTRA = 40;
+
+/**
+ * Las herramientas con que Hugo arma las tablas del documento mientras lee:
+ * ver las hojas de un libro y armar una tabla que el código calcula sobre
+ * las filas reales. Las tablas quedan con un ID que Hugo cita en el numeral,
+ * y el código las vuelve a armar al escribir cada documento con su ámbito.
+ */
+export function herramientasTablas(leer: Lector, anexo: FuenteAnexo | null) {
+  const armar = armadorDeTablas(leer, anexo);
+  const tablas: Record<string, TablaDeDatos> = {};
+  const herramientas = {
+    verHojasExcel: verHojasExcel(leer),
+    armarTabla: tool({
+      description:
+        "Arma en código una tabla del documento sobre las filas del anexo del proyecto (origen null) o de un libro del expediente: filtra, agrupa, cuenta, suma y agrega el total. Devuelve un ID (p. ej. T1) para poner en tablaDeDatos del numeral y las filas que resultan, que son las cifras que debes usar en el texto. " +
+        'En los filtros, el valor "{ambito}" se cambia por el municipio o el grupo de cada documento: así una sola tabla sirve para todos los municipios. Para probarla, pasa ambitoDePrueba. Si algo no cuadra devuelve el error con las columnas reales.',
+      inputSchema: z.object({
+        origen: z
+          .object({ documento: z.string().describe("Nombre exacto del libro."), hoja: z.string().nullable() })
+          .nullable()
+          .describe("Null para el anexo del proyecto. Un libro del expediente si el dato no está en el anexo."),
+        filtro: z.array(z.object({ columna: z.string(), valores: z.array(z.string()) })).describe("Filas que entran: la columna debe tener uno de los valores."),
+        agruparPor: z.array(z.string()).describe("Columnas de la fuente por las que se agrupa. Vacío: una fila por cada fila de la fuente."),
+        ordenarPor: z.array(z.string()).describe("Columnas de la fuente por las que se ordenan las filas."),
+        columnas: z.array(columnaTabla).min(1),
+        total: z.boolean().describe("Si lleva fila de total al final."),
+        ambitoDePrueba: z.string().nullable().describe("El municipio o grupo con que se prueba un filtro con {ambito}."),
+      }),
+      execute: async ({ ambitoDePrueba, ...spec }) => {
+        const tabla = await armar(spec, ambitoDePrueba ?? "");
+        if ("error" in tabla) return tabla;
+        const id = `T${Object.keys(tablas).length + 1}`;
+        tablas[id] = spec;
+        const filas = tabla.filas.length > MAX_FILAS_MUESTRA ? [...tabla.filas.slice(0, MAX_FILAS_MUESTRA - 1), tabla.filas.at(-1)!] : tabla.filas;
+        return {
+          id,
+          columnas: tabla.columnas,
+          filas,
+          ...(filas.length < tabla.filas.length ? { aviso: `Se muestran ${filas.length - 1} de ${tabla.filas.length} filas y la última. El documento lleva todas.` } : {}),
+          filasDeLaFuente: tabla.filasDeDatos,
+        };
+      },
+    }),
+  };
+  return { herramientas, tablas: () => tablas };
+}
+
+/**
+ * Las herramientas con que Hugo define el anexo del proyecto en el plan: ver
+ * las hojas y encabezados reales de un libro, probar la definición y contar
+ * sobre el anexo ya definido. La última definición que funcionó es la que se
+ * usa: Hugo no puede entregar un anexo que el código no pudo armar.
  */
 export function herramientasAnexo(leer: Lector) {
   let definido: FuenteAnexo | null = null;
-  let tablaDefinida: TablaAnexo | null = null;
+  let armar: ReturnType<typeof armadorDeTablas> | null = null;
   const herramientas = {
-    verHojasExcel: tool({
-      description:
-        "Muestra las hojas de un libro de Excel del expediente, con los encabezados exactos de cada una y cuántas filas tiene. Úsala antes de definirAnexo para nombrar las columnas tal como están en el archivo original.",
-      inputSchema: z.object({ documento: z.string().describe("Nombre del libro como sale en el inventario.") }),
-      execute: async ({ documento }) => {
-        const libro = await leer(documento);
-        return "error" in libro ? libro : { documento: libro.documento.nombre, hojas: encabezadosDelLibro(libro.hojas) };
-      },
-    }),
+    verHojasExcel: verHojasExcel(leer),
     definirAnexo: tool({
       description:
-        "Define y prueba el anexo en Excel del certificado: de qué libro y hoja se copian todas las filas, con qué columnas, y opcionalmente otro libro que completa cada fila unido por columnas clave. " +
+        "Define y prueba el anexo en Excel del proyecto: de qué libro y hoja se copian todas las filas, con qué columnas, y opcionalmente otro libro que completa cada fila unido por columnas clave. " +
         "Si algo no cuadra devuelve el error con los encabezados reales: corrige y vuelve a llamarla. Si funciona devuelve cuántas filas tiene y las primeras como muestra. Se usa la última definición que funcionó.",
       inputSchema: z.object({
         titulo: z.string().describe("Título del anexo, p. ej. Anexo A. Relación de sedes beneficiarias y estado de afectación."),
@@ -130,20 +228,38 @@ export function herramientasAnexo(leer: Lector) {
           return { error: tabla.error, ...("error" in libro ? {} : { hojas: encabezadosDelLibro(libro.hojas) }) };
         }
         definido = fuente;
-        tablaDefinida = tabla;
+        armar = armadorDeTablas(leer, fuente);
         return { ok: true, filas: tabla.filas.length, columnas: tabla.columnas, muestra: tabla.filas.slice(0, 3), avisos: tabla.avisos };
       },
     }),
     contarEnAnexo: tool({
       description:
-        "Cuenta en código las filas del anexo ya definido, agrupadas por una columna (p. ej. Municipio) y desglosadas por otra con categorías (p. ej. el estado del soporte o la habitabilidad). " +
-        "Usa estas cifras en las tablas y textos del certificado: así cuadran con el anexo. Las columnas se nombran con el título que tienen en el anexo.",
+        "Cuenta en código las filas del anexo ya definido, agrupadas por una columna (p. ej. Municipio) y, si se pide, por cada valor de otra (p. ej. la población étnica). Úsala para decidir qué documentos proponer con cifras.",
       inputSchema: z.object({
         agruparPor: z.string().nullable().describe("Título de la columna del anexo por la que se agrupa, o null para el total."),
-        desglosarPor: z.string().nullable().describe("Título de la columna cuyos valores se cuentan por grupo, o null para contar solo filas."),
+        sumar: z.array(z.string()).describe("Títulos de columnas numéricas del anexo que se suman por grupo (p. ej. Matrícula)."),
       }),
-      execute: async ({ agruparPor, desglosarPor }) =>
-        tablaDefinida ? contarAnexo(tablaDefinida, agruparPor, desglosarPor) : { error: "Primero define el anexo con definirAnexo." },
+      execute: async ({ agruparPor, sumar }) => {
+        if (!armar) return { error: "Primero define el anexo con definirAnexo." };
+        const tabla = await armar(
+          {
+            origen: null,
+            filtro: [],
+            agruparPor: agruparPor ? [agruparPor] : [],
+            ordenarPor: [],
+            columnas: [
+              agruparPor ? { titulo: agruparPor, tipo: "valor", columna: agruparPor, valores: null } : { titulo: "", tipo: "numero", columna: null, valores: null },
+              { titulo: "Filas", tipo: "contar", columna: null, valores: null },
+              ...sumar.map((c) => ({ titulo: c, tipo: "sumar" as const, columna: c, valores: null })),
+            ],
+            total: true,
+          },
+          "",
+        );
+        if ("error" in tabla) return tabla;
+        // Sin agrupar solo interesa el total, no cada fila.
+        return { columnas: tabla.columnas, filas: agruparPor ? tabla.filas : tabla.filas.slice(-1) };
+      },
     }),
   };
   return { herramientas, definido: () => definido };

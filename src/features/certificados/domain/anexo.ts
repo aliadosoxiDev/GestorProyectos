@@ -152,39 +152,17 @@ export function encabezadosDelLibro(hojas: readonly Hoja[]) {
   });
 }
 
-/** Hasta cuántos valores distintos se desglosan al contar una columna. */
-const MAX_VALORES_CONTEO = 20;
-
 /**
- * Cuenta las filas del anexo por grupo (p. ej. por municipio) y, si se pide,
- * por cada valor de otra columna (p. ej. el estado del soporte). Es lo que
- * Hugo pone en las tablas del certificado, para que cuadren con el anexo.
+ * Una tabla de un libro del expediente como fuente de `armarTabla`: la hoja y
+ * la fila de encabezado donde están las columnas pedidas, con todas sus
+ * columnas y las filas de datos debajo.
  */
-export function contarAnexo(tabla: TablaAnexo, agruparPor: string | null, desglosarPor: string | null) {
-  const posicion = (titulo: string | null) => {
-    if (titulo === null) return null;
-    const i = tabla.columnas.findIndex((c) => claveEncabezado(c) === claveEncabezado(titulo));
-    if (i < 0) throw new Error(`El anexo no tiene la columna ${titulo}. Columnas: ${tabla.columnas.join(", ")}`);
-    return i;
-  };
-  try {
-    const grupo = posicion(agruparPor);
-    const desglose = posicion(desglosarPor);
-    const texto = (v: unknown) => (v === null || v === undefined || v === "" ? "(vacío)" : String(v));
-    const valores = desglose === null ? [] : [...new Set(tabla.filas.map((f) => texto(f[desglose])))];
-    if (valores.length > MAX_VALORES_CONTEO) return { error: `${desglosarPor} tiene ${valores.length} valores distintos: elige una columna con categorías.` };
-    const grupos = new Map<string, { total: number; porValor: Record<string, number> }>();
-    for (const f of tabla.filas) {
-      const g = grupo === null ? "Total" : texto(f[grupo]);
-      const actual = grupos.get(g) ?? { total: 0, porValor: Object.fromEntries(valores.map((v) => [v, 0])) };
-      actual.total++;
-      if (desglose !== null) actual.porValor[texto(f[desglose])]++;
-      grupos.set(g, actual);
-    }
-    const filas = [...grupos].map(([g, c]) => ({ grupo: g, ...c }));
-    const total = { total: tabla.filas.length, porValor: Object.fromEntries(valores.map((v) => [v, filas.reduce((s, f) => s + f.porValor[v], 0)])) };
-    return { filas, total };
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
+export function fuenteDeLibro(hojas: readonly Hoja[], hoja: string | null, encabezados: readonly string[]): { columnas: string[]; filas: Valor[][] } | { error: string } {
+  const ubicada = ubicarTabla(hojas, hoja, encabezados);
+  if (!ubicada.hoja) return { error: ubicada.error ?? "No se encontró la tabla." };
+  const columnas = ubicada.hoja.filas[ubicada.fila].map((c) => String(c ?? "").trim());
+  // Se miran todas las columnas para descartar las filas vacías y las de total.
+  const todas = columnas.map((_, i) => i);
+  const filas = filasDeDatos(ubicada.hoja, ubicada.fila, todas).map((f) => todas.map((i) => valorAnexo(f[i])));
+  return { columnas, filas };
 }
