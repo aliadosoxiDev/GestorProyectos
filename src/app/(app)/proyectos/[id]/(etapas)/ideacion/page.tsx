@@ -15,7 +15,7 @@ import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprob
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { estadoPasoIdea, ideacionEnProceso, ideacionVencida } from "@/features/ideacion/domain/estados";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
-import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
 import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -30,7 +30,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   if (!z.uuid().safeParse(id).success) notFound();
 
   const [proyecto, ideacion, aprobada, formatos, subidos, indice] = await Promise.all([
-    obtenerProyecto(id),
+    obtenerProyectoPagina(id),
     obtenerUltimaIdeacion(id),
     obtenerIdeaAprobada(id),
     listarFormatos(id),

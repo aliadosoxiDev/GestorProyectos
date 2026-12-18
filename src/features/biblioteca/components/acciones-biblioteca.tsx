@@ -2,7 +2,8 @@
 
 import { PencilLineIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { formatoFechaHoraCorta } from "@/lib/formato";
@@ -101,12 +102,7 @@ export function AccionesDocumento({ archivo, filtro }: { archivo: ArchivoBibliot
 
 /** Mientras haya archivos extrayendo texto o una sincronización en curso, vuelve a pedir la página. */
 export function RefrescarMientrasProcesa({ pendientes, sincronizando = false }: { pendientes: number; sincronizando?: boolean }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (pendientes === 0 && !sincronizando) return;
-    const intervalo = window.setInterval(() => router.refresh(), 4_000);
-    return () => window.clearInterval(intervalo);
-  }, [pendientes, sincronizando, router]);
+  useRefrescoPeriodico(pendientes > 0 || sincronizando, 4_000);
   return null;
 }
 

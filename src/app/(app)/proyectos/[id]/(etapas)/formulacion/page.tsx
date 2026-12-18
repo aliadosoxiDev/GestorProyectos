@@ -8,7 +8,7 @@ import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
-import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
 import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
@@ -21,7 +21,7 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, formulacion] = await Promise.all([obtenerProyecto(id), obtenerUltimaFormulacion(id)]);
+  const [proyecto, formulacion] = await Promise.all([obtenerProyectoPagina(id), obtenerUltimaFormulacion(id)]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 

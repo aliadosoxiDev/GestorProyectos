@@ -13,7 +13,7 @@ import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vis
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
-import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { etapaAlcanzada, rutaProyecto } from "@/features/proyectos/domain/etapas";
 import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
@@ -32,7 +32,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const proyecto = await obtenerProyecto(id);
+  const proyecto = await obtenerProyectoPagina(id);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("estructuracion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 

@@ -28,7 +28,7 @@ import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
-import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { requireUser } from "@/lib/auth";
 
 /**
@@ -54,7 +54,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     hilosFormulacion,
     mensajesFormulacion,
   ] = await Promise.all([
-    obtenerProyecto(id),
+    obtenerProyectoPagina(id),
     modelosElegibles(),
     listarIdeaciones(id),
     listarHilos(id, "ideacion"),

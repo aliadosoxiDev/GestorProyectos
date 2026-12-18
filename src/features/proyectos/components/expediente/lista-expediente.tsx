@@ -8,6 +8,7 @@ import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
 import { extensionArchivo } from "@/lib/hojas-calculo";
 import { AnimatedList } from "@/components/ui/animated-list";
 import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
+import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { GlideSelect } from "@/components/ui/glide-select";
@@ -218,18 +219,15 @@ function EstadoClasificacion({ proyectoId, documentos, clasificados, pendientes 
   const total = vigentes.length;
   const activo = listos < total;
 
+  useRefrescoPeriodico(activo, 6000);
   useEffect(() => {
     if (!activo) return;
-    const intervalo = setInterval(() => router.refresh(), 6000);
     const espera = setTimeout(() => {
       setLote(null);
       setMensaje("Sin avances en tres minutos. Hugo podría seguir trabajando. Revisa los pendientes antes de reintentar.");
     }, 180_000);
-    return () => {
-      clearInterval(intervalo);
-      clearTimeout(espera);
-    };
-  }, [activo, listos, total, router]);
+    return () => clearTimeout(espera);
+  }, [activo, listos, total]);
 
   function clasificar() {
     setMensaje("");
