@@ -360,4 +360,3 @@ Cada descarga requiere sesión y obtiene una URL firmada nueva.
 - Expedientes de más de 30 MB (lotes o Files API).
 - Anexos de Formulación (MGA, presupuesto y cronograma en Excel, carta) y exportación a Word.
 - Importar carpetas desde Google Drive.
-- Contrastar `contenido/requisitos/oxi_reconstruccion-factibilidad.json` y `oxi_reconstruccion-prefactibilidad.json` con los Anexos 6 y 5 del Manual OXI-R (listas de verificación OxI-R) cuando los tengamos. Hoy se arman desde el Manual OXI-R, el Decreto 1389 y las listas ordinarias.

@@ -21,13 +21,14 @@ describe("transiciones manuales del tablero", () => {
     expect(puedeMover("en_revision", "en_formulacion")).toBe(false);
     expect(puedeMover("en_formulacion", "en_revision")).toBe(false);
     expect(puedeMover("en_formulacion", "radicado")).toBe(false);
+    // Listo para radicar se declara con los controles de radicación, no se arrastra.
+    expect(puedeMover("en_formulacion", "listo")).toBe(false);
     expect(puedeMover("ideacion", "en_formulacion")).toBe(false);
   });
 
   it("deja avanzar y retroceder entre las etapas manuales", () => {
     expect(puedeMover("ideacion", "expediente")).toBe(true);
     expect(puedeMover("expediente", "ideacion")).toBe(true);
-    expect(puedeMover("en_formulacion", "listo")).toBe(true);
     expect(puedeMover("listo", "radicado")).toBe(true);
     expect(puedeMover("radicado", "aprobado")).toBe(true);
     expect(puedeMover("aprobado", "radicado")).toBe(true);

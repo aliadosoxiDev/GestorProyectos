@@ -76,6 +76,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // existe, el expediente con sus herramientas, la memoria del proyecto y la
   // biblioteca de referencia.
   certificados: ["catalogos", "conversaciones", "ideacion", "presupuesto", "proyectos", "referencia"],
+  // Controles para declarar un proyecto listo para radicar: el dictamen de la
+  // formulación y las alertas del presupuesto (la revisión de requisitos la lee
+  // de la base). Mueve el proyecto con el cambio de estado de proyectos.
+  radicacion: ["formulacion", "presupuesto", "proyectos"],
 };
 
 /**

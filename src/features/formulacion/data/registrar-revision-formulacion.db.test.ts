@@ -18,14 +18,22 @@ const estadoDe = async (proyectoId: string) =>
   (await db.select({ estado: proyectos.estado }).from(proyectos).where(eq(proyectos.id, proyectoId)))[0].estado;
 
 describe("registrarRevisionFormulacion contra Postgres", () => {
-  it("aprobar el documento deja el proyecto listo para radicar", async () => {
+  it("aprobar el documento no mueve el proyecto: declararlo listo es otro paso", async () => {
     const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision");
 
     expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: "Bien", revisorId: usuario })).toBe(true);
 
     const [fila] = await db.select().from(formulaciones).where(eq(formulaciones.id, formulacionId));
     expect(fila).toMatchObject({ estado: "aprobada", revisadaPor: usuario, comentarioRevision: "Bien" });
-    expect(await estadoDe(proyectoId)).toBe("listo");
+    expect(await estadoDe(proyectoId)).toBe("en_formulacion");
+  });
+
+  it("no aprueba con el dictamen desfavorable, pero sí deja pedir ajustes", async () => {
+    const { usuario, formulacionId } = await preparar("esperando_revision");
+    await db.update(formulaciones).set({ validacion: { pasa: false, resumen: "Faltan indicadores", observaciones: [] } }).where(eq(formulaciones.id, formulacionId));
+
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(false);
+    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: false, comentario: "Ajusta", revisorId: usuario })).toBe(true);
   });
 
   it("pedir ajustes no mueve el proyecto", async () => {
@@ -43,12 +51,6 @@ describe("registrarRevisionFormulacion contra Postgres", () => {
     expect(
       await registrarRevisionFormulacion({ formulacionId: enCurso.formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: enCurso.usuario }),
     ).toBe(false);
-  });
-
-  it("no pisa el estado de un proyecto que alguien ya movió", async () => {
-    const { usuario, proyectoId, formulacionId } = await preparar("esperando_revision", "radicado");
-    expect(await registrarRevisionFormulacion({ formulacionId, aprobada: true, edicionRevisada: 0, comentario: null, revisorId: usuario })).toBe(true);
-    expect(await estadoDe(proyectoId)).toBe("radicado");
   });
 
   it("no aprueba mientras el PDF no refleja el documento, pero sí deja pedir ajustes", async () => {

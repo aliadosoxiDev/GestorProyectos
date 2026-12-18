@@ -260,8 +260,8 @@ export function AgenteFase({
                     <button
                       type="button"
                       onClick={() => decidir(true)}
-                      disabled={pendiente || (etapa.revision.tipo === "evaluacion" && etapa.revision.bloqueo !== null)}
-                      title={etapa.revision.tipo === "evaluacion" ? (etapa.revision.bloqueo ?? undefined) : undefined}
+                      disabled={pendiente || etapa.revision.bloqueo !== null}
+                      title={etapa.revision.bloqueo ?? undefined}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                     >
                       <Check size={12} />

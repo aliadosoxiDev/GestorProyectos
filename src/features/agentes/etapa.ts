@@ -1,7 +1,7 @@
 import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/domain/pasos";
-import { dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/domain/estados";
+import { dictamenFavorable, dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/domain/estados";
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
 export type RevisionEtapa =
@@ -12,7 +12,14 @@ export type RevisionEtapa =
       /** Por qué todavía no se puede aprobar (rechazar sí), o null. */
       bloqueo: string | null;
     }
-  | { tipo: "formulacion"; id: string; edicion: number; resumen: string };
+  | {
+      tipo: "formulacion";
+      id: string;
+      edicion: number;
+      resumen: string;
+      /** Por qué no se puede aprobar (pedir ajustes en el hilo sí), o null. */
+      bloqueo: string | null;
+    };
 
 /**
  * El estado de la etapa en una línea, sobre el compositor del hilo: lo que
@@ -162,14 +169,27 @@ export function resumenFormulacion({
       return {
         texto: `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF a la izquierda.`,
         trabajando: false,
-        revision: editable ? { tipo: "formulacion", id: formulacion.id, edicion: formulacion.pdfDeEdicion, resumen } : null,
+        revision: editable
+          ? {
+              tipo: "formulacion",
+              id: formulacion.id,
+              edicion: formulacion.pdfDeEdicion,
+              resumen,
+              bloqueo: dictamenFavorable(formulacion) ? null : "Con observaciones graves del validador no se aprueba. Pide los ajustes a Hugo en el hilo.",
+            }
+          : null,
         atajos: editable
           ? [atajo("Resume las observaciones", "Resume las observaciones del validador y cómo las resolverías."), atajo("¿Qué quedó por confirmar?", "¿Qué datos quedaron por confirmar y quién los tiene?")]
           : [],
       };
     }
     case "aprobada":
-      return { texto: "Documento técnico aprobado. El proyecto quedó listo para radicar.", trabajando: false, revision: null, atajos: [] };
+      return {
+        texto: "Documento técnico aprobado. Declara el proyecto listo para radicar cuando pase los controles de radicación.",
+        trabajando: false,
+        revision: null,
+        atajos: [],
+      };
     case "fallida":
       return {
         texto: "La última redacción falló.",

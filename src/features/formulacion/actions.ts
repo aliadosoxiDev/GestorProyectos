@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
-import { dictamenVigente } from "./domain/estados";
+import { dictamenFavorable, dictamenVigente } from "./domain/estados";
 import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
 import { lanzarFormulacion, redactarDocumento } from "./server/lanzar-formulacion";
 
@@ -27,9 +27,10 @@ export async function solicitarFormulacion(input: z.input<typeof solicitudFormul
 }
 
 /**
- * Aprueba el documento o pide ajustes. Aprobarlo deja el proyecto listo para
- * radicar. Pedir ajustes lo deja rechazado y lanza otra formulación que parte
- * de él con el comentario como indicación.
+ * Aprueba el documento o pide ajustes. Aprobarlo exige el dictamen favorable
+ * de la edición vigente y no mueve el proyecto: declararlo listo para radicar
+ * es otro paso (`features/radicacion`). Pedir ajustes lo deja rechazado y
+ * lanza otra formulación que parte de él con el comentario como indicación.
  */
 export async function revisarFormulacion(input: z.input<typeof revisionFormulacionSchema>) {
   const usuario = await requireUser();
@@ -40,6 +41,9 @@ export async function revisarFormulacion(input: z.input<typeof revisionFormulaci
   if (datos.aprobada && (!dictamenVigente(formulacion) || formulacion.pdfDeEdicion !== formulacion.edicionesDocumento)) {
     refresh();
     return { error: "Revisa el dictamen y el PDF de la última edición antes de aprobar." };
+  }
+  if (datos.aprobada && !dictamenFavorable(formulacion)) {
+    return { error: "El validador no dio el documento por bueno. Pide a Hugo los ajustes antes de aprobarlo." };
   }
 
   const registrada = await registrarRevisionFormulacion({

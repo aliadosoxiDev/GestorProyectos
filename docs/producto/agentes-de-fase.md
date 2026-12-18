@@ -22,7 +22,8 @@ en `features/agentes/`.
   espera una decisión y, al empezar un hilo, atajos para mandarle a Hugo con un clic ("Evalúa el
   expediente", "Redacta el documento").
 - Cuando la evaluación o el documento esperan revisión, los botones para **aprobar** (y en
-  Estructuración, **rechazar**) quedan junto al compositor. Lo escrito en el compositor va como nota
+  Estructuración, **rechazar**) quedan junto al compositor. Aprobar se deshabilita, con el motivo,
+  si la evaluación tiene un bloqueo o el dictamen del documento no es favorable. Lo escrito en el compositor va como nota
   de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él cambia el capítulo o
   lanza la versión nueva.
 - Fuera de su etapa el hilo queda de consulta y el compositor se cierra.

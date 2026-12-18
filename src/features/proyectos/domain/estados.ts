@@ -58,12 +58,13 @@ export function estadoConEtapa(estado: EstadoProyecto): string {
 /**
  * Cambios de estado que una persona puede hacer a mano desde el tablero.
  * Evaluación y revisión humana las mueve el flujo de evaluación (Inngest y
- * la decisión de la persona): arrastrarlas se saltaría ese flujo.
+ * la decisión de la persona): arrastrarlas se saltaría ese flujo. De
+ * formulación a listo para radicar tampoco se arrastra: se declara desde la
+ * etapa, que exige pasar los controles de radicación (`features/radicacion`).
  */
 const TRANSICIONES_MANUALES: Partial<Record<EstadoProyecto, readonly EstadoProyecto[]>> = {
   ideacion: ["expediente"],
   expediente: ["ideacion"],
-  en_formulacion: ["listo"],
   listo: ["en_formulacion", "radicado"],
   radicado: ["listo", "aprobado", "rechazado"],
   aprobado: ["radicado"],

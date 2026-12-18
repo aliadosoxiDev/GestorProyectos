@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { Presupuesto } from "@/db/schema";
+import { motivoParaNoDeclararListo, revisarRadicacion, type InsumosRadicacion } from "./controles";
+
+const presupuesto: Presupuesto = {
+  componentes: [
+    {
+      id: "c1",
+      nombre: "Dotación",
+      partidas: [
+        {
+          id: "p1",
+          concepto: "Pupitre",
+          unidad: "unidad",
+          valorUnitario: 300_000,
+          aplicaIva: true,
+          flete: 0,
+          cantidad: 40,
+          cantidadEstimada: false,
+          fuentePrecio: { origen: "expediente", referencia: "Cotización", fecha: null },
+          fuenteCantidad: { origen: "expediente", referencia: "Estudio", fecha: null },
+        },
+      ],
+    },
+  ],
+  gerencia: null,
+  interventoria: null,
+  polizas: null,
+  encargoFiduciario: null,
+  porcentajeContingente: 0.05,
+  fuenteContingente: null,
+};
+
+const enOrden: InsumosRadicacion = {
+  proyecto: { opcion: "convenio", fase: "factibilidad" },
+  formulacion: { estado: "aprobada", edicionesDocumento: 2, pdfDeEdicion: 2, validacion: { edicion: 2, pasa: true } },
+  evaluacion: { estado: "aprobada", obligatoriosIncumplidos: [] },
+  presupuesto: {
+    estado: "listo",
+    presupuesto,
+    cronograma: { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Entrega", responsable: "Contratista", inicio: 0, semanas: 8, componenteId: "c1", fuente: null }] },
+  },
+  costoEstimado: null,
+};
+
+const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqueos.map((b) => b.codigo);
+
+describe("revisarRadicacion", () => {
+  it("sin bloqueos cuando el documento, los requisitos y el presupuesto están en orden", () => {
+    const revision = revisarRadicacion(enOrden);
+    expect(revision.controles.map((c) => c.codigo)).toEqual(["documento_tecnico", "requisitos", "presupuesto"]);
+    expect(revision.bloqueos).toEqual([]);
+    expect(motivoParaNoDeclararListo(revision)).toBeNull();
+  });
+
+  it("bloquea un documento aprobado con dictamen desfavorable", () => {
+    const insumos = { ...enOrden, formulacion: { ...enOrden.formulacion!, validacion: { edicion: 2, pasa: false } } };
+    expect(codigos(insumos)).toEqual(["documento_tecnico"]);
+    expect(revisarRadicacion(insumos).bloqueos[0].detalle).toContain("observaciones graves");
+  });
+
+  it("bloquea sin documento, sin aprobar o con un dictamen de otra edición", () => {
+    expect(codigos({ ...enOrden, formulacion: null })).toEqual(["documento_tecnico"]);
+    expect(codigos({ ...enOrden, formulacion: { ...enOrden.formulacion!, estado: "esperando_revision" } })).toEqual(["documento_tecnico"]);
+    expect(codigos({ ...enOrden, formulacion: { ...enOrden.formulacion!, validacion: { edicion: 1, pasa: true } } })).toEqual(["documento_tecnico"]);
+    expect(codigos({ ...enOrden, formulacion: { ...enOrden.formulacion!, pdfDeEdicion: 1 } })).toEqual(["documento_tecnico"]);
+  });
+
+  it("bloquea sin revisión de requisitos aprobada o con obligatorios que no cumplen", () => {
+    expect(codigos({ ...enOrden, evaluacion: null })).toEqual(["requisitos"]);
+    expect(codigos({ ...enOrden, evaluacion: { estado: "rechazada", obligatoriosIncumplidos: [] } })).toEqual(["requisitos"]);
+    const incumplidos = ["OXIR-02 Localización", "OXIR-03 Afectación", "OXIR-05 Matriz", "OXIR-07 Documento"];
+    const revision = revisarRadicacion({ ...enOrden, evaluacion: { estado: "aprobada", obligatoriosIncumplidos: incumplidos } });
+    expect(revision.bloqueos[0].detalle).toBe("4 requisitos obligatorios no cumplen: OXIR-02 Localización, OXIR-03 Afectación, OXIR-05 Matriz y otros.");
+  });
+
+  it("bloquea un presupuesto que falta, se está armando o tiene partidas sin precio", () => {
+    expect(codigos({ ...enOrden, presupuesto: null })).toEqual(["presupuesto"]);
+    expect(codigos({ ...enOrden, presupuesto: { ...enOrden.presupuesto!, estado: "armando" } })).toEqual(["presupuesto"]);
+    const sinPrecio: Presupuesto = {
+      ...presupuesto,
+      componentes: [{ ...presupuesto.componentes[0], partidas: [{ ...presupuesto.componentes[0].partidas[0], valorUnitario: null }] }],
+    };
+    const revision = revisarRadicacion({ ...enOrden, presupuesto: { ...enOrden.presupuesto!, presupuesto: sinPrecio } });
+    expect(revision.bloqueos.map((b) => b.codigo)).toEqual(["presupuesto"]);
+    expect(revision.bloqueos[0].detalle).toContain("Falta el valor unitario de \"Pupitre\"");
+  });
+
+  it("el motivo junta los controles que no pasan", () => {
+    const motivo = motivoParaNoDeclararListo(revisarRadicacion({ ...enOrden, formulacion: null, presupuesto: null }));
+    expect(motivo).toBe("No pasa 2 controles de radicación. Hugo no ha redactado el documento técnico. El proyecto no tiene presupuesto.");
+  });
+});

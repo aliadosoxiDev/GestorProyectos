@@ -49,9 +49,15 @@ describe("resumenFormulacion", () => {
     errorPdf: null as string | null,
   });
 
-  it("en revisión deja aprobar el documento", () => {
+  it("en revisión deja aprobar el documento con dictamen favorable", () => {
+    const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3, validacion: { pasa: true, edicion: 3 } }, editable: true });
+    expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", edicion: 3, resumen: "El validador dio el documento por bueno.", bloqueo: null });
+  });
+
+  it("con dictamen desfavorable muestra la revisión pero no deja aprobar", () => {
     const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3, validacion: { pasa: false, edicion: 3 } }, editable: true });
-    expect(r.revision).toEqual({ tipo: "formulacion", id: "f1", edicion: 3, resumen: "El validador dejó observaciones graves." });
+    expect(r.revision).toMatchObject({ tipo: "formulacion", resumen: "El validador dejó observaciones graves." });
+    expect(r.revision?.bloqueo).toContain("no se aprueba");
   });
 
   it("oculta el dictamen anterior incluso si el PDF ya se recompiló", () => {

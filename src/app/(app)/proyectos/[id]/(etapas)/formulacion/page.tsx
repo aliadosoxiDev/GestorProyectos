@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
+import { PanelRadicacion } from "@/features/radicacion/components/panel-radicacion";
+import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-insumos-radicacion";
+import { revisarRadicacion } from "@/features/radicacion/domain/controles";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
 import { PlazoRevision } from "@/features/proyectos/components/plazo-revision";
@@ -15,13 +18,17 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Formulación" };
 
-/** Formulación: Hugo redacta el documento técnico, el validador lo revisa y una persona lo aprueba. */
+/**
+ * Formulación: Hugo redacta el documento técnico, el validador lo revisa y una
+ * persona lo aprueba. Con los controles de radicación en orden, una persona lo
+ * declara listo para radicar.
+ */
 async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/formulacion">["params"] }) {
   await requireUser();
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, formulacion] = await Promise.all([obtenerProyectoPagina(id), obtenerUltimaFormulacion(id)]);
+  const [proyecto, formulacion, insumosRadicacion] = await Promise.all([obtenerProyectoPagina(id), obtenerUltimaFormulacion(id), obtenerInsumosRadicacion(id)]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 
@@ -38,6 +45,15 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
       >
         <PanelFormulacion proyectoId={proyecto.id} formulacion={formulacion} editable={proyecto.estado === "en_formulacion"} />
       </SeccionEtapa>
+      {insumosRadicacion && (
+        <SeccionEtapa
+          id="radicacion"
+          titulo="Controles de radicación"
+          descripcion="Lo que el gestor comprueba antes de que una persona declare el proyecto listo para radicar. Aprobar el documento técnico no basta."
+        >
+          <PanelRadicacion proyectoId={proyecto.id} revision={revisarRadicacion(insumosRadicacion)} editable={proyecto.estado === "en_formulacion"} />
+        </SeccionEtapa>
+      )}
       <SeccionEtapa id="expediente" titulo="Expediente" descripcion="Los soportes que se reunieron y evaluaron en las etapas anteriores.">
         <ExpedienteProyecto clasificacionDisponible={clasificacionDisponible} proyectoId={proyecto.id} documentos={documentosExpediente(proyecto)} drive={driveExpediente(proyecto)} />
       </SeccionEtapa>

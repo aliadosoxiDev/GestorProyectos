@@ -238,6 +238,20 @@ Cada fase deja algo usable y se puede detener ahí.
 | 7 | Evaluación y programación | Flujo económico e indicadores en código con `parametros_evaluacion`, sensibilidad, metas por vigencia, fuentes, regionalización calculada, focalización | 6 |
 | 8 | Requisitos por etapa y subsanaciones | `exigibleDesde`, `verificaCon` y `exceptuable` en el catálogo. Observaciones de radicación con plazo y respuesta, y nueva foto al responder | 2 |
 
+### Avance
+
+- **Fase 0, hecha el 18 de diciembre de 2026.** Aprobar el documento exige el dictamen favorable
+  y no mueve el proyecto. `revisarRadicacion` (`features/radicacion/domain/controles.ts`) tiene los
+  tres controles de fase 0 y se ve en la página de Formulación, donde una persona declara el
+  proyecto listo (`declararListoParaRadicar`). El tablero ya no permite `en_formulacion → listo`.
+  Dos diferencias con lo escrito arriba: la acción que aprueba la formulación no llama a
+  `revisarRadicacion`, porque aprobar ya no declara listo y basta con exigir el dictamen
+  favorable, y todavía no hay foto del modelo al declararlo listo (llega con
+  `versiones_modelo_mga` en la fase 1). El contraste de `contenido/requisitos/oxi_reconstruccion-*.json`
+  con los Anexos 5 y 6 no encontró diferencias: cada numeral del anexo tiene su requisito, y los
+  que llevan letra sin estar en el anexo o pasan de su último numeral (`OXIRP-11`, `OXIR-13`,
+  `OXIR-14`) salen del Manual OXI-R o del Decreto 1389, como dicen sus `_fuentes`. Se quitó el pendiente del README.
+
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados
 aprobados, devueltos y rechazados de **dos o tres tipologías** y no de las catorce líneas. La

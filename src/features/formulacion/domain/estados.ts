@@ -6,6 +6,11 @@ export function dictamenVigente(f: { edicionesDocumento: number; validacion: { e
   return !!f.validacion && (f.validacion.edicion ?? 0) === f.edicionesDocumento;
 }
 
+/** El validador dio por bueno la edición vigente: sin eso el documento no se aprueba. */
+export function dictamenFavorable(f: { edicionesDocumento: number; validacion: { edicion?: number; pasa: boolean } | null }) {
+  return dictamenVigente(f) && f.validacion!.pasa;
+}
+
 /** Estados en que los agentes todavía trabajan. */
 const EN_PROCESO: ReadonlySet<EstadoFormulacion> = new Set(["pendiente", "redactando", "validando", "compilando"]);
 

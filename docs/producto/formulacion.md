@@ -83,12 +83,31 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      bucket. Un `422` del servicio es un error de la app y no se reintenta. Un `503` o una caída
      de red, sí.
 3. La persona ve el dictamen, el PDF incrustado, los datos por confirmar y puede descargar el PDF
-   o la fuente `.tex` para editarla a mano. **Aprueba** desde el panel de Hugo (el proyecto pasa a
-   `listo`) o le pide a Hugo en el hilo lo que hay que ajustar: él deja la formulación rechazada y
-   lanza otra que parte de ella con esas indicaciones. La aprobación incluye la edición que
-   muestra el panel. La base solo la registra si esa edición coincide con el documento, el dictamen
-   y el PDF en el momento de decidir. Al editar o deshacer un capítulo desde el hilo se
+   o la fuente `.tex` para editarla a mano. **Aprueba** desde el panel de Hugo o le pide a Hugo en
+   el hilo lo que hay que ajustar: él deja la formulación rechazada y lanza otra que parte de ella
+   con esas indicaciones. Solo se aprueba con el **dictamen favorable**: si el validador dejó
+   observaciones graves, el botón queda deshabilitado y queda pedir ajustes. La aprobación incluye
+   la edición que muestra el panel. La base solo la registra si esa edición coincide con el
+   documento, el dictamen favorable y el PDF en el momento de decidir. Aprobar no mueve el
+   proyecto (ver [Declarar listo para radicar](#declarar-listo-para-radicar)). Al editar o deshacer un capítulo desde el hilo se
    [revalida el documento completo](agentes-de-fase.md) antes de recompilar. Si alguien editó y recompiló mientras tanto, se pide revisar el PDF vigente.
+
+## Declarar listo para radicar
+
+Debajo del documento, la página muestra los **controles de radicación**
+(`features/radicacion/domain/controles.ts`). Los decide el código con lo que ya está guardado:
+
+| Control | Bloquea si |
+|---|---|
+| Documento técnico | No hay documento, no está aprobado, o el dictamen o el PDF no son de su última edición o el dictamen no es favorable |
+| Revisión de requisitos | No hay evaluación, la última no está aprobada o algún requisito obligatorio quedó en `no_cumple` |
+| Presupuesto y cronograma | No hay presupuesto, Hugo lo está armando o tiene alertas altas (cifras faltantes, estimados sin confirmar, reglas de los Anexos 13 y 23, cronograma) |
+
+Sin bloqueos, una persona lo declara listo con **Declarar listo para radicar**
+(`declararListoParaRadicar`), que vuelve a revisar los controles en el servidor antes de mover el
+proyecto a `listo`. Desde el tablero ya no se arrastra de Formulación a Listo para radicar. Los
+controles que se suman por fase están en el
+[plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md#control-de-radicación).
 
 ## El agente entrega datos, no LaTeX
 

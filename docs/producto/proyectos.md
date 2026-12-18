@@ -10,8 +10,8 @@ etapa va (`features/proyectos/domain/estados.ts`).
 |---|---|---|
 | Ideación | `ideacion` | A mano, hacia Estructuración y de vuelta |
 | Estructuración | `expediente`, `en_evaluacion`, `en_revision` | El expediente a mano. Evaluación y revisión humana, el flujo de evaluación |
-| Formulación | `en_formulacion` | Llega al aprobar la revisión humana. A mano hacia Listo para radicar |
-| Listo para radicar, Radicado, Aprobado, Rechazado | uno cada una | A mano |
+| Formulación | `en_formulacion` | Llega al aprobar la revisión humana. Pasa a Listo para radicar solo con los [controles de radicación](formulacion.md#declarar-listo-para-radicar) en orden, desde la etapa |
+| Listo para radicar, Radicado, Aprobado, Rechazado | uno cada una | A mano. Listo puede volver a Formulación |
 
 Al crear el proyecto se elige la etapa en que ya va: **Ideación** (se parte de cero),
 **Estructuración** (hay documentos y Hugo los evalúa al terminar el asistente) o **Formulación**
