@@ -3,7 +3,7 @@ import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
-import { crearUrlDeVista, descargarDocumento } from "@/lib/storage";
+import { crearUrlDeVista, descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
 import type { DocumentoReferencia } from "./referencia";
@@ -79,6 +79,9 @@ export async function vistaArchivoStorage({
  * no está en Storage, responde con un aviso que se lee dentro del visor.
  */
 export async function vistaOriginal(doc: DocumentoReferencia): Promise<ResultadoVista> {
+  if (doc.subido && esRutaExterna(doc.subido.storagePath) && doc.sincronizacion?.origenUrl) {
+    return { redirigir: doc.sincronizacion.origenUrl };
+  }
   try {
     return await vistaArchivoStorage({
       storagePath: doc.subido?.storagePath ?? rutaOriginal(doc),

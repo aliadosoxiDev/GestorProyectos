@@ -6,7 +6,7 @@ import * as XLSX from "xlsx";
 import { recortarHtml } from "@/lib/documentos/recortar-html";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
-import { descargarDocumento } from "@/lib/storage";
+import { descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { rutaOriginal } from "../originales";
 import { leerTexto } from "./indice";
@@ -279,6 +279,9 @@ export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Respo
   const mimeType = doc.subido?.mimeType;
   const ext = extensionDe(doc.archivo);
   const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
+  if (esRutaExterna(storagePath)) {
+    return pagina(await miniaturaDesdeTexto(doc));
+  }
 
   const esImagen = mimeType?.startsWith("image/") || ES_IMAGEN.has(ext);
   const esPdf = mimeType === "application/pdf" || ext === ".pdf";

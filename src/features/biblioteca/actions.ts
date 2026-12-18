@@ -7,7 +7,7 @@ import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "@/in
 import { estadoVisible } from "@/features/referencia/server/indice";
 import { documentoDeReferencia, INDICE } from "@/features/referencia/server/referencia";
 import { requireUser, type Usuario } from "@/lib/auth";
-import { crearUrlDeSubida, eliminarArchivos, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
+import { crearUrlDeSubida, eliminarArchivos, esRutaExterna, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
 import { actualizarSincronizacionBiblioteca } from "./data/actualizar-sincronizacion-biblioteca";
 import { buscarPorHuella } from "./data/buscar-por-huella";
@@ -162,9 +162,11 @@ export async function eliminarDocumentoBiblioteca(slugDocumento: string) {
   const slug = slugSchema.parse(slugDocumento);
   const storagePath = await borrarDocumento(slug);
   if (!storagePath) throw new Error("Documento no encontrado");
-  await eliminarArchivos([storagePath]).catch((err: unknown) =>
-    console.error("eliminarDocumentoBiblioteca: no se pudo borrar el original de Storage:", err),
-  );
+  if (!esRutaExterna(storagePath)) {
+    await eliminarArchivos([storagePath]).catch((err: unknown) =>
+      console.error("eliminarDocumentoBiblioteca: no se pudo borrar el original de Storage:", err),
+    );
+  }
 }
 
 export type ResultadoCarpeta = { nombre: string } | { error: string };

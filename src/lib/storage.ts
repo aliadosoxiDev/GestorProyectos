@@ -25,6 +25,20 @@ export function rutaBiblioteca(nombre: string) {
 }
 
 export const PREFIJO_BIBLIOTECA = "referencia/app/";
+/**
+ * Marcador para documentos oficiales de la ART que superan el límite del bucket
+ * de producción (50 MB): su texto vive en Postgres y el original se abre/descarga
+ * directo desde `origenUrl`.
+ */
+export const PREFIJO_EXTERNO = "externo/";
+
+export function esRutaExterna(storagePath: string) {
+  return storagePath.startsWith(PREFIJO_EXTERNO);
+}
+
+export function rutaExternaBiblioteca(slug: string) {
+  return `${PREFIJO_EXTERNO}${slug}`;
+}
 
 /**
  * Carpeta de los archivos que se suben para que Hugo llene un proyecto que

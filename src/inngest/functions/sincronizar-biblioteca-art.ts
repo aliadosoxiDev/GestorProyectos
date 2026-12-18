@@ -47,6 +47,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
 
     const nuevos: string[] = [];
     const actualizados: string[] = [];
+    const porExtraer: string[] = [];
     const fallidos: { slug: string; error: string }[] = [];
 
     for (let i = 0; i < plan.porDescargar.length; i += DESCARGAS_SIMULTANEAS) {
@@ -67,8 +68,10 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
           fallidos.push({ slug: r.slug, error: r.error });
         } else if (r.resultado === "nuevo" && r.documentoId) {
           nuevos.push(r.documentoId);
+          if (r.requiereExtraccion) porExtraer.push(r.documentoId);
         } else if (r.resultado === "actualizado" && r.documentoId) {
           actualizados.push(r.documentoId);
+          if (r.requiereExtraccion) porExtraer.push(r.documentoId);
         }
       }
     }
@@ -83,7 +86,6 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
       );
     }
 
-    const porExtraer = [...nuevos, ...actualizados];
     if (porExtraer.length > 0) {
       await step.sendEvent(
         "extraer-textos-art",
@@ -91,10 +93,11 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
       );
     }
 
+    const totalCambios = nuevos.length + actualizados.length;
     const ahora = new Date();
     const resumenError =
       fallidos.length > 0
-        ? `No se pudieron descargar ${fallidos.length} archivos (${fallidos.map((f) => f.slug).join(", ")})`
+        ? `No se ${fallidos.length === 1 ? "pudo descargar 1 archivo" : `pudieron descargar ${fallidos.length} archivos`} (${fallidos.map((f) => f.slug).join(", ")})`
         : null;
 
     await step.run("terminar", () =>
@@ -103,7 +106,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
         urlPagina,
         estado: fallidos.length > 0 ? "error" : "ok",
         ultimaVerificacionEn: ahora,
-        ...(porExtraer.length > 0 ? { ultimoCambioEn: ahora } : {}),
+        ...(totalCambios > 0 ? { ultimoCambioEn: ahora } : {}),
         totalDocumentos: plan.totalEnPagina,
         nuevosUltimoCiclo: nuevos.length,
         actualizadosUltimoCiclo: actualizados.length,

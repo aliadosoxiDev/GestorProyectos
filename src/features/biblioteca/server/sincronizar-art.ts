@@ -1,8 +1,10 @@
 import "server-only";
 import type { EstadoTexto } from "@/db/schema";
-import { huellaArchivo } from "@/lib/documentos/extraer-texto";
-import { eliminarArchivos, rutaBiblioteca, subirArchivo } from "@/lib/storage";
+import { estimarTokens } from "@/lib/ai/partes-documento";
+import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
+import { eliminarArchivos, esRutaExterna, rutaBiblioteca, rutaExternaBiblioteca, subirArchivo } from "@/lib/storage";
 import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
+import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
 import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
 import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
 import {
@@ -18,8 +20,11 @@ import {
 const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
 const TIMEOUT_PAGINA_MS = 20_000;
 const TIMEOUT_HEAD_MS = 15_000;
-const TIMEOUT_DESCARGA_MS = 45_000;
-const MAX_BYTES_ANEXO = 48 * 1024 * 1024;
+const TIMEOUT_DESCARGA_MS = 120_000;
+/** Tope de archivo por objeto en Supabase Storage de producción (50 MB). */
+const MAX_BYTES_STORAGE = 50 * 1024 * 1024;
+/** Tope en memoria para descargar y extraer texto de PDFs oficiales grandes (como el instructivo PIIP de ~59 MB). */
+const MAX_BYTES_ANEXO = 100 * 1024 * 1024;
 const MIN_ENLACES_ESPERADOS = 5;
 const HEAD_CONCURRENCIA = 6;
 
@@ -181,12 +186,14 @@ export async function planearSincronizacionArt(fuente: FuenteArt = FUENTE_ART_OX
 }
 
 export type ResultadoDescargaAnexo =
-  | { resultado: "sin_cambios"; slug: string; documentoId: null }
-  | { resultado: "nuevo" | "actualizado"; slug: string; documentoId: string };
+  | { resultado: "sin_cambios"; slug: string; documentoId: null; requiereExtraccion: false }
+  | { resultado: "nuevo" | "actualizado"; slug: string; documentoId: string; requiereExtraccion: boolean };
 
 /**
  * Descarga un archivo desde la página de la ART, verifica su huella SHA-256 y,
- * si es nuevo o cambió de contenido, lo sube a Storage y actualiza la BD.
+ * si es nuevo o cambió de contenido, lo sube a Storage (cuando cabe en el tope
+ * de 50 MB de producción) o extrae su texto en memoria y enlaza el original
+ * directo al portal de la ART.
  */
 export async function descargarYGuardarAnexoArt(
   item: AnexoPorDescargar,
@@ -204,7 +211,7 @@ export async function descargarYGuardarAnexoArt(
     throw new Error(`El archivo ${item.enlace.archivo} llegó vacío`);
   }
   if (contenido.byteLength > MAX_BYTES_ANEXO) {
-    throw new Error(`El archivo ${item.enlace.archivo} supera el límite de 48 MB`);
+    throw new Error(`El archivo ${item.enlace.archivo} supera el límite de 100 MB`);
   }
 
   const sha256 = huellaArchivo(contenido);
@@ -231,12 +238,15 @@ export async function descargarYGuardarAnexoArt(
       retirados: [],
       ahora,
     });
-    return { resultado: "sin_cambios", slug: item.clasificacion.slug, documentoId: null };
+    return { resultado: "sin_cambios", slug: item.clasificacion.slug, documentoId: null, requiereExtraccion: false };
   }
 
   const mimeType = inferirMimeType(item.enlace.archivo, res.headers.get("content-type"));
-  const storagePath = rutaBiblioteca(item.enlace.archivo);
-  await subirArchivo(storagePath, contenido, mimeType);
+  const guardarEnExterno = contenido.byteLength > MAX_BYTES_STORAGE;
+  const storagePath = guardarEnExterno ? rutaExternaBiblioteca(item.clasificacion.slug) : rutaBiblioteca(item.enlace.archivo);
+  if (!guardarEnExterno) {
+    await subirArchivo(storagePath, contenido, mimeType);
+  }
 
   const guardado = await guardarDocumentoSincronizado({
     slug: item.clasificacion.slug,
@@ -260,15 +270,29 @@ export async function descargarYGuardarAnexoArt(
     ahora,
   });
 
-  if (guardado.storagePathAnterior) {
+  if (guardado.storagePathAnterior && !esRutaExterna(guardado.storagePathAnterior)) {
     await eliminarArchivos([guardado.storagePathAnterior]).catch((err: unknown) =>
       console.error("descargarYGuardarAnexoArt: no se pudo borrar versión anterior en Storage:", err),
     );
+  }
+
+  if (guardarEnExterno) {
+    // Como el binario supera el tope de 50 MB de Storage, extraemos el texto aquí en memoria y lo publicamos.
+    const { estado, paginas, texto } = await extraerTexto({ nombre: item.enlace.archivo, mimeType, contenido });
+    await guardarTextoBiblioteca(guardado.id, {
+      estado,
+      versionExtraccion: VERSION_EXTRACCION,
+      paginas,
+      texto,
+      tokens: texto ? estimarTokens(texto) : 0,
+      sha256,
+    });
   }
 
   return {
     resultado: guardado.nuevo ? "nuevo" : "actualizado",
     slug: guardado.slug,
     documentoId: guardado.id,
+    requiereExtraccion: !guardarEnExterno,
   };
 }
