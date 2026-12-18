@@ -7,7 +7,7 @@ import { Bienvenida, type Modo } from "./asistente/bienvenida";
 import { Conversacion } from "./asistente/conversacion";
 import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrador";
 import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, type Mensaje, type Turno, type Respuesta } from "../entrevista";
-import { ArrowLeft, CheckCircle2, Info, PanelRight, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Info, PanelRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FuenteEdicion } from "@/lib/reproduccion-edicion";
 import { olvidarRutaActual } from "@/components/layout/volver";
@@ -271,6 +271,7 @@ function Asistente({
   const [fallo, setFallo] = useState<Turno | null>(null);
   const [sinGuardado, setSinGuardado] = useState(false);
   const [adjuntar, setAdjuntar] = useState(modo === "expediente" || Boolean(inicio?.archivos.length) || Boolean(inicio?.carpetaDrive));
+  const [modalExpediente, setModalExpediente] = useState(false);
   const router = useRouter();
   const contenedorRef = useRef<HTMLDivElement>(null);
   const [paso, setPaso] = useState(1);
@@ -745,14 +746,14 @@ function Asistente({
         : "items-start lg:grid-cols-[minmax(0,1fr)_22rem]")}>
         <div className={cn("flex min-w-0 flex-col gap-3", conversando && "min-h-0", conversando && movil && "max-lg:hidden")}>
         {!proyectoId && (conversando || mostrarLector) && (
-          <fieldset disabled={Boolean(turno) || pendiente} hidden={!mostrarLector}
-            className={cn("min-w-0", conversando && "scroll-sutil max-h-[34%] shrink-0 overflow-y-auto")}>
-          {conversando && propuestas.length === 0 && (
-            <button type="button" disabled={ocupado} onClick={() => setAdjuntar(false)} className="ml-auto flex items-center gap-1 py-1 text-xs">
-              Ocultar documentos <X size={14} />
-            </button>
-          )}
-          <LectorExpediente soltarRef={soltarRef} bloqueado={Boolean(turno) || pendiente}
+          <div hidden={!mostrarLector} className="min-w-0 shrink-0">
+          <LectorExpediente
+            soltarRef={soltarRef}
+            bloqueado={Boolean(turno) || pendiente}
+            compacto={conversando}
+            onOcultar={conversando ? () => setAdjuntar(false) : undefined}
+            modalAbierto={modalExpediente}
+            onModalAbiertoChange={setModalExpediente}
             onLeido={conversando ? (dudas) => preguntar(undefined, dudas) : undefined}
             archivos={archivosHugo}
             correoDrive={correoDrive}
@@ -788,7 +789,7 @@ function Asistente({
             }}
             onDescartarPropuesta={(p) => setPropuestas((lista) => lista.filter((x) => x.campo !== p.campo))}
           />
-          </fieldset>
+          </div>
         )}
         {conversando && usuarioId && (
           <Conversacion mensajes={mensajes} turno={turno} usuarioId={usuarioId}
@@ -885,6 +886,7 @@ function Asistente({
         <ResumenProyecto
           datos={datos}
           documentos={documentos.length + archivosHugo.length + (carpetaDrive?.archivos ?? 0)}
+          onVerDocumentos={!proyectoId && (archivosHugo.length > 0 || Boolean(carpetaDrive)) ? () => setModalExpediente(true) : undefined}
           entidadNacional={entidadNacional}
           marcas={conversando ? marcas : undefined}
           sugerencia={nombreSugerido ? { nombre: nombreSugerido, usar: () => cambiar("nombre")(nombreSugerido) } : undefined}

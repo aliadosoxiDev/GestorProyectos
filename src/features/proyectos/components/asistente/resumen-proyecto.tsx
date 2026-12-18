@@ -87,6 +87,7 @@ function CampoFichaTexto({
 export function ResumenProyecto({
   datos,
   documentos,
+  onVerDocumentos,
   entidadNacional,
   editable,
   marcas,
@@ -100,6 +101,7 @@ export function ResumenProyecto({
 }: {
   datos: DatosAsistente;
   documentos: number;
+  onVerDocumentos?: () => void;
   entidadNacional: string | undefined;
   editable: boolean;
   marcas?: MarcasAsistente;
@@ -242,7 +244,23 @@ export function ResumenProyecto({
             );
           })}
           {entidadNacional && <div><dt className="text-muted-foreground">Entidad nacional</dt><dd>{entidadNacional}</dd></div>}
-          {documentos > 0 && <div className="flex gap-3"><dt className="text-muted-foreground">Documentos</dt><dd>{documentos}</dd></div>}
+          {documentos > 0 && (
+            <div className="flex items-center gap-2">
+              <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">Documentos</dt>
+              <dd className="flex flex-1 items-center justify-between gap-2 py-1 font-medium tabular-nums">
+                <span>{documentos}</span>
+                {onVerDocumentos && (
+                  <button
+                    type="button"
+                    onClick={onVerDocumentos}
+                    className="shrink-0 text-xs font-medium text-azul-marca hover:underline dark:text-blue-300"
+                  >
+                    Ver expediente
+                  </button>
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
         {mostrarDescripcion && (
           <div className="space-y-2 border-t pt-3 motion-safe:animate-in motion-safe:fade-in">

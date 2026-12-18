@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, X } from "lucide-react";
+import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, Plus, X } from "lucide-react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
@@ -20,6 +20,7 @@ import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "../../domain/archivos-admitido
 import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador } from "@/features/proyectos/schemas";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { esDeSistema } from "../../domain/archivos-ignorados";
+import { ModalExpedienteBorrador } from "./modal-expediente-borrador";
 import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
@@ -51,6 +52,10 @@ export function LectorExpediente({
   onCarpetaDrive,
   soltarRef,
   bloqueado,
+  compacto = false,
+  onOcultar,
+  modalAbierto,
+  onModalAbiertoChange,
   onArchivos,
   onLeyendo,
   onInicio,
@@ -62,6 +67,11 @@ export function LectorExpediente({
 }: {
   soltarRef?: Ref<(transferencia: DataTransfer) => void>;
   bloqueado?: boolean;
+  /** Barra compacta sobre la conversación, con modal amplio para explorar archivos. */
+  compacto?: boolean;
+  onOcultar?: () => void;
+  modalAbierto?: boolean;
+  onModalAbiertoChange?: (abierto: boolean) => void;
   archivos: ArchivoLeido[];
   /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
   correoDrive?: string | null;
@@ -84,7 +94,7 @@ export function LectorExpediente({
   const [sinTexto, setSinTexto] = useState<string[]>([]);
   const [erroresSubida, setErroresSubida] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
-  const [verTodos, setVerTodos] = useState(false);
+  const [modalInterno, setModalInterno] = useState(false);
   const [abiertoDrive, setAbiertoDrive] = useState(false);
   const [enlaceDrive, setEnlaceDrive] = useState("");
   const [revisandoDrive, setRevisandoDrive] = useState(false);
@@ -97,6 +107,20 @@ export function LectorExpediente({
    */
   const borradorRef = useRef<string | null>(null);
   const ocupado = estado.fase === "subiendo" || estado.fase === "leyendo" || revisandoDrive || abriendoPicker;
+  const deshabilitado = ocupado || Boolean(bloqueado);
+  const abiertoModal = modalAbierto ?? modalInterno;
+  const cambiarModal = (siguiente: boolean) => {
+    setModalInterno(siguiente);
+    onModalAbiertoChange?.(siguiente);
+  };
+  const totalDocumentos = archivos.length + (carpetaDrive?.archivos ?? 0);
+  const tieneContenido = archivos.length > 0 || Boolean(carpetaDrive);
+  const estadoLectura =
+    estado.fase === "subiendo" || estado.fase === "leyendo"
+      ? estado.texto
+      : revisandoDrive
+        ? "Revisando la carpeta de Google Drive"
+        : null;
 
   // Al salir de la página se corta la lectura en curso.
   useEffect(() => () => lecturaRef.current?.abort(), []);
@@ -281,7 +305,347 @@ export function LectorExpediente({
     await quitarArchivoBorrador(archivo.storagePath).catch(() => undefined);
   }
 
+  const modal = (
+    <ModalExpedienteBorrador
+      abierto={abiertoModal}
+      onAbiertoChange={cambiarModal}
+      archivos={archivos}
+      carpetaDrive={carpetaDrive}
+      onQuitarArchivo={(a) => void quitar(a)}
+      onQuitarCarpetaDrive={onCarpetaDrive ? () => onCarpetaDrive(null) : undefined}
+      onSubirArchivos={(lista) => void subirYLeer(lista)}
+      onSoltar={soltar}
+      correoDrive={correoDrive}
+      pickerDriveDisponible={pickerDriveDisponible}
+      abriendoPicker={abriendoPicker}
+      revisandoDrive={revisandoDrive}
+      errorPicker={errorPicker}
+      errorDrive={errorDrive}
+      abiertoDrive={abiertoDrive}
+      enlaceDrive={enlaceDrive}
+      onEnlaceDriveChange={setEnlaceDrive}
+      onAbrirDrive={() => {
+        setErrorDrive(null);
+        limpiarErrorPicker();
+        setAbiertoDrive(true);
+      }}
+      onCerrarDrive={() => {
+        setAbiertoDrive(false);
+        setErrorDrive(null);
+        limpiarErrorPicker();
+      }}
+      onVincularDrive={() => void vincularDrive()}
+      onElegirDriveConPicker={(cambiarCuenta) => void elegirDriveConPicker(cambiarCuenta)}
+      deshabilitado={deshabilitado}
+      estadoLectura={estadoLectura}
+      sinTexto={sinTexto}
+      erroresSubida={erroresSubida}
+      propuestas={propuestas}
+      onUsarPropuesta={onUsarPropuesta}
+      onDescartarPropuesta={onDescartarPropuesta}
+    />
+  );
+
+  if (compacto) {
+    return (
+      <>
+        <section
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            if (!deshabilitado) setArrastrando(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastrando(false);
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setArrastrando(false);
+            soltar(e.dataTransfer);
+          }}
+          className={cn(
+            "relative isolate space-y-2.5 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white px-4 py-3 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] transition-colors dark:border-white/10 dark:bg-[#0d0e12] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_rgb(0_0_0/0.4)]",
+            arrastrando &&
+              "border-dashed border-blue-500 bg-blue-50/70 shadow-[0_0_0_1px_rgb(37_99_235/0.25),0_12px_32px_rgb(29_78_216/0.12)] dark:border-blue-400 dark:bg-blue-950/35",
+          )}
+        >
+          <HaloHugo className="opacity-35 dark:opacity-75" />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <MarcaHugo />
+                <span className="rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/8 dark:text-slate-300">
+                  Expediente
+                </span>
+                {totalDocumentos > 0 && (
+                  <span className="rounded-full border border-slate-200/80 bg-white/85 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700 backdrop-blur-xs dark:border-white/10 dark:bg-white/10 dark:text-slate-200">
+                    {totalDocumentos === 1 ? "1 documento" : `${totalDocumentos} documentos`}
+                  </span>
+                )}
+                {carpetaDrive && (
+                  <span
+                    className="inline-flex max-w-44 items-center gap-1 truncate rounded-full border border-slate-200/80 bg-white/85 px-2 py-0.5 text-[11px] text-slate-600 backdrop-blur-xs dark:border-white/10 dark:bg-white/8 dark:text-slate-300"
+                    title={carpetaDrive.nombre}
+                  >
+                    <IconoDrive className="size-3 shrink-0" />
+                    <span className="truncate">{carpetaDrive.nombre}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                {estadoLectura ? (
+                  <ThoughtLine
+                    label={estadoLectura}
+                    working
+                    glyph="none"
+                    showTimer
+                    collapsible={false}
+                    fontSize={12}
+                    className="text-slate-700 dark:text-slate-200"
+                  />
+                ) : estado.fase === "listo" ? (
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                    <Check size={13} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    {estado.llenados > 0
+                      ? `Hugo llenó ${estado.llenados} ${estado.llenados === 1 ? "campo" : "campos"}.`
+                      : "Sin datos nuevos para la ficha."}
+                  </span>
+                ) : estado.fase === "error" ? (
+                  <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-amber-800 dark:text-amber-300">
+                    <span className="inline-flex items-center gap-1">
+                      <AlertTriangle size={13} className="shrink-0" />
+                      {estado.texto}
+                    </span>
+                    {tieneContenido && (
+                      <button
+                        type="button"
+                        disabled={deshabilitado}
+                        onClick={() => void leer(archivos, carpetaDrive ?? null)}
+                        className="font-medium underline underline-offset-2 hover:no-underline disabled:opacity-50"
+                      >
+                        Volver a intentar
+                      </button>
+                    )}
+                  </span>
+                ) : tieneContenido ? (
+                  <span>Los archivos pasan al expediente al crear el proyecto.</span>
+                ) : (
+                  <span>Sube o arrastra la ficha MGA, el documento técnico o una carpeta.</span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {tieneContenido ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => cambiarModal(true)}
+                    className="bg-white/85 backdrop-blur-xs dark:bg-[#1e2027]/85"
+                  >
+                    Ver documentos
+                  </Button>
+                  <label
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200/90 bg-white/85 px-2.5 text-xs font-medium text-slate-800 shadow-2xs backdrop-blur-xs transition-colors dark:border-white/10 dark:bg-[#1e2027]/85 dark:text-slate-100",
+                      deshabilitado ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-white dark:hover:bg-[#1e2027]",
+                    )}
+                  >
+                    <Plus size={14} />
+                    Agregar
+                    <input
+                      type="file"
+                      multiple
+                      accept={ACEPTA_DOCUMENTOS}
+                      disabled={deshabilitado}
+                      onChange={(e) => {
+                        void subirYLeer(Array.from(e.target.files ?? []));
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/85 px-3 text-xs font-medium text-slate-800 shadow-2xs backdrop-blur-xs transition-colors dark:border-white/10 dark:bg-[#1e2027]/85 dark:text-slate-100",
+                      deshabilitado ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-white dark:hover:bg-[#1e2027]",
+                    )}
+                  >
+                    <FileUpIcon size={14} />
+                    Archivos
+                    <input
+                      type="file"
+                      multiple
+                      accept={ACEPTA_DOCUMENTOS}
+                      disabled={deshabilitado}
+                      onChange={(e) => {
+                        void subirYLeer(Array.from(e.target.files ?? []));
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  <label
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white/85 px-3 text-xs font-medium text-slate-800 shadow-2xs backdrop-blur-xs transition-colors dark:border-white/10 dark:bg-[#1e2027]/85 dark:text-slate-100",
+                      deshabilitado ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-white dark:hover:bg-[#1e2027]",
+                    )}
+                  >
+                    <FolderUp size={14} />
+                    Carpeta
+                    <input
+                      type="file"
+                      ref={(el) => el?.setAttribute("webkitdirectory", "")}
+                      disabled={deshabilitado}
+                      onChange={(e) => {
+                        void subirYLeer(Array.from(e.target.files ?? []));
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  {correoDrive && onCarpetaDrive && !abiertoDrive && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={deshabilitado}
+                      className="bg-white/85 backdrop-blur-xs dark:bg-[#1e2027]/85"
+                      onClick={() => {
+                        setErrorDrive(null);
+                        if (pickerDriveDisponible) void elegirDriveConPicker();
+                        else setAbiertoDrive(true);
+                      }}
+                    >
+                      {abriendoPicker ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
+                      Drive
+                    </Button>
+                  )}
+                </>
+              )}
+              {onOcultar && !ocupado && propuestas.length === 0 && (
+                <button
+                  type="button"
+                  disabled={deshabilitado}
+                  aria-label="Ocultar expediente"
+                  title="Ocultar expediente"
+                  onClick={onOcultar}
+                  className="grid size-7 place-items-center rounded-lg text-slate-500 hover:bg-white/80 hover:text-slate-900 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {!abiertoDrive && !abiertoModal && errorPicker && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker}</p>}
+
+          {!abiertoModal && correoDrive && onCarpetaDrive && !carpetaDrive && abiertoDrive && (
+            <div className="space-y-2 rounded-xl border border-border bg-slate-50/80 p-3 text-xs dark:bg-white/[0.03]">
+              <p className="text-muted-foreground">
+                Comparte la carpeta con <span className="font-medium text-foreground select-all">{correoDrive}</span> como lector y pega aquí su
+                enlace.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  value={enlaceDrive}
+                  onChange={(e) => setEnlaceDrive(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void vincularDrive();
+                    }
+                  }}
+                  placeholder="https://drive.google.com/drive/folders/…"
+                  aria-label="Enlace de la carpeta de Google Drive"
+                  className="h-8 min-w-56 flex-1 bg-background text-xs"
+                  autoFocus
+                />
+                <Button type="button" size="sm" disabled={deshabilitado || enlaceDrive.trim() === ""} onClick={() => void vincularDrive()}>
+                  {revisandoDrive && <Loader2 className="animate-spin" />}
+                  Vincular
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={revisandoDrive || abriendoPicker}
+                  onClick={() => {
+                    setAbiertoDrive(false);
+                    setErrorDrive(null);
+                    limpiarErrorPicker();
+                  }}
+                >
+                  Cancelar
+                </Button>
+              </div>
+              {(errorPicker || errorDrive) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? errorDrive}</p>}
+            </div>
+          )}
+
+          {(sinTexto.length > 0 || erroresSubida.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {sinTexto.length > 0 && (
+                <span>
+                  {sinTexto.length === 1 ? "1 archivo sin texto legible." : `${sinTexto.length} archivos sin texto legible.`}
+                </span>
+              )}
+              {erroresSubida.length > 0 && (
+                <span className="text-red-600 dark:text-red-400">
+                  {erroresSubida.length === 1 ? "1 error al subir." : `${erroresSubida.length} errores al subir.`}
+                </span>
+              )}
+              <button type="button" onClick={() => cambiarModal(true)} className="font-medium text-foreground underline underline-offset-2 hover:no-underline">
+                Ver detalle
+              </button>
+            </div>
+          )}
+
+          {propuestas.length > 0 && (
+            <div className="space-y-1.5 border-t border-border pt-2.5">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <OrbeHugo className="size-3.5" />
+                <span>Hugo encontró otro valor en campos que ya llenaste</span>
+              </p>
+              <ul className="scroll-sutil max-h-36 space-y-1.5 overflow-y-auto">
+                {propuestas.map((p) => (
+                  <li
+                    key={p.campo}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border bg-slate-50/70 px-3 py-1.5 text-xs dark:bg-white/[0.03]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="text-muted-foreground">{p.etiqueta}: </span>
+                      <span className="font-medium text-foreground">{p.texto}</span>
+                      {p.fuente && <span className="ml-2 text-muted-foreground">{p.fuente}</span>}
+                    </span>
+                    <span className="flex shrink-0 gap-1">
+                      <Button size="xs" variant="outline" className="rounded-full" onClick={() => onUsarPropuesta(p)}>
+                        Usar
+                      </Button>
+                      <Button size="xs" variant="ghost" className="rounded-full" onClick={() => onDescartarPropuesta(p)}>
+                        Descartar
+                      </Button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+        {modal}
+      </>
+    );
+  }
+
   return (
+    <>
     <section className="relative isolate space-y-3.5 overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-4 shadow-[0_0_0_1px_rgb(15_23_42/0.04),0_10px_28px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#0d0e12] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_rgb(0_0_0/0.4)]">
       <HaloHugo className="opacity-35 dark:opacity-75" />
       <div className="space-y-2">
@@ -507,7 +871,7 @@ export function LectorExpediente({
 
       {archivos.length > 0 && (
         <ul className="flex flex-wrap gap-2">
-          {(verTodos ? archivos : archivos.slice(0, ARCHIVOS_VISIBLES)).map((a) => (
+          {archivos.slice(0, ARCHIVOS_VISIBLES).map((a) => (
             <li
               key={a.storagePath}
               className="flex max-w-full items-center gap-x-1.5 rounded-full border border-slate-200/80 bg-white/90 py-0.5 pr-1 pl-2.5 text-xs shadow-2xs backdrop-blur-xs dark:border-white/10 dark:bg-[#1e2027]/90"
@@ -529,10 +893,10 @@ export function LectorExpediente({
             <li>
               <button
                 type="button"
-                onClick={() => setVerTodos((v) => !v)}
+                onClick={() => cambiarModal(true)}
                 className="rounded-full px-2.5 py-0.5 text-xs font-medium text-slate-600 underline underline-offset-2 hover:no-underline dark:text-slate-300"
               >
-                {verTodos ? "Ver menos" : `Y ${archivos.length - ARCHIVOS_VISIBLES} más`}
+                Ver todos ({archivos.length})
               </button>
             </li>
           )}
@@ -619,5 +983,7 @@ export function LectorExpediente({
         </div>
       )}
     </section>
+    {modal}
+    </>
   );
 }
