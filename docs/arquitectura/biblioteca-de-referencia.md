@@ -12,8 +12,8 @@ de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
   (`src/inngest/functions/sincronizar-biblioteca-art.ts`), que se lanza desde `/biblioteca`, lee la
   página oficial de OXI-R o la de OXI tradicional, compara cada anexo por ETag, Last-Modified y SHA-256, descarga los
   nuevos o cambiados, los sube a `referencia/app/art/<slug>-<sha16>.<ext>` y extrae el texto. Los
-  que la página deja de publicar quedan marcados `retirado_de_fuente`: siguen en uso, y la
-  descripción que ve Hugo avisa que pueden no estar vigentes. Las reglas que reconocen cada anexo
+  que la página deja de publicar quedan marcados `retirado_de_fuente`: siguen en uso, la
+  pantalla los marca y el índice que ve Hugo avisa que pueden no estar vigentes. Las reglas que reconocen cada anexo
   (slug, categoría, modalidades, opciones, fases y usos) están en
   `src/features/biblioteca/domain/anexos-art.ts`.
 - **El equipo.** Lo que se sube en `/biblioteca` entra con la categoría elegida y sin `usos`, así

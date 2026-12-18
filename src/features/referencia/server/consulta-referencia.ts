@@ -138,7 +138,8 @@ export function indiceParaPrompt(
       const deAlcance = alcance(d);
       const aplica = deAlcance ? ` Aplica a ${deAlcance}.` : "";
       const marca = deAlcance ? marcaDeAlcance(d, catalogo) : "";
-      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${soloPara}${aplica}${marca}`;
+      const retirado = d.sincronizacion?.retirado ? " La ART ya no lo publica en su página: puede no estar vigente." : "";
+      const cabeza = `- ${d.id}: ${d.titulo}${version}. ${d.descripcion}${retirado}${soloPara}${aplica}${marca}`;
       if (!d.secciones) return [`${cabeza} (unos ${formatoNumero(d.tokens)} tokens)`];
       return [
         `${cabeza} Se lee por secciones:`,

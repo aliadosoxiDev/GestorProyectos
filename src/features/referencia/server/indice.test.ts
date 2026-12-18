@@ -120,8 +120,11 @@ describe("índice de la biblioteca", () => {
 
     const [doc] = (await obtenerIndice()).documentos;
 
-    expect(doc.descripcion).toContain("La ART ya no lo publica en su página");
     expect(doc.sincronizacion).toMatchObject({ fuente: "art-oxi-r", retirado: true });
+    // La descripción queda como está: el formulario de la pantalla la edita.
+    expect(doc.descripcion).toBe(fila().descripcion);
+    const texto = indiceParaPrompt({ documentos: [doc] }, { uso: "chat", modalidad: null, catalogo: null, linea: null });
+    expect(texto).toContain("La ART ya no lo publica en su página: puede no estar vigente.");
   });
 
   it("reconoce por huella solo los documentos de referencia, no los subidos para Hugo", async () => {

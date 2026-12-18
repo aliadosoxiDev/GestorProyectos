@@ -79,9 +79,7 @@ export function documentoDeFila(fila: FilaBiblioteca, secciones: readonly FilaSe
     ...(fila.modalidades?.length ? { modalidades: fila.modalidades } : {}),
     ...(fila.opciones?.length ? { opciones: fila.opciones } : {}),
     ...(fila.fases?.length ? { fases: fila.fases } : {}),
-    descripcion: fila.retiradoDeFuente
-      ? `${fila.descripcion} La ART ya no lo publica en su página: puede no estar vigente.`
-      : fila.descripcion,
+    descripcion: fila.descripcion,
     archivo: fila.archivo,
     sha256: fila.sha256 ?? "",
     tokens: fila.tokens,
