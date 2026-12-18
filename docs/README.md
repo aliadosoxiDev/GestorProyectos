@@ -98,6 +98,7 @@ se crea con su primer documento.
 - [2026-12 Al crear un proyecto desde el expediente, Hugo no pudo responder: repitió un cambio hasta el tope](incidentes/2026-12-entrevista-cortada-por-cambios-repetidos.md)
 - [2026-12 Una ideación falló con "invalid status code: 500" porque un deploy cambió sus pasos a mitad de la corrida](incidentes/2026-12-ideacion-cortada-por-deploy.md)
 - [2026-12 En Consultas, Hugo anunció un documento en PDF y Word y no lo generó: la llamada se cortó en el tope de salida](incidentes/2026-12-documento-cortado-en-consultas.md)
+- [2026-12 El egress de Supabase subió a 1,9 GB en un día: lecturas repetidas del texto del expediente y de los originales](incidentes/2026-12-egress-de-supabase.md)
 
 ### Archivo
 
