@@ -22,8 +22,10 @@ export async function archivosDelPaquete(proyectoId: string) {
   const rutas = new Map(versiones.map(v => [v.id, v.ruta]));
   const archivos = activos.map(c => ({ tipo: c.tipo, ambito: c.ambito, creado: c.createdAt, storagePath: rutas.get(c.documento!.versionId)! }));
   const departamental = esDepartamental(proyecto);
-  const bloqueos = [...control.bloqueos];
-  if (ids.some(id => !rutas.has(id))) bloqueos.push("Faltan archivos del paquete.");
-  if (plan?.fichaMaestra?.control && departamental !== plan.fichaMaestra.control.departamental) bloqueos.push("Cambió la entidad. Vuelve a redactar el paquete.");
-  return { proyecto, departamental, bloqueos, archivos, anexo: anexo ? { nombre: anexo.nombre, storagePath: rutas.get(anexo.versionId)! } : null };
+  // Los impedimentos no dejan armar el ZIP. Los bloqueos del control son avisos para antes de enviar.
+  const impedimentos: string[] = [];
+  if (ids.some(id => !rutas.has(id))) impedimentos.push("Faltan archivos del paquete.");
+  if (plan?.fichaMaestra?.control && departamental !== plan.fichaMaestra.control.departamental) impedimentos.push("Cambió la entidad. Vuelve a redactar el paquete.");
+  const bloqueos = [...control.bloqueos, ...impedimentos];
+  return { proyecto, departamental, bloqueos, impedimentos, archivos, anexo: anexo ? { nombre: anexo.nombre, storagePath: rutas.get(anexo.versionId)! } : null };
 }

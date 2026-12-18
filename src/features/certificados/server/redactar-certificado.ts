@@ -1,5 +1,5 @@
 import "server-only";
-import type { CertificadoRedactado, NumeralCertificado } from "@/db/schema";
+import type { CertificadoRedactado, FuenteAnexo, NumeralCertificado } from "@/db/schema";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { guardarCertificado } from "../data/guardar-certificado";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
@@ -7,6 +7,8 @@ import { certificadosDelProyecto, nombreCertificado, type TipoCertificado } from
 import { escribirCertificado, leerParaCertificado, type LecturaCertificado, type Pedido } from "./agente-certificador";
 import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
 import { campoIdentidad, pendientesDelWord } from "../domain/revision";
+import { alMunicipioDelDocumento } from "../domain/tablas";
+import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
 import { docxCertificado } from "./docx-certificado";
 import { logosDelEstructurador } from "./logos";
 
@@ -29,7 +31,7 @@ export async function leerTipoCertificado({ insumos, tipo }: { insumos: InsumosC
  * Cambia cada tabla que Hugo citó por su ID por las filas que arma el código
  * para el ámbito del documento. Lo que no se pudo armar va a lo que falta.
  */
-async function conTablas(numerales: readonly NumeralCertificado[], armar: ReturnType<typeof armadorDeTablas>, lectura: LecturaCertificado, ambito: string, pendientes: string[]) {
+async function conTablas(numerales: readonly NumeralCertificado[], armar: ReturnType<typeof armadorDeTablas>, lectura: LecturaCertificado, ambito: string, municipal: boolean, pendientes: string[]) {
   return Promise.all(
     numerales.map(async (n) => {
       if (!n.tablaDeDatos) return n;
@@ -38,7 +40,7 @@ async function conTablas(numerales: readonly NumeralCertificado[], armar: Return
         pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: Hugo citó ${n.tablaDeDatos}, que no existe.`);
         return n;
       }
-      const tabla = await armar(spec, ambito);
+      const tabla = await armar(municipal ? alMunicipioDelDocumento(spec) : spec, ambito);
       if ("error" in tabla) {
         pendientes.push(`La tabla de "${n.titulo || "un numeral"}" no se armó: ${tabla.error}`);
         return n;
@@ -47,6 +49,16 @@ async function conTablas(numerales: readonly NumeralCertificado[], armar: Return
       return { ...n, tabla: { columnas: tabla.columnas, filas: tabla.filas } };
     }),
   );
+}
+
+/** Las sedes del anexo que le tocan al documento, armadas por el código. Null si no se pueden armar. */
+async function sedesDeReferencia(armar: ReturnType<typeof armadorDeTablas>, anexo: FuenteAnexo | null, tipo: TipoCertificado, ambito: string): Promise<SedesDeReferencia | null> {
+  if (!anexo) return null;
+  const titulos = [...anexo.columnas, ...(anexo.complemento?.columnas ?? [])].map((c) => c.titulo);
+  const spec = especificacionSedes(titulos, tipo.alcance);
+  if (!spec) return null;
+  const tabla = await armar(spec, ambito);
+  return "error" in tabla ? null : { columnas: tabla.columnas, filas: tabla.filas };
 }
 
 /**
@@ -69,24 +81,46 @@ export async function escribirYGuardarCertificado({
   const pedido = insumos.pedidos.find((p) => p.id === id);
   if (!pedido) throw new Error(`El documento ${id} no es del proyecto`);
   const leerLibro = lectorDeLibros(documentos);
-  const hugo = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro });
-
-  const erroresTablas: string[] = [];
   const armar = armadorDeTablas(leerLibro, insumos.plan?.anexo ?? null);
-  const certificado = hugo.certificado;
-  const contenido: CertificadoRedactado = {
-    ...certificado,
-    numerales: await conTablas(certificado.numerales, armar, lectura, pedido.ambito, erroresTablas),
-    despuesDeFirma: await conTablas(certificado.despuesDeFirma, armar, lectura, pedido.ambito, erroresTablas),
-    tablas: lectura.tablas,
-    erroresTablas,
+  const municipal = tipo.alcance === "municipio" && !!pedido.ambito;
+  const conTablasDe = async (certificado: CertificadoRedactado): Promise<CertificadoRedactado> => {
+    const erroresTablas: string[] = [];
+    return {
+      ...certificado,
+      numerales: await conTablas(certificado.numerales, armar, lectura, pedido.ambito, municipal, erroresTablas),
+      despuesDeFirma: await conTablas(certificado.despuesDeFirma ?? [], armar, lectura, pedido.ambito, municipal, erroresTablas),
+      tablas: lectura.tablas,
+      erroresTablas,
+    };
   };
+
+  let hugo = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro });
+  let contenido = await conTablasDe(hugo.certificado);
+
+  // El control del paquete corre aquí, antes del Word: Hugo corrige una vez lo que falló y el código remata lo confirmado.
+  const ficha = insumos.plan?.fichaMaestra ?? null;
+  if (ficha) {
+    const documento = { ficha, tipo, ambito: pedido.ambito, sedes: await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo, pedido.ambito) };
+    const errores = erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido });
+    if (errores.length) {
+      try {
+        const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
+        const corregido = await escribirCertificado({ insumos, tipo, pedido, lectura, leerLibro, correccion: { anterior, errores, datos: datosConfirmados(documento) } });
+        hugo = { ...corregido, usage: { entrada: hugo.usage.entrada + corregido.usage.entrada, salida: hugo.usage.salida + corregido.usage.salida } };
+        contenido = await conTablasDe(corregido.certificado);
+      } catch (err) {
+        console.error("certificados: Hugo no pudo corregir el documento, se guarda la primera entrega:", err);
+      }
+    }
+    contenido = corregirDocumento({ ...documento, contenido });
+  }
+  const erroresTablas = contenido.erroresTablas ?? [];
 
   const estructurador = tipo.firma === "estructurador";
   const pendientes = [...hugo.pendientes, ...erroresTablas, ...pendientesDelWord(contenido, !estructurador)];
   // Una cotización la firma quien estructura el proyecto: lleva sus logos, no el membrete de la entidad.
   const logos = estructurador ? await logosDelEstructurador(documentos, pendientes) : [];
-  const bytes = await docxCertificado(contenido, pieDePagina(certificado.ficha, proyecto.nombre), { revision: !estructurador, logos });
+  const bytes = await docxCertificado(contenido, pieDePagina(contenido.ficha, proyecto.nombre), { revision: !estructurador, logos });
   const nombre = `${nombreCertificado(tipo, pedido.ambito)}.docx`;
   const storagePath = rutaDocumento(proyecto.id, nombre);
   await subirArchivo(storagePath, bytes, DOCX_MIME);

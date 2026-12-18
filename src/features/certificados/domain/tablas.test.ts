@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnaTablaDeDatos, TablaDeDatos } from "@/db/schema";
-import { armarTablaDeDatos, cifra, type Fuente } from "./tablas";
+import { alMunicipioDelDocumento, armarTablaDeDatos, cifra, type Fuente } from "./tablas";
 
 const anexo: Fuente = {
   columnas: ["No.", "Municipio", "Institución educativa", "Código DANE sede", "Sede", "Zona", "Matrícula", "Habitabilidad"],
@@ -95,4 +95,9 @@ describe("cifra", () => {
     expect(cifra("5.108863")).toBeCloseTo(5.108863);
     expect(cifra("SE 12")).toBeNull();
   });
+});
+
+it("liga el filtro por municipio al del documento aunque la tabla citada sea de otro", () => {
+  const spec = { origen: null, filtro: [{ columna: "Municipio", valores: ["PUEBLO RICO"] }, { columna: "Zona", valores: ["URBANA"] }], agruparPor: [], ordenarPor: [], columnas: [], total: false } as unknown as TablaDeDatos;
+  expect(alMunicipioDelDocumento(spec).filtro).toEqual([{ columna: "Municipio", valores: ["{ambito}"] }, { columna: "Zona", valores: ["URBANA"] }]);
 });

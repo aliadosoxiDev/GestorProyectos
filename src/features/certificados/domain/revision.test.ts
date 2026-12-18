@@ -72,3 +72,17 @@ it("reconoce las dos etiquetas MGA de los certificados departamentales y municip
   doc.contenido.ficha.push({ dato: "Nombre del proyecto (MGA)", detalle: "Otro proyecto" });
   expect(revisarIdentidad(fichaMaestra, [doc])).toHaveLength(2);
 });
+
+it("no confunde el nombre del proyecto por tildes, mayúsculas ni el punto final", () => {
+  const { fichaMaestra } = construirFicha([{ ...dato, campo: "Nombre del proyecto", valor: "Dotación de Apía." }], [soporte], [], null);
+  const doc = documento("x");
+  doc.contenido.ficha[0] = { dato: "Nombre del proyecto", detalle: "dotacion de apia" };
+  expect(revisarIdentidad(fichaMaestra, [doc])).toEqual([]);
+});
+
+it("reconoce la identificación MGA entre paréntesis", () => {
+  const { fichaMaestra } = construirFicha([dato], [soporte], [], null);
+  const doc = documento("123");
+  doc.contenido.ficha[0].dato = "Identificación (ID MGA)";
+  expect(revisarIdentidad({ ...fichaMaestra, seleccion: { propuestas: [], aprobadas: [] } }, [doc]).filter(a => a.includes("ID MGA"))).toEqual([]);
+});

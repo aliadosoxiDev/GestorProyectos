@@ -177,6 +177,14 @@ function pedidoDocumento(tipo: TipoCertificado, pedido: Pedido) {
 
 export type CertificadoDeHugo = SalidaCertificado & { modelo: string; usage: Uso };
 
+/** Lo que el control del código encontró en una entrega de Hugo, para que la corrija. */
+export type Correccion = { anterior: SalidaCertificado; errores: string[]; datos: string[] };
+
+function pedidoCorreccion({ errores, datos }: Correccion) {
+  const lista = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
+  return `El control del código revisó el documento que entregaste y encontró esto:\n${lista(errores)}\n\nDatos confirmados:\n${lista(datos)}\n\nEntrega el documento completo otra vez con estos errores corregidos y lo demás igual. Ajusta también las cifras del texto que dependen de ellos. En la ficha van el nombre del proyecto y el código ID MGA como los dan los datos confirmados. Las cifras de sedes o activos son las del anexo. La tabla de sedes va por su ID en tablaDeDatos y el código la filtra por el municipio del documento.`;
+}
+
 /**
  * Hugo entrega un documento con lo que leyó, en una llamada aparte con salida
  * estructurada. La conversación de lectura va en caché: escribir los doce
@@ -188,12 +196,14 @@ export async function escribirCertificado({
   pedido,
   lectura,
   leerLibro,
+  correccion,
 }: {
   insumos: InsumosCertificados;
   tipo: TipoCertificado;
   pedido: Pedido;
   lectura: LecturaCertificado;
   leerLibro: Lector;
+  correccion?: Correccion;
 }): Promise<CertificadoDeHugo> {
   const { herramientas } = herramientasDe(insumos, leerLibro);
   const mensajes = lectura.mensajes.map((m, i) => (i === lectura.mensajes.length - 1 ? ({ ...m, providerOptions: CACHE } as ModelMessage) : m));
@@ -201,13 +211,22 @@ export async function escribirCertificado({
     const salida = await generateText({
       model: await modelo("formulador"),
       instructions: INSTRUCCIONES_HUGO,
-      messages: [...mensajes, { role: "user", content: pedidoDocumento(tipo, pedido) }],
+      messages: [
+        ...mensajes,
+        { role: "user", content: pedidoDocumento(tipo, pedido) },
+        ...(correccion
+          ? [
+              { role: "assistant" as const, content: JSON.stringify(correccion.anterior) },
+              { role: "user" as const, content: pedidoCorreccion(correccion) },
+            ]
+          : []),
+      ],
       tools: herramientas,
       toolChoice: "none",
       output: Output.object({ schema: certificadoRedactadoSchema }),
       maxOutputTokens: 24_000,
       providerOptions: opcionesAnthropic({ effort: "low" }),
-      telemetry: { functionId: "redactar-certificado" },
+      telemetry: { functionId: correccion ? "corregir-certificado" : "redactar-certificado" },
     });
     if (salida.finishReason !== "stop") throw new Error(`El documento terminó con finishReason=${salida.finishReason}`);
     if (certificadoSinCuerpo(salida.output.certificado)) throw new Error("Hugo entregó el documento sin contenido.");

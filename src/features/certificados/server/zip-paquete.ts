@@ -11,10 +11,11 @@ import type { archivosDelPaquete } from "../data/archivos-del-paquete";
  * la entidad. Se sube a Storage y se descarga con una URL firmada, porque con
  * doce alcaldes y las cotizaciones puede pasar del límite de una respuesta.
  * Queda en la carpeta de generados del proyecto, que se borra con él, y cada
- * descarga reemplaza la anterior. Null si no hay nada que descargar.
+ * descarga reemplaza la anterior. Se arma aunque el control tenga puntos
+ * pendientes: esos son avisos. Null si falta un archivo o no hay nada.
  */
 export async function urlZipPaquete(proyectoId: string, paquete: NonNullable<Awaited<ReturnType<typeof archivosDelPaquete>>>) {
-  if (paquete.bloqueos.length) return null;
+  if (paquete.impedimentos.length) return null;
   const entradas = rutasDelPaquete(paquete.archivos, paquete.anexo, esDepartamental(paquete.proyecto));
   if (entradas.length === 0) return null;
   if (new Set(entradas.map(e => e.ruta.toLowerCase())).size !== entradas.length) throw new Error("Hay nombres repetidos en el paquete.");

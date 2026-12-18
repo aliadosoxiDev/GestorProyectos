@@ -35,6 +35,14 @@ const clave = (v: Valor) => claveEncabezado(v === null || v === undefined || Str
 
 const comparar = new Intl.Collator("es", { numeric: true, sensitivity: "base" }).compare;
 
+/**
+ * En un documento de un municipio, el filtro por municipio es siempre el del
+ * documento: Hugo lee una vez para todos y a veces cita la tabla de otro.
+ */
+export function alMunicipioDelDocumento(spec: TablaDeDatos): TablaDeDatos {
+  return { ...spec, filtro: spec.filtro.map(f => (/^municipio\b/.test(claveEncabezado(f.columna)) ? { ...f, valores: ["{ambito}"] } : f)) };
+}
+
 export type TablaArmada = TablaCertificado & { filasDeDatos: number };
 
 /**

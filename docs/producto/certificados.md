@@ -156,16 +156,29 @@ No comprueba la maquetación ni reemplaza la revisión de los soportes originale
 ## Control antes del envío
 
 El panel y la ruta de descarga comparten el control del paquete. Los planes anteriores a este
-control requieren volver a redactar todo. Se puede bajar cada borrador por separado. El ZIP
-requiere un anexo actual, los cuatro documentos fijos, los alcaldes que correspondan y todos
-los Word activos en su versión generada con revisión completa. Si alguien quitó un alcalde
-necesario, usa *Devolver*. La ruta devuelve HTTP 409 cuando hay bloqueos.
+control requieren volver a redactar todo. Se puede bajar cada borrador por separado. El paquete
+está listo para enviar con un anexo actual, los cuatro documentos fijos, los alcaldes que
+correspondan y todos los Word activos en su versión generada con revisión completa. Si alguien
+quitó un alcalde necesario, usa *Devolver*. Lo que falte se muestra como puntos por resolver
+antes de enviar, pero el ZIP se descarga igual con los Word vigentes. La ruta solo devuelve
+HTTP 409 si falta un archivo del paquete o cambió la entidad.
 
 Los cruces con claves vacías o ambiguas dejan vacías las columnas complementarias.
 Los problemas del cruce, las tablas que no se pudieron armar, los códigos DANE inválidos
 o duplicados, las matrículas incompletas y las contradicciones de identidad o de cantidades
-detectadas en código bloquean el ZIP. Los hallazgos de la lectura de Hugo son avisos para
-el equipo. Los campos de firma, las notas y las validaciones de la entidad permanecen en el Word.
+detectadas en código son puntos por resolver. Los hallazgos de la lectura de Hugo son avisos
+para el equipo.
+
+## Autocorrección al redactar
+
+Los controles de código corren también sobre cada documento antes de generar su Word. Si
+falla alguno (identidad, códigos DANE de la tabla de sedes, cifra de sedes o activos de la
+ficha, tablas sin armar), Hugo recibe los errores y los datos confirmados y entrega el
+documento corregido una vez. Después el código remata lo que se puede fijar sin preguntar.
+Pone el nombre del proyecto y el ID MGA de la ficha maestra, la cifra de sedes del anexo en
+la ficha y, en el certificado del alcalde, la tabla de sedes del anexo de su municipio. En un
+documento municipal, toda tabla filtrada por municipio usa el del documento, aunque Hugo cite
+la de otro. Las diferencias entre fuentes, como dos matrículas distintas, no se corrigen solas. Los campos de firma, las notas y las validaciones de la entidad permanecen en el Word.
 
 La primera hoja conserva el inventario del libro principal. Si tiene Municipio, Resumen
 agrupa las filas y suma la matrícula cuando existe. Los estados documentales y de habitabilidad

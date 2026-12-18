@@ -27,10 +27,13 @@ export function pendientesDelWord(contenido: CertificadoRedactado, revision: boo
 /** Compara identificadores literales sin depender de la lectura del modelo. */
 export function campoIdentidad(dato: string) {
   const etiqueta = claveEncabezado(dato).replace(/:$/, "").trim();
-  if (/^(?:codigo id mga|codigo mga|id mga|mga id|id del proyecto mga)$/.test(etiqueta)) return "ID MGA";
+  if (/^(?:codigo id mga|codigo mga|id mga|mga id|id del proyecto mga|(?:codigo|identificacion|numero)(?: del proyecto)? \((?:id )?mga\))$/.test(etiqueta)) return "ID MGA";
   if (/^(nombre (oficial )?del proyecto|proyecto)( \(mga\))?$/.test(etiqueta)) return "Nombre del proyecto";
   return null;
 }
+
+/** Tildes, mayúsculas, comillas y el punto final no cambian el identificador. */
+export const claveIdentidad = (texto: string) => claveEncabezado(texto).replace(/^["“”«»']+|["“”«»'.\s]+$/g, "");
 
 export function revisarIdentidad(ficha: FichaMaestra, documentos: { tipo?: string; nombre: string; contenido: CertificadoRedactado }[]) {
   const avisos: string[] = [];
@@ -45,12 +48,12 @@ export function revisarIdentidad(ficha: FichaMaestra, documentos: { tipo?: strin
       }
       for (const f of campos) {
         if (!f.detalle.trim() || f.detalle.includes("[")) continue;
-        const valor = claveEncabezado(f.detalle);
+        const valor = claveIdentidad(f.detalle);
         valores.set(valor, [...(valores.get(valor) ?? []), d.nombre]);
       }
     }
     for (const [valor, nombres] of valores) {
-      if (esperado ? valor !== claveEncabezado(esperado) : valores.size > 1)
+      if (esperado ? valor !== claveIdentidad(esperado) : valores.size > 1)
         avisos.push(`${campo}. ${nombres.join(", ")} indica “${valor}”. ${esperado ? `La ficha maestra indica “${esperado}”.` : "Hay valores diferentes en el paquete."}`);
     }
   }

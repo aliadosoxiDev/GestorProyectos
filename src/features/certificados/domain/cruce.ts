@@ -21,7 +21,7 @@ export function filasDelAnexo(hojas: readonly Hoja[]): { columnas: string[]; fil
 export type DocumentoCruce = { nombre: string; tipo: string; alcance: Alcance; ambito: string; contenido: CertificadoRedactado };
 
 /** "306 sedes", "1.020 activos": la cifra de sedes o activos que un documento dice en su ficha. */
-const CANTIDAD = /(\d{1,3}(?:\.\d{3})+|\d+)\s+(sedes|activos|predios)\b/i;
+export const CANTIDAD = /(\d{1,3}(?:\.\d{3})+|\d+)\s+(sedes|activos|predios)\b/i;
 
 /**
  * Cruza el paquete con el anexo en código, sin depender de la lectura del

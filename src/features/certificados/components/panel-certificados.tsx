@@ -118,11 +118,13 @@ export function PanelCertificados({
                 ? "Hugo arma el anexo con la relación de sedes o activos, decide qué documentos pide el expediente (la secretaría del sector, cada alcalde, los planes de vida, las cotizaciones) y espera tu confirmación antes de redactar. Lo que solo sabe la entidad queda resaltado en amarillo."
                 : `${listos} de ${activos.length} documentos en el expediente. Revisa lo que falta en cada uno antes de enviarlos a la entidad.`}
             </p>
-            {listos > 0 && !paquete.control.bloqueos.length && (
+            {listos > 0 && (
               <a
                 href={`/api/proyectos/${proyectoId}/certificados/paquete`}
                 className={LINK_DESCARGA}
-                title="Descargar el paquete numerado y en carpetas, con el anexo, como se envía a la entidad"
+                title={paquete.control.bloqueos.length
+                  ? "Descargar el paquete. Tiene puntos por resolver antes de enviarlo a la entidad"
+                  : "Descargar el paquete numerado y en carpetas, con el anexo, como se envía a la entidad"}
               >
                 <Download size={13} />
                 Paquete en zip
@@ -417,7 +419,7 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
       </dl>
       {!!paquete.control.bloqueos.length && (
         <div className="mb-3 text-xs text-red-800 dark:text-red-300">
-          <p className="font-medium">Para habilitar el ZIP, resuelve estos puntos</p>
+          <p className="font-medium">Antes de enviar el paquete, resuelve estos puntos</p>
           <ul className="list-disc pl-4">{paquete.control.bloqueos.map(b => <li key={b}>{b}</li>)}</ul>
         </div>
       )}

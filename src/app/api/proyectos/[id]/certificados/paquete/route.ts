@@ -13,7 +13,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/proyectos/[id]/
   const paquete = await archivosDelPaquete(id);
   if (!paquete) return new Response("Paquete no encontrado.", { status: 404 });
 
-  if (paquete.bloqueos.length) return new Response(paquete.bloqueos.join("\n"), { status: 409 });
+  if (paquete.impedimentos.length) return new Response(paquete.impedimentos.join("\n"), { status: 409 });
 
   let url: string | null;
   try {
