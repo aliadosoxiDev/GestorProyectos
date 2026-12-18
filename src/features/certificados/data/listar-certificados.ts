@@ -3,7 +3,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { certificados, documentos, planesCertificados } from "@/db/schema";
 import { claveRevision } from "../domain/revision";
-import { mismasVersiones } from "../domain/ficha-maestra";
+import { vigenciaFicha } from "../domain/ficha-maestra";
 
 const columnasDocumento = {
   columns: { id: true, nombre: true, versionActualId: true, eliminadoEn: true },
@@ -37,12 +37,14 @@ export async function listarCertificados(proyectoId: string) {
   const salidas = new Set(filas.map(c => c.documentoId));
   const versiones = archivos.flatMap(d => d.version && !salidas.has(d.id) && d.id !== plan?.anexoDocumentoId ? [d.version] : []);
   const anexo = plan?.estado === "listo" && plan.tieneAnexo ? vigente(plan.anexo) : null;
-  const desactualizado = !!plan?.fichaMaestra && (!mismasVersiones(plan.fichaMaestra, versiones)
-    || (plan.fichaMaestra.versionAnexo ?? null) !== (anexo?.versionId ?? null));
+  const vigencia = plan?.fichaMaestra ? vigenciaFicha(plan.fichaMaestra, versiones, anexo?.versionId ?? null) : null;
+  const desactualizado = vigencia?.desactualizado ?? false;
   const clave = claveRevision(lista);
   return {
     certificados: lista,
     desactualizado,
+    /** Archivos nuevos o cambiados desde la planificación que no son fuente de la ficha ni del anexo. */
+    cambiosExpediente: vigencia?.cambios ?? 0,
     clave,
     plan: plan ? { ...plan, anexo, revision: !desactualizado && plan.revision?.clave === clave ? plan.revision : null } : null,
   };

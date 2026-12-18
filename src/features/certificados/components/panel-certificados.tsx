@@ -369,10 +369,10 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
 }
 
 function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
-  const { plan, clave, desactualizado } = paquete;
+  const { plan, clave, desactualizado, cambiosExpediente } = paquete;
   const revision = plan?.revision;
   let estado = "Hugo comparará los documentos cuando estén todos redactados y vigentes.";
-  if (desactualizado) estado = "El expediente cambió. Vuelve a redactar todo para actualizar la ficha y el anexo antes de enviar.";
+  if (desactualizado) estado = "Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo para actualizarlos antes de enviar.";
   else if (!plan?.fichaMaestra) estado = "Vuelve a redactar todo para generar la ficha maestra y revisar el paquete.";
   else if (revision?.error) estado = "No se pudo completar la revisión automática. Compara los documentos antes de enviarlos.";
   else if (revision) estado = revision.hallazgos.length ? "Confirma estas diferencias antes de enviar." : "Hugo no detectó diferencias. Revisa los pendientes y los soportes antes de enviar.";
@@ -383,6 +383,11 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
     <section className="rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
       <h3 className="font-medium">Revisión cruzada del paquete</h3>
       <p className="mt-1 text-xs">{estado}</p>
+      {!desactualizado && plan?.fichaMaestra && cambiosExpediente > 0 && (
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {cambiosExpediente === 1 ? "Hay 1 archivo nuevo o cambiado" : `Hay ${cambiosExpediente} archivos nuevos o cambiados`} en el expediente desde que se preparó el paquete. Rehacer un documento los tiene en cuenta. Para que entren en la ficha maestra, vuelve a redactar todo.
+        </p>
+      )}
       {!!revision?.hallazgos.length && (
         <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-800 dark:text-amber-300">
           {revision.hallazgos.map(h => <li key={h}>{h}</li>)}

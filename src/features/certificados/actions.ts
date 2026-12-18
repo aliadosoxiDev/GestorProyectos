@@ -46,7 +46,7 @@ export async function rehacerCertificado(input: { proyectoId: string; certificad
   await requireUser();
   const { proyectoId, certificadoId } = certificadoDelProyectoSchema.parse(input);
   const { paquete } = await proyectoDisponible(proyectoId);
-  if (paquete.desactualizado) throw new Error("El expediente cambió. Vuelve a redactar todo.");
+  if (paquete.desactualizado) throw new Error("Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo.");
 
   const fila = await encolarCertificado({ proyectoId, id: certificadoId });
   if (!fila) throw new Error("Ese documento no está en el paquete");
@@ -74,7 +74,7 @@ export async function agregarCertificado(input: { proyectoId: string; tipo: stri
   const tipo = tipos.find((t) => t.id === idTipo && t.propuesto);
   if (!tipo) throw new Error("Ese documento no aplica a este proyecto");
 
-  if (paquete.desactualizado) throw new Error("El expediente cambió. Vuelve a redactar todo.");
+  if (paquete.desactualizado) throw new Error("Cambió una fuente de la ficha maestra o del anexo. Vuelve a redactar todo.");
   const normalizado = tipo.alcance === "municipio" ? ambitoNormalizado(ambito, proyecto.municipios) : ambito;
   if (!normalizado) throw new Error("El municipio no figura en la ficha del proyecto.");
   const fila = await agregarAlPaquete({

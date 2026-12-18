@@ -4,6 +4,7 @@ import { marcarCertificados } from "@/features/certificados/data/marcar-certific
 import { marcarPlanCertificados } from "@/features/certificados/data/marcar-plan-certificados";
 import { obtenerInsumosCertificados } from "@/features/certificados/data/obtener-insumos-certificados";
 import { tipoCertificado } from "@/features/certificados/domain/catalogo";
+import { PaqueteDesactualizadoError } from "@/features/certificados/domain/ficha-maestra";
 import { planificarCertificados } from "@/features/certificados/server/planificar-certificados";
 import type { LecturaCertificado } from "@/features/certificados/server/agente-certificador";
 import { escribirYGuardarCertificado, leerTipoCertificado } from "@/features/certificados/server/redactar-certificado";
@@ -89,7 +90,9 @@ export const redactarCertificadosTipoFn = inngest.createFunction(
     }
 
     const insumosDe = async () => {
-      const insumos = await obtenerInsumosCertificados({ proyectoId, ids });
+      const insumos = await obtenerInsumosCertificados({ proyectoId, ids }).catch((err: unknown) => {
+        throw err instanceof PaqueteDesactualizadoError ? new NonRetriableError(err.message) : err;
+      });
       if (!insumos) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
       return insumos;
     };

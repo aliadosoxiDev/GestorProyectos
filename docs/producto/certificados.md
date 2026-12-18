@@ -114,9 +114,15 @@ incluso los de documentos descartados. Volver a planificar limpia la ficha y el 
 
 Cada Word se presenta como borrador. Los pendientes incluyen los campos entre corchetes,
 el renglón de revisión de la entidad y la nota que se debe retirar antes de firmar, cuando aplican.
-Si cambia el conjunto de versiones de los soportes o el anexo, hay que volver a redactar todo.
-Al cambiar indicaciones, la ficha del proyecto o el presupuesto interno también conviene volver
-a redactar todo, ya que el control de versiones solo cubre archivos.
+El plan guarda en `fichaMaestra.fuentes` las versiones que sostienen la ficha (los archivos
+citados en sus datos) y el anexo (los libros de donde se copió). Si una de ellas cambia o se
+quita, o cambia el Excel del anexo, el paquete queda desactualizado: *Rehacer* y *Agregar* se
+bloquean y los documentos en curso fallan sin reintentar (`PaqueteDesactualizadoError`) hasta
+volver a redactar todo. Lo demás que se sube o cambia en el expediente no bloquea. La página
+cuenta esos archivos y *Rehacer* los lee, pero no entran en la ficha hasta volver a planificar
+(`vigenciaFicha` en `domain/ficha-maestra.ts`). Al cambiar indicaciones, la ficha del proyecto o
+el presupuesto interno también conviene volver a redactar todo, ya que el control de versiones
+solo cubre archivos.
 
 Cuando terminan los tipos de documento, o al quitar o devolver uno, Inngest recibe
 `certificados/revision-solicitada`. La función `revisar-certificados` compara únicamente el conjunto
@@ -125,5 +131,6 @@ las fichas. En una lectura independiente, Hugo compara los contenidos estructura
 al generador de Word, los requisitos, las fuentes declaradas y la ficha maestra. Las tablas de más
 de diez filas se resumen con su tamaño, las primeras dos filas y la última. Por encima de 400 000
 caracteres de entrada se avisa al equipo para que complete la revisión manualmente.
-La revisión queda ligada a las versiones del paquete y se oculta si cambia un Word o un soporte.
+La revisión queda ligada a las versiones del paquete y se oculta si cambia un Word o una fuente
+de la ficha o del anexo.
 No comprueba la maquetación ni reemplaza la revisión de los soportes originales por el equipo.

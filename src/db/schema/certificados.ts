@@ -17,7 +17,10 @@ export type FichaMaestra = {
   datos: DatoMaestro[];
   filasAnexo: number | null;
   versionAnexo?: string | null;
+  /** Todas las versiones del expediente al planificar. */
   versiones: string[];
+  /** Las versiones que sostienen la ficha y el anexo: si una cambia, hay que volver a planificar. */
+  fuentes?: string[];
 };
 
 export type RevisionPaquete = {
@@ -146,9 +149,11 @@ export const planesCertificados = pgTable(
     estado: estadoCertificado("estado").notNull().default("pendiente"),
     /** Lo que el equipo le pidió a Hugo al lanzar el paquete. */
     indicaciones: text("indicaciones"),
-    /** De qué libro y columnas sale el anexo compartido. Null si Hugo no lo pudo definir. */
+    /** Los datos comunes del paquete con su fuente, y las versiones del expediente que los sostienen. */
     fichaMaestra: jsonb("ficha_maestra").$type<FichaMaestra>(),
+    /** La revisión cruzada de los Word activos, ligada a sus versiones. */
     revision: jsonb("revision").$type<RevisionPaquete>(),
+    /** De qué libro y columnas sale el anexo compartido. Null si Hugo no lo pudo definir. */
     anexo: jsonb("anexo").$type<FuenteAnexo>(),
     /** El anexo en Excel que quedó en el expediente. */
     anexoDocumentoId: uuid("anexo_documento_id").references(() => documentos.id, { onDelete: "set null" }),

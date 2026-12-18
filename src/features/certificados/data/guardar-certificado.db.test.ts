@@ -17,6 +17,7 @@ import { marcarCertificados } from "./marcar-certificados";
 import { obtenerInsumosCertificados } from "./obtener-insumos-certificados";
 import { obtenerProyectoCertificados } from "./obtener-proyecto-certificados";
 import { prepararCertificados } from "./preparar-certificados";
+import { PaqueteDesactualizadoError } from "../domain/ficha-maestra";
 
 const contenido = { membrete: "[Membrete]", numerales: [] } as unknown as CertificadoRedactado;
 
@@ -122,10 +123,11 @@ describe("paquete de certificados contra Postgres", () => {
     expect(anexoDos.versiones[0]).not.toBe(anexoUno.versiones[0]);
   });
 
-  it("invalida la revisión al rehacer un Word o cambiar los soportes", async () => {
+  it("invalida la revisión al rehacer un Word o cambiar una fuente de la ficha", async () => {
     const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+    const fuente = await crearDocumentoConVersion(proyectoId, "MGA.pdf");
     await prepararCertificados({ proyectoId, fijos: ["unico"], indicaciones: null });
-    await guardarPlanCertificados(plan(proyectoId, "base"));
+    await guardarPlanCertificados({ ...plan(proyectoId, "base"), fichaMaestra: { datos: [], versiones: [fuente.versionId], fuentes: [fuente.versionId], filasAnexo: 306 } });
     const [{id}] = await listarPorRedactar(proyectoId);
     const { versiones } = await guardarCertificado(redactado(proyectoId, id, "primero"));
     const paquete = await listarCertificados(proyectoId);
@@ -135,9 +137,13 @@ describe("paquete de certificados contra Postgres", () => {
     expect((await listarCertificados(proyectoId)).plan?.revision?.hallazgos).toEqual(["Revisar MGA"]);
     await guardarCertificado(redactado(proyectoId, id, "segundo"));
     expect((await listarCertificados(proyectoId)).plan?.revision).toBeNull();
+    // Un archivo que no es fuente se cuenta, pero no bloquea.
     await crearDocumentoConVersion(proyectoId);
+    expect(await listarCertificados(proyectoId)).toMatchObject({ desactualizado: false, cambiosExpediente: 1 });
+    await expect(obtenerInsumosCertificados({ proyectoId, ids: [id] })).resolves.toBeTruthy();
+    await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, fuente.id));
     expect((await listarCertificados(proyectoId)).desactualizado).toBe(true);
-    await expect(obtenerInsumosCertificados({proyectoId, ids: [id]})).rejects.toThrow("El expediente cambió");
+    await expect(obtenerInsumosCertificados({ proyectoId, ids: [id] })).rejects.toThrow(PaqueteDesactualizadoError);
   });
 
   it("marca el fallo sin quitar el documento y trae los insumos con el plan y los pedidos", async () => {

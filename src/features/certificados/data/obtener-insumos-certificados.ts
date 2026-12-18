@@ -1,9 +1,9 @@
 import "server-only";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { mismasVersiones } from "../domain/ficha-maestra";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { certificados, ideaciones, planesCertificados, presupuestos, proyectos } from "@/db/schema";
+import { PaqueteDesactualizadoError, vigenciaFicha } from "../domain/ficha-maestra";
 
 /**
  * Lo que Hugo usa para el paquete: el proyecto, el expediente con los
@@ -41,10 +41,9 @@ export async function obtenerInsumosCertificados({ proyectoId, ids = [] }: { pro
     plan.fichaMaestra = null;
     plan.resumen = null;
   }
-  const versionAnexo = expediente.find(d => d.id === plan?.anexoDocumentoId)?.versionId;
-  if (ids.length && plan?.fichaMaestra && (!mismasVersiones(plan.fichaMaestra, documentos.map(d => d.versionId)) ||
-    (plan.fichaMaestra.versionAnexo ?? null) !== (plan.anexo ? versionAnexo : null))) {
-    throw new Error("El expediente cambió desde la planificación. Vuelve a redactar todo para actualizar la ficha y el anexo.");
+  const versionAnexo = (plan?.anexo && expediente.find(d => d.id === plan.anexoDocumentoId)?.versionId) || null;
+  if (ids.length && plan?.fichaMaestra && vigenciaFicha(plan.fichaMaestra, documentos.map(d => d.versionId), versionAnexo).desactualizado) {
+    throw new PaqueteDesactualizadoError();
   }
   return { proyecto, documentos, idea: idea?.perfil ?? null, presupuesto: presupuesto ?? null, plan: plan ?? null, pedidos };
 }

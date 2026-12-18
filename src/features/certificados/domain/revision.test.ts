@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CertificadoRedactado } from "@/db/schema";
-import { construirFicha, mismasVersiones } from "./ficha-maestra";
+import { construirFicha, vigenciaFicha } from "./ficha-maestra";
 import { claveRevision, pendientesDelWord, revisarIdentidad } from "./revision";
 
 const dato = { campo: "ID MGA", valor: "123", fuente: "MGA.pdf", ubicacion: "Página 2" } as const;
@@ -14,8 +14,22 @@ describe("ficha maestra y revisión cruzada", () => {
   it("vincula la fuente exacta y detecta cambios de versión", () => {
     const { fichaMaestra } = construirFicha([dato], [soporte], [], 10);
     expect(fichaMaestra.datos).toEqual([{ ...dato, versionId: "v1" }]);
-    expect(mismasVersiones(fichaMaestra, ["v2"])).toBe(false);
-    expect(mismasVersiones(fichaMaestra, ["v1"])).toBe(true);
+    expect(vigenciaFicha(fichaMaestra, ["v2"], null)).toEqual({ desactualizado: true, cambios: 1 });
+    expect(vigenciaFicha(fichaMaestra, ["v1"], null)).toEqual({ desactualizado: false, cambios: 0 });
+    expect(vigenciaFicha(fichaMaestra, ["v1"], "anexo")).toMatchObject({ desactualizado: true });
+  });
+
+  it("solo invalida la ficha si cambia una de sus fuentes o un libro del anexo", () => {
+    const sedes = { nombre: "Sedes.xlsx", versionId: "s1" };
+    const otro = { nombre: "Acta.pdf", versionId: "a1" };
+    const { fichaMaestra } = construirFicha([dato], [soporte, sedes, otro], [], 10, ["Sedes.xlsx"]);
+    expect(fichaMaestra.fuentes).toEqual(["s1", "v1"]);
+    expect(vigenciaFicha(fichaMaestra, ["v1", "s1", "a2", "n1"], null)).toEqual({ desactualizado: false, cambios: 2 });
+    expect(vigenciaFicha(fichaMaestra, ["v1", "s2", "a1"], null).desactualizado).toBe(true);
+    // Un plan anterior a `fuentes` exige todas las versiones que había, pero no se bloquea por las nuevas.
+    const anterior = { ...fichaMaestra, fuentes: undefined };
+    expect(vigenciaFicha(anterior, ["v1", "s1", "a1", "n1"], null).desactualizado).toBe(false);
+    expect(vigenciaFicha(anterior, ["v1", "s1"], null).desactualizado).toBe(true);
   });
 
   it("excluye datos sin respaldo, ambiguos o con valores en conflicto", () => {

@@ -66,7 +66,8 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   if (plan?.indicaciones) internas.push("Indicaciones del equipo");
   if (insumos.idea) internas.push("Idea aprobada");
   if (insumos.presupuesto?.presupuesto) internas.push("Presupuesto armado");
-  const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo);
+  const delAnexo = archivo && hugo.anexo ? [hugo.anexo.documento, ...(hugo.anexo.complemento ? [hugo.anexo.complemento.documento] : [])] : [];
+  const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo, delAnexo);
   avisos.push(...ficha.avisos);
   const guardado = await guardarPlanCertificados({
     fichaMaestra: ficha.fichaMaestra,
