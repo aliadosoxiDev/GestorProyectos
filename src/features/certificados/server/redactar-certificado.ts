@@ -10,6 +10,8 @@ import { campoIdentidad, pendientesDelWord } from "../domain/revision";
 import { alMunicipioDelDocumento } from "../domain/tablas";
 import { corregirDocumento, datosConfirmados, erroresDelDocumento, especificacionSedes, type SedesDeReferencia } from "../domain/autocorreccion";
 import { cifrasPorMunicipio, erroresDeForma, limpiarForma, municipiosDelAnexo } from "../domain/forma";
+import { citadaEn, citasDeNormas, erroresDeNormas, patronDeCita } from "../domain/normas";
+import { normasConFuente } from "../data/normas-con-fuente";
 import { docxCertificado } from "./docx-certificado";
 import { logosDelEstructurador } from "./logos";
 
@@ -103,9 +105,22 @@ export async function escribirYGuardarCertificado({
   const sedes = await sedesDeReferencia(armar, insumos.plan?.anexo ?? null, tipo, pedido.ambito);
   const municipios = sedes ? municipiosDelAnexo(sedes) : new Map();
   const documento = ficha ? { ficha, tipo, ambito: pedido.ambito, sedes } : null;
-  // La forma y las cifras por municipio se revisan con cualquier modelo y aunque el paquete no tenga ficha maestra.
-  const deForma = (c: CertificadoRedactado) => [...erroresDeForma(c), ...cifrasPorMunicipio(c, municipios)];
-  const errores = [...deForma(contenido), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
+  // La forma, las cifras por municipio y las normas citadas se revisan con cualquier modelo y aunque el paquete no tenga ficha maestra.
+  // Una norma citada tiene que estar en la biblioteca, el expediente, la guía del tipo o las indicaciones: si no, el modelo la inventó.
+  const conocidos = [JSON.stringify(tipo), insumos.plan?.indicaciones ?? "", pedido.indicaciones ?? ""];
+  const versionIds = documentos.map((d) => d.versionId);
+  const normasSinFuente = async (c: CertificadoRedactado) => {
+    const citas = citasDeNormas(c);
+    const porRevisar = citas.filter((cita) => !citadaEn(cita, conocidos));
+    try {
+      return erroresDeNormas(porRevisar, await normasConFuente({ patrones: porRevisar.map(patronDeCita), versionIds }));
+    } catch (err) {
+      console.error("certificados: no se pudieron revisar las normas citadas:", err);
+      return [];
+    }
+  };
+  const deForma = async (c: CertificadoRedactado) => [...erroresDeForma(c), ...cifrasPorMunicipio(c, municipios), ...(await normasSinFuente(c))];
+  const errores = [...(await deForma(contenido)), ...(documento ? erroresDelDocumento({ ...documento, nombre: nombreCertificado(tipo, pedido.ambito), contenido }) : [])];
   if (errores.length) {
     try {
       const anterior = { certificado: hugo.certificado, pendientes: hugo.pendientes, fuentes: hugo.fuentes };
@@ -119,7 +134,7 @@ export async function escribirYGuardarCertificado({
   }
   if (documento) contenido = corregirDocumento({ ...documento, contenido });
   // Lo que siguió mal después de corregir queda a la vista del equipo.
-  const sinCorregir = deForma(contenido);
+  const sinCorregir = await deForma(contenido);
   const erroresTablas = contenido.erroresTablas ?? [];
 
   const estructurador = tipo.firma === "estructurador";

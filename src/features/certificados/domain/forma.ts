@@ -22,7 +22,7 @@ const RESTOS = [
 ];
 
 /** Todo el texto del documento con el lugar donde está, para decir dónde corregir. */
-function textos(c: CertificadoRedactado): { donde: string; texto: string }[] {
+export function textosDelDocumento(c: CertificadoRedactado): { donde: string; texto: string }[] {
   const out: { donde: string; texto: string }[] = [];
   const add = (donde: string, texto: string | undefined | null) => texto && out.push({ donde, texto });
   add("el membrete", c.membrete);
@@ -102,7 +102,7 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
     if (!avisados.has(texto)) errores.push(texto);
     avisados.add(texto);
   };
-  for (const { donde, texto } of textos(c)) {
+  for (const { donde, texto } of textosDelDocumento(c)) {
     if (MARKDOWN_TABLA.test(texto)) avisar(`${donde} trae una tabla en markdown. Las tablas van en el campo tabla o en tablaDeDatos.`);
     if (OTRO_ALFABETO.test(texto)) avisar(`${donde} tiene letras de otro alfabeto (${texto.match(OTRO_ALFABETO)![0]}). Escribe todo en español.`);
     for (const r of RESTOS) if (r.patron.test(texto)) avisar(`${donde} tiene ${r.que} ("${texto.match(r.patron)![0]}"). El documento va sin restos del trabajo de lectura.`);
