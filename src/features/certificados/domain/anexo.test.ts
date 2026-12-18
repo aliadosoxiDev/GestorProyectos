@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import type { FuenteAnexo } from "@/db/schema";
+import { armarAnexo, claveEncabezado, contarAnexo, encabezadosDelLibro, ubicarTabla, valorAnexo, type Hoja } from "./anexo";
+
+const seguimiento: Hoja = {
+  nombre: "Hoja1",
+  filas: [
+    [],
+    ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"],
+    ["APIA", 166045000123, "SE GUARNE", "No habitable (Rojo)"],
+    ["BALBOA", 266075000456, "SE LA BODEGA", "Habitable (Verde)"],
+    [null, null, null, null],
+    ["TOTAL", null, "2", null],
+  ],
+};
+const resumen: Hoja = { nombre: "Resumen", filas: [["Municipio", "Sedes"], ["APIA", 1]] };
+const coordenadas: Hoja = {
+  nombre: "Hoja1",
+  filas: [
+    ["CODIGO_DANE", "GEOREFERENCIACION"],
+    ["166045000123", "4.89,-75.88"],
+  ],
+};
+
+const fuente: FuenteAnexo = {
+  titulo: "Anexo A. Sedes",
+  documento: "Seguimiento.xlsx",
+  hoja: null,
+  columnas: [
+    { titulo: "Municipio", origen: "MUNICIPIO" },
+    { titulo: "Código DANE", origen: "Codigo_Dane" },
+    { titulo: "Sede", origen: "SEDE" },
+    { titulo: "Habitabilidad", origen: "habitabilidad transcrita" },
+  ],
+  complemento: null,
+  columnaParaLaEntidad: "Validación de la entidad",
+};
+
+describe("armarAnexo", () => {
+  it("copia todas las filas con las columnas pedidas, sin vacías ni totales, y suma la columna para la entidad", () => {
+    const tabla = armarAnexo(fuente, [resumen, seguimiento], null);
+    if ("error" in tabla) throw new Error(tabla.error);
+    expect(tabla.columnas).toEqual(["No.", "Municipio", "Código DANE", "Sede", "Habitabilidad", "Validación de la entidad"]);
+    expect(tabla.filas).toEqual([
+      [1, "APIA", "166045000123", "SE GUARNE", "No habitable (Rojo)", null],
+      [2, "BALBOA", "266075000456", "SE LA BODEGA", "Habitable (Verde)", null],
+    ]);
+  });
+
+  it("une el complemento por la clave aunque un libro tenga el código como número y el otro como texto", () => {
+    const conComplemento: FuenteAnexo = {
+      ...fuente,
+      complemento: {
+        documento: "Coordenadas.xlsx",
+        hoja: null,
+        clave: ["CODIGO_DANE"],
+        claveComplemento: ["CODIGO_DANE"],
+        columnas: [{ titulo: "Coordenadas", origen: "GEOREFERENCIACION" }],
+      },
+    };
+    const tabla = armarAnexo(conComplemento, [seguimiento], [coordenadas]);
+    if ("error" in tabla) throw new Error(tabla.error);
+    expect(tabla.filas.map((f) => f[5])).toEqual(["4.89,-75.88", null]);
+    expect(tabla.avisos).toEqual(["1 filas no tienen pareja en Coordenadas.xlsx: sus columnas quedaron vacías."]);
+  });
+
+  it("dice qué columna falta o qué hoja no existe", () => {
+    const mala = { ...fuente, columnas: [...fuente.columnas, { titulo: "X", origen: "NO EXISTE" }] };
+    expect(armarAnexo(mala, [seguimiento], null)).toEqual({ error: expect.stringContaining("NO EXISTE") });
+    expect(ubicarTabla([seguimiento], "Otra", ["SEDE"])).toEqual({ error: expect.stringContaining("Hojas: Hoja1") });
+  });
+});
+
+describe("valores", () => {
+  it("pasa a texto los enteros largos y limpia vacíos", () => {
+    expect(valorAnexo(166045000123)).toBe("166045000123");
+    expect(valorAnexo(610)).toBe(610);
+    expect(valorAnexo("  ")).toBeNull();
+    expect(valorAnexo(true)).toBe("Sí");
+    expect(claveEncabezado(" Código\nDANE ")).toBe("codigo dane");
+  });
+});
+
+describe("encabezadosDelLibro", () => {
+  it("toma la primera fila con texto como encabezado y cuenta las filas con datos", () => {
+    expect(encabezadosDelLibro([seguimiento])).toEqual([
+      { hoja: "Hoja1", encabezados: ["MUNICIPIO", "CODIGO_DANE", "SEDE", "Habitabilidad transcrita"], filas: 3 },
+    ]);
+  });
+});
+
+describe("contarAnexo", () => {
+  const tabla = { titulo: "A", columnas: ["No.", "Municipio", "Soporte"], avisos: [], filas: [[1, "APIA", "Localizado"], [2, "APIA", null], [3, "BALBOA", "Localizado"]] };
+
+  it("cuenta por grupo y por valor, con el total", () => {
+    expect(contarAnexo(tabla, "municipio", "Soporte")).toEqual({
+      filas: [
+        { grupo: "APIA", total: 2, porValor: { Localizado: 1, "(vacío)": 1 } },
+        { grupo: "BALBOA", total: 1, porValor: { Localizado: 1, "(vacío)": 0 } },
+      ],
+      total: { total: 3, porValor: { Localizado: 2, "(vacío)": 1 } },
+    });
+    expect(contarAnexo(tabla, null, null)).toEqual({ filas: [{ grupo: "Total", total: 3, porValor: {} }], total: { total: 3, porValor: {} } });
+  });
+
+  it("avisa si la columna no existe", () => {
+    expect(contarAnexo(tabla, "Sede", null)).toEqual({ error: expect.stringContaining("Columnas: No., Municipio, Soporte") });
+  });
+});

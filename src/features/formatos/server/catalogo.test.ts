@@ -85,6 +85,14 @@ describe("formatosDelProyecto", () => {
     expect(ids({ entidad: "Alcaldía de Pereira" })).toContain("certificado-alcalde");
   });
 
+  it("en OXI-R no llena los certificados de la entidad: los redacta Hugo en la sección Certificados", () => {
+    const oxiR = ids({ modalidad: "oxi_reconstruccion", entidad: "Gobernación de Risaralda", lineaInversion: "educacion" });
+    expect(oxiR).not.toContain("certificado-gobernador");
+    expect(oxiR).not.toContain("certificado-planeacion-departamental");
+    expect(ids({ modalidad: "oxi_reconstruccion" })).not.toContain("certificado-alcalde");
+    expect(oxiR).toContain("certificado-secretaria-educacion");
+  });
+
   it("en educación suma la secretaría y, si hay dotación, los diagnósticos", () => {
     expect(ids({ lineaInversion: "educacion", tipoIntervencion: "obra" })).toEqual(expect.arrayContaining(["certificado-secretaria-educacion"]));
     expect(ids({ lineaInversion: "educacion", tipoIntervencion: "obra" })).not.toContain("encuesta-diagnostico-dotacion-ie");

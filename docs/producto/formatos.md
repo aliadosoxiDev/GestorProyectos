@@ -21,6 +21,8 @@ o, donde no eligió, con la clasificación que propuso la idea:
   Reconstrucción también, porque la biblioteca no tiene los Anexos 9 y 10 del Manual OXI-R.
 - **Certificados de la entidad territorial** (Word): alcalde y planeación municipal, o gobernador y
   planeación departamental si la entidad es la gobernación o el proyecto cubre varios municipios.
+  En Reconstrucción no se llenan aquí: los redacta Hugo con el expediente en la pestaña
+  Certificados (ver [Certificados](certificados.md)).
   Secretaría de educación en la línea de educación. Plan de vida o de etnodesarrollo si la idea habla
   de comunidades étnicas.
 - **Diagnósticos de educación** (Word y Excel), en la línea de educación con dotación.

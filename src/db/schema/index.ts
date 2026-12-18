@@ -21,6 +21,7 @@ export * from "./hilos";
 export * from "./mensajes-hilo";
 export * from "./formulaciones";
 export * from "./formatos";
+export * from "./certificados";
 export * from "./presupuestos";
 export * from "./conversaciones";
 export * from "./biblioteca";

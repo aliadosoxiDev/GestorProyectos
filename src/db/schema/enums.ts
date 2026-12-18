@@ -154,6 +154,12 @@ export const ESTADOS_IDEACION_ABIERTOS = [
 export const estadoFormato = pgEnum("estado_formato", ["pendiente", "llenando", "listo", "fallido"]);
 
 /**
+ * Estado de un certificado de la entidad territorial que Hugo redacta con el
+ * expediente del proyecto.
+ */
+export const estadoCertificado = pgEnum("estado_certificado", ["pendiente", "redactando", "listo", "fallido"]);
+
+/**
  * Estado del presupuesto y el cronograma de un proyecto: Hugo los arma en
  * Estructuración y el equipo los corrige.
  */

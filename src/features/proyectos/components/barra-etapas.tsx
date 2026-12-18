@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Check, Lock } from "lucide-react";
+import { Check, FileSignature, Lock } from "lucide-react";
 import type { EstadoProyecto } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { ETAPAS, etapaDe, rutaEtapa } from "../domain/etapas";
@@ -10,7 +10,8 @@ import { ETAPAS, etapaDe, rutaEtapa } from "../domain/etapas";
 /**
  * Pestañas de las etapas en la cabecera del detalle. Las etapas ya recorridas
  * se pueden volver a abrir para consultar lo que se hizo. Las que vienen
- * después de la actual aparecen bloqueadas.
+ * después de la actual aparecen bloqueadas. Al final, separadas, las secciones
+ * que no dependen de la etapa (los certificados de la entidad territorial).
  */
 export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado: EstadoProyecto }) {
   const ruta = usePathname();
@@ -70,7 +71,32 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
             </li>
           );
         })}
+        <li className="ml-2 border-l border-slate-200 pl-2 dark:border-white/10">
+          <PestanaCertificados href={`/proyectos/${proyectoId}/certificados`} vista={ruta === `/proyectos/${proyectoId}/certificados`} />
+        </li>
       </ol>
     </nav>
+  );
+}
+
+/** Pestaña de los certificados: siempre abierta, porque Hugo los redacta con lo que haya en el expediente. */
+function PestanaCertificados({ href, vista }: { href: string; vista: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={vista ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-x-2.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors",
+        vista
+          ? "border-blue-600 text-slate-900 dark:border-blue-400 dark:text-white"
+          : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white",
+      )}
+    >
+      <FileSignature size={16} aria-hidden="true" className="shrink-0 text-slate-500 dark:text-slate-400" />
+      <span className="flex flex-col items-start leading-tight">
+        <span className="font-medium">Certificados</span>
+        <span className="hidden text-xs font-normal text-slate-500 xl:block dark:text-slate-400">De la entidad territorial</span>
+      </span>
+    </Link>
   );
 }

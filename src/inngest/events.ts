@@ -137,6 +137,14 @@ export const formatosSolicitados = eventType("formatos/solicitados", {
   }),
 });
 
+/** Se pide a Hugo que redacte con el expediente los certificados de la entidad territorial de un proyecto. */
+export const certificadosSolicitados = eventType("certificados/solicitados", {
+  schema: z.object({
+    proyectoId: z.uuid(),
+    tipos: z.array(z.string()).min(1),
+  }),
+});
+
 /** Se pide a Hugo que arme (o vuelva a armar) el presupuesto de un proyecto en Estructuración. */
 export const presupuestoSolicitado = eventType("presupuesto/solicitado", {
   schema: z.object({

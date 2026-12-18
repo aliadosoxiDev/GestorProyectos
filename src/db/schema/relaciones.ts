@@ -1,4 +1,5 @@
 import { relations } from "drizzle-orm";
+import { certificados } from "./certificados";
 import { conversaciones, mensajesChat } from "./conversaciones";
 import { documentos, versionesDocumento } from "./documentos";
 import { archivosDrive, carpetasDrive } from "./drive";
@@ -24,6 +25,7 @@ export const proyectosRelations = relations(proyectos, ({ one, many }) => ({
   ideaciones: many(ideaciones),
   formulaciones: many(formulaciones),
   formatos: many(formatosLlenados),
+  certificados: many(certificados),
   presupuesto: one(presupuestos),
   conversaciones: many(conversaciones),
   hilos: many(hilos),
@@ -122,6 +124,12 @@ export const conversacionesRelations = relations(conversaciones, ({ one, many })
 
 export const mensajesChatRelations = relations(mensajesChat, ({ one }) => ({
   conversacion: one(conversaciones, { fields: [mensajesChat.conversacionId], references: [conversaciones.id] }),
+}));
+
+export const certificadosRelations = relations(certificados, ({ one }) => ({
+  proyecto: one(proyectos, { fields: [certificados.proyectoId], references: [proyectos.id] }),
+  documento: one(documentos, { fields: [certificados.documentoId], references: [documentos.id], relationName: "certificado" }),
+  anexo: one(documentos, { fields: [certificados.anexoDocumentoId], references: [documentos.id], relationName: "anexoCertificado" }),
 }));
 
 export const formatosLlenadosRelations = relations(formatosLlenados, ({ one }) => ({

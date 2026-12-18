@@ -1,0 +1,190 @@
+import type { ColumnaAnexo, FuenteAnexo } from "@/db/schema";
+
+/** Un valor de celda tal como lo entrega la hoja. */
+export type Valor = string | number | boolean | Date | null | undefined;
+
+/** Encabezado comparable: sin tildes, mayúsculas, espacios dobles ni saltos de línea. */
+export function claveEncabezado(texto: Valor): string {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * El valor como sale en el anexo. Un entero largo (un código DANE de 12
+ * cifras) se pasa a texto: como número, Excel lo muestra en notación
+ * científica y pierde las últimas cifras al editarlo.
+ */
+export function valorAnexo(v: Valor): string | number | Date | null {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return Number.isInteger(v) && Math.abs(v) >= 1e10 ? String(v) : v;
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  if (v instanceof Date) return v;
+  const t = v.trim();
+  return t === "" ? null : t;
+}
+
+/** Valor para unir filas de dos hojas: el mismo código escrito como número o como texto coincide. */
+function valorClave(v: Valor): string {
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : String(v);
+  return claveEncabezado(v).replace(/\.0+$/, "");
+}
+
+export type Hoja = { nombre: string; filas: Valor[][] };
+
+/** Hasta qué fila se busca el encabezado de una tabla. */
+const MAX_FILA_ENCABEZADO = 40;
+
+/**
+ * La hoja y la fila donde está el encabezado con todas las columnas pedidas.
+ * Si se nombra la hoja se busca solo ahí. Devuelve las posiciones de cada
+ * columna o lo que no se encontró.
+ */
+export function ubicarTabla(hojas: readonly Hoja[], hoja: string | null, encabezados: readonly string[]) {
+  const buscadas = encabezados.map(claveEncabezado);
+  const candidatas = hoja ? hojas.filter((h) => claveEncabezado(h.nombre) === claveEncabezado(hoja)) : hojas;
+  if (hoja && candidatas.length === 0) return { error: `El libro no tiene la hoja "${hoja}". Hojas: ${hojas.map((h) => h.nombre).join(", ")}.` };
+
+  let mejor: { hoja: string; faltan: string[] } | null = null;
+  for (const h of candidatas) {
+    for (let i = 0; i < Math.min(h.filas.length, MAX_FILA_ENCABEZADO); i++) {
+      const fila = h.filas[i].map(claveEncabezado);
+      const posiciones = buscadas.map((b) => fila.indexOf(b));
+      const faltan = encabezados.filter((_, k) => posiciones[k] < 0);
+      if (faltan.length === 0) return { hoja: h, fila: i, posiciones };
+      if (!mejor || faltan.length < mejor.faltan.length) mejor = { hoja: h.nombre, faltan };
+    }
+  }
+  return { error: mejor ? `En la hoja "${mejor.hoja}" no están las columnas ${mejor.faltan.join(", ")}.` : "El libro no tiene filas." };
+}
+
+export type TablaAnexo = { titulo: string; columnas: string[]; filas: (string | number | Date | null)[][]; avisos: string[] };
+
+/** Las filas de datos bajo el encabezado, sin las vacías ni las de total. */
+function filasDeDatos(h: Hoja, fila: number, posiciones: readonly number[]) {
+  return h.filas
+    .slice(fila + 1)
+    .filter((f) => {
+      const valores = posiciones.map((p) => valorAnexo(f[p]));
+      if (valores.every((v) => v === null)) return false;
+      return !/^(sub)?total\b/i.test(String(valores.find((v) => v !== null) ?? ""));
+    });
+}
+
+const columnasDe = (cols: readonly ColumnaAnexo[]) => cols.map((c) => c.origen);
+
+/**
+ * Arma el anexo: copia todas las filas de la hoja principal con las columnas
+ * pedidas, les agrega las del complemento por la columna clave y deja al
+ * final una columna vacía para la entidad. Lo que no cuadra va en avisos.
+ */
+export function armarAnexo(fuente: FuenteAnexo, principal: readonly Hoja[], complemento: readonly Hoja[] | null): TablaAnexo | { error: string } {
+  const comp = fuente.complemento;
+  const claves = comp ? comp.clave : [];
+  const ubicada = ubicarTabla(principal, fuente.hoja, [...columnasDe(fuente.columnas), ...claves]);
+  if ("error" in ubicada) return { error: `${fuente.documento}: ${ubicada.error}` };
+
+  const n = fuente.columnas.length;
+  const datos = filasDeDatos(ubicada.hoja, ubicada.fila, ubicada.posiciones.slice(0, n));
+  const avisos: string[] = [];
+
+  let agregar: (f: Valor[]) => (string | number | Date | null)[] = () => [];
+  if (comp && complemento) {
+    const ubicadaComp = ubicarTabla(complemento, comp.hoja, [...columnasDe(comp.columnas), ...comp.claveComplemento]);
+    if ("error" in ubicadaComp) {
+      avisos.push(`No se agregaron las columnas de ${comp.documento}: ${ubicadaComp.error}`);
+    } else {
+      const m = comp.columnas.length;
+      const posClave = ubicadaComp.posiciones.slice(m);
+      const indice = new Map<string, Valor[]>();
+      for (const f of filasDeDatos(ubicadaComp.hoja, ubicadaComp.fila, ubicadaComp.posiciones)) {
+        const k = posClave.map((p) => valorClave(f[p])).join("|");
+        if (!indice.has(k)) indice.set(k, f);
+      }
+      const posClavePrincipal = ubicada.posiciones.slice(n);
+      let sinPareja = 0;
+      agregar = (f) => {
+        const k = posClavePrincipal.map((p) => valorClave(f[p])).join("|");
+        const par = indice.get(k);
+        if (!par) sinPareja++;
+        return ubicadaComp.posiciones.slice(0, m).map((p) => (par ? valorAnexo(par[p]) : null));
+      };
+      const filas = datos.map((f) => [...ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])), ...agregar(f)]);
+      if (sinPareja > 0) avisos.push(`${sinPareja} filas no tienen pareja en ${comp.documento}: sus columnas quedaron vacías.`);
+      return terminar(fuente, filas, avisos);
+    }
+  } else if (comp) {
+    avisos.push(`No se encontró en el expediente el libro ${comp.documento}: el anexo va sin sus columnas.`);
+  }
+
+  const filas = datos.map((f) => ubicada.posiciones.slice(0, n).map((p) => valorAnexo(f[p])));
+  return terminar({ ...fuente, complemento: null }, filas, avisos);
+}
+
+function terminar(fuente: FuenteAnexo, filas: (string | number | Date | null)[][], avisos: string[]): TablaAnexo {
+  const columnas = ["No.", ...fuente.columnas.map((c) => c.titulo), ...(fuente.complemento?.columnas.map((c) => c.titulo) ?? [])];
+  const conEntidad = fuente.columnaParaLaEntidad ? [...columnas, fuente.columnaParaLaEntidad] : columnas;
+  return {
+    titulo: fuente.titulo,
+    columnas: conEntidad,
+    filas: filas.map((f, i) => [i + 1, ...f, ...(fuente.columnaParaLaEntidad ? [null] : [])]),
+    avisos,
+  };
+}
+
+/** Hasta cuántas columnas se muestran del encabezado de una hoja. */
+const MAX_ENCABEZADOS = 40;
+
+/**
+ * Las hojas del libro con la fila que parece su encabezado (la primera con al
+ * menos tres celdas de texto) y cuántas filas tienen debajo. Es lo que Hugo
+ * ve para elegir las columnas del anexo con su nombre exacto.
+ */
+export function encabezadosDelLibro(hojas: readonly Hoja[]) {
+  return hojas.map((h) => {
+    const i = h.filas.slice(0, MAX_FILA_ENCABEZADO).findIndex((f) => f.filter((c) => typeof c === "string" && c.trim()).length >= 3);
+    if (i < 0) return { hoja: h.nombre, encabezados: [], filas: h.filas.length };
+    const encabezados = h.filas[i].map((c) => String(c ?? "").trim()).filter(Boolean).slice(0, MAX_ENCABEZADOS);
+    return { hoja: h.nombre, encabezados, filas: h.filas.slice(i + 1).filter((f) => f.some((c) => valorAnexo(c) !== null)).length };
+  });
+}
+
+/** Hasta cuántos valores distintos se desglosan al contar una columna. */
+const MAX_VALORES_CONTEO = 20;
+
+/**
+ * Cuenta las filas del anexo por grupo (p. ej. por municipio) y, si se pide,
+ * por cada valor de otra columna (p. ej. el estado del soporte). Es lo que
+ * Hugo pone en las tablas del certificado, para que cuadren con el anexo.
+ */
+export function contarAnexo(tabla: TablaAnexo, agruparPor: string | null, desglosarPor: string | null) {
+  const posicion = (titulo: string | null) => {
+    if (titulo === null) return null;
+    const i = tabla.columnas.findIndex((c) => claveEncabezado(c) === claveEncabezado(titulo));
+    if (i < 0) throw new Error(`El anexo no tiene la columna ${titulo}. Columnas: ${tabla.columnas.join(", ")}`);
+    return i;
+  };
+  try {
+    const grupo = posicion(agruparPor);
+    const desglose = posicion(desglosarPor);
+    const texto = (v: unknown) => (v === null || v === undefined || v === "" ? "(vacío)" : String(v));
+    const valores = desglose === null ? [] : [...new Set(tabla.filas.map((f) => texto(f[desglose])))];
+    if (valores.length > MAX_VALORES_CONTEO) return { error: `${desglosarPor} tiene ${valores.length} valores distintos: elige una columna con categorías.` };
+    const grupos = new Map<string, { total: number; porValor: Record<string, number> }>();
+    for (const f of tabla.filas) {
+      const g = grupo === null ? "Total" : texto(f[grupo]);
+      const actual = grupos.get(g) ?? { total: 0, porValor: Object.fromEntries(valores.map((v) => [v, 0])) };
+      actual.total++;
+      if (desglose !== null) actual.porValor[texto(f[desglose])]++;
+      grupos.set(g, actual);
+    }
+    const filas = [...grupos].map(([g, c]) => ({ grupo: g, ...c }));
+    const total = { total: tabla.filas.length, porValor: Object.fromEntries(valores.map((v) => [v, filas.reduce((s, f) => s + f.porValor[v], 0)])) };
+    return { filas, total };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}

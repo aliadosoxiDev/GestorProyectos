@@ -477,6 +477,13 @@
       "when": 1797556479984,
       "tag": "0067_biblioteca_sin_estaticos",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797605032973,
+      "tag": "0068_parched_nicolaos",
+      "breakpoints": true
     }
   ]
 }

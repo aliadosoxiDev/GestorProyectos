@@ -274,8 +274,12 @@ export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, su
 
   ids.push("plantilla-requerimientos-mga", "anexo-8-matriz-riesgos");
 
-  if (esDepartamental(datos)) ids.push("certificado-gobernador", "certificado-planeacion-departamental");
-  else ids.push("certificado-alcalde", "certificado-planeacion-municipal");
+  // En Reconstrucción los certificados de la entidad (afectación, planeación, precios y único) los
+  // redacta Hugo con el expediente en la sección Certificados: los modelos de la ART son de ZOMAC.
+  if (datos.modalidad !== "oxi_reconstruccion") {
+    if (esDepartamental(datos)) ids.push("certificado-gobernador", "certificado-planeacion-departamental");
+    else ids.push("certificado-alcalde", "certificado-planeacion-municipal");
+  }
   if (datos.lineaInversion === "educacion") ids.push("certificado-secretaria-educacion");
   if (esEtnico(perfil)) ids.push("certificado-plan-etnodesarrollo");
 

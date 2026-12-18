@@ -52,6 +52,7 @@ se crea con su primer documento.
 - [Expediente: versiones de documentos y carpeta de Google Drive](producto/expediente.md)
 - [Ideación: agente de ideación y validador](producto/ideacion.md)
 - [Formatos del expediente: Hugo llena las plantillas de la ART](producto/formatos.md)
+- [Certificados de la entidad territorial: Hugo los redacta con el expediente](producto/certificados.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
 - [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
 - [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores](producto/criterios.md)

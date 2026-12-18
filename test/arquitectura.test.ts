@@ -71,6 +71,11 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
   criterios: ["catalogos", "referencia"],
+  // Certificados de la entidad territorial que Hugo redacta con el expediente
+  // en cualquier etapa: lee la ficha y la idea aprobada, el presupuesto si
+  // existe, el expediente con sus herramientas, la memoria del proyecto y la
+  // biblioteca de referencia.
+  certificados: ["catalogos", "conversaciones", "ideacion", "presupuesto", "proyectos", "referencia"],
 };
 
 /**
