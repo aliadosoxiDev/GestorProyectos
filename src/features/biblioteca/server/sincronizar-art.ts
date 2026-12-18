@@ -6,12 +6,13 @@ import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincroni
 import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
 import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
 import {
-  clasificarAnexoArtOxiR,
-  extraerEnlacesArtOxiR,
+  clasificarAnexoArt,
+  CONFIG_FUENTES_ART,
+  extraerEnlacesArt,
   FUENTE_ART_OXI_R,
-  URL_PAGINA_ART_OXI_R,
   type ClasificacionAnexoArt,
-  type EnlaceArtOxiR,
+  type EnlaceArt,
+  type FuenteArt,
 } from "../domain/anexos-art";
 
 const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
@@ -59,7 +60,7 @@ async function consultarCabeceras(url: string): Promise<{ etag: string | null; l
 
 function coincideCabecera(
   existente: Pick<DocumentoFuente, "origenUrl" | "origenEntidadId" | "origenEtag" | "origenLastModified" | "estado">,
-  enlace: EnlaceArtOxiR,
+  enlace: EnlaceArt,
   cabeceras: { etag: string | null; lastModified: string | null },
 ): boolean {
   if (existente.estado !== "texto" && existente.estado !== "sin_texto" && existente.estado !== "no_legible") {
@@ -78,7 +79,7 @@ function coincideCabecera(
 }
 
 export type AnexoPorDescargar = {
-  enlace: EnlaceArtOxiR;
+  enlace: EnlaceArt;
   clasificacion: ClasificacionAnexoArt;
   etag: string | null;
   lastModified: string | null;
@@ -88,6 +89,7 @@ export type AnexoPorDescargar = {
 };
 
 export type PlanSincronizacionArt = {
+  fuente: FuenteArt;
   totalEnPagina: number;
   porDescargar: AnexoPorDescargar[];
   vigentes: MetadatosVerificados[];
@@ -95,29 +97,30 @@ export type PlanSincronizacionArt = {
 };
 
 /**
- * Lee la página oficial OXI-R de la ART, compara los enlaces contra lo guardado
- * en `documentos_biblioteca` y determina qué archivos hay que descargar.
+ * Lee la página oficial de la ART para la fuente indicada, compara los enlaces
+ * contra lo guardado en `documentos_biblioteca` y determina qué archivos descargar.
  */
-export async function planearSincronizacionArt(): Promise<PlanSincronizacionArt> {
-  const res = await fetch(URL_PAGINA_ART_OXI_R, {
+export async function planearSincronizacionArt(fuente: FuenteArt = FUENTE_ART_OXI_R): Promise<PlanSincronizacionArt> {
+  const { urlPagina, nombre } = CONFIG_FUENTES_ART[fuente];
+  const res = await fetch(urlPagina, {
     headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
     signal: AbortSignal.timeout(TIMEOUT_PAGINA_MS),
   });
   if (!res.ok) {
-    throw new Error(`La página de la ART respondió con estado ${res.status}`);
+    throw new Error(`La página de la ART (${nombre}) respondió con estado ${res.status}`);
   }
   const html = await res.text();
-  const enlaces = extraerEnlacesArtOxiR(html);
+  const enlaces = extraerEnlacesArt(fuente, html);
   if (enlaces.length < MIN_ENLACES_ESPERADOS) {
-    throw new Error(`Solo se encontraron ${enlaces.length} documentos en la página de la ART. Se cancela para proteger la biblioteca.`);
+    throw new Error(`Solo se encontraron ${enlaces.length} documentos en la página de la ART (${nombre}). Se cancela para proteger la biblioteca.`);
   }
 
-  const existentes = await listarDocumentosFuente(FUENTE_ART_OXI_R);
+  const existentes = await listarDocumentosFuente(fuente);
   const porSlug = new Map(existentes.map((d) => [d.slug, d]));
 
   const clasificados = enlaces.map((enlace) => ({
     enlace,
-    clasificacion: clasificarAnexoArtOxiR(enlace),
+    clasificacion: clasificarAnexoArt(fuente, enlace),
   }));
 
   // Deduplicar por slug por si la página enlazara dos veces el mismo anexo.
@@ -169,6 +172,7 @@ export async function planearSincronizacionArt(): Promise<PlanSincronizacionArt>
   const retirados = existentes.filter((d) => !slugsVistos.has(d.slug) && !d.retiradoDeFuente).map((d) => d.id);
 
   return {
+    fuente,
     totalEnPagina: unicos.length,
     porDescargar,
     vigentes,
@@ -184,7 +188,10 @@ export type ResultadoDescargaAnexo =
  * Descarga un archivo desde la página de la ART, verifica su huella SHA-256 y,
  * si es nuevo o cambió de contenido, lo sube a Storage y actualiza la BD.
  */
-export async function descargarYGuardarAnexoArt(item: AnexoPorDescargar): Promise<ResultadoDescargaAnexo> {
+export async function descargarYGuardarAnexoArt(
+  item: AnexoPorDescargar,
+  fuente: FuenteArt = FUENTE_ART_OXI_R,
+): Promise<ResultadoDescargaAnexo> {
   const res = await fetch(item.enlace.url, {
     headers: { "User-Agent": USER_AGENT },
     signal: AbortSignal.timeout(TIMEOUT_DESCARGA_MS),
@@ -245,7 +252,7 @@ export async function descargarYGuardarAnexoArt(item: AnexoPorDescargar): Promis
     mimeType,
     tamanoBytes: contenido.byteLength,
     sha256,
-    fuenteExterna: FUENTE_ART_OXI_R,
+    fuenteExterna: fuente,
     origenUrl: item.enlace.url,
     origenEntidadId: item.enlace.entidadId,
     origenEtag: etag,

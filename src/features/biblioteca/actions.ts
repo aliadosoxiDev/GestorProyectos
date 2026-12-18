@@ -16,7 +16,7 @@ import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
 import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
-import { FUENTE_ART_OXI_R, URL_PAGINA_ART_OXI_R } from "./domain/anexos-art";
+import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "./domain/anexos-art";
 import {
   carpetaProyectoSchema,
   destinoSubidaSchema,
@@ -180,25 +180,38 @@ export async function crearCarpetaBiblioteca(datos: z.input<typeof carpetaProyec
   return { nombre: parsed.data.nombre };
 }
 
-/** Dispara manualmente la validación y sincronización de los anexos OXI-R de la ART. */
-export async function sincronizarBibliotecaArt(): Promise<{ ok: true } | { error: string }> {
+const fuenteArtSchema = z.enum(FUENTES_ART).optional();
+
+/** Dispara manualmente la validación y sincronización de los anexos de la ART (todas las modalidades o una). */
+export async function sincronizarBibliotecaArt(fuente?: FuenteArt): Promise<{ ok: true } | { error: string }> {
   exigirAdmin(await requireUser());
-  await actualizarSincronizacionBiblioteca({
-    fuente: FUENTE_ART_OXI_R,
-    urlPagina: URL_PAGINA_ART_OXI_R,
-    estado: "en_curso",
-    error: null,
-  });
+  const elegida = fuenteArtSchema.parse(fuente);
+  const fuentes: readonly FuenteArt[] = elegida ? [elegida] : FUENTES_ART;
+
+  await Promise.all(
+    fuentes.map((f) =>
+      actualizarSincronizacionBiblioteca({
+        fuente: f,
+        urlPagina: CONFIG_FUENTES_ART[f].urlPagina,
+        estado: "en_curso",
+        error: null,
+      }),
+    ),
+  );
   try {
-    await inngest.send(bibliotecaArtSincronizacion.create({ fuente: FUENTE_ART_OXI_R }));
+    await inngest.send(fuentes.map((f) => bibliotecaArtSincronizacion.create({ fuente: f })));
   } catch (err: unknown) {
     const mensaje = err instanceof Error ? err.message : "No se pudo iniciar la sincronización";
-    await actualizarSincronizacionBiblioteca({
-      fuente: FUENTE_ART_OXI_R,
-      urlPagina: URL_PAGINA_ART_OXI_R,
-      estado: "error",
-      error: mensaje,
-    });
+    await Promise.all(
+      fuentes.map((f) =>
+        actualizarSincronizacionBiblioteca({
+          fuente: f,
+          urlPagina: CONFIG_FUENTES_ART[f].urlPagina,
+          estado: "error",
+          error: mensaje,
+        }),
+      ),
+    );
     return { error: "No se pudo iniciar la sincronización con la ART. Inténtalo de nuevo." };
   }
   refresh();

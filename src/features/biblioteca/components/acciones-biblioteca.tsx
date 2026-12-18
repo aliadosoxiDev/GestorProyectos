@@ -110,39 +110,45 @@ export function RefrescarMientrasProcesa({ pendientes, sincronizando = false }: 
   return null;
 }
 
-/** Estado de sincronización con los anexos OXI-R de la ART y botón manual para admins. */
+/** Estado de sincronización con los anexos de la ART (OXI-R y OXI tradicional) y botón manual para admins. */
 export function BarraSincronizacionArt({
-  sincronizacion,
+  sincronizaciones,
   admin,
 }: {
-  sincronizacion: ResumenSincronizacionArt | null;
+  sincronizaciones: ResumenSincronizacionArt[];
   admin: boolean;
 }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
   const [errorLocal, setErrorLocal] = useState<string | null>(null);
-  const enCurso = pendiente || sincronizacion?.estado === "en_curso";
-  const ultimaVerificacion = sincronizacion?.ultimaVerificacionEn
-    ? formatoFechaHoraCorta(sincronizacion.ultimaVerificacionEn)
-    : null;
-  const cambios = (sincronizacion?.nuevosUltimoCiclo ?? 0) + (sincronizacion?.actualizadosUltimoCiclo ?? 0);
-  const errorVisible = errorLocal ?? (sincronizacion?.estado === "error" ? sincronizacion.error : null);
+  const enCurso = pendiente || sincronizaciones.some((s) => s.estado === "en_curso");
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium text-slate-800 dark:text-slate-100">Anexos OXI-R de la ART</span>
-        {enCurso ? (
-          <span>Validando cambios en el portal oficial...</span>
-        ) : ultimaVerificacion ? (
-          <span>
-            Última verificación: {ultimaVerificacion}
-            {cambios > 0 ? `, ${cambios} actualizado${cambios === 1 ? "" : "s"}` : ", al día"}
-          </span>
-        ) : (
-          <span>Sin sincronizar todavía, se valida una vez al día automáticamente.</span>
-        )}
-        {errorVisible && <span className="text-red-600 dark:text-red-400">{errorVisible}</span>}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="font-medium text-slate-800 dark:text-slate-100">Anexos oficiales de la ART</span>
+        {sincronizaciones.map((sync) => {
+          const ultima = sync.ultimaVerificacionEn ? formatoFechaHoraCorta(sync.ultimaVerificacionEn) : null;
+          const cambios = sync.nuevosUltimoCiclo + sync.actualizadosUltimoCiclo;
+          return (
+            <span key={sync.fuente} className="inline-flex flex-wrap items-center gap-x-1.5 border-l border-slate-300/80 pl-3 dark:border-white/15">
+              <span className="font-medium text-slate-700 dark:text-slate-200">{sync.nombre}:</span>
+              {sync.estado === "en_curso" || pendiente ? (
+                <span>validando...</span>
+              ) : sync.estado === "error" && sync.error ? (
+                <span className="text-red-600 dark:text-red-400">{sync.error}</span>
+              ) : ultima ? (
+                <span>
+                  {ultima}
+                  {cambios > 0 ? `, ${cambios} actualizado${cambios === 1 ? "" : "s"}` : ", al día"}
+                </span>
+              ) : (
+                <span>pendiente de primera sincronización</span>
+              )}
+            </span>
+          );
+        })}
+        {errorLocal && <span className="text-red-600 dark:text-red-400">{errorLocal}</span>}
       </div>
 
       {admin && (

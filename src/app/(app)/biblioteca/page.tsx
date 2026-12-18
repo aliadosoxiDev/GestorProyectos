@@ -21,13 +21,14 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
   if (typeof crudos.doc === "string" && crudos.doc) {
     redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
   }
-  const { grupos, sincronizacionArt } = await prepararBiblioteca(filtro);
+  const { grupos, sincronizacionesArt } = await prepararBiblioteca(filtro);
   const pendientes = grupos.flatMap((g) => g.archivos).filter((a) => a.subido && a.subido.estado === null).length;
+  const sincronizando = sincronizacionesArt.some((s) => s.estado === "en_curso");
 
   return (
     <>
-      <RefrescarMientrasProcesa pendientes={pendientes} sincronizando={sincronizacionArt?.estado === "en_curso"} />
-      <BarraSincronizacionArt sincronizacion={sincronizacionArt} admin={usuario.admin} />
+      <RefrescarMientrasProcesa pendientes={pendientes} sincronizando={sincronizando} />
+      <BarraSincronizacionArt sincronizaciones={sincronizacionesArt} admin={usuario.admin} />
       <ListaBiblioteca grupos={grupos} filtro={filtro} admin={usuario.admin} />
     </>
   );

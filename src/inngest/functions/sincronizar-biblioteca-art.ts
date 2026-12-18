@@ -1,6 +1,6 @@
 import { actualizarSincronizacionBiblioteca } from "@/features/biblioteca/data/actualizar-sincronizacion-biblioteca";
 import { marcarDocumentosVerificados } from "@/features/biblioteca/data/marcar-documentos-verificados";
-import { FUENTE_ART_OXI_R, URL_PAGINA_ART_OXI_R } from "@/features/biblioteca/domain/anexos-art";
+import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "@/features/biblioteca/domain/anexos-art";
 import { descargarYGuardarAnexoArt, planearSincronizacionArt } from "@/features/biblioteca/server/sincronizar-art";
 import { inngest } from "../client";
 import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "../events";
@@ -8,9 +8,9 @@ import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "../e
 const DESCARGAS_SIMULTANEAS = 4;
 
 /**
- * Revisa la página oficial OXI-R de la ART, descarga los anexos nuevos o
- * actualizados, sube su binario a Storage y dispara la extracción de texto sin
- * reclasificar con IA.
+ * Revisa una página oficial de la ART (OXI Reconstrucción u OXI Tradicional),
+ * descarga los anexos nuevos o actualizados, sube su binario a Storage y
+ * dispara la extracción de texto sin reclasificar con IA.
  */
 export const sincronizarBibliotecaArtFn = inngest.createFunction(
   {
@@ -18,27 +18,32 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
     triggers: [bibliotecaArtSincronizacion],
     retries: 2,
     concurrency: { key: "event.data.fuente", limit: 1 },
-    onFailure: async ({ error }) => {
+    onFailure: async ({ event, error }) => {
+      const { fuente } = event.data.event.data as { fuente: FuenteArt };
+      const { urlPagina } = CONFIG_FUENTES_ART[fuente];
       await actualizarSincronizacionBiblioteca({
-        fuente: FUENTE_ART_OXI_R,
-        urlPagina: URL_PAGINA_ART_OXI_R,
+        fuente,
+        urlPagina,
         estado: "error",
         ultimaVerificacionEn: new Date(),
         error: error.message,
       });
     },
   },
-  async ({ step }) => {
+  async ({ event, step }) => {
+    const { fuente } = event.data;
+    const { urlPagina } = CONFIG_FUENTES_ART[fuente];
+
     await step.run("marcar-en-curso", () =>
       actualizarSincronizacionBiblioteca({
-        fuente: FUENTE_ART_OXI_R,
-        urlPagina: URL_PAGINA_ART_OXI_R,
+        fuente,
+        urlPagina,
         estado: "en_curso",
         error: null,
       }),
     );
 
-    const plan = await step.run("planear", () => planearSincronizacionArt());
+    const plan = await step.run("planear", () => planearSincronizacionArt(fuente));
 
     const nuevos: string[] = [];
     const actualizados: string[] = [];
@@ -49,7 +54,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
       const resultados = await Promise.all(
         lote.map((item) =>
           step
-            .run(`descargar-${item.clasificacion.slug}`, () => descargarYGuardarAnexoArt(item))
+            .run(`descargar-${item.clasificacion.slug}`, () => descargarYGuardarAnexoArt(item, fuente))
             .catch((err: unknown) => ({
               slug: item.clasificacion.slug,
               error: err instanceof Error ? err.message : String(err),
@@ -94,8 +99,8 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
 
     await step.run("terminar", () =>
       actualizarSincronizacionBiblioteca({
-        fuente: FUENTE_ART_OXI_R,
-        urlPagina: URL_PAGINA_ART_OXI_R,
+        fuente,
+        urlPagina,
         estado: fallidos.length > 0 ? "error" : "ok",
         ultimaVerificacionEn: ahora,
         ...(porExtraer.length > 0 ? { ultimoCambioEn: ahora } : {}),
@@ -107,6 +112,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
     );
 
     return {
+      fuente,
       totalEnPagina: plan.totalEnPagina,
       nuevos: nuevos.length,
       actualizados: actualizados.length,
@@ -117,11 +123,14 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
   },
 );
 
-/** Valida una vez al día (6:00 a. m. hora Colombia) si la ART publicó cambios en los anexos OXI-R. */
+/** Valida una vez al día (6:00 a. m. hora Colombia) si la ART publicó cambios en OXI-R u OXI tradicional. */
 export const programarSincronizacionArtFn = inngest.createFunction(
   { id: "programar-sincronizacion-art", triggers: [{ cron: "TZ=America/Bogota 0 6 * * *" }] },
   async ({ step }) => {
-    await step.sendEvent("disparar-sincronizacion-art", bibliotecaArtSincronizacion.create({ fuente: FUENTE_ART_OXI_R }));
-    return { fuente: FUENTE_ART_OXI_R };
+    await step.sendEvent(
+      "disparar-sincronizacion-art",
+      FUENTES_ART.map((fuente) => bibliotecaArtSincronizacion.create({ fuente })),
+    );
+    return { fuentes: FUENTES_ART };
   },
 );

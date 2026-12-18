@@ -1,6 +1,7 @@
 import { turnoSchema } from "@/features/proyectos/entrevista";
 import { eventType } from "inngest";
 import { z } from "zod";
+import { FUENTES_ART } from "@/features/biblioteca/domain/anexos-art";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { eleccionModeloSchema } from "@/features/conversaciones/schemas";
 
@@ -52,10 +53,10 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
   }),
 });
 
-/** Hay que validar y sincronizar los anexos OXI-R publicados por la ART. */
+/** Hay que validar y sincronizar los anexos publicados por la ART para una modalidad. */
 export const bibliotecaArtSincronizacion = eventType("biblioteca/art-sincronizacion-solicitada", {
   schema: z.object({
-    fuente: z.literal("art-oxi-r"),
+    fuente: z.enum(FUENTES_ART),
   }),
 });
 

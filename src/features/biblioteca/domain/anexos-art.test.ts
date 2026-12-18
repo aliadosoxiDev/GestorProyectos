@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clasificarAnexoArtOxiR, extraerEnlacesArtOxiR, ORIGEN_ART } from "./anexos-art";
+import {
+  clasificarAnexoArtOxiR,
+  clasificarAnexoArtOxiTradicional,
+  extraerEnlacesArtOxiR,
+  extraerEnlacesArtOxiTradicional,
+  ORIGEN_ART,
+} from "./anexos-art";
 
 const HTML_EJEMPLO = `
 <main>
@@ -97,5 +103,123 @@ describe("parser y clasificador de anexos OXI-R de la ART", () => {
     // Anexo futuro no catalogado todavía
     const anexo19 = [...porSlug.values()].find((c) => c.slug.startsWith("anexo-19-oxi-r-"));
     expect(anexo19).toMatchObject({ categoria: "plantillas", modalidades: ["oxi_reconstruccion"] });
+  });
+});
+
+const HTML_OXI_TRADICIONAL = `
+<main>
+  <p>Resolución 2411 de 2020 "Por la cual se adopta el Manual Operativo de Obras por Impuestos" - <a href="https://www.renovacionterritorio.gov.co/sites/default/files/2026-02/Resolusion_2411_2020.pdf" target="_blank">Descargar</a></p>
+  <p>Acta No. 4 de 2026: Actualización Manual Operativo Obras por Impuestos ART - DNP Agosto 2026 - <a href="/sites/default/files/inline-files/acta-no.-4-de-2026.pdf">Descargar</a><br>Manual Operativo Obras por Impuestos - Versión 6 - <a href="/sites/default/files/inline-files/manual-operativo-obras-por-impuestos-vs-6.0.pdf" data-entity-uuid="uuid-man-oxi">Descargar</a></p>
+  <p><strong>Anexos:</strong></p>
+  <ul>
+    <li>Anexo 1. Requisitos generales y específicos para la viabilidad de proyectos - Agosto 2026 - <a href="/sites/default/files/inline-files/anexo-1.pdf">Descargar</a></li>
+    <li>Anexo 5. Instructivo Operativo PIIP - <a href="/sites/default/files/inline-files/anexo-5.pdf">Descargar</a></li>
+    <li>Anexo 6. Formato carta presentación prefactibilidad - Fiducia - Diciembre 2025 - <a href="/sites/default/files/inline-files/Anexo%206.docx">Descargar</a></li>
+    <li>Anexo 7. Lista de verificación requisitos habilitantes ART proyectos en prefactibilidad - Fiducia - Agosto 2026 - <a href="/sites/default/files/inline-files/anexo-7.xlsx">Descargar</a></li>
+    <li>Anexo 8. Matriz análisis de riesgos proyectos Obras por Impuestos - <a href="/sites/default/files/inline-files/anexo-8.xlsx">Descargar</a></li>
+    <li>Anexo 10. Lista verificación requisitos habilitantes ART proyectos en Factibilidad - Fiducia - Agosto 2026 - <a href="/sites/default/files/inline-files/anexo-10.xlsx">Descargar</a></li>
+    <li>Anexo 11. Formato carta presentación factibilidad Fiducia - Diciembre 2025 - <a href="/sites/default/files/inline-files/Anexo%2011.docx">Descargar</a></li>
+    <li>Anexo 13. Modelo de estructura de costos - Fiducia - <a href="/sites/default/files/inline-files/anexo-13.docx">Descargar</a></li>
+    <li>Anexo 14. Guía presentación solicitud vinculación plataforma – Fiducia - <a href="/sites/default/files/2025-04/Guia.pdf">Descargar</a></li>
+    <li>Anexo 19. Formato carta presentación Prefactibilidad - Convenio - Diciembre 2025 - <a href="/sites/default/files/inline-files/Anexo%2019.docx">Descargar</a></li>
+    <li>Anexo 20. Lista verificación requisitos habilitantes ART proyectos en prefactibilidad - Convenio - Agosto 2026 - <a href="/sites/default/files/inline-files/anexo-20.xlsx">Descargar</a></li>
+    <li>Anexo 21. Lista verificación requisitos habilitantes ART proyectos en factibilidad - Convenio - Agosto 2026 - <a href="/sites/default/files/inline-files/anexo-21.xlsx">Descargar</a></li>
+    <li>Anexo 22. Formato carta presentación factibilidad - Convenio - Diciembre 2025 - <a href="/sites/default/files/inline-files/Anexo%2022.docx">Descargar</a></li>
+    <li>Anexo 23. Modelo estructura de costos - Convenio - <a href="/sites/default/files/inline-files/anexo-23.docx">Descargar</a></li>
+    <li>Anexo 30. Principales facultades y competencias actores Obras por Impuestos - <a href="/sites/default/files/inline-files/anexo-30.pdf">Descargar</a></li>
+  </ul>
+</main>
+<footer>
+  <a href="/sites/default/files/inline-files/certificado-de-usabilidad-y-accesibilidad-web.pdf">Accesibilidad</a>
+</footer>
+`;
+
+describe("parser y clasificador de anexos OXI tradicional de la ART", () => {
+  it("extrae resolución, actas, manual y anexos del formato '<Título> - Descargar'", () => {
+    const enlaces = extraerEnlacesArtOxiTradicional(HTML_OXI_TRADICIONAL);
+
+    expect(enlaces).toHaveLength(18);
+    expect(enlaces[0]).toMatchObject({
+      url: `${ORIGEN_ART}/sites/default/files/2026-02/Resolusion_2411_2020.pdf`,
+      esAnexo: false,
+    });
+    expect(enlaces.find((e) => e.entidadId === "uuid-man-oxi")?.titulo).toBe("Manual Operativo Obras por Impuestos - Versión 6");
+    // Limpia semirrayas del título (regla de textos visibles)
+    expect(enlaces.find((e) => e.archivo === "Guia.pdf")?.titulo).toBe(
+      "Anexo 14. Guía presentación solicitud vinculación plataforma - Fiducia",
+    );
+  });
+
+  it("conserva los 15 slugs del repositorio para reemplazar las copias estáticas sin duplicar", () => {
+    const enlaces = extraerEnlacesArtOxiTradicional(HTML_OXI_TRADICIONAL);
+    const porSlug = new Map(enlaces.map((e) => {
+      const c = clasificarAnexoArtOxiTradicional(e);
+      return [c.slug, c] as const;
+    }));
+
+    expect(porSlug.get("resolucion-2411-2020-oxi")?.categoria).toBe("normativa");
+    expect(porSlug.get("acta-4-2026-manual-oxi")).toMatchObject({ categoria: "normativa", version: "ago. 2026" });
+    expect(porSlug.get("manual-operativo-oxi")).toMatchObject({
+      categoria: "normativa",
+      version: "6",
+      modalidades: ["oxi_tradicional"],
+    });
+    expect(porSlug.get("anexo-1-requisitos-viabilidad")).toMatchObject({ categoria: "normativa", version: "ago. 2026" });
+    expect(porSlug.get("anexo-5-instructivo-piip")?.categoria).toBe("normativa");
+    expect(porSlug.get("anexo-6-carta-prefactibilidad-fiducia")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["fiducia"],
+      fases: ["prefactibilidad"],
+      version: "dic. 2025",
+    });
+    expect(porSlug.get("anexo-7-lista-habilitantes-prefactibilidad")).toMatchObject({
+      categoria: "listas",
+      opciones: ["fiducia"],
+      fases: ["prefactibilidad"],
+    });
+    expect(porSlug.get("anexo-8-matriz-riesgos")?.categoria).toBe("plantillas");
+    expect(porSlug.get("anexo-10-lista-habilitantes-factibilidad")).toMatchObject({
+      categoria: "listas",
+      opciones: ["fiducia"],
+      fases: ["factibilidad"],
+    });
+    expect(porSlug.get("carta-presentacion-factibilidad")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["fiducia"],
+      fases: ["factibilidad"],
+    });
+    expect(porSlug.get("anexo-13-estructura-costos-fiducia")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["fiducia"],
+    });
+    expect(porSlug.get("guia-vinculacion-plataforma")).toMatchObject({
+      categoria: "normativa",
+      opciones: ["fiducia"],
+    });
+    expect(porSlug.get("anexo-19-carta-prefactibilidad-convenio")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["convenio"],
+      fases: ["prefactibilidad"],
+    });
+    expect(porSlug.get("anexo-20-lista-habilitantes-prefactibilidad-convenio")).toMatchObject({
+      categoria: "listas",
+      opciones: ["convenio"],
+      fases: ["prefactibilidad"],
+    });
+    expect(porSlug.get("anexo-21-lista-habilitantes-factibilidad-convenio")).toMatchObject({
+      categoria: "listas",
+      opciones: ["convenio"],
+      fases: ["factibilidad"],
+    });
+    expect(porSlug.get("anexo-22-carta-factibilidad-convenio")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["convenio"],
+      fases: ["factibilidad"],
+    });
+    expect(porSlug.get("anexo-23-estructura-costos-convenio")).toMatchObject({
+      categoria: "plantillas",
+      opciones: ["convenio"],
+    });
+    expect(porSlug.get("anexo-30-oxi-facultades-competencias-actores")?.categoria).toBe("normativa");
   });
 });
