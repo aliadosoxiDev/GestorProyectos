@@ -38,8 +38,8 @@ de costos y certificado de precios unitarios.
 2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
    en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda
    `fallido` sin detener a los demás.
-3. Por cada formato (`features/formatos/server/llenar-formato.ts`): descarga el original que subió
-   `pnpm referencia:subir`, lo pasa a texto (las celdas de las hojas o los párrafos numerados), el
+3. Por cada formato (`features/formatos/server/llenar-formato.ts`): descarga el original de la biblioteca
+   (sincronizado de la ART o subido por el equipo), lo pasa a texto (las celdas de las hojas o los párrafos numerados), el
    agente llenador (`server/agente-llenador.ts`, con la guía de `server/guias.ts`) decide qué
    escribir y qué queda pendiente, se escribe sobre el original y se registra en el expediente.
 4. Al terminar se pide la extracción del texto de los documentos nuevos, para que el chat y el

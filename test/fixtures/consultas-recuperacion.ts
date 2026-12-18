@@ -3,7 +3,7 @@
  * que debería aparecer. Se redactan como las haría el equipo, no con las
  * palabras de la norma: así se mide la búsqueda por conceptos.
  *
- * `documento` es la ruta bajo `contenido/referencia/textos` sin `.md`, o un
+ * `documento` es la ruta bajo `test/fixtures/biblioteca/textos` sin `.md`, o un
  * prefijo. Sin `documento` vale cualquier documento que contenga el pasaje.
  * `contiene` se compara sin tildes, mayúsculas ni saltos de línea.
  */

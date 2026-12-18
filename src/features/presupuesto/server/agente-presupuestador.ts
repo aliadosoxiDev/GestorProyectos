@@ -12,7 +12,8 @@ import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
-import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { obtenerIndice } from "@/features/referencia/server/indice";
+import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { descargarDocumento } from "@/lib/storage";
@@ -156,7 +157,7 @@ async function contextoPresupuesto(insumos: InsumosPresupuesto, preferencias: st
 
   const presupuesto = await presupuestoExpediente();
   const seleccion = seleccionarReferencia(
-    { documentos: INDICE.documentos.filter((d) => REFERENCIA_PRESUPUESTO.has(d.id)) },
+    { documentos: (await obtenerIndice()).documentos.filter((d) => REFERENCIA_PRESUPUESTO.has(d.id)) },
     { uso: "formulador", ...catalogo, linea: proyecto.lineaInversion, maxTokens: Math.floor(presupuesto.maxTokens * PROPORCION_REFERENCIA) },
   );
   const referencia = await partesDeReferencia(seleccion, { avisoSinSeccion: false });

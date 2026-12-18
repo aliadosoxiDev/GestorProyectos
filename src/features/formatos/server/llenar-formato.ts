@@ -1,27 +1,29 @@
 import "server-only";
 import type { PerfilIdea, Proyecto } from "@/db/schema";
-import { rutaOriginal } from "@/features/referencia/originales";
-import { documentoPorId } from "@/features/referencia/server/referencia";
-import { descargarDocumento, rutaDocumento, subirArchivo } from "@/lib/storage";
+import { descargarOriginal } from "@/features/referencia/server/descarga-original";
+import { buscarDocumento } from "@/features/referencia/server/indice";
+import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../domain/catalogo";
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
 import { escribirDocx, parrafosDocx, textoParrafos } from "@/lib/documentos/docx";
 import { originalesSubidos } from "./originales";
-import { escribirXlsx, filtrarEscrituras, textoCuadricula } from "./xlsx";
+import { escribirXlsx, filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
 
 const TIPOS_MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 } as const;
 
-/** Descarga el original del formato: el que subió `pnpm referencia:subir` o, si no está en el repositorio, el que el equipo subió desde la app. */
+/**
+ * Descarga el original vigente del formato: el de la biblioteca con su id (los
+ * de la ART se sincronizan con su página oficial) o, en los que lleva
+ * `subido`, el que el equipo subió desde la app.
+ */
 async function original(formato: Formato) {
-  const referencia = documentoPorId(formato.id);
-  if (referencia) return descargarDocumento(rutaOriginal(referencia));
-  const subido = formato.subido ? (await originalesSubidos()).get(formato.id as IdFormato) : undefined;
-  if (!subido) throw new Error(`El formato ${formato.id} no está en la biblioteca de referencia`);
-  return descargarDocumento(subido.subido.storagePath);
+  const doc = formato.subido ? (await originalesSubidos()).get(formato.id as IdFormato) : await buscarDocumento(formato.id);
+  if (!doc) throw new Error(`El formato ${formato.id} no está en la biblioteca de referencia`);
+  return descargarOriginal(doc);
 }
 
 /**
@@ -49,6 +51,12 @@ export async function llenarFormato({
   let consumo: Awaited<ReturnType<typeof llenarConIdea>>;
 
   if (formato.archivo === "xlsx") {
+    const faltan = hojasFaltantes(bytes, formato.hojas);
+    if (faltan.length > 0) {
+      throw new Error(
+        `La versión vigente del formato ${formato.nombre} no tiene las hojas ${faltan.join(", ")}: la ART pudo cambiar el formato. Revisa su configuración antes de llenarlo.`,
+      );
+    }
     consumo = await llenarConIdea({ proyecto, perfil, investigacion, formato, contenido: textoCuadricula(bytes, formato.hojas) });
     if (consumo.resultado.archivo !== "xlsx") throw new Error("El llenador devolvió párrafos para un Excel");
     const { aceptadas, rechazadas } = filtrarEscrituras(bytes, formato.hojas, consumo.resultado.salida.celdas, formato.reemplazables);

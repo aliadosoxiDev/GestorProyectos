@@ -9,12 +9,13 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { obtenerIndice } from "@/features/referencia/server/indice";
 import {
-  INDICE,
   nombreReferencia,
   partesDeReferencia,
   seleccionarReferencia,
   type DocumentoReferencia,
+  type IndiceReferencia,
 } from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
@@ -109,7 +110,7 @@ export async function contextoFormulacion(
 ): Promise<ContextoFormulacion> {
   const { proyecto } = insumos;
   const presupuesto = await presupuestoExpediente();
-  const seleccion = seleccionarReferencia(INDICE, {
+  const seleccion = seleccionarReferencia(await obtenerIndice(), {
     uso: "formulador",
     modalidad: proyecto.modalidad ?? MODALIDAD_POR_DEFECTO,
     opcion: proyecto.opcion,
@@ -158,10 +159,13 @@ const TIPOS_NO_CITABLES = new Set<DocumentoReferencia["tipo"]>(["ejemplo", "plan
  * Los ejemplos y las plantillas no cuentan: los ejemplos traen cifras de otro
  * proyecto, y una tabla armada sobre una plantilla es elaboración propia.
  */
-export function fuentesConocidas({ documentos, idea }: Pick<InsumosFormulacion, "documentos" | "idea">): string[] {
+export function fuentesConocidas(
+  { documentos, idea }: Pick<InsumosFormulacion, "documentos" | "idea">,
+  indice: IndiceReferencia,
+): string[] {
   return [
     ...documentos.map((d) => d.nombre),
     ...(idea?.fuentes ?? []).flatMap((f) => [f.titulo, f.url, f.documento].filter((x): x is string => Boolean(x))),
-    ...INDICE.documentos.filter((d) => !TIPOS_NO_CITABLES.has(d.tipo)).flatMap((d) => [d.titulo, nombreReferencia(d)]),
+    ...indice.documentos.filter((d) => !TIPOS_NO_CITABLES.has(d.tipo)).flatMap((d) => [d.titulo, nombreReferencia(d)]),
   ];
 }

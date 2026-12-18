@@ -56,20 +56,14 @@ export function esCategoriaDeProyecto(categoria: CategoriaBiblioteca) {
 /** Las categorías en el orden en que se muestran: primero las externas. */
 export const ORDEN_CATEGORIAS = Object.keys(CATEGORIAS) as [CategoriaBiblioteca, ...CategoriaBiblioteca[]];
 
-const DIAGNOSTICOS = new Set(["encuesta-diagnostico-dotacion-ie", "encuesta-diagnostica-tic", "cuadros-diagnostico-educacion"]);
-
-export function categoriaDe(doc: Pick<DocumentoReferencia, "id" | "tipo" | "categoria">): CategoriaBiblioteca {
-  if (doc.categoria) return doc.categoria;
-  if (doc.id.startsWith("certificado-")) return "certificados";
-  if (doc.tipo === "ejemplo" || DIAGNOSTICOS.has(doc.id)) return "diagnosticos";
-  if (doc.tipo === "lista") return "listas";
-  if (doc.tipo === "normativa") return "normativa";
-  return "plantillas";
+/** La categoría con que se guardó: la elige el equipo al subirlo, la ART al sincronizarlo. */
+export function categoriaDe(doc: Pick<DocumentoReferencia, "categoria">): CategoriaBiblioteca {
+  return doc.categoria;
 }
 
 /**
- * En qué entregable del expediente se usa cada archivo. Las claves son ids del
- * índice de la biblioteca; un test verifica que existan.
+ * En qué entregable del expediente se usa cada archivo. Las claves son ids de
+ * la biblioteca.
  */
 export const ENTREGABLES_DE: Record<string, DocumentoRequisito[]> = {
   "carta-presentacion-factibilidad": ["carta"],

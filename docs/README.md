@@ -44,6 +44,7 @@ se crea con su primer documento.
 ### Arquitectura
 
 - [El expediente en el contexto del modelo](arquitectura/expediente-en-el-contexto.md)
+- [Biblioteca de referencia: anexos de la ART y modelos de la firma en la base](arquitectura/biblioteca-de-referencia.md)
 
 ### Producto
 

@@ -4,8 +4,8 @@ import type { IdFormato } from "../domain/catalogo";
 /**
  * Cómo se llena cada formato. Las celdas salen de los originales de la ART
  * (carpeta "1. Formatos Obras por Impuestos MGA"). Si la ART cambia un
- * formato, `pnpm referencia:extraer` regenera su texto y estas guías se
- * revisan contra él.
+ * formato, la sincronización trae el original nuevo y estas guías se revisan
+ * contra su texto. Si cambia el nombre de una hoja, el llenado falla y lo dice.
  */
 
 const CERTIFICADO = `Es un modelo de certificado que firma la entidad territorial. Viene de un proyecto de ejemplo (dotación TIC de instituciones educativas en Risaralda, Caldas y Quindío): reemplaza todo lo que sea de ese ejemplo (nombre del proyecto, instituciones, municipios, sector) por lo del proyecto. Si el proyecto no es del sector educativo, adapta las frases que hablan de sedes educativas, del Ministerio de Educación o de la Secretaría de Educación al sector y al ministerio que corresponden, sin cambiar lo que certifica. La referencia ("Presentación de proyecto en fase de ...") va con la fase y la opción del proyecto si se conocen. Si después de "identificado así:" hay una imagen del modelo o un párrafo vacío, escribe ahí la identificación del proyecto: nombre, municipios y departamento, sector y valor estimado si se conoce. Lo que solo sabe la entidad (nombre de quien firma, número de docentes, fecha de expedición) queda con el marcador "……" y va en pendientes.`;

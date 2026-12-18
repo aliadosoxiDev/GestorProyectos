@@ -5,7 +5,6 @@ import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { crearUrlDeVista, descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
-import { rutaOriginal } from "../originales";
 import type { DocumentoReferencia } from "./referencia";
 
 /** Filas y columnas máximas por hoja al previsualizar: las hojas con formato llegan a la fila un millón o columna XFD. */
@@ -79,15 +78,15 @@ export async function vistaArchivoStorage({
  * no está en Storage, responde con un aviso que se lee dentro del visor.
  */
 export async function vistaOriginal(doc: DocumentoReferencia): Promise<ResultadoVista> {
-  if (doc.subido && esRutaExterna(doc.subido.storagePath) && doc.sincronizacion?.origenUrl) {
+  if (esRutaExterna(doc.subido.storagePath) && doc.sincronizacion?.origenUrl) {
     return { redirigir: doc.sincronizacion.origenUrl };
   }
   try {
     return await vistaArchivoStorage({
-      storagePath: doc.subido?.storagePath ?? rutaOriginal(doc),
+      storagePath: doc.subido.storagePath,
       titulo: doc.titulo,
       nombre: doc.archivo,
-      mimeType: doc.subido?.mimeType,
+      mimeType: doc.subido.mimeType,
     });
   } catch (e) {
     console.error("referencia: no se pudo preparar la vista del original:", e);

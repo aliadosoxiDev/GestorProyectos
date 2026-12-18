@@ -1,40 +1,64 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { INDICE_PRUEBA, textoPrueba } from "@test/fixtures/indice-referencia";
 import { lineaInversion } from "@/db/schema";
-import {
-  ANEXO_1,
-  documentoDeReferencia,
-  INDICE,
-  partesDeReferencia,
-  SECCION_ANEXO_1,
-  seleccionarReferencia,
-} from "./referencia";
+import { ANEXO_1, ANEXO_1_OXI_R, seccionDeLinea } from "../domain/anexo-1";
 
+vi.mock("./indice", () => ({
+  leerTextos: async (rutas: string[]) => new Map(rutas.map((r) => [r, textoPrueba(r)])),
+}));
+
+const { partesDeReferencia, seleccionarReferencia } = await import("./referencia");
+type DocumentoReferencia = import("./referencia").DocumentoReferencia;
+
+const INDICE = INDICE_PRUEBA;
 const SIN_TOPE = Number.MAX_SAFE_INTEGER;
 const ids = (s: ReturnType<typeof seleccionarReferencia>) => s.piezas.map((p) => p.id);
 
 describe("biblioteca de referencia", () => {
   it("cada línea de inversión tiene su sección en el Anexo 1", () => {
-    const secciones = INDICE.documentos.find((d) => d.id === ANEXO_1)?.secciones?.map((s) => s.id) ?? [];
-    for (const linea of lineaInversion.enumValues) expect(secciones).toContain(SECCION_ANEXO_1[linea]);
-  });
-
-  it("reconoce un documento solo por su huella exacta", () => {
-    const anexo = INDICE.documentos.find((d) => d.id === ANEXO_1)!;
-    expect(documentoDeReferencia(anexo.sha256)?.id).toBe(ANEXO_1);
-    expect(documentoDeReferencia("0".repeat(64))).toBeNull();
-    expect(documentoDeReferencia(null)).toBeNull();
+    const secciones = INDICE.documentos.find((d) => d.id === ANEXO_1)?.secciones ?? [];
+    for (const linea of lineaInversion.enumValues) expect(seccionDeLinea(secciones, linea), linea).toBeDefined();
   });
 
   it("no hay dos documentos con la misma huella", () => {
     const huellas = INDICE.documentos.map((d) => d.sha256);
     expect(new Set(huellas).size).toBe(huellas.length);
   });
+});
 
-  it("cada texto del índice está en disco", () => {
-    const rutas = INDICE.documentos.flatMap((d) => [d.ruta, ...(d.secciones ?? []).map((s) => s.ruta)]).filter(Boolean);
-    for (const ruta of rutas) expect(existsSync(path.join(process.cwd(), "contenido/referencia", ruta!))).toBe(true);
+describe("el Anexo 1 de cada modalidad", () => {
+  const anexo = INDICE.documentos.find((d) => d.id === ANEXO_1)!;
+  const seccion = (id: string, titulo: string) => ({ id, titulo, paginas: [1, 2] as [number, number], tokens: 100, ruta: `app/x/${id}` });
+  const ordinario: DocumentoReferencia = { ...anexo, modalidades: ["oxi_tradicional"] };
+  const oxiR: DocumentoReferencia = {
+    ...anexo,
+    id: ANEXO_1_OXI_R,
+    sha256: "oxi-r",
+    modalidades: ["oxi_reconstruccion"],
+    secciones: [
+      seccion("00-portada-y-contenido", "Portada y tabla de contenido"),
+      seccion("06-gestion-de-riesgo-de-desastres", "6. LÍNEA DE INVERSIÓN DE GESTIÓN DE RIESGO DE DESASTRES"),
+      seccion("09-infraestructura-deportiva", "9. LÍNEA DE INVERSIÓN DE INFRAESTRUCTURA DEPORTIVA"),
+    ],
+  };
+  const indice = { documentos: [...INDICE.documentos.filter((d) => d.id !== ANEXO_1), ordinario, oxiR] };
+  const elegir = (modalidad: "oxi_reconstruccion" | "oxi_tradicional" | null, linea: "deporte" | "cambio_climatico" | "cultura") =>
+    seleccionarReferencia(indice, { uso: "evaluador", modalidad, opcion: null, fase: null, linea, maxTokens: SIN_TOPE });
+
+  it("a OXI-R le da la sección de su propio anexo, buscada por tema y no por número", () => {
+    expect(ids(elegir("oxi_reconstruccion", "deporte"))).toContain(`${ANEXO_1_OXI_R}/09-infraestructura-deportiva`);
+    expect(ids(elegir("oxi_reconstruccion", "cambio_climatico"))).toContain(`${ANEXO_1_OXI_R}/06-gestion-de-riesgo-de-desastres`);
+    expect(ids(elegir("oxi_tradicional", "deporte"))).toContain(`${ANEXO_1}/10-infraestructura-deportiva`);
+  });
+
+  it("si el anexo de la modalidad no trae la línea, lo dice en vez de mandar la de otra modalidad", () => {
+    const s = elegir("oxi_reconstruccion", "cultura");
+    expect(ids(s).some((id) => id.includes("/"))).toBe(false);
+    expect(s.seccionSectorial).toBe("sin_seccion");
+  });
+
+  it("sin modalidad manda una sola sección sectorial", () => {
+    expect(ids(elegir(null, "deporte")).filter((id) => id.includes("/"))).toHaveLength(1);
   });
 });
 

@@ -12,10 +12,10 @@ export type FormatoSubido = { modalidad: Modalidad; fase: FaseProyecto; titulo: 
 
 /**
  * Un formato de la ART que Hugo llena en Ideación con la idea aprobada. El id
- * es el de la biblioteca de referencia (`contenido/referencia/indice.json`), de
- * donde sale el archivo original. Los que llevan `subido` no están en el
- * repositorio: su original es el que el equipo sube a la biblioteca desde la
- * app (ver `server/originales.ts`). Cómo se llena cada uno está en
+ * es el de la biblioteca de referencia, de donde sale el archivo original. Los
+ * que llevan `subido` también se reconocen por modalidad, fase y título, por si
+ * el equipo sube el original con otro id (ver `server/originales.ts`). Cómo se
+ * llena cada uno está en
  * `server/guias.ts`.
  */
 export type Formato = {

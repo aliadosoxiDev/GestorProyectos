@@ -5,6 +5,7 @@ import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
 import { revisarFuentes } from "../domain/fuentes";
 import { revisarPorConfirmar } from "../domain/por-confirmar";
 import { dictamen, grupoDelDocumento } from "../domain/validacion";
+import { obtenerIndice } from "@/features/referencia/server/indice";
 import { validarDocumento } from "./agente-validador";
 import { contextoFormulacion, fuentesConocidas } from "./contexto";
 
@@ -21,6 +22,6 @@ export async function revisarDocumento(
   const { validacion, usage } = await validarDocumento({ contexto, documento, proyectoId: datos.proyecto.id, ronda });
   // El documento guardado conserva los vacíos juntos. Solo se sabe que faltan si no hay ninguno.
   const salidas = grupos ?? (documento.vacios.length ? {} : Object.fromEntries(GRUPOS.map((g) => [g.id, grupoDelDocumento(documento, g)])));
-  const observaciones = [...validacion.observaciones, ...revisarFuentes(documento, fuentesConocidas(datos)), ...revisarPorConfirmar(salidas)];
+  const observaciones = [...validacion.observaciones, ...revisarFuentes(documento, fuentesConocidas(datos, await obtenerIndice())), ...revisarPorConfirmar(salidas)];
   return { validacion: dictamen({ resumen: validacion.resumen, observaciones }), usage, omitidos: contexto.omitidos };
 }

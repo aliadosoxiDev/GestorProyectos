@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { expedienteConMetadatos } from "@/db/expediente";
+import { db } from "@/db";
+import { expedienteConMetadatos, expedienteConTexto, expedienteVigente } from "@/db/expediente";
+import { documentosBiblioteca } from "@/db/schema";
 import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { huellaTexto, VERSION_INDICE } from "@/lib/ai/recuperacion";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
@@ -83,5 +85,25 @@ describe("lectura del expediente sin cargar el texto", () => {
     const proyectoId = await proyectoConTexto({ "Documento técnico.pdf": TEXTO, "Escaneo.pdf": null });
     const documentos = await conTextoGuardado(await expedienteConMetadatos(proyectoId));
     expect(documentos.map((d) => d.texto?.texto ?? null)).toEqual([TEXTO, null]);
+  });
+});
+
+describe("documentos de la biblioteca de referencia en el expediente", () => {
+  it("reconoce por su huella los que leen los agentes o publica la ART, no los que el equipo subió para Hugo", async () => {
+    const base = { descripcion: "", categoria: "normativa" as const, archivo: "a.pdf", mimeType: "application/pdf", tamanoBytes: 1 };
+    await db.insert(documentosBiblioteca).values([
+      { ...base, storagePath: "a", slug: "manual", titulo: "Manual Operativo", version: "6", sha256: "h-manual", usos: ["evaluador", "chat"] },
+      { ...base, storagePath: "b", slug: "anexo-art", titulo: "Anexo 5", sha256: "h-art", fuenteExterna: "art-oxi-tradicional" },
+      { ...base, storagePath: "c", slug: "propio", titulo: "Nota del equipo", sha256: "h-propio" },
+    ]);
+    const { id: proyectoId } = await crearProyecto();
+    for (const sha of ["h-manual", "h-art", "h-propio", null]) await crearDocumentoConVersion(proyectoId, `${sha}.pdf`, sha);
+
+    const esperado = ["Manual Operativo, versión 6", "Anexo 5", null, null];
+    for (const leer of [expedienteVigente, expedienteConTexto, expedienteConMetadatos]) {
+      const documentos = await leer(proyectoId);
+      const porNombre = new Map(documentos.map((d) => [d.nombre, d.referencia]));
+      expect(["h-manual.pdf", "h-art.pdf", "h-propio.pdf", "null.pdf"].map((n) => porNombre.get(n)), leer.name).toEqual(esperado);
+    }
   });
 });

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { INDICE_PRUEBA as INDICE, textoPrueba } from "@test/fixtures/indice-referencia";
+import { ANEXO_1 } from "../domain/anexo-1";
 import {
   indiceParaPrompt,
   lecturaDeParte,
@@ -9,11 +9,11 @@ import {
   posicionDeTexto,
   resolverPieza,
 } from "./consulta-referencia";
-import { ANEXO_1, INDICE, type PiezaReferencia } from "./referencia";
+import type { PiezaReferencia } from "./referencia";
 
 const FIDUCIA_FACTIBILIDAD = { opcion: "fiducia", fase: "factibilidad" } as const;
 
-const leer = (p: PiezaReferencia) => readFileSync(path.join(process.cwd(), "contenido/referencia", p.ruta), "utf8");
+const leer = (p: PiezaReferencia) => textoPrueba(p.ruta);
 
 describe("índice para el prompt", () => {
   it("marca la sección del Anexo 1 de la línea del proyecto y lista las secciones", () => {
@@ -63,7 +63,7 @@ describe("índice para el prompt", () => {
     expect(texto).not.toContain("anexo-10-lista-habilitantes-factibilidad");
     expect(texto).not.toContain("carta-presentacion-factibilidad");
     expect(texto).not.toContain("[FORMATO DEL PROYECTO] (unos");
-    expect(texto).toContain("Anexos 9 y 10 del Manual OXI-R");
+    expect(texto).toContain("Tabla 3 del Manual OXI-R");
   });
 
   it("en el chat de cartera no marca ninguna lista", () => {

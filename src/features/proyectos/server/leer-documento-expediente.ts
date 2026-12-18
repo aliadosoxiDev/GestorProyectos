@@ -3,7 +3,6 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { DocumentoExpedienteConMetadatos } from "@/db/expediente";
 import { CARACTERES_POR_LECTURA, lecturaDeParte, leerTramo, type Lectura } from "@/features/referencia/server/consulta-referencia";
-import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { VERSION_INDICE, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { descargarDocumento } from "@/lib/storage";
@@ -96,7 +95,7 @@ export function expedienteBuscable(
   const indexadas: VersionIndexada[] = [];
   const porIndexar: VersionBuscable[] = [];
   for (const d of documentos) {
-    if (documentoDeReferencia(d.sha256)) continue;
+    if (d.referencia) continue;
     if (d.texto && (d.texto.caracteres ?? 0) > 0 && d.texto.version === VERSION_EXTRACCION) {
       const huella = d.texto.huella ?? null;
       const version = { versionId: d.versionId, documento: d.id, titulo: d.nombre, huella, caracteres: d.texto.caracteres ?? 0 };

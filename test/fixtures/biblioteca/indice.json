@@ -1,5 +1,5 @@
 {
-  "$comentario": "Generado por pnpm referencia:extraer a partir de fuentes.json. No se edita a mano.",
+  "$comentario": "Índice de prueba: la biblioteca de referencia como estaba en el repositorio antes de pasar a la base (diciembre de 2026). Lo usan las pruebas de selección y búsqueda con el corpus de textos/.",
   "documentos": [
     {
       "id": "anexo-1-requisitos-viabilidad",

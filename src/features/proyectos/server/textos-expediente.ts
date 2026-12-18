@@ -1,6 +1,7 @@
 import "server-only";
 import type { DocumentoExpedienteConMetadatos, DocumentoExpedienteConTexto } from "@/db/expediente";
-import { documentoDeReferencia, nombreReferencia } from "@/features/referencia/server/referencia";
+import { nombreReferencia } from "@/features/referencia/server/referencia";
+import { referenciasPorHuella } from "@/features/referencia/server/indice";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { guardarTextoDocumento } from "../data/guardar-texto-documento";
@@ -31,9 +32,9 @@ async function guardar(versionId: string, extraido: TextoExtraido, sha256: strin
   );
 }
 
-/** El nombre del documento de la biblioteca que es este archivo, o null. */
-function referenciaDe(sha256: string | null): string | null {
-  const doc = documentoDeReferencia(sha256);
+/** El nombre del documento de la biblioteca que es este archivo recién leído (su versión no traía huella), o null. */
+async function referenciaDe(sha256: string): Promise<string | null> {
+  const doc = (await referenciasPorHuella()).get(sha256);
   return doc ? nombreReferencia(doc) : null;
 }
 
@@ -95,7 +96,7 @@ export async function entradasExpediente(
           categoria: doc.texto.ficha?.categoria,
           extraido: { estado, paginas, texto },
           descargar: () => descargar(doc.storagePath),
-          referencia: referenciaDe(doc.sha256),
+          referencia: doc.referencia,
         };
       }
       return turno(async () => {
@@ -105,7 +106,7 @@ export async function entradasExpediente(
         await guardar(doc.versionId, extraido, sha256).catch((err: unknown) =>
           console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err),
         );
-        return { ...base, extraido, descargar: async () => contenido, referencia: referenciaDe(sha256) };
+        return { ...base, extraido, descargar: async () => contenido, referencia: doc.referencia ?? (await referenciaDe(sha256)) };
       });
     }),
   );

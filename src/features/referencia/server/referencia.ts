@@ -1,28 +1,26 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { TextPart } from "ai";
-import type { CategoriaBiblioteca, EstadoTexto, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
-import indiceJson from "../../../../contenido/referencia/indice.json";
+import type { CategoriaBiblioteca, EstadoTexto, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, UsoReferencia } from "@/db/schema";
+import { esAnexo1, seccionDeLinea } from "../domain/anexo-1";
+import { leerTextos } from "./indice";
 
 /**
- * Biblioteca de referencia de Aliados Oxi: normativa, listas de verificación y
- * plantillas que `pnpm referencia:extraer` deja en `contenido/referencia/`. Cada
- * agente recibe solo lo que le sirve según la modalidad, la opción de
- * vinculación, la fase y la línea de inversión del proyecto. Ver docs/planes/2026-12-biblioteca-referencia-aliados-oxi.md.
- *
- * Los textos se leen del disco: `next.config.ts` los incluye en las funciones
- * que los usan (`outputFileTracingIncludes`).
+ * Biblioteca de referencia de Aliados Oxi: normativa, listas de verificación,
+ * plantillas y ejemplos. Vive entera en la base (`documentos_biblioteca`): los
+ * documentos de la ART se sincronizan desde sus páginas oficiales y los demás
+ * los administra el equipo desde la app. Cada agente recibe solo lo que le
+ * sirve según la modalidad, la opción de vinculación, la fase y la línea de
+ * inversión del proyecto. El índice se arma en `indice.ts`.
  */
 
-export type UsoReferencia = "evaluador" | "formulador" | "chat" | "ideador";
+export type { UsoReferencia };
 
 type Seccion = { id: string; titulo: string; paginas: [number, number]; tokens: number; ruta: string };
 
 export type DocumentoReferencia = {
   id: string;
   titulo: string;
-  /** `concepto`: conceptos de asesores, notas del equipo y observaciones de evaluadores, que solo se suben desde la app. */
+  /** `concepto`: conceptos de asesores, notas del equipo y observaciones de evaluadores. */
   tipo: "normativa" | "lista" | "plantilla" | "ejemplo" | "concepto";
   version: string | null;
   /** BPIN del proyecto, en los proyectos aprobados y las observaciones subidos desde la app. */
@@ -35,17 +33,17 @@ export type DocumentoReferencia = {
   opciones?: OpcionVinculacion[];
   fases?: FaseProyecto[];
   descripcion: string;
-  /** Nombre del archivo original en la carpeta de la ART. */
+  /** Nombre del archivo original. */
   archivo: string;
   /** SHA-256 del archivo original, para reconocerlo si alguien lo sube al expediente. */
   sha256: string;
   tokens: number;
+  /** De dónde se lee su texto (ver `leerTexto`). Falta si no tiene texto o si se lee por secciones. */
   ruta?: string;
   secciones?: Seccion[];
-  /** Categoría de la biblioteca elegida al subirlo. Los del repositorio la deducen de su id y su tipo. */
-  categoria?: CategoriaBiblioteca;
-  /** Solo en los archivos subidos desde la app: dónde está el original y si ya se extrajo su texto (null: todavía no). */
-  subido?: {
+  categoria: CategoriaBiblioteca;
+  /** Dónde está el original y si ya se extrajo su texto (null: todavía no). */
+  subido: {
     storagePath: string;
     mimeType: string;
     estado: EstadoTexto | null;
@@ -64,67 +62,34 @@ export type DocumentoReferencia = {
 
 export type IndiceReferencia = { documentos: DocumentoReferencia[] };
 
-export const INDICE = indiceJson as IndiceReferencia;
-
-/** Documento que se parte por línea de inversión. */
-export const ANEXO_1 = "anexo-1-requisitos-viabilidad";
-
-/** Sección del Anexo 1 de cada línea de inversión. */
-export const SECCION_ANEXO_1: Record<LineaInversion, string> = {
-  agua_saneamiento: "01-agua-potable-alcantarillado-y-saneamiento-basico",
-  energia: "02-energia",
-  salud: "03-salud-publica",
-  educacion: "04-educacion-publica",
-  bienes_publicos_rurales: "05-bienes-publicos-rurales-e-infraestructura-productiva",
-  cambio_climatico: "06-adaptacion-al-cambio-climatico-y-gestion-del-riesgo-y-pago",
-  tic: "07-tecnologias-de-informacion-y-las-comunicaciones",
-  transporte: "08-infraestructura-de-transporte",
-  cultura: "09-infraestructura-cultural",
-  deporte: "10-infraestructura-deportiva",
-  seguridad_alimentaria: "11-seguridad-alimentaria-y-nutricion",
-  negocios_verdes: "12-negocios-verdes",
-  justicia: "13-infraestructura-para-el-acceso-a-la-justicia",
-  turismo: "14-infraestructura-turistica-sostenible",
-};
-
-const POR_HUELLA = new Map(INDICE.documentos.map((d) => [d.sha256, d]));
-
-/**
- * El documento de la biblioteca que es el mismo archivo, o null. Solo por
- * huella exacta: el nombre no basta, porque una entidad puede llamar
- * "Documento técnico" a su propio documento.
- */
-export function documentoDeReferencia(sha256: string | null | undefined): DocumentoReferencia | null {
-  return (sha256 && POR_HUELLA.get(sha256)) || null;
-}
-
-export function documentoPorId(id: string): DocumentoReferencia | null {
-  return INDICE.documentos.find((d) => d.id === id) ?? null;
-}
-
 /**
  * De dónde salen los requisitos de una lista: la lista de verificación de la
  * ART de esa modalidad, opción y fase, y la normativa propia de la modalidad
  * (el Manual y, en OXI-R, el Decreto 1389). Quedan fuera la normativa común,
  * como el Anexo 1, que se parte por línea de inversión.
  */
-export function fuentesDeCatalogo({
-  modalidad,
-  opcion,
-  fase,
-}: {
-  modalidad: Modalidad;
-  opcion: OpcionVinculacion;
-  fase: FaseProyecto;
-}): { lista: DocumentoReferencia | null; normativa: DocumentoReferencia[] } {
+export function fuentesDeCatalogo(
+  indice: IndiceReferencia,
+  {
+    modalidad,
+    opcion,
+    fase,
+  }: {
+    modalidad: Modalidad;
+    opcion: OpcionVinculacion;
+    fase: FaseProyecto;
+  },
+): { lista: DocumentoReferencia | null; normativa: DocumentoReferencia[] } {
   const aplica = (d: DocumentoReferencia) =>
     (!d.modalidades || d.modalidades.includes(modalidad)) &&
     (!d.opciones || d.opciones.includes(opcion)) &&
     (!d.fases || d.fases.includes(fase));
+  // Solo los que leen los agentes: un archivo que el equipo subió para Hugo no es una fuente del catálogo.
+  const deAgentes = indice.documentos.filter((d) => d.usos.some((u) => u !== "chat"));
   return {
     // Solo las listas de una fase: las demás (checklist MGA, tabla de formatos) no son de requisitos habilitantes.
-    lista: INDICE.documentos.find((d) => d.tipo === "lista" && d.fases && aplica(d)) ?? null,
-    normativa: INDICE.documentos.filter((d) => d.tipo === "normativa" && d.modalidades && aplica(d) && d.ruta),
+    lista: deAgentes.find((d) => d.tipo === "lista" && d.fases && d.ruta && aplica(d)) ?? null,
+    normativa: deAgentes.filter((d) => d.tipo === "normativa" && d.modalidades && aplica(d) && d.ruta),
   };
 }
 
@@ -141,8 +106,10 @@ export type PiezaReferencia = {
   version: string | null;
   paginas: [number, number] | null;
   tokens: number;
-  /** Relativa a `contenido/referencia`, o `app/<id>` en un archivo subido desde la app (ver `leerTexto` en `indice.ts`). */
+  /** `app/<id>` o `app/<id>/<seccion>` (ver `leerTexto` en `indice.ts`). */
   ruta: string;
+  /** SHA-256 del archivo de donde sale: cambia cuando la ART publica una versión nueva. */
+  sha256: string;
 };
 
 export type SeleccionReferencia = {
@@ -152,10 +119,11 @@ export type SeleccionReferencia = {
   omitidas: string[];
   /**
    * Si va la sección del Anexo 1 de la línea de inversión. `sin_linea`: el
-   * proyecto no la tiene registrada. `no_cupo`: la tiene, pero no cupo en
-   * `maxTokens`.
+   * proyecto no la tiene registrada. `sin_seccion`: el Anexo 1 de su
+   * modalidad no trae esa línea (o no se pudo partir). `no_cupo`: la tiene,
+   * pero no cupo en `maxTokens`.
    */
-  seccionSectorial: "incluida" | "sin_linea" | "no_cupo";
+  seccionSectorial: "incluida" | "sin_linea" | "sin_seccion" | "no_cupo";
 };
 
 const ORDEN_TIPO: Record<DocumentoReferencia["tipo"], number> = { normativa: 0, lista: 1, plantilla: 2, ejemplo: 3, concepto: 4 };
@@ -192,15 +160,18 @@ export function seleccionarReferencia(
   },
 ): SeleccionReferencia {
   const candidatas: PiezaReferencia[] = [];
+  let conSectorial = false;
   for (const doc of indice.documentos) {
     if (!doc.usos.includes(uso)) continue;
     if (modalidad && doc.modalidades && !doc.modalidades.includes(modalidad)) continue;
     if (doc.opciones && (!opcion || !doc.opciones.includes(opcion))) continue;
     if (doc.fases && (!fase || !doc.fases.includes(fase))) continue;
-    const base = { tipo: doc.tipo, version: doc.version };
-    if (doc.secciones) {
-      const seccion = linea && doc.id === ANEXO_1 ? doc.secciones.find((s) => s.id === SECCION_ANEXO_1[linea]) : undefined;
+    const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256 };
+    if (esAnexo1(doc.id)) {
+      // Del Anexo 1 va solo la sección de la línea, y de un solo anexo (sin modalidad entran los dos).
+      const seccion = linea && !conSectorial && doc.secciones ? seccionDeLinea(doc.secciones, linea) : undefined;
       if (seccion) {
+        conSectorial = true;
         candidatas.push({
           ...base,
           id: `${doc.id}/${seccion.id}`,
@@ -223,35 +194,22 @@ export function seleccionarReferencia(
     tokens += p.tokens;
   }
 
-  const sectorial = candidatas.find((p) => p.id.startsWith(`${ANEXO_1}/`));
+  const sectorial = candidatas.find((p) => p.id.includes("/") && esAnexo1(p.id.split("/")[0]));
   return {
     piezas: candidatas.filter((p) => elegidas.has(p.id)).sort((a, b) => ORDEN_TIPO[a.tipo] - ORDEN_TIPO[b.tipo]),
     tokens,
     omitidas: candidatas.filter((p) => !elegidas.has(p.id)).map((p) => p.titulo),
-    seccionSectorial: !sectorial ? "sin_linea" : elegidas.has(sectorial.id) ? "incluida" : "no_cupo",
+    seccionSectorial: sectorial ? (elegidas.has(sectorial.id) ? "incluida" : "no_cupo") : linea ? "sin_seccion" : "sin_linea",
   };
-}
-
-const DIR = path.join(process.cwd(), "contenido/referencia");
-/** Los textos no cambian mientras corre el servidor: se leen una vez. */
-const textos = new Map<string, Promise<string>>();
-
-/** Texto de una pieza de la biblioteca, relativo a `contenido/referencia`. */
-export function leerTextoReferencia(ruta: string): Promise<string> {
-  let texto = textos.get(ruta);
-  if (!texto) {
-    texto = readFile(path.join(DIR, ruta), "utf8");
-    // Si falla, se olvida para reintentar en la próxima llamada.
-    texto.catch(() => textos.delete(ruta));
-    textos.set(ruta, texto);
-  }
-  return texto;
 }
 
 const AVISO_SIN_SECCION: Record<Exclude<SeleccionReferencia["seccionSectorial"], "incluida">, string> = {
   sin_linea:
     "[El proyecto no tiene línea de inversión registrada: no se incluyen los requisitos sectoriales del Anexo 1. " +
     "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial y pide que se registre la línea.]",
+  sin_seccion:
+    "[La biblioteca no tiene la sección del Anexo 1 de la modalidad para la línea de inversión del proyecto: no tienes a la vista los requisitos sectoriales. " +
+    "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial.]",
   no_cupo:
     "[La sección del Anexo 1 de la línea de inversión del proyecto no cupo en esta llamada: no tienes a la vista los requisitos sectoriales. " +
     "No des por cumplidos ni por faltantes requisitos sectoriales específicos: dilo en el requisito sectorial.]",
@@ -279,14 +237,17 @@ export async function partesDeReferencia(
         "documento. NO son parte del expediente del proyecto: no las cites como soporte de un requisito.",
     },
   ];
-  const textosPiezas = await Promise.all(seleccion.piezas.map((p) => leerTextoReferencia(p.ruta)));
-  for (const [i, p] of seleccion.piezas.entries()) {
+  const textos = await leerTextos(seleccion.piezas.map((p) => p.ruta));
+  for (const p of seleccion.piezas) {
+    const texto = textos.get(p.ruta);
+    // Retirado entre leer el índice y su texto: no se manda vacío.
+    if (texto === undefined) continue;
     const detalle = [p.tipo, p.version && `versión ${p.version}`, p.paginas && `páginas ${p.paginas[0]} a ${p.paginas[1]}`]
       .filter(Boolean)
       .join(", ");
-    partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---\n${textosPiezas[i]}` });
+    partes.push({ type: "text", text: `--- Referencia: ${p.titulo} (${detalle}) ---\n${texto}` });
   }
-  if (seleccion.seccionSectorial !== "incluida" && (avisoSinSeccion || seleccion.seccionSectorial === "no_cupo")) {
+  if (seleccion.seccionSectorial !== "incluida" && (avisoSinSeccion || seleccion.seccionSectorial !== "sin_linea")) {
     partes.push({ type: "text", text: AVISO_SIN_SECCION[seleccion.seccionSectorial] });
   }
   if (seleccion.omitidas.length > 0) {

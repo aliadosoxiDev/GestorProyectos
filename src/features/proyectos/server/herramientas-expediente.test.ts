@@ -22,7 +22,7 @@ vi.mock("@/lib/ai/recuperacion", async (original) => {
 function enMemoria(textos: TextoConsultable[], sinTexto: string[] = []): ExpedienteBuscable {
   const documentos = textos.map((t) => ({
     id: t.documento, nombre: t.titulo, origen: "manual" as const, createdAt: new Date(), versionId: `v-${t.documento}`, numero: 1,
-    versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null,
+    versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null, referencia: null,
     texto: { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, caracteres: t.texto.length, huella: huellaTexto(t.texto), indice: null },
   }));
   return { ...expedienteBuscable(documentos, new Map(textos.map((t) => [`v-${t.documento}`, t.texto]))), sinTexto };

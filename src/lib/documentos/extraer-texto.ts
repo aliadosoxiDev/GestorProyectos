@@ -17,8 +17,8 @@ import { leerPdf } from "./texto-pdf";
 export const VERSION_EXTRACCION = 3;
 
 /**
- * SHA-256 del archivo, en hexadecimal: la misma huella que guarda
- * `pnpm referencia:extraer` en el índice de la biblioteca.
+ * SHA-256 del archivo, en hexadecimal: la huella con que la biblioteca
+ * reconoce un original y el expediente un documento de referencia.
  */
 export function huellaArchivo(contenido: Uint8Array): string {
   return createHash("sha256").update(contenido).digest("hex");

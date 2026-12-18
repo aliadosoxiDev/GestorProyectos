@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, type AnyColumn } from "drizzle-orm";
 import { db } from "./index";
 import { documentos, type EstadoTexto, type FichaDocumento, type OrigenDocumento } from "./schema";
 
@@ -29,7 +29,29 @@ export type DocumentoExpediente = {
   mimeType: string;
   tamanoBytes: number;
   sha256: string | null;
+  /**
+   * Si el archivo es un documento de la biblioteca de referencia (mismo
+   * SHA-256), cómo se nombra: título y versión. Null si es un soporte propio.
+   */
+  referencia: string | null;
 };
+
+/**
+ * Nombre del documento de referencia que es el mismo archivo, o null. Solo
+ * cuentan los que sincroniza la ART o lee algún agente: un archivo que el
+ * equipo subió solo para Hugo (un proyecto propio, una observación) es un
+ * soporte más si aparece en un expediente. Igual que `nombreReferencia`.
+ */
+export function referenciaDeHuella(sha256: AnyColumn) {
+  return sql<string | null>`(
+    select b.titulo || coalesce(', versión ' || b.version, '')
+    from documentos_biblioteca b
+    where b.sha256 = ${sha256}
+      and (b.fuente_externa is not null or b.usos && array['evaluador', 'formulador', 'ideador']::uso_referencia[])
+    order by b.created_at
+    limit 1
+  )`;
+}
 
 /** Texto extraído de la versión, o null si aún no se extrae. */
 export type TextoGuardado = {
@@ -71,7 +93,10 @@ type VersionLeida = {
   mimeType: string;
   tamanoBytes: number;
   sha256: string | null;
+  referencia: string | null;
 };
+
+const EXTRAS_VERSION = { extras: (t: { sha256: AnyColumn }) => ({ referencia: referenciaDeHuella(t.sha256).as("referencia") }) } as const;
 
 function aplanar(
   doc: { id: string; nombre: string; origen: OrigenDocumento; createdAt: Date },
@@ -87,7 +112,7 @@ export async function expedienteVigente(proyectoId: string): Promise<DocumentoEx
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
-    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: { ficha: true, estado: true } } } } },
+    with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: { columns: { ficha: true, estado: true } } } } },
   });
   // Un documento sin versión es uno que se está creando: aún no es del expediente.
   return filas.flatMap(({ versionActual, ...doc }) => {
@@ -103,7 +128,7 @@ export async function expedienteConTexto(proyectoId: string): Promise<DocumentoE
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
-    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: COLUMNAS_TEXTO } } } },
+    with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: { columns: COLUMNAS_TEXTO } } } },
   });
   return filas.flatMap(({ versionActual, ...doc }) => {
     if (!versionActual) return [];
@@ -123,7 +148,7 @@ export async function expedienteConMetadatos(proyectoId: string): Promise<Docume
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
-    with: { versionActual: { columns: COLUMNAS_VERSION, with: { texto: { columns: COLUMNAS_METADATOS } } } },
+    with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: { columns: COLUMNAS_METADATOS } } } },
   });
   return filas.flatMap(({ versionActual, ...doc }) => {
     if (!versionActual) return [];

@@ -30,6 +30,18 @@ function hojaDe(libro: XLSX.WorkBook, nombre: string) {
   return real ? { real, hoja: libro.Sheets[real] } : null;
 }
 
+/**
+ * Las hojas del formato que no están en el archivo. La ART publica versiones
+ * nuevas de sus formatos: si una cambia el nombre de una hoja, el llenado no
+ * debe saltársela en silencio.
+ */
+export function hojasFaltantes(bytes: Uint8Array, hojas: HojaFormato[]): string[] {
+  // Solo los nombres: sin leer las celdas de cada hoja.
+  const { SheetNames } = XLSX.read(bytes, { bookSheets: true });
+  const presentes = new Set(SheetNames.map((n) => n.trim()));
+  return hojas.map(({ nombre }) => nombre.trim()).filter((nombre) => !presentes.has(nombre));
+}
+
 /** Texto de una celda tal como lo vería una persona. */
 function textoCelda(celda: XLSX.CellObject | undefined) {
   if (!celda || celda.v == null) return "";

@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { escribirCeldaXml, escribirXlsx, filtrarEscrituras, textoCuadricula } from "./xlsx";
+import { escribirCeldaXml, escribirXlsx, filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
 
 const HOJA = `<worksheet><sheetData><row r="2" spans="1:3"><c r="A2" s="4" t="s"><v>0</v></c><c r="C2" s="7"/></row><row r="5"/></sheetData></worksheet>`;
 
@@ -92,5 +92,12 @@ describe("escribirXlsx", () => {
     const workbook = await (await JSZip.loadAsync(nuevo)).file("xl/workbook.xml")!.async("string");
     expect(workbook).toContain('fullCalcOnLoad="1"');
     expect(textoCuadricula(nuevo, HOJAS)).toContain('B1="Alta deserción"');
+  });
+});
+
+describe("hojasFaltantes", () => {
+  it("avisa las hojas que la ART quitó o renombró en el original", () => {
+    expect(hojasFaltantes(libro(), HOJAS)).toEqual([]);
+    expect(hojasFaltantes(libro(), [...HOJAS, { nombre: "Cronograma " }])).toEqual(["Cronograma"]);
   });
 });

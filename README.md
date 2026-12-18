@@ -52,7 +52,6 @@ docs/                       Arquitectura, decisiones, incidentes y planes (índi
 contenido/acuerdos-marco/   Catálogos de precios de Colombia Compra Eficiente (`pnpm acuerdos:actualizar`)
 contenido/precios-unitarios/ APU de referencia de las gobernaciones (`pnpm precios-unitarios:actualizar <departamento>`)
 contenido/requisitos/       Carga inicial del catálogo de requisitos (JSON). Luego se edita en /requisitos
-contenido/referencia/       Biblioteca de Aliados Oxi: normativa, listas y plantillas en texto (`pnpm referencia:extraer`; originales a Storage con `pnpm referencia:subir`)
 drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
@@ -80,10 +79,10 @@ Los datos de la DIVIPOLA están en `contenido/divipola.json` porque `src/lib/ter
 clasificación y edición de los documentos que sube el equipo. Sus operaciones de gestión
 usan la tabla `documentos_biblioteca`.
 
-`src/features/referencia/` ofrece el índice, los textos y el acceso a los originales.
-El índice completo reúne las fuentes de `contenido/referencia/` y los documentos de
-`documentos_biblioteca` para la pantalla de biblioteca y el chat de Hugo. La evaluación y
-el catálogo de requisitos consultan las fuentes del repositorio.
+`src/features/referencia/` ofrece el índice, los textos y el acceso a los originales, todo
+desde `documentos_biblioteca`: los anexos que sincroniza la ART y lo que sube el equipo. Los
+agentes reciben los documentos según su columna `usos` (ver
+[Biblioteca de referencia](docs/arquitectura/biblioteca-de-referencia.md)).
 
 ## Entorno local
 

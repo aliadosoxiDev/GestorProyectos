@@ -3,7 +3,8 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output, type TextPart } from "ai";
 import type { z } from "zod";
 import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
-import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { obtenerIndice } from "@/features/referencia/server/indice";
+import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -123,7 +124,7 @@ export async function referenciaIdeacion(
   linea: LineaInversion | null,
   maxTokens: number,
 ) {
-  const seleccion = seleccionarReferencia(INDICE, {
+  const seleccion = seleccionarReferencia(await obtenerIndice(), {
     uso: "ideador",
     // Sin modalidad elegida, la normativa de las dos: el agente no debe partir de una.
     modalidad: proyecto.modalidad,

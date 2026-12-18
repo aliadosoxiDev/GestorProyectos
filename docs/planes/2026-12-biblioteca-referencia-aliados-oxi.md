@@ -51,12 +51,18 @@ sectoriales por ministerio, y un proyecto usa uno solo.
 
 ## Estado
 
+**La biblioteca pasó a la base (dic. 2026).** Ya no hay manifiesto, índice ni textos en el
+repositorio, ni scripts de extracción y subida: todo vive en `documentos_biblioteca` y los anexos
+se sincronizan con la página de la ART. Lo vigente está en
+[Biblioteca de referencia](../arquitectura/biblioteca-de-referencia.md). Lo que sigue es la
+historia de cómo se armó, con las rutas de entonces.
+
 **Pasos 1 y 2 hechos.** `pnpm referencia:extraer "<carpeta>"` lee el manifiesto escrito a mano
-(`contenido/referencia/fuentes.json`: tipo, versión, para qué agente sirve y una descripción) y
+(`fuentes.json`: tipo, versión, para qué agente sirve y una descripción) y
 regenera `contenido/referencia/textos/` e `indice.json`, con el hash de cada original y los tokens
 estimados. Falla si la carpeta trae un archivo que el manifiesto no describe, o al revés, para
-que una versión nueva no entre sin revisar. La lógica pura está en `scripts/referencia.ts`, con
-sus pruebas.
+que una versión nueva no entre sin revisar. La lógica pura estaba en un script del repositorio, con
+sus pruebas (el corte del Anexo 1 vive hoy en `src/features/referencia/domain/anexo-1.ts`).
 
 - El Anexo 1 se parte en 15 secciones: portada y las 14 líneas de inversión, con los títulos de
   su tabla de contenido y una marca de página al inicio de cada una. Educación pública ocupa
@@ -90,7 +96,7 @@ OXI-R y el Decreto 1389 solo van a Reconstrucción), y del Anexo 1 solo la secci
 - Un proyecto sin línea de inversión (los creados antes de pedirla) no recibe sección sectorial,
   y el prompt le dice al evaluador que no dé por cumplidos ni por faltantes esos requisitos. Lo
   mismo si la sección no cupo en el presupuesto.
-- Los textos se leen del disco. `next.config.ts` los incluye en la función de `/api/inngest`.
+- Los textos se leían del disco. Hoy se leen de la base.
 
 **Paso 3 hecho para el chat.** El chat no carga la biblioteca: recibe un índice (id, título,
 versión, tamaño y para qué sirve cada documento, con la sección del Anexo 1 de la línea del
@@ -187,13 +193,9 @@ fuera el Anexo 1 y la normativa común.
   evaluador lea bajo demanda.
 - **Anonimizar los ejemplos** antes de compartir el repositorio: el documento técnico de ejemplo
   trae nombres, correos y teléfonos de personas.
-- **Cartas de OXI-R:** faltan los Anexos 9 y 10 del Manual OXI-R (cartas de presentación en
-  prefactibilidad y factibilidad) y el Anexo 7 con su cartilla 7A (matriz del rubro contingente).
-- **Decreto 1389 con ruido de OCR:** conseguir una versión digital y regenerar con
-  `pnpm referencia:extraer`.
+- **Decreto 1389 con ruido de OCR:** conseguir una versión digital y subirla en `/biblioteca` en
+  lugar de la escaneada.
 - **Formulador:** recibe plantilla y ejemplo del documento que redacta cuando exista.
-- **Subir los originales a producción** con `pnpm referencia:subir:prod "<carpeta>"`. Hasta
-  entonces, el botón de descarga del visor responde que el original no está disponible.
 
 ## Preguntas abiertas
 

@@ -56,7 +56,7 @@ ofrecen las que cubren los seis sectores de los Anexos 7 y 10 (`lineasAdmitidas`
 - Los proyectos y requisitos anteriores quedaron en Fiducia y factibilidad (los valores por
   defecto de las columnas), que es lo que el catálogo único asumía.
 - El evaluador recibe la opción y la fase en los datos del proyecto, y de la biblioteca solo la
-  lista de verificación que les corresponde (`opciones` y `fases` en `contenido/referencia/fuentes.json`).
+  lista de verificación que les corresponde (`opciones` y `fases` de cada documento de la biblioteca).
 - La opción y la fase solo se cambian mientras el proyecto está en borrador, como el resto de sus
   datos. Pasar un proyecto aprobado en prefactibilidad a factibilidad todavía no tiene flujo.
 - Los catálogos de reconstrucción se armaron primero desde el Manual OXI-R y se renumeraron al

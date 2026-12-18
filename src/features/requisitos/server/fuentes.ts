@@ -1,6 +1,7 @@
 import "server-only";
 import type { Catalogo } from "@/features/catalogos/catalogo";
-import { fuentesDeCatalogo, leerTextoReferencia, type DocumentoReferencia } from "@/features/referencia/server/referencia";
+import { leerTextos, obtenerIndice } from "@/features/referencia/server/indice";
+import { fuentesDeCatalogo, type DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
 import { numeralDeRequisito } from "../domain/fuente";
 
@@ -49,14 +50,14 @@ function aFuente(doc: DocumentoReferencia, lista: boolean): FuenteVisor {
  * cada código con su numeral.
  */
 export async function prepararFuentes(catalogo: Catalogo, pedida: string | undefined, codigos: string[]): Promise<FuentesCatalogo> {
-  const { lista, normativa } = fuentesDeCatalogo(catalogo);
+  const { lista, normativa } = fuentesDeCatalogo(await obtenerIndice(), catalogo);
   const docs = [...(lista ? [lista] : []), ...normativa];
   const actual = docs.find((d) => d.id === pedida) ?? docs[0] ?? null;
 
-  const [textoLista, textoActual] = await Promise.all([
-    lista?.ruta ? leerTextoReferencia(lista.ruta) : "",
-    actual?.ruta && actual !== lista ? leerTextoReferencia(actual.ruta) : null,
-  ]);
+  const rutaActual = actual?.ruta && actual !== lista ? actual.ruta : null;
+  const textos = await leerTextos([lista?.ruta, rutaActual].filter((r): r is string => Boolean(r)));
+  const textoLista = (lista?.ruta && textos.get(lista.ruta)) || "";
+  const textoActual = rutaActual ? (textos.get(rutaActual) ?? "") : null;
   const bloquesLista = bloquesDeTexto(textoLista);
 
   return {

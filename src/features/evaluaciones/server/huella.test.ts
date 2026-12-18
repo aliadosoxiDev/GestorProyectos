@@ -8,7 +8,15 @@ const modeloActual = vi.hoisted(() => ({ id: "modelo-a" }));
 vi.mock("@/lib/ai/models", () => ({
   nombreModelo: async () => modeloActual.id,
   muestreoDeterminista: () => ({ temperature: 0 }),
+  presupuestoExpediente: async () => ({ maxTokens: 500_000, maxPaginasArchivo: 0, maxBytesArchivo: 0, pdfComoArchivo: false }),
 }));
+// La biblioteca de referencia vive en la base: aquí, el índice de prueba.
+const indice = vi.hoisted(() => ({ actual: null as unknown }));
+vi.mock("@/features/referencia/server/indice", async () => {
+  const { INDICE_PRUEBA } = await import("@test/fixtures/indice-referencia");
+  indice.actual = INDICE_PRUEBA;
+  return { obtenerIndice: async () => indice.actual };
+});
 
 const { huellaEvaluacion } = await import("./huella");
 
@@ -42,6 +50,7 @@ const documento: DocumentoConTexto = {
   storagePath: "p/d1.pdf",
   tamanoBytes: 100,
   sha256: "abc",
+  referencia: null,
   texto: { version: 3, estado: "texto", paginas: 1, texto: "hola" },
 };
 
@@ -124,5 +133,17 @@ describe("huellaEvaluacion", () => {
     const conCriterios = await huellaEvaluacion({ ...base, criterios: "## Requisitos que la lista de chequeo no pide\n- Plan de manejo de residuos de obra." });
     expect(conCriterios).not.toBe(sinCriterios);
     expect(await huellaEvaluacion({ ...base, criterios: "## Requisitos que la lista de chequeo no pide\n- Plan de manejo de residuos." })).not.toBe(conCriterios);
+  });
+
+  it("cambia si la ART publica otra versión de un documento que lee el evaluador", async () => {
+    const { INDICE_PRUEBA } = await import("@test/fixtures/indice-referencia");
+    const original = await huellaEvaluacion(base);
+    indice.actual = {
+      documentos: INDICE_PRUEBA.documentos.map((d) => (d.id === "manual-operativo-oxi-r" ? { ...d, sha256: "manual-nuevo" } : d)),
+    };
+    const conManualNuevo = await huellaEvaluacion(base);
+    indice.actual = INDICE_PRUEBA;
+    expect(conManualNuevo).not.toBe(original);
+    expect(await huellaEvaluacion(base)).toBe(original);
   });
 });

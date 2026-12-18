@@ -7,7 +7,8 @@ import { fragmentar, recuperar, type TextoConsultable } from "@/lib/ai/recuperac
 import { buscarEnBiblioteca } from "./buscar-en-biblioteca";
 
 /**
- * Mide la búsqueda en la biblioteca de referencia real, sin red.
+ * Mide la búsqueda en la biblioteca de referencia real (el corpus de
+ * `test/fixtures/biblioteca`, como estaba en diciembre de 2026), sin red.
  * `pnpm eval:recuperacion` imprime el detalle por pregunta. Los mínimos
  * evitan retrocesos: si una mejora los supera, se suben.
  *
@@ -20,7 +21,7 @@ const MINIMOS = { aciertosEn8: 0.72, mrr: 0.42 };
 /** Recorren todo el corpus: en CI pasan de los 5 s por omisión de Vitest. */
 const LIMITE_MS = 60_000;
 
-const RAIZ = path.resolve(import.meta.dirname, "../../../../contenido/referencia/textos");
+const RAIZ = path.resolve(import.meta.dirname, "../../../../test/fixtures/biblioteca/textos");
 const textos: TextoConsultable[] = readdirSync(RAIZ, { recursive: true, encoding: "utf8" })
   .filter((archivo) => archivo.endsWith(".md"))
   .map((archivo) => ({

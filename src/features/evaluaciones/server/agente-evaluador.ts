@@ -22,7 +22,8 @@ import {
   presupuestoExpediente,
 } from "@/lib/ai/models";
 import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
-import { INDICE, partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
+import { obtenerIndice } from "@/features/referencia/server/indice";
+import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
@@ -132,7 +133,7 @@ Escribe en español formal de Colombia.`;
 export async function contextoEvaluacion(proyecto: EntradaEvaluador["proyecto"]) {
   // La referencia ocupa hasta el 40 % del presupuesto y el expediente el resto.
   const presupuesto = await presupuestoExpediente();
-  const referencia = seleccionarReferencia(INDICE, {
+  const referencia = seleccionarReferencia(await obtenerIndice(), {
     uso: "evaluador",
     modalidad: proyecto.modalidad,
     opcion: proyecto.opcion,

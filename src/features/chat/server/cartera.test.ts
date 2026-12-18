@@ -9,7 +9,7 @@ vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
 vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice: vi.fn(), leerTexto: vi.fn() }));
 
 const { MAX_DOCUMENTOS_RESUMEN, prepararCartera } = await import("./cartera");
-const { INDICE } = await import("@/features/referencia/server/referencia");
+const { INDICE_PRUEBA: INDICE } = await import("@test/fixtures/indice-referencia");
 
 const HOY = new Date("2026-12-03T12:00:00Z");
 

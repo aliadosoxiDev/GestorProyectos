@@ -8,7 +8,6 @@ import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
-import { rutaOriginal } from "../originales";
 import { leerTexto } from "./indice";
 import type { DocumentoReferencia } from "./referencia";
 import { ES_IMAGEN, ES_TEXTO, escapar, extensionDe } from "./vista-original";
@@ -275,8 +274,7 @@ function htmlDeImagenMiniatura(bytes: Uint8Array, mime: string) {
  * texto extraído si el original no está o falla la conversión.
  */
 export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Response> {
-  const storagePath = doc.subido?.storagePath ?? rutaOriginal(doc);
-  const mimeType = doc.subido?.mimeType;
+  const { storagePath, mimeType } = doc.subido;
   const ext = extensionDe(doc.archivo);
   const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
   if (esRutaExterna(storagePath)) {

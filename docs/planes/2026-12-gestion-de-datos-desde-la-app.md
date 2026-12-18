@@ -5,7 +5,7 @@ Hoy los datos que guían a la IA solo los cambia un desarrollador:
 | Qué | Dónde vive | Cómo se cambia |
 |---|---|---|
 | Catálogo de requisitos (listas de la ART) | Tabla `requisitos`, cargada desde `contenido/requisitos/*.json` | `pnpm db:seed` |
-| Biblioteca de referencia (manuales, anexos, plantillas) | `contenido/referencia/`: manifiesto, índice y textos | `pnpm referencia:extraer` con los originales en una carpeta local, y commit |
+| Biblioteca de referencia (manuales, anexos, plantillas) | Tabla `documentos_biblioteca` (ver [Biblioteca de referencia](../arquitectura/biblioteca-de-referencia.md)) | Sincronización con la página de la ART o subida en `/biblioteca` |
 
 Quien sabe cuándo la ART publica un anexo nuevo o cuándo cambia un requisito es el equipo de
 Aliados Oxi. Este plan los deja administrar esos datos desde la app, por fases.
@@ -36,9 +36,12 @@ inactivos al final. Quien administra crea, edita, reordena, desactiva y reactiva
 
 ## Fase 2. Biblioteca de referencia
 
-Pasa la biblioteca del repositorio a la base y a Storage:
+**Hecha en parte (dic. 2026).** La biblioteca vive en `documentos_biblioteca` y
+`secciones_biblioteca`, los anexos se sincronizan desde la página de la ART y el Anexo 1 se parte
+al extraerlo. Falta el borrador por versión (hoy una versión nueva de la ART entra en uso al
+sincronizarse) y editar los usos desde la app. El plan original:
 
-1. Tablas `documentos_referencia` (los campos de `contenido/referencia/fuentes.json`, huella, tokens,
+1. Tablas `documentos_referencia` (los campos del manifiesto del repositorio, huella, tokens,
    versión y estado) y `secciones_referencia` (texto por sección). Los originales van al bucket
    privado.
 2. Subir un original dispara una función de Inngest que extrae el texto con el extractor del

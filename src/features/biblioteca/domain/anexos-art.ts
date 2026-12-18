@@ -1,4 +1,4 @@
-import type { CategoriaBiblioteca, FaseProyecto, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { CategoriaBiblioteca, FaseProyecto, Modalidad, OpcionVinculacion, UsoReferencia } from "@/db/schema";
 
 export const FUENTE_ART_OXI_R = "art-oxi-r";
 export const FUENTE_ART_OXI_TRADICIONAL = "art-oxi-tradicional";
@@ -33,8 +33,6 @@ export type EnlaceArt = {
   esAnexo: boolean;
 };
 
-export type EnlaceArtOxiR = EnlaceArt;
-
 export type ClasificacionAnexoArt = {
   slug: string;
   titulo: string;
@@ -44,7 +42,21 @@ export type ClasificacionAnexoArt = {
   modalidades: Modalidad[];
   opciones: OpcionVinculacion[] | null;
   fases: FaseProyecto[] | null;
+  /**
+   * Quién lo lee al crearlo. Una actualización no lo cambia: si el equipo
+   * ajustó quién lo lee, se respeta.
+   */
+  usos: UsoReferencia[];
 };
+
+/** Todos los agentes: el Manual Operativo y el Anexo 1 de cada modalidad. */
+const TODOS: UsoReferencia[] = ["evaluador", "formulador", "chat", "ideador"];
+/** Las listas de requisitos habilitantes, las matrices de riesgos y las estructuras de costos. */
+const EVALUA_Y_FORMULA: UsoReferencia[] = ["evaluador", "formulador", "chat"];
+/** Los formatos que diligencia el formulador, como las cartas de presentación. */
+const FORMULA: UsoReferencia[] = ["formulador", "chat"];
+/** Lo demás lo consulta Hugo cuando se lo preguntan. */
+const SOLO_CHAT: UsoReferencia[] = ["chat"];
 
 const EXTENSIONES_VALIDAS = /\.(pdf|xlsx|xls|docx|doc)(?:$|\?)/i;
 
@@ -228,6 +240,8 @@ type ReglaAnexo = {
   slug: string;
   categoria: CategoriaBiblioteca;
   descripcion: string;
+  /** Sin el campo, solo Hugo. */
+  usos?: UsoReferencia[];
 };
 
 /**
@@ -240,6 +254,7 @@ const REGLAS_OXI_R: Record<string, ReglaAnexo> = {
     slug: "anexo-1-oxi-r-requisitos-viabilidad",
     categoria: "normativa",
     descripcion: "Requisitos generales y específicos por sector para la viabilidad de proyectos OXI-R.",
+    usos: TODOS,
   },
   "2": {
     slug: "anexo-2-oxi-r-distribucion-cupo-priorizacion",
@@ -260,16 +275,19 @@ const REGLAS_OXI_R: Record<string, ReglaAnexo> = {
     slug: "anexo-5-oxi-r-lista-habilitantes-prefactibilidad",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART para proyectos OXI-R en prefactibilidad.",
+    usos: EVALUA_Y_FORMULA,
   },
   "6": {
     slug: "anexo-6-oxi-r-lista-habilitantes-factibilidad",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART para proyectos OXI-R en factibilidad.",
+    usos: EVALUA_Y_FORMULA,
   },
   "7": {
     slug: "anexo-7-oxi-r-matriz-riesgos-rubro-contingente",
     categoria: "plantillas",
     descripcion: "Matriz de valoración de riesgos y sustento del rubro contingente para proyectos OXI-R.",
+    usos: EVALUA_Y_FORMULA,
   },
   "7a": {
     slug: "anexo-7a-oxi-r-cartilla-matriz-riesgos",
@@ -280,16 +298,19 @@ const REGLAS_OXI_R: Record<string, ReglaAnexo> = {
     slug: "anexo-8-oxi-r-matriz-riesgos-desastres",
     categoria: "plantillas",
     descripcion: "Matriz de análisis de riesgos de desastres para proyectos OXI-R.",
+    usos: EVALUA_Y_FORMULA,
   },
   "9": {
     slug: "anexo-9-oxi-r-carta-prefactibilidad",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto OXI-R en prefactibilidad.",
+    usos: FORMULA,
   },
   "10": {
     slug: "anexo-10-oxi-r-carta-factibilidad",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto OXI-R en factibilidad.",
+    usos: FORMULA,
   },
   "11": {
     slug: "anexo-11-oxi-r-solicitud-vinculacion-fiducia",
@@ -335,15 +356,15 @@ const REGLAS_OXI_R: Record<string, ReglaAnexo> = {
 
 /**
  * Mapeo estable para los anexos del Manual Operativo OXI (régimen tradicional).
- * Los 15 que ya existen en `contenido/referencia/fuentes.json` conservan su id
- * exacto para reemplazar las copias estáticas y mantener compatibilidad con los
- * formatos automáticos, entregables y referencias de Hugo.
+ * Los que la firma tenía antes de sincronizar conservan su id exacto: de él
+ * dependen los formatos automáticos, los entregables y las referencias de Hugo.
  */
 const REGLAS_OXI_TRADICIONAL: Record<string, ReglaAnexo> = {
   "1": {
     slug: "anexo-1-requisitos-viabilidad",
     categoria: "normativa",
     descripcion: "Requisitos generales y sectoriales que exige cada ministerio, por línea de inversión.",
+    usos: TODOS,
   },
   "2": {
     slug: "anexo-2-oxi-distribucion-cupo-confis",
@@ -369,16 +390,19 @@ const REGLAS_OXI_TRADICIONAL: Record<string, ReglaAnexo> = {
     slug: "anexo-6-carta-prefactibilidad-fiducia",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto en prefactibilidad (Fiducia).",
+    usos: FORMULA,
   },
   "7": {
     slug: "anexo-7-lista-habilitantes-prefactibilidad",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART en prefactibilidad (Fiducia).",
+    usos: EVALUA_Y_FORMULA,
   },
   "8": {
     slug: "anexo-8-matriz-riesgos",
     categoria: "plantillas",
     descripcion: "Matriz de análisis de riesgos para proyectos de Obras por Impuestos.",
+    usos: EVALUA_Y_FORMULA,
   },
   "9": {
     slug: "anexo-9-oxi-certificacion-revisor-fiscal",
@@ -389,11 +413,13 @@ const REGLAS_OXI_TRADICIONAL: Record<string, ReglaAnexo> = {
     slug: "anexo-10-lista-habilitantes-factibilidad",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART en factibilidad (Fiducia).",
+    usos: EVALUA_Y_FORMULA,
   },
   "11": {
     slug: "carta-presentacion-factibilidad",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto en factibilidad (Fiducia).",
+    usos: FORMULA,
   },
   "12": {
     slug: "anexo-12-oxi-certificacion-junta-directiva",
@@ -404,6 +430,7 @@ const REGLAS_OXI_TRADICIONAL: Record<string, ReglaAnexo> = {
     slug: "anexo-13-estructura-costos-fiducia",
     categoria: "plantillas",
     descripcion: "Componentes mínimos del costo total del proyecto en opción Fiducia.",
+    usos: EVALUA_Y_FORMULA,
   },
   "14": {
     slug: "guia-vinculacion-plataforma",
@@ -434,26 +461,31 @@ const REGLAS_OXI_TRADICIONAL: Record<string, ReglaAnexo> = {
     slug: "anexo-19-carta-prefactibilidad-convenio",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto en prefactibilidad (Convenio).",
+    usos: FORMULA,
   },
   "20": {
     slug: "anexo-20-lista-habilitantes-prefactibilidad-convenio",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART en prefactibilidad (Convenio).",
+    usos: EVALUA_Y_FORMULA,
   },
   "21": {
     slug: "anexo-21-lista-habilitantes-factibilidad-convenio",
     categoria: "listas",
     descripcion: "Lista de verificación de requisitos habilitantes de la ART en factibilidad (Convenio).",
+    usos: EVALUA_Y_FORMULA,
   },
   "22": {
     slug: "anexo-22-carta-factibilidad-convenio",
     categoria: "plantillas",
     descripcion: "Formato oficial de carta de presentación de proyecto en factibilidad (Convenio).",
+    usos: FORMULA,
   },
   "23": {
     slug: "anexo-23-estructura-costos-convenio",
     categoria: "plantillas",
     descripcion: "Componentes mínimos del costo total del proyecto en opción Convenio.",
+    usos: EVALUA_Y_FORMULA,
   },
   "24": {
     slug: "anexo-24-oxi-guia-manifestacion-interes",
@@ -563,6 +595,7 @@ export function clasificarAnexoArtOxiR(enlace: EnlaceArt): ClasificacionAnexoArt
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
+      usos: TODOS,
     };
   }
 
@@ -576,6 +609,7 @@ export function clasificarAnexoArtOxiR(enlace: EnlaceArt): ClasificacionAnexoArt
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: null,
+      usos: SOLO_CHAT,
     };
   }
 
@@ -593,6 +627,7 @@ export function clasificarAnexoArtOxiR(enlace: EnlaceArt): ClasificacionAnexoArt
         modalidades: ["oxi_reconstruccion"],
         opciones,
         fases,
+        usos: regla.usos ?? SOLO_CHAT,
       };
     }
     return {
@@ -604,6 +639,7 @@ export function clasificarAnexoArtOxiR(enlace: EnlaceArt): ClasificacionAnexoArt
       modalidades: ["oxi_reconstruccion"],
       opciones,
       fases,
+      usos: SOLO_CHAT,
     };
   }
 
@@ -616,6 +652,7 @@ export function clasificarAnexoArtOxiR(enlace: EnlaceArt): ClasificacionAnexoArt
     modalidades: ["oxi_reconstruccion"],
     opciones,
     fases,
+    usos: SOLO_CHAT,
   };
 }
 
@@ -640,6 +677,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
       modalidades: ["oxi_tradicional"],
       opciones: null,
       fases: null,
+      usos: TODOS,
     };
   }
 
@@ -654,6 +692,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
       modalidades: ["oxi_tradicional"],
       opciones: null,
       fases: null,
+      usos: SOLO_CHAT,
     };
   }
 
@@ -668,6 +707,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
       modalidades: ["oxi_tradicional"],
       opciones: null,
       fases: null,
+      usos: SOLO_CHAT,
     };
   }
 
@@ -685,6 +725,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
         modalidades: ["oxi_tradicional"],
         opciones,
         fases,
+        usos: regla.usos ?? SOLO_CHAT,
       };
     }
     return {
@@ -696,6 +737,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
       modalidades: ["oxi_tradicional"],
       opciones,
       fases,
+      usos: SOLO_CHAT,
     };
   }
 
@@ -708,6 +750,7 @@ export function clasificarAnexoArtOxiTradicional(enlace: EnlaceArt): Clasificaci
     modalidades: ["oxi_tradicional"],
     opciones,
     fases,
+    usos: SOLO_CHAT,
   };
 }
 

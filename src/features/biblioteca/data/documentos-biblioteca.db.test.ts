@@ -13,7 +13,10 @@ import { crearDocumentoBiblioteca } from "./crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca } from "./eliminar-documento-biblioteca";
 import { guardarClasificacionBiblioteca } from "./guardar-clasificacion-biblioteca";
 import { guardarDocumentoSincronizado } from "./guardar-documento-sincronizado";
-import { guardarTextoBiblioteca } from "./guardar-texto-biblioteca";
+import { listarSeccionesBiblioteca } from "@/features/referencia/data/listar-secciones-biblioteca";
+import { obtenerTextosSecciones } from "@/features/referencia/data/obtener-textos-secciones";
+import { guardarSeccionesBiblioteca, guardarTextoBiblioteca, type TextoBiblioteca } from "./guardar-texto-biblioteca";
+import { listarSinSecciones } from "./listar-sin-secciones";
 import { listarDocumentosFuente } from "./listar-documentos-fuente";
 import { listarProyectosBiblioteca } from "./listar-proyectos-biblioteca";
 import { marcarDocumentosVerificados } from "./marcar-documentos-verificados";
@@ -37,6 +40,34 @@ function insertar(slug: string) {
   });
 }
 
+/** Guarda un texto sin secciones, salvo que la prueba las pida. */
+function guardarTexto(id: string, texto: Omit<TextoBiblioteca, "secciones"> & Partial<Pick<TextoBiblioteca, "secciones">>) {
+  return guardarTextoBiblioteca(id, { secciones: [], ...texto });
+}
+
+const ANEXO_9 = {
+  slug: "anexo-9-oxi-r-carta-prefactibilidad",
+  titulo: "Anexo 9. Carta prefactibilidad",
+  descripcion: "Formato oficial de carta.",
+  categoria: "plantillas" as const,
+  version: "1.0",
+  modalidades: ["oxi_reconstruccion" as const],
+  opciones: null,
+  fases: ["prefactibilidad" as const],
+  usos: ["formulador" as const, "chat" as const],
+  archivo: "anexo-9.docx",
+  storagePath: "referencia/app/art/anexo-9-oxi-r-carta-prefactibilidad-1111111111111111.docx",
+  mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  tamanoBytes: 12_000,
+  sha256: "1".repeat(64),
+  fuenteExterna: "art-oxi-r",
+  origenUrl: "https://www.renovacionterritorio.gov.co/sites/default/files/inline-files/anexo-9.docx",
+  origenEntidadId: "uuid-9",
+  origenEtag: '"etag-1"',
+  origenLastModified: "Wed, 21 Oct 2026 20:21:42 GMT",
+  ahora: new Date("2026-12-17T11:00:00Z"),
+};
+
 async function nuevo(slug: string) {
   const fila = await insertar(slug);
   if (!fila) throw new Error(`El slug ${slug} ya estaba tomado`);
@@ -52,7 +83,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
     expect(antes).not.toHaveProperty("texto");
     expect(await obtenerArchivoBiblioteca(id)).toMatchObject({ archivo: "concepto.pdf", mimeType: "application/pdf" });
 
-    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 3, texto: "La autorretención...", tokens: 7, sha256: "abc" });
+    await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 3, texto: "La autorretención...", tokens: 7, sha256: "abc" });
 
     expect(await obtenerTextoBiblioteca(id)).toBe("La autorretención...");
     const [fila] = await listarDocumentosBiblioteca();
@@ -63,7 +94,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("trae los textos de varios archivos en una consulta, sin los que aún no tienen texto", async () => {
     const conTexto = await nuevo("concepto-con-texto");
     const sinTexto = await nuevo("concepto-sin-texto");
-    await guardarTextoBiblioteca(conTexto.id, { estado: "texto", versionExtraccion: 3, paginas: 1, texto: "Pólizas", tokens: 2, sha256: "a" });
+    await guardarTexto(conTexto.id, { estado: "texto", versionExtraccion: 3, paginas: 1, texto: "Pólizas", tokens: 2, sha256: "a" });
 
     const textos = await obtenerTextosBiblioteca([conTexto.id, sinTexto.id, crypto.randomUUID()]);
 
@@ -88,7 +119,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
   it("actualiza los metadatos y guarda el alcance como arreglo", async () => {
     const { id, slug } = await nuevo("concepto");
-    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
+    await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
 
     const ok = await actualizarDocumentoBiblioteca(slug, {
       titulo: "Concepto tributario OXI-R",
@@ -138,7 +169,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
     };
     for (const [slug, proyecto] of [["uso-suelo", "Sede SENA Pensilvania"], ["pbot", "Sede SENA Pensilvania"], ["suelto", null]] as const) {
       const { id } = await nuevo(slug);
-      await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Texto", tokens: 1, sha256: slug });
+      await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Texto", tokens: 1, sha256: slug });
       await actualizarDocumentoBiblioteca(slug, { ...metadatos, titulo: slug, proyecto });
     }
 
@@ -172,7 +203,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("si la extracción falla queda dañado, sin pisar un texto ya guardado", async () => {
     const pendiente = await nuevo("pendiente");
     const leido = await nuevo("leido");
-    await guardarTextoBiblioteca(leido.id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Hola", tokens: 2, sha256: "abc" });
+    await guardarTexto(leido.id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Hola", tokens: 2, sha256: "abc" });
 
     await marcarExtraccionFallida(pendiente.id);
     await marcarExtraccionFallida(leido.id);
@@ -184,7 +215,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("guarda el texto en espera de clasificación, aplica la ubicación de Hugo y publica", async () => {
     const { id, slug } = await nuevo("manual-nuevo");
 
-    await guardarTextoBiblioteca(id, {
+    await guardarTexto(id, {
       estado: null,
       versionExtraccion: 2,
       paginas: 10,
@@ -234,7 +265,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
     // Sin estado: Hugo todavía lo está ubicando.
     expect(await actualizarDocumentoBiblioteca(slug, metadatos)).toBe(false);
 
-    await guardarTextoBiblioteca(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
+    await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 1, texto: "Contenido", tokens: 3, sha256: "abc" });
     expect(await actualizarDocumentoBiblioteca(slug, metadatos)).toBe(true);
 
     // Un reintento tardío de la clasificación no pisa lo editado.
@@ -245,7 +276,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("publica el texto extraído si falla la clasificación posterior sin marcarlo dañado", async () => {
     const conTexto = await nuevo("con-texto");
     const sinTexto = await nuevo("sin-texto");
-    await guardarTextoBiblioteca(conTexto.id, {
+    await guardarTexto(conTexto.id, {
       estado: null,
       versionExtraccion: 2,
       paginas: 2,
@@ -292,11 +323,11 @@ describe("documentos de la biblioteca contra Postgres", () => {
       }),
     );
 
-    await guardarTextoBiblioteca(porHugo.id, { ...texto, estado: null });
+    await guardarTexto(porHugo.id, { ...texto, estado: null });
     await guardarClasificacionBiblioteca(porHugo.id, metadatos);
-    await guardarTextoBiblioteca(sinClasificar.id, { ...texto, estado: null });
+    await guardarTexto(sinClasificar.id, { ...texto, estado: null });
     await publicarTextoSinClasificar(sinClasificar.id, "Documento subido a la biblioteca.");
-    await guardarTextoBiblioteca(escaneado.id, { ...texto, estado: "sin_texto", texto: null });
+    await guardarTexto(escaneado.id, { ...texto, estado: "sin_texto", texto: null });
 
     expect(await obtenerDocumentoSubidoPorSlug("por-hugo")).toMatchObject({ ubicacionPendiente: false });
     expect(await obtenerDocumentoSubidoPorSlug("sin-clasificar")).toMatchObject({ ubicacionPendiente: true });
@@ -309,7 +340,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
   it("encuentra un archivo ya subido por su huella SHA-256", async () => {
     const huella = "a".repeat(64);
     const { id, slug } = await nuevo("concepto-repetido");
-    await guardarTextoBiblioteca(id, {
+    await guardarTexto(id, {
       estado: "texto",
       versionExtraccion: 2,
       paginas: 1,
@@ -334,6 +365,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: ["prefactibilidad"],
+      usos: ["formulador", "chat"],
       archivo: "anexo-9.docx",
       storagePath: ruta1,
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -347,6 +379,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       ahora: t1,
     });
     expect(creado).toMatchObject({ slug: "anexo-9-oxi-r-carta-prefactibilidad", nuevo: true, storagePathAnterior: null });
+    if (creado.conflicto) throw new Error("No debía chocar");
 
     const t2 = new Date("2026-12-18T11:00:00Z");
     const ruta2 = `referencia/app/${crypto.randomUUID()}-anexo-9-v2.docx`;
@@ -359,6 +392,7 @@ describe("documentos de la biblioteca contra Postgres", () => {
       modalidades: ["oxi_reconstruccion"],
       opciones: null,
       fases: ["prefactibilidad"],
+      usos: ["evaluador"],
       archivo: "anexo-9-v2.docx",
       storagePath: ruta2,
       mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -402,5 +436,43 @@ describe("documentos de la biblioteca contra Postgres", () => {
       actualizadosUltimoCiclo: 1,
       error: null,
     });
+  });
+
+  it("una actualización de la ART respeta quién lee el documento", async () => {
+    await guardarDocumentoSincronizado(ANEXO_9);
+    await guardarDocumentoSincronizado({ ...ANEXO_9, usos: ["chat"], sha256: "2".repeat(64), ahora: new Date("2026-12-18T11:00:00Z") });
+
+    expect(await listarDocumentosBiblioteca()).toEqual([expect.objectContaining({ slug: ANEXO_9.slug, usos: ["formulador", "chat"] })]);
+  });
+
+  it("la sincronización no pisa un archivo que el equipo subió con el mismo id", async () => {
+    const { id } = await nuevo(ANEXO_9.slug);
+
+    expect(await guardarDocumentoSincronizado(ANEXO_9)).toEqual({ conflicto: true, slug: ANEXO_9.slug });
+    expect(await obtenerArchivoBiblioteca(id)).toMatchObject({ archivo: "concepto.pdf" });
+  });
+
+  it("guarda las secciones con el texto y las reemplaza cuando llega un texto nuevo", async () => {
+    const { id, slug } = await nuevo("anexo-1-requisitos-viabilidad");
+    const seccion = (n: number, texto: string) => ({ id: `0${n}-linea`, titulo: `${n}. LÍNEA`, paginas: [n, n + 1] as [number, number], tokens: n, texto });
+
+    await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 9, texto: "Todo", tokens: 9, sha256: "a", secciones: [seccion(1, "Agua"), seccion(2, "Energía")] });
+    expect(await listarSinSecciones([slug])).toEqual([]);
+    expect(await listarSeccionesBiblioteca()).toEqual([
+      expect.objectContaining({ documentoId: id, seccion: "01-linea", paginaDesde: 1, paginaHasta: 2 }),
+      expect.objectContaining({ documentoId: id, seccion: "02-linea" }),
+    ]);
+    const textos = await obtenerTextosSecciones([{ documentoId: id, seccion: "02-linea" }]);
+    expect(textos.get(`${id}/02-linea`)).toBe("Energía");
+
+    await guardarTexto(id, { estado: "texto", versionExtraccion: 2, paginas: 9, texto: "Nuevo", tokens: 9, sha256: "b" });
+    expect(await listarSeccionesBiblioteca()).toEqual([]);
+    expect(await listarSinSecciones([slug])).toEqual([{ id, slug, texto: "Nuevo" }]);
+
+    await guardarSeccionesBiblioteca(id, [seccion(3, "Salud")]);
+    expect((await listarSeccionesBiblioteca()).map((s) => s.seccion)).toEqual(["03-linea"]);
+
+    await eliminarDocumentoBiblioteca(slug);
+    expect(await listarSeccionesBiblioteca()).toEqual([]);
   });
 });

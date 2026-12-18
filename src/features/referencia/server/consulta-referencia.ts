@@ -1,19 +1,13 @@
 import "server-only";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
-import {
-  ANEXO_1,
-  SECCION_ANEXO_1,
-  type DocumentoReferencia,
-  type IndiceReferencia,
-  type PiezaReferencia,
-  type UsoReferencia,
-} from "./referencia";
+import { esAnexo1, seccionDeLinea } from "../domain/anexo-1";
+import type { DocumentoReferencia, IndiceReferencia, PiezaReferencia, UsoReferencia } from "./referencia";
 
 /**
  * Consulta de la biblioteca de referencia bajo demanda: un índice corto para
  * el prompt y la lectura o búsqueda de un documento cuando el modelo la pide.
- * La usa el chat para no cargar la normativa en cada turno. Lo pesado (leer
- * del disco) está en `referencia.ts`; aquí todo es puro y se prueba sin disco.
+ * La usa el chat para no cargar la normativa en cada turno. Lo que lee la base
+ * está en `indice.ts`; aquí todo es puro y se prueba sin base.
  */
 
 /**
@@ -51,7 +45,7 @@ export function resolverPieza(
   const [docId, seccionId] = id.trim().split("/", 2);
   const doc = documentosConsultables(indice, uso, modalidad).find((d) => d.id === docId);
   if (!doc) return null;
-  const base = { tipo: doc.tipo, version: doc.version };
+  const base = { tipo: doc.tipo, version: doc.version, sha256: doc.sha256 };
   if (seccionId) {
     const s = doc.secciones?.find((x) => x.id === seccionId);
     if (!s) return null;
@@ -134,7 +128,6 @@ export function indiceParaPrompt(
   }: { uso: UsoReferencia; modalidad: Modalidad | null; catalogo: CatalogoProyecto; linea: LineaInversion | null },
 ): string {
   const docs = documentosConsultables(indice, uso, modalidad);
-  const seccionLinea = linea ? SECCION_ANEXO_1[linea] : null;
   const grupos = (Object.keys(ETIQUETA_TIPO) as DocumentoReferencia["tipo"][]).flatMap((tipo) => {
     const delTipo = docs.filter((d) => d.tipo === tipo);
     if (delTipo.length === 0) return [];
@@ -149,8 +142,8 @@ export function indiceParaPrompt(
       if (!d.secciones) return [`${cabeza} (unos ${formatoNumero(d.tokens)} tokens)`];
       return [
         `${cabeza} Se lee por secciones:`,
-        ...d.secciones.map((s) => {
-          const marca = d.id === ANEXO_1 && s.id === seccionLinea ? " [LÍNEA DEL PROYECTO]" : "";
+        ...d.secciones.map((s, _i, todas) => {
+          const marca = linea && esAnexo1(d.id) && seccionDeLinea(todas, linea)?.id === s.id ? " [LÍNEA DEL PROYECTO]" : "";
           return `  - ${d.id}/${s.id}: ${s.titulo}, págs. ${s.paginas[0]} a ${s.paginas[1]} (unos ${formatoNumero(s.tokens)} tokens)${marca}`;
         }),
       ];
@@ -173,7 +166,7 @@ export function indiceParaPrompt(
         ...(modalidad === "oxi_tradicional"
           ? ["Las cartas de presentación y los modelos de costos cambian con la opción y la fase. Para el proyecto, usa los marcados [FORMATO DEL PROYECTO]."]
           : modalidad === "oxi_reconstruccion"
-            ? ["Los formatos de carta de presentación de OXI-R (Anexos 9 y 10 del Manual OXI-R) no están en la biblioteca, y la estructura de costos está en la Tabla 3 del Manual OXI-R."]
+            ? ["La estructura de costos de OXI-R está en la Tabla 3 del Manual OXI-R."]
             : []),
       ];
   return ["=== BIBLIOTECA DE REFERENCIA DE ALIADOS OXI (índice) ===", ...grupos, ...listaDelProyecto, ...sinLinea].join("\n");

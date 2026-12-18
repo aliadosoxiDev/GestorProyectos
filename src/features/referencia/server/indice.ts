@@ -1,16 +1,19 @@
 import "server-only";
 import type { CategoriaBiblioteca } from "@/db/schema";
 import { listarDocumentosBiblioteca, type FilaBiblioteca } from "../data/listar-documentos-biblioteca";
+import { listarSeccionesBiblioteca, type FilaSeccion } from "../data/listar-secciones-biblioteca";
 import { obtenerDocumentoSubidoPorSlug } from "../data/obtener-documento-subido-por-slug";
 import { obtenerTextoBiblioteca } from "../data/obtener-texto-biblioteca";
 import { obtenerTextosBiblioteca } from "../data/obtener-textos-biblioteca";
-import { documentoPorId, INDICE, leerTextoReferencia, type DocumentoReferencia, type IndiceReferencia } from "./referencia";
+import { obtenerTextosSecciones } from "../data/obtener-textos-secciones";
+import type { DocumentoReferencia, IndiceReferencia } from "./referencia";
 
 /**
- * La biblioteca completa: el índice del repositorio (`contenido/referencia/`) más
- * los archivos que el equipo sube desde la app. Por ahora los subidos solo los
- * lee Hugo: el evaluador y los catálogos de requisitos siguen con el índice del
- * repositorio (`INDICE`), que entra en su huella y en su caché.
+ * El índice de la biblioteca, armado desde la base: los documentos
+ * sincronizados de la ART, los modelos de la firma y los que el equipo sube
+ * desde la app. Lo leen Hugo, los agentes y la pantalla de la biblioteca. Se
+ * consulta en cada llamada: un documento nuevo o una versión nueva de la ART
+ * se ve en la siguiente pregunta.
  */
 
 const TIPO_DE_CATEGORIA: Record<CategoriaBiblioteca, DocumentoReferencia["tipo"]> = {
@@ -49,8 +52,21 @@ export function estadoVisible(fila: Pick<FilaBiblioteca, "estado" | "updatedAt">
   return ahora - fila.updatedAt.getTime() > MAX_LEYENDO_MS ? "danado" : null;
 }
 
-/** Un archivo subido desde la app o sincronizado desde la ART, con la forma de los del índice. */
-export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now(), heredado?: DocumentoReferencia): DocumentoReferencia {
+/**
+ * Un documento de la base con la forma del índice. Si se lee por secciones
+ * (el Anexo 1), no lleva `ruta`: se lee la sección de la línea, nunca entero.
+ */
+export function documentoDeFila(fila: FilaBiblioteca, secciones: readonly FilaSeccion[] = [], ahora = Date.now()): DocumentoReferencia {
+  const conTexto = fila.estado === "texto";
+  const partes = conTexto
+    ? secciones.map((s) => ({
+        id: s.seccion,
+        titulo: s.titulo,
+        paginas: [s.paginaDesde, s.paginaHasta] as [number, number],
+        tokens: s.tokens,
+        ruta: `${PREFIJO_APP}${fila.id}/${s.seccion}`,
+      }))
+    : [];
   return {
     id: fila.slug,
     titulo: fila.titulo,
@@ -59,15 +75,17 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now(), hereda
     version: fila.version,
     ...(fila.bpin ? { bpin: fila.bpin } : {}),
     ...(fila.proyecto ? { proyecto: fila.proyecto } : {}),
-    usos: heredado?.usos ?? ["chat"],
+    usos: fila.usos?.length ? fila.usos : ["chat"],
     ...(fila.modalidades?.length ? { modalidades: fila.modalidades } : {}),
     ...(fila.opciones?.length ? { opciones: fila.opciones } : {}),
     ...(fila.fases?.length ? { fases: fila.fases } : {}),
-    descripcion: fila.descripcion,
+    descripcion: fila.retiradoDeFuente
+      ? `${fila.descripcion} La ART ya no lo publica en su página: puede no estar vigente.`
+      : fila.descripcion,
     archivo: fila.archivo,
     sha256: fila.sha256 ?? "",
     tokens: fila.tokens,
-    ...(fila.estado === "texto" ? { ruta: `${PREFIJO_APP}${fila.id}` } : {}),
+    ...(partes.length > 0 ? { secciones: partes } : conTexto ? { ruta: `${PREFIJO_APP}${fila.id}` } : {}),
     subido: {
       storagePath: fila.storagePath,
       mimeType: fila.mimeType,
@@ -88,101 +106,92 @@ export function documentoDeFila(fila: FilaBiblioteca, ahora = Date.now(), hereda
   };
 }
 
-/**
- * Repositorio y app juntos. Los documentos sincronizados desde una fuente
- * oficial (`fuenteExterna`) reemplazan a la copia estática del repositorio si
- * comparten `id`, heredando sus usos. Un archivo subido a mano que choque con
- * un id existente no entra.
- */
-export function unirIndice(indice: IndiceReferencia, filas: FilaBiblioteca[]): IndiceReferencia {
+/** Las filas con sus secciones, en el orden de la base (del más antiguo al más reciente). */
+export function armarIndice(filas: readonly FilaBiblioteca[], secciones: readonly FilaSeccion[]): IndiceReferencia {
+  const porDocumento = new Map<string, FilaSeccion[]>();
+  for (const s of secciones) porDocumento.set(s.documentoId, [...(porDocumento.get(s.documentoId) ?? []), s]);
   const ahora = Date.now();
-  const sincronizadosPorSlug = new Map<string, FilaBiblioteca>();
-  for (const fila of filas) {
-    if (fila.fuenteExterna) sincronizadosPorSlug.set(fila.slug, fila);
-  }
-
-  const documentos: DocumentoReferencia[] = [];
-  const ids = new Set<string>();
-
-  for (const doc of indice.documentos) {
-    const sync = sincronizadosPorSlug.get(doc.id);
-    if (sync) {
-      documentos.push(documentoDeFila(sync, ahora, doc));
-      sincronizadosPorSlug.delete(doc.id);
-    } else {
-      documentos.push(doc);
-    }
-    ids.add(doc.id);
-  }
-
-  for (const fila of filas) {
-    if (fila.fuenteExterna) {
-      if (sincronizadosPorSlug.has(fila.slug)) {
-        documentos.push(documentoDeFila(fila, ahora));
-        ids.add(fila.slug);
-        sincronizadosPorSlug.delete(fila.slug);
-      }
-      continue;
-    }
-    if (!ids.has(fila.slug)) {
-      documentos.push(documentoDeFila(fila, ahora));
-      ids.add(fila.slug);
-    }
-  }
-
-  return { documentos };
+  return { documentos: filas.map((f) => documentoDeFila(f, porDocumento.get(f.id), ahora)) };
 }
 
 /**
- * El índice que consulta Hugo. Los subidos sin texto (se está extrayendo, o es
- * un escaneado) quedan por fuera: no tendría nada que leer.
+ * El índice que consultan Hugo y los agentes. Los que no tienen texto (se
+ * está extrayendo, o es un escaneado) quedan por fuera: no tendrían nada que
+ * leer.
  */
 export async function obtenerIndice(): Promise<IndiceReferencia> {
-  const filas = await listarDocumentosBiblioteca();
-  return unirIndice(
-    INDICE,
+  const [filas, secciones] = await Promise.all([listarDocumentosBiblioteca(), listarSeccionesBiblioteca()]);
+  return armarIndice(
     filas.filter((f) => f.estado === "texto"),
+    secciones,
   );
 }
 
-/** Todos los archivos, con los subidos que aún no tienen texto: los que muestra la pantalla de la biblioteca. */
+/** Todos los archivos, con los que aún no tienen texto: los que muestra la pantalla de la biblioteca. */
 export async function obtenerIndiceCompleto(): Promise<IndiceReferencia> {
-  return unirIndice(INDICE, await listarDocumentosBiblioteca());
+  const [filas, secciones] = await Promise.all([listarDocumentosBiblioteca(), listarSeccionesBiblioteca()]);
+  return armarIndice(filas, secciones);
 }
 
-/** Un documento del repositorio o subido desde la app, tenga o no texto. */
+/** Un documento por su id, tenga o no texto. */
 export async function buscarDocumento(id: string): Promise<DocumentoReferencia | null> {
-  const delRepositorio = documentoPorId(id);
   const fila = await obtenerDocumentoSubidoPorSlug(id);
-  if (fila?.fuenteExterna) return documentoDeFila(fila, Date.now(), delRepositorio ?? undefined);
-  if (delRepositorio) return delRepositorio;
-  return fila ? documentoDeFila(fila) : null;
+  if (!fila) return null;
+  const secciones = (await listarSeccionesBiblioteca()).filter((s) => s.documentoId === fila.id);
+  return documentoDeFila(fila, secciones);
 }
 
-/** Texto de una pieza: del disco si es del repositorio, de la base si se subió desde la app. */
+/**
+ * Si un documento es de referencia: lo sincroniza la ART o lo lee algún
+ * agente. Un archivo que el equipo subió solo para Hugo (un proyecto propio,
+ * una observación) no lo es: su copia en un expediente es un soporte más.
+ */
+export function esDeReferencia(doc: Pick<DocumentoReferencia, "usos" | "sincronizacion">) {
+  return Boolean(doc.sincronizacion) || doc.usos.some((u) => u !== "chat");
+}
+
+/**
+ * Los documentos de referencia por su SHA-256, para reconocer el mismo
+ * archivo cuando alguien lo sube al expediente. Solo por huella exacta: el
+ * nombre no basta, porque una entidad puede llamar "Documento técnico" a su
+ * propio documento.
+ */
+export async function referenciasPorHuella(): Promise<ReadonlyMap<string, DocumentoReferencia>> {
+  const { documentos } = await obtenerIndiceCompleto();
+  return new Map(documentos.filter((d) => d.sha256 && esDeReferencia(d)).map((d) => [d.sha256, d]));
+}
+
+/** `app/<id>` o `app/<id>/<seccion>`. */
+function partirRuta(ruta: string): { id: string; seccion: string | null } {
+  if (!ruta.startsWith(PREFIJO_APP)) throw new Error(`Ruta de la biblioteca inválida: ${ruta}`);
+  const [id, seccion] = ruta.slice(PREFIJO_APP.length).split("/", 2);
+  return { id, seccion: seccion ?? null };
+}
+
+/** Texto de una pieza: un documento entero o una de sus secciones. */
 export async function leerTexto(ruta: string): Promise<string> {
-  if (!ruta.startsWith(PREFIJO_APP)) return leerTextoReferencia(ruta);
-  const id = ruta.slice(PREFIJO_APP.length);
-  const texto = await obtenerTextoBiblioteca(id);
-  if (texto === null) throw new Error(`El archivo ${id} de la biblioteca ya no tiene texto`);
+  const { id, seccion } = partirRuta(ruta);
+  const texto = seccion ? (await obtenerTextosSecciones([{ documentoId: id, seccion }])).get(`${id}/${seccion}`) ?? null : await obtenerTextoBiblioteca(id);
+  if (texto === null) throw new Error(`El archivo ${ruta} de la biblioteca ya no tiene texto`);
   return texto;
 }
 
 /**
- * Textos de varias piezas a la vez, por ruta: los del repositorio salen del
- * caché en memoria y los subidos desde la app, de una sola consulta (no una
- * por archivo, que con decenas de subidos agota el pool de conexiones). Una
- * pieza retirada entre leer el índice y su texto no viene en el mapa.
+ * Textos de varias piezas a la vez, por ruta, en dos consultas (documentos y
+ * secciones) y no una por archivo, que con decenas de piezas agota el pool de
+ * conexiones. Una pieza retirada entre leer el índice y su texto no viene en
+ * el mapa.
  */
 export async function leerTextos(rutas: string[]): Promise<Map<string, string>> {
-  const delRepositorio = rutas.filter((r) => !r.startsWith(PREFIJO_APP));
-  const ids = rutas.filter((r) => r.startsWith(PREFIJO_APP)).map((r) => r.slice(PREFIJO_APP.length));
-  const [repositorio, subidos] = await Promise.all([
-    Promise.all(delRepositorio.map(async (ruta) => [ruta, await leerTextoReferencia(ruta).catch(() => null)] as const)),
-    obtenerTextosBiblioteca(ids),
+  const partes = rutas.map((ruta) => ({ ruta, ...partirRuta(ruta) }));
+  const enteros = partes.filter((p) => !p.seccion);
+  const deSeccion = partes.filter((p) => p.seccion).map((p) => ({ documentoId: p.id, seccion: p.seccion! }));
+  const [documentos, secciones] = await Promise.all([
+    obtenerTextosBiblioteca(enteros.map((p) => p.id)),
+    obtenerTextosSecciones(deSeccion),
   ]);
   const textos = new Map<string, string>();
-  for (const [ruta, texto] of repositorio) if (texto !== null) textos.set(ruta, texto);
-  for (const [id, texto] of subidos) textos.set(`${PREFIJO_APP}${id}`, texto);
+  for (const [id, texto] of documentos) textos.set(`${PREFIJO_APP}${id}`, texto);
+  for (const [llave, texto] of secciones) textos.set(`${PREFIJO_APP}${llave}`, texto);
   return textos;
 }

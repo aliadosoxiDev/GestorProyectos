@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
-import { documentoPorId } from "@/features/referencia/server/referencia";
+import { INDICE_PRUEBA } from "@test/fixtures/indice-referencia";
 import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../domain/catalogo";
 import { GUIAS } from "./guias";
 
@@ -17,6 +17,7 @@ const base: DatosFormatos = {
   municipios: ["Pereira"],
 };
 
+const documentoPorId = (id: string) => INDICE_PRUEBA.documentos.find((d) => d.id === id) ?? null;
 const SIN_SUBIDOS = new Set<string>();
 const ids = (datos: Partial<DatosFormatos>, p = perfil(), subidos = SIN_SUBIDOS) =>
   formatosDelProyecto({ ...base, ...datos }, p, subidos).formatos.map((f) => f.id);
@@ -25,11 +26,8 @@ describe("FORMATOS", () => {
   it("cada formato está en la biblioteca de referencia, con la misma extensión y con su guía", () => {
     for (const formato of Object.values(FORMATOS)) {
       expect(GUIAS[formato.id].length, formato.id).toBeGreaterThan(50);
-      // Los que se suben desde la app no están en el repositorio.
-      if ("subido" in formato) {
-        expect(documentoPorId(formato.id), formato.id).toBeNull();
-        continue;
-      }
+      // Los que llegaron después, con la sincronización de la ART, no están en el corpus de prueba.
+      if ("subido" in formato) continue;
       const doc = documentoPorId(formato.id);
       expect(doc, formato.id).not.toBeNull();
       expect(doc!.archivo.toLowerCase().endsWith(`.${formato.archivo}`), formato.id).toBe(true);

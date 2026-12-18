@@ -4,8 +4,9 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { LineaInversion } from "@/db/schema";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
-import { buscarDocumento, leerTexto, leerTextos } from "@/features/referencia/server/indice";
-import { ANEXO_1, documentoPorId, INDICE, nombreReferencia, SECCION_ANEXO_1 } from "@/features/referencia/server/referencia";
+import { esAnexo1, seccionDeLinea } from "@/features/referencia/domain/anexo-1";
+import { buscarDocumento, leerTexto, leerTextos, obtenerIndice } from "@/features/referencia/server/indice";
+import { nombreReferencia } from "@/features/referencia/server/referencia";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
 import { criteriosDelModelo } from "../criterios-del-modelo";
 import { citaDe, fuenteDeDocumento, type FuenteCriterios } from "../domain/fuente";
@@ -70,14 +71,19 @@ const salidaSchema = z.object({
   resumen: z.string().describe("Qué cambió frente a los criterios vigentes, en viñetas cortas."),
 });
 
-/** Las listas de verificación de requisitos habilitantes (las de una fase) y la sección del Anexo 1 de la línea. */
+/**
+ * Las listas de verificación de requisitos habilitantes (las de una fase) y la
+ * sección de la línea en el Anexo 1 de cada modalidad.
+ */
 async function normativaDeLinea(linea: LineaInversion) {
-  const listas = INDICE.documentos.filter((d) => d.tipo === "lista" && d.fases && d.ruta);
-  const anexo = documentoPorId(ANEXO_1)?.secciones?.find((s) => s.id === SECCION_ANEXO_1[linea]);
-  const piezas = [
-    ...listas.map((d) => ({ titulo: nombreReferencia(d), ruta: d.ruta! })),
-    ...(anexo ? [{ titulo: `Anexo 1. ${anexo.titulo}`, ruta: anexo.ruta }] : []),
-  ];
+  const { documentos } = await obtenerIndice();
+  const deAgentes = documentos.filter((d) => d.usos.some((u) => u !== "chat"));
+  const listas = deAgentes.filter((d) => d.tipo === "lista" && d.fases && d.ruta);
+  const anexos = deAgentes.flatMap((d) => {
+    const seccion = esAnexo1(d.id) && d.secciones ? seccionDeLinea(d.secciones, linea) : undefined;
+    return seccion ? [{ titulo: `${d.titulo}. ${seccion.titulo}`, ruta: seccion.ruta }] : [];
+  });
+  const piezas = [...listas.map((d) => ({ titulo: nombreReferencia(d), ruta: d.ruta! })), ...anexos];
   const textos = await leerTextos(piezas.map((p) => p.ruta));
   return piezas
     .filter((p) => textos.has(p.ruta))

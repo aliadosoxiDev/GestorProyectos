@@ -14,8 +14,8 @@ vi.mock("@/lib/ai/models", () => ({
   modeloChat: vi.fn(),
 }));
 vi.mock("@/features/referencia/server/indice", async () => {
-  const { INDICE } = await import("@/features/referencia/server/referencia");
-  return { obtenerIndice: async () => INDICE };
+  const { INDICE_PRUEBA } = await import("@test/fixtures/indice-referencia");
+  return { obtenerIndice: async () => INDICE_PRUEBA };
 });
 vi.mock("./descargas", () => ({ descargarConCache: vi.fn() }));
 vi.mock("./cartera", () => ({ herramientasCartera: vi.fn(), INSTRUCCIONES_CARTERA: "" }));
@@ -141,7 +141,7 @@ describe("prepararExpediente", () => {
 describe("expediente grande", () => {
   const documento = (i: number, texto: string | null = "Texto del soporte") => ({
     id: `d${i}`, nombre: `ENCUESTA DIAGNÓSTICA_F - Municipio ${i}.docx`, origen: "manual" as const, createdAt: new Date(), versionId: `v${i}`,
-    numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null,
+    numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null, referencia: null,
     // Un turno carga los metadatos: el largo del texto y no el texto.
     texto: texto === null ? null : { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 1, caracteres: texto.length, huella: "h" },
   });

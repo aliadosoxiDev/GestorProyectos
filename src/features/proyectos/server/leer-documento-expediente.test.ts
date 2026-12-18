@@ -26,7 +26,7 @@ describe("documento por nombre", () => {
 });
 
 describe("expediente buscable", () => {
-  const base = { origen: "manual", createdAt: new Date(), versionId: "v", numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null } as const;
+  const base = { origen: "manual", createdAt: new Date(), versionId: "v", numero: 1, versionCreadaEn: new Date(), storagePath: "", mimeType: "", tamanoBytes: 0, sha256: null, referencia: null } as const;
   // Los metadatos del texto, sin el texto: lo que carga el turno.
   const texto = (version: number, contenido: string | null) => ({ version, estado: "texto" as const, paginas: 1, caracteres: contenido?.length ?? null, huella: contenido && "h" });
 

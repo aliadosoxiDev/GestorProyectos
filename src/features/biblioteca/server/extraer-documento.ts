@@ -12,6 +12,7 @@ import { obtenerArchivoBiblioteca } from "../data/obtener-archivo-biblioteca";
 import { obtenerParaClasificar } from "../data/obtener-para-clasificar";
 import { publicarTextoSinClasificar } from "../data/publicar-texto-sin-clasificar";
 import { clasificarDocumentoBiblioteca } from "./clasificar-documento";
+import { seccionesDe } from "./secciones";
 
 const DESCRIPCION_SIN_LECTURA: Record<Exclude<EstadoTexto, "texto">, string> = {
   sin_texto: "Archivo escaneado o sin texto extraíble.",
@@ -42,6 +43,7 @@ export async function extraerDocumentoBiblioteca(
     texto,
     tokens: texto ? estimarTokens(texto) : 0,
     sha256: huellaArchivo(contenido),
+    secciones: seccionesDe(archivo.slug, texto),
     ...(estado !== "texto" && !nota && !publicarDirecto ? { descripcion: DESCRIPCION_SIN_LECTURA[estado] } : {}),
   });
   return { id, estado, clasificar: conTexto && !publicarDirecto, paginas, caracteres: texto?.length ?? 0 };

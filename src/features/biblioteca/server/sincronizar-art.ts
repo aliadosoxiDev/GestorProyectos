@@ -1,8 +1,9 @@
 import "server-only";
 import type { EstadoTexto } from "@/db/schema";
 import { estimarTokens } from "@/lib/ai/partes-documento";
+import { leerConTope } from "@/lib/leer-con-tope";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { eliminarArchivos, esRutaExterna, rutaBiblioteca, rutaExternaBiblioteca, subirArchivo } from "@/lib/storage";
+import { eliminarArchivos, esRutaExterna, rutaBibliotecaSincronizada, rutaExternaBiblioteca, subirArchivo } from "@/lib/storage";
 import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
 import { guardarTextoBiblioteca } from "../data/guardar-texto-biblioteca";
 import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-documentos-fuente";
@@ -16,6 +17,7 @@ import {
   type EnlaceArt,
   type FuenteArt,
 } from "../domain/anexos-art";
+import { seccionesDe } from "./secciones";
 
 const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
 const TIMEOUT_PAGINA_MS = 20_000;
@@ -206,12 +208,9 @@ export async function descargarYGuardarAnexoArt(
   if (!res.ok) {
     throw new Error(`Error ${res.status} al descargar ${item.enlace.archivo}`);
   }
-  const contenido = new Uint8Array(await res.arrayBuffer());
+  const contenido = await leerConTope(res, item.enlace.archivo, MAX_BYTES_ANEXO);
   if (contenido.byteLength === 0) {
     throw new Error(`El archivo ${item.enlace.archivo} llegó vacío`);
-  }
-  if (contenido.byteLength > MAX_BYTES_ANEXO) {
-    throw new Error(`El archivo ${item.enlace.archivo} supera el límite de 100 MB`);
   }
 
   const sha256 = huellaArchivo(contenido);
@@ -243,7 +242,9 @@ export async function descargarYGuardarAnexoArt(
 
   const mimeType = inferirMimeType(item.enlace.archivo, res.headers.get("content-type"));
   const guardarEnExterno = contenido.byteLength > MAX_BYTES_STORAGE;
-  const storagePath = guardarEnExterno ? rutaExternaBiblioteca(item.clasificacion.slug) : rutaBiblioteca(item.enlace.archivo);
+  const storagePath = guardarEnExterno
+    ? rutaExternaBiblioteca(item.clasificacion.slug)
+    : rutaBibliotecaSincronizada(item.clasificacion.slug, sha256, item.enlace.archivo);
   if (!guardarEnExterno) {
     await subirArchivo(storagePath, contenido, mimeType);
   }
@@ -257,6 +258,7 @@ export async function descargarYGuardarAnexoArt(
     modalidades: item.clasificacion.modalidades,
     opciones: item.clasificacion.opciones,
     fases: item.clasificacion.fases,
+    usos: item.clasificacion.usos,
     archivo: item.enlace.archivo,
     storagePath,
     mimeType,
@@ -270,7 +272,18 @@ export async function descargarYGuardarAnexoArt(
     ahora,
   });
 
-  if (guardado.storagePathAnterior && !esRutaExterna(guardado.storagePathAnterior)) {
+  if (guardado.conflicto) {
+    if (!guardarEnExterno) {
+      await eliminarArchivos([storagePath]).catch((err: unknown) =>
+        console.error("descargarYGuardarAnexoArt: no se pudo borrar la copia que no se usó:", err),
+      );
+    }
+    throw new Error(
+      `Ya hay en la biblioteca un archivo con el id ${guardado.slug} que no es de la ART. No se reemplazó: cámbiale el id o retíralo si sobra.`,
+    );
+  }
+
+  if (guardado.storagePathAnterior && guardado.storagePathAnterior !== storagePath && !esRutaExterna(guardado.storagePathAnterior)) {
     await eliminarArchivos([guardado.storagePathAnterior]).catch((err: unknown) =>
       console.error("descargarYGuardarAnexoArt: no se pudo borrar versión anterior en Storage:", err),
     );
@@ -286,6 +299,7 @@ export async function descargarYGuardarAnexoArt(
       texto,
       tokens: texto ? estimarTokens(texto) : 0,
       sha256,
+      secciones: seccionesDe(guardado.slug, texto),
     });
   }
 

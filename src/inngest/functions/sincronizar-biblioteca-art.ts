@@ -1,6 +1,7 @@
 import { actualizarSincronizacionBiblioteca } from "@/features/biblioteca/data/actualizar-sincronizacion-biblioteca";
 import { marcarDocumentosVerificados } from "@/features/biblioteca/data/marcar-documentos-verificados";
 import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "@/features/biblioteca/domain/anexos-art";
+import { completarSecciones } from "@/features/biblioteca/server/secciones";
 import { descargarYGuardarAnexoArt, planearSincronizacionArt } from "@/features/biblioteca/server/sincronizar-art";
 import { inngest } from "../client";
 import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "../events";
@@ -10,7 +11,8 @@ const DESCARGAS_SIMULTANEAS = 4;
 /**
  * Revisa una página oficial de la ART (OXI Reconstrucción u OXI Tradicional),
  * descarga los anexos nuevos o actualizados, sube su binario a Storage y
- * dispara la extracción de texto sin reclasificar con IA.
+ * dispara la extracción de texto sin reclasificar con IA. El Anexo 1 se
+ * guarda partido por línea de inversión.
  */
 export const sincronizarBibliotecaArtFn = inngest.createFunction(
   {
@@ -85,6 +87,9 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
         }),
       );
     }
+
+    // El Anexo 1 que quedó entero (se guardó antes de partirlo) se parte por línea de inversión.
+    await step.run("completar-secciones", () => completarSecciones());
 
     if (porExtraer.length > 0) {
       await step.sendEvent(

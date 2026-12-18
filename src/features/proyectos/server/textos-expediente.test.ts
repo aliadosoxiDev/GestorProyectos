@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { INDICE } from "@/features/referencia/server/referencia";
 import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConTexto } from "./textos-expediente";
 
 vi.mock("../data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
 vi.mock("./indexar-texto", () => ({ indexarTexto: vi.fn(async () => 1) }));
+vi.mock("@/features/referencia/server/indice", () => ({
+  referenciasPorHuella: async () => new Map([["h-manual", { titulo: "Manual Operativo OXI", version: "2026" }]]),
+}));
 vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
 
-const doc = (i: number, sha256: string | null = null): DocumentoConTexto => ({
+const doc = (i: number, sha256: string | null = null, referencia: string | null = null): DocumentoConTexto => ({
   id: `doc-${i}`,
   nombre: `nota-${i}.txt`,
   origen: "manual",
@@ -19,6 +21,7 @@ const doc = (i: number, sha256: string | null = null): DocumentoConTexto => ({
   storagePath: `p/${i}`,
   tamanoBytes: 5,
   sha256,
+  referencia,
   texto: null,
 });
 
@@ -50,19 +53,18 @@ describe("entradasExpediente", () => {
     expect(descargar).not.toHaveBeenCalled();
   });
 
-  it("marca el documento de la biblioteca por su huella guardada", async () => {
-    const manual = INDICE.documentos.find((d) => d.id === "manual-operativo-oxi")!;
+  it("marca el documento de la biblioteca con la referencia que trajo la consulta", async () => {
     const texto = { version: VERSION_EXTRACCION, estado: "texto" as const, paginas: 0, texto: "manual" };
     const [propio, deReferencia] = await entradasExpediente(
       [
         { ...doc(0, "otra"), texto },
-        { ...doc(1, manual.sha256), texto },
+        { ...doc(1, "h-manual", "Manual Operativo OXI, versión 2026"), texto },
       ],
       async () => new Uint8Array(),
     );
 
     expect(propio.referencia).toBeNull();
-    expect(deReferencia.referencia).toBe(`${manual.titulo}, versión ${manual.version}`);
+    expect(deReferencia.referencia).toBe("Manual Operativo OXI, versión 2026");
   });
 
   it("calcula la huella al extraer y reconoce el archivo", async () => {

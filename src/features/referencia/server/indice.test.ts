@@ -3,19 +3,23 @@ import type { FilaBiblioteca } from "../data/listar-documentos-biblioteca";
 
 const m = vi.hoisted(() => ({
   listar: vi.fn(),
+  secciones: vi.fn(),
   obtener: vi.fn(),
   texto: vi.fn(),
   textos: vi.fn(),
+  textosSecciones: vi.fn(),
 }));
 
 vi.mock("../data/listar-documentos-biblioteca", () => ({ listarDocumentosBiblioteca: m.listar }));
+vi.mock("../data/listar-secciones-biblioteca", () => ({ listarSeccionesBiblioteca: m.secciones }));
 vi.mock("../data/obtener-documento-subido-por-slug", () => ({ obtenerDocumentoSubidoPorSlug: m.obtener }));
 vi.mock("../data/obtener-texto-biblioteca", () => ({ obtenerTextoBiblioteca: m.texto }));
 vi.mock("../data/obtener-textos-biblioteca", () => ({ obtenerTextosBiblioteca: m.textos }));
+vi.mock("../data/obtener-textos-secciones", () => ({ obtenerTextosSecciones: m.textosSecciones }));
 
-const { buscarDocumento, leerTexto, leerTextos, obtenerIndice, obtenerIndiceCompleto, unirIndice } = await import("./indice");
-const { INDICE } = await import("./referencia");
+const { buscarDocumento, leerTexto, leerTextos, obtenerIndice, obtenerIndiceCompleto, referenciasPorHuella } = await import("./indice");
 const { indiceParaPrompt, resolverPieza } = await import("./consulta-referencia");
+const { seleccionarReferencia } = await import("./referencia");
 
 function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
   return {
@@ -40,6 +44,7 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
     paginas: 3,
     tokens: 1_200,
     sha256: "abc",
+    usos: null,
     fuenteExterna: null,
     origenUrl: null,
     origenEntidadId: null,
@@ -55,17 +60,22 @@ function fila(datos: Partial<FilaBiblioteca> = {}): FilaBiblioteca {
   };
 }
 
-beforeEach(() => vi.clearAllMocks());
+const ANEXO = "8a1f0c3d-0000-4d7b-9a51-2b1c1f0e8a4d";
+const seccion = (seccion: string, titulo: string) => ({ documentoId: ANEXO, seccion, titulo, paginaDesde: 3, paginaHasta: 15, tokens: 5_000 });
 
-describe("índice unido de la biblioteca", () => {
-  it("suma los subidos con texto al índice del repositorio, solo para Hugo", async () => {
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.secciones.mockResolvedValue([]);
+});
+
+describe("índice de la biblioteca", () => {
+  it("arma el índice con los que tienen texto; los subidos sin decir quién los lee son solo de Hugo", async () => {
     m.listar.mockResolvedValue([fila(), fila({ slug: "leyendo", estado: null }), fila({ slug: "escaneado", estado: "sin_texto" })]);
 
     const { documentos } = await obtenerIndice();
 
-    expect(documentos).toHaveLength(INDICE.documentos.length + 1);
-    const subido = documentos.at(-1)!;
-    expect(subido).toMatchObject({
+    expect(documentos).toHaveLength(1);
+    expect(documentos[0]).toMatchObject({
       id: "concepto-tributario-oxi-r",
       tipo: "concepto",
       categoria: "conceptos",
@@ -78,9 +88,56 @@ describe("índice unido de la biblioteca", () => {
         ubicacionPendiente: false,
       },
     });
-    expect(subido).not.toHaveProperty("modalidades");
+    expect(documentos[0]).not.toHaveProperty("modalidades");
   });
 
+  it("los agentes reciben lo que los nombra en sus usos", async () => {
+    m.listar.mockResolvedValue([fila({ slug: "manual-operativo-oxi-r", categoria: "normativa", usos: ["evaluador", "formulador", "chat", "ideador"] })]);
+
+    const indice = await obtenerIndice();
+    const s = seleccionarReferencia(indice, { uso: "evaluador", modalidad: "oxi_reconstruccion", opcion: null, fase: null, linea: null, maxTokens: 100_000 });
+
+    expect(s.piezas.map((p) => [p.id, p.sha256])).toEqual([["manual-operativo-oxi-r", "abc"]]);
+  });
+
+  it("el Anexo 1 se lee por secciones, nunca entero", async () => {
+    m.listar.mockResolvedValue([fila({ id: ANEXO, slug: "anexo-1-requisitos-viabilidad", categoria: "normativa", usos: ["evaluador", "chat"] })]);
+    m.secciones.mockResolvedValue([seccion("00-portada-y-contenido", "Portada"), seccion("01-agua-potable", "1. LÍNEA DE INVERSIÓN EN AGUA POTABLE")]);
+
+    const [anexo] = (await obtenerIndice()).documentos;
+
+    expect(anexo.ruta).toBeUndefined();
+    expect(anexo.secciones?.map((s) => [s.id, s.ruta, s.paginas])).toEqual([
+      ["00-portada-y-contenido", `app/${ANEXO}/00-portada-y-contenido`, [3, 15]],
+      ["01-agua-potable", `app/${ANEXO}/01-agua-potable`, [3, 15]],
+    ]);
+    const s = seleccionarReferencia({ documentos: [anexo] }, { uso: "evaluador", modalidad: null, opcion: null, fase: null, linea: "agua_saneamiento", maxTokens: 100_000 });
+    expect(s.piezas.map((p) => p.id)).toEqual(["anexo-1-requisitos-viabilidad/01-agua-potable"]);
+  });
+
+  it("avisa a Hugo cuando la ART ya no publica un documento", async () => {
+    m.listar.mockResolvedValue([fila({ fuenteExterna: "art-oxi-r", retiradoDeFuente: true })]);
+
+    const [doc] = (await obtenerIndice()).documentos;
+
+    expect(doc.descripcion).toContain("La ART ya no lo publica en su página");
+    expect(doc.sincronizacion).toMatchObject({ fuente: "art-oxi-r", retirado: true });
+  });
+
+  it("reconoce por huella solo los documentos de referencia, no los subidos para Hugo", async () => {
+    m.listar.mockResolvedValue([
+      fila({ slug: "propio", sha256: "h-propio" }),
+      fila({ slug: "lista", sha256: "h-lista", usos: ["evaluador", "chat"] }),
+      fila({ slug: "anexo-art", sha256: "h-art", fuenteExterna: "art-oxi-tradicional" }),
+    ]);
+
+    const huellas = await referenciasPorHuella();
+
+    expect([...huellas.keys()].sort()).toEqual(["h-art", "h-lista"]);
+  });
+});
+
+describe("índice de la biblioteca (pantalla y lectura)", () => {
   it("la pantalla ve también los que no tienen texto, sin ruta para leer", async () => {
     m.listar.mockResolvedValue([fila({ slug: "leyendo", estado: null })]);
 
@@ -108,38 +165,9 @@ describe("índice unido de la biblioteca", () => {
     ]);
   });
 
-  it("un slug que choca con un id del repositorio no tapa el documento original si fue subido a mano", () => {
-    const repetido = INDICE.documentos[0].id;
-    const { documentos } = unirIndice(INDICE, [fila({ slug: repetido })]);
-    expect(documentos.filter((d) => d.id === repetido)).toHaveLength(1);
-    expect(documentos).toHaveLength(INDICE.documentos.length);
-  });
-
-  it("un documento sincronizado de la ART reemplaza su copia estática del repositorio y hereda sus usos", () => {
-    const estatico = INDICE.documentos.find((d) => d.id === "manual-operativo-oxi-r")!;
-    const { documentos } = unirIndice(INDICE, [
-      fila({
-        slug: "manual-operativo-oxi-r",
-        titulo: "Manual Operativo OXI-R v2",
-        categoria: "normativa",
-        fuenteExterna: "art-oxi-r",
-        origenUrl: "https://www.renovacionterritorio.gov.co/sites/default/files/inline-files/manual-v2.pdf",
-        sincronizadoEn: new Date("2026-12-17T11:00:00Z"),
-        verificadoEn: new Date("2026-12-17T11:00:00Z"),
-      }),
-    ]);
-
-    const coincidencias = documentos.filter((d) => d.id === "manual-operativo-oxi-r");
-    expect(coincidencias).toHaveLength(1);
-    expect(coincidencias[0]).toMatchObject({
-      titulo: "Manual Operativo OXI-R v2",
-      usos: estatico.usos,
-      sincronizacion: { fuente: "art-oxi-r", retirado: false },
-    });
-  });
-
-  it("Hugo lo ve en el índice y lo puede leer según la modalidad del proyecto", () => {
-    const indice = unirIndice(INDICE, [fila({ modalidades: ["oxi_tradicional"] })]);
+  it("Hugo lo ve en el índice y lo puede leer según la modalidad del proyecto", async () => {
+    m.listar.mockResolvedValue([fila({ modalidades: ["oxi_tradicional"] })]);
+    const indice = await obtenerIndice();
     const opciones = { uso: "chat" as const, id: "concepto-tributario-oxi-r" };
 
     expect(resolverPieza(indice, { ...opciones, modalidad: "oxi_tradicional" })).not.toBeNull();
@@ -157,35 +185,25 @@ describe("índice unido de la biblioteca", () => {
     await expect(leerTexto("app/6f0e3c2d")).rejects.toThrow("ya no tiene texto");
   });
 
-  it("lee varios textos con una sola consulta para los subidos y salta los que ya no están", async () => {
-    const delRepositorio = INDICE.documentos.find((d) => d.ruta)!.ruta!;
+  it("lee varios textos con dos consultas, una para documentos y otra para secciones, y salta los que ya no están", async () => {
     m.textos.mockResolvedValueOnce(new Map([["a1", "Proyecto ejecutado en Mocoa"]]));
+    m.textosSecciones.mockResolvedValueOnce(new Map([[`${ANEXO}/04-educacion`, "Infraestructura educativa"]]));
 
-    const textos = await leerTextos([delRepositorio, "app/a1", "app/b2"]);
+    const textos = await leerTextos(["app/a1", "app/b2", `app/${ANEXO}/04-educacion`]);
 
     expect(m.textos).toHaveBeenCalledTimes(1);
     expect(m.textos).toHaveBeenCalledWith(["a1", "b2"]);
+    expect(m.textosSecciones).toHaveBeenCalledWith([{ documentoId: ANEXO, seccion: "04-educacion" }]);
     expect(textos.get("app/a1")).toBe("Proyecto ejecutado en Mocoa");
+    expect(textos.get(`app/${ANEXO}/04-educacion`)).toBe("Infraestructura educativa");
     expect(textos.has("app/b2")).toBe(false);
-    expect(textos.get(delRepositorio)?.length).toBeGreaterThan(0);
   });
 
-  it("prefiere la versión sincronizada de la ART si existe, si no cae al repositorio o al subido manual", async () => {
-    m.obtener.mockResolvedValueOnce(null);
-    expect((await buscarDocumento(INDICE.documentos[0].id))?.id).toBe(INDICE.documentos[0].id);
-
-    m.obtener.mockResolvedValueOnce(
-      fila({
-        slug: "manual-operativo-oxi-r",
-        titulo: "Manual Operativo actualizado",
-        categoria: "normativa",
-        fuenteExterna: "art-oxi-r",
-      }),
-    );
+  it("busca un documento por su id en la base", async () => {
+    m.obtener.mockResolvedValueOnce(fila({ slug: "manual-operativo-oxi-r", titulo: "Manual Operativo actualizado", categoria: "normativa", fuenteExterna: "art-oxi-r" }));
     expect((await buscarDocumento("manual-operativo-oxi-r"))?.titulo).toBe("Manual Operativo actualizado");
 
-    m.obtener.mockResolvedValueOnce(fila()).mockResolvedValueOnce(null);
-    expect((await buscarDocumento("concepto-tributario-oxi-r"))?.subido?.storagePath).toBe("referencia/app/x-concepto.pdf");
+    m.obtener.mockResolvedValueOnce(null);
     expect(await buscarDocumento("no-existe")).toBeNull();
   });
 });

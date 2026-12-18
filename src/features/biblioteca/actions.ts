@@ -5,7 +5,6 @@ import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "@/inngest/events";
 import { estadoVisible } from "@/features/referencia/server/indice";
-import { documentoDeReferencia, INDICE } from "@/features/referencia/server/referencia";
 import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, esRutaExterna, PREFIJO_BIBLIOTECA, rutaBiblioteca } from "@/lib/storage";
 import { actualizarDocumentoBiblioteca as guardarMetadatos } from "./data/actualizar-documento-biblioteca";
@@ -50,8 +49,6 @@ export type ResultadoRegistro = { slug: string } | { duplicado: DuplicadoBibliot
 
 async function buscarDuplicado(sha256: string | undefined): Promise<DuplicadoBiblioteca | null> {
   if (!sha256) return null;
-  const delRepo = documentoDeReferencia(sha256);
-  if (delRepo) return { id: delRepo.id, titulo: delRepo.titulo };
   // Un archivo dañado (o que Inngest nunca procesó) pide subirlo otra vez: no cuenta como duplicado.
   const subido = (await buscarPorHuella(sha256)).find((d) => estadoVisible(d) !== "danado");
   return subido ? { id: subido.slug, titulo: subido.titulo } : null;
@@ -97,7 +94,6 @@ export async function registrarDocumentoBiblioteca(
   const carpeta = destino ? destinoSubidaSchema.parse(destino) : null;
   const tituloInicial = tituloDeArchivo(datosArchivo.nombre);
 
-  // Los ids del repositorio también cuentan: Hugo no puede ver dos documentos con el mismo id.
   const base = slugDe(tituloInicial);
   // Si dos archivos con el mismo título se registran a la vez, el segundo encuentra el slug tomado y elige otro.
   let creado: { id: string; slug: string } | null = null;
@@ -112,7 +108,7 @@ export async function registrarDocumentoBiblioteca(
       opciones: null,
       fases: null,
       ubicacionPendiente: true,
-      slug: slugLibre(base, [...INDICE.documentos.map((d) => d.id), ...(await slugsOcupados(base))]),
+      slug: slugLibre(base, await slugsOcupados(base)),
       archivo: datosArchivo.nombre,
       storagePath: datosArchivo.storagePath,
       mimeType: datosArchivo.mimeType,
@@ -153,9 +149,10 @@ export async function actualizarDocumentoBiblioteca(
 }
 
 /**
- * Retira un archivo subido desde la app: Hugo deja de verlo en la siguiente
- * pregunta. Los del repositorio no se retiran desde aquí. Si Storage falla,
- * el original queda huérfano, pero ya nadie lo lee.
+ * Retira un archivo de la biblioteca: Hugo y los agentes dejan de verlo en la
+ * siguiente pregunta. Uno de la ART vuelve en la próxima sincronización si
+ * sigue publicado. Si Storage falla, el original queda huérfano, pero ya nadie
+ * lo lee.
  */
 export async function eliminarDocumentoBiblioteca(slugDocumento: string) {
   exigirAdmin(await requireUser());

@@ -3,7 +3,6 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { clasificacionDisponible } from "./clasificacion-disponible";
 import { modeloPorId, nombreModelo, muestreoDeterminista } from "@/lib/ai/models";
-import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { CATEGORIAS_EXPEDIENTE } from "../domain/organizar-expediente";
 import { guardarFichaDocumento } from "../data/guardar-ficha-documento";
 import { obtenerParaClasificar } from "../data/obtener-para-clasificar";
@@ -17,7 +16,7 @@ const esquema = z.object({
 export async function clasificarSoporte(versionId: string) {
   if (!clasificacionDisponible()) return;
   const doc = await obtenerParaClasificar(versionId);
-  if (!doc?.texto?.trim() || documentoDeReferencia(doc.sha256)) return;
+  if (!doc?.texto?.trim() || doc.referencia) return;
 
   const muestra = doc.texto.length > 18_000;
   const contenido = muestra ? doc.texto.slice(0, 14_000) + "\n[Sección omitida]\n" + doc.texto.slice(-4_000) : doc.texto;

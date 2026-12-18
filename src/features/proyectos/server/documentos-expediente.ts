@@ -1,6 +1,5 @@
 import "server-only";
 import { clasificacionDisponible as puedeClasificar } from "./clasificacion-disponible";
-import { documentoDeReferencia } from "@/features/referencia/server/referencia";
 import { enlaceCarpeta } from "../domain/drive";
 import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
 import { correoCuentaServicio } from "./google-drive";
@@ -24,7 +23,7 @@ export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[
     origen: documento.origen,
     numero: documento.numero,
     eliminadoEnDrive: eliminados.has(documento.id),
-    esReferencia: Boolean(documentoDeReferencia(documento.sha256)),
+    esReferencia: documento.referencia !== null,
   }));
 }
 

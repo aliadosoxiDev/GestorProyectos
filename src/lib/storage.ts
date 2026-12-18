@@ -25,6 +25,17 @@ export function rutaBiblioteca(nombre: string) {
 }
 
 export const PREFIJO_BIBLIOTECA = "referencia/app/";
+
+/**
+ * Ruta de un archivo sincronizado desde la ART: fija para el mismo documento
+ * y el mismo contenido, así un reintento sobrescribe lo que subió el intento
+ * anterior en vez de dejar copias sueltas en el bucket.
+ */
+export function rutaBibliotecaSincronizada(slug: string, sha256: string, nombre: string) {
+  const punto = nombre.lastIndexOf(".");
+  const extension = punto >= 0 ? nombre.slice(punto).toLowerCase().replace(/[^\w.]+/g, "") : "";
+  return `${PREFIJO_BIBLIOTECA}art/${slug}-${sha256.slice(0, 16)}${extension}`;
+}
 /**
  * Marcador para documentos oficiales de la ART que superan el límite del bucket
  * de producción (50 MB): su texto vive en Postgres y el original se abre/descarga

@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { textoPrueba } from "@test/fixtures/indice-referencia";
 import { bloquesDeTexto } from "@/lib/bloques-de-texto";
 import { numeralDeRequisito } from "./fuente";
 
-const RAIZ = path.resolve(import.meta.dirname, "../../../..");
-const texto = (id: string) => readFileSync(path.join(RAIZ, `contenido/referencia/textos/${id}.md`), "utf8");
+const texto = (id: string) => textoPrueba(`textos/${id}.md`);
 
 describe("numeralDeRequisito", () => {
   const anexo5 = bloquesDeTexto(texto("anexo-5-oxi-r-lista-habilitantes-prefactibilidad"));

@@ -1,8 +1,7 @@
 import "server-only";
 import type { FilaPresupuesto, Proyecto } from "@/db/schema";
-import { rutaOriginal } from "@/features/referencia/originales";
-import { documentoPorId } from "@/features/referencia/server/referencia";
-import { descargarDocumento } from "@/lib/storage";
+import { descargarOriginal } from "@/features/referencia/server/descarga-original";
+import { buscarDocumento } from "@/features/referencia/server/indice";
 import { ARCHIVOS_PRESUPUESTO, type ArchivoPresupuesto } from "../domain/archivos";
 import { hoyEnColombia } from "../domain/fecha";
 import { certificadoPreciosUnitarios } from "./certificado";
@@ -14,11 +13,11 @@ const TIPOS_MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 } as const;
 
-/** La plantilla, del Storage donde la dejó `pnpm referencia:subir`. */
+/** La plantilla vigente, de la biblioteca de referencia. */
 async function plantilla(id: string) {
-  const referencia = documentoPorId(id);
+  const referencia = await buscarDocumento(id);
   if (!referencia) throw new Error(`La biblioteca no tiene ${id}`);
-  return descargarDocumento(rutaOriginal(referencia));
+  return descargarOriginal(referencia);
 }
 
 /** Nombre del archivo descargado: el tipo y el nombre del proyecto, sin caracteres que los sistemas de archivos rechazan. */

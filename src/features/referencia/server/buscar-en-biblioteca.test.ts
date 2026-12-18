@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { INDICE_PRUEBA, textoPrueba } from "@test/fixtures/indice-referencia";
 import { huellaTexto } from "@/lib/ai/recuperacion";
+import { ANEXO_1 } from "../domain/anexo-1";
 import { buscarEnBiblioteca } from "./buscar-en-biblioteca";
 import { piezasConsultables } from "./consulta-referencia";
-import { ANEXO_1, INDICE } from "./referencia";
 
 const pieza = (id: string) => ({ id, titulo: id, version: null });
 const buscar = (textos: { pieza: ReturnType<typeof pieza>; texto: string }[], consulta: string) =>
@@ -42,8 +41,8 @@ describe("buscarEnBiblioteca", () => {
   });
 
   it("encuentra los requisitos sectoriales reales en la biblioteca", async () => {
-    const piezas = piezasConsultables(INDICE, "chat", "oxi_reconstruccion");
-    const textos = piezas.map((p) => ({ pieza: p, texto: readFileSync(path.join(process.cwd(), "contenido/referencia", p.ruta), "utf8") }));
+    const piezas = piezasConsultables(INDICE_PRUEBA, "chat", "oxi_reconstruccion");
+    const textos = piezas.map((p) => ({ pieza: p, texto: textoPrueba(p.ruta) }));
     const { resultados } = await buscarEnBiblioteca(textos, "infraestructura educativa", { vectorizar: null });
     expect(resultados.some((x) => x.documento === `${ANEXO_1}/04-educacion-publica`)).toBe(true);
   });

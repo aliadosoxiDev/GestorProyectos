@@ -1,0 +1,80 @@
+# Biblioteca de referencia
+
+La biblioteca es lo que los agentes saben de Obras por Impuestos fuera del expediente: los
+manuales operativos, los anexos de la ART (requisitos por línea, listas de verificación, cartas,
+matrices y modelos de costos) y los modelos y ejemplos de Aliados Oxi. Vive entera en la base:
+la tabla `documentos_biblioteca` guarda los metadatos y el texto, y el original está en el bucket
+de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
+
+## De dónde llega cada documento
+
+- **La ART.** La función de Inngest `sincronizar-biblioteca-art`
+  (`src/inngest/functions/sincronizar-biblioteca-art.ts`), que se lanza desde `/biblioteca`, lee la
+  página oficial de OXI-R o la de OXI tradicional, compara cada anexo por ETag, Last-Modified y SHA-256, descarga los
+  nuevos o cambiados, los sube a `referencia/app/art/<slug>-<sha16>.<ext>` y extrae el texto. Los
+  que la página deja de publicar quedan marcados `retirado_de_fuente`: siguen en uso, y la
+  descripción que ve Hugo avisa que pueden no estar vigentes. Las reglas que reconocen cada anexo
+  (slug, categoría, modalidades, opciones, fases y usos) están en
+  `src/features/biblioteca/domain/anexos-art.ts`.
+- **El equipo.** Lo que se sube en `/biblioteca` entra con la categoría elegida y sin `usos`, así
+  que solo lo consulta Hugo en el chat.
+- **La carga inicial.** La migración `drizzle/0067_biblioteca_sin_estaticos.sql` pasó a la base
+  los 38 documentos que antes vivían en el repositorio (los modelos de la firma, el Decreto 1389,
+  la guía de la plataforma y las copias de los anexos de la ART), con sus usos y las secciones del
+  Anexo 1. Los que publica la ART entraron como sincronizados: la siguiente sincronización los
+  compara con la página y los reemplaza si cambiaron.
+
+Si el slug que asigna la sincronización ya lo usa un archivo que no vino de la ART, no lo pisa: la
+sincronización de ese anexo falla con un mensaje que pide renombrar uno de los dos.
+
+## Quién lee qué
+
+La columna `usos` dice qué agentes reciben el documento (`evaluador`, `formulador`, `chat`,
+`ideador`). Sin valor, solo el chat. Una actualización de la ART no cambia los usos de un
+documento que ya existe.
+
+| Documentos | Usos |
+|---|---|
+| Manuales operativos y Anexo 1 de cada modalidad | todos |
+| Listas de verificación, matrices de riesgo y modelos de costos | evaluador, formulador y chat |
+| Cartas de presentación | formulador y chat |
+| Demás anexos de la ART (instructivos, guías) | chat |
+
+`src/features/referencia/server/referencia.ts` filtra además por modalidad, opción, fase y línea
+de inversión (`seleccionarReferencia` para el evaluador y los demás agentes,
+`fuentesDeCatalogo` para la pantalla de requisitos). Un documento de referencia que se sube al
+expediente se reconoce por su SHA-256 (`referenciaDeHuella` en `src/db/expediente.ts`) y no se
+evalúa como soporte del proyecto.
+
+## El Anexo 1 por secciones
+
+El Anexo 1 ocupa unos 240.000 tokens, y un proyecto necesita solo la sección de su línea de
+inversión. Al extraer su texto se parte por línea (`partirPorLineasDeInversion` en
+`src/features/referencia/domain/anexo-1.ts`) y cada sección se guarda en `secciones_biblioteca`.
+La sincronización completa las que falten en el paso `completar-secciones`.
+
+La sección de una línea se busca por su tema en el título (`seccionDeLinea`), no por número: el
+anexo de OXI-R trae 10 líneas con otra numeración que el ordinario, que trae 14. Un proyecto recibe
+la sección solo del Anexo 1 de su modalidad. Si ese anexo no trae su línea (OXI-R no tiene cultura,
+seguridad alimentaria, negocios verdes, justicia ni turismo), el prompt dice que no hay requisitos
+sectoriales en la biblioteca y no manda los de la otra modalidad.
+
+## La huella de una evaluación
+
+`huellaEvaluacion` (`src/features/evaluaciones/server/huella.ts`) incluye el id, la versión, el
+SHA-256 y los tokens de cada pieza de referencia que recibe el evaluador. Cuando la ART publica una
+versión nueva de un anexo que lee el evaluador, las evaluaciones anteriores dejan de estar al día.
+
+## Formatos
+
+El llenado de formatos (`src/features/formatos/server/llenar-formato.ts`) y el presupuesto en Excel
+(`src/features/presupuesto/server/generar-archivo.ts`) descargan el original de la base, o de la
+página de la ART si pasa de los 50 MB del bucket. Si la ART cambió el nombre de una hoja que
+la guía del formato espera, el llenado falla con el nombre de la hoja en vez de saltársela.
+
+## Pruebas
+
+Las pruebas de selección, búsqueda y requisitos usan el corpus de `test/fixtures/biblioteca/`: el
+índice y los textos como estaban en el repositorio en diciembre de 2026, cargados por
+`test/fixtures/indice-referencia.ts`. La app no los lee. La evaluación de recuperación
+(`pnpm eval:recuperacion`) usa el mismo corpus.
