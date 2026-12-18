@@ -2,7 +2,9 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { certificados, documentos, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
-import { crearProyecto } from "@test/db/fixtures";
+import { guardarRevision } from "./guardar-revision";
+import { contenidosParaRevision } from "./contenidos-para-revision";
+import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { agregarCertificado } from "./agregar-certificado";
 import { agregarPropuestos } from "./agregar-propuestos";
 import { descartarCertificado } from "./descartar-certificado";
@@ -40,6 +42,7 @@ const anexo: FuenteAnexo = { titulo: "Anexo A", documento: "Seguimiento.xlsx", h
 const plan = (proyectoId: string, sufijo: string) => ({
   proyectoId,
   anexo,
+  fichaMaestra: { datos: [], versiones: [], filasAnexo: 306 },
   archivo: archivo(proyectoId, `anexo-${sufijo}.xlsx`),
   resumen: "306 sedes en 12 municipios.",
   avisos: [],
@@ -109,7 +112,32 @@ describe("paquete de certificados contra Postgres", () => {
     expect(versiones.map((v) => v.numero).sort()).toEqual([1, 2]);
     const docs = await db.select({ id: documentos.id }).from(documentos).where(eq(documentos.proyectoId, proyecto.id));
     expect(docs).toHaveLength(2);
+    const insumos = await obtenerInsumosCertificados({ proyectoId: proyecto.id });
+    expect(insumos?.documentos).toEqual([]);
+    expect(insumos?.plan?.fichaMaestra?.filasAnexo).toBe(306);
+    await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: null });
+    const nuevo = await obtenerInsumosCertificados({ proyectoId: proyecto.id });
+    expect(nuevo?.plan).toMatchObject({ anexo: null, fichaMaestra: null, resumen: null });
+    expect(nuevo?.documentos).toEqual([]);
     expect(anexoDos.versiones[0]).not.toBe(anexoUno.versiones[0]);
+  });
+
+  it("invalida la revisión al rehacer un Word o cambiar los soportes", async () => {
+    const { id: proyectoId } = await crearProyecto({ estado: "expediente" });
+    await prepararCertificados({ proyectoId, fijos: ["unico"], indicaciones: null });
+    await guardarPlanCertificados(plan(proyectoId, "base"));
+    const [{id}] = await listarPorRedactar(proyectoId);
+    const { versiones } = await guardarCertificado(redactado(proyectoId, id, "primero"));
+    const paquete = await listarCertificados(proyectoId);
+    expect(paquete.clave).toBe(versiones[0]);
+    expect(await contenidosParaRevision(proyectoId, versiones)).toHaveLength(1);
+    await guardarRevision(proyectoId, { clave: versiones[0], hallazgos: ["Revisar MGA"], error: false }, paquete.plan!.updatedAt);
+    expect((await listarCertificados(proyectoId)).plan?.revision?.hallazgos).toEqual(["Revisar MGA"]);
+    await guardarCertificado(redactado(proyectoId, id, "segundo"));
+    expect((await listarCertificados(proyectoId)).plan?.revision).toBeNull();
+    await crearDocumentoConVersion(proyectoId);
+    expect((await listarCertificados(proyectoId)).desactualizado).toBe(true);
+    await expect(obtenerInsumosCertificados({proyectoId, ids: [id]})).rejects.toThrow("El expediente cambió");
   });
 
   it("marca el fallo sin quitar el documento y trae los insumos con el plan y los pedidos", async () => {

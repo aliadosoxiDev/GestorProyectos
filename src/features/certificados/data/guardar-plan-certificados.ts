@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { planesCertificados, type FuenteAnexo } from "@/db/schema";
+import { planesCertificados, type FichaMaestra, type FuenteAnexo } from "@/db/schema";
 import { registrarEnExpediente, type Archivo } from "./registrar-en-expediente";
 
 /**
@@ -19,6 +19,7 @@ export async function guardarPlanCertificados({
   proyectoId: string;
   anexo: FuenteAnexo | null;
   archivo: Archivo | null;
+  fichaMaestra: FichaMaestra;
   resumen: string;
   avisos: string[];
   modelo: string;
@@ -35,9 +36,10 @@ export async function guardarPlanCertificados({
       .update(planesCertificados)
       .set({
         ...datos,
+        fichaMaestra: { ...datos.fichaMaestra, versionAnexo: registrado?.versionId ?? null },
         anexo,
-        // Sin anexo nuevo, el de antes sigue en el expediente pero ya no es del paquete.
-        anexoDocumentoId: registrado?.documentoId ?? null,
+        // Conservamos el vínculo histórico para excluir el Excel anterior de las fuentes.
+        anexoDocumentoId: registrado?.documentoId ?? actual.anexoDocumentoId,
         estado: "listo",
         error: null,
         finalizadoEn: new Date(),

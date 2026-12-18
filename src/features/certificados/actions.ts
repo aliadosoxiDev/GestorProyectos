@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
-import { certificadosSolicitados } from "@/inngest/events";
+import { certificadosSolicitados, revisionCertificadosSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { agregarCertificado as agregarAlPaquete } from "./data/agregar-certificado";
 import { descartarCertificado } from "./data/descartar-certificado";
@@ -45,7 +45,8 @@ export async function redactarCertificados(input: { proyectoId: string; indicaci
 export async function rehacerCertificado(input: { proyectoId: string; certificadoId: string }) {
   await requireUser();
   const { proyectoId, certificadoId } = certificadoDelProyectoSchema.parse(input);
-  await proyectoDisponible(proyectoId);
+  const { paquete } = await proyectoDisponible(proyectoId);
+  if (paquete.desactualizado) throw new Error("El expediente cambió. Vuelve a redactar todo.");
 
   const fila = await encolarCertificado({ proyectoId, id: certificadoId });
   if (!fila) throw new Error("Ese documento no está en el paquete");
@@ -61,6 +62,7 @@ export async function quitarCertificado(input: { proyectoId: string; certificado
 
   const cambio = await descartarCertificado({ proyectoId, id: certificadoId, descartado: quitar, tipos: tipos.filter((t) => t.propuesto).map((t) => t.id) });
   if (!cambio) throw new Error("Ese documento va siempre en el paquete");
+  await inngest.send(revisionCertificadosSolicitada.create({ proyectoId }));
   refresh();
 }
 
@@ -72,10 +74,13 @@ export async function agregarCertificado(input: { proyectoId: string; tipo: stri
   const tipo = tipos.find((t) => t.id === idTipo && t.propuesto);
   if (!tipo) throw new Error("Ese documento no aplica a este proyecto");
 
+  if (paquete.desactualizado) throw new Error("El expediente cambió. Vuelve a redactar todo.");
+  const normalizado = tipo.alcance === "municipio" ? ambitoNormalizado(ambito, proyecto.municipios) : ambito;
+  if (!normalizado) throw new Error("El municipio no figura en la ficha del proyecto.");
   const fila = await agregarAlPaquete({
     proyectoId,
     tipo: tipo.id,
-    ambito: tipo.alcance === "municipio" ? ambitoNormalizado(ambito, proyecto.municipios) : ambito,
+    ambito: normalizado,
     indicaciones: paquete.plan?.indicaciones ?? null,
   });
   await inngest.send(certificadosSolicitados.create({ proyectoId, planificar: false, ids: [fila.id] }));

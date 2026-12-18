@@ -4,6 +4,7 @@ import { agregarPropuestos } from "../data/agregar-propuestos";
 import { guardarPlanCertificados } from "../data/guardar-plan-certificados";
 import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { ambitoNormalizado, esDepartamental, tipoCertificado } from "../domain/catalogo";
+import { construirFicha } from "../domain/ficha-maestra";
 import type { SalidaPlan } from "../schemas";
 import { planificarConHugo } from "./agente-planificador";
 import { anexoDelExpediente, lectorDeLibros } from "./anexo-excel";
@@ -43,6 +44,7 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
   const hugo = await planificarConHugo({ insumos, leerLibro });
 
   const avisos: string[] = [];
+  let filasAnexo: number | null = null;
   let archivo: { nombre: string; storagePath: string; mimeType: string; tamanoBytes: number } | null = null;
   if (!hugo.anexo) {
     avisos.push("El anexo no se armó: Hugo no encontró en el expediente un libro de Excel con una fila por activo o sede.");
@@ -51,6 +53,7 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
     if ("error" in armado) {
       avisos.push(armado.error);
     } else {
+      filasAnexo = armado.filas;
       avisos.push(...armado.avisos);
       const nombre = nombreAnexo(hugo.anexo.titulo);
       const storagePath = rutaDocumento(proyecto.id, nombre);
@@ -59,7 +62,14 @@ export async function planificarCertificados(insumos: InsumosCertificados) {
     }
   }
 
+  const internas = ["Ficha del proyecto"];
+  if (plan?.indicaciones) internas.push("Indicaciones del equipo");
+  if (insumos.idea) internas.push("Idea aprobada");
+  if (insumos.presupuesto?.presupuesto) internas.push("Presupuesto armado");
+  const ficha = construirFicha(hugo.ficha, documentos, internas, filasAnexo);
+  avisos.push(...ficha.avisos);
   const guardado = await guardarPlanCertificados({
+    fichaMaestra: ficha.fichaMaestra,
     proyectoId: proyecto.id,
     anexo: archivo ? hugo.anexo : null,
     archivo,

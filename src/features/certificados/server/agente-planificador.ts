@@ -27,6 +27,7 @@ function pedidoPlan(insumos: InsumosCertificados) {
     "=== TU TAREA: PREPARAR EL PAQUETE DE DOCUMENTOS ===",
     "Antes de redactar, define el anexo del proyecto y propone qué documentos del paquete van según lo que muestra el expediente.",
     GUIA_ANEXO,
+    "Prepara la ficha maestra para todos los firmantes. Busca el nombre oficial, ID MGA, entidad, municipios, beneficiarios, activos afectados, presupuesto, decretos y soportes. Un registro por campo con fuente y ubicación verificables. Usa las indicaciones del equipo si corrigen la ficha. Distingue matrícula de sedes y totales de subtotales. Omite datos sin evidencia o en conflicto y explica las diferencias en el resumen.",
     "Van siempre, no los listes: certificado de afectación, de planeación, de precios y único.",
     "Estos dependen del expediente. Propón cada uno que aplique, con su ámbito y el motivo con la cifra o el documento:",
     ...propuestos.map((t) => `- ${t.id} (${t.nombre}): ${t.cuando}`),

@@ -19,3 +19,8 @@ export function paqueteEnProceso(
 ) {
   return (plan !== null && enCurso(plan, ahora)) || certificadosEnProceso(certificados.filter((c) => !c.descartado), ahora);
 }
+
+/** Evita refrescar indefinidamente si la cola de revisión está detenida. */
+export function revisionReciente(certificados: Pick<Certificado, "updatedAt">[], ahora = Date.now()) {
+  return certificados.some(c => ahora - c.updatedAt.getTime() < VIGENCIA_MS);
+}

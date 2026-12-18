@@ -260,5 +260,5 @@ export function quienFirma(
 export function ambitoNormalizado(ambito: string, municipios: readonly string[]): string {
   const clave = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
   const a = ambito.trim().replace(/\s+/g, " ");
-  return municipios.find((m) => clave(m) === clave(a)) ?? a;
+  return municipios.find((m) => clave(m) === clave(a)) ?? (municipios.length ? "" : a);
 }

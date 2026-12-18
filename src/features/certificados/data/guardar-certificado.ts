@@ -32,7 +32,7 @@ export async function guardarCertificado({
     const principal = await registrarEnExpediente(tx, proyectoId, actual.documentoId, documento);
     await tx
       .update(certificados)
-      .set({ ...datos, estado: "listo", error: null, documentoId: principal.documentoId, finalizadoEn: new Date() })
+      .set({ ...datos, estado: "listo", error: null, versionGeneradaId: principal.versionId, documentoId: principal.documentoId, finalizadoEn: new Date() })
       .where(donde);
     return { versiones: [principal.versionId] };
   });

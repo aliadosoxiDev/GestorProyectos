@@ -16,7 +16,7 @@ export async function prepararCertificados({ proyectoId, fijos, indicaciones }: 
       .values({ proyectoId, indicaciones })
       .onConflictDoUpdate({
         target: planesCertificados.proyectoId,
-        set: { estado: "pendiente", indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` },
+        set: { estado: "pendiente", anexo: null, fichaMaestra: null, revision: null, resumen: null, avisos: [], indicaciones, error: null, finalizadoEn: null, updatedAt: sql`now()` },
       });
     if (fijos.length > 0) {
       await tx

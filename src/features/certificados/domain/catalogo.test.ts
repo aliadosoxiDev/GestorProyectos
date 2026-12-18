@@ -51,7 +51,7 @@ describe("ámbito", () => {
 
   it("usa el municipio como está en la ficha y dice quién firma en cada uno", () => {
     expect(ambitoNormalizado(" APIA ", ["Apía", "Balboa"])).toBe("Apía");
-    expect(ambitoNormalizado("Pereira", ["Apía"])).toBe("Pereira");
+    expect(ambitoNormalizado("Pereira", ["Apía"])).toBe("");
     const ficha = { entidad: "Departamento de Risaralda", departamento: "Risaralda", municipios: ["Apía", "Balboa"] };
     expect(quienFirma(tipoCertificado("alcalde")!, ficha, "Apía")).toBe("El alcalde del municipio de Apía.");
     expect(quienFirma(tipoCertificado("etnico")!, ficha, "Apía")).toMatch(/planeación del municipio de Apía y la autoridad étnica/);

@@ -7,7 +7,7 @@ import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import type { CertificadoListado, PaqueteCertificados, PlanListado } from "../data/listar-certificados";
 import { firmaCertificado, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
-import { paqueteEnProceso } from "../domain/estados";
+import { paqueteEnProceso, revisionReciente } from "../domain/estados";
 import { AgregarCertificado, QuitarCertificado, RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
 
 const LINK_DESCARGA =
@@ -51,8 +51,9 @@ export function PanelCertificados({
   const activo = paqueteEnProceso(paquete);
   const planificando = plan?.estado === "pendiente" || plan?.estado === "redactando";
   const redactando = activos.filter((c) => c.estado === "redactando");
-  const listos = activos.filter((c) => c.estado === "listo").length;
+  const listos = activos.filter((c) => c.estado === "listo" && c.documento).length;
   const terminados = activos.filter((c) => c.estado === "listo" || c.estado === "fallido").length;
+  const revisando = !!(plan?.fichaMaestra && paquete.clave && !plan.revision && !paquete.desactualizado);
   const ninguno = certificados.length === 0;
 
   const etiqueta =
@@ -69,7 +70,7 @@ export function PanelCertificados({
       {!tieneDocumentos && <Aviso>El expediente está vacío. Hugo redacta con lo que haya, así que sube primero los soportes del proyecto.</Aviso>}
 
       <div className={cn(CLASE_TARJETA_HUGO, "space-y-4 p-5")}>
-        <AutoRefresco activo={activo} cadaMs={4000} />
+        <AutoRefresco activo={activo || (revisando && revisionReciente(certificados))} cadaMs={4000} />
         <HaloHugo visible className={activo ? "opacity-40 dark:opacity-80" : "opacity-20 dark:opacity-45"} />
 
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -82,7 +83,7 @@ export function PanelCertificados({
           {activo ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
               <Loader2 size={12} className="animate-spin" />
-              {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} listos`}
+              {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} procesados`}
             </span>
           ) : (
             <div className="min-w-64 flex-1 sm:max-w-md">
@@ -116,6 +117,8 @@ export function PanelCertificados({
         )}
 
         {plan && <PlanDelPaquete proyectoId={proyectoId} plan={plan} />}
+
+        {plan?.estado === "listo" && <RevisionDelPaquete paquete={paquete} />}
 
         <div className="space-y-4 pt-1">
           {tipos.map((tipo) =>
@@ -177,6 +180,22 @@ function PlanDelPaquete({ proyectoId, plan }: { proyectoId: string; plan: PlanLi
         </div>
         {plan.anexo && <Descarga proyectoId={proyectoId} documento={plan.anexo} etiqueta="Excel" />}
       </div>
+      {plan.fichaMaestra && (
+        <details className="ml-8 text-sm">
+          <summary className="cursor-pointer font-medium">Ficha maestra y fuentes</summary>
+          <dl className="mt-2 divide-y divide-slate-200 dark:divide-white/10">
+            {plan.fichaMaestra.datos.map(d => (
+              <div key={d.campo} className="grid gap-1 py-2 sm:grid-cols-[10rem_1fr]">
+                <dt className="font-medium">{d.campo}</dt>
+                <dd className="min-w-0 break-words">{d.valor}
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{d.fuente}, {d.ubicacion}</p>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {plan.fichaMaestra.filasAnexo !== null && <p className="text-xs">El anexo tiene {plan.fichaMaestra.filasAnexo} filas de datos.</p>}
+        </details>
+      )}
       {(plan.resumen || plan.avisos.length > 0) && (
         <div className="ml-8 space-y-1 text-xs text-slate-600 dark:text-slate-300">
           {plan.resumen && <p>{plan.resumen}</p>}
@@ -271,7 +290,7 @@ function FilaCertificado({ proyectoId, tipo, certificado: c, activo }: { proyect
           <Estado certificado={c} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {c?.documento && <Descarga proyectoId={proyectoId} documento={c.documento} etiqueta="Word" />}
+          {c?.documento && <Descarga proyectoId={proyectoId} documento={c.documento} etiqueta={c.estado === "listo" ? "Word" : "Word anterior"} />}
           {c && !activo && <RehacerCertificado proyectoId={proyectoId} certificadoId={c.id} />}
           {c && !activo && tipo.propuesto && <QuitarCertificado proyectoId={proyectoId} certificadoId={c.id} quitar />}
         </div>
@@ -333,16 +352,42 @@ function Estado({ certificado: c }: { certificado: CertificadoListado | null }) 
         </p>
       );
     case "listo":
+      if (!c.documento) return <p className={clase}>Falta el Word en el expediente. Vuelve a redactarlo.</p>;
+      if (c.versionGeneradaId !== c.documento.versionId) return <p className={clase}>Versión sin revisión automática</p>;
       return c.pendientes.length === 0 ? (
         <p className={`${clase} text-emerald-700 dark:text-emerald-300`}>
           <CheckCircle2 size={12} />
-          Listo para firma
+          Borrador para revisión
         </p>
       ) : (
         <p className={`${clase} text-amber-700 dark:text-amber-300`}>
           <PencilLine size={12} />
-          Borrador, {c.pendientes.length === 1 ? "falta 1 dato" : `faltan ${c.pendientes.length} datos`}
+          Borrador, {c.pendientes.length === 1 ? "1 pendiente" : `${c.pendientes.length} pendientes`}
         </p>
       );
   }
+}
+
+function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
+  const { plan, clave, desactualizado } = paquete;
+  const revision = plan?.revision;
+  let estado = "Hugo comparará los documentos cuando estén todos redactados y vigentes.";
+  if (desactualizado) estado = "El expediente cambió. Vuelve a redactar todo para actualizar la ficha y el anexo antes de enviar.";
+  else if (!plan?.fichaMaestra) estado = "Vuelve a redactar todo para generar la ficha maestra y revisar el paquete.";
+  else if (revision?.error) estado = "No se pudo completar la revisión automática. Compara los documentos antes de enviarlos.";
+  else if (revision) estado = revision.hallazgos.length ? "Confirma estas diferencias antes de enviar." : "Hugo no detectó diferencias. Revisa los pendientes y los soportes antes de enviar.";
+  else if (clave) estado = revisionReciente(paquete.certificados)
+    ? "Revisión pendiente. Hugo compara las cifras, los firmantes y los datos del proyecto."
+    : "La revisión no terminó. Comprueba los documentos manualmente antes de enviar.";
+  return (
+    <section className="rounded-xl border border-slate-200 p-3 text-sm dark:border-white/10">
+      <h3 className="font-medium">Revisión cruzada del paquete</h3>
+      <p className="mt-1 text-xs">{estado}</p>
+      {!!revision?.hallazgos.length && (
+        <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-800 dark:text-amber-300">
+          {revision.hallazgos.map(h => <li key={h}>{h}</li>)}
+        </ul>
+      )}
+    </section>
+  );
 }

@@ -150,6 +150,10 @@ export const certificadosSolicitados = eventType("certificados/solicitados", {
   }),
 });
 
+export const revisionCertificadosSolicitada = eventType("certificados/revision-solicitada", {
+  schema: z.object({ proyectoId: z.uuid() }),
+});
+
 /** Hugo redacta los documentos de un tipo del paquete: lee una vez y escribe cada uno. */
 export const certificadosTipoSolicitado = eventType("certificados/tipo-solicitado", {
   schema: z.object({

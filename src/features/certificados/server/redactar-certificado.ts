@@ -6,6 +6,7 @@ import type { InsumosCertificados } from "../data/obtener-insumos-certificados";
 import { certificadosDelProyecto, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
 import { escribirCertificado, leerParaCertificado, type LecturaCertificado, type Pedido } from "./agente-certificador";
 import { armadorDeTablas, lectorDeLibros } from "./anexo-excel";
+import { pendientesDelWord } from "../domain/revision";
 import { docxCertificado } from "./docx-certificado";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -79,6 +80,7 @@ export async function escribirYGuardarCertificado({
     tablas: lectura.tablas,
   };
 
+  pendientes.push(...pendientesDelWord(contenido, tipo.firma !== "estructurador"));
   const bytes = await docxCertificado(contenido, pieDePagina(certificado.ficha, proyecto.nombre), { revision: tipo.firma !== "estructurador" });
   const nombre = `${nombreCertificado(tipo, pedido.ambito)}.docx`;
   const storagePath = rutaDocumento(proyecto.id, nombre);

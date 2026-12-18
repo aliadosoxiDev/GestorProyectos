@@ -1,21 +1,23 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { certificados, planesCertificados } from "@/db/schema";
+import { certificados, documentos, planesCertificados } from "@/db/schema";
+import { claveRevision } from "../domain/revision";
+import { mismasVersiones } from "../domain/ficha-maestra";
 
 const columnasDocumento = {
-  columns: { id: true, nombre: true, eliminadoEn: true },
+  columns: { id: true, nombre: true, versionActualId: true, eliminadoEn: true },
   with: { versionActual: { columns: { mimeType: true, tamanoBytes: true } } },
 } as const;
 
-type DocumentoFila = { id: string; nombre: string; eliminadoEn: Date | null; versionActual: { mimeType: string; tamanoBytes: number } | null } | null;
+type DocumentoFila = { id: string; nombre: string; versionActualId: string | null; eliminadoEn: Date | null; versionActual: { mimeType: string; tamanoBytes: number } | null } | null;
 
 /** Un documento que alguien quitó del expediente ya no es del certificado. */
-const vigente = (d: DocumentoFila) => (d && !d.eliminadoEn && d.versionActual ? { id: d.id, nombre: d.nombre, ...d.versionActual } : null);
+const vigente = (d: DocumentoFila) => (d && !d.eliminadoEn && d.versionActual ? { id: d.id, versionId: d.versionActualId!, nombre: d.nombre, ...d.versionActual } : null);
 
 /** El paquete del proyecto: el plan con su anexo y cada documento con el Word que dejó en el expediente. */
 export async function listarCertificados(proyectoId: string) {
-  const [filas, plan] = await Promise.all([
+  const [filas, plan, archivos] = await Promise.all([
     db.query.certificados.findMany({
       where: eq(certificados.proyectoId, proyectoId),
       orderBy: [asc(certificados.ambito), asc(certificados.createdAt)],
@@ -25,12 +27,24 @@ export async function listarCertificados(proyectoId: string) {
     db.query.planesCertificados.findFirst({
       where: eq(planesCertificados.proyectoId, proyectoId),
       columns: { anexo: false },
+      extras: { tieneAnexo: sql<boolean>`${planesCertificados.anexo} is not null`.as("tiene_anexo") },
       with: { anexo: columnasDocumento },
     }),
+    db.select({ id: documentos.id, version: documentos.versionActualId }).from(documentos)
+      .where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn))),
   ]);
+  const lista = filas.map(({ documento, ...c }) => ({ ...c, documento: vigente(documento) }));
+  const salidas = new Set(filas.map(c => c.documentoId));
+  const versiones = archivos.flatMap(d => d.version && !salidas.has(d.id) && d.id !== plan?.anexoDocumentoId ? [d.version] : []);
+  const anexo = plan?.estado === "listo" && plan.tieneAnexo ? vigente(plan.anexo) : null;
+  const desactualizado = !!plan?.fichaMaestra && (!mismasVersiones(plan.fichaMaestra, versiones)
+    || (plan.fichaMaestra.versionAnexo ?? null) !== (anexo?.versionId ?? null));
+  const clave = claveRevision(lista);
   return {
-    certificados: filas.map(({ documento, ...c }) => ({ ...c, documento: vigente(documento) })),
-    plan: plan ? { ...plan, anexo: vigente(plan.anexo) } : null,
+    certificados: lista,
+    desactualizado,
+    clave,
+    plan: plan ? { ...plan, anexo, revision: !desactualizado && plan.revision?.clave === clave ? plan.revision : null } : null,
   };
 }
 

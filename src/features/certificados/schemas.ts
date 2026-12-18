@@ -1,3 +1,4 @@
+import { camposMaestros } from "./domain/ficha-maestra";
 import { z } from "zod";
 import type { CertificadoRedactado } from "@/db/schema";
 
@@ -60,6 +61,12 @@ export type SalidaCertificado = z.infer<typeof certificadoRedactadoSchema>;
 
 /** Lo que Hugo propone para el paquete después de leer el expediente y definir el anexo. */
 export const planCertificadosSchema = z.object({
+  ficha: z.array(z.object({
+    campo: z.enum(camposMaestros),
+    valor: texto("Valor del proyecto completo, con unidad y alcance cuando sea una cifra."),
+    fuente: texto("Nombre exacto de un archivo o una de estas fuentes internas: Ficha del proyecto, Indicaciones del equipo, Idea aprobada, Presupuesto armado."),
+    ubicacion: texto("Página, sección, hoja y columnas o campo concreto donde se puede comprobar el valor."),
+  })),
   resumen: texto(
     "Para el equipo, en dos a cuatro frases con cifras: qué es el anexo (cuántas filas, de qué libro), qué documentos propones y por qué, y lo que falta en el expediente para el paquete.",
   ),

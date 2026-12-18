@@ -5,6 +5,27 @@ import { documentos } from "./documentos";
 import { estadoCertificado } from "./enums";
 import { proyectos } from "./proyectos";
 
+export type DatoMaestro = {
+  campo: string;
+  valor: string;
+  fuente: string;
+  ubicacion: string;
+  versionId: string | null;
+};
+
+export type FichaMaestra = {
+  datos: DatoMaestro[];
+  filasAnexo: number | null;
+  versionAnexo?: string | null;
+  versiones: string[];
+};
+
+export type RevisionPaquete = {
+  clave: string;
+  hallazgos: string[];
+  error: boolean;
+};
+
 /** Una tabla dentro de un certificado: encabezado y filas de texto. */
 export type TablaCertificado = { columnas: string[]; filas: string[][] };
 
@@ -126,6 +147,8 @@ export const planesCertificados = pgTable(
     /** Lo que el equipo le pidió a Hugo al lanzar el paquete. */
     indicaciones: text("indicaciones"),
     /** De qué libro y columnas sale el anexo compartido. Null si Hugo no lo pudo definir. */
+    fichaMaestra: jsonb("ficha_maestra").$type<FichaMaestra>(),
+    revision: jsonb("revision").$type<RevisionPaquete>(),
     anexo: jsonb("anexo").$type<FuenteAnexo>(),
     /** El anexo en Excel que quedó en el expediente. */
     anexoDocumentoId: uuid("anexo_documento_id").references(() => documentos.id, { onDelete: "set null" }),
@@ -171,6 +194,7 @@ export const certificados = pgTable(
     indicaciones: text("indicaciones"),
     /** El Word que quedó en el expediente. Null si aún no termina o alguien lo quitó. */
     documentoId: uuid("documento_id").references(() => documentos.id, { onDelete: "set null" }),
+    versionGeneradaId: uuid("version_generada_id"),
     contenido: jsonb("contenido").$type<CertificadoRedactado>(),
     /** Lo que quedó entre corchetes o la entidad debe conseguir. Vacío: el certificado quedó completo. */
     pendientes: jsonb("pendientes").$type<string[]>().notNull().default(sql`'[]'::jsonb`),

@@ -7,9 +7,10 @@ import { tipoCertificado } from "@/features/certificados/domain/catalogo";
 import { planificarCertificados } from "@/features/certificados/server/planificar-certificados";
 import type { LecturaCertificado } from "@/features/certificados/server/agente-certificador";
 import { escribirYGuardarCertificado, leerTipoCertificado } from "@/features/certificados/server/redactar-certificado";
+import { revisarPaquete } from "@/features/certificados/server/revisar-paquete";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { certificadosSolicitados, certificadosTipoSolicitado, documentoRegistrado } from "../events";
+import { certificadosSolicitados, certificadosTipoSolicitado, documentoRegistrado, revisionCertificadosSolicitada } from "../events";
 
 const mensajeDe = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -52,12 +53,10 @@ export const redactarCertificadosFn = inngest.createFunction(
       }
     }
 
-    const porRedactar = planificar ? await step.run("por-redactar", () => listarPorRedactar(proyectoId)) : null;
-    const ids = porRedactar ? porRedactar.map((f) => f.id) : event.data.ids;
-    const tipos = porRedactar ?? (await step.run("tipos", async () => (await obtenerInsumosCertificados({ proyectoId, ids }))?.pedidos ?? []));
+    const tipos = await step.run("por-redactar", () => listarPorRedactar(proyectoId));
 
     const porTipo = new Map<string, string[]>();
-    for (const f of tipos) if (ids.includes(f.id)) porTipo.set(f.tipo, [...(porTipo.get(f.tipo) ?? []), f.id]);
+    for (const f of tipos) if (planificar || event.data.ids.includes(f.id)) porTipo.set(f.tipo, [...(porTipo.get(f.tipo) ?? []), f.id]);
     if (porTipo.size > 0) {
       await step.sendEvent(
         "redactar-tipos",
@@ -128,11 +127,32 @@ export const redactarCertificadosTipoFn = inngest.createFunction(
       ),
     );
 
+    await step.sendEvent("revisar-paquete", revisionCertificadosSolicitada.create({ proyectoId }));
     const versiones = resultados.flatMap((r) => r?.versiones ?? []);
     // El texto se extrae como el de cualquier subida, para que el chat y el evaluador lean los documentos.
     if (versiones.length > 0) {
       await step.sendEvent("extraer-textos", versiones.map((versionId) => documentoRegistrado.create({ versionId })));
     }
     return { proyectoId, listos: resultados.filter(Boolean).length, fallidos: resultados.filter((r) => !r).length };
+  },
+);
+
+/** Cada tipo avisa al terminar. Solo el primero que encuentre el paquete completo lo revisa. */
+export const revisarCertificadosFn = inngest.createFunction(
+  {
+    id: "revisar-certificados",
+    triggers: [revisionCertificadosSolicitada],
+    retries: 2,
+    concurrency: { key: "event.data.proyectoId", limit: 1 },
+  },
+  async ({ event, step }) => {
+    const { proyectoId } = event.data;
+    await step.run("revisar", async () => {
+      try {
+        await revisarPaquete(proyectoId);
+      } finally {
+        await flushTelemetria();
+      }
+    }).catch(() => step.run("revision-fallida", () => revisarPaquete(proyectoId, true)));
   },
 );

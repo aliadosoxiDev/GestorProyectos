@@ -59,6 +59,7 @@ export async function contextoProyecto(insumos: InsumosCertificados) {
       : "El proyecto todavía no tiene presupuesto armado en la app.",
     memoria.instrucciones ? `=== INSTRUCCIONES DEL EQUIPO PARA EL PROYECTO ===\n${memoria.instrucciones}` : "",
     plan?.indicaciones ? `=== INDICACIONES DEL EQUIPO PARA ESTOS DOCUMENTOS ===\n${plan.indicaciones}` : "",
+    plan?.fichaMaestra ? `=== FICHA MAESTRA DEL PAQUETE ===\nUsa estos valores comunes y sus fuentes en todos los documentos. No confundas totales del proyecto con cifras municipales. Señala las contradicciones en pendientes.\n${JSON.stringify(plan.fichaMaestra.datos)}` : "",
     plan?.anexo
       ? `=== ANEXO DEL PROYECTO ===\n${plan.anexo.titulo}. Sale de ${plan.anexo.documento} con las columnas ${[...plan.anexo.columnas, ...(plan.anexo.complemento?.columnas ?? [])].map((c) => c.titulo).join(", ")}${plan.anexo.columnaParaLaEntidad ? ` y ${plan.anexo.columnaParaLaEntidad}` : ""}. Es el origen null de armarTabla y todos los documentos remiten a él.${plan.resumen ? `\nLo que Hugo vio al armarlo: ${plan.resumen}` : ""}`
       : "El proyecto no tiene anexo definido: arma las tablas con los libros del expediente como origen.",

@@ -100,3 +100,30 @@ solo con la lectura de su tipo.
   y consumo de tokens (la lectura se reparte entre los documentos del tipo). Rehacer un documento
   deja el nuevo como versión siguiente del anterior. Si alguien lo quitó del expediente, crea uno
   nuevo.
+
+## Ficha maestra y revisión antes del envío
+
+Al preparar el paquete, Hugo propone un valor, una fuente y una ubicación para cada dato común
+(nombre oficial, ID MGA, entidad, municipios, beneficiarios, activos afectados, presupuesto,
+decretos y soportes). El plan guarda la ficha maestra y las versiones de los archivos. El código
+comprueba que el nombre del archivo identifique una sola fuente o que la fuente interna exista.
+La ubicación y la interpretación del contenido las propone Hugo y las confirma el equipo.
+Los datos omitidos, duplicados o sin fuente identificable generan avisos. Todos los redactores
+reciben la misma ficha. El inventario excluye los Word y el Excel vinculados al paquete,
+incluso los de documentos descartados. Volver a planificar limpia la ficha y el anexo anteriores.
+
+Cada Word se presenta como borrador. Los pendientes incluyen los campos entre corchetes,
+el renglón de revisión de la entidad y la nota que se debe retirar antes de firmar, cuando aplican.
+Si cambia el conjunto de versiones de los soportes o el anexo, hay que volver a redactar todo.
+Al cambiar indicaciones, la ficha del proyecto o el presupuesto interno también conviene volver
+a redactar todo, ya que el control de versiones solo cubre archivos.
+
+Cuando terminan los tipos de documento, o al quitar o devolver uno, Inngest recibe
+`certificados/revision-solicitada`. La función `revisar-certificados` compara únicamente el conjunto
+completo de Word activos en su versión generada. El código contrasta el ID MGA y el nombre de
+las fichas. En una lectura independiente, Hugo compara los contenidos estructurados enviados
+al generador de Word, los requisitos, las fuentes declaradas y la ficha maestra. Las tablas de más
+de diez filas se resumen con su tamaño, las primeras dos filas y la última. Por encima de 400 000
+caracteres de entrada se avisa al equipo para que complete la revisión manualmente.
+La revisión queda ligada a las versiones del paquete y se oculta si cambia un Word o un soporte.
+No comprueba la maquetación ni reemplaza la revisión de los soportes originales por el equipo.
