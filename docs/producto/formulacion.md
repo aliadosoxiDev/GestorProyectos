@@ -20,15 +20,19 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      completo, la ficha, la última idea aprobada, la última evaluación aprobada con los
      requisitos que no se cumplen del todo y el presupuesto y el cronograma de Estructuración
      (`features/presupuesto/texto-agentes.ts`). Va primero y con caché.
-   - **Presupuesto y cronograma** (`features/formulacion/presupuesto.ts`): si se armaron en
-     Estructuración, el código pone las tablas de los capítulos `presupuesto` (costos directos por
-     componente y estructura de costos) y `cronograma` (actividades por etapa con sus meses) y
-     quita las que haya escrito el modelo en esos dos capítulos. También fija la duración del
-     planteamiento con la del cronograma y declara como vacío los ítems sin precio o sin
-     cantidad. El modelo escribe el texto alrededor con las mismas cifras, y el total en letras
-     se lo da el código. Así el documento dice lo mismo que el Excel que se radica. Un valor al
-     que le falta una cifra va como *por confirmar*, igual que el total. Sin presupuesto armado,
-     el modelo arma esas tablas con el expediente como antes.
+   - **El documento es una vista de los datos** (`features/formulacion/vistas.ts`). El contexto
+     lleva el [modelo MGA](modelo-mga.md), las tablas que pone el código y los marcadores de cifras.
+     Al terminar la redacción, `conVistas` quita las tablas que el formulador haya escrito en los
+     capítulos que tienen vista y deja en su lugar un bloque `vista` (alineación, población,
+     involucrados, cadena de valor, productos, presupuesto y cronograma). El árbol de problemas sale
+     del modelo, y el de objetivos toma del modelo el centro y los medios directos y del formulador
+     los fines y los medios indirectos si cuadran. También fija la duración con la del cronograma y
+     declara como vacío los ítems sin precio o sin cantidad. Las cifras de la prosa van como
+     marcadores (`{{poblacion_objetivo}}`, `{{valor_total}}`, `{{valor_total_letras}}`,
+     `{{duracion_meses}}` y los demás de `MARCADORES`). Lo guardado lleva las vistas y los
+     marcadores sin resolver: `documentoConDatos` los resuelve con el modelo, el presupuesto y el
+     cronograma al armar el PDF, al descargar la fuente y al validar. Un marcador sin dato sale
+     *por confirmar*. Sin modelo o sin presupuesto, la vista sale como un párrafo de lo que falta.
    - **Redacta** (`server/agente-formulador.ts`) por grupos de capítulos
      (`features/formulacion/domain/capitulos.ts`), cada uno en su paso. El *planteamiento*
      (introducción, política pública, justificación, problema y objetivos) va primero: escribe el
@@ -39,9 +43,14 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      lo de cada uno (`salidaDelGrupo`). Anthropic le pasa el esquema de salida al modelo como un
      prompt de sistema, así que un esquema por grupo invalidaba el caché entre grupos y cada uno
      volvía a escribir el contexto completo.
-   - **Valida** (`server/agente-validador.ts`): con el mismo contexto, revisa evidencia,
-     coherencia, norma, completitud y calidad, y anota cada observación en un capítulo. El código
-     decide: no pasa si hay una observación alta (`features/formulacion/domain/validacion.ts`).
+   - **Valida** (`server/agente-validador.ts`): con el mismo contexto, revisa el documento ya
+     resuelto (evidencia, norma, completitud y calidad) y anota cada observación en un capítulo. No
+     juzga las tablas ni la coherencia de la cadena de valor que pone el código: esas observaciones
+     las agrega `revisarDocumento` con la [coherencia del modelo](modelo-mga.md#coherencia), cada
+     una en su capítulo y marcada `origen: "modelo"` (`features/formulacion/domain/coherencia-modelo.ts`).
+     Cuentan en el dictamen, pero no mandan a redactar otra vez: se corrigen en el modelo. Un
+     marcador que el código no conoce es una observación media. El código decide: no pasa si hay
+     una observación alta (`features/formulacion/domain/validacion.ts`).
    - Las fuentes de las tablas las revisa el código, sin llamada al modelo
      (`features/formulacion/domain/fuentes.ts`): una fuente que no nombra un documento del expediente,
      una fuente de la idea, la normativa de la biblioteca ni "Elaboración propia" es una
@@ -91,6 +100,19 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    documento, el dictamen favorable y el PDF en el momento de decidir. Aprobar no mueve el
    proyecto (ver [Declarar listo para radicar](#declarar-listo-para-radicar)). Al editar o deshacer un capítulo desde el hilo se
    [revalida el documento completo](agentes-de-fase.md) antes de recompilar. Si alguien editó y recompiló mientras tanto, se pide revisar el PDF vigente.
+   Al aprobar se toma una [foto del modelo MGA](modelo-mga.md#fotos).
+
+## Documento al día con los datos
+
+La huella del dictamen (`validacion.huella`) es la del documento resuelto con los datos. Cuando
+cambia el modelo MGA o el presupuesto (en el panel, en la tabla, al armarlo o por Hugo desde un
+hilo, y también al deshacer), se manda `proyecto/datos-cambiados`. La función
+`actualizar-documento` (`inngest/functions/actualizar-documento.ts`) agrupa los cambios durante
+cinco segundos, resuelve el documento en revisión con los datos actuales y compara la huella
+(`server/documento-al-dia.ts`). Si cambió, sube la edición del documento y lanza
+`recompilar-documento`, que lo revalida y arma el PDF de nuevo. Mientras tanto no se puede aprobar,
+igual que tras editar un capítulo. La formulación guarda en `datos` el modelo, el presupuesto y el
+cronograma con que se armó su PDF: un documento aprobado queda con esos datos aunque después cambien.
 
 ## Declarar listo para radicar
 
@@ -151,7 +173,9 @@ documento al descargarla.
   Inngest tiene `maxDuration = 300`: un grupo que tarde más fallará y se reintentará. Un grupo que
   llegue al máximo de salida falla sin reintentos (`RespuestaCortadaError`): con la misma entrada
   volvería a cortarse, y la salida es repartir sus capítulos en más grupos.
-- No genera todavía la MGA ni la carta. El presupuesto, el cronograma y el certificado de precios
-  se descargan en Estructuración.
-- Que el texto del modelo no contradiga las tablas (otro total, otra duración) lo revisa el
-  validador, no el código.
+- No genera la carta. La plantilla MGA la llena el código con el modelo en
+  [Formatos](formatos.md). El presupuesto, el cronograma y el certificado de precios se descargan
+  en Estructuración.
+- Una cifra que el formulador escribe en la prosa sin marcador no se pone al día con los datos: la
+  cuida el validador. La matriz de riesgos sigue escrita por el formulador hasta que el modelo
+  tenga riesgos (fase 6 del [plan del modelo central](../planes/2026-12-modelo-central-mga.md)).

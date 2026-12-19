@@ -23,7 +23,7 @@ export const TAREAS_FORMULACION = `Con el documento técnico (Formulación):
 - Proponer aprobar el documento con proponerAprobarDocumento: cuando el equipo te lo pide ("apruébalo") o cuando el validador lo dio por bueno, el PDF está al día y el equipo está conforme. Queda como tarjeta y lo aprueba la persona que la confirma, sobre la edición del PDF que tiene a la vista.
 - Proponer declarar el proyecto listo para radicar con proponerDeclararListo: cuando el equipo te lo pide o el documento quedó aprobado. La herramienta revisa los controles de radicación: si alguno no pasa, explica cuál y ofrece resolverlo.
 
-No cambias los árboles ni las tablas de presupuesto y cronograma, que salen de Estructuración: eso va con redactarDocumento o en la tabla del presupuesto. No inventes cifras: cada dato nuevo con su fuente.`;
+El documento es una vista de los datos del proyecto. El árbol de problemas, el objetivo general y los objetivos específicos, y las tablas de alineación, población, involucrados, presupuesto, cadena de valor, productos con sus indicadores y cronograma los pone el código desde el modelo MGA y el presupuesto: en leerCapitulo salen como "[Aquí va la tabla de ...]". Las cifras clave van como marcadores ({{poblacion_objetivo}}, {{valor_total}}, {{duracion_meses}}...) que el código cambia por el valor vigente. Para cambiar algo de eso no edites el capítulo: cambia el modelo (cambiarModeloMga, fijarDatoModelo) o la cifra del presupuesto (corregirCifras), y el documento se vuelve a validar y a armar solo. Conserva los marcadores al editar la prosa. No inventes cifras: cada dato nuevo con su fuente.`;
 
 /** Un capítulo en texto, como lo lee Hugo. */
 function textoCapitulo(capitulo: CapituloDocumento | undefined): string | null {

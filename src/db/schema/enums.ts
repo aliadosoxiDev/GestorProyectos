@@ -166,10 +166,10 @@ export const estadoCertificado = pgEnum("estado_certificado", ["pendiente", "red
 export const estadoPresupuesto = pgEnum("estado_presupuesto", ["pendiente", "armando", "listo", "fallido"]);
 
 /**
- * Por qué se tomó una foto del modelo MGA: al declarar el proyecto listo para
- * radicar o al radicarlo.
+ * Por qué se tomó una foto del modelo MGA: al aprobar el documento técnico, al
+ * declarar el proyecto listo para radicar o al radicarlo.
  */
-export const motivoVersionModelo = pgEnum("motivo_version_modelo", ["declarar_listo", "radicar"]);
+export const motivoVersionModelo = pgEnum("motivo_version_modelo", ["declarar_listo", "radicar", "aprobar_formulacion"]);
 
 /**
  * Estado de una formulación: Hugo redacta el documento técnico por capítulos,

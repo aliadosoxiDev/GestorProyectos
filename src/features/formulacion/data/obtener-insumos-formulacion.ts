@@ -2,13 +2,13 @@ import "server-only";
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConTexto } from "@/db/expediente";
-import { evaluaciones, formulaciones, ideaciones, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
+import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito, type DatosDocumento } from "@/db/schema";
 
 /**
  * Lo que necesita el agente formulador: la ficha del proyecto, el expediente
  * (sin el contenido, que está en Storage), la última idea aprobada, la última
  * evaluación aprobada con los requisitos que no se cumplen del todo, el
- * presupuesto y el cronograma de Estructuración, lo que pidió la persona y,
+ * presupuesto y el cronograma de Estructuración, el modelo MGA, lo que pidió la persona y,
  * si se piden ajustes, el documento anterior con su revisión. Devuelve null si la formulación o el proyecto no existen.
  */
 export async function obtenerInsumosFormulacion(formulacionId: string) {
@@ -16,7 +16,7 @@ export async function obtenerInsumosFormulacion(formulacionId: string) {
   if (!formulacion) return null;
   const { proyectoId } = formulacion;
 
-  const [proyecto, docs, idea, evaluacion, presupuesto, anterior] = await Promise.all([
+  const [proyecto, docs, idea, evaluacion, presupuesto, modelo, anterior] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) }),
     expedienteConTexto(proyectoId),
     db.query.ideaciones.findFirst({
@@ -40,6 +40,7 @@ export async function obtenerInsumosFormulacion(formulacionId: string) {
       where: eq(presupuestos.proyectoId, proyectoId),
       columns: { presupuesto: true, cronograma: true },
     }),
+    db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId), columns: { modelo: true } }),
     formulacion.basadaEn
       ? db.query.formulaciones.findFirst({
           where: eq(formulaciones.id, formulacion.basadaEn),
@@ -56,6 +57,12 @@ export async function obtenerInsumosFormulacion(formulacionId: string) {
     evaluacion: evaluacion ?? null,
     // Mientras Hugo arma por primera vez la fila existe sin presupuesto.
     presupuesto: presupuesto?.presupuesto ? { presupuesto: presupuesto.presupuesto, cronograma: presupuesto.cronograma } : null,
+    /** Con lo que se resuelven las vistas, las cifras marcadas y los árboles del documento. */
+    datos: {
+      modelo: modelo?.modelo ?? null,
+      presupuesto: presupuesto?.presupuesto ?? null,
+      cronograma: presupuesto?.presupuesto ? presupuesto.cronograma : null,
+    } satisfies DatosDocumento,
     indicaciones: formulacion.indicaciones,
     anterior: anterior?.documento ? { documento: anterior.documento, comentario: anterior.comentarioRevision } : null,
   };

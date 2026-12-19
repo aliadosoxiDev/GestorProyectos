@@ -9,6 +9,7 @@ import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
+import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { faseMensaje, formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { canalHiloFase } from "./canal";
@@ -135,6 +136,8 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
   if (formulaciones.length > 0) {
     await inngest.send(formulaciones.map((formulacionId) => formulacionEditada.create({ formulacionId })));
   }
+  // El documento técnico muestra el modelo y el presupuesto: se pone al día con lo que volvió.
+  if (deshecho.revertidas.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto")) await avisarDatosCambiados(proyectoId);
 }
 
 /**

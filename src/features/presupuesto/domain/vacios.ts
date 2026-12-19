@@ -1,4 +1,4 @@
-import type { Presupuesto } from "@/db/schema";
+import type { FuenteCifra, Presupuesto } from "@/db/schema";
 import type { EdicionEstimable } from "./edicion";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -18,30 +18,35 @@ export type VacioPresupuesto = {
 
 const NOMBRE_EQUIPO = { gerencia: "gerencia", interventoria: "interventoría" } as const;
 
+/** Una cifra del presupuesto que Hugo puede llenar o corregir, con lo que tiene hoy. */
+export type CifraPresupuesto = VacioPresupuesto & { valor: number | null; fuente: FuenteCifra | null };
+
 /**
- * Las cifras que faltan y que se pueden estimar: precios y cantidades de los
- * ítems, el costeo de gerencia e interventoría, pólizas y fiducia.
+ * Las cifras que se pueden estimar o corregir una por una: precios y
+ * cantidades de los ítems, el costeo de gerencia e interventoría, pólizas y
+ * fiducia, con su valor y su fuente de hoy. El rubro contingente no: es una
+ * decisión de la estructura de costos y se cambia en la tabla.
  */
-export function vaciosDe(presupuesto: Presupuesto): VacioPresupuesto[] {
-  const vacios: VacioPresupuesto[] = [];
+export function cifrasDe(presupuesto: Presupuesto): CifraPresupuesto[] {
+  const cifras: CifraPresupuesto[] = [];
   for (const c of presupuesto.componentes) {
     for (const p of c.partidas) {
-      if (p.valorUnitario === null) {
-        vacios.push({
-          clave: `precio:${p.id}`,
-          destino: { campo: "partida_precio", partidaId: p.id },
-          etiqueta: `precio de ${p.concepto}, en ${c.nombre}`,
-          medida: `pesos por ${p.unidad}, sin IVA`,
-        });
-      }
-      if (p.cantidad === null) {
-        vacios.push({
-          clave: `cantidad:${p.id}`,
-          destino: { campo: "partida_cantidad", partidaId: p.id },
-          etiqueta: `cantidad de ${p.concepto}, en ${c.nombre}`,
-          medida: p.unidad,
-        });
-      }
+      cifras.push({
+        clave: `precio:${p.id}`,
+        destino: { campo: "partida_precio", partidaId: p.id },
+        etiqueta: `precio de ${p.concepto}, en ${c.nombre}`,
+        medida: `pesos por ${p.unidad}, sin IVA`,
+        valor: p.valorUnitario,
+        fuente: p.fuentePrecio,
+      });
+      cifras.push({
+        clave: `cantidad:${p.id}`,
+        destino: { campo: "partida_cantidad", partidaId: p.id },
+        etiqueta: `cantidad de ${p.concepto}, en ${c.nombre}`,
+        medida: p.unidad,
+        valor: p.cantidad,
+        fuente: p.fuenteCantidad,
+      });
     }
   }
   for (const equipo of ["gerencia", "interventoria"] as const) {
@@ -49,52 +54,74 @@ export function vaciosDe(presupuesto: Presupuesto): VacioPresupuesto[] {
     if (!e) continue;
     const nombre = NOMBRE_EQUIPO[equipo];
     for (const i of e.integrantes) {
-      if (i.valorMensual === null) {
-        vacios.push({
-          clave: `valor:${equipo}:${i.id}`,
-          destino: { campo: "integrante_valor", equipo, integranteId: i.id },
-          etiqueta: `valor mensual de ${i.rol}${i.perfil ? ` (${i.perfil})` : ""}, en ${nombre}`,
-          medida: "pesos al mes",
-        });
-      }
-      if (i.meses === null) {
-        vacios.push({
-          clave: `meses:${equipo}:${i.id}`,
-          destino: { campo: "integrante_meses", equipo, integranteId: i.id },
-          etiqueta: `meses de ${i.rol}, en ${nombre}`,
-          medida: "meses",
-        });
-      }
-    }
-    if (e.factorMultiplicador === null) {
-      vacios.push({ clave: `factor:${equipo}`, destino: { campo: "equipo_factor", equipo }, etiqueta: `factor multiplicador de ${nombre}`, medida: "número, como 2.1" });
-    }
-    if (e.porcentajeAdministracion === null) {
-      vacios.push({
-        clave: `administracion:${equipo}`,
-        destino: { campo: "equipo_administracion", equipo },
-        etiqueta: `porcentaje de administración de ${nombre}`,
-        medida: "fracción, 0.08 es 8 %",
+      cifras.push({
+        clave: `valor:${equipo}:${i.id}`,
+        destino: { campo: "integrante_valor", equipo, integranteId: i.id },
+        etiqueta: `valor mensual de ${i.rol}${i.perfil ? ` (${i.perfil})` : ""}, en ${nombre}`,
+        medida: "pesos al mes",
+        valor: i.valorMensual,
+        fuente: i.fuente,
+      });
+      cifras.push({
+        clave: `meses:${equipo}:${i.id}`,
+        destino: { campo: "integrante_meses", equipo, integranteId: i.id },
+        etiqueta: `meses de ${i.rol}, en ${nombre}`,
+        medida: "meses",
+        valor: i.meses,
+        fuente: i.fuente,
       });
     }
-    if (equipo === "interventoria" && e.porcentajeUtilidad === null) {
-      vacios.push({
+    cifras.push({
+      clave: `factor:${equipo}`,
+      destino: { campo: "equipo_factor", equipo },
+      etiqueta: `factor multiplicador de ${nombre}`,
+      medida: "número, como 2.1",
+      valor: e.factorMultiplicador,
+      fuente: e.fuente,
+    });
+    cifras.push({
+      clave: `administracion:${equipo}`,
+      destino: { campo: "equipo_administracion", equipo },
+      etiqueta: `porcentaje de administración de ${nombre}`,
+      medida: "fracción, 0.08 es 8 %",
+      valor: e.porcentajeAdministracion,
+      fuente: e.fuente,
+    });
+    if (equipo === "interventoria") {
+      cifras.push({
         clave: `utilidad:${equipo}`,
         destino: { campo: "equipo_utilidad", equipo },
         etiqueta: `porcentaje de utilidad de ${nombre}`,
         medida: "fracción, 0.08 es 8 %",
+        valor: e.porcentajeUtilidad,
+        fuente: e.fuente,
       });
     }
   }
-  if (presupuesto.polizas && presupuesto.polizas.valor === null) {
-    vacios.push({ clave: "polizas", destino: { campo: "polizas" }, etiqueta: "pólizas", medida: "pesos, sin IVA" });
+  if (presupuesto.polizas) {
+    cifras.push({ clave: "polizas", destino: { campo: "polizas" }, etiqueta: "pólizas", medida: "pesos, sin IVA", valor: presupuesto.polizas.valor, fuente: presupuesto.polizas.fuente });
   }
   const fiducia = presupuesto.encargoFiduciario;
-  if (fiducia?.valorMensual === null) {
-    vacios.push({ clave: "fiducia:valor", destino: { campo: "fiducia_valor" }, etiqueta: "valor mensual del encargo fiduciario", medida: "pesos al mes" });
+  if (fiducia) {
+    cifras.push({
+      clave: "fiducia:valor",
+      destino: { campo: "fiducia_valor" },
+      etiqueta: "valor mensual del encargo fiduciario",
+      medida: "pesos al mes",
+      valor: fiducia.valorMensual,
+      fuente: fiducia.fuente,
+    });
+    cifras.push({ clave: "fiducia:meses", destino: { campo: "fiducia_meses" }, etiqueta: "meses del encargo fiduciario", medida: "meses", valor: fiducia.meses, fuente: fiducia.fuente });
   }
-  if (fiducia?.meses === null) {
-    vacios.push({ clave: "fiducia:meses", destino: { campo: "fiducia_meses" }, etiqueta: "meses del encargo fiduciario", medida: "meses" });
-  }
-  return vacios;
+  return cifras;
+}
+
+/**
+ * Las cifras que faltan y que se pueden estimar: precios y cantidades de los
+ * ítems, el costeo de gerencia e interventoría, pólizas y fiducia.
+ */
+export function vaciosDe(presupuesto: Presupuesto): VacioPresupuesto[] {
+  return cifrasDe(presupuesto)
+    .filter((c) => c.valor === null)
+    .map(({ clave, destino, etiqueta, medida }) => ({ clave, destino, etiqueta, medida }));
 }

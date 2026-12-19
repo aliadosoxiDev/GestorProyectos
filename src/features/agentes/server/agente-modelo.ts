@@ -7,14 +7,14 @@ import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
 import { datoEn, nombreDato, valorTexto, type OperacionModelo } from "@/features/mga/domain/operaciones";
 import { operarModelo } from "@/features/mga/operar";
-import { fragmentoTraeNumero, NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
+import { NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
 import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
 import { textoModelo } from "@/features/mga/texto-agentes";
-import { documentoPorNombre } from "@/features/proyectos/server/leer-documento-expediente";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { motivoProyectoCerrado } from "../domain/fases";
-import { ubicarCita, type Lectura } from "../domain/soportes";
+import type { Lectura } from "../domain/soportes";
+import { verificarCita } from "./cita-expediente";
 
 /** Lo que Hugo hace con el modelo MGA, en cualquier hilo del proyecto. */
 export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol de problemas, objetivos, población, sitios y cadena de valor):
@@ -93,20 +93,6 @@ export function herramientasModelo({
     };
   };
 
-  /** La cita verificada al documento del expediente, o el error para Hugo. */
-  const citaVerificada = (documento: string, fragmento: string, numero: number | null): { cita: CitaRespaldo } | { error: string } => {
-    const encontrado = documentoPorNombre(contexto.documentos, documento);
-    if ("candidatos" in encontrado) return { error: `"${documento}" no es un documento del expediente. Usa el nombre exacto que devuelve leerDocumentoExpediente.` };
-    const { doc } = encontrado;
-    if (doc.referencia) return { error: `"${doc.nombre}" es una copia de la biblioteca de referencia, no un soporte del proyecto.` };
-    const ubicada = ubicarCita(doc.nombre, fragmento, lecturas);
-    if ("error" in ubicada) return ubicada;
-    if (numero !== null && !fragmentoTraeNumero(ubicada.fragmento, numero)) {
-      return { error: `La cita no trae el número ${numero.toLocaleString("es-CO")}. Cita el fragmento donde aparece la cifra.` };
-    }
-    return { cita: { documentoId: doc.id, versionId: doc.versionId, documento: doc.nombre, pagina: ubicada.pagina, fragmento: ubicada.fragmento } };
-  };
-
   return {
     leerModeloMga: tool({
       description: "Trae el modelo MGA como va en este turno, con tus cambios, los ids de cada elemento y las observaciones de coherencia.",
@@ -160,7 +146,8 @@ export function herramientasModelo({
 
         let citada: CitaRespaldo | null = null;
         if (cita) {
-          const verificada = citaVerificada(cita.documento, cita.fragmento, numeroDe(valor));
+          const numero = numeroDe(valor);
+          const verificada = verificarCita(contexto.documentos, lecturas, cita, numero === null ? [] : [numero]);
           if ("error" in verificada) return verificada;
           citada = verificada.cita;
         }

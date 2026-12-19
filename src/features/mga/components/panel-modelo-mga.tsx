@@ -24,7 +24,7 @@ const SUBTITULO = "text-xs font-semibold tracking-wide text-slate-500 uppercase 
 const VACIO = "text-sm text-slate-400 italic dark:text-slate-500";
 const DETALLE = "text-xs text-slate-500 dark:text-slate-400";
 
-const MOTIVOS = { declarar_listo: "Al declararlo listo", radicar: "Al radicarlo" } as const;
+const MOTIVOS = { aprobar_formulacion: "Al aprobar el documento técnico", declarar_listo: "Al declararlo listo", radicar: "Al radicarlo" } as const;
 const INSTRUMENTOS = {
   pnd: "Plan Nacional de Desarrollo",
   departamental: "Plan departamental",

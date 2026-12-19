@@ -90,6 +90,18 @@ export function respaldoAlEditar(anterior: Dato<unknown>, valorNuevo: unknown, p
   return { tipo: "confirmado", por, cita: mismo ? cita : null };
 }
 
+/**
+ * De dónde sale un dato del modelo, para una columna de fuente: el documento y
+ * la página de su cita, o que lo confirmó el equipo. Null si no tiene valor o
+ * no tiene respaldo.
+ */
+export function fuenteEnTexto(d: Dato<unknown>): string | null {
+  if (d.valor === null) return null;
+  const cita = d.respaldo.tipo === "sin_respaldo" ? null : d.respaldo.cita;
+  if (cita) return `${cita.documento}${cita.pagina ? `, pág. ${cita.pagina}` : ""}`;
+  return d.respaldo.tipo === "confirmado" ? "Confirmado por el equipo" : null;
+}
+
 /** Los tres estados de respaldo, como los lee el equipo. */
 export const NOMBRE_RESPALDO: Record<Respaldo["tipo"], string> = {
   con_fuente: "con fuente",

@@ -25,7 +25,7 @@ import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/b
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { presupuestoSolicitado } from "../events";
+import { datosProyectoCambiados, presupuestoSolicitado } from "../events";
 
 /** Veces que se vuelve a leer y a guardar si el equipo guardó mientras Hugo trabajaba. */
 const INTENTOS_GUARDADO = 3;
@@ -153,7 +153,7 @@ export const armarPresupuestoFn = inngest.createFunction(
         : []),
     ];
 
-    return step.run("guardar-presupuesto", async () => {
+    const guardado = await step.run("guardar-presupuesto", async () => {
       const valido = presupuestoSchema.parse(presupuesto);
       const cronogramaValido = cronogramaSchema.parse(propuestaCronograma.cronograma);
       const usos = [propuesto.usage, propuestaCronograma.usage, ...buscados.map((b) => b?.usage ?? { entrada: 0, salida: 0 })];
@@ -185,5 +185,8 @@ export const armarPresupuestoFn = inngest.createFunction(
       }
       throw new Error("El presupuesto cambió varias veces mientras Hugo lo guardaba");
     });
+    // El documento técnico en revisión muestra las tablas del presupuesto: se pone al día.
+    await step.sendEvent("datos-cambiados", datosProyectoCambiados.create({ proyectoId }));
+    return guardado;
   },
 );

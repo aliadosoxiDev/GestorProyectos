@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { requireUser } from "@/lib/auth";
 import { guardarPresupuesto } from "./data/guardar-presupuesto";
 import { obtenerPresupuesto } from "./data/obtener-presupuesto";
@@ -51,6 +52,7 @@ export async function editarPresupuesto(input: z.input<typeof editarPresupuestoS
       editadoPor: usuario.id,
     });
     if (guardado.guardado) {
+      await avisarDatosCambiados(proyectoId);
       refresh();
       return;
     }

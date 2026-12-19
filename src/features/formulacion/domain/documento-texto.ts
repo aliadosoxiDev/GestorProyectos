@@ -29,6 +29,8 @@ export function bloqueEnTexto(b: BloqueDocumento): string {
       ].join("\n");
     case "arbol":
       return `[Aquí va el árbol de ${b.cual}]`;
+    case "vista":
+      return `[Aquí va la tabla de ${b.cual} que arma el código con los datos del proyecto]`;
   }
 }
 

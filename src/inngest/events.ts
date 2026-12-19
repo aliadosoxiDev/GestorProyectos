@@ -122,10 +122,23 @@ export const formulacionSolicitada = eventType("formulacion/solicitada", {
   }),
 });
 
-/** Hugo cambió en su sitio un capítulo del documento técnico, o el equipo deshizo el cambio: hay que volver a armar el PDF. */
+/**
+ * Hugo cambió en su sitio un capítulo del documento técnico, el equipo deshizo el cambio o cambiaron
+ * los datos que el documento muestra: hay que volver a validarlo y a armar el PDF.
+ */
 export const formulacionEditada = eventType("formulacion/editada", {
   schema: z.object({
     formulacionId: z.uuid(),
+  }),
+});
+
+/**
+ * Cambió el modelo MGA o el presupuesto de un proyecto (el equipo, Hugo o un armado). Si el documento
+ * técnico en revisión los muestra distinto, se vuelve a validar y a armar (`actualizar-documento`).
+ */
+export const datosProyectoCambiados = eventType("proyecto/datos-cambiados", {
+  schema: z.object({
+    proyectoId: z.uuid(),
   }),
 });
 

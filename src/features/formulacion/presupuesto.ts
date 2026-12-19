@@ -1,19 +1,16 @@
-import type { ApartadoDocumento, BloqueDocumento, Cronograma, Presupuesto } from "@/db/schema";
+import type { BloqueDocumento, Cronograma, Presupuesto } from "@/db/schema";
 import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, TARIFA_GMF } from "@/features/presupuesto/domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "@/features/presupuesto/domain/catalogo";
 import { finDe, mesDe, SEMANAS_POR_MES } from "@/features/presupuesto/domain/cronograma";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
-import type { SalidaGrupo } from "./schemas";
 
 /**
- * El presupuesto y el cronograma de Estructuración en el documento técnico.
- * Las cifras no las copia el modelo: el código pone las tablas de los
- * capítulos `presupuesto` y `cronograma` y la duración del proyecto, así el
- * documento dice lo mismo que el Excel que se radica.
+ * Las tablas del presupuesto y el cronograma de Estructuración en el
+ * documento técnico. Las cifras no las copia el modelo: son las vistas
+ * `presupuesto` y `cronograma` (ver `vistas.ts`), así el documento dice lo
+ * mismo que el Excel que se radica.
  */
-
-export type PresupuestoFormulacion = { presupuesto: Presupuesto; cronograma: Cronograma | null };
 
 /** La fuente de las tablas que pone el código. Contiene "Elaboración propia" para `revisarFuentes`. */
 export const FUENTE_ESTRUCTURACION = "Elaboración propia con el presupuesto y el cronograma de Estructuración";
@@ -23,10 +20,7 @@ const POR_CONFIRMAR = "Por confirmar";
 const negrita = (texto: string) => `**${texto}**`;
 
 /** Ítems a los que les falta el precio o la cantidad. */
-const partidasIncompletas = (presupuesto: Presupuesto) => presupuesto.componentes.flatMap((c) => c.partidas.filter(partidaIncompleta));
-
-/** Cuántos ítems se nombran en el vacío: el resto lo ve el equipo en la tabla del paso. */
-const MAX_NOMBRADOS = 5;
+export const partidasIncompletas = (presupuesto: Presupuesto) => presupuesto.componentes.flatMap((c) => c.partidas.filter(partidaIncompleta));
 
 /**
  * Las dos tablas del capítulo de presupuesto: los costos directos por
@@ -145,62 +139,4 @@ export function tablaCronograma(cronograma: Cronograma | null): BloqueDocumento 
     ],
     fuente: FUENTE_ESTRUCTURACION,
   };
-}
-
-const nombrados = (conceptos: string[]) =>
-  conceptos.length <= MAX_NOMBRADOS
-    ? conceptos.join(", ")
-    : `${conceptos.slice(0, MAX_NOMBRADOS).join(", ")} y ${plural(conceptos.length - MAX_NOMBRADOS, "otro", "otros")}`;
-
-const sinTablas = (bloques: BloqueDocumento[]) => bloques.filter((b) => b.tipo !== "tabla");
-
-/** Quita las tablas que haya escrito el modelo en el capítulo y pone las del código después de su texto, antes de los apartados. */
-function ponerTablas(salida: SalidaGrupo, capitulo: string, tablas: BloqueDocumento[]): SalidaGrupo {
-  if (tablas.length === 0) return salida;
-  return {
-    ...salida,
-    capitulos: salida.capitulos.map((c) =>
-      c.id === capitulo
-        ? {
-            ...c,
-            bloques: [...sinTablas(c.bloques), ...tablas],
-            apartados: c.apartados.map((a): ApartadoDocumento => ({ ...a, bloques: sinTablas(a.bloques) })),
-          }
-        : c,
-    ),
-  };
-}
-
-/**
- * Lo que redactó un grupo, con los datos de Estructuración encima: las tablas
- * de presupuesto y cronograma, la duración del cronograma en el
- * planteamiento y un vacío por los ítems sin precio o sin cantidad. Sin
- * presupuesto armado, la salida queda igual.
- */
-export function conDatosDeEstructuracion(salida: SalidaGrupo, datos: PresupuestoFormulacion | null): SalidaGrupo {
-  if (!datos) return salida;
-  const { presupuesto, cronograma } = datos;
-  let resultado = salida;
-
-  const meses = duracionDelCronograma(cronograma);
-  if (meses !== null && "duracionMeses" in resultado) resultado = { ...resultado, duracionMeses: meses };
-
-  if (resultado.capitulos.some((c) => c.id === "presupuesto")) {
-    resultado = ponerTablas(resultado, "presupuesto", tablasPresupuesto(presupuesto));
-    const incompletas = partidasIncompletas(presupuesto);
-    if (incompletas.length > 0) {
-      resultado = {
-        ...resultado,
-        vacios: [
-          ...resultado.vacios,
-          `Precio o cantidad de ${plural(incompletas.length, "ítem", "ítems")} del presupuesto (${nombrados(incompletas.map((p) => p.concepto))}). Se completan en el paso de presupuesto de Estructuración.`,
-        ],
-      };
-    }
-  }
-
-  const tabla = tablaCronograma(cronograma);
-  if (tabla && resultado.capitulos.some((c) => c.id === "cronograma")) resultado = ponerTablas(resultado, "cronograma", [tabla]);
-
-  return resultado;
 }

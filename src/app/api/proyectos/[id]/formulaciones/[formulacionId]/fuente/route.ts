@@ -14,5 +14,5 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/proyectos/[id]/
 
   const [formulacion, proyecto] = await Promise.all([obtenerFormulacion(formulacionId, id), obtenerProyecto(id)]);
   if (!formulacion?.documento || !proyecto) return new Response("Documento no encontrado", { status: 404 });
-  return respuestaFuente(proyecto, formulacion.documento, formulacion.createdAt);
+  return respuestaFuente(proyecto, formulacion.documento, formulacion.datos, formulacion.createdAt);
 }

@@ -105,17 +105,21 @@ export type EdicionFase =
   | { tipo: "modelo"; proyectoId: string; antes: ModeloMga; despues: ModeloMga; cambios: string[] };
 
 /**
- * Un vacío del presupuesto que Hugo llenó con un estimado porque el equipo se
- * lo pidió. Antes estaba vacío: deshacerlo lo deja vacío otra vez.
+ * Una cifra del presupuesto que Hugo cambió en su sitio: un vacío que llenó
+ * con un estimado porque el equipo se lo pidió, o una cifra que corrigió con
+ * un documento del expediente o porque el equipo se la dijo. Deshacerlo la
+ * deja como estaba: vacía o con su valor y su fuente de antes.
  */
 export type CifraEstimadaFase = {
-  /** La cifra con el valor estimado, como una edición de la tabla (`edicionCifraSchema` en `features/presupuesto/domain/edicion.ts`). */
+  /** La cifra con el valor nuevo, como una edición de la tabla (`edicionCifraSchema` en `features/presupuesto/domain/edicion.ts`). */
   donde: { campo: string; valor: number } & Record<string, unknown>;
   /** Qué cifra es, para el equipo: "precio de Estudio de suelos". */
   etiqueta: string;
-  /** La fuente que tenía el vacío, para devolverla al deshacer. */
+  /** La fuente que tenía la cifra, para devolverla al deshacer. */
   antes: FuenteCifra | null;
-  /** Origen `estimado`, con la base del estimado. */
+  /** El valor que tenía, si Hugo la corrigió. Sin él, la cifra estaba vacía (un estimado). */
+  valorAntes?: number;
+  /** Origen `estimado` con la base del estimado, `expediente` con la cita o `equipo` con quien la dijo. */
   fuente: FuenteCifra;
 };
 

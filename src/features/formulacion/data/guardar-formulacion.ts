@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ESTADOS_FORMULACION_EN_PROCESO, formulaciones, type DocumentoTecnico, type ValidacionFormulacion } from "@/db/schema";
+import { ESTADOS_FORMULACION_EN_PROCESO, formulaciones, type DatosDocumento, type DocumentoTecnico, type ValidacionFormulacion } from "@/db/schema";
 
 export type ConsumoFormulacion = {
   entrada: number;
@@ -22,6 +22,7 @@ export async function guardarFormulacion({
   modelo,
   omitidos,
   pdfPath,
+  datos,
   consumo,
 }: {
   formulacionId: string;
@@ -31,6 +32,8 @@ export async function guardarFormulacion({
   modelo: string;
   omitidos: string[];
   pdfPath: string;
+  /** Con qué modelo y presupuesto se armó el PDF. */
+  datos: DatosDocumento;
   consumo: ConsumoFormulacion;
 }) {
   const guardadas = await db
@@ -43,6 +46,7 @@ export async function guardarFormulacion({
       modelo,
       documentosOmitidos: omitidos,
       pdfPath,
+      datos,
       tokensEntrada: consumo.entrada,
       tokensSalida: consumo.salida,
       tokensCacheLectura: consumo.cacheLectura,

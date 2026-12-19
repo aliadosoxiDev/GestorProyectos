@@ -43,6 +43,7 @@ function ranuras(capitulo: CapituloDocumento): Ranura[] {
             r(b.fuente, (t) => (b.fuente = t)),
           ];
         case "arbol":
+        case "vista":
           return [];
       }
     });
@@ -171,6 +172,14 @@ const clave = (e: EdicionFase) =>
       : `${e.tipo}:${e.proyectoId}`;
 
 /** Una cifra del presupuesto se reconoce por dónde está, sin el valor. */
+/** Una cifra cambiada dos veces en el turno: lo de antes es lo del primer cambio, así deshacer vuelve a como estaba al empezar. */
+function conAntesDe(c: CifraEstimadaFase, anterior: CifraEstimadaFase): CifraEstimadaFase {
+  const junta: CifraEstimadaFase = { ...c, antes: anterior.antes };
+  if (anterior.valorAntes === undefined) delete junta.valorAntes;
+  else junta.valorAntes = anterior.valorAntes;
+  return junta;
+}
+
 const claveCifra = (c: CifraEstimadaFase) =>
   JSON.stringify(
     Object.entries(c.donde)
@@ -216,11 +225,11 @@ export function registroEdiciones() {
       const k = clave(nueva);
       const previa = ediciones.get(k);
       if (nueva.tipo === "presupuesto") {
-        // Las cifras se juntan: una que se vuelve a estimar se queda con el último valor y el vacío de antes.
+        // Las cifras se juntan: una que se vuelve a cambiar se queda con el último valor y con lo que tenía antes del turno.
         const cifras = new Map((previa?.tipo === "presupuesto" ? previa.cifras : []).map((c) => [claveCifra(c), c]));
         for (const c of nueva.cifras) {
           const anterior = cifras.get(claveCifra(c));
-          cifras.set(claveCifra(c), anterior ? { ...c, antes: anterior.antes } : c);
+          cifras.set(claveCifra(c), anterior ? conAntesDe(c, anterior) : c);
         }
         if (!previa && ediciones.size >= MAX_EDICIONES_TURNO) {
           return { error: `Ya cambiaste ${MAX_EDICIONES_TURNO} capítulos o requisitos en este turno. Para más, propón una versión nueva.` };
@@ -256,12 +265,14 @@ export const NOMBRE_VEREDICTO: Record<ResultadoCorregible["veredicto"], string> 
   no_aplica: "no aplica",
 };
 
-/** Qué cambió, en pocas palabras: "el capítulo Justificación", "el requisito R-03", "el modelo MGA" o "3 cifras estimadas del presupuesto". */
+/** Qué cambió, en pocas palabras: "el capítulo Justificación", "el requisito R-03", "el modelo MGA", "3 cifras estimadas del presupuesto" o "una cifra corregida del presupuesto". */
 export function etiquetaEdicion(e: EdicionFase): string {
   if (e.tipo === "capitulo") return `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}`;
   if (e.tipo === "requisito") return `el requisito ${e.codigo}`;
   if (e.tipo === "modelo") return "el modelo MGA";
-  return e.cifras.length === 1 ? "una cifra estimada del presupuesto" : `${e.cifras.length} cifras estimadas del presupuesto`;
+  const corregidas = e.cifras.filter((c) => c.valorAntes !== undefined).length;
+  const que = corregidas === 0 ? "estimada" : corregidas === e.cifras.length ? "corregida" : "cambiada";
+  return e.cifras.length === 1 ? `una cifra ${que} del presupuesto` : `${e.cifras.length} cifras ${que}s del presupuesto`;
 }
 
 /** Lo que Hugo cambió con un mensaje, dicho para que lo relea en el historial. */

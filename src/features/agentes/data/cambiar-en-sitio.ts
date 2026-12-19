@@ -21,9 +21,10 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * (o como lo dejó, al deshacer). Cada cambio sube su versión, así un
  * guardado del panel que lo leyó antes no lo pisa.
  *
- * Los estimados del presupuesto van cifra por cifra: se llena solo lo que
- * sigue vacío y se deshace solo lo que sigue como lo dejó Hugo. Devuelve lo
- * que se aplicó, o null si nada.
+ * Las cifras del presupuesto van una por una: se cambia solo lo que sigue
+ * como Hugo lo leyó (vacío para un estimado, con su valor y su fuente para
+ * una corrección) y se deshace solo lo que sigue como lo dejó Hugo. Devuelve
+ * lo que se aplicó, o null si nada.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
   if (edicion.tipo === "presupuesto") return cambiarPresupuesto(tx, edicion, hacia);
@@ -91,11 +92,16 @@ async function cambiarPresupuesto(
     const donde = ubicacion(cifra);
     const actual = donde && cifraDe(presupuesto, donde);
     if (!donde || !actual) continue;
-    // Al guardar, solo un vacío. Al deshacer, solo lo que sigue como lo dejó Hugo.
-    const sigue = hacia === "despues" ? actual.valor === null : actual.valor === donde.valor && mismoValor(actual.fuente, cifra.fuente);
+    // Al guardar, solo si la cifra sigue como Hugo la leyó: vacía para un estimado, o con su valor y su
+    // fuente para una corrección. Al deshacer, solo lo que sigue como lo dejó Hugo.
+    const valorAntes = cifra.valorAntes ?? null;
+    const sigue =
+      hacia === "despues"
+        ? actual.valor === valorAntes && (cifra.valorAntes === undefined || mismoValor(actual.fuente, cifra.antes))
+        : actual.valor === donde.valor && mismoValor(actual.fuente, cifra.fuente);
     if (!sigue) continue;
     const cambiado =
-      hacia === "despues" ? aplicarEdicion(presupuesto, donde, cifra.fuente) : aplicarEdicion(presupuesto, { ...donde, valor: null }, cifra.antes);
+      hacia === "despues" ? aplicarEdicion(presupuesto, donde, cifra.fuente) : aplicarEdicion(presupuesto, { ...donde, valor: valorAntes }, cifra.antes);
     if (!cambiado) continue;
     presupuesto = cambiado;
     aplicadas.push(cifra);

@@ -4,8 +4,7 @@ import { cronogramaCompleto, partida, presupuestoCompleto } from "@test/fixtures
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 import { pesos } from "@/features/presupuesto/domain/pesos";
 import { revisarFuentes } from "./domain/fuentes";
-import { conDatosDeEstructuracion, FUENTE_ESTRUCTURACION, tablaCronograma, tablasPresupuesto } from "./presupuesto";
-import type { SalidaGrupo } from "./schemas";
+import { FUENTE_ESTRUCTURACION, tablaCronograma, tablasPresupuesto } from "./presupuesto";
 
 type Tabla = Extract<BloqueDocumento, { tipo: "tabla" }>;
 
@@ -85,62 +84,5 @@ describe("tablaCronograma", () => {
     expect(tabla.filas.at(-1)).toEqual(["**Total**", "**Duración del proyecto**", "", "**Mes 0 a 9**", "**10 meses**"]);
     expect(tabla.fuente).toBe(FUENTE_ESTRUCTURACION);
     expect(tablaCronograma({ actividades: [] })).toBeNull();
-  });
-});
-
-describe("conDatosDeEstructuracion", () => {
-  const tablaDelModelo: BloqueDocumento = { tipo: "tabla", titulo: "Presupuesto", columnas: ["A", "B"], filas: [["x", "$ 1"]], fuente: "Elaboración propia" };
-  const salida: SalidaGrupo = {
-    capitulos: [
-      {
-        id: "presupuesto",
-        bloques: [{ tipo: "parrafo", texto: "El proyecto cuesta lo que dice la tabla." }, tablaDelModelo],
-        apartados: [{ nivel: 3, titulo: "Director", bloques: [{ tipo: "parrafo", texto: "Dirige." }, tablaDelModelo] }],
-      },
-      { id: "cronograma", bloques: [tablaDelModelo, { tipo: "parrafo", texto: "Dura diez meses." }], apartados: [] },
-      { id: "riesgos", bloques: [tablaDelModelo], apartados: [] },
-    ],
-    vacios: ["Población por sede"],
-  };
-  const datos = { presupuesto: presupuestoCompleto, cronograma: cronogramaCompleto };
-
-  it("cambia las tablas del modelo por las del código después del texto, y deja las de otros capítulos", () => {
-    const [presupuesto, cronograma, riesgos] = conDatosDeEstructuracion(salida, datos).capitulos;
-    expect(presupuesto.bloques.map((b) => (b.tipo === "tabla" ? b.titulo : b.tipo))).toEqual([
-      "parrafo",
-      "Costos directos por componente",
-      "Estructura de costos del proyecto",
-    ]);
-    expect(presupuesto.apartados[0].bloques).toEqual([{ tipo: "parrafo", texto: "Dirige." }]);
-    expect(cronograma.bloques.map((b) => (b.tipo === "tabla" ? b.titulo : b.tipo))).toEqual(["parrafo", "Cronograma del proyecto"]);
-    expect(riesgos.bloques).toEqual([tablaDelModelo]);
-  });
-
-  it("fija la duración del cronograma solo en el planteamiento", () => {
-    const planteamiento: SalidaGrupo = { capitulos: [], vacios: [], nombreCorto: "TIC", duracionMeses: 14 };
-    expect(conDatosDeEstructuracion(planteamiento, datos).duracionMeses).toBe(10);
-    expect("duracionMeses" in conDatosDeEstructuracion(salida, datos)).toBe(false);
-  });
-
-  it("declara como vacío los ítems sin precio o sin cantidad", () => {
-    const incompleto = {
-      ...presupuestoCompleto,
-      componentes: [{ id: "c1", nombre: "Dotación TIC", partidas: [partida({ cantidad: null }), partida({ id: "p9", concepto: "Tableta", valorUnitario: null })] }],
-    };
-    expect(conDatosDeEstructuracion(salida, { ...datos, presupuesto: incompleto }).vacios).toEqual([
-      "Población por sede",
-      "Precio o cantidad de 2 ítems del presupuesto (Portátil, Tableta). Se completan en el paso de presupuesto de Estructuración.",
-    ]);
-    expect(conDatosDeEstructuracion(salida, datos).vacios).toEqual(["Población por sede"]);
-  });
-
-  it("con muchos ítems pendientes nombra los primeros y cuenta el resto", () => {
-    const partidas = Array.from({ length: 8 }, (_, i) => partida({ id: `p${i}`, concepto: `Ítem ${i + 1}`, valorUnitario: null }));
-    const [vacio] = conDatosDeEstructuracion({ ...salida, vacios: [] }, { ...datos, presupuesto: { ...presupuestoCompleto, componentes: [{ id: "c1", nombre: "A", partidas }] } }).vacios;
-    expect(vacio).toContain("8 ítems del presupuesto (Ítem 1, Ítem 2, Ítem 3, Ítem 4, Ítem 5 y 3 otros)");
-  });
-
-  it("sin presupuesto armado deja lo que escribió el modelo", () => {
-    expect(conDatosDeEstructuracion(salida, null)).toBe(salida);
   });
 });

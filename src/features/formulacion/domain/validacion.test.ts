@@ -34,6 +34,18 @@ describe("gruposACorregir", () => {
   });
 });
 
+describe("observaciones del modelo MGA", () => {
+  const delModelo = (capitulo: string): ObservacionFormulacion => ({ ...obs(capitulo, "alta"), origen: "modelo" });
+
+  it("no mandan a redactar otra vez ni llegan al formulador, pero cuentan en el dictamen", () => {
+    const v = validacion(delModelo("cadena"), obs("riesgos", "media"));
+    expect(ids(v)).toEqual(["gestion"]);
+    expect(observacionesDelGrupo(v, grupo("solucion"))).not.toContain("Falla en cadena");
+    expect(v.observaciones).toHaveLength(2);
+    expect(validacion(delModelo("cadena")).pasa).toBe(false);
+  });
+});
+
 describe("cambiosDelHilo", () => {
   const arbol = (centro: string) => ({ centro, efectos: [{ texto: "Deserción escolar", hijos: [] }], causas: [{ texto: "Aulas en mal estado", hijos: [] }] });
   const version = (cambios: Partial<SalidaGrupo> = {}): SalidaGrupo => ({

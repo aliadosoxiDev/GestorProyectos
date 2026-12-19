@@ -129,11 +129,18 @@ Cada una deja algo usable.
 | C1 | Qué falta (hecha) | Herramienta `queFalta` en todos los agentes. Bloqueos visibles con **Pedirle a Hugo** en lugar de tooltips | C0 |
 | C2 | Tarjetas de propuesta (hecha) | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
 | C3 | Herramientas por riesgo (hecha) | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |
-| C4 | Hugo corrige cifras | Cambiar en su sitio una cifra del presupuesto con valor, con fuente y deshacer | C3 |
+| C4 | Hugo corrige cifras (hecha) | Cambiar en su sitio una cifra del presupuesto con valor, con fuente y deshacer | C3 |
 | C5 | Un Hugo por proyecto | Consultas y los hilos de fase se juntan. Se retira `proponerAccionEtapa` | C3 |
 
 En C3 el ideador quedó aparte: fuera de Ideación sus herramientas no aplican, y corregir la ficha
 aprobada va con C4 y la fase 3 del modelo MGA.
+
+C4 quedó con la fase 4 del modelo MGA: `corregirCifras` cambia cifras con valor o llena un vacío
+con la cifra de un documento, siempre con la cita verificada o con lo que dijo el equipo en el
+hilo, y no pisa lo que escribió el equipo sin que lo pida. La cifra nueva llega sola al documento
+técnico en revisión. La ficha aprobada de la idea sigue sin corregirse desde el hilo: los datos
+que importan viven en el modelo, y Hugo los cambia ahí (ver
+[Agentes de fase](../producto/agentes-de-fase.md#cambiar-en-su-sitio-y-deshacer)).
 
 C0 a C2 son cambios de interfaz y de herramientas sobre lo que ya existe y se pueden hacer antes
 de la fase 1 del modelo MGA. C4 conviene hacerla junto con la fase 3 de ese plan, para que Hugo

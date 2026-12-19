@@ -3,7 +3,9 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { descargarOriginal } from "@/features/referencia/server/descarga-original";
 import { buscarDocumento } from "@/features/referencia/server/indice";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
+import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
 import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../domain/catalogo";
+import { celdasDelModelo, sobrantesDelModelo } from "../domain/plantilla-mga";
 import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
 import { escribirDocx, parrafosDocx, textoParrafos } from "@/lib/documentos/docx";
@@ -59,13 +61,17 @@ export async function llenarFormato({
     }
     consumo = await llenarConIdea({ proyecto, perfil, investigacion, formato, contenido: textoCuadricula(bytes, formato.hojas) });
     if (consumo.resultado.archivo !== "xlsx") throw new Error("El llenador devolvió párrafos para un Excel");
-    const { aceptadas, rechazadas } = filtrarEscrituras(bytes, formato.hojas, consumo.resultado.salida.celdas, formato.reemplazables);
+    // En la plantilla MGA, lo que tiene el modelo va después y pisa lo del llenador: el modelo manda.
+    // Se lee al terminar Hugo, porque el modelo se arma al aprobar la idea, a la vez que empieza el llenado.
+    const modelo = formato.id === "plantilla-requerimientos-mga" ? (await obtenerModeloMga(proyecto.id))?.modelo : undefined;
+    const escrituras = [...consumo.resultado.salida.celdas, ...(modelo ? celdasDelModelo(modelo) : [])];
+    const { aceptadas, rechazadas } = filtrarEscrituras(bytes, formato.hojas, escrituras, formato.reemplazables);
     if (rechazadas.length > 0) {
       console.warn(`llenarFormato ${formato.id}: ${rechazadas.length} celdas rechazadas`, rechazadas.slice(0, 10));
     }
     archivo = await escribirXlsx(bytes, aceptadas);
     llenados = aceptadas.filter((e) => e.valor.trim()).length;
-    pendientes = consumo.resultado.salida.pendientes;
+    pendientes = [...consumo.resultado.salida.pendientes, ...(modelo ? sobrantesDelModelo(modelo) : [])];
   } else {
     consumo = await llenarConIdea({ proyecto, perfil, investigacion, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
     if (consumo.resultado.archivo !== "docx") throw new Error("El llenador devolvió celdas para un Word");

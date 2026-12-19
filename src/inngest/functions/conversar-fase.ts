@@ -22,7 +22,7 @@ import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { faseMensaje, formulacionEditada, turnoGuardado } from "../events";
+import { datosProyectoCambiados, faseMensaje, formulacionEditada, turnoGuardado } from "../events";
 
 /** Lo que se publica en vivo es un extra: si el canal falla, la respuesta igual se guarda. */
 async function enVivo(publicar: () => Promise<void>) {
@@ -98,12 +98,13 @@ export const conversarFaseFn = inngest.createFunction(
           accion: seLanzaAlGuardar(previa.accion) ? previa.accion : null,
           autor,
           recompilar: [...new Set((previa.edicion ?? []).flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))],
+          datosCambiados: (previa.edicion ?? []).some((e) => e.tipo === "modelo" || e.tipo === "presupuesto"),
         };
       }
       // Detenida o ya contestada antes de que le llegara el turno: no se le pregunta al modelo.
       if (mensajes.at(-1)?.id !== mensajeId) {
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-        return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [] };
+        return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
       }
 
       const contexto = await obtenerContextoFase(proyectoId);
@@ -149,7 +150,7 @@ export const conversarFaseFn = inngest.createFunction(
         if (!salida) {
           // El equipo la detuvo: el hilo ya tiene la respuesta detenida y no se lanza nada.
           await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
-          return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [] };
+          return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
         }
 
         // Con el proyecto listo o radicado no se guarda ninguna acción ni cambio, aunque una herramienta lo dejara pasar.
@@ -172,9 +173,10 @@ export const conversarFaseFn = inngest.createFunction(
         });
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         const guardada = resultado === "agregado";
-        // Los capítulos que cambió: su PDF se vuelve a armar.
+        // Los capítulos que cambió: su PDF se vuelve a armar. Si cambió el modelo o el presupuesto, el documento se pone al día.
         const recompilar = guardada ? [...new Set(edicion.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))] : [];
-        return { guardada, respuestaId, accion, autor, recompilar };
+        const datosCambiados = guardada && edicion.some((e) => e.tipo === "modelo" || e.tipo === "presupuesto");
+        return { guardada, respuestaId, accion, autor, recompilar, datosCambiados };
       } finally {
         detencion.parar();
         // La telemetría no debe tumbar el paso: con la respuesta ya guardada, un reintento la repetiría.
@@ -192,6 +194,7 @@ export const conversarFaseFn = inngest.createFunction(
         recompilar.map((formulacionId) => formulacionEditada.create({ formulacionId })),
       );
     }
+    if (respuesta.datosCambiados) await step.sendEvent("datos-cambiados", datosProyectoCambiados.create({ proyectoId }));
 
     // Una respuesta descartada (el equipo escribió otra cosa) no lanza su acción.
     const { accion, autor, respuestaId } = respuesta;

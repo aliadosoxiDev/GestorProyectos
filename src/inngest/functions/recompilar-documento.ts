@@ -9,6 +9,8 @@ import { guardarPdfRearmado } from "@/features/formulacion/data/guardar-pdf-rear
 import { anotarErrorPdf } from "@/features/formulacion/data/anotar-error-pdf";
 import { obtenerFormulacionConProyecto } from "@/features/formulacion/data/obtener-formulacion-con-proyecto";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
+import { obtenerDatosDocumento } from "@/features/formulacion/data/obtener-datos-documento";
+import { documentoConDatos } from "@/features/formulacion/vistas";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
 import { eliminarArchivos } from "@/lib/storage";
 import { inngest } from "../client";
@@ -21,7 +23,8 @@ async function borrarSinFallar(ruta: string) {
 
 /**
  * Vuelve a armar el PDF de un documento técnico en revisión después de que
- * Hugo cambió un capítulo desde el hilo o el equipo deshizo el cambio. Cada
+ * Hugo cambió un capítulo desde el hilo, el equipo deshizo el cambio o
+ * cambiaron los datos que muestra (el modelo MGA o el presupuesto). Cada
  * edición va a una ruta propia y borra la anterior, así nadie ve un PDF viejo
  * por caché. Varios cambios seguidos se juntan en una sola compilación.
  * Mientras el PDF no refleje el documento, este no se puede aprobar. Si falla,
@@ -48,17 +51,16 @@ export const recompilarDocumentoFn = inngest.createFunction(
       await step.run("revalidar", async () => {
         const fila = await obtenerFormulacionConProyecto(formulacionId);
         if (fila?.estado !== "esperando_revision" || !fila.documento || fila.edicionesDocumento !== edicion || dictamenVigente(fila)) return;
-        const huella = huellaDocumento(fila.documento);
+        const datos = await obtenerInsumosFormulacion(formulacionId);
+        if (!datos) return;
         // Deshacer antes de que termine la validación deja el documento igual al del último dictamen.
-        if (fila.validacion?.huella === huella) {
+        if (fila.validacion?.huella === huellaDocumento(documentoConDatos(fila.documento, datos.datos))) {
           await guardarRevalidacion({ formulacionId, edicion, validacion: fila.validacion });
           return;
         }
-        const datos = await obtenerInsumosFormulacion(formulacionId);
-        if (!datos) return;
         try {
           const { validacion, ...resultado } = await revisarDocumento(datos, fila.documento, fila.rondas);
-          await guardarRevalidacion({ formulacionId, edicion, validacion: { ...validacion, huella }, ...resultado });
+          await guardarRevalidacion({ formulacionId, edicion, validacion, ...resultado });
         } finally {
           await flushTelemetria();
         }
@@ -77,8 +79,10 @@ export const recompilarDocumentoFn = inngest.createFunction(
         ) return { compilado: false };
 
         let ruta: string;
+        // Si los datos cambiaron desde la validación, `actualizar-documento` marca otra edición y se vuelve a validar y armar.
+        const datos = await obtenerDatosDocumento(formulacion.proyecto.id);
         try {
-          ruta = await armarPdf({ proyecto: formulacion.proyecto, formulacionId, documento: formulacion.documento, fecha: formulacion.createdAt, edicion });
+          ruta = await armarPdf({ proyecto: formulacion.proyecto, formulacionId, documento: formulacion.documento, datos, fecha: formulacion.createdAt, edicion });
         } catch (err) {
           // Volver a compilar el mismo documento daría lo mismo: se avisa y no se reintenta.
           if (err instanceof DocumentoNoCompilaError) {
@@ -90,7 +94,7 @@ export const recompilarDocumentoFn = inngest.createFunction(
           throw err;
         }
 
-        const { guardado, sobra } = await guardarPdfRearmado({ formulacionId, edicion, pdfPath: ruta });
+        const { guardado, sobra } = await guardarPdfRearmado({ formulacionId, edicion, pdfPath: ruta, datos });
         if (sobra) await borrarSinFallar(sobra);
         return { compilado: guardado, edicion };
       });

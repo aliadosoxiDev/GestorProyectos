@@ -3,7 +3,17 @@ import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, typ
 import { timestamps, usuario } from "./columnas";
 import { ESTADOS_FORMULACION_EN_PROCESO, estadoFormulacion } from "./enums";
 import type { SeveridadObservacion } from "./ideaciones";
+import type { ModeloMga } from "./modelos-mga";
+import type { Cronograma, Presupuesto } from "./presupuestos";
 import { proyectos } from "./proyectos";
+
+/**
+ * Las tablas que el código arma con los datos del proyecto y no redacta el
+ * agente (ver `features/formulacion/domain/vistas.ts`): la alineación, la
+ * población, los involucrados, el presupuesto, la cadena de valor, los
+ * productos con sus indicadores y el cronograma.
+ */
+export type VistaDocumento = "alineacion" | "poblacion" | "involucrados" | "presupuesto" | "cadena" | "productos" | "cronograma";
 
 /**
  * Un bloque del cuerpo del documento técnico. El agente entrega datos, no
@@ -16,7 +26,9 @@ export type BloqueDocumento =
   | { tipo: "lista"; items: string[] }
   | { tipo: "tabla"; titulo: string; columnas: string[]; filas: string[][]; fuente: string }
   /** Dónde va el árbol de problemas u objetivos del documento. */
-  | { tipo: "arbol"; cual: "problemas" | "objetivos" };
+  | { tipo: "arbol"; cual: "problemas" | "objetivos" }
+  /** Dónde van las tablas que arma el código con el modelo MGA o el presupuesto. Se resuelven al armar el PDF. */
+  | { tipo: "vista"; cual: VistaDocumento };
 
 /** Un apartado dentro de un capítulo: 2 es x.y, 3 es x.y.z y 4 es x.y.z.w. */
 export type ApartadoDocumento = { nivel: 2 | 3 | 4; titulo: string; bloques: BloqueDocumento[] };
@@ -45,6 +57,12 @@ export type DocumentoTecnico = {
   vacios: string[];
 };
 
+/**
+ * Los datos con que se resuelven las vistas, las cifras marcadas y los árboles
+ * del documento: el modelo MGA, el presupuesto y el cronograma vigentes.
+ */
+export type DatosDocumento = { modelo: ModeloMga | null; presupuesto: Presupuesto | null; cronograma: Cronograma | null };
+
 /** Una observación del validador sobre un capítulo del documento. */
 export type ObservacionFormulacion = {
   /** Id del capítulo, o `general` si toca a todo el documento. */
@@ -52,6 +70,11 @@ export type ObservacionFormulacion = {
   severidad: SeveridadObservacion;
   detalle: string;
   sugerencia: string;
+  /**
+   * `modelo`: la puso el código con la coherencia del modelo MGA. Se resuelve
+   * en el modelo, no redactando otra vez: no manda a corregir capítulos.
+   */
+  origen?: "modelo";
 };
 
 /** Lo que dijo el validador en su última revisión. Pasa si no hay observaciones de severidad alta. */
@@ -93,6 +116,12 @@ export const formulaciones = pgTable(
     edicionesDocumento: integer("ediciones_documento").notNull().default(0),
     /** De qué edición es el PDF. Si es menor que `edicionesDocumento`, el PDF no refleja el documento. */
     pdfDeEdicion: integer("pdf_de_edicion").notNull().default(0),
+    /**
+     * Los datos del modelo y del presupuesto con que se armó el PDF vigente. Al
+     * aprobar el documento quedan fijos: la fuente LaTeX que se descarga sale
+     * de aquí. Null en las formulaciones anteriores a los documentos desde los datos.
+     */
+    datos: jsonb("datos").$type<DatosDocumento>(),
     /** Por qué no se pudo volver a armar el PDF después de un cambio en su sitio. */
     errorPdf: text("error_pdf"),
     error: text("error"),

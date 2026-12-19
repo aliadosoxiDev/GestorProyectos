@@ -57,10 +57,12 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // reutiliza el visor de texto de la pantalla de requisitos.
   biblioteca: ["catalogos", "referencia", "requisitos"],
   // Agente formulador: lee la ficha y el expediente del proyecto, usa la
-  // biblioteca de referencia y arma el documento técnico en LaTeX. Las tablas de
-  // presupuesto y cronograma salen de los datos de Estructuración.
+  // biblioteca de referencia y arma el documento técnico en LaTeX. Las tablas,
+  // los árboles y las cifras clave salen del modelo MGA y del presupuesto de
+  // Estructuración, y la coherencia del modelo entra en la validación. Al
+  // aprobar el documento guarda una foto del modelo.
   // La elegibilidad del proyecto entra en la validación como observación del código.
-  formulacion: ["catalogos", "elegibilidad", "presupuesto", "proyectos", "referencia"],
+  formulacion: ["catalogos", "elegibilidad", "mga", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA.

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { requireUser } from "@/lib/auth";
 import { buscarCatalogoDnp } from "./data/buscar-catalogo-dnp";
 import { obtenerProductosDnp } from "./data/obtener-productos-dnp";
@@ -20,6 +21,7 @@ export async function actualizarModeloMga(input: z.input<typeof proyectoSchema>)
   await requireUser();
   const { proyectoId } = proyectoSchema.parse(input);
   const version = await armarModeloMga(proyectoId);
+  if (version !== null) await avisarDatosCambiados(proyectoId);
   refresh();
   return version === null ? { error: "Todavía no hay idea aprobada, documento técnico ni presupuesto de donde armarlo." } : null;
 }
@@ -31,6 +33,7 @@ export async function editarModeloMga(input: z.input<typeof editarSchema>): Prom
   const usuario = await requireUser();
   const { proyectoId, operaciones } = editarSchema.parse(input);
   const resultado = await editar(proyectoId, usuario.id, () => operaciones);
+  if (!resultado) await avisarDatosCambiados(proyectoId);
   refresh();
   return resultado;
 }
@@ -42,6 +45,7 @@ export async function fijarCifraModeloMga(input: z.input<typeof cifraSchema>): P
   const usuario = await requireUser();
   const { proyectoId, ruta, valor } = cifraSchema.parse(input);
   const resultado = await fijarCifra(proyectoId, usuario.id, ruta, valor);
+  if (!resultado) await avisarDatosCambiados(proyectoId);
   refresh();
   return resultado;
 }
@@ -62,6 +66,7 @@ export async function respaldarCifraModeloMga(input: z.input<typeof respaldarSch
   const usuario = await requireUser();
   const { proyectoId, ruta, versionId, orden } = respaldarSchema.parse(input);
   const resultado = await respaldarCifra(proyectoId, usuario.id, ruta, versionId, orden);
+  if (!resultado) await avisarDatosCambiados(proyectoId);
   refresh();
   return resultado;
 }

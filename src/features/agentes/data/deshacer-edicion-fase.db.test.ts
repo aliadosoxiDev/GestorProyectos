@@ -11,6 +11,7 @@ import {
   type CapituloDocumento,
   type DocumentoTecnico,
   type EdicionFase,
+  type FuenteCifra,
   type MensajeFase,
   type Presupuesto,
 } from "@/db/schema";
@@ -142,6 +143,41 @@ describe("cambios de Hugo en su sitio contra Postgres", () => {
     const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario });
     expect(deshecho.resultado).toBe("deshecha");
     expect(await precios()).toEqual([[null, null], [900, "equipo"], [350, "equipo"]]);
+  });
+
+  it("corrige cifras con valor solo si siguen como Hugo las leyó y al deshacer les devuelve su valor y su fuente", async () => {
+    const { usuario, proyectoId, par } = await preparar("formulacion");
+    const delEquipo = { origen: "equipo" as const, referencia: "Paula", fecha: "2026-12-14" };
+    const calculada = { origen: "calculado" as const, referencia: "SECOP", fecha: "2026-12-10" };
+    const partida = (id: string, valorUnitario: number, fuentePrecio: FuenteCifra = calculada) => ({
+      id, concepto: `Ítem ${id}`, unidad: "Global", valorUnitario, aplicaIva: true, flete: 0, cantidad: 1, cantidadEstimada: false, fuentePrecio, fuenteCantidad: null,
+    });
+    const presupuesto: Presupuesto = {
+      componentes: [{ id: "c1", nombre: "Estudios", partidas: [partida("p1", 100), partida("p2", 200)] }],
+      gerencia: null, interventoria: null, polizas: null, encargoFiduciario: null, porcentajeContingente: 0.05, fuenteContingente: null,
+    };
+    // El equipo cambió p2 mientras Hugo contestaba: Hugo la leyó en 200.
+    presupuesto.componentes[0].partidas[1] = partida("p2", 250, delEquipo);
+    await db.insert(presupuestos).values({ proyectoId, estado: "listo", presupuesto, cronograma: { actividades: [] }, version: 1 });
+
+    const delExpediente = (partidaId: string) => ({ origen: "expediente" as const, referencia: `Cotización ${partidaId}`, fecha: "2026-12-18" });
+    const cifra = (partidaId: string, valorAntes: number, valor: number) => ({
+      donde: { campo: "partida_precio", partidaId, valor },
+      etiqueta: `precio de Ítem ${partidaId}`,
+      antes: calculada,
+      valorAntes,
+      fuente: delExpediente(partidaId),
+    });
+    const { respuesta } = await par({ edicion: [{ tipo: "presupuesto", proyectoId, cifras: [cifra("p1", 100, 120), cifra("p2", 200, 210)] }] });
+
+    const precios = async () =>
+      (await db.select().from(presupuestos).where(eq(presupuestos.proyectoId, proyectoId)))[0].presupuesto!.componentes[0].partidas.map((p) => [p.valorUnitario, p.fuentePrecio?.origen ?? null]);
+    expect(await precios()).toEqual([[120, "expediente"], [250, "equipo"]]);
+    const [mensaje] = await db.select().from(mensajesFase).where(eq(mensajesFase.id, respuesta.id));
+    expect(mensaje.datos.edicion?.[0]).toMatchObject({ tipo: "presupuesto", cifras: [{ etiqueta: "precio de Ítem p1", valorAntes: 100 }] });
+
+    expect((await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario })).resultado).toBe("deshecha");
+    expect(await precios()).toEqual([[100, "calculado"], [250, "equipo"]]);
   });
 
   it("guarda el cambio del modelo MGA con la respuesta, no pisa un guardado del panel y lo deshace", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CapituloDocumento, EdicionFase } from "@/db/schema";
-import { aplicarOperacionesCapitulo, cambiosVigentes, mismoValor, notaDeEdicion, registroEdiciones } from "./edicion";
+import { aplicarOperacionesCapitulo, cambiosVigentes, etiquetaEdicion, mismoValor, notaDeEdicion, registroEdiciones } from "./edicion";
 
 const capitulo = (): CapituloDocumento => ({
   id: "justificacion",
@@ -136,6 +136,31 @@ describe("estimados del presupuesto en el registro", () => {
     const edicion: EdicionFase = { tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 100), cifra("p2", 200)] };
     expect(cambiosVigentes([{ edicion: [edicion] }], { evaluacionId: "e1" })).toEqual([]);
     expect(notaDeEdicion({ edicion: [edicion] })).toBe("(Hugo cambió 2 cifras estimadas del presupuesto (precio de p1, precio de p2).)");
+  });
+  it("una cifra corregida dos veces en el turno conserva el valor y la fuente que tenía al empezar", () => {
+    const r = registroEdiciones();
+    const delEquipo = { origen: "equipo" as const, referencia: "Paula", fecha: "2026-12-10" };
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [{ ...cifra("p1", 150), antes: delEquipo, valorAntes: 100 }] });
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [{ ...cifra("p1", 180), antes: fuente("SECOP"), valorAntes: 150 }] });
+    const [edicion] = r.todas();
+    expect(edicion.tipo === "presupuesto" && edicion.cifras).toEqual([{ ...cifra("p1", 180), antes: delEquipo, valorAntes: 100 }]);
+    expect(etiquetaEdicion(edicion)).toBe("una cifra corregida del presupuesto");
+  });
+
+  it("un estimado que después se corrige en el mismo turno sigue siendo un vacío para deshacer", () => {
+    const r = registroEdiciones();
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 150)] });
+    r.anotar({ tipo: "presupuesto", proyectoId: "x", cifras: [{ ...cifra("p1", 180), antes: fuente("SECOP"), valorAntes: 150 }] });
+    const [edicion] = r.todas();
+    expect(edicion.tipo === "presupuesto" && edicion.cifras[0]).toEqual(cifra("p1", 180));
+  });
+
+  it("nombra si las cifras se estimaron, se corrigieron o las dos", () => {
+    const corregida = { ...cifra("p2", 200), valorAntes: 100 };
+    expect(etiquetaEdicion({ tipo: "presupuesto", proyectoId: "x", cifras: [cifra("p1", 100), corregida] })).toBe("2 cifras cambiadas del presupuesto");
+    expect(etiquetaEdicion({ tipo: "presupuesto", proyectoId: "x", cifras: [corregida, { ...corregida, donde: { ...corregida.donde, partidaId: "p3" } }] })).toBe(
+      "2 cifras corregidas del presupuesto",
+    );
   });
 });
 

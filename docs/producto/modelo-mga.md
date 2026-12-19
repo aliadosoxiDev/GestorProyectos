@@ -175,10 +175,21 @@ observación alta y lo que queda por sustentar, una baja. El validador ya no lo 
 
 ## Fotos
 
-`versiones_modelo_mga` guarda una copia inmutable del modelo al declarar el proyecto listo para
-radicar (ver [Formulación](formulacion.md#declarar-listo-para-radicar)) y al moverlo a Radicado, con
-la versión, las fuentes y quién lo hizo. Si el proyecto no tenía modelo, se arma antes de la foto.
+`versiones_modelo_mga` guarda una copia inmutable del modelo al aprobar el documento técnico, al
+declarar el proyecto listo para radicar (ver [Formulación](formulacion.md#declarar-listo-para-radicar))
+y al moverlo a Radicado, con la versión, las fuentes y quién lo hizo. Si el proyecto no tenía modelo, se arma antes de la foto.
 Un fallo al tomarla queda en el registro y no deshace el cambio de estado.
+
+## Documentos desde el modelo
+
+- **Documento técnico.** Las tablas de alineación, población, involucrados, cadena de valor y
+  productos, los árboles y las cifras de la prosa salen del modelo al armar el PDF (ver
+  [Formulación](formulacion.md#documento-al-día-con-los-datos)). Un cambio en el modelo pone al día
+  el documento en revisión, y las observaciones de coherencia entran en su dictamen.
+- **Plantilla de requerimientos MGA.** Al llenarla, el código escribe con el modelo las hojas de
+  problemática, participantes, población, objetivos y cadena de valor encima de lo que haya puesto
+  Hugo (`features/formatos/domain/plantilla-mga.ts`). Lo que no cabe en las casillas de la
+  plantilla va a los pendientes del formato. Ver [Formatos](formatos.md).
 
 ## Dónde se ve
 

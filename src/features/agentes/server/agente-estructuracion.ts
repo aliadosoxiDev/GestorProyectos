@@ -9,14 +9,16 @@ import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { motivoParaNoArmar } from "@/features/presupuesto/server/lanzar-armado";
 import { aplicarEdicion, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
-import { vaciosDe } from "@/features/presupuesto/domain/vacios";
-import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
+import { cifrasDe, vaciosDe } from "@/features/presupuesto/domain/vacios";
+import { origenCifra, textoPresupuesto } from "@/features/presupuesto/texto-agentes";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
+import { corregirCifras } from "../domain/correcciones";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { enEtapa, motivoProyectoCerrado } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
 import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
+import { verificarCita } from "./cita-expediente";
 import type { registroAccion } from "./conversar-fase";
 
 /** Lo que Hugo hace con la evaluación y el presupuesto, en cualquier hilo del proyecto. */
@@ -27,9 +29,10 @@ export const TAREAS_ESTRUCTURACION = `Con el expediente, la evaluación y el pre
 - Proponer aprobar la evaluación con proponerAprobarEvaluacion: cuando el equipo te lo pide ("apruébala", "pasemos a formulación") o cuando la evaluación espera revisión, los obligatorios cumplen y el equipo está conforme. Queda como tarjeta y, al confirmarla una persona, el proyecto pasa a Formulación. Si algo lo impide (cifras estimadas sin confirmar), la herramienta te dice qué: explícalo y ofrece resolverlo.
 - Corregir un requisito con corregirRequisito: cuando el equipo muestra que el evaluador se equivocó en uno (leyó mal un soporte, no vio un documento, aplicó una condición que no es), en una evaluación que espera revisión. Antes revisa el requisito con leerRequisitos y el documento con leerDocumentoExpediente: corrige solo con lo que dicen los documentos, no con lo que el equipo cuenta que tiene. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Si cambiaron o llegaron varios soportes, mejor vuelve a evaluar.
 - Llenar vacíos del presupuesto con un estimado, con estimarCifras: solo cuando el equipo te lo pide en este hilo ("llénalo con un estimado", "pon un valor aproximado"). Primero mira los vacíos con vaciosPresupuesto. Después busca referencias: precios en internet (SECOP, Colombia Compra Eficiente, listas de precios oficiales de la región), lo que dicen el expediente y la ficha, y la norma de la biblioteca. Cada estimado lleva su base en una frase: la página o el proceso de donde sale el precio, o el supuesto de la cantidad ("12 sedes, una por cada institución que nombra la ficha"). Si no encuentras de dónde sacarlo, dilo y déjalo vacío: mejor un vacío que un número sin base. Solo llena vacíos: lo que ya tiene valor no lo cambias.
-- Evalúa, corrige un requisito o estima cifras solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas. Las tarjetas (armar, aprobar) sí las puedes dejar cuando son el siguiente paso claro: nada pasa hasta que una persona confirme.
+- Corregir cifras del presupuesto que ya tienen valor (o llenar un vacío con la cifra de un documento), con corregirCifras: cuando el equipo te dice la cifra correcta ("el precio del portátil es 3.200.000") o te pide corregirla con un documento del expediente. Primero mira las cifras con leerCifrasPresupuesto, que da su clave, valor y origen. Cada corrección lleva su fuente: la cita del documento (nombre exacto y frase literal de leerDocumentoExpediente en este turno, que traiga el número) o dichoPorEquipo si el equipo te dijo la cifra en el hilo. Lo que escribió el equipo no lo cambias salvo que el equipo te lo diga. Se guarda al terminar tu respuesta, el equipo lo puede deshacer y el documento técnico en revisión toma la cifra nueva.
+- Evalúa, corrige un requisito o cambia cifras solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas. Las tarjetas (armar, aprobar) sí las puedes dejar cuando son el siguiente paso claro: nada pasa hasta que una persona confirme.
 
-Fuera de los estimados que pide el equipo, no cambias las cifras del presupuesto: el equipo las corrige en la tabla. Cuando estimes, dile al equipo cuáles llenaste y que quedan marcadas en ámbar como estimadas: mientras haya una sin confirmar, el proyecto no pasa a Formulación ni sale el certificado de precios. Para confirmarla, el equipo la revisa en la tabla y la guarda, o escribe la cifra real.`;
+Por tu cuenta no cambias cifras del presupuesto: solo los estimados y las correcciones que el equipo pide o confirma, cada una con su fuente. Si encuentras en el expediente una cifra distinta de la que hay, cuéntale al equipo la diferencia con el documento y ofrece corregirla. Cuando estimes, dile al equipo cuáles llenaste y que quedan marcadas en ámbar como estimadas: mientras haya una sin confirmar, el proyecto no pasa a Formulación ni sale el certificado de precios. Para confirmarla, el equipo la revisa en la tabla y la guarda, o escribe la cifra real.`;
 
 const VEREDICTO: Record<string, string> = {
   cumple: "cumple",
@@ -117,6 +120,20 @@ export function seccionesEstructuracion(contexto: ContextoFase, corregidos: stri
 /** Cuántas cifras puede estimar Hugo en una llamada. */
 const MAX_CIFRAS_ESTIMADAS = 60;
 
+/** Cuántas cifras puede corregir Hugo en una llamada. */
+const MAX_CIFRAS_CORREGIDAS = 30;
+
+/** Cuántas cifras lista leerCifrasPresupuesto de una vez. */
+const MAX_CIFRAS_LISTADAS = 80;
+
+/** Minúsculas y sin tildes, para buscar una cifra por su nombre. */
+const normalizar = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+
 /** El presupuesto con los estimados que Hugo ya anotó en este turno. */
 function conEstimadosDelTurno(presupuesto: Presupuesto, cifras: CifraEstimadaFase[]): Presupuesto {
   return cifras.reduce((p, c) => aplicarEdicion(p, c.donde as unknown as EdicionEstimable, c.fuente) ?? p, presupuesto);
@@ -129,6 +146,8 @@ export function herramientasEstructuracion(
   ediciones: RegistroEdiciones,
   /** Donde quedan las lecturas del expediente del turno, para cotejar citas. Se comparte con las herramientas del modelo. */
   lecturas: Lectura[] = [],
+  /** Quien escribió el mensaje que Hugo contesta: una cifra que dice en el hilo queda como del equipo. */
+  autor: string | null = null,
 ) {
   const proyectoId = contexto.proyecto.id;
   const evaluacion = contexto.evaluacion;
@@ -292,7 +311,67 @@ export function herramientasEstructuracion(
           ...(rechazadas.length > 0 ? { rechazadas } : {}),
           aviso: `Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué estimaste y con qué base, y que debe confirmar los estimados en la tabla antes de ${
             enEtapa("estructuracion", contexto.proyecto.estado) ? "pasar a Formulación" : "declarar el proyecto listo"
-          }.${contexto.formulacion?.documento ? " El documento técnico tiene las tablas de antes: para llevar las cifras nuevas, propón redactarlo." : ""}`,
+          }.${contexto.formulacion?.estado === "esperando_revision" ? " El documento técnico en revisión toma las cifras nuevas: se vuelve a validar y a armar solo." : ""}`,
+        };
+      },
+    }),
+
+    leerCifrasPresupuesto: tool({
+      description:
+        "Lista las cifras del presupuesto que se pueden estimar o corregir (precios, cantidades, costeo de gerencia e interventoría, pólizas y fiducia) con su clave, qué son, en qué se miden, su valor y su origen. " +
+        "Con `buscar` trae solo las que nombran ese texto (un ítem, un componente, un rol). Úsala antes de corregirCifras.",
+      inputSchema: z.object({ buscar: z.string().max(100).optional().describe("Parte del nombre de la cifra, como 'portátil' o 'interventoría'.") }),
+      execute: async ({ buscar }) => {
+        const leido = presupuestoEstimable();
+        if ("error" in leido) return leido;
+        const texto = buscar ? normalizar(buscar) : "";
+        const cifras = cifrasDe(leido.presupuesto).filter((c) => !texto || normalizar(c.etiqueta).includes(texto));
+        if (cifras.length === 0) return { error: buscar ? `Ninguna cifra nombra «${buscar}».` : "El presupuesto no tiene cifras que se puedan corregir." };
+        const mostradas = cifras.slice(0, MAX_CIFRAS_LISTADAS);
+        return {
+          cifras: mostradas.map((c) => ({ clave: c.clave, cifra: c.etiqueta, medida: c.medida, valor: c.valor, origen: origenCifra(c.fuente) })),
+          ...(cifras.length > mostradas.length ? { aviso: `Hay ${cifras.length} cifras: usa buscar para ver las demás.` } : {}),
+        };
+      },
+    }),
+
+    corregirCifras: tool({
+      description:
+        "Cambia cifras del presupuesto en su sitio, con su fuente: una que ya tiene valor o un vacío cuya cifra trae un documento. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. " +
+        "Cada cifra lleva la clave de leerCifrasPresupuesto, el valor y su fuente: `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) o `dichoPorEquipo` si el equipo te la dijo en el hilo. " +
+        "Pesos sin IVA y sin separadores de miles. Porcentajes en fracción: 0.08 es 8 %. Úsala solo si el equipo pide o confirma la corrección.",
+      inputSchema: z.object({
+        cifras: z
+          .array(
+            z.object({
+              clave: z.string().describe("La clave de la cifra, tal como la da leerCifrasPresupuesto."),
+              valor: z.number().nonnegative(),
+              cita: z.object({ documento: z.string(), fragmento: z.string().max(500) }).optional(),
+              dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo esta cifra en el hilo."),
+              motivo: z.string().min(10).max(500).describe("Por qué cambia, en una frase: qué decía antes y qué dice el documento o el equipo."),
+            }),
+          )
+          .min(1)
+          .max(MAX_CIFRAS_CORREGIDAS),
+      }),
+      execute: async ({ cifras }) => {
+        const leido = presupuestoEstimable();
+        if ("error" in leido) return leido;
+        const { anotadas, rechazadas } = corregirCifras(leido.presupuesto, cifras, {
+          autor,
+          fecha: hoyEnColombia(),
+          verificar: (cita, numeros) => verificarCita(contexto.documentos, lecturas, cita, numeros),
+        });
+        if (anotadas.length === 0) return { error: `No se corrigió ninguna cifra. ${rechazadas.join(" ")}` };
+        const anotado = ediciones.anotar({ tipo: "presupuesto", proyectoId, cifras: anotadas });
+        if ("error" in anotado) return anotado;
+        return {
+          ok: true,
+          cambio: `${anotadas.length === 1 ? "una cifra" : `${anotadas.length} cifras`} del presupuesto`,
+          ...(rechazadas.length > 0 ? { rechazadas } : {}),
+          aviso: `Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué cifras cambiaste, de cuánto a cuánto y con qué fuente.${
+            contexto.formulacion?.estado === "esperando_revision" ? " El documento técnico en revisión toma las cifras nuevas: se vuelve a validar y a armar solo." : ""
+          }`,
         };
       },
     }),

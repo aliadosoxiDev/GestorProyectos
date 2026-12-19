@@ -1,4 +1,5 @@
 import "server-only";
+import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { obtenerFormulacion } from "../data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "../data/registrar-revision-formulacion";
@@ -23,7 +24,8 @@ export type DecisionDocumento = { aprobada: true; edicionRevisada: number; comen
 /**
  * Registra la decisión de una persona sobre el documento técnico: desde el
  * botón del panel o confirmando la propuesta de Hugo en el hilo. Aprobarlo
- * exige el dictamen favorable de la edición vigente y no mueve el proyecto.
+ * exige el dictamen favorable de la edición vigente, no mueve el proyecto y
+ * deja una foto del modelo MGA con que se armó (los datos del PDF quedan en la formulación).
  * Pedir ajustes lo deja rechazado y lanza otra formulación que parte de él.
  * Devuelve el motivo si no se pudo.
  */
@@ -47,6 +49,10 @@ export async function revisarDocumento({
     revisorId,
   });
   if (!registrada) return "El documento cambió o ya fue revisado. Revisa el PDF vigente antes de volver a decidir.";
+
+  if (decision.aprobada) {
+    await fotografiarModeloMga(formulacion.proyectoId, "aprobar_formulacion", revisorId, `Documento técnico aprobado en la edición ${decision.edicionRevisada}.`);
+  }
 
   if (!decision.aprobada && (await obtenerEstadoProyecto(formulacion.proyectoId)) === "en_formulacion") {
     await lanzarFormulacion({ proyectoId: formulacion.proyectoId, iniciadaPor: revisorId, indicaciones: decision.comentario, basadaEn: formulacion.id });

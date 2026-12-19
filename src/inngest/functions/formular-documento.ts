@@ -9,12 +9,11 @@ import { marcarFormulacionFallida } from "@/features/formulacion/data/marcar-for
 import { obtenerInsumosFormulacion } from "@/features/formulacion/data/obtener-insumos-formulacion";
 import type { SalidaGrupo } from "@/features/formulacion/schemas";
 import { redactarGrupo, RespuestaCortadaError } from "@/features/formulacion/server/agente-formulador";
-import { huellaDocumento } from "@/features/formulacion/domain/huella-documento";
 import { PROPORCION_REFERENCIA, revisarDocumento } from "@/features/formulacion/server/revisar-documento";
 import { armarPdf } from "@/features/formulacion/server/armar-pdf";
 import { CompiladorNoConfiguradoError, DocumentoNoCompilaError } from "@/lib/documentos/compilador-latex";
 import { huellasInsumos, insumosCambiados, mensajeInsumosCambiados } from "@/features/formulacion/domain/huella-insumos";
-import { conDatosDeEstructuracion } from "@/features/formulacion/presupuesto";
+import { conVistas } from "@/features/formulacion/vistas";
 import { contextoFormulacion } from "@/features/formulacion/server/contexto";
 import {
   armarDocumento,
@@ -27,7 +26,7 @@ import {
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { formulacionSolicitada } from "../events";
+import { datosProyectoCambiados, formulacionSolicitada } from "../events";
 
 type Redaccion = { salida: SalidaGrupo; modelo: string; omitidos: string[]; usage: ConsumoFormulacion };
 type Revision = { validacion: ValidacionFormulacion; usage: ConsumoFormulacion };
@@ -110,8 +109,8 @@ export const formularDocumentoFn = inngest.createFunction(
             ronda,
             hilo,
           });
-          // Las tablas de presupuesto y cronograma y la duración salen de Estructuración, no del modelo.
-          return { ...r, salida: conDatosDeEstructuracion(r.salida, datos.presupuesto), omitidos: contexto.omitidos };
+          // Las tablas que salen del modelo MGA y del presupuesto, y la duración, las pone el código.
+          return { ...r, salida: conVistas(r.salida, datos.datos), omitidos: contexto.omitidos };
         } catch (err) {
           if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof RespuestaCortadaError) {
             throw new NonRetriableError(err.message);
@@ -194,12 +193,13 @@ export const formularDocumentoFn = inngest.createFunction(
     }
 
     const final = documento;
-    const pdfPath = await step.run("compilar", async () => {
+    const compilado = await step.run("compilar", async () => {
       await avanzar({ estado: "compilando" });
-      // El documento ya quedó redactado con una sola versión: aquí no se compara.
-      const { proyecto } = await leerInsumos();
+      // El documento ya quedó redactado con una sola versión: aquí no se compara. Las vistas y las
+      // cifras van con los datos de ahora: si cambiaron desde la validación, `actualizar-documento` lo revalida.
+      const { proyecto, datos } = await leerInsumos();
       try {
-        return await armarPdf({ proyecto, formulacionId, documento: final });
+        return { pdfPath: await armarPdf({ proyecto, formulacionId, documento: final, datos }), datos };
       } catch (err) {
         if (err instanceof DocumentoNoCompilaError || err instanceof CompiladorNoConfiguradoError) {
           throw new NonRetriableError(err.message);
@@ -213,15 +213,18 @@ export const formularDocumentoFn = inngest.createFunction(
       const guardada = await guardarFormulacion({
         formulacionId,
         documento: final,
-        validacion: { ...validacion!, huella: huellaDocumento(final) },
+        validacion: validacion!,
         rondas: ronda,
         modelo: planteamiento.modelo,
         omitidos: planteamiento.omitidos,
-        pdfPath,
+        pdfPath: compilado.pdfPath,
+        datos: compilado.datos,
         consumo: { entrada: suma("entrada"), salida: suma("salida"), cacheLectura: suma("cacheLectura"), cacheEscritura: suma("cacheEscritura") },
       });
       if (!guardada) throw new NonRetriableError(`La formulación ${formulacionId} ya no está en proceso`);
     });
+    // Si el modelo o el presupuesto cambiaron mientras se redactaba, el documento se revalida con los de ahora.
+    await step.sendEvent("revisar-datos", datosProyectoCambiados.create({ proyectoId }));
 
     return { formulacionId, rondas: ronda, pasa: validacion!.pasa, hilo };
   },

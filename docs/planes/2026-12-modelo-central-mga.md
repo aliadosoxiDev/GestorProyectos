@@ -199,7 +199,7 @@ Desde la fase 4, cada entregable se arma desde el modelo y no lo redacta un agen
 | Entregable | Qué pone el código | Qué escribe Hugo |
 |---|---|---|
 | Documento técnico | Árboles, cadena de valor, población, tablas de presupuesto, cronograma, riesgos, indicadores y cifras (marcadores) | Justificación, diagnóstico, descripción de alternativas, análisis |
-| Plantilla de requerimientos MGA (Excel) | Todas sus hojas | Nada. Deja de llenarla un agente |
+| Plantilla de requerimientos MGA (Excel) | Todas sus hojas (en la fase 4, las que el modelo cubre) | Nada. Deja de llenarla un agente (en la fase 4 sigue con las hojas que el modelo no cubre) |
 | Matriz de riesgos | Desde `riesgos` | Nada |
 | Resumen para MGA Web y PIIP | Una vista con los campos en el orden de las pantallas, para copiar | Nada |
 
@@ -300,6 +300,29 @@ Cada fase deja algo usable y se puede detener ahí.
     equipo decide. Es la regla de la sincronización, sin una propuesta guardada aparte.
   - Quedan para después la función de Inngest que sugiere respaldos al entrar un documento y la
     cita que migra entre versiones (pasos 6 del plan de marco lógico).
+
+- **Fase 4, hecha el 18 de diciembre de 2026.** El documento técnico guarda bloques `vista` y
+  marcadores de cifras que se resuelven con el modelo, el presupuesto y el cronograma al armar el
+  PDF, al descargar la fuente y al validar (`features/formulacion/vistas.ts`). Un cambio en el
+  modelo o en el presupuesto pone al día el documento en revisión (`actualizar-documento`), la
+  coherencia del modelo entra en el dictamen y se toma la foto al aprobar. La plantilla de
+  requerimientos MGA toma del modelo la problemática, los participantes, la población, los
+  objetivos y la cadena de valor (ver [Formulación](../producto/formulacion.md#documento-al-día-con-los-datos)
+  y [Modelo MGA](../producto/modelo-mga.md#documentos-desde-el-modelo)). Diferencias con lo escrito arriba:
+  - **Riesgos e indicadores del objetivo general siguen escritos por agentes.** El modelo no tiene
+    riesgos hasta la fase 6: la matriz de riesgos y el capítulo de riesgos los siguen escribiendo
+    el llenador y el formulador.
+  - **La plantilla MGA no es toda del código.** Nombre del proyecto, plan de desarrollo,
+    alternativa, análisis técnico y localización los sigue llenando Hugo con la idea, porque el
+    modelo no los guarda o la plantilla pide datos que no tiene (región, centro poblado, factores
+    de localización). Tampoco se rehace sola al cambiar el modelo: el equipo usa *Volver a llenar*.
+  - **El árbol de objetivos es mixto.** El centro y los medios directos salen del modelo. Los fines
+    y los medios indirectos los escribe el formulador, porque el modelo no los guarda.
+  - **Las observaciones de coherencia van al dictamen sin mandar a redactar otra vez.** Se
+    corrigen en el modelo y el documento toma el cambio solo.
+  - **El dictamen se compara con el documento resuelto.** Su huella es la del documento con los
+    datos, así un cambio de datos deja el dictamen atrasado sin tocar el documento guardado. La
+    formulación guarda en `datos` con qué datos se armó su PDF.
 
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados

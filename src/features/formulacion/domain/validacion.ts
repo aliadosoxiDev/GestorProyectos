@@ -14,7 +14,8 @@ export function dictamen(salida: { resumen: string; observaciones: ObservacionFo
   return { ...salida, pasa: !salida.observaciones.some((o) => o.severidad === "alta") };
 }
 
-const serias = (validacion: ValidacionFormulacion) => validacion.observaciones.filter((o) => o.severidad !== "baja");
+/** Lo que el formulador puede corregir: las observaciones altas y medias que no son del modelo MGA. */
+const serias = (validacion: ValidacionFormulacion) => validacion.observaciones.filter((o) => o.severidad !== "baja" && o.origen !== "modelo");
 
 /**
  * Grupos que se vuelven a redactar: los que tienen un capítulo con
@@ -66,7 +67,7 @@ export function cambiosDelHilo(nuevo: SalidaGrupo, previo: SalidaGrupo): ParteDe
  */
 export function observacionesDelGrupo(validacion: ValidacionFormulacion, grupo: Grupo, { hiloCambiado = false } = {}): string {
   const propias = validacion.observaciones.filter(
-    (o) => o.capitulo === "general" || (grupo.capitulos as readonly string[]).includes(o.capitulo),
+    (o) => o.origen !== "modelo" && (o.capitulo === "general" || (grupo.capitulos as readonly string[]).includes(o.capitulo)),
   );
   const lineas = propias.map((o) => `- [${o.severidad}] ${o.capitulo}: ${o.detalle} Qué cambiar: ${o.sugerencia}`);
   if (propias.length === 0) lineas.push("No hay observaciones sobre estos capítulos.");

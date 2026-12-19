@@ -92,7 +92,7 @@ export function herramientasProyecto(
   const lecturas: Lectura[] = [];
   return {
     ...herramientasFormulacion(contexto, registro, ediciones),
-    ...herramientasEstructuracion(contexto, registro, ediciones, lecturas),
+    ...herramientasEstructuracion(contexto, registro, ediciones, lecturas, autor),
     ...herramientasModelo({ contexto, ediciones, lecturas, autor }),
   };
 }

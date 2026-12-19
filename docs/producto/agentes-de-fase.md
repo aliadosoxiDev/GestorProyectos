@@ -102,7 +102,7 @@ el índice de la biblioteca.
 
 | Etapa | Contexto | Herramientas |
 |---|---|---|
-| Estructuración (`server/agente-estructuracion.ts`) | la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
+| Estructuración (`server/agente-estructuracion.ts`) | la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `leerCifrasPresupuesto`, `corregirCifras`, `evaluarExpediente`, `armarPresupuesto` |
 | Formulación (`server/agente-formulacion.ts`) | el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar) | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
@@ -205,13 +205,26 @@ revisión y el equipo lo puede deshacer.
   certificado de precios no se descarga. El equipo la confirma guardándola en la tabla, igual o con
   la cifra real, y queda como del equipo. Al volver a armar, un estimado se queda solo donde la
   corrida nueva dejó el vacío (`conservarEstimados`).
+- **Cifras corregidas del presupuesto** (`leerCifrasPresupuesto`, `corregirCifras`): cuando el
+  equipo le dice a Hugo la cifra correcta o le pide corregirla con un documento del expediente.
+  Hugo lista las cifras con su valor y su origen y cambia las que hagan falta, cada una con su
+  fuente: la cita de un documento del proyecto, que el código verifica como en el modelo MGA (que
+  esté en lo que Hugo leyó en ese turno y traiga el número, también como porcentaje), o que el
+  equipo la dijo en el hilo, y entonces queda como del equipo a nombre de quien escribió. Sin fuente
+  no cambia nada, y una cifra que escribió el equipo solo cambia si el equipo lo dice: si el
+  documento trae otra, Hugo cuenta la diferencia y el equipo decide. Las reglas están en
+  `features/agentes/domain/correcciones.ts`. La corrección guarda el valor y la fuente de antes, y
+  bajo la respuesta se ve la cifra de antes tachada junto a la nueva.
 
 Los cambios no se guardan mientras Hugo escribe: quedan en un registro del turno
 (`registroEdiciones`) y lo que Hugo vuelve a leer ya los trae. `agregarMensajeFase` los aplica en la
 misma transacción que guarda la respuesta (`data/cambiar-en-sitio.ts`), solo si la formulación o la
-evaluación sigue en revisión y el capítulo o el requisito está como Hugo lo leyó. Los estimados van
-cifra por cifra: se llena lo que sigue vacío y, al deshacer, vuelve al vacío lo que sigue como lo
-dejó Hugo, sin depender de una revisión abierta. Si no, la
+evaluación sigue en revisión y el capítulo o el requisito está como Hugo lo leyó. Las cifras del
+presupuesto van una por una: se cambia lo que sigue como Hugo lo leyó (vacío para un estimado, con
+su valor y su fuente para una corrección) y, al deshacer, vuelve a como estaba lo que sigue como lo
+dejó Hugo, sin depender de una revisión abierta. Si Hugo cambia la misma cifra dos veces en un
+turno, deshacer vuelve a lo que había antes del primer cambio. Un cambio en el presupuesto o en el
+modelo MGA pone al día el [documento técnico en revisión](formulacion.md#documento-al-día-con-los-datos). Si no, la
 respuesta se guarda con un aviso de que el cambio no quedó. Una respuesta detenida o descartada no
 cambia nada.
 
@@ -238,7 +251,6 @@ Mientras el dictamen o el PDF van atrasados, el panel oculta la aprobación y `r
 
 ## Pendiente
 
-Revalidar solo los capítulos cambiados, reevaluar un requisito con el evaluador sin repetir la
-evaluación completa, y que Hugo corrija una cifra del presupuesto que ya tiene valor (hoy solo llena
-vacíos con estimados que pide el equipo). Ver [Agentes de fase con
+Revalidar solo los capítulos cambiados y reevaluar un requisito con el evaluador sin repetir la
+evaluación completa. Ver [Agentes de fase con
 hilos](../planes/2026-12-agentes-de-fase-con-hilos.md).

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CapituloDocumento } from "@/db/schema";
 import { GRUPOS, IDS_CAPITULOS, type Grupo } from "./domain/capitulos";
 
 /** Lo que pide la persona al lanzar una formulación o al pedir ajustes. */
@@ -123,8 +124,9 @@ export function salidaDelGrupo(salida: SalidaFormulador, grupo: Grupo): SalidaGr
   };
 }
 
+/** Los capítulos llevan los bloques del documento: además de lo que escribe el formulador, las vistas que pone el código (`conVistas`). */
 export type SalidaGrupo = {
-  capitulos: { id: string; bloques: z.infer<typeof bloqueSchema>[]; apartados: z.infer<typeof apartadoSchema>[] }[];
+  capitulos: CapituloDocumento[];
   vacios: string[];
   nombreCorto?: string;
   duracionMeses?: number | null;

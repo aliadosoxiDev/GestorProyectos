@@ -59,14 +59,20 @@ export async function armarModeloMgaSinBloquear(proyectoId: string): Promise<voi
 }
 
 /**
- * Foto inmutable del modelo al declarar el proyecto listo o al radicarlo. Si
- * todavía no tenía modelo, lo arma antes con lo que haya. Un fallo queda en
- * el registro y no deshace el cambio de estado, que ya ocurrió.
+ * Foto inmutable del modelo al aprobar el documento técnico, al declarar el
+ * proyecto listo o al radicarlo. Si todavía no tenía modelo, lo arma antes
+ * con lo que haya. Un fallo queda en el registro y no deshace la aprobación
+ * ni el cambio de estado, que ya ocurrieron.
  */
-export async function fotografiarModeloMga(proyectoId: string, motivo: MotivoVersionModelo, creadaPor: string | null): Promise<void> {
+export async function fotografiarModeloMga(
+  proyectoId: string,
+  motivo: MotivoVersionModelo,
+  creadaPor: string | null,
+  nota: string | null = null,
+): Promise<void> {
   try {
     if (!(await obtenerModeloMga(proyectoId))) await armarModeloMga(proyectoId);
-    await registrarVersionModeloMga({ proyectoId, motivo, creadaPor });
+    await registrarVersionModeloMga({ proyectoId, motivo, creadaPor, nota });
   } catch (err) {
     console.error(`fotografiarModeloMga: no se pudo guardar la foto (${motivo}):`, err);
   }

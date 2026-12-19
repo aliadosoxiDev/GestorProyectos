@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
-import type { CifraEstimadaFase, EdicionFase, Hilo, MensajeFase } from "@/db/schema";
+import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
@@ -479,8 +479,8 @@ function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"
 const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.tipo === "requisito" ? e.evaluacionId : null);
 
 /** Un estimado como lo lee el equipo: en pesos, en porcentaje o como número, según la cifra. */
-function valorEstimado(c: CifraEstimadaFase): string {
-  const { campo, valor } = c.donde;
+/** Una cifra del presupuesto como se lee en la tabla: pesos, porcentaje o cantidad. */
+function formatoCifra(campo: string, valor: number): string {
   if (campo === "equipo_administracion" || campo === "equipo_utilidad") return porcentaje(valor);
   if (campo === "partida_cantidad" || campo === "integrante_meses" || campo === "fiducia_meses" || campo === "equipo_factor") {
     return valor.toLocaleString("es-CO", { maximumFractionDigits: 2 });
@@ -530,7 +530,18 @@ function CambiosDeHugo({
                     <li key={n} className="text-slate-600 dark:text-slate-300">
                       <span className="flex flex-wrap gap-x-1.5">
                         <span className="first-letter:uppercase">{c.etiqueta}</span>
-                        <span className="font-medium tabular-nums text-amber-700 dark:text-amber-300">{valorEstimado(c)}</span>
+                        {c.valorAntes !== undefined && (
+                          <span className="tabular-nums text-slate-400 line-through dark:text-slate-500">{formatoCifra(c.donde.campo, c.valorAntes)}</span>
+                        )}
+                        <span
+                          className={
+                            c.fuente.origen === "estimado"
+                              ? "font-medium tabular-nums text-amber-700 dark:text-amber-300"
+                              : "font-medium tabular-nums text-slate-800 dark:text-slate-100"
+                          }
+                        >
+                          {formatoCifra(c.donde.campo, c.donde.valor)}
+                        </span>
                       </span>
                       {c.fuente.referencia && <span className="block text-slate-400 dark:text-slate-500">{c.fuente.referencia}</span>}
                     </li>

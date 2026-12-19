@@ -3,8 +3,9 @@ import { CAPITULOS, type Capitulo } from "./domain/capitulos";
 import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
 
 /**
- * Convierte el documento técnico que redactó el agente (datos) en la fuente
- * LaTeX que compila el servicio con la clase `hugo`. Todo el texto pasa por
+ * Convierte el documento técnico que redactó el agente, ya resuelto con los
+ * datos del proyecto (`documentoConDatos`), en la fuente LaTeX que compila el
+ * servicio con la clase `hugo`. Todo el texto pasa por
  * `escaparLatex`: lo único que el modelo decide es el contenido, nunca un
  * comando de TeX.
  */
@@ -102,6 +103,9 @@ function bloque(b: BloqueDocumento, arboles: Arboles): string {
       const datos = b.cual === "problemas" ? arboles.arbolProblemas : arboles.arbolObjetivos;
       return datos ? arbol(b.cual, datos) : "";
     }
+    // Llega resuelta en tablas (`documentoConDatos`): si no, no hay datos con que armarla.
+    case "vista":
+      return "";
   }
 }
 

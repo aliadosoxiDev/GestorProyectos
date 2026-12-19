@@ -519,6 +519,13 @@
       "when": 1797643067542,
       "tag": "0073_wide_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797650385333,
+      "tag": "0074_gray_spencer_smythe",
+      "breakpoints": true
     }
   ]
 }

@@ -20,8 +20,11 @@ import {
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
+import { textoModelo } from "@/features/mga/texto-agentes";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
+import { capituloPorId } from "../domain/capitulos";
+import { MARCADORES, VISTAS, vistasDisponibles } from "../vistas";
 
 /** Sin modalidad elegida se parte de la primera línea de trabajo de Aliados Oxi. */
 const MODALIDAD_POR_DEFECTO = "oxi_reconstruccion" as const;
@@ -46,8 +49,8 @@ export function textoProyecto(p: Proyecto): string {
 
 /**
  * El presupuesto y el cronograma de Estructuración. Las tablas de los dos
- * capítulos y la duración las pone el código (ver `conDatosDeEstructuracion`):
- * el modelo escribe el texto alrededor con las mismas cifras.
+ * capítulos y la duración las pone el código (ver `conVistas`): el modelo
+ * escribe el texto alrededor con las mismas cifras.
  */
 export function textoPresupuestoFormulacion({ proyecto, idea, presupuesto }: Pick<InsumosFormulacion, "proyecto" | "idea" | "presupuesto">): string {
   if (!presupuesto) {
@@ -59,6 +62,28 @@ export function textoPresupuestoFormulacion({ proyecto, idea, presupuesto }: Pic
     "Las tablas de los capítulos presupuesto y cronograma las pone el código con estos datos, después del texto que escribas en el capítulo: no escribas tablas en esos dos capítulos y no repitas en prosa cada fila. La duración del proyecto también la fija el cronograma.",
     textoPresupuesto({ ...presupuesto, opcion: proyecto.opcion, fase: proyecto.fase, costoEstimado: idea?.costoEstimado?.rango ?? null }),
   ].join("\n");
+}
+
+/**
+ * El modelo MGA, que es la fuente de verdad del proyecto, con las tablas que
+ * pone el código y los marcadores de cifras (ver `vistas.ts`). El formulador
+ * escribe la prosa sobre él.
+ */
+export function textoModeloFormulacion({ datos }: Pick<InsumosFormulacion, "datos">): string {
+  const vistas = vistasDisponibles(datos).filter((v) => v !== "presupuesto" && v !== "cronograma");
+  const marcadores = Object.entries(MARCADORES).map(([nombre, que]) => `- {{${nombre}}}: ${que}`);
+  return [
+    textoModelo(datos.modelo, []),
+    datos.modelo
+      ? "El modelo MGA es el proyecto como datos y manda sobre la idea y el expediente: el problema, las causas, los efectos, los objetivos, la población, los sitios y la cadena de valor del documento son estos, con los mismos textos. El árbol de problemas, el objetivo general y los objetivos específicos del documento los pone el código desde aquí: entrega los árboles iguales a los del modelo. Los ids entre corchetes son del sistema: no los copies al documento."
+      : "",
+    vistas.length > 0
+      ? `Tablas que pone el código con el modelo, después del texto que escribas en su capítulo (no escribas tablas en esos capítulos ni repitas cada fila en prosa):\n${vistas.map((v) => `- ${capituloPorId(VISTAS[v].capitulo)?.titulo ?? VISTAS[v].capitulo}: ${VISTAS[v].nombre}`).join("\n")}`
+      : "",
+    `=== CIFRAS MARCADAS ===\nEstas cifras no las escribes: pon el marcador tal cual y el código pone el valor vigente del modelo o del presupuesto, o "por confirmar" si falta. Así el documento dice lo mismo que el modelo aunque cambie después. No pongas ningún otro marcador.\n${marcadores.join("\n")}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** La idea aprobada y la evaluación del expediente, que fijan el hilo del documento. */
@@ -140,7 +165,7 @@ export async function contextoFormulacion(
       ...expediente,
       {
         type: "text",
-        text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}\n\n${textoPresupuestoFormulacion(insumos)}`,
+        text: `${textoProyecto(proyecto)}\n\n${textoAntecedentes(insumos)}\n\n${textoPresupuestoFormulacion(insumos)}\n\n${textoModeloFormulacion(insumos)}`,
         providerOptions: CACHE,
       },
     ],

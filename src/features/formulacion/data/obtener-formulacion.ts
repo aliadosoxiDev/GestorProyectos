@@ -9,6 +9,6 @@ export async function obtenerFormulacion(formulacionId: string, proyectoId?: str
     where: proyectoId
       ? and(eq(formulaciones.id, formulacionId), eq(formulaciones.proyectoId, proyectoId))
       : eq(formulaciones.id, formulacionId),
-    columns: { id: true, proyectoId: true, estado: true, pdfPath: true, documento: true, createdAt: true, edicionesDocumento: true, pdfDeEdicion: true, validacion: true },
+    columns: { id: true, proyectoId: true, estado: true, pdfPath: true, documento: true, datos: true, createdAt: true, edicionesDocumento: true, pdfDeEdicion: true, validacion: true },
   });
 }
