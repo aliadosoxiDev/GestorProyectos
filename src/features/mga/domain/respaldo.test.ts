@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coincidencias, extractoConNumero, formasDeNumero, fragmentoTraeNumero, palabrasClave, respaldoAlEditar } from "./respaldo";
+import { citaDesdeFuente, coincidencias, extractoConNumero, formasDeNumero, fragmentoTraeNumero, palabrasClave, respaldoAlEditar } from "./respaldo";
 
 describe("respaldo de una cifra", () => {
   it("reconoce las formas usuales de un número", () => {
@@ -38,5 +38,31 @@ describe("extractoConNumero", () => {
     const palabras = palabrasClave(["la población objetivo", "Estudiantes de primaria"]);
     expect(palabras).toEqual(["poblacion", "objetivo", "estudiantes", "primaria"]);
     expect(coincidencias("La POBLACIÓN de estudiantes", palabras)).toBe(2);
+  });
+});
+
+describe("citaDesdeFuente", () => {
+  const fragmento = (documento: string, texto: string, pagina = 1) => ({ versionId: `v-${documento}`, documentoId: `d-${documento}`, documento, pagina, texto });
+  const fragmentos = [
+    fragmento("Certificación de matrícula.pdf", "Encabezado de la certificación."),
+    fragmento("Certificación de matrícula.pdf", "La institución tiene 387 estudiantes matriculados.", 2),
+    fragmento("Acta de reunión.pdf", "Asistieron 387 personas."),
+  ];
+
+  it("cita el documento que nombra la fuente cuando trae el número", () => {
+    expect(citaDesdeFuente("Certificación de matrícula, Secretaría de Educación", 387, fragmentos)).toEqual({
+      documentoId: "d-Certificación de matrícula.pdf",
+      versionId: "v-Certificación de matrícula.pdf",
+      documento: "Certificación de matrícula.pdf",
+      pagina: 2,
+      fragmento: "La institución tiene 387 estudiantes matriculados.",
+    });
+  });
+
+  it("sin documento nombrado, con el número en otro lado o con dos documentos, no hay cita", () => {
+    expect(citaDesdeFuente("SIMAT 2026", 387, fragmentos)).toBeNull();
+    expect(citaDesdeFuente("Certificación de matrícula", 400, fragmentos)).toBeNull();
+    expect(citaDesdeFuente("Certificación de matrícula y Acta de reunión", 387, fragmentos)).toBeNull();
+    expect(citaDesdeFuente(null, 387, fragmentos)).toBeNull();
   });
 });

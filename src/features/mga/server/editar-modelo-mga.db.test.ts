@@ -1,8 +1,10 @@
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { fragmentosDocumento, modelosMga, textosDocumento } from "@/db/schema";
+import { fragmentosDocumento, ideaciones, modelosMga, textosDocumento } from "@/db/schema";
 import { crearDocumentoConVersion, crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { perfilBase } from "@test/fixtures/perfil-idea";
+import { armarModeloMga } from "./armar-modelo-mga";
 import { armarModelo } from "../domain/armado";
 import { candidatosRespaldo, editarModeloMga, fijarCifra, respaldarCifra } from "./editar-modelo-mga";
 
@@ -94,5 +96,27 @@ describe("edición del modelo desde el panel contra Postgres", () => {
     // Si la cifra cambia, el mismo fragmento ya no la respalda.
     await fijarCifra(proyectoId, usuario, ruta, 400);
     expect(await respaldarCifra(proyectoId, usuario, ruta, elegido.versionId, elegido.orden)).toEqual({ error: expect.stringContaining("no trae el número 400") });
+  });
+
+  it("al armar desde la idea, la población queda con fuente si el documento que nombró Hugo trae la cifra", async () => {
+    const usuario = await crearUsuario();
+    const proyecto = await crearProyecto({ estado: "expediente" });
+    await documentoConFragmentos(proyecto.id, "Certificación de matrícula.pdf", [{ pagina: 3, texto: "La sede tiene 387 estudiantes matriculados." }]);
+    const idea = async (fuente: string) =>
+      db.insert(ideaciones).values({
+        proyectoId: proyecto.id,
+        iniciadaPor: usuario,
+        estado: "aprobada",
+        perfil: { ...perfilBase, poblacion: { descripcion: "Estudiantes", cantidad: 387, fuente } },
+      });
+    const objetivo = async () => (await db.select().from(modelosMga).where(eq(modelosMga.proyectoId, proyecto.id)))[0].modelo.identificacion.poblacion.objetivo;
+
+    await idea("SIMAT 2026");
+    await armarModeloMga(proyecto.id);
+    expect((await objetivo()).respaldo).toEqual({ tipo: "sin_respaldo", nota: "SIMAT 2026" });
+
+    await idea("Certificación de matrícula de la Secretaría");
+    await armarModeloMga(proyecto.id);
+    expect((await objetivo()).respaldo).toMatchObject({ tipo: "con_fuente", cita: { documento: "Certificación de matrícula.pdf", pagina: 3 } });
   });
 });

@@ -281,6 +281,26 @@ Cada fase deja algo usable y se puede detener ahí.
     quedan por sustentar, no se adivinan. La meta de un indicador contra las cantidades del
     presupuesto espera a que haya indicadores.
 
+- **Fase 3, hecha el 18 de diciembre de 2026.** Operaciones sobre el modelo
+  (`features/mga/domain/operaciones.ts`) que usan Hugo y el panel. Hugo lee y cambia el modelo
+  desde cualquier hilo con `leerModeloMga`, `cambiarModeloMga` y `fijarDatoModelo`, con deshacer, y
+  una cifra queda con fuente solo si el código comprueba que la cita está en lo leído y trae el
+  número. El panel se edita en su sitio, con respaldo en un clic desde los fragmentos del
+  expediente. **Modelo MGA coherente** ya bloquea y se suma **Cifras clave del modelo con
+  respaldo** (ver [Modelo MGA](../producto/modelo-mga.md)). Diferencias con lo escrito arriba:
+  - **El ideador no propone sobre el modelo.** Sigue entregando `PerfilIdea` y el modelo se arma al
+    aprobar la idea. Lo que cambia es que la población que trae queda con fuente cuando la fuente
+    que escribió nombra un documento del expediente que trae la cifra (`citaDesdeFuente`). Que el
+    ideador escriba directo sobre el modelo exige armarlo antes de aprobar la idea y cambiar la
+    salida del ideador. Se retoma si el piloto muestra que el perfil y el modelo se contradicen.
+  - **Volver a armar conserva lo editado** que sigue teniendo sentido (vínculos, códigos,
+    indicadores, sitios y cifras fijadas), pero no lo agregado a mano que no sale de ninguna fuente.
+    El panel lo advierte antes.
+  - **Hugo no pisa lo confirmado ni lo que tiene fuente**: si encuentra otra cifra, la cuenta y el
+    equipo decide. Es la regla de la sincronización, sin una propuesta guardada aparte.
+  - Quedan para después la función de Inngest que sugiere respaldos al entrar un documento y la
+    cita que migra entre versiones (pasos 6 del plan de marco lógico).
+
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados
 aprobados, devueltos y rechazados de **dos o tres tipologías** y no de las catorce líneas. La

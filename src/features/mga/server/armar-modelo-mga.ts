@@ -1,10 +1,13 @@
 import "server-only";
 import type { MotivoVersionModelo } from "@/db/schema";
+import type { ModeloMga } from "@/db/schema/modelos-mga";
+import { buscarFragmentosConNumero } from "../data/buscar-fragmentos-con-numero";
 import { guardarModeloMga } from "../data/guardar-modelo-mga";
 import { obtenerFuentesModelo } from "../data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "../data/obtener-modelo-mga";
 import { registrarVersionModeloMga } from "../data/registrar-version-modelo-mga";
-import { armarModelo, fuentesDe, hayFuentes } from "../domain/armado";
+import { armarModelo, fuentesDe, hayFuentes, type FuentesArmado } from "../domain/armado";
+import { citaDesdeFuente, formasDeNumero } from "../domain/respaldo";
 
 /**
  * Arma o vuelve a armar el modelo MGA con lo que ya existe del proyecto (la
@@ -18,7 +21,7 @@ export async function armarModeloMga(proyectoId: string): Promise<number | null>
     const [fuentes, actual] = await Promise.all([obtenerFuentesModelo(proyectoId), obtenerModeloMga(proyectoId)]);
     if (!fuentes || (!actual && !hayFuentes(fuentes))) return null;
 
-    const modelo = armarModelo(fuentes, actual?.modelo ?? null, new Date());
+    const modelo = await respaldarPoblacionDeLaIdea(proyectoId, armarModelo(fuentes, actual?.modelo ?? null, new Date()), fuentes);
     const resultado = await guardarModeloMga({
       proyectoId,
       modelo,
@@ -29,6 +32,22 @@ export async function armarModeloMga(proyectoId: string): Promise<number | null>
     if (resultado.guardado) return resultado.version;
   }
   throw new Error("El modelo MGA cambió mientras se armaba. Intenta de nuevo.");
+}
+
+/**
+ * La población objetivo que trae la idea queda con fuente si Hugo nombró en
+ * ella un documento del expediente y ese documento trae la cifra como número
+ * suelto (`citaDesdeFuente`). Lo comprueba el código: si no, sigue sin
+ * respaldo con la fuente como nota.
+ */
+async function respaldarPoblacionDeLaIdea(proyectoId: string, modelo: ModeloMga, fuentes: FuentesArmado): Promise<ModeloMga> {
+  const objetivo = modelo.identificacion.poblacion.objetivo;
+  const fuente = fuentes.idea?.perfil.poblacion.fuente ?? null;
+  if (objetivo.valor === null || objetivo.respaldo.tipo !== "sin_respaldo" || !fuente) return modelo;
+  const cita = citaDesdeFuente(fuente, objetivo.valor, await buscarFragmentosConNumero(proyectoId, formasDeNumero(objetivo.valor)));
+  if (!cita) return modelo;
+  const poblacion = { ...modelo.identificacion.poblacion, objetivo: { ...objetivo, respaldo: { tipo: "con_fuente" as const, cita } } };
+  return { ...modelo, identificacion: { ...modelo.identificacion, poblacion } };
 }
 
 /**

@@ -33,7 +33,7 @@ Lo que se calcula no se guarda: valor total, árboles, regionalización y costos
 |---|---|
 | Problema, causas y efectos | Árbol de problemas del documento técnico (la última formulación aprobada o, si no hay, la última con documento). Sin documento, de la idea aprobada, todas como directas |
 | Objetivo general y específicos | Árbol de objetivos o, sin él, la idea aprobada |
-| Población objetivo y alineación | La idea aprobada. La cantidad queda sin respaldo, con la fuente que escribió Hugo como nota |
+| Población objetivo y alineación | La idea aprobada. Si la fuente que escribió Hugo nombra un documento del expediente y ese documento trae la cifra como número suelto, la cantidad queda con fuente, con el fragmento y la página (`citaDesdeFuente`). Si no, queda sin respaldo con esa fuente como nota |
 | Sitios | Uno por municipio del proyecto, sin beneficiarios |
 | Productos | Un producto por componente del presupuesto, con las actividades del cronograma de ese componente. Sin presupuesto, los productos de la idea |
 

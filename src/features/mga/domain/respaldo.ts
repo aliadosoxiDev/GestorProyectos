@@ -1,4 +1,4 @@
-import type { Dato, Respaldo } from "@/db/schema/modelos-mga";
+import type { CitaRespaldo, Dato, Respaldo } from "@/db/schema/modelos-mga";
 import type { ValorMagnitud } from "./operaciones";
 
 /**
@@ -96,3 +96,29 @@ export const NOMBRE_RESPALDO: Record<Respaldo["tipo"], string> = {
   confirmado: "confirmado",
   sin_respaldo: "sin respaldo",
 };
+
+/** Un fragmento del expediente con su documento, como lo trae `buscarFragmentosConNumero`. */
+export type FragmentoExpediente = { versionId: string; documentoId: string; documento: string; pagina: number | null; texto: string };
+
+const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
+
+/**
+ * La cita que respalda una cifra que Hugo sacó de un documento del expediente
+ * y nombró en texto libre (la fuente de la población en la idea): el documento
+ * cuyo nombre aparece en esa fuente, si es uno solo, y el primer fragmento suyo
+ * que trae el número suelto. Null si la fuente no nombra un documento del
+ * expediente o el documento no trae la cifra: entonces no hay respaldo.
+ */
+export function citaDesdeFuente(fuente: string | null, numero: number, fragmentos: readonly FragmentoExpediente[]): CitaRespaldo | null {
+  if (!fuente) return null;
+  const texto = normalizar(fuente);
+  const nombrados = [...new Set(fragmentos.map((f) => f.documentoId))].filter((id) => {
+    const nombre = normalizar(sinExtension(fragmentos.find((f) => f.documentoId === id)!.documento)).trim();
+    return nombre.length >= 5 && texto.includes(nombre);
+  });
+  if (nombrados.length !== 1) return null;
+  const fragmento = fragmentos.find((f) => f.documentoId === nombrados[0] && fragmentoTraeNumero(f.texto, numero));
+  const extracto = fragmento && extractoConNumero(fragmento.texto, numero);
+  if (!fragmento || !extracto) return null;
+  return { documentoId: fragmento.documentoId, versionId: fragmento.versionId, documento: fragmento.documento, pagina: fragmento.pagina, fragmento: extracto };
+}
