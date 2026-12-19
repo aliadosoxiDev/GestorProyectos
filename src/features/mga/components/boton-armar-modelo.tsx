@@ -5,12 +5,20 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { BOTON_AGENTE, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { actualizarModeloMga } from "../actions";
 
-/** Arma el modelo o lo vuelve a armar con las fuentes vigentes. Conserva ids y lo que una persona fijó. */
+/** Arma el modelo o lo vuelve a armar con las fuentes vigentes. Conserva ids y lo editado que sigue teniendo sentido. */
 export function BotonArmarModelo({ proyectoId, primeraVez }: { proyectoId: string; primeraVez: boolean }) {
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const armar = () => {
+    if (
+      !primeraVez &&
+      !window.confirm(
+        "Volver a armar trae otra vez la idea, los árboles y el presupuesto. Conserva las cifras fijadas, los sitios, los vínculos, los códigos y los indicadores de lo que sigue, pero lo que se agregó a mano y no sale de ninguna fuente (una causa o un producto nuevo) se pierde. ¿Seguir?",
+      )
+    ) {
+      return;
+    }
     setError(null);
     iniciar(async () => {
       try {

@@ -22,6 +22,10 @@ export async function obtenerVistaModelo(proyectoId: string) {
     fila,
     versiones,
     hayFuentes: fuentes ? hayFuentes(fuentes) : false,
+    /** Municipios de la ficha, para los sitios. */
+    municipios: fuentes?.proyecto.municipios ?? [],
+    /** Componentes del presupuesto, para atar un producto al que lo costea. */
+    componentes: (fuentes?.presupuesto?.presupuesto?.componentes ?? []).map((c) => ({ id: c.id, nombre: c.nombre })),
     desactualizado: Boolean(fila && fuentes && fuentesCambiaron(fila.fuentes, fuentesDe(fuentes))),
     coherencia: fila
       ? revisarCoherencia(fila.modelo, {

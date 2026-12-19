@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formasDeNumero, fragmentoTraeNumero, respaldoAlEditar } from "./respaldo";
+import { coincidencias, extractoConNumero, formasDeNumero, fragmentoTraeNumero, palabrasClave, respaldoAlEditar } from "./respaldo";
 
 describe("respaldo de una cifra", () => {
   it("reconoce las formas usuales de un número", () => {
@@ -21,5 +21,22 @@ describe("respaldo de una cifra", () => {
     const dato = { valor: 387, respaldo: { tipo: "con_fuente" as const, cita }, actualizadoPor: null, actualizadoEn: "" };
     expect(respaldoAlEditar(dato, 387, "u1")).toEqual({ tipo: "confirmado", por: "u1", cita });
     expect(respaldoAlEditar(dato, 400, "u1")).toEqual({ tipo: "confirmado", por: "u1", cita: null });
+  });
+});
+
+describe("extractoConNumero", () => {
+  it("corta en espacios alrededor del número y junta los espacios", () => {
+    const texto = `${"Lorem ipsum ".repeat(30)}La sede tiene\n387 estudiantes matriculados en 2026. ${"Dolor sit amet ".repeat(30)}`;
+    const extracto = extractoConNumero(texto, 387, 40)!;
+    expect(extracto).toContain("La sede tiene 387 estudiantes");
+    expect(extracto.startsWith(" ")).toBe(false);
+    expect(extracto.length).toBeLessThan(100);
+    expect(extractoConNumero("Son 1.387 personas", 387)).toBeNull();
+  });
+
+  it("ordena por las palabras clave sin tildes", () => {
+    const palabras = palabrasClave(["la población objetivo", "Estudiantes de primaria"]);
+    expect(palabras).toEqual(["poblacion", "objetivo", "estudiantes", "primaria"]);
+    expect(coincidencias("La POBLACIÓN de estudiantes", palabras)).toBe(2);
   });
 });

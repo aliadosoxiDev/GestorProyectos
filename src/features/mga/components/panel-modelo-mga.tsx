@@ -1,14 +1,26 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
-import type { Dato, ModeloMga, NodoArbolMga, ProductoMga, Respaldo } from "@/db/schema/modelos-mga";
+import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-mga";
 import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
 import { BotonArmarModelo } from "./boton-armar-modelo";
+import {
+  AgregarSitio,
+  AgregarTexto,
+  BotonQuitar,
+  CifraModelo,
+  CodigoDnp,
+  EdicionModelo,
+  EditorVinculos,
+  SelectorSimple,
+  TextoEditable,
+} from "./edicion-modelo";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
 const SUBTITULO = "text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400";
 const VACIO = "text-sm text-slate-400 italic dark:text-slate-500";
+const DETALLE = "text-xs text-slate-500 dark:text-slate-400";
 
 const MOTIVOS = { declarar_listo: "Al declararlo listo", radicar: "Al radicarlo" } as const;
 const INSTRUMENTOS = {
@@ -21,10 +33,11 @@ const INSTRUMENTOS = {
 const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operacion: "Operación" } as const;
 
 /**
- * El modelo MGA del proyecto, de solo lectura: identificación, sitios y cadena
- * de valor, cada cifra con su respaldo. Se arma desde la idea aprobada, los
- * árboles del documento técnico y el presupuesto. `editable` permite volver a
- * armarlo cuando una fuente cambió.
+ * El modelo MGA del proyecto: identificación, sitios y cadena de valor, cada
+ * cifra con su respaldo. Se arma desde la idea aprobada, los árboles del
+ * documento técnico y el presupuesto. Con `editable`, el equipo lo cambia en
+ * su sitio (textos, vínculos, códigos, cifras y su respaldo) y lo vuelve a
+ * armar cuando una fuente cambió.
  */
 export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: string; vista: VistaModelo; editable: boolean }) {
   const { fila, versiones, desactualizado } = vista;
@@ -44,36 +57,39 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
 
   const { modelo } = fila;
   return (
-    <div className="space-y-4">
-      <div className={`${TARJETA} flex flex-wrap items-start justify-between gap-3`}>
-        <div className="min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
-          <p>
-            Versión {fila.version}, actualizada el {formatoFechaCorta(fila.updatedAt)}. Armada con {fuentesTexto(fila.fuentes)}.
-          </p>
-          {versiones.length > 0 && (
-            <p className="flex flex-wrap gap-x-3">
-              {versiones.map((v) => (
-                <span key={v.id}>
-                  Foto {MOTIVOS[v.motivo].toLowerCase()} (versión {v.version}, {formatoFechaCorta(v.creadaEn)})
-                </span>
-              ))}
+    <EdicionModelo proyectoId={proyectoId} editable={editable}>
+      <div className="space-y-4">
+        <div className={`${TARJETA} flex flex-wrap items-start justify-between gap-3`}>
+          <div className="min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+            <p>
+              Versión {fila.version}, actualizada el {formatoFechaCorta(fila.updatedAt)}. Armada con {fuentesTexto(fila.fuentes)}.
+              {editable && " Cambia cualquier texto, vínculo o cifra en su sitio, o pídeselo a Hugo en el hilo."}
             </p>
-          )}
-          {desactualizado && (
-            <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-              <CircleAlert size={14} className="shrink-0" />
-              La idea, el documento técnico o el presupuesto cambiaron después del último armado.
-            </p>
-          )}
+            {versiones.length > 0 && (
+              <p className="flex flex-wrap gap-x-3">
+                {versiones.map((v) => (
+                  <span key={v.id}>
+                    Foto {MOTIVOS[v.motivo].toLowerCase()} (versión {v.version}, {formatoFechaCorta(v.creadaEn)})
+                  </span>
+                ))}
+              </p>
+            )}
+            {desactualizado && (
+              <p className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+                <CircleAlert size={14} className="shrink-0" />
+                La idea, el documento técnico o el presupuesto cambiaron después del último armado.
+              </p>
+            )}
+          </div>
+          {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
         </div>
-        {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
-      </div>
 
-      <Coherencia observaciones={vista.coherencia} />
-      <Identificacion modelo={modelo} />
-      <Sitios modelo={modelo} />
-      <CadenaValor modelo={modelo} />
-    </div>
+        <Coherencia observaciones={vista.coherencia} />
+        <Identificacion modelo={modelo} />
+        <Sitios modelo={modelo} municipios={vista.municipios} />
+        <CadenaValor modelo={modelo} componentes={vista.componentes} />
+      </div>
+    </EdicionModelo>
   );
 }
 
@@ -119,7 +135,7 @@ function Coherencia({ observaciones }: { observaciones: ObservacionModelo[] }) {
             <CircleAlert size={14} className={`mt-0.5 shrink-0 ${SEVERIDAD[o.severidad].color}`} aria-label={SEVERIDAD[o.severidad].texto} />
             <div className="min-w-0 text-sm">
               <p className="text-slate-800 dark:text-slate-200">{o.detalle}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{o.sugerencia}</p>
+              <p className={DETALLE}>{o.sugerencia}</p>
             </div>
           </li>
         ))}
@@ -130,6 +146,7 @@ function Coherencia({ observaciones }: { observaciones: ObservacionModelo[] }) {
 
 function Identificacion({ modelo }: { modelo: ModeloMga }) {
   const { problema, causas, efectos, poblacion, objetivoGeneral, objetivosEspecificos, alineacion } = modelo.identificacion;
+  const directas = causas.filter((c) => c.padreId === null).map((c) => ({ id: c.id, texto: c.texto }));
   const textoCausa = new Map(causas.map((c) => [c.id, c.texto]));
   return (
     <div className={`${TARJETA} space-y-5`}>
@@ -137,43 +154,56 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
 
       <div className="space-y-1">
         <p className={SUBTITULO}>Problema central</p>
-        {problema.enunciado ? <p className="text-sm text-slate-800 dark:text-slate-200">{problema.enunciado}</p> : <p className={VACIO}>Sin enunciar</p>}
-        <FilaDato
-          etiqueta="Magnitud"
-          dato={problema.magnitud}
-          valor={(m) => `${m.cantidad.toLocaleString("es-CO")} ${m.unidad} en ${m.anio}`}
-        />
+        <p className="text-sm text-slate-800 dark:text-slate-200">
+          <TextoEditable texto={problema.enunciado} vacio="Sin enunciar" etiqueta="el problema central" multilinea operacion={(texto) => ({ op: "texto", campo: "problema", texto })} />
+        </p>
+        <CifraModelo etiqueta="Magnitud" ruta={{ dato: "magnitud" }} dato={problema.magnitud} formato={{ tipo: "magnitud" }} />
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Arbol titulo="Causas" nodos={causas} />
-        <Arbol titulo="Efectos" nodos={efectos} />
+        <Arbol titulo="Causas" arbol="causas" nodos={causas} />
+        <Arbol titulo="Efectos" arbol="efectos" nodos={efectos} />
       </div>
 
       <div className="space-y-2">
         <p className={SUBTITULO}>Objetivos</p>
-        {objetivoGeneral ? <p className="text-sm text-slate-800 dark:text-slate-200">{objetivoGeneral}</p> : <p className={VACIO}>Sin objetivo general</p>}
+        <p className="text-sm text-slate-800 dark:text-slate-200">
+          <TextoEditable texto={objetivoGeneral} vacio="Sin objetivo general" etiqueta="el objetivo general" multilinea operacion={(texto) => ({ op: "texto", campo: "objetivoGeneral", texto })} />
+        </p>
         {objetivosEspecificos.length === 0 ? (
           <p className={VACIO}>Sin objetivos específicos</p>
         ) : (
           <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-800 dark:text-slate-200">
             {objetivosEspecificos.map((o) => (
               <li key={o.id}>
-                {o.texto}
-                <span className="block text-xs text-slate-500 dark:text-slate-400">
-                  {o.causaIds.length > 0 ? `Atiende ${o.causaIds.map((id) => `"${textoCausa.get(id) ?? id}"`).join(", ")}` : "Sin causa vinculada"}
+                <span className="flex items-start gap-1">
+                  <TextoEditable texto={o.texto} vacio="Sin texto" etiqueta="el objetivo" operacion={(texto) => ({ op: "cambiarObjetivo", id: o.id, texto })} className="min-w-0 flex-1" />
+                  <BotonQuitar id={o.id} que={`el objetivo "${o.texto}"`} aviso="Sus productos quedan sin objetivo." />
+                </span>
+                <span className={`block ${DETALLE}`}>
+                  <EditorVinculos
+                    etiqueta="Causas directas que atiende"
+                    multiple
+                    opciones={directas}
+                    seleccion={o.causaIds}
+                    operacion={(causaIds) => ({ op: "cambiarObjetivo", id: o.id, causaIds })}
+                    resumen={o.causaIds.length > 0 ? `Atiende ${o.causaIds.map((id) => `"${textoCausa.get(id) ?? id}"`).join(", ")}` : "Sin causa vinculada"}
+                  />
                 </span>
               </li>
             ))}
           </ol>
         )}
+        <AgregarTexto etiqueta="Agregar objetivo específico" operacion={(texto) => ({ op: "agregarObjetivo", texto, causaIds: [] })} />
       </div>
 
       <div className="space-y-1">
         <p className={SUBTITULO}>Población</p>
-        {poblacion.descripcion && <p className="text-sm text-slate-800 dark:text-slate-200">{poblacion.descripcion}</p>}
-        <FilaDato etiqueta="Afectada" dato={poblacion.afectada} valor={personas} />
-        <FilaDato etiqueta="Objetivo" dato={poblacion.objetivo} valor={personas} />
+        <p className="text-sm text-slate-800 dark:text-slate-200">
+          <TextoEditable texto={poblacion.descripcion} vacio="Sin describir" etiqueta="la descripción de la población" operacion={(texto) => ({ op: "texto", campo: "poblacion", texto })} />
+        </p>
+        <CifraModelo etiqueta="Afectada" ruta={{ dato: "poblacion_afectada" }} dato={poblacion.afectada} formato={{ tipo: "numero", sufijo: "personas" }} />
+        <CifraModelo etiqueta="Objetivo" ruta={{ dato: "poblacion_objetivo" }} dato={poblacion.objetivo} formato={{ tipo: "numero", sufijo: "personas" }} />
       </div>
 
       <div className="space-y-1">
@@ -183,21 +213,34 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
         ) : (
           <ul className="space-y-1 text-sm text-slate-800 dark:text-slate-200">
             {alineacion.map((a) => (
-              <li key={a.id}>
-                <span className="font-medium">{INSTRUMENTOS[a.instrumento]}.</span> {a.programa}
+              <li key={a.id} className="flex items-start gap-1">
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">
+                    <SelectorSimple
+                      etiqueta="Instrumento"
+                      valor={a.instrumento}
+                      opciones={Object.entries(INSTRUMENTOS).map(([valor, texto]) => ({ valor, texto }))}
+                      operacion={(instrumento) => ({ op: "cambiarAlineacion", id: a.id, instrumento: instrumento as keyof typeof INSTRUMENTOS })}
+                    />
+                    .
+                  </span>{" "}
+                  <TextoEditable texto={a.programa} vacio="Sin programa" etiqueta="el programa" operacion={(programa) => ({ op: "cambiarAlineacion", id: a.id, programa })} />
+                </span>
+                <BotonQuitar id={a.id} que="esta alineación" />
               </li>
             ))}
           </ul>
         )}
+        <AgregarTexto etiqueta="Agregar alineación" operacion={(programa) => ({ op: "agregarAlineacion", instrumento: "municipal", programa, meta: null })} />
       </div>
     </div>
   );
 }
 
-const personas = (n: number) => `${n.toLocaleString("es-CO")} personas`;
-
-function Arbol({ titulo, nodos }: { titulo: string; nodos: NodoArbolMga[] }) {
+function Arbol({ titulo, arbol, nodos }: { titulo: string; arbol: "causas" | "efectos"; nodos: NodoArbolMga[] }) {
   const directos = nodos.filter((n) => n.padreId === null);
+  const singular = arbol === "causas" ? "causa" : "efecto";
+  const articulo = arbol === "causas" ? "la causa" : "el efecto";
   return (
     <div className="space-y-1">
       <p className={SUBTITULO}>{titulo}</p>
@@ -209,24 +252,34 @@ function Arbol({ titulo, nodos }: { titulo: string; nodos: NodoArbolMga[] }) {
             const hijos = nodos.filter((n) => n.padreId === d.id);
             return (
               <li key={d.id}>
-                {d.texto}
-                {hijos.length > 0 && (
-                  <ul className="mt-1 list-[circle] space-y-0.5 pl-5 text-slate-600 dark:text-slate-300">
-                    {hijos.map((h) => (
-                      <li key={h.id}>{h.texto}</li>
-                    ))}
-                  </ul>
-                )}
+                <span className="flex items-start gap-1">
+                  <TextoEditable texto={d.texto} vacio="Sin texto" etiqueta={articulo} operacion={(texto) => ({ op: "cambiarNodo", id: d.id, texto })} className="min-w-0 flex-1" />
+                  <BotonQuitar id={d.id} que={`${articulo} "${d.texto}"`} aviso={hijos.length > 0 ? "Se lleva sus indirectas." : undefined} />
+                </span>
+                <ul className="mt-1 list-[circle] space-y-0.5 pl-5 text-slate-600 dark:text-slate-300">
+                  {hijos.map((h) => (
+                    <li key={h.id}>
+                      <span className="flex items-start gap-1">
+                        <TextoEditable texto={h.texto} vacio="Sin texto" etiqueta={articulo} operacion={(texto) => ({ op: "cambiarNodo", id: h.id, texto })} className="min-w-0 flex-1" />
+                        <BotonQuitar id={h.id} que={`${articulo} "${h.texto}"`} />
+                      </span>
+                    </li>
+                  ))}
+                  <li className="list-none">
+                    <AgregarTexto etiqueta={arbol === "causas" ? "Agregar causa indirecta" : "Agregar efecto indirecto"} operacion={(texto) => ({ op: "agregarNodo", arbol, texto, padreId: d.id })} />
+                  </li>
+                </ul>
               </li>
             );
           })}
         </ul>
       )}
+      <AgregarTexto etiqueta={`Agregar ${singular} ${arbol === "causas" ? "directa" : "directo"}`} operacion={(texto) => ({ op: "agregarNodo", arbol, texto, padreId: null })} />
     </div>
   );
 }
 
-function Sitios({ modelo }: { modelo: ModeloMga }) {
+function Sitios({ modelo, municipios }: { modelo: ModeloMga; municipios: string[] }) {
   return (
     <div className={`${TARJETA} space-y-3`}>
       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Sitios de intervención</h3>
@@ -236,23 +289,36 @@ function Sitios({ modelo }: { modelo: ModeloMga }) {
         <ul className="divide-y divide-slate-100 dark:divide-white/5">
           {modelo.sitios.map((s) => (
             <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
-              <span className="text-sm text-slate-800 dark:text-slate-200">
-                {s.nombre}
-                {s.nombre !== s.municipio && <span className="text-slate-500 dark:text-slate-400">, {s.municipio}</span>}
-                {s.codigoOficial && <span className="text-slate-500 dark:text-slate-400"> (código {s.codigoOficial})</span>}
+              <span className="flex items-start gap-1 text-sm text-slate-800 dark:text-slate-200">
+                <span>
+                  <TextoEditable texto={s.nombre} vacio="Sin nombre" etiqueta="el nombre del sitio" operacion={(nombre) => ({ op: "cambiarSitio", id: s.id, nombre })} />
+                  {s.nombre !== s.municipio && <span className="text-slate-500 dark:text-slate-400">, {s.municipio}</span>}
+                  <span className={`ml-2 ${DETALLE}`}>
+                    <TextoEditable
+                      texto={s.codigoOficial ?? ""}
+                      prefijo="Código"
+                      vacio="Sin código oficial"
+                      etiqueta="el código oficial del sitio"
+                      operacion={(codigo) => ({ op: "cambiarSitio", id: s.id, codigoOficial: codigo.trim() || null })}
+                    />
+                  </span>
+                </span>
+                <BotonQuitar id={s.id} que={`el sitio ${s.nombre}`} aviso="Sale de los productos que van a él." />
               </span>
-              <FilaDato etiqueta="Beneficiarios" dato={s.beneficiarios} valor={personas} />
+              <CifraModelo etiqueta="Beneficiarios" ruta={{ dato: "beneficiarios", id: s.id }} dato={s.beneficiarios} formato={{ tipo: "numero", sufijo: "personas" }} />
             </li>
           ))}
         </ul>
       )}
+      <AgregarSitio municipios={municipios} />
     </div>
   );
 }
 
-function CadenaValor({ modelo }: { modelo: ModeloMga }) {
+function CadenaValor({ modelo, componentes }: { modelo: ModeloMga; componentes: { id: string; nombre: string }[] }) {
   const { productos } = modelo.preparacion;
-  const sitios = new Map(modelo.sitios.map((s) => [s.id, s.nombre]));
+  const objetivos = modelo.identificacion.objetivosEspecificos.map((o) => ({ id: o.id, texto: o.texto }));
+  const sitios = modelo.sitios.map((s) => ({ id: s.id, texto: s.nombre === s.municipio ? s.nombre : `${s.nombre}, ${s.municipio}` }));
   const grupos = [
     ...modelo.identificacion.objetivosEspecificos.map((o) => ({ id: o.id, titulo: o.texto, productos: productos.filter((p) => p.objetivoId === o.id) })),
     { id: "sin-objetivo", titulo: "Sin objetivo vinculado", productos: productos.filter((p) => p.objetivoId === null) },
@@ -272,31 +338,71 @@ function CadenaValor({ modelo }: { modelo: ModeloMga }) {
             ) : (
               <ul className="space-y-3">
                 {g.productos.map((p) => (
-                  <Producto key={p.id} producto={p} sitios={sitios} />
+                  <Producto key={p.id} producto={p} objetivos={objetivos} sitios={sitios} componentes={componentes} />
                 ))}
               </ul>
             )}
           </div>
         ))
       )}
+      <AgregarTexto
+        etiqueta="Agregar producto"
+        operacion={(nombre) => ({ op: "agregarProducto", nombre, objetivoId: null, codigoDnp: null, unidad: null, sitioIds: [], componenteId: null })}
+      />
     </div>
   );
 }
 
-function Producto({ producto, sitios }: { producto: ProductoMga; sitios: Map<string, string> }) {
-  const detalles = [
-    producto.codigoDnp ? `Código DNP ${producto.codigoDnp}` : "Sin código DNP",
-    producto.unidad ? `Unidad ${producto.unidad}` : null,
-    producto.componenteId ? "Costeado en el presupuesto" : "Sin componente del presupuesto",
-    producto.sitioIds.length > 0 ? `En ${producto.sitioIds.map((id) => sitios.get(id) ?? id).join(", ")}` : "Sin sitio",
-  ].filter((d): d is string => Boolean(d));
+function Producto({
+  producto,
+  objetivos,
+  sitios,
+  componentes,
+}: {
+  producto: ProductoMga;
+  objetivos: { id: string; texto: string }[];
+  sitios: { id: string; texto: string }[];
+  componentes: { id: string; nombre: string }[];
+}) {
+  const nombreSitio = new Map(sitios.map((s) => [s.id, s.texto]));
+  const objetivo = objetivos.find((o) => o.id === producto.objetivoId);
   return (
     <li className="rounded-xl border border-slate-200 p-3 dark:border-white/10">
-      <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{producto.nombre}</p>
-      <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-        {detalles.map((d) => (
-          <span key={d}>{d}</span>
-        ))}
+      <p className="flex items-start gap-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+        <TextoEditable texto={producto.nombre} vacio="Sin nombre" etiqueta="el nombre del producto" operacion={(nombre) => ({ op: "cambiarProducto", id: producto.id, nombre })} className="min-w-0 flex-1" />
+        <BotonQuitar id={producto.id} que={`el producto "${producto.nombre}"`} aviso="Se lleva sus indicadores y actividades." />
+      </p>
+      <p className={`mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 ${DETALLE}`}>
+        <CodigoDnp codigo={producto.codigoDnp} operacion={(codigoDnp) => ({ op: "cambiarProducto", id: producto.id, codigoDnp })} />
+        <EditorVinculos
+          etiqueta="Objetivo específico que atiende"
+          multiple={false}
+          opciones={objetivos}
+          seleccion={producto.objetivoId ? [producto.objetivoId] : []}
+          operacion={([objetivoId]) => ({ op: "cambiarProducto", id: producto.id, objetivoId: objetivoId ?? null })}
+          resumen={objetivo ? "Objetivo atado" : "Sin objetivo"}
+        />
+        <TextoEditable
+          texto={producto.unidad ?? ""}
+          prefijo="Unidad"
+          vacio="Sin unidad"
+          etiqueta="la unidad del producto"
+          operacion={(unidad) => ({ op: "cambiarProducto", id: producto.id, unidad: unidad.trim() || null })}
+        />
+        <SelectorSimple
+          etiqueta="Componente del presupuesto que lo costea"
+          valor={producto.componenteId ?? ""}
+          opciones={[{ valor: "", texto: "Sin componente del presupuesto" }, ...componentes.map((c) => ({ valor: c.id, texto: `Costeado en ${c.nombre}` }))]}
+          operacion={(componenteId) => ({ op: "cambiarProducto", id: producto.id, componenteId: componenteId || null })}
+        />
+        <EditorVinculos
+          etiqueta="Sitios donde se entrega"
+          multiple
+          opciones={sitios}
+          seleccion={producto.sitioIds}
+          operacion={(sitioIds) => ({ op: "cambiarProducto", id: producto.id, sitioIds })}
+          resumen={producto.sitioIds.length > 0 ? `En ${producto.sitioIds.map((id) => nombreSitio.get(id) ?? id).join(", ")}` : "Sin sitio"}
+        />
       </p>
       <div className="mt-2 grid gap-3 md:grid-cols-2">
         <div className="space-y-1">
@@ -304,15 +410,33 @@ function Producto({ producto, sitios }: { producto: ProductoMga; sitios: Map<str
           {producto.indicadores.length === 0 ? (
             <p className={VACIO}>Sin indicadores</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-2">
               {producto.indicadores.map((i) => (
                 <li key={i.id} className="text-sm text-slate-800 dark:text-slate-200">
-                  {i.nombre}
-                  <FilaDato etiqueta="Meta" dato={i.meta} valor={(n) => `${n.toLocaleString("es-CO")}${i.unidad ? ` ${i.unidad}` : ""}`} />
+                  <span className="flex items-start gap-1">
+                    <TextoEditable texto={i.nombre} vacio="Sin nombre" etiqueta="el nombre del indicador" operacion={(nombre) => ({ op: "cambiarIndicador", id: i.id, nombre })} className="min-w-0 flex-1" />
+                    <BotonQuitar id={i.id} que={`el indicador "${i.nombre}"`} />
+                  </span>
+                  <span className={`flex flex-wrap gap-x-3 ${DETALLE}`}>
+                    <CodigoDnp
+                      codigo={i.codigoDnp}
+                      codigoProducto={producto.codigoDnp}
+                      operacion={(codigoDnp, nombre) => ({ op: "cambiarIndicador", id: i.id, codigoDnp, ...(nombre && !i.nombre.trim() ? { nombre } : {}) })}
+                    />
+                    <TextoEditable
+                      texto={i.unidad ?? ""}
+                      prefijo="Unidad"
+                      vacio="Sin unidad"
+                      etiqueta="la unidad del indicador"
+                      operacion={(unidad) => ({ op: "cambiarIndicador", id: i.id, unidad: unidad.trim() || null })}
+                    />
+                  </span>
+                  <CifraModelo etiqueta="Meta" ruta={{ dato: "meta", id: i.id }} dato={i.meta} formato={{ tipo: "numero", sufijo: i.unidad ?? undefined }} />
                 </li>
               ))}
             </ul>
           )}
+          <AgregarTexto etiqueta="Agregar indicador" operacion={(nombre) => ({ op: "agregarIndicador", productoId: producto.id, nombre, codigoDnp: null, unidad: null })} />
         </div>
         <div className="space-y-1">
           <p className={SUBTITULO}>Actividades</p>
@@ -321,41 +445,26 @@ function Producto({ producto, sitios }: { producto: ProductoMga; sitios: Map<str
           ) : (
             <ul className="space-y-0.5 text-sm text-slate-800 dark:text-slate-200">
               {producto.actividades.map((a) => (
-                <li key={a.id}>
-                  {a.nombre} <span className="text-xs text-slate-500 dark:text-slate-400">({ETAPAS[a.etapa]})</span>
+                <li key={a.id} className="flex items-start gap-1">
+                  <span className="min-w-0 flex-1">
+                    <TextoEditable texto={a.nombre} vacio="Sin nombre" etiqueta="la actividad" operacion={(nombre) => ({ op: "cambiarActividad", id: a.id, nombre })} />{" "}
+                    <span className={DETALLE}>
+                      <SelectorSimple
+                        etiqueta="Etapa"
+                        valor={a.etapa}
+                        opciones={Object.entries(ETAPAS).map(([valor, texto]) => ({ valor, texto }))}
+                        operacion={(etapa) => ({ op: "cambiarActividad", id: a.id, etapa: etapa as keyof typeof ETAPAS })}
+                      />
+                    </span>
+                  </span>
+                  <BotonQuitar id={a.id} que={`la actividad "${a.nombre}"`} />
                 </li>
               ))}
             </ul>
           )}
+          <AgregarTexto etiqueta="Agregar actividad" operacion={(nombre) => ({ op: "agregarActividad", productoId: producto.id, nombre, etapa: "inversion" })} />
         </div>
       </div>
     </li>
   );
-}
-
-/** Una cifra del modelo con su respaldo: un punto de color y lo que se sabe de su origen. */
-function FilaDato<T>({ etiqueta, dato, valor }: { etiqueta: string; dato: Dato<T>; valor: (v: T) => string }) {
-  const { color, texto } = respaldoTexto(dato.respaldo);
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm">
-      <span className="text-slate-500 dark:text-slate-400">{etiqueta}</span>
-      {dato.valor === null ? <span className={VACIO}>Falta</span> : <span className="text-slate-800 dark:text-slate-200">{valor(dato.valor)}</span>}
-      <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400" title={texto}>
-        <span className={`size-1.5 rounded-full ${color}`} aria-hidden />
-        {texto}
-      </span>
-    </p>
-  );
-}
-
-function respaldoTexto(respaldo: Respaldo): { color: string; texto: string } {
-  const cita = (c: { documento: string; pagina: number | null }) => (c.pagina ? `${c.documento}, página ${c.pagina}` : c.documento);
-  switch (respaldo.tipo) {
-    case "con_fuente":
-      return { color: "bg-emerald-500", texto: `Con fuente: ${cita(respaldo.cita)}` };
-    case "confirmado":
-      return { color: "bg-sky-500", texto: respaldo.cita ? `Confirmado con ${cita(respaldo.cita)}` : "Confirmado por el equipo" };
-    case "sin_respaldo":
-      return { color: "bg-amber-500", texto: respaldo.nota ? `Sin respaldo. Hugo citó ${respaldo.nota}` : "Sin respaldo" };
-  }
 }

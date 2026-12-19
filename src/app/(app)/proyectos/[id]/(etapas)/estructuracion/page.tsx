@@ -1,4 +1,5 @@
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
+import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
@@ -98,7 +99,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
           <PanelModeloMga
             proyectoId={proyecto.id}
             vista={vistaModelo}
-            editable={proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision"}
+            editable={modeloEditableEn(proyecto.estado)}
           />
         </SeccionEtapa>
       </div>

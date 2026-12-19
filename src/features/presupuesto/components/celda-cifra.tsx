@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { editarPresupuesto } from "../actions";
 import type { EdicionCifra } from "../domain/edicion";
 import { pesos, porcentaje } from "../domain/pesos";
-import { leerCifra } from "../domain/leer-cifra";
+import { leerCifra } from "@/lib/leer-cifra";
 import { OrigenCifra } from "./origen-cifra";
 
 /** Qué cifra cambia la celda: la edición sin el valor, que pone la persona. */

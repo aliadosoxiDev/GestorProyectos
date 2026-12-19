@@ -33,10 +33,51 @@ export function formasDeNumero(n: number): string[] {
  * respalda la cifra, no Hugo.
  */
 export function fragmentoTraeNumero(fragmento: string, n: number): boolean {
-  return formasDeNumero(n).some((forma) => {
+  return posicionDelNumero(fragmento, n) !== null;
+}
+
+/** Dónde aparece el número suelto por primera vez, con su largo. Null si no aparece. */
+function posicionDelNumero(texto: string, n: number): { inicio: number; largo: number } | null {
+  let mejor: { inicio: number; largo: number } | null = null;
+  for (const forma of formasDeNumero(n)) {
     const escapado = forma.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?<![\\d.,])${escapado}(?![\\d]|[.,]\\d)`, "u").test(fragmento);
-  });
+    const hallado = new RegExp(`(?<![\\d.,])${escapado}(?![\\d]|[.,]\\d)`, "u").exec(texto);
+    if (hallado && (!mejor || hallado.index < mejor.inicio)) mejor = { inicio: hallado.index, largo: forma.length };
+  }
+  return mejor;
+}
+
+/**
+ * El tramo literal de un fragmento alrededor del número, cortado en espacios y
+ * con los espacios juntados: lo que queda como cita de una cifra. Null si el
+ * número no aparece suelto.
+ */
+export function extractoConNumero(texto: string, n: number, radio = 140): string | null {
+  const pos = posicionDelNumero(texto, n);
+  if (!pos) return null;
+  let desde = Math.max(0, pos.inicio - radio);
+  let hasta = Math.min(texto.length, pos.inicio + pos.largo + radio);
+  if (desde > 0) desde = texto.indexOf(" ", desde) + 1 || desde;
+  if (hasta < texto.length) hasta = texto.lastIndexOf(" ", hasta) > pos.inicio + pos.largo ? texto.lastIndexOf(" ", hasta) : hasta;
+  return texto.slice(desde, hasta).replace(/\s+/g, " ").trim();
+}
+
+const normalizar = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** Las palabras de cuatro letras o más, sin tildes: con qué se ordenan los fragmentos candidatos. */
+export function palabrasClave(textos: readonly (string | null | undefined)[]): string[] {
+  const palabras = textos.flatMap((t) => normalizar(t ?? "").match(/\p{L}{4,}/gu) ?? []);
+  return [...new Set(palabras)];
+}
+
+/** Cuántas de las palabras clave trae el fragmento. */
+export function coincidencias(fragmento: string, palabras: readonly string[]): number {
+  const texto = normalizar(fragmento);
+  return palabras.filter((p) => texto.includes(p)).length;
 }
 
 /**

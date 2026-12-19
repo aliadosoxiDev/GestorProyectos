@@ -111,6 +111,33 @@ no cambia a otro valor una cifra confirmada o con fuente: cuenta la diferencia y
 Como un capítulo o un requisito, el cambio se guarda con la respuesta solo si el modelo sigue como
 Hugo lo leyó, sube la versión y se puede deshacer desde el hilo.
 
+## Edición en el panel
+
+Mientras el proyecto está en Estructuración o en Formulación (`modeloEditableEn`), el equipo cambia
+el modelo en su sitio desde la sección **Modelo MGA**
+(`features/mga/components/edicion-modelo.tsx`), con las mismas operaciones que usa Hugo:
+
+- Textos (problema, objetivos, causas, efectos, sitios, productos, indicadores, actividades) con el
+  lápiz que aparece al pasar el cursor.
+- Vínculos: las causas que atiende un objetivo, el objetivo y los sitios de un producto, y el
+  componente del presupuesto que lo costea.
+- Códigos DNP: el de un producto se busca en el catálogo por código o nombre, y el de un indicador
+  se elige entre los del producto.
+- Agregar y quitar elementos. Quitar pide confirmación y dice qué se lleva.
+
+El guardado lee el modelo vigente, aplica las operaciones por id y lo guarda con quien lo cambió. Si
+Hugo u otra persona guardó en el medio, lo aplica otra vez sobre lo nuevo.
+
+### Respaldo con un clic
+
+Una cifra que escribe una persona queda **confirmada** por ella. Junto a una cifra sin respaldo
+están **Confirmar**, que la deja confirmada sin cambiarla, y **Buscar respaldo**, que busca en los
+fragmentos del expediente vigente (`fragmentos_documento`, sin las copias de la biblioteca) los que
+traen el número suelto (387 no está en 1.387) y muestra hasta tres, primero los que traen las
+palabras del dato (el nombre del sitio, "población", la unidad). Un clic en uno deja la cifra **con
+fuente**: el código vuelve a comprobar que el fragmento trae el número y guarda como cita el tramo
+alrededor de él, con el documento, la versión y la página. Nada de esto llama al modelo.
+
 ## Catálogo del DNP
 
 El catálogo de productos de la MGA vive en `catalogo_productos_dnp` y `catalogo_indicadores_dnp`
@@ -153,5 +180,6 @@ Un fallo al tomarla queda en el registro y no deshace el cambio de estado.
 ## Dónde se ve
 
 En las páginas de Estructuración y de Formulación, en la sección **Modelo MGA**
-(`features/mga/components/panel-modelo-mga.tsx`). Volver a armar solo está disponible mientras el
-proyecto está en esas etapas.
+(`features/mga/components/panel-modelo-mga.tsx`). Editarlo y volver a armarlo solo está disponible
+mientras el proyecto está en esas etapas. Volver a armar pide confirmación, porque lo agregado a
+mano que no sale de ninguna fuente se pierde.
