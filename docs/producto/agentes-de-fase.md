@@ -22,7 +22,9 @@ en `features/agentes/`.
   espera una decisión y, al empezar un hilo, atajos para mandarle a Hugo con un clic ("Evalúa el
   expediente", "Redacta el documento").
 - Cuando la evaluación o el documento esperan revisión, los botones para **aprobar** (y en
-  Estructuración, **rechazar**) quedan junto al compositor. Aprobar se deshabilita, con el motivo,
+  Estructuración, **rechazar**) quedan junto al compositor. También se puede aprobar desde la
+  conversación: "apruébalo" escrito en el hilo produce una tarjeta de propuesta (ver
+  [Tarjetas de propuesta](#tarjetas-de-propuesta)). Aprobar se deshabilita, con el motivo,
   si la evaluación tiene un bloqueo o el dictamen del documento no es favorable. Lo escrito en el compositor va como nota
   de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él cambia el capítulo o
   lanza la versión nueva.
@@ -95,21 +97,56 @@ Cada fase pone sus instrucciones, su contexto y sus herramientas:
 ## Lanzar desde el hilo
 
 Las herramientas de acción no lanzan nada: revisan si se puede (`motivoParaNoEvaluar`,
-`motivoParaNoArmar`, `motivoParaNoRedactar`) y dejan la acción anotada en la respuesta. Hugo solo
-las usa si el equipo lo pide o lo confirma. `conversar-fase` guarda la respuesta y, en otro paso, la
-lanza con `lanzarAccionFase` (`features/agentes/server/lanzar-accion.ts`), con quien escribió el
-mensaje como quien la pidió. Así una respuesta detenida o descartada no deja nada corriendo. El
-mensaje guarda en `accion` si se lanzó o por qué no, y el hilo lo muestra bajo la respuesta.
+`motivoParaNoArmar`, `motivoParaNoRedactar`, los controles de aprobar y de radicación) y dejan la
+acción anotada en la respuesta, en `accion`. Así una respuesta detenida o descartada no deja nada
+corriendo. Todas pasan por `lanzarAccionFase` (`features/agentes/server/lanzar-accion.ts`), que usa
+las mismas funciones de `server/` que los botones de la página.
 
-- **Evaluar**: si nada de lo que lee el evaluador cambió desde la última evaluación (misma huella),
-  la herramienta se lo dice a Hugo y solo la repite con `forzar` si el equipo insiste.
+- **Evaluar** es barato y se lanza sola: Hugo la deja lista solo si el equipo la pide o la confirma,
+  y `conversar-fase` la lanza en otro paso, después de guardar la respuesta, con quien escribió el
+  mensaje como quien la pidió. Si nada de lo que lee el evaluador cambió desde la última evaluación
+  (misma huella), la herramienta se lo dice a Hugo y solo la repite con `forzar` si el equipo insiste.
+- Lo demás va con **tarjeta de propuesta** y lo lanza la persona que la confirma.
+
+### Tarjetas de propuesta
+
+El trabajo largo y caro (armar el presupuesto, redactar el documento) y los compromisos (aprobar la
+evaluación, aprobar el documento, declarar el proyecto listo) no los lanza Hugo. Los propone
+(`armarPresupuesto`, `redactarDocumento`, `proponerAprobarEvaluacion`, `proponerAprobarDocumento`,
+`proponerDeclararListo`) y su respuesta trae una tarjeta (`components/tarjeta-propuesta.tsx`) con qué
+va a hacer, con qué datos (las indicaciones de la redacción o la nota de la revisión) y qué cambia,
+y los botones **Confirmar** y **Ajustar**. Qué acción va con tarjeta lo dice
+`domain/propuestas.ts`. Hugo puede dejar una tarjeta cuando es el siguiente paso claro, sin que se
+lo pidan: nada pasa hasta que alguien confirme.
+
+- La acción guarda `confirmacion: null` mientras espera. `conversar-fase` no la lanza.
+- **Confirmar** (`confirmarPropuestaDeHugo`) anota quién y cuándo en la misma transacción que
+  bloquea el hilo (`data/confirmar-propuesta-fase.ts`), así dos clics no la lanzan dos veces. Luego
+  la lanza con esa persona como responsable y el hilo muestra cómo terminó.
+- Solo se confirma la propuesta de la última respuesta del hilo. **Ajustar** deja escrito en el
+  compositor el comienzo de la corrección. Al mandarla, la propuesta queda atrás, se ve como "sin
+  confirmar" y Hugo contesta con otra si hace falta.
+- Si un control no pasa al proponer, la herramienta le da el motivo a Hugo, que lo explica y ofrece
+  resolverlo en vez de dejar la tarjeta. Si deja de pasar entre la propuesta y la confirmación (otra
+  persona aprobó, el documento cambió de edición, apareció una cifra estimada), la tarjeta queda con
+  el motivo y **Pedirle a Hugo**.
+- Aprobar el documento va sobre la edición del PDF que tenía el documento al proponerlo
+  (`sobre.edicion`): si cambió, no se aprueba. Si Hugo cambió capítulos en el mismo turno, no
+  propone aprobar hasta el dictamen nuevo.
+- Hugo relee en el historial si su propuesta espera, se confirmó o no se pudo (`notaDeAccion`).
+
+Rechazar la evaluación sigue siendo solo el botón del panel.
+
+Detalles de cada acción:
+
 - **Armar el presupuesto**: conserva lo que el equipo corrigió a mano, como desde el botón.
 - **Redactar**: `indicaciones` es la instrucción para el formulador, completa y con las fuentes. Si
   el documento espera revisión, queda con ajustes pedidos y la versión nueva parte de él
   (`redactarDocumento` en `features/formulacion/server/lanzar-formulacion.ts`).
 
-Los botones de la columna central (*Evaluar completitud*, *Redactar con Hugo*, *Armar presupuesto*)
-siguen lanzando lo mismo con las mismas funciones de `server/`.
+Los botones de la columna central (*Evaluar completitud*, *Redactar con Hugo*, *Armar presupuesto*,
+*Declarar listo para radicar*) y los de aprobar junto al compositor siguen haciendo lo mismo con las
+mismas funciones de `server/` (`revisarEvaluacionDe`, `revisarDocumento`, `declararListo`).
 
 ## Qué falta
 

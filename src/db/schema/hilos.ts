@@ -38,19 +38,28 @@ export const hilos = pgTable(
 export type Hilo = typeof hilos.$inferSelect;
 
 /**
- * Lo que Hugo puede lanzar desde un hilo de Estructuración o Formulación. Lo
- * lanza el código después de guardar la respuesta, nunca la herramienta.
+ * Lo que Hugo puede lanzar o proponer desde un hilo de Estructuración o
+ * Formulación: trabajo largo (evaluar, armar, redactar) o un compromiso
+ * (aprobar, declarar listo). Lo lanza el código, nunca la herramienta.
  */
-export type AccionFase = "evaluar" | "armar_presupuesto" | "redactar";
+export type AccionFase = "evaluar" | "armar_presupuesto" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
 
-/** Lo que Hugo dejó lanzado (o no) con un mensaje del hilo. */
+/** Lo que Hugo dejó lanzado, o propuesto para que una persona lo confirme, con un mensaje del hilo. */
 export type AccionMensajeFase = {
   tipo: AccionFase;
-  /** Lo que el equipo pidió que tenga en cuenta, si aplica (en la redacción). */
+  /** Lo que el equipo pidió que tenga en cuenta: en la redacción, la instrucción; al aprobar, la nota de la revisión. */
   indicaciones: string | null;
   /** La evaluación se repite aunque nada haya cambiado desde la anterior. */
   forzar?: boolean;
-  /** Null mientras se lanza. `false` con `motivo` si no se pudo lanzar. */
+  /** Lo que se propuso aprobar: la evaluación, o la formulación con la edición del PDF que se revisa. */
+  sobre?: { id: string; edicion?: number };
+  /**
+   * Solo en las que van con tarjeta de propuesta: null mientras nadie la
+   * confirma, y quién y cuándo (fecha ISO) la confirmó. Sin el campo, se
+   * lanza al guardar la respuesta.
+   */
+  confirmacion?: { por: string; en: string } | null;
+  /** Null mientras se lanza (o espera confirmación). `false` con `motivo` si no se pudo lanzar. */
   lanzada: boolean | null;
   motivo?: string;
 };

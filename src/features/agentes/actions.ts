@@ -16,7 +16,10 @@ import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
 import { faseAbierta, type FaseAgente } from "./domain/fases";
-import { deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
+import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
+import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
+import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
+import { lanzarAccionFase } from "./server/lanzar-accion";
 
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
 
@@ -36,8 +39,8 @@ async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloI
 
 /**
  * El equipo le escribe a Hugo en un hilo de Estructuración o Formulación.
- * Hugo contesta en Inngest y, si se lo piden, lanza la evaluación, el
- * presupuesto o la redacción.
+ * Hugo contesta en Inngest y, si se lo piden, lanza la evaluación o propone
+ * con una tarjeta el presupuesto, la redacción o un compromiso.
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
@@ -131,6 +134,40 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
   if (formulaciones.length > 0) {
     await inngest.send(formulaciones.map((formulacionId) => formulacionEditada.create({ formulacionId })));
   }
+}
+
+/**
+ * Una persona confirma la propuesta que Hugo dejó como tarjeta: armar el
+ * presupuesto, redactar, aprobar o declarar listo. Se lanza con ella como
+ * responsable, con las mismas revisiones que el botón de la página. Si un
+ * control ya no pasa, la tarjeta queda con el motivo.
+ */
+export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPropuestaFaseSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const { proyectoId, fase, mensajeId } = confirmarPropuestaFaseSchema.parse(input);
+
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado || !faseAbierta(fase, estado)) {
+    refresh();
+    return { error: "El proyecto ya no está en esta etapa." };
+  }
+
+  const confirmada = await confirmarPropuestaFase({ proyectoId, fase, mensajeId, usuarioId: usuario.id });
+  if (confirmada.resultado !== "confirmada") {
+    refresh();
+    return {
+      error:
+        confirmada.resultado === "vencida"
+          ? "La conversación siguió después de esta propuesta. Pídele a Hugo que la proponga otra vez."
+          : "Esta propuesta ya se confirmó o ya no está.",
+    };
+  }
+
+  const { accion } = confirmada;
+  const resultado = await lanzarAccionFase({ proyectoId, accion, autor: usuario.id });
+  await anotarAccionMensaje(mensajeId, { ...accion, lanzada: resultado.lanzada, ...(resultado.lanzada ? {} : { motivo: resultado.motivo }) });
+  refresh();
+  return null;
 }
 
 /** Token para ver en vivo lo que Hugo escribe en un hilo de fase. */

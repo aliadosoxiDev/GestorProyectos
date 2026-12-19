@@ -30,3 +30,10 @@ export const deshacerEdicionFaseSchema = z.object({
   fase: z.enum(FASES_AGENTE),
   mensajeId: z.uuid(),
 });
+
+/** Confirmar la propuesta que Hugo dejó como tarjeta en su respuesta. */
+export const confirmarPropuestaFaseSchema = z.object({
+  proyectoId: z.uuid(),
+  fase: z.enum(FASES_AGENTE),
+  mensajeId: z.uuid(),
+});

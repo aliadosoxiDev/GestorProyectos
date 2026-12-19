@@ -60,6 +60,17 @@ describe("historialParaHugo", () => {
     expect(a.texto).toContain("lanzó la evaluación del expediente");
     expect(b.texto).toContain("no se lanzó: Hugo ya está redactando");
   });
+
+  it("le recuerda si su propuesta espera confirmación, se confirmó o no se pudo", () => {
+    const base = { tipo: "aprobar_documento" as const, indicaciones: null, sobre: { id: "f", edicion: 0 } };
+    const pendiente = mensaje("hugo", { accion: { ...base, confirmacion: null, lanzada: null } });
+    const hecha = mensaje("hugo", { accion: { ...base, confirmacion: { por: "u", en: hace(1) }, lanzada: true } });
+    const fallida = mensaje("hugo", { accion: { ...base, confirmacion: { por: "u", en: hace(1) }, lanzada: false, motivo: "El documento cambió" } });
+    const [a, b, c] = historialParaHugo([pendiente, hecha, fallida]);
+    expect(a.texto).toContain("Nadie la confirmó");
+    expect(b.texto).toContain("el documento técnico quedó aprobado");
+    expect(c.texto).toContain("no se pudo: El documento cambió");
+  });
 });
 
 describe("accionEnCamino", () => {
@@ -68,5 +79,12 @@ describe("accionEnCamino", () => {
     expect(accionEnCamino([lista], ahora)).toBe(true);
     expect(accionEnCamino([{ ...lista, en: hace(5) }], ahora)).toBe(false);
     expect(accionEnCamino([{ ...lista, accion: { ...lista.accion!, lanzada: true } }], ahora)).toBe(false);
+  });
+
+  it("no espera una propuesta sin confirmar y cuenta la confirmada desde que la confirmaron", () => {
+    const propuesta = mensaje("hugo", { en: hace(10), accion: { tipo: "redactar", indicaciones: "x", confirmacion: null, lanzada: null } });
+    expect(accionEnCamino([propuesta], ahora)).toBe(false);
+    const confirmada = { ...propuesta, accion: { ...propuesta.accion!, confirmacion: { por: "u", en: hace(1) } } };
+    expect(accionEnCamino([confirmada], ahora)).toBe(true);
   });
 });

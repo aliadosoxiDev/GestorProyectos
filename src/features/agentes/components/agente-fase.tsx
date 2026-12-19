@@ -19,7 +19,7 @@ import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
-import { deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
+import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa } from "../etapa";
 import { NOMBRE_AGENTE, type FaseAgente } from "../domain/fases";
@@ -27,6 +27,7 @@ import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "
 import { accionEnCamino, pendientesFase } from "../mensajes";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
+import { TarjetaPropuesta } from "./tarjeta-propuesta";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 
 const BIENVENIDA: Record<FaseAgente, string> = {
@@ -173,6 +174,25 @@ export function AgenteFase({
     });
   };
 
+  /** Confirma la propuesta de Hugo: se lanza con quien confirmó como responsable. Conserva lo que se estaba escribiendo. */
+  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const confirmar = (mensajeId: string) => {
+    if (pendiente) return;
+    setConfirmando(mensajeId);
+    ejecutar(
+      null,
+      async () => {
+        try {
+          const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase, mensajeId });
+          if (resultado?.error) throw new Error(resultado.error);
+        } finally {
+          setConfirmando(null);
+        }
+      },
+      false,
+    );
+  };
+
   /** Devuelve a como estaba lo que Hugo cambió con una respuesta. Conserva lo que se estaba escribiendo. */
   const deshacer = (mensajeId: string) => {
     if (pendiente) return;
@@ -232,6 +252,9 @@ export function AgenteFase({
                 usuarioId={usuarioId}
                 onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
                 onDeshacer={editable && !pendiente && modo === "conversar" ? deshacer : undefined}
+                onConfirmar={modo === "conversar" ? confirmar : undefined}
+                onAjustar={modo === "conversar" ? escribirPedido : undefined}
+                confirmando={confirmando}
                 revisionId={etapa.revision?.id ?? null}
               />
             ))}
@@ -402,7 +425,8 @@ function LineaEtapa({
   );
 }
 
-const ACCION_LANZADA: Record<NonNullable<MensajeFase["accion"]>["tipo"], { lanzada: string; lanzando: string; fallida: string }> = {
+/** Las que Hugo lanza al guardar su respuesta. Antes de las tarjetas también se lanzaban así el armado y la redacción. */
+const ACCION_LANZADA: Partial<Record<NonNullable<MensajeFase["accion"]>["tipo"], { lanzada: string; lanzando: string; fallida: string }>> = {
   evaluar: {
     lanzada: "Lancé la evaluación del expediente. El resultado aparece a la izquierda al terminar.",
     lanzando: "Lanzando la evaluación del expediente…",
@@ -422,6 +446,7 @@ const ACCION_LANZADA: Record<NonNullable<MensajeFase["accion"]>["tipo"], { lanza
 
 function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"]> }) {
   const textos = ACCION_LANZADA[accion.tipo];
+  if (!textos) return null;
   if (accion.lanzada === false) {
     return (
       <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
@@ -549,12 +574,20 @@ function EntradaHiloFase({
   usuarioId,
   onOpcion,
   onDeshacer,
+  onConfirmar,
+  onAjustar,
+  confirmando,
   revisionId,
 }: {
   item: ItemHiloFase;
   usuarioId: string;
   onOpcion?: (mensaje: string) => void;
   onDeshacer?: (mensajeId: string) => void;
+  /** Confirma la propuesta de un mensaje. Solo mientras se puede conversar. */
+  onConfirmar?: (mensajeId: string) => void;
+  onAjustar?: (texto: string) => void;
+  /** El mensaje cuya propuesta se está confirmando. */
+  confirmando: string | null;
   /** La formulación o la evaluación que espera revisión: solo se deshace lo que cambió en ella. */
   revisionId: string | null;
 }) {
@@ -585,7 +618,19 @@ function EntradaHiloFase({
           }
         />
       )}
-      {mensaje.accion && <AccionDelMensaje accion={mensaje.accion} />}
+      {mensaje.accion &&
+        (mensaje.accion.confirmacion === undefined ? (
+          <AccionDelMensaje accion={mensaje.accion} />
+        ) : (
+          <TarjetaPropuesta
+            accion={mensaje.accion}
+            usuarioId={usuarioId}
+            onConfirmar={item.vigente && onConfirmar ? () => onConfirmar(mensaje.id) : undefined}
+            onAjustar={item.vigente ? onAjustar : undefined}
+            confirmando={confirmando === mensaje.id}
+            ocupado={confirmando !== null}
+          />
+        ))}
       {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {mensaje.opciones.map((o) => (

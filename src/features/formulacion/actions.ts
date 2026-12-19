@@ -2,16 +2,15 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
 import { formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { anotarErrorPdf } from "./data/anotar-error-pdf";
 import { obtenerFormulacion } from "./data/obtener-formulacion";
-import { registrarRevisionFormulacion } from "./data/registrar-revision-formulacion";
-import { dictamenFavorable, dictamenVigente } from "./domain/estados";
+import { dictamenVigente } from "./domain/estados";
 import { rearmarPdfSchema, revisionFormulacionSchema, solicitudFormulacionSchema } from "./schemas";
-import { lanzarFormulacion, redactarDocumento } from "./server/lanzar-formulacion";
+import { redactarDocumento } from "./server/lanzar-formulacion";
+import { revisarDocumento } from "./server/revisar-formulacion";
 
 /** La formulación corre en Inngest: estas acciones solo registran y disparan el evento. */
 
@@ -35,32 +34,9 @@ export async function solicitarFormulacion(input: z.input<typeof solicitudFormul
 export async function revisarFormulacion(input: z.input<typeof revisionFormulacionSchema>) {
   const usuario = await requireUser();
   const datos = revisionFormulacionSchema.parse(input);
-
-  const formulacion = await obtenerFormulacion(datos.formulacionId);
-  if (!formulacion) throw new Error("Formulación no encontrada");
-  if (datos.aprobada && (!dictamenVigente(formulacion) || formulacion.pdfDeEdicion !== formulacion.edicionesDocumento)) {
-    refresh();
-    return { error: "Revisa el dictamen y el PDF de la última edición antes de aprobar." };
-  }
-  if (datos.aprobada && !dictamenFavorable(formulacion)) {
-    return { error: "El validador no dio el documento por bueno. Pide a Hugo los ajustes antes de aprobarlo." };
-  }
-
-  const registrada = await registrarRevisionFormulacion({
-    formulacionId: formulacion.id,
-    ...(datos.aprobada ? { aprobada: true, edicionRevisada: datos.edicionRevisada } : { aprobada: false }),
-    comentario: datos.comentario || null,
-    revisorId: usuario.id,
-  });
-  if (!registrada) {
-    refresh();
-    return { error: "El documento cambió o ya fue revisado. Revisa el PDF vigente antes de volver a decidir." };
-  }
-
-  if (!datos.aprobada && (await obtenerEstadoProyecto(formulacion.proyectoId)) === "en_formulacion") {
-    await lanzarFormulacion({ proyectoId: formulacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: formulacion.id });
-  }
+  const motivo = await revisarDocumento({ ...datos, revisorId: usuario.id });
   refresh();
+  return motivo ? { error: motivo } : undefined;
 }
 
 /** Vuelve a armar el PDF después de que falló con un cambio de Hugo en su sitio. */

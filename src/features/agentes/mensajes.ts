@@ -1,6 +1,7 @@
-import type { DatosMensajeFase, FilaMensajeFase, MensajeFase } from "@/db/schema";
+import type { AccionFase, DatosMensajeFase, FilaMensajeFase, MensajeFase } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 import { notaDeEdicion } from "./domain/edicion";
+import { esperaConfirmacion } from "./domain/propuestas";
 
 /** Un mensaje como lo guarda `mensajes_fase` y como lo usan el hilo y Hugo. */
 export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
@@ -53,7 +54,12 @@ export const ESPERA_ACCION_MS = 2 * 60 * 1000;
  * tanto la página sigue refrescándose para ver cómo terminó.
  */
 export function accionEnCamino(mensajes: readonly MensajeFase[], ahora = new Date()): boolean {
-  return mensajes.some((m) => m.accion?.lanzada === null && ahora.getTime() - new Date(m.en).getTime() < ESPERA_ACCION_MS);
+  return mensajes.some((m) => {
+    if (m.accion?.lanzada !== null || esperaConfirmacion(m.accion)) return false;
+    // La confirmada se cuenta desde que la confirmaron, no desde la respuesta.
+    const desde = m.accion.confirmacion?.en ?? m.en;
+    return ahora.getTime() - new Date(desde).getTime() < ESPERA_ACCION_MS;
+  });
 }
 
 /** La respuesta de Hugo a `mensajeId` que ya quedó guardada: un reintento la reusa. */
@@ -61,17 +67,28 @@ export function respuestaGuardadaFase(mensajes: readonly MensajeFase[], mensajeI
   return mensajes.find((m) => m.de === "hugo" && m.respondeA === mensajeId && !m.error) ?? null;
 }
 
-const ACCIONES: Record<NonNullable<MensajeFase["accion"]>["tipo"], string> = {
-  evaluar: "lanzó la evaluación del expediente",
-  armar_presupuesto: "lanzó el armado del presupuesto y el cronograma",
-  redactar: "lanzó la redacción del documento técnico",
+/** Cómo relee Hugo cada acción: lanzada por él al guardar, propuesta con tarjeta y hecha al confirmarla. */
+const ACCIONES: Record<AccionFase, { propuesta: string; hecha: string }> = {
+  evaluar: { propuesta: "evaluar el expediente", hecha: "se lanzó la evaluación del expediente" },
+  armar_presupuesto: { propuesta: "armar el presupuesto y el cronograma", hecha: "se lanzó el armado del presupuesto y el cronograma" },
+  redactar: { propuesta: "redactar el documento técnico", hecha: "se lanzó la redacción del documento técnico" },
+  aprobar_evaluacion: { propuesta: "aprobar la evaluación", hecha: "la evaluación quedó aprobada y el proyecto pasó a Formulación" },
+  aprobar_documento: { propuesta: "aprobar el documento técnico", hecha: "el documento técnico quedó aprobado" },
+  declarar_listo: { propuesta: "declarar el proyecto listo para radicar", hecha: "el proyecto quedó listo para radicar" },
 };
 
-/** Cómo terminó la acción que Hugo lanzó con un mensaje, dicho para que la relea. */
+/** Cómo terminó la acción que Hugo lanzó o propuso con un mensaje, dicho para que la relea. */
 export function notaDeAccion(m: MensajeFase): string | null {
-  if (!m.accion) return null;
-  if (m.accion.lanzada === false) return `(Hugo intentó: ${ACCIONES[m.accion.tipo]}, pero no se lanzó: ${m.accion.motivo ?? "sin motivo"}.)`;
-  return `(Hugo ${ACCIONES[m.accion.tipo]}.)`;
+  const { accion } = m;
+  if (!accion) return null;
+  const { propuesta, hecha } = ACCIONES[accion.tipo];
+  if (esperaConfirmacion(accion)) return `(Hugo propuso ${propuesta} con una tarjeta. Nadie la confirmó.)`;
+  if (accion.confirmacion) {
+    if (accion.lanzada === false) return `(Hugo propuso ${propuesta}. Una persona lo confirmó, pero no se pudo: ${accion.motivo ?? "sin motivo"}.)`;
+    return `(Hugo propuso ${propuesta}. Una persona lo confirmó y ${hecha}.)`;
+  }
+  if (accion.lanzada === false) return `(Hugo intentó ${propuesta}, pero no se lanzó: ${accion.motivo ?? "sin motivo"}.)`;
+  return `(Hugo dejó lista la acción de ${propuesta} y ${hecha}.)`;
 }
 
 /** Mensajes que Hugo relee al contestar: bastan para seguir el hilo sin inflar el contexto. */

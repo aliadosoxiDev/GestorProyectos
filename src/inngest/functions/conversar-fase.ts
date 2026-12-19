@@ -9,6 +9,7 @@ import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fa
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
 import { cambiosVigentes, registroEdiciones } from "@/features/agentes/domain/edicion";
 import { faseAbierta } from "@/features/agentes/domain/fases";
+import { esperaConfirmacion, seLanzaAlGuardar } from "@/features/agentes/domain/propuestas";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
 import { contextoEstructuracion, herramientasEstructuracion, INSTRUCCIONES_ESTRUCTURACION } from "@/features/agentes/server/agente-estructuracion";
 import { contextoFormulacion, herramientasFormulacion, INSTRUCCIONES_FORMULACION } from "@/features/agentes/server/agente-formulacion";
@@ -52,9 +53,10 @@ function vigilarDetencion(hiloId: string, mensajeId: string) {
 /**
  * Hugo contesta lo que el equipo escribió en un hilo de Estructuración o
  * Formulación. Lee el expediente, la biblioteca e internet si hace falta y, si
- * el equipo lo pide, deja lista una acción (evaluar, armar el presupuesto o
- * redactar el documento) que se lanza en otro paso, después de guardar la
- * respuesta. Los turnos de un proyecto van de a uno.
+ * el equipo lo pide, deja lista la evaluación, que se lanza en otro paso
+ * después de guardar la respuesta, o propone trabajo largo o un compromiso
+ * con una tarjeta que una persona confirma en el hilo. Los turnos de un
+ * proyecto van de a uno.
  */
 export const conversarFaseFn = inngest.createFunction(
   {
@@ -94,7 +96,7 @@ export const conversarFaseFn = inngest.createFunction(
         return {
           guardada: true,
           respuestaId: previa.id,
-          accion: previa.accion?.lanzada === null ? previa.accion : null,
+          accion: seLanzaAlGuardar(previa.accion) ? previa.accion : null,
           autor,
           recompilar: [...new Set((previa.edicion ?? []).flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))],
         };
@@ -203,6 +205,8 @@ export const conversarFaseFn = inngest.createFunction(
     // Una respuesta descartada (el equipo escribió otra cosa) no lanza su acción.
     const { accion, autor, respuestaId } = respuesta;
     if (!respuesta.guardada || !accion || !autor || !respuestaId) return { fase, guardada: respuesta.guardada, accion: null };
+    // Con tarjeta de propuesta la lanza quien la confirme en el hilo (`confirmarPropuestaDeHugo`).
+    if (esperaConfirmacion(accion as AccionMensajeFase)) return { fase, guardada: true, accion: accion.tipo, propuesta: true };
 
     const lanzada = await step.run("lanzar-accion", async () => {
       const resultado = await lanzarAccionFase({ proyectoId, accion: accion as AccionMensajeFase, autor });

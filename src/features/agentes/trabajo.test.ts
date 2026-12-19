@@ -36,7 +36,7 @@ describe("frasesDeTrabajoFase y resumenTrabajoFase", () => {
     expect(frasesDeTrabajoFase(trabajo)).toEqual([
       "Leyó el capítulo Justificación",
       "Buscó en internet «precio pupitre»",
-      "Dejó lista la redacción del documento técnico",
+      "Propuso redactar el documento técnico",
     ]);
     expect(resumenTrabajoFase(trabajo)).toBe("1 capítulo leído y 1 búsqueda en internet");
   });

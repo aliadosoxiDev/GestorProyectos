@@ -1,0 +1,73 @@
+import type { AccionFase, AccionMensajeFase } from "@/db/schema";
+
+/**
+ * Las acciones que Hugo no lanza solo: deja una tarjeta de propuesta en su
+ * respuesta y una persona la confirma en el hilo. Son el trabajo largo y caro
+ * (armar el presupuesto, redactar el documento) y los compromisos (aprobar y
+ * declarar listo). Evaluar el expediente es barato y se lanza al terminar la
+ * respuesta si el equipo lo pidió.
+ */
+const CON_TARJETA: ReadonlySet<AccionFase> = new Set(["armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"]);
+
+export const vaConTarjeta = (tipo: AccionFase) => CON_TARJETA.has(tipo);
+
+/** Los compromisos: los confirma siempre una persona y no son trabajo que corra aparte. */
+export const esCompromiso = (tipo: AccionFase) => tipo === "aprobar_evaluacion" || tipo === "aprobar_documento" || tipo === "declarar_listo";
+
+/** Hugo la propuso y nadie la ha confirmado. */
+export const esperaConfirmacion = (accion: AccionMensajeFase | null | undefined): boolean => accion?.confirmacion === null;
+
+/** La lanza el turno de Hugo al guardar la respuesta: no lleva tarjeta y todavía no se lanzó. La de tarjeta la lanza quien la confirma. */
+export const seLanzaAlGuardar = (accion: AccionMensajeFase | null | undefined): boolean =>
+  accion?.lanzada === null && accion.confirmacion === undefined;
+
+/** Cómo se ve la tarjeta de cada propuesta en el hilo. */
+export const TARJETA_PROPUESTA: Record<
+  AccionFase,
+  {
+    titulo: string;
+    /** Qué pasa al confirmar, en una frase. */
+    efecto: string;
+    /** El botón de confirmar. */
+    confirmar: string;
+    /** Lo que queda escrito en el compositor al tocar Ajustar. */
+    ajustar: string;
+  }
+> = {
+  evaluar: {
+    titulo: "Evaluar el expediente",
+    efecto: "Contrasta el expediente con los requisitos del catálogo. Tarda unos minutos.",
+    confirmar: "Evaluar",
+    ajustar: "Antes de evaluar, ten en cuenta esto: ",
+  },
+  armar_presupuesto: {
+    titulo: "Armar el presupuesto y el cronograma",
+    efecto: "Arma el presupuesto y el cronograma con el expediente y la idea aprobada. Lo que el equipo corrigió a mano se conserva. Tarda unos minutos.",
+    confirmar: "Armar presupuesto",
+    ajustar: "Antes de armar el presupuesto, ajusta esto: ",
+  },
+  redactar: {
+    titulo: "Redactar el documento técnico",
+    efecto: "Redacta una versión nueva, la pasa por el validador y arma el PDF. Si hay un documento en revisión, queda con ajustes pedidos y la nueva parte de él. Tarda varios minutos.",
+    confirmar: "Redactar",
+    ajustar: "Antes de redactar, ajusta estas indicaciones: ",
+  },
+  aprobar_evaluacion: {
+    titulo: "Aprobar la evaluación",
+    efecto: "La evaluación queda aprobada y el proyecto pasa a Formulación.",
+    confirmar: "Aprobar y pasar a formulación",
+    ajustar: "Antes de aprobar la evaluación, ",
+  },
+  aprobar_documento: {
+    titulo: "Aprobar el documento técnico",
+    efecto: "El documento queda aprobado tal como está en el PDF. El proyecto sigue en Formulación hasta que lo declaren listo.",
+    confirmar: "Aprobar documento",
+    ajustar: "Antes de aprobar el documento, ",
+  },
+  declarar_listo: {
+    titulo: "Declarar listo para radicar",
+    efecto: "El proyecto pasa a listo para radicar. Se revisan otra vez los controles de radicación.",
+    confirmar: "Declarar listo",
+    ajustar: "Antes de declararlo listo, ",
+  },
+};

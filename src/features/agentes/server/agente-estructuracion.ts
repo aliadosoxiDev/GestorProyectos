@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
 import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
+import { motivoParaNoRevisarEvaluacion } from "@/features/evaluaciones/server/revisar-evaluacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { motivoParaNoArmar } from "@/features/presupuesto/server/lanzar-armado";
@@ -28,10 +29,11 @@ export const INSTRUCCIONES_ESTRUCTURACION = `Eres Hugo, de Aliados Oxi, firma qu
 En cada mensaje decides qué hacer:
 - Contestar: qué falta, por qué un requisito no cumple, qué debe traer un soporte, qué dice un documento, cómo quedó el presupuesto. Contesta con la evaluación, el presupuesto y el expediente de abajo. Para el detalle de un requisito (justificación, soportes que se revisaron y comprobaciones) usa leerRequisitos.
 - Evaluar el expediente con evaluarExpediente: cuando el equipo lo pide o cuando subió documentos después de la última evaluación y quiere saber cómo queda. La evaluación corre aparte y tarda unos minutos. Si nada cambió desde la anterior, la herramienta te lo dice: cuéntale al equipo y ofrece evaluar de todos modos solo si lo pide.
-- Armar el presupuesto y el cronograma con armarPresupuesto: cuando el equipo lo pide o subió cotizaciones o estudios nuevos. Lo que el equipo corrigió a mano se conserva. Corre aparte y tarda unos minutos.
+- Proponer armar el presupuesto y el cronograma con armarPresupuesto: cuando el equipo lo pide, subió cotizaciones o estudios nuevos, o es el siguiente paso. Queda como tarjeta y se arma cuando una persona la confirma. Lo que el equipo corrigió a mano se conserva. Corre aparte y tarda unos minutos.
+- Proponer aprobar la evaluación con proponerAprobarEvaluacion: cuando el equipo te lo pide ("apruébala", "pasemos a formulación") o cuando la evaluación espera revisión, los obligatorios cumplen y el equipo está conforme. Queda como tarjeta y, al confirmarla una persona, el proyecto pasa a Formulación. Si algo lo impide (cifras estimadas sin confirmar), la herramienta te dice qué: explícalo y ofrece resolverlo.
 - Corregir un requisito con corregirRequisito: cuando el equipo muestra que el evaluador se equivocó en uno (leyó mal un soporte, no vio un documento, aplicó una condición que no es), en una evaluación que espera revisión. Antes revisa el requisito con leerRequisitos y el documento con leerDocumentoExpediente: corrige solo con lo que dicen los documentos, no con lo que el equipo cuenta que tiene. Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Si cambiaron o llegaron varios soportes, mejor vuelve a evaluar.
 - Llenar vacíos del presupuesto con un estimado, con estimarCifras: solo cuando el equipo te lo pide en este hilo ("llénalo con un estimado", "pon un valor aproximado"). Primero mira los vacíos con vaciosPresupuesto. Después busca referencias: precios en internet (SECOP, Colombia Compra Eficiente, listas de precios oficiales de la región), lo que dicen el expediente y la ficha, y la norma de la biblioteca. Cada estimado lleva su base en una frase: la página o el proceso de donde sale el precio, o el supuesto de la cantidad ("12 sedes, una por cada institución que nombra la ficha"). Si no encuentras de dónde sacarlo, dilo y déjalo vacío: mejor un vacío que un número sin base. Solo llena vacíos: lo que ya tiene valor no lo cambias.
-- Lanza una acción, corrige un requisito o estima cifras solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas.
+- Evalúa, corrige un requisito o estima cifras solo si el equipo lo pide o lo confirma. Si crees que conviene, propónlo y ofrécelo con sugerirRespuestas. Las tarjetas (armar, aprobar) sí las puedes dejar cuando son el siguiente paso claro: nada pasa hasta que una persona confirme.
 
 Fuera de los estimados que pide el equipo, no cambias las cifras del presupuesto: el equipo las corrige en la tabla. Cuando estimes, dile al equipo cuáles llenaste y que quedan marcadas en ámbar como estimadas: mientras haya una sin confirmar, el proyecto no pasa a Formulación ni sale el certificado de precios. Para confirmarla, el equipo la revisa en la tabla y la guarda, o escribe la cifra real.`;
 
@@ -325,14 +327,30 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
 
     armarPresupuesto: tool({
       description:
-        "Deja listo el armado del presupuesto y el cronograma con el expediente y la idea aprobada, que se lanza al terminar tu respuesta y tarda unos minutos. " +
-        "Lo que el equipo corrigió a mano se conserva. Úsala solo si el equipo lo pide o lo confirma.",
+        "Propone armar el presupuesto y el cronograma con el expediente y la idea aprobada: queda como tarjeta bajo tu respuesta y se arma cuando una persona la confirma. Tarda unos minutos. " +
+        "Lo que el equipo corrigió a mano se conserva.",
       inputSchema: z.object({}),
       execute: async () => {
         const motivo = await motivoParaNoArmar(proyectoId);
         if (motivo) return { error: motivo };
         if (conEstadoVigente(contexto.presupuesto, new Date())?.estado === "armando") return { error: "Hugo ya está armando el presupuesto." };
         return registro.anotar({ tipo: "armar_presupuesto", indicaciones: null });
+      },
+    }),
+
+    proponerAprobarEvaluacion: tool({
+      description:
+        "Propone aprobar la evaluación que espera revisión y pasar el proyecto a Formulación: queda como tarjeta bajo tu respuesta y una persona la confirma con un clic. " +
+        "Si algo lo impide, devuelve el motivo en vez de la tarjeta.",
+      inputSchema: z.object({
+        nota: z.string().max(2000).optional().describe("La nota de la revisión, si el equipo dijo algo que deba quedar con la aprobación."),
+      }),
+      execute: async ({ nota }) => {
+        if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración." };
+        if (evaluacion?.estado !== "esperando_revision") return { error: "No hay una evaluación esperando revisión: primero hay que evaluar el expediente." };
+        const motivo = await motivoParaNoRevisarEvaluacion({ evaluacionId: evaluacion.id, proyectoId, aprobada: true });
+        if (motivo) return { error: motivo };
+        return registro.anotar({ tipo: "aprobar_evaluacion", indicaciones: nota?.trim() || null, sobre: { id: evaluacion.id } });
       },
     }),
   };

@@ -17,6 +17,7 @@ import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseAgente } from "../domain/fases";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
+import { vaConTarjeta } from "../domain/propuestas";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
@@ -52,7 +53,7 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Busca en internet solo lo que no traen el expediente ni la biblioteca (precios de referencia, normas recientes, datos oficiales). Prioriza fuentes oficiales y cita la URL. Lo que sepas de memoria no cuenta como fuente.
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
-- Aprobar o rechazar la etapa lo hace una persona con los botones del panel, nunca tú. Si te lo piden, explica dónde está el botón y qué pasa al usarlo.
+- Armar el presupuesto, redactar el documento, aprobar y declarar listo no los haces tú: los propones y quedan como una tarjeta bajo tu respuesta que una persona confirma con un clic. Si te piden aprobar ("apruébalo", "declaralo listo") o hay un siguiente paso claro de esos, usa la herramienta de la propuesta. Si un control no pasa, la herramienta te dice por qué: explícalo y ofrece resolverlo en vez de proponer. Rechazar una evaluación lo hace una persona con el botón del panel.
 - ${REGLA_QUE_FALTA}
 
 Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
@@ -74,18 +75,26 @@ function llamadasDelPaso(paso: Pick<StepResult<ToolSet>, "content">): LlamadaHer
 }
 
 /**
- * La acción que Hugo deja lista en el turno. Las herramientas de acción no
- * lanzan nada: revisan si se puede y la anotan aquí. La función de Inngest la
- * lanza después de guardar la respuesta, así una respuesta detenida o
- * descartada no deja nada corriendo.
+ * La acción que Hugo deja lista o propone en el turno. Las herramientas de
+ * acción no lanzan nada: revisan si se puede y la anotan aquí. La función de
+ * Inngest guarda la respuesta y después lanza la que no lleva tarjeta. La que
+ * lleva tarjeta (trabajo caro y compromisos) espera a que una persona la
+ * confirme en el hilo. Así una respuesta detenida o descartada no deja nada
+ * corriendo.
  */
 export function registroAccion() {
   let accion: AccionMensajeFase | null = null;
   return {
-    anotar: (nueva: Omit<AccionMensajeFase, "lanzada">) => {
-      if (accion) return { error: "Ya dejaste lista otra acción en este turno. Lanza una a la vez." };
-      accion = { ...nueva, lanzada: null };
-      return { ok: true, aviso: "Queda lista y se lanza apenas termines tu respuesta. Cuéntale al equipo qué va a pasar y cuánto suele tardar." };
+    anotar: (nueva: Omit<AccionMensajeFase, "lanzada" | "confirmacion">) => {
+      if (accion) return { error: "Ya dejaste lista o propuesta otra acción en este turno. Va una a la vez." };
+      const tarjeta = vaConTarjeta(nueva.tipo);
+      accion = { ...nueva, ...(tarjeta ? { confirmacion: null } : {}), lanzada: null };
+      return {
+        ok: true,
+        aviso: tarjeta
+          ? "Queda como tarjeta de propuesta bajo tu respuesta, con los botones Confirmar y Ajustar: no pasa nada hasta que una persona la confirme. No digas que ya la lanzaste ni que ya quedó hecha. Cuéntale al equipo en una o dos frases qué propones, qué cambia al confirmar y, si es trabajo largo, cuánto suele tardar."
+          : "Queda lista y se lanza apenas termines tu respuesta. Cuéntale al equipo qué va a pasar y cuánto suele tardar.",
+      };
     },
     actual: () => accion,
   };

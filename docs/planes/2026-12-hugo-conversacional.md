@@ -127,7 +127,7 @@ Cada una deja algo usable.
 |---:|---|---|---|
 | C0 | Todo entra por Ideación (hecha) | Quitar etapas iniciales avanzadas. Hugo propone aprobar la idea y pasar a Estructuración cuando el expediente ya lo sostiene | Nada |
 | C1 | Qué falta (hecha) | Herramienta `queFalta` en todos los agentes. Bloqueos visibles con **Pedirle a Hugo** en lugar de tooltips | C0 |
-| C2 | Tarjetas de propuesta | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
+| C2 | Tarjetas de propuesta (hecha) | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
 | C3 | Herramientas por riesgo | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |
 | C4 | Hugo corrige cifras | Cambiar en su sitio una cifra del presupuesto con valor, con fuente y deshacer | C3 |
 | C5 | Un Hugo por proyecto | Consultas y los hilos de fase se juntan. Se retira `proponerAccionEtapa` | C3 |
@@ -148,8 +148,8 @@ escriba sobre el modelo y no dos veces.
 ## Preguntas abiertas
 
 - ¿Qué acciones de trabajo largo puede lanzar Hugo sin tarjeta cuando la persona ya lo pidió de
-  forma explícita? Hoy basta con pedirlo. La propuesta es mantenerlo así para lo barato
-  (evaluar) y pedir tarjeta para lo caro (redactar el documento completo).
+  forma explícita? En C2 se dejó así: evaluar se lanza sola si el equipo la pidió, y armar el
+  presupuesto y redactar el documento van con tarjeta. Revisarlo con el uso del piloto.
 - ¿Quién puede confirmar un compromiso? Hoy cualquier persona con sesión. Si el equipo crece,
   hace falta un rol de responsable (también es pregunta abierta del plan del modelo MGA).
 - Al juntar Consultas con los hilos de fase, ¿se migran las conversaciones de Consultas o quedan

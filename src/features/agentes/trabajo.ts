@@ -2,11 +2,14 @@ import type { AccionFase, PasoAgente, TrabajoFase } from "@/db/schema";
 import { enumerar } from "@/lib/formato";
 import { frasesDeTrabajo, pasosDeLlamadas, resumenTrabajoMensaje, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 
-/** Las herramientas con que Hugo deja lista una acción y la acción que lanzan. */
+/** Las herramientas con que Hugo deja lista o propone una acción, y la acción. */
 export const HERRAMIENTA_ACCION: Record<string, AccionFase> = {
   evaluarExpediente: "evaluar",
   armarPresupuesto: "armar_presupuesto",
   redactarDocumento: "redactar",
+  proponerAprobarEvaluacion: "aprobar_evaluacion",
+  proponerAprobarDocumento: "aprobar_documento",
+  proponerDeclararListo: "declarar_listo",
 };
 
 const texto = (valor: unknown): string | null => (typeof valor === "string" && valor.trim() ? valor.trim() : null);
@@ -78,8 +81,11 @@ export function pasosDeLlamadasFase(llamadas: LlamadaHerramienta[]): PasoAgente[
 
 const FRASE_ACCION: Record<AccionFase, string> = {
   evaluar: "Dejó lista la evaluación del expediente",
-  armar_presupuesto: "Dejó listo el armado del presupuesto",
-  redactar: "Dejó lista la redacción del documento técnico",
+  armar_presupuesto: "Propuso armar el presupuesto",
+  redactar: "Propuso redactar el documento técnico",
+  aprobar_evaluacion: "Propuso aprobar la evaluación",
+  aprobar_documento: "Propuso aprobar el documento técnico",
+  declarar_listo: "Propuso declarar el proyecto listo para radicar",
 };
 
 const propio = (p: PasoAgente) =>
