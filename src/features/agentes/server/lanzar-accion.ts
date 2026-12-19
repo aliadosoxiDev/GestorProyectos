@@ -59,7 +59,7 @@ export async function lanzarAccionFase({
           }),
         );
       case "declarar_listo":
-        return resultado(await declararListo(proyectoId));
+        return resultado(await declararListo(proyectoId, autor));
     }
   } catch (err) {
     return { lanzada: false, motivo: err instanceof Error ? err.message : "No se pudo lanzar." };

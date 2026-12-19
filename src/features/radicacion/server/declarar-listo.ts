@@ -1,4 +1,5 @@
 import "server-only";
+import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
 import { cambiarEstadoProyecto } from "@/features/proyectos/data/cambiar-estado-proyecto";
 import { obtenerInsumosRadicacion } from "../data/obtener-insumos-radicacion";
 import { motivoParaNoDeclararListo, revisarRadicacion } from "../domain/controles";
@@ -14,11 +15,14 @@ export async function motivoParaNoDeclararListoAhora(proyectoId: string): Promis
 /**
  * Una persona declara el proyecto listo para radicar: desde el botón de los
  * controles o confirmando la propuesta de Hugo en el hilo. Solo desde
- * formulación y si pasa todos los controles. Devuelve el motivo si no se pudo.
+ * formulación y si pasa todos los controles. Al moverlo guarda una foto del
+ * modelo MGA con `responsable` como autor. Devuelve el motivo si no se pudo.
  */
-export async function declararListo(proyectoId: string): Promise<string | null> {
+export async function declararListo(proyectoId: string, responsable: string | null): Promise<string | null> {
   const motivo = await motivoParaNoDeclararListoAhora(proyectoId);
   if (motivo) return motivo;
   const movido = await cambiarEstadoProyecto(proyectoId, "en_formulacion", "listo", null);
-  return movido ? null : "El proyecto cambió de estado mientras tanto.";
+  if (!movido) return "El proyecto cambió de estado mientras tanto.";
+  await fotografiarModeloMga(proyectoId, "declarar_listo", responsable);
+  return null;
 }

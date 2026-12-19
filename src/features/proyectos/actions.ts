@@ -7,6 +7,7 @@ import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
 import { colorProyecto, estadoProyecto } from "@/db/schema";
 import { carpetaGenerados } from "@/features/conversaciones/documentos";
+import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { clasificacionDisponible } from "./server/clasificacion-disponible";
@@ -293,12 +294,13 @@ const moverProyectoSchema = z.object({
  * manuales: las etapas de evaluación las mueve el flujo automático.
  */
 export async function moverProyecto(input: z.input<typeof moverProyectoSchema>): Promise<{ error: string } | null> {
-  await requireUser();
+  const usuario = await requireUser();
   const { id, origen, destino } = moverProyectoSchema.parse(input);
   if (!puedeMover(origen, destino)) return { error: "Ese cambio de estado no se puede hacer a mano." };
   if (pasaPorAsistente(origen, destino)) return { error: "Para pasar a estructuración completa la clasificación normativa desde el proyecto." };
 
   const movido = await cambiarEstadoProyecto(id, origen, destino, radicacionAlMover(origen, destino));
+  if (movido && destino === "radicado") await fotografiarModeloMga(id, "radicar", usuario.id);
   refresh();
   return movido ? null : { error: "El proyecto cambió de estado mientras tanto. El tablero ya se actualizó." };
 }

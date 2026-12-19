@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import type { OrigenIdeacion, RespuestaIdea } from "@/db/schema";
+import { armarModeloMgaSinBloquear } from "@/features/mga/server/armar-modelo-mga";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
@@ -206,6 +207,7 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   // Con la idea aprobada, Hugo empieza a armar el expediente llenando los formatos de la ART.
   if (datos.aprobada) {
     await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
+    await armarModeloMgaSinBloquear(ideacion.proyectoId);
   } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
     // La versión nueva sigue en el hilo donde se ideó la rechazada.
     const hiloId = ideacion.hiloId ?? (await resolverHilo({ proyectoId: ideacion.proyectoId, hiloId: null, hiloNuevo: false, texto: "", usuarioId: usuario.id }));

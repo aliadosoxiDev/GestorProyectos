@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
+import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
+import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { PanelRadicacion } from "@/features/radicacion/components/panel-radicacion";
 import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-insumos-radicacion";
 import { revisarRadicacion } from "@/features/radicacion/domain/controles";
@@ -28,7 +30,12 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, formulacion, insumosRadicacion] = await Promise.all([obtenerProyectoPagina(id), obtenerUltimaFormulacion(id), obtenerInsumosRadicacion(id)]);
+  const [proyecto, formulacion, insumosRadicacion, vistaModelo] = await Promise.all([
+    obtenerProyectoPagina(id),
+    obtenerUltimaFormulacion(id),
+    obtenerInsumosRadicacion(id),
+    obtenerVistaModelo(id),
+  ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 
@@ -44,6 +51,13 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
         descripcion="El entregable de esta etapa, con la estructura de la plantilla de la MGA. Lo redacta Hugo y lo revisa el validador antes que tú."
       >
         <PanelFormulacion proyectoId={proyecto.id} formulacion={formulacion} editable={proyecto.estado === "en_formulacion"} />
+      </SeccionEtapa>
+      <SeccionEtapa
+        id="modelo-mga"
+        titulo="Modelo MGA"
+        descripcion="El proyecto como datos: identificación, sitios y cadena de valor, cada cifra con su respaldo. Sale de la idea aprobada, los árboles del documento técnico y el presupuesto."
+      >
+        <PanelModeloMga proyectoId={proyecto.id} vista={vistaModelo} editable={proyecto.estado === "en_formulacion"} />
       </SeccionEtapa>
       {insumosRadicacion && (
         <SeccionEtapa

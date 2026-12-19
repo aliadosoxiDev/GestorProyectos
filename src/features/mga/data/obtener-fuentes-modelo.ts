@@ -1,0 +1,48 @@
+import "server-only";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
+import { db } from "@/db";
+import { formulaciones, ideaciones, presupuestos, proyectos } from "@/db/schema";
+import type { FuentesArmado } from "../domain/armado";
+
+/**
+ * Lo que ya existe del proyecto para armar el modelo: los municipios, la
+ * última idea aprobada, los árboles de la formulación (la última aprobada o,
+ * si no hay, la última con documento que no falló) y el presupuesto con su
+ * cronograma. Null si el proyecto no existe.
+ */
+export async function obtenerFuentesModelo(proyectoId: string): Promise<FuentesArmado | null> {
+  const conDocumento = and(eq(formulaciones.proyectoId, proyectoId), isNotNull(formulaciones.documento));
+  const [proyecto, idea, aprobada, ultima, presupuesto] = await Promise.all([
+    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { municipios: true } }),
+    db.query.ideaciones.findFirst({
+      where: and(eq(ideaciones.proyectoId, proyectoId), eq(ideaciones.estado, "aprobada"), isNotNull(ideaciones.perfil)),
+      orderBy: [desc(ideaciones.createdAt)],
+      columns: { id: true, perfil: true },
+    }),
+    db.query.formulaciones.findFirst({
+      where: and(conDocumento, eq(formulaciones.estado, "aprobada")),
+      orderBy: [desc(formulaciones.createdAt)],
+      columns: { id: true, documento: true },
+    }),
+    db.query.formulaciones.findFirst({
+      where: and(conDocumento, ne(formulaciones.estado, "fallida")),
+      orderBy: [desc(formulaciones.createdAt)],
+      columns: { id: true, documento: true },
+    }),
+    db.query.presupuestos.findFirst({
+      where: eq(presupuestos.proyectoId, proyectoId),
+      columns: { version: true, presupuesto: true, cronograma: true },
+    }),
+  ]);
+  if (!proyecto) return null;
+
+  const formulacion = aprobada ?? ultima;
+  return {
+    proyecto: { municipios: proyecto.municipios },
+    idea: idea?.perfil ? { id: idea.id, perfil: idea.perfil } : null,
+    formulacion: formulacion?.documento
+      ? { id: formulacion.id, arbolProblemas: formulacion.documento.arbolProblemas, arbolObjetivos: formulacion.documento.arbolObjetivos }
+      : null,
+    presupuesto: presupuesto ?? null,
+  };
+}

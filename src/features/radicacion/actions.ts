@@ -13,9 +13,9 @@ const declararListoSchema = z.object({ proyectoId: z.uuid() });
  * ya no basta.
  */
 export async function declararListoParaRadicar(input: z.input<typeof declararListoSchema>): Promise<{ error: string } | null> {
-  await requireUser();
+  const usuario = await requireUser();
   const { proyectoId } = declararListoSchema.parse(input);
-  const motivo = await declararListo(proyectoId);
+  const motivo = await declararListo(proyectoId, usuario.id);
   refresh();
   return motivo ? { error: motivo } : null;
 }

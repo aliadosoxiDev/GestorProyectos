@@ -252,6 +252,15 @@ Cada fase deja algo usable y se puede detener ahí.
   con los Anexos 5 y 6 no encontró diferencias: cada numeral del anexo tiene su requisito, y los
   que llevan letra sin estar en el anexo o pasan de su último numeral (`OXIRP-11`, `OXIR-13`,
   `OXIR-14`) salen del Manual OXI-R o del Decreto 1389, como dicen sus `_fuentes`. Se quitó el pendiente del README.
+- **Fase 1, hecha el 18 de diciembre de 2026.** Feature `mga` con `modelos_mga` y
+  `versiones_modelo_mga`, identificación, sitios y cadena de valor, el armado desde la idea, los
+  árboles y el presupuesto, y el panel de solo lectura en Estructuración y Formulación (ver
+  [Modelo MGA](../producto/modelo-mga.md)). Diferencias con lo escrito arriba: `objetivoId` del
+  producto admite null mientras no se sepa qué objetivo atiende, el producto guarda el
+  `componenteId` que lo costea (el presupuesto todavía no tiene `productoId`) y la actividad apunta
+  a la del cronograma (`cronogramaId`). Los bloques de preparación, evaluación y programación que
+  llegan en las fases 6 y 7, y la afectación OXI-R de la fase 5, todavía no están en el tipo. La
+  foto se toma al declarar listo y al radicar. La de aprobar la formulación queda para la fase 4.
 
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados

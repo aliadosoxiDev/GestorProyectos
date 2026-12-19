@@ -23,6 +23,7 @@ export * from "./formulaciones";
 export * from "./formatos";
 export * from "./certificados";
 export * from "./presupuestos";
+export * from "./modelos-mga";
 export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./criterios";

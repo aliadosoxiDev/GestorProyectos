@@ -166,6 +166,12 @@ export const estadoCertificado = pgEnum("estado_certificado", ["pendiente", "red
 export const estadoPresupuesto = pgEnum("estado_presupuesto", ["pendiente", "armando", "listo", "fallido"]);
 
 /**
+ * Por qué se tomó una foto del modelo MGA: al declarar el proyecto listo para
+ * radicar o al radicarlo.
+ */
+export const motivoVersionModelo = pgEnum("motivo_version_modelo", ["declarar_listo", "radicar"]);
+
+/**
  * Estado de una formulación: Hugo redacta el documento técnico por capítulos,
  * el validador lo revisa (y devuelve al formulador los capítulos con
  * observaciones), se compila el PDF y una persona lo aprueba o pide ajustes.
@@ -297,3 +303,4 @@ export type CategoriaBiblioteca = (typeof categoriaBiblioteca.enumValues)[number
 export type UsoReferencia = (typeof usoReferencia.enumValues)[number];
 export type RolAcceso = (typeof rolAcceso.enumValues)[number];
 export type EstadoPropuestaCriterios = (typeof estadoPropuestaCriterios.enumValues)[number];
+export type MotivoVersionModelo = (typeof motivoVersionModelo.enumValues)[number];

@@ -1,0 +1,179 @@
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { timestamps, usuario } from "./columnas";
+import { motivoVersionModelo } from "./enums";
+import { proyectos } from "./proyectos";
+
+/**
+ * El documento del expediente que respalda un dato: la versión que se leyó, la
+ * página y el fragmento citado, para encontrarlo de nuevo cuando el documento
+ * cambie de versión.
+ */
+export type CitaRespaldo = {
+  documentoId: string;
+  versionId: string;
+  /** Nombre del documento, para mostrarlo sin otra consulta. */
+  documento: string;
+  pagina: number | null;
+  fragmento: string;
+};
+
+/**
+ * De dónde sale un dato del modelo (ver `docs/planes/2026-12-marco-logico-y-coherencia.md`).
+ * `con_fuente`: una cita verificada al expediente. `confirmado`: lo fijó una
+ * persona, con o sin documento (conserva la cita si la tenía). `sin_respaldo`:
+ * lo propuso Hugo sin cita o falta. "Contradictorio" no es un respaldo: lo
+ * calcula el código comparando datos.
+ */
+export type Respaldo =
+  | { tipo: "con_fuente"; cita: CitaRespaldo }
+  | { tipo: "confirmado"; por: string; cita: CitaRespaldo | null }
+  /** `nota`: lo que se sabe de su origen sin poder citarlo (p. ej. la fuente que escribió Hugo en la idea). */
+  | { tipo: "sin_respaldo"; nota: string | null };
+
+/**
+ * Una cifra del modelo con su respaldo y quién la dejó así. `valor` null es un
+ * dato que falta. `actualizadoPor` es null cuando la dejó el armado o Hugo.
+ */
+export type Dato<T> = { valor: T | null; respaldo: Respaldo; actualizadoPor: string | null; actualizadoEn: string };
+
+export type InstrumentoAlineacion = "pnd" | "departamental" | "municipal" | "sectorial" | "reconstruccion";
+
+/** Una causa o un efecto del árbol de problemas. `padreId` null: directo. Uno indirecto apunta a su directo. */
+export type NodoArbolMga = { id: string; texto: string; padreId: string | null };
+
+export type ParticipanteMga = {
+  id: string;
+  actor: string;
+  entidad: string;
+  posicion: "cooperante" | "beneficiario" | "oponente" | "perjudicado";
+  interes: string;
+  contribucion: string;
+};
+
+export type ObjetivoEspecificoMga = { id: string; texto: string; causaIds: string[] };
+
+/** Sede o sitio de intervención: donde se cuentan beneficiarios, cantidades y, en OXI-R, la afectación. */
+export type SitioMga = {
+  id: string;
+  nombre: string;
+  /** Código DANE de la sede educativa, de la IPS u otro registro oficial del sitio. */
+  codigoOficial: string | null;
+  /** Nombre del municipio en DIVIPOLA (`features/catalogos/divipola.ts`). */
+  municipio: string;
+  /** Latitud y longitud. */
+  coordenadas: [number, number] | null;
+  beneficiarios: Dato<number>;
+};
+
+export type IndicadorMga = { id: string; codigoDnp: string | null; nombre: string; unidad: string | null; meta: Dato<number> };
+
+export type ActividadMga = {
+  id: string;
+  nombre: string;
+  etapa: "preinversion" | "inversion" | "operacion";
+  /** La actividad del cronograma de Estructuración que la programa, si la hay. */
+  cronogramaId: string | null;
+};
+
+/** Un producto de la cadena de valor: atiende un objetivo específico y lo costea un componente del presupuesto. */
+export type ProductoMga = {
+  id: string;
+  /** Null mientras no se sepa qué objetivo atiende: lo marca la revisión de coherencia. */
+  objetivoId: string | null;
+  codigoDnp: string | null;
+  nombre: string;
+  unidad: string | null;
+  sitioIds: string[];
+  /** El componente del presupuesto que lo costea. En la plantilla, un componente es un producto. */
+  componenteId: string | null;
+  indicadores: IndicadorMga[];
+  actividades: ActividadMga[];
+};
+
+/**
+ * El proyecto de inversión como datos, con la estructura de la MGA. Los
+ * agentes proponen cambios, una persona los acepta cuando hace falta, el
+ * código calcula y comprueba, y los documentos se generan desde aquí (ver
+ * `docs/planes/2026-12-modelo-central-mga.md`). Todo elemento lleva un id que
+ * pone el código. Lo que se calcula (valor total, árboles, regionalización)
+ * no se guarda.
+ */
+export type ModeloMga = {
+  identificacion: {
+    alineacion: { id: string; instrumento: InstrumentoAlineacion; programa: string; meta: string | null }[];
+    problema: { enunciado: string; magnitud: Dato<{ cantidad: number; unidad: string; anio: number }> };
+    causas: NodoArbolMga[];
+    efectos: NodoArbolMga[];
+    participantes: ParticipanteMga[];
+    poblacion: {
+      /** Quiénes son, en palabras. */
+      descripcion: string;
+      afectada: Dato<number>;
+      objetivo: Dato<number>;
+      caracteristicas: { id: string; categoria: string; valor: Dato<number> }[];
+    };
+    objetivoGeneral: string;
+    objetivosEspecificos: ObjetivoEspecificoMga[];
+  };
+  sitios: SitioMga[];
+  preparacion: { productos: ProductoMga[] };
+};
+
+/**
+ * Con qué se armó el modelo por última vez: la idea aprobada, la formulación
+ * de donde salieron los árboles y la versión del presupuesto. Si alguna cambió
+ * después, el modelo puede estar atrasado.
+ */
+export type FuentesModeloMga = {
+  ideacionId: string | null;
+  formulacionId: string | null;
+  presupuestoVersion: number | null;
+};
+
+/** El modelo MGA vigente del proyecto. Una fila por proyecto. */
+export const modelosMga = pgTable(
+  "modelos_mga",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    modelo: jsonb("modelo").$type<ModeloMga>().notNull(),
+    /**
+     * Sube con cada guardado. Quien guarda dice qué versión leyó, y si alguien
+     * guardó en el medio no se pisa su cambio (el patrón de `presupuestos`).
+     */
+    version: integer("version").notNull().default(1),
+    fuentes: jsonb("fuentes").$type<FuentesModeloMga>().notNull(),
+    /** Última persona que lo cambió. Null si lo dejó el armado o Hugo. */
+    actualizadoPor: usuario("actualizado_por"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("modelos_mga_proyecto_idx").on(t.proyectoId)],
+).enableRLS();
+
+/**
+ * Fotos inmutables del modelo: al declarar el proyecto listo para radicar y al
+ * radicarlo. Guardan la versión del modelo con que se tomaron.
+ */
+export const versionesModeloMga = pgTable(
+  "versiones_modelo_mga",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    motivo: motivoVersionModelo("motivo").notNull(),
+    /** La `version` de `modelos_mga` que se fotografió. */
+    version: integer("version").notNull(),
+    modelo: jsonb("modelo").$type<ModeloMga>().notNull(),
+    fuentes: jsonb("fuentes").$type<FuentesModeloMga>().notNull(),
+    nota: text("nota"),
+    creadaPor: usuario("creada_por"),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("versiones_modelo_mga_proyecto_idx").on(t.proyectoId, t.creadaEn)],
+).enableRLS();
+
+export type FilaModeloMga = typeof modelosMga.$inferSelect;
+export type VersionModeloMga = typeof versionesModeloMga.$inferSelect;

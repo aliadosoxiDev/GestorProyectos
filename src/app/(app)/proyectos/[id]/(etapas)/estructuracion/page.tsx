@@ -1,3 +1,6 @@
+import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
+import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
+import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -37,7 +40,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   if (!etapaAlcanzada("estructuracion", proyecto.estado)) redirect(rutaProyecto(proyecto));
 
   const evaluacion = proyecto.evaluaciones[0];
-  const vista = await obtenerVistaPresupuesto(proyecto.id);
+  const [vista, vistaModelo] = await Promise.all([obtenerVistaPresupuesto(proyecto.id), obtenerVistaModelo(proyecto.id)]);
   // Una corrida de Hugo que se perdió se muestra como fallida, y no refresca la página para siempre.
   const vistaPresupuesto = { ...vista, fila: conEstadoVigente(vista.fila, new Date()) };
   const armandoPresupuesto = vistaPresupuesto.fila?.estado === "armando";
@@ -85,6 +88,20 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
       <PasoEtapa {...propsPaso(pasoRevision)} descripcion="Con el resultado a la vista, decide si el expediente pasa a formulación." ultimo>
         <PanelRevision evaluacion={evaluacion} />
       </PasoEtapa>
+
+      <div className="mt-10">
+        <SeccionEtapa
+          id="modelo-mga"
+          titulo="Modelo MGA"
+          descripcion="El proyecto como datos: identificación, sitios y cadena de valor, cada cifra con su respaldo. Se arma al aprobar la idea y se completa con el presupuesto."
+        >
+          <PanelModeloMga
+            proyectoId={proyecto.id}
+            vista={vistaModelo}
+            editable={proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision"}
+          />
+        </SeccionEtapa>
+      </div>
     </div>
   );
 }

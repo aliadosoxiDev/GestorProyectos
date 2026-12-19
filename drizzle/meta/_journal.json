@@ -505,6 +505,13 @@
       "when": 1797612693584,
       "tag": "0071_premium_war_machine",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797640426589,
+      "tag": "0072_real_microchip",
+      "breakpoints": true
     }
   ]
 }

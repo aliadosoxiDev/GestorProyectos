@@ -28,7 +28,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   catalogos: [],
   // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
   // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
-  proyectos: ["catalogos", "conversaciones", "referencia"],
+  // Al radicar guarda una foto del modelo MGA.
+  proyectos: ["catalogos", "conversaciones", "mga", "referencia"],
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
@@ -47,7 +48,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
   // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
-  ideacion: ["catalogos", "conversaciones", "proyectos", "radicacion", "referencia"],
+  // Al aprobar la idea arma el modelo MGA.
+  ideacion: ["catalogos", "conversaciones", "mga", "proyectos", "radicacion", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -60,7 +62,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   formulacion: ["catalogos", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
-  formatos: ["ideacion", "referencia"],
+  // Al aprobar la idea arma el modelo MGA.
+  formatos: ["ideacion", "mga", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
@@ -83,7 +86,13 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // formulación y las alertas del presupuesto (la revisión de requisitos la lee
   // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con
   // los mismos insumos arma queFalta, lo pendiente del proyecto entero.
-  radicacion: ["formulacion", "presupuesto", "proyectos"],
+  // Al declararlo listo guarda una foto del modelo MGA.
+  radicacion: ["formulacion", "mga", "presupuesto", "proyectos"],
+  // El proyecto de inversión como datos con la estructura de la MGA: identificación,
+  // sitios y cadena de valor. Se arma desde la idea aprobada, los árboles de la
+  // formulación y el presupuesto leyendo sus tablas, sin depender de esas features
+  // (ideación, proyectos y radicación dependen de esta).
+  mga: [],
 };
 
 /**

@@ -1,0 +1,64 @@
+import type { ModeloMga, NodoArbolMga } from "@/db/schema/modelos-mga";
+
+/**
+ * Los ids que el modelo usa en sus relaciones apuntan a elementos que existen
+ * en el mismo modelo. Corre antes de cada guardado: un cambio que deja un id
+ * colgando no se guarda. Devuelve un problema por línea, vacío si no hay.
+ *
+ * No juzga la coherencia (una causa sin objetivo, un objetivo sin producto):
+ * eso es de las comprobaciones de la fase 2. Aquí solo importa que ninguna
+ * relación apunte a la nada.
+ */
+export function revisarReferencias(modelo: ModeloMga): string[] {
+  const problemas: string[] = [];
+  const { identificacion, sitios, preparacion } = modelo;
+
+  const vistos = new Set<string>();
+  const ids = [
+    ...identificacion.alineacion.map((a) => a.id),
+    ...identificacion.causas.map((c) => c.id),
+    ...identificacion.efectos.map((e) => e.id),
+    ...identificacion.participantes.map((p) => p.id),
+    ...identificacion.poblacion.caracteristicas.map((c) => c.id),
+    ...identificacion.objetivosEspecificos.map((o) => o.id),
+    ...sitios.map((s) => s.id),
+    ...preparacion.productos.flatMap((p) => [p.id, ...p.indicadores.map((i) => i.id), ...p.actividades.map((a) => a.id)]),
+  ];
+  for (const id of ids) {
+    if (vistos.has(id)) problemas.push(`El id ${id} está repetido.`);
+    vistos.add(id);
+  }
+
+  problemas.push(...revisarArbol(identificacion.causas, "causa"), ...revisarArbol(identificacion.efectos, "efecto"));
+
+  const causas = new Set(identificacion.causas.map((c) => c.id));
+  for (const objetivo of identificacion.objetivosEspecificos) {
+    for (const causaId of objetivo.causaIds) {
+      if (!causas.has(causaId)) problemas.push(`El objetivo "${objetivo.texto}" atiende una causa que no existe (${causaId}).`);
+    }
+  }
+
+  const objetivos = new Set(identificacion.objetivosEspecificos.map((o) => o.id));
+  const idsSitios = new Set(sitios.map((s) => s.id));
+  for (const producto of preparacion.productos) {
+    if (producto.objetivoId !== null && !objetivos.has(producto.objetivoId)) {
+      problemas.push(`El producto "${producto.nombre}" atiende un objetivo que no existe (${producto.objetivoId}).`);
+    }
+    for (const sitioId of producto.sitioIds) {
+      if (!idsSitios.has(sitioId)) problemas.push(`El producto "${producto.nombre}" va a un sitio que no existe (${sitioId}).`);
+    }
+  }
+  return problemas;
+}
+
+/** Una causa o un efecto indirecto apunta a uno directo del mismo árbol: dos niveles, como en la MGA. */
+function revisarArbol(nodos: NodoArbolMga[], nombre: "causa" | "efecto"): string[] {
+  const porId = new Map(nodos.map((n) => [n.id, n]));
+  return nodos.flatMap((nodo) => {
+    if (nodo.padreId === null) return [];
+    const padre = porId.get(nodo.padreId);
+    if (!padre) return [`La ${nombre} "${nodo.texto}" cuelga de una ${nombre} que no existe (${nodo.padreId}).`];
+    if (padre.padreId !== null) return [`La ${nombre} "${nodo.texto}" cuelga de otra indirecta: solo puede colgar de una directa.`];
+    return [];
+  });
+}

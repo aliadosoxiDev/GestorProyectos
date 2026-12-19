@@ -109,7 +109,8 @@ deja el pedido escrito en el hilo de Formulación. Los mismos controles alimenta
 
 Sin bloqueos, una persona lo declara listo con **Declarar listo para radicar**
 (`declararListoParaRadicar`), que vuelve a revisar los controles en el servidor antes de mover el
-proyecto a `listo`. Desde el tablero ya no se arrastra de Formulación a Listo para radicar. Los
+proyecto a `listo` y guarda una foto del [modelo MGA](modelo-mga.md#fotos). Desde el tablero ya no
+se arrastra de Formulación a Listo para radicar. Los
 controles que se suman por fase están en el
 [plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md#control-de-radicación).
 

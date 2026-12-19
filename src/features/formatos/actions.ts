@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { armarModeloMgaSinBloquear } from "@/features/mga/server/armar-modelo-mga";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
@@ -34,6 +35,7 @@ export async function aprobarIdea(input: { ideacionId: string; comentario?: stri
 
   await prepararFormatosIdea({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id });
   await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
+  await armarModeloMgaSinBloquear(ideacion.proyectoId);
   refresh();
 }
 

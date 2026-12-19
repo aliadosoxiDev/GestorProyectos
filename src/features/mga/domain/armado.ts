@@ -1,0 +1,260 @@
+import { randomUUID } from "node:crypto";
+import type { PerfilIdea } from "@/db/schema/ideaciones";
+import type { ArbolDocumento } from "@/db/schema/formulaciones";
+import type {
+  Dato,
+  FuentesModeloMga,
+  InstrumentoAlineacion,
+  ModeloMga,
+  NodoArbolMga,
+  ProductoMga,
+  SitioMga,
+} from "@/db/schema/modelos-mga";
+import type { Cronograma, Presupuesto } from "@/db/schema/presupuestos";
+
+/** Lo que ya existe del proyecto y de donde sale el modelo cuando nadie lo ha armado. */
+export type FuentesArmado = {
+  proyecto: { municipios: string[] };
+  /** La última idea aprobada. */
+  idea: { id: string; perfil: PerfilIdea } | null;
+  /** La última formulación con documento: de ella salen los árboles. */
+  formulacion: { id: string; arbolProblemas: ArbolDocumento | null; arbolObjetivos: ArbolDocumento | null } | null;
+  presupuesto: { version: number; presupuesto: Presupuesto | null; cronograma: Cronograma | null } | null;
+};
+
+/** Con qué fuentes queda armado el modelo, para saber después si alguna cambió. */
+export function fuentesDe(fuentes: FuentesArmado): FuentesModeloMga {
+  return {
+    ideacionId: fuentes.idea?.id ?? null,
+    formulacionId: fuentes.formulacion?.id ?? null,
+    presupuestoVersion: fuentes.presupuesto?.presupuesto ? fuentes.presupuesto.version : null,
+  };
+}
+
+/** Si alguna fuente cambió desde el último armado: hay una idea, una formulación o un presupuesto más nuevos. */
+export function fuentesCambiaron(guardadas: FuentesModeloMga, actuales: FuentesModeloMga): boolean {
+  return (
+    guardadas.ideacionId !== actuales.ideacionId ||
+    guardadas.formulacionId !== actuales.formulacionId ||
+    guardadas.presupuestoVersion !== actuales.presupuestoVersion
+  );
+}
+
+/** Si hay de donde armar el modelo: al menos la idea aprobada, la formulación o el presupuesto. */
+export function hayFuentes(fuentes: FuentesArmado): boolean {
+  return fuentes.idea !== null || fuentes.formulacion !== null || Boolean(fuentes.presupuesto?.presupuesto);
+}
+
+const normalizar = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+/**
+ * Arma el modelo con lo que ya existe del proyecto:
+ *
+ * - Problema, causas y efectos: del árbol de problemas de la última formulación
+ *   o, sin ella, de la idea aprobada (todas directas).
+ * - Objetivos: del árbol de objetivos o de la idea. Cada objetivo atiende la
+ *   causa directa de su misma posición cuando hay tantos objetivos como causas
+ *   directas, como en la MGA, donde cada medio sale de una causa.
+ * - Sitios: uno por municipio del proyecto, sin beneficiarios.
+ * - Productos: uno por componente del presupuesto (en la plantilla un
+ *   componente es un producto) con sus actividades del cronograma o, sin
+ *   presupuesto, los productos de la idea. Se atan al objetivo de su misma
+ *   posición cuando hay tantos productos como objetivos.
+ *
+ * Lo que no se puede deducir queda vacío o sin vincular para que lo marquen
+ * las comprobaciones. Con un modelo anterior, los elementos que siguen
+ * conservan su id, y un dato que una persona fijó o que tiene fuente no se pisa.
+ */
+export function armarModelo(
+  fuentes: FuentesArmado,
+  anterior: ModeloMga | null,
+  ahora: Date,
+  nuevoId: () => string = randomUUID,
+): ModeloMga {
+  const ids = idsAnteriores(anterior);
+  const usados = new Set<string>();
+  const id = (coleccion: string, clave: string) => {
+    const llave = `${coleccion}:${normalizar(clave)}`;
+    const previo = ids.get(llave);
+    if (previo && !usados.has(previo)) {
+      usados.add(previo);
+      return previo;
+    }
+    const nuevo = nuevoId();
+    usados.add(nuevo);
+    return nuevo;
+  };
+  const en = ahora.toISOString();
+  const dato = <T>(valor: T | null, nota: string | null = null): Dato<T> => ({
+    valor,
+    respaldo: { tipo: "sin_respaldo", nota },
+    actualizadoPor: null,
+    actualizadoEn: en,
+  });
+
+  const perfil = fuentes.idea?.perfil ?? null;
+  const arbolProblemas = fuentes.formulacion?.arbolProblemas ?? null;
+  const arbolObjetivos = fuentes.formulacion?.arbolObjetivos ?? null;
+
+  const causas = arbolProblemas
+    ? nodosDeRamas(arbolProblemas.causas, (texto) => id("causa", texto))
+    : (perfil?.causas ?? []).map((texto) => ({ id: id("causa", texto), texto, padreId: null }));
+  const efectos = arbolProblemas
+    ? nodosDeRamas(arbolProblemas.efectos, (texto) => id("efecto", texto))
+    : (perfil?.efectos ?? []).map((texto) => ({ id: id("efecto", texto), texto, padreId: null }));
+
+  const causasDirectas = causas.filter((c) => c.padreId === null);
+  const textosObjetivos = arbolObjetivos ? arbolObjetivos.causas.map((r) => r.texto) : (perfil?.objetivosEspecificos ?? []);
+  const objetivosEspecificos = textosObjetivos.map((texto, i) => ({
+    id: id("objetivo", texto),
+    texto,
+    causaIds: textosObjetivos.length === causasDirectas.length ? [causasDirectas[i].id] : [],
+  }));
+
+  const sitios: SitioMga[] = fuentes.proyecto.municipios.map((municipio) => ({
+    id: id("sitio", municipio),
+    nombre: municipio,
+    codigoOficial: null,
+    municipio,
+    coordenadas: null,
+    beneficiarios: dato<number>(null),
+  }));
+
+  const productos = armarProductos(fuentes, perfil, (coleccion, clave) => id(coleccion, clave)).map((p, i, todos) => ({
+    ...p,
+    objetivoId: todos.length === objetivosEspecificos.length ? objetivosEspecificos[i].id : null,
+    sitioIds: sitios.length === 1 ? [sitios[0].id] : [],
+  }));
+
+  const modelo: ModeloMga = {
+    identificacion: {
+      alineacion: (perfil?.alineacion ?? []).map((a) => {
+        const programa = [a.instrumento, a.como].map((t) => t.trim()).filter(Boolean).join(". ");
+        return { id: id("alineacion", programa), instrumento: instrumentoDe(a.instrumento), programa, meta: null };
+      }),
+      problema: {
+        enunciado: arbolProblemas?.centro ?? perfil?.problema ?? "",
+        magnitud: dato<{ cantidad: number; unidad: string; anio: number }>(null),
+      },
+      causas,
+      efectos,
+      participantes: [],
+      poblacion: {
+        descripcion: perfil?.poblacion.descripcion ?? "",
+        afectada: dato<number>(null),
+        objetivo: dato(perfil?.poblacion.cantidad ?? null, perfil?.poblacion.fuente ?? null),
+        caracteristicas: [],
+      },
+      objetivoGeneral: arbolObjetivos?.centro ?? perfil?.objetivoGeneral ?? "",
+      objetivosEspecificos,
+    },
+    sitios,
+    preparacion: { productos },
+  };
+  return anterior ? conservarDatosFijados(modelo, anterior) : modelo;
+}
+
+/** Ramas del árbol a nodos: la rama es directa y sus hijos cuelgan de ella. */
+function nodosDeRamas(ramas: ArbolDocumento["causas"], id: (texto: string) => string): NodoArbolMga[] {
+  return ramas.flatMap((rama) => {
+    const directa = { id: id(rama.texto), texto: rama.texto, padreId: null };
+    return [directa, ...rama.hijos.map((texto) => ({ id: id(texto), texto, padreId: directa.id }))];
+  });
+}
+
+function armarProductos(
+  fuentes: FuentesArmado,
+  perfil: PerfilIdea | null,
+  id: (coleccion: string, clave: string) => string,
+): Omit<ProductoMga, "objetivoId" | "sitioIds">[] {
+  const componentes = fuentes.presupuesto?.presupuesto?.componentes ?? [];
+  const cronograma = fuentes.presupuesto?.cronograma?.actividades ?? [];
+  if (componentes.length > 0) {
+    return componentes.map((c) => ({
+      id: id("producto", `componente ${c.id}`),
+      codigoDnp: null,
+      nombre: c.nombre,
+      unidad: null,
+      componenteId: c.id,
+      indicadores: [],
+      actividades: cronograma
+        .filter((a) => a.componenteId === c.id)
+        .map((a) => ({ id: id("actividad", `cronograma ${a.id}`), nombre: a.nombre, etapa: "inversion" as const, cronogramaId: a.id })),
+    }));
+  }
+  return (perfil?.alternativa.productos ?? []).map((nombre) => ({
+    id: id("producto", nombre),
+    codigoDnp: null,
+    nombre,
+    unidad: null,
+    componenteId: null,
+    indicadores: [],
+    actividades: [],
+  }));
+}
+
+/** El instrumento de planeación por las palabras con que lo nombró Hugo en la idea. */
+export function instrumentoDe(texto: string): InstrumentoAlineacion {
+  const t = normalizar(texto);
+  if (/reconstruccion|emergencia|desastre/.test(t)) return "reconstruccion";
+  if (/\bpnd\b|nacional/.test(t)) return "pnd";
+  if (/departament|gobernacion/.test(t)) return "departamental";
+  if (/municip|alcaldia/.test(t)) return "municipal";
+  return "sectorial";
+}
+
+/**
+ * Llaves con que se reconoce un elemento del modelo anterior para conservar su
+ * id: el texto de causas, efectos y objetivos, el municipio del sitio, el
+ * componente o el nombre del producto y la actividad del cronograma.
+ */
+function idsAnteriores(anterior: ModeloMga | null): Map<string, string> {
+  const ids = new Map<string, string>();
+  if (!anterior) return ids;
+  const poner = (coleccion: string, clave: string, id: string) => {
+    const llave = `${coleccion}:${normalizar(clave)}`;
+    if (!ids.has(llave)) ids.set(llave, id);
+  };
+  const { identificacion, sitios, preparacion } = anterior;
+  for (const c of identificacion.causas) poner("causa", c.texto, c.id);
+  for (const e of identificacion.efectos) poner("efecto", e.texto, e.id);
+  for (const o of identificacion.objetivosEspecificos) poner("objetivo", o.texto, o.id);
+  for (const a of identificacion.alineacion) poner("alineacion", a.programa, a.id);
+  for (const s of sitios) poner("sitio", s.municipio, s.id);
+  for (const p of preparacion.productos) {
+    poner("producto", p.componenteId ? `componente ${p.componenteId}` : p.nombre, p.id);
+    for (const a of p.actividades) poner("actividad", a.cronogramaId ? `cronograma ${a.cronogramaId}` : a.nombre, a.id);
+  }
+  return ids;
+}
+
+/** Un dato con fuente o confirmado por una persona vale más que lo que deduce el armado. */
+const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
+
+function conservarDatosFijados(modelo: ModeloMga, anterior: ModeloMga): ModeloMga {
+  const previa = anterior.identificacion;
+  const ident = modelo.identificacion;
+  const sitiosPrevios = new Map(anterior.sitios.map((s) => [s.id, s]));
+  return {
+    ...modelo,
+    identificacion: {
+      ...ident,
+      problema: { ...ident.problema, magnitud: fijado(previa.problema.magnitud) ? previa.problema.magnitud : ident.problema.magnitud },
+      poblacion: {
+        ...ident.poblacion,
+        afectada: fijado(previa.poblacion.afectada) ? previa.poblacion.afectada : ident.poblacion.afectada,
+        objetivo: fijado(previa.poblacion.objetivo) ? previa.poblacion.objetivo : ident.poblacion.objetivo,
+      },
+    },
+    sitios: modelo.sitios.map((s) => {
+      const previo = sitiosPrevios.get(s.id);
+      return previo && fijado(previo.beneficiarios) ? { ...s, beneficiarios: previo.beneficiarios } : s;
+    }),
+  };
+}
