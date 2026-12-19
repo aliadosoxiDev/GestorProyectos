@@ -54,8 +54,9 @@ acepta cuando hace falta, el código calcula y comprueba, y los documentos se ge
 | Interpretar una excepción normativa o aprobar la solución técnica | Persona responsable |
 | Redactar la prosa (justificación, diagnóstico, análisis) | Hugo, sobre datos ya fijados |
 
-Mientras dure este plan no se agregan agentes, proveedores de modelos ni funciones
-conversacionales nuevas.
+Mientras dure este plan no se agregan agentes ni proveedores de modelos. Las funciones
+conversacionales nuevas son solo las de [Hugo conversacional](2026-12-hugo-conversacional.md),
+que trabaja sobre este modelo.
 
 ## Modelo de datos
 
@@ -261,8 +262,9 @@ no lo está), seguida de las contradicciones que se escapan entre entregables.
 ## Qué se pausa
 
 Agentes nuevos, más proveedores de modelos, más herramientas de búsqueda, mejoras del LaTeX y
-del diseño de documentos, funciones conversacionales nuevas y la ampliación de tipologías fuera
-del piloto.
+del diseño de documentos, funciones conversacionales fuera de
+[Hugo conversacional](2026-12-hugo-conversacional.md) y la ampliación de tipologías fuera del
+piloto.
 
 ## Preguntas abiertas
 
