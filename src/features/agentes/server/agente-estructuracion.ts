@@ -5,28 +5,22 @@ import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluac
 import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { motivoParaNoRevisarEvaluacion } from "@/features/evaluaciones/server/revisar-evaluacion";
-import { textoFicha } from "@/features/ideacion/server/ficha";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { motivoParaNoArmar } from "@/features/presupuesto/server/lanzar-armado";
 import { aplicarEdicion, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { vaciosDe } from "@/features/presupuesto/domain/vacios";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
-import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
-import { obtenerIndice } from "@/features/referencia/server/indice";
-import { catalogoDe } from "@/features/catalogos/clasificacion";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../domain/edicion";
-import { faseAbierta } from "../domain/fases";
+import { enEtapa, motivoProyectoCerrado } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
 import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
 import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
 import type { registroAccion } from "./conversar-fase";
 
-export const INSTRUCCIONES_ESTRUCTURACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Estructuración: reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos de la modalidad antes de pasar a Formulación.
-
-En cada mensaje decides qué hacer:
+/** Lo que Hugo hace con la evaluación y el presupuesto, en cualquier hilo del proyecto. */
+export const TAREAS_ESTRUCTURACION = `Con el expediente, la evaluación y el presupuesto (Estructuración):
 - Contestar: qué falta, por qué un requisito no cumple, qué debe traer un soporte, qué dice un documento, cómo quedó el presupuesto. Contesta con la evaluación, el presupuesto y el expediente de abajo. Para el detalle de un requisito (justificación, soportes que se revisaron y comprobaciones) usa leerRequisitos.
 - Evaluar el expediente con evaluarExpediente: cuando el equipo lo pide o cuando subió documentos después de la última evaluación y quiere saber cómo queda. La evaluación corre aparte y tarda unos minutos. Si nada cambió desde la anterior, la herramienta te lo dice: cuéntale al equipo y ofrece evaluar de todos modos solo si lo pide.
 - Proponer armar el presupuesto y el cronograma con armarPresupuesto: cuando el equipo lo pide, subió cotizaciones o estudios nuevos, o es el siguiente paso. Queda como tarjeta y se arma cuando una persona la confirma. Lo que el equipo corrigió a mano se conserva. Corre aparte y tarda unos minutos.
@@ -115,18 +109,9 @@ function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFase): st
     .join("\n");
 }
 
-/** El contexto de Estructuración: ficha, expediente, evaluación, presupuesto e índice de la biblioteca. */
-export async function contextoEstructuracion(contexto: ContextoFase, corregidos: string[] = []): Promise<string> {
-  const { proyecto } = contexto;
-  const indice = await obtenerIndice();
-  return [
-    textoFicha(proyecto),
-    `Estado del proyecto: ${proyecto.estado}.`,
-    textoInventario(contexto.documentos),
-    textoEvaluacion(contexto.evaluacion, avisoCambios(contexto), corregidos),
-    textoPresupuestoFase(contexto),
-    indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
-  ].join("\n\n");
+/** Lo de Estructuración como lo lee Hugo: la evaluación con lo que cambió desde ella y el presupuesto. */
+export function seccionesEstructuracion(contexto: ContextoFase, corregidos: string[] = []): string[] {
+  return [textoEvaluacion(contexto.evaluacion, avisoCambios(contexto), corregidos), textoPresupuestoFase(contexto)];
 }
 
 /** Cuántas cifras puede estimar Hugo en una llamada. */
@@ -145,7 +130,8 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
 
   /** El presupuesto que se puede estimar ahora, o el motivo para no hacerlo. */
   const presupuestoEstimable = (): { presupuesto: Presupuesto } | { error: string } => {
-    if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración: el presupuesto no se cambia." };
+    const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+    if (cerrado) return { error: cerrado };
     const fila = conEstadoVigente(contexto.presupuesto, new Date());
     if (!fila?.presupuesto) return { error: "Todavía no hay presupuesto. Propón armarlo primero con armarPresupuesto." };
     if (fila.estado === "armando") return { error: "Hugo está armando el presupuesto: espera a que termine para estimar lo que quede vacío." };
@@ -198,7 +184,8 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
           .describe("Nombre exacto y frase literal de 12 a 500 caracteres de leerDocumentoExpediente en este turno. Solo no_cumple admite una lista vacía por falta de soporte."),
       }),
       execute: async ({ codigo, veredicto, justificacion, accionRequerida, citas }) => {
-        if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración: la evaluación no se cambia." };
+        const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+        if (cerrado) return { error: cerrado };
         if (!evaluacion || evaluacion.estado !== "esperando_revision") {
           return { error: "Solo se corrige una evaluación que espera revisión. Si no hay una, propón evaluar el expediente." };
         }
@@ -298,8 +285,9 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
           ok: true,
           cambio: `${anotadas.length === 1 ? "una cifra" : `${anotadas.length} cifras`} del presupuesto con un estimado`,
           ...(rechazadas.length > 0 ? { rechazadas } : {}),
-          aviso:
-            "Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué estimaste y con qué base, y que debe confirmar los estimados en la tabla antes de pasar a Formulación.",
+          aviso: `Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué estimaste y con qué base, y que debe confirmar los estimados en la tabla antes de ${
+            enEtapa("estructuracion", contexto.proyecto.estado) ? "pasar a Formulación" : "declarar el proyecto listo"
+          }.${contexto.formulacion?.documento ? " El documento técnico tiene las tablas de antes: para llevar las cifras nuevas, propón redactarlo." : ""}`,
         };
       },
     }),
@@ -310,6 +298,8 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
         "Úsala solo si el equipo la pide o la confirma. Con `forzar` se repite aunque nada haya cambiado desde la anterior.",
       inputSchema: z.object({ forzar: z.boolean().optional() }),
       execute: async ({ forzar }) => {
+        const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+        if (cerrado) return { error: cerrado };
         if (contexto.documentos.length === 0) return { error: "El expediente no tiene documentos: no hay nada que evaluar." };
         const motivo = await motivoParaNoEvaluar(proyectoId);
         if (motivo) return { error: motivo };
@@ -331,6 +321,8 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
         "Lo que el equipo corrigió a mano se conserva.",
       inputSchema: z.object({}),
       execute: async () => {
+        const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+        if (cerrado) return { error: cerrado };
         const motivo = await motivoParaNoArmar(proyectoId);
         if (motivo) return { error: motivo };
         if (conEstadoVigente(contexto.presupuesto, new Date())?.estado === "armando") return { error: "Hugo ya está armando el presupuesto." };
@@ -346,7 +338,7 @@ export function herramientasEstructuracion(contexto: ContextoFase, registro: Ret
         nota: z.string().max(2000).optional().describe("La nota de la revisión, si el equipo dijo algo que deba quedar con la aprobación."),
       }),
       execute: async ({ nota }) => {
-        if (!faseAbierta("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Estructuración." };
+        if (!enEtapa("estructuracion", contexto.proyecto.estado)) return { error: "El proyecto no está en Estructuración: la evaluación ya no se aprueba." };
         if (evaluacion?.estado !== "esperando_revision") return { error: "No hay una evaluación esperando revisión: primero hay que evaluar el expediente." };
         const motivo = await motivoParaNoRevisarEvaluacion({ evaluacionId: evaluacion.id, proyectoId, aprobada: true });
         if (motivo) return { error: motivo };

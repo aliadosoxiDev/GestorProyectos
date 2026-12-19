@@ -37,6 +37,12 @@ const BIENVENIDA: Record<FaseAgente, string> = {
     "Pregúntale a Hugo por un capítulo, por las observaciones del validador o por los datos que faltan. Pídele un cambio puntual en un capítulo, que puedes deshacer, o una versión nueva del documento.",
 };
 
+/** Fuera de la etapa del hilo el compositor sigue abierto: Hugo tiene todo el proyecto y todas sus herramientas. */
+const BIENVENIDA_OTRA_ETAPA =
+  "El proyecto no está en esta etapa, pero Hugo tiene todo el proyecto a mano. Pregúntale o pídele un cambio, sea de esta etapa o de otra, y lo hace desde aquí.";
+
+const BIENVENIDA_CERRADO = "El proyecto ya está listo o radicado. Hugo contesta lo que le preguntes, pero no cambia nada desde el hilo.";
+
 const PLACEHOLDER: Record<FaseAgente, string> = {
   estructuracion: "Pregúntale a Hugo o pídele que evalúe o arme el presupuesto",
   formulacion: "Pregúntale a Hugo o pídele cambios al documento",
@@ -54,7 +60,8 @@ export function AgenteFase({
   hilos,
   mensajes,
   usuarioId,
-  editable,
+  deLaEtapa,
+  cerrado,
   modelos,
   etapa,
 }: {
@@ -65,7 +72,10 @@ export function AgenteFase({
   /** Los mensajes de todos esos hilos, en orden. */
   mensajes: MensajeFase[];
   usuarioId: string;
-  editable: boolean;
+  /** El proyecto está en la etapa de este agente: recibe los pedidos de **Pedirle a Hugo**. */
+  deLaEtapa: boolean;
+  /** El proyecto está listo o radicado: Hugo contesta, pero nada se cambia ni se deshace. */
+  cerrado: boolean;
   modelos: OpcionModelo[];
   etapa: ResumenEtapa;
 }) {
@@ -81,7 +91,7 @@ export function AgenteFase({
 
   const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
   const items = useMemo(() => armarHiloFase({ mensajes: delHilo, usuarioId }), [delHilo, usuarioId]);
-  const modo = modoFase({ mensajes: delHilo, editable });
+  const modo = modoFase({ mensajes: delHilo });
   const pendientes = pendientesFase(mensajes);
   // Hugo dejó lista una acción y el código todavía no la lanza: se sigue refrescando hasta verla.
   const lanzando = accionEnCamino(mensajes);
@@ -119,10 +129,10 @@ export function AgenteFase({
   // Lo que se manda desde Consultas ("Llevar ajustes al agente") o con **Pedirle a Hugo** llega al compositor.
   const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
   useEffect(() => {
-    if (!registrarReceptor || !editable) return;
+    if (!registrarReceptor || !deLaEtapa) return;
     registrarReceptor(escribirPedido);
     return () => registrarReceptor(null);
-  }, [registrarReceptor, editable]);
+  }, [registrarReceptor, deLaEtapa]);
 
   // El hilo arranca y sigue al final, como una conversación.
   const firma = `${activoId}:${items.length}:${enviando ?? ""}`;
@@ -218,7 +228,7 @@ export function AgenteFase({
   // En pantalla completa se ve como Consultas: el hilo en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
-  const hero = completo && sinMensajes && modo !== "cerrado";
+  const hero = completo && sinMensajes;
 
   return (
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
@@ -230,7 +240,7 @@ export function AgenteFase({
         activoId={activoId}
         hiloNuevo={hiloNuevo}
         ocupados={new Set(pendientes.map((m) => m.hiloId))}
-        puedeAbrir={editable}
+        puedeAbrir
         onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
         onNuevo={() => abrirHilo(crypto.randomUUID())}
       />
@@ -242,7 +252,7 @@ export function AgenteFase({
         )}
       >
         {sinMensajes ? (
-          <Bienvenida fase={fase} editable={editable} hiloAparte={hiloNuevo} grande={hero} />
+          <Bienvenida fase={fase} deLaEtapa={deLaEtapa} cerrado={cerrado} hiloAparte={hiloNuevo} grande={hero} />
         ) : (
           <div className={cn("min-w-0 space-y-4 wrap-anywhere", completo && "mx-auto w-full max-w-4xl space-y-6 py-4")}>
             {items.map((item) => (
@@ -251,7 +261,7 @@ export function AgenteFase({
                 item={item}
                 usuarioId={usuarioId}
                 onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
-                onDeshacer={editable && !pendiente && modo === "conversar" ? deshacer : undefined}
+                onDeshacer={!cerrado && !pendiente && modo === "conversar" ? deshacer : undefined}
                 onConfirmar={modo === "conversar" ? confirmar : undefined}
                 onAjustar={modo === "conversar" ? escribirPedido : undefined}
                 confirmando={confirmando}
@@ -263,11 +273,6 @@ export function AgenteFase({
         )}
       </div>
 
-      {modo === "cerrado" ? (
-        <p className="border-t border-slate-200/80 px-4 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
-          Etapa cerrada. Los hilos quedan como registro de lo que se pidió y lo que hizo Hugo.
-        </p>
-      ) : (
         <div
           className={cn(
             hero
@@ -359,19 +364,20 @@ export function AgenteFase({
             </div>
           </div>
         </div>
-      )}
     </div>
   );
 }
 
 function Bienvenida({
   fase,
-  editable,
+  deLaEtapa,
+  cerrado,
   hiloAparte,
   grande = false,
 }: {
   fase: FaseAgente;
-  editable: boolean;
+  deLaEtapa: boolean;
+  cerrado: boolean;
   hiloAparte: boolean;
   /** En pantalla completa: sin orbe y con el título grande, como Consultas. */
   grande?: boolean;
@@ -388,7 +394,7 @@ function Bienvenida({
         {hiloAparte ? "Hilo nuevo" : NOMBRE_AGENTE[fase]}
       </h3>
       <p className={cn("text-xs leading-relaxed text-slate-500 dark:text-slate-400", grande ? "max-w-md" : "mt-1.5 max-w-xs")}>
-        {editable ? BIENVENIDA[fase] : "El proyecto no está en esta etapa. Aquí quedan los hilos que se tuvieron con Hugo."}
+        {cerrado ? BIENVENIDA_CERRADO : deLaEtapa ? BIENVENIDA[fase] : BIENVENIDA_OTRA_ETAPA}
       </p>
     </div>
   );

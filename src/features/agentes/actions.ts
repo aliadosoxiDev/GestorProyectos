@@ -15,7 +15,7 @@ import { canalHiloFase } from "./canal";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
-import { faseAbierta, type FaseAgente } from "./domain/fases";
+import { motivoProyectoCerrado, type FaseAgente } from "./domain/fases";
 import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
 import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
 import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
@@ -38,17 +38,16 @@ async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloI
 }
 
 /**
- * El equipo le escribe a Hugo en un hilo de Estructuración o Formulación.
- * Hugo contesta en Inngest y, si se lo piden, lanza la evaluación o propone
- * con una tarjeta el presupuesto, la redacción o un compromiso.
+ * El equipo le escribe a Hugo en un hilo de Estructuración o Formulación, en
+ * cualquier etapa del proyecto. Hugo contesta en Inngest y, si se lo piden,
+ * lanza la evaluación o propone con una tarjeta el presupuesto, la redacción o
+ * un compromiso.
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
   const { proyectoId, fase, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo } = mensajeFaseSchema.parse(input);
 
-  const estado = await obtenerEstadoProyecto(proyectoId);
-  if (!estado) throw new Error("Proyecto no encontrado");
-  if (!faseAbierta(fase, estado)) throw new Error("El proyecto ya no está en esta etapa");
+  if (!(await obtenerEstadoProyecto(proyectoId))) throw new Error("Proyecto no encontrado");
 
   const hiloId = await resolverHilo({ proyectoId, fase, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
   const mensajeId = crypto.randomUUID();
@@ -115,10 +114,12 @@ export async function detenerRespuestaEnFase(input: z.input<typeof detenerRespue
  */
 export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicionFaseSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, fase, mensajeId } = deshacerEdicionFaseSchema.parse(input);
+  const { proyectoId, mensajeId } = deshacerEdicionFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
-  if (!estado || !faseAbierta(fase, estado)) throw new Error("El proyecto ya no está en esta etapa");
+  if (!estado) throw new Error("Proyecto no encontrado");
+  const cerrado = motivoProyectoCerrado(estado);
+  if (cerrado) throw new Error(cerrado);
 
   const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId, usuarioId: usuario.id });
   refresh();
@@ -147,9 +148,10 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
   const { proyectoId, fase, mensajeId } = confirmarPropuestaFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
-  if (!estado || !faseAbierta(fase, estado)) {
+  const cerrado = estado ? motivoProyectoCerrado(estado) : "Proyecto no encontrado.";
+  if (cerrado) {
     refresh();
-    return { error: "El proyecto ya no está en esta etapa." };
+    return { error: cerrado };
   }
 
   const confirmada = await confirmarPropuestaFase({ proyectoId, fase, mensajeId, usuarioId: usuario.id });

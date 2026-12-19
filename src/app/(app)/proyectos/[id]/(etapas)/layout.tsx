@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
 import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
+import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
@@ -80,6 +81,9 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enIdeacion = proyecto.estado === "ideacion";
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
+  const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
+  // Hugo cambia lo mismo desde los hilos de las dos etapas.
+  const mensajesProyecto = [...mensajesEstructuracion, ...mensajesFormulacion];
 
   const baseIdeacion = estadoAgenteIdeacion(ideacion, enIdeacion);
   const metaIdeacion = {
@@ -99,13 +103,13 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     tieneDocumentos,
     desactualizada,
     editable: enEstructuracion,
-    corregidos: evaluacion ? cambiosVigentes(mensajesEstructuracion, { evaluacionId: evaluacion.id }).length : 0,
+    corregidos: evaluacion ? cambiosVigentes(mensajesProyecto, { evaluacionId: evaluacion.id }).length : 0,
     estimadas: presupuesto?.presupuesto ? cifrasEstimadas(presupuesto.presupuesto).length : 0,
   });
   const etapaFormulacion = resumenFormulacion({
     formulacion,
     editable: enFormulacion,
-    cambiados: formulacion ? cambiosVigentes(mensajesFormulacion, { formulacionId: formulacion.id }).length : 0,
+    cambiados: formulacion ? cambiosVigentes(mensajesProyecto, { formulacionId: formulacion.id }).length : 0,
   });
 
   const modoInicial =
@@ -160,7 +164,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               hilos={hilosEstructuracion}
               mensajes={mensajesEstructuracion}
               usuarioId={usuario.id}
-              editable={enEstructuracion}
+              deLaEtapa={enEstructuracion}
+              cerrado={cerrado}
               modelos={modelos}
               etapa={etapaEstructuracion}
             />
@@ -172,7 +177,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               hilos={hilosFormulacion}
               mensajes={mensajesFormulacion}
               usuarioId={usuario.id}
-              editable={enFormulacion}
+              deLaEtapa={enFormulacion}
+              cerrado={cerrado}
               modelos={modelos}
               etapa={etapaFormulacion}
             />

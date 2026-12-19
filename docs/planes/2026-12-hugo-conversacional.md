@@ -128,9 +128,12 @@ Cada una deja algo usable.
 | C0 | Todo entra por Ideación (hecha) | Quitar etapas iniciales avanzadas. Hugo propone aprobar la idea y pasar a Estructuración cuando el expediente ya lo sostiene | Nada |
 | C1 | Qué falta (hecha) | Herramienta `queFalta` en todos los agentes. Bloqueos visibles con **Pedirle a Hugo** en lugar de tooltips | C0 |
 | C2 | Tarjetas de propuesta (hecha) | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
-| C3 | Herramientas por riesgo | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |
+| C3 | Herramientas por riesgo (hecha) | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |
 | C4 | Hugo corrige cifras | Cambiar en su sitio una cifra del presupuesto con valor, con fuente y deshacer | C3 |
 | C5 | Un Hugo por proyecto | Consultas y los hilos de fase se juntan. Se retira `proponerAccionEtapa` | C3 |
+
+En C3 el ideador quedó aparte: fuera de Ideación sus herramientas no aplican, y corregir la ficha
+aprobada va con C4 y la fase 3 del modelo MGA.
 
 C0 a C2 son cambios de interfaz y de herramientas sobre lo que ya existe y se pueden hacer antes
 de la fase 1 del modelo MGA. C4 conviene hacerla junto con la fase 3 de ese plan, para que Hugo

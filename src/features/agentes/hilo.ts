@@ -16,8 +16,8 @@ export type ItemHiloFase =
   /** Hugo está contestando este mensaje del equipo. */
   | { tipo: "pensando"; id: string; hiloId: string; mensajeId: string };
 
-/** Qué hace el compositor: nada si la etapa está cerrada, esperar a Hugo o mandarle un mensaje. */
-export type ModoFase = "cerrado" | "pensando" | "conversar";
+/** Qué hace el compositor: esperar a Hugo o mandarle un mensaje. No se cierra fuera de la etapa. */
+export type ModoFase = "pensando" | "conversar";
 
 /** Los mensajes de un hilo, en el orden en que se escribieron. Sin hilo (el principal aún no existe), ninguno. */
 export function mensajesDeHiloFase(mensajes: readonly MensajeFase[], hiloId: string | null): MensajeFase[] {
@@ -47,7 +47,6 @@ export function armarHiloFase({
   return items;
 }
 
-export function modoFase({ mensajes, editable, ahora = new Date() }: { mensajes: readonly MensajeFase[]; editable: boolean; ahora?: Date }): ModoFase {
-  if (!editable) return "cerrado";
+export function modoFase({ mensajes, ahora = new Date() }: { mensajes: readonly MensajeFase[]; ahora?: Date }): ModoFase {
   return esperaRespuesta(mensajes.at(-1), ahora) ? "pensando" : "conversar";
 }

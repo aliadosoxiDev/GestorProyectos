@@ -30,7 +30,7 @@ describe("armarHiloFase", () => {
     const pregunta = mensaje("equipo", hace(1));
     const items = armarHiloFase({ mensajes: [pregunta], usuarioId: "u2", ahora });
     expect(items.at(-1)).toEqual({ tipo: "pensando", id: `${pregunta.id}:pensando`, hiloId: "h1", mensajeId: pregunta.id });
-    expect(modoFase({ mensajes: [pregunta], editable: true, ahora })).toBe("pensando");
+    expect(modoFase({ mensajes: [pregunta], ahora })).toBe("pensando");
   });
 
   it("un aviso de error no es vigente ni deja opciones", () => {
@@ -40,9 +40,9 @@ describe("armarHiloFase", () => {
 });
 
 describe("modoFase y mensajesDeHiloFase", () => {
-  it("cierra el compositor fuera de la etapa y deja conversar si nadie espera", () => {
-    expect(modoFase({ mensajes: [], editable: false, ahora })).toBe("cerrado");
-    expect(modoFase({ mensajes: [mensaje("equipo", hace(30))], editable: true, ahora })).toBe("conversar");
+  it("deja conversar si nadie espera, en cualquier etapa", () => {
+    expect(modoFase({ mensajes: [], ahora })).toBe("conversar");
+    expect(modoFase({ mensajes: [mensaje("equipo", hace(30))], ahora })).toBe("conversar");
   });
 
   it("sin hilo no hay mensajes", () => {

@@ -28,7 +28,10 @@ en `features/agentes/`.
   si la evaluación tiene un bloqueo o el dictamen del documento no es favorable. Lo escrito en el compositor va como nota
   de la revisión. Pedir ajustes al documento se le dice a Hugo en el hilo: él cambia el capítulo o
   lanza la versión nueva.
-- Fuera de su etapa el hilo queda de consulta y el compositor se cierra.
+- El compositor no se cierra fuera de la etapa. En un hilo de Formulación se puede pedir que corrija
+  un requisito o estime una cifra del presupuesto, y al revés. Con el proyecto listo o radicado
+  Hugo contesta, pero no cambia ni lanza nada y no se puede deshacer (`motivoProyectoCerrado` en
+  `domain/fases.ts`). **Pedirle a Hugo** escribe en el agente de la etapa en que está el proyecto.
 
 ## Memoria e instrucciones del proyecto
 
@@ -87,12 +90,20 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   otro mensaje en ese hilo (`agregarMensajeFase` bloquea la fila del hilo). Si Hugo contesta después
   de que el equipo escribió otra cosa, la respuesta se descarta.
 
-Cada fase pone sus instrucciones, su contexto y sus herramientas:
+Hugo tiene las herramientas de las dos etapas en cualquier hilo (`server/agente-proyecto.ts`). Cada
+herramienta revisa si su artefacto se puede cambiar (una evaluación o un documento en revisión, un
+presupuesto armado) y, si no, le dice a Hugo por qué. Las que cambian la etapa (aprobar la evaluación,
+aprobar el documento) exigen además que el proyecto esté en ella (`enEtapa`). La etapa del hilo
+decide el orden del contexto (lo suyo primero) y qué sugiere Hugo como siguiente paso. Los cambios
+vigentes de Hugo se cuentan en los hilos de las dos etapas (`data/listar-mensajes-proyecto.ts`).
 
-| Fase | Contexto | Herramientas propias |
+Las dos llevan además la ficha, la etapa del proyecto y la del hilo, el inventario del expediente y
+el índice de la biblioteca.
+
+| Etapa | Contexto | Herramientas |
 |---|---|---|
-| Estructuración (`server/agente-estructuracion.ts`) | ficha, inventario del expediente, la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma, índice de la biblioteca | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
-| Formulación (`server/agente-formulacion.ts`) | ficha, inventario del expediente, lo aprobado en Estructuración, el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar), índice de la biblioteca | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
+| Estructuración (`server/agente-estructuracion.ts`) | la última evaluación (lo que no cumple, riesgos, si quedó desactualizada y qué requisitos se corrigieron desde el hilo), el presupuesto y el cronograma | `leerRequisitos` (justificación, soportes y comprobaciones de cada requisito), `corregirRequisito`, `vaciosPresupuesto`, `estimarCifras`, `evaluarExpediente`, `armarPresupuesto` |
+| Formulación (`server/agente-formulacion.ts`) | el documento técnico (estado, dictamen del validador, capítulos cambiados desde el hilo, índice de capítulos con su largo y datos por confirmar) | `leerCapitulo`, `editarCapitulo`, `redactarDocumento` |
 
 ## Lanzar desde el hilo
 
@@ -206,7 +217,7 @@ cambia nada.
 
 Bajo la respuesta queda qué cambió, con el antes y el después, y el botón **Deshacer**
 (`deshacerCambioDeHugo`). Deshacer devuelve lo que no se volvió a cambiar después, solo mientras
-Hugo no esté contestando en la fase y sobre la formulación o la evaluación que sigue en revisión. El
+Hugo no esté contestando en ningún hilo del proyecto y sobre la formulación o la evaluación que sigue en revisión. El
 estado de la etapa cuenta los capítulos o requisitos que Hugo cambió y nadie deshizo.
 
 Después de un cambio en un capítulo o de deshacerlo, la función `recompilar-documento`

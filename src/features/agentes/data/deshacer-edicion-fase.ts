@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type EdicionFase } from "@/db/schema";
 import { filaAMensajeFase, pendientesFase } from "../mensajes";
@@ -8,7 +8,7 @@ import { cambiarEnSitio } from "./cambiar-en-sitio";
 /**
  * Devuelve a como estaban los capítulos o requisitos que Hugo cambió con un
  * mensaje y deja en el mensaje quién lo deshizo. Solo mientras Hugo no esté
- * contestando en ningún hilo de la fase: su respuesta podría traer cambios
+ * contestando en ningún hilo del proyecto: desde cualquiera cambia lo mismo y su respuesta podría traer cambios
  * sobre lo que leyó antes. Lo que se volvió a cambiar después no se toca.
  *
  * - `deshecha`: volvió al menos un capítulo o requisito. Trae los que volvieron.
@@ -26,7 +26,7 @@ export async function deshacerEdicionFase({
 }): Promise<{ resultado: "deshecha"; revertidas: EdicionFase[] } | { resultado: "reemplazada" | "no-aplica" }> {
   return db.transaction(async (tx) => {
     const [fila] = await tx
-      .select({ mensaje: mensajesFase, proyectoId: hilos.proyectoId, fase: hilos.fase })
+      .select({ mensaje: mensajesFase, proyectoId: hilos.proyectoId })
       .from(mensajesFase)
       .innerJoin(hilos, eq(hilos.id, mensajesFase.hiloId))
       .where(eq(mensajesFase.id, mensajeId))
@@ -35,13 +35,13 @@ export async function deshacerEdicionFase({
     const mensaje = filaAMensajeFase(fila.mensaje);
     if (mensaje.de !== "hugo" || !mensaje.edicion?.length || mensaje.deshecha) return { resultado: "no-aplica" };
 
-    const deLaFase = await tx
+    const delProyecto = await tx
       .select({ mensaje: mensajesFase })
       .from(mensajesFase)
       .innerJoin(hilos, eq(hilos.id, mensajesFase.hiloId))
-      .where(and(eq(hilos.proyectoId, fila.proyectoId), eq(hilos.fase, fila.fase)))
+      .where(eq(hilos.proyectoId, fila.proyectoId))
       .orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id));
-    if (pendientesFase(deLaFase.map((f) => filaAMensajeFase(f.mensaje))).length > 0) return { resultado: "no-aplica" };
+    if (pendientesFase(delProyecto.map((f) => filaAMensajeFase(f.mensaje))).length > 0) return { resultado: "no-aplica" };
 
     const revertidas: EdicionFase[] = [];
     for (const edicion of mensaje.edicion) {

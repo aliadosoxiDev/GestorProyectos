@@ -44,7 +44,7 @@ export class RespuestaFaseCortadaError extends Error {
 
 /** Reglas comunes a los agentes de fase, después de las propias de cada uno. */
 export const REGLAS_COMUNES = `Cómo trabajas:
-- El equipo te escribe en uno de varios hilos de trabajo de esta etapa. Cada hilo es una conversación aparte, pero todos trabajan sobre el mismo proyecto: lo que vale es el estado de abajo, no lo que diga un mensaje anterior.
+- El equipo te escribe en uno de varios hilos del proyecto, abiertos en Estructuración o en Formulación. Cada hilo es una conversación aparte, pero todos trabajan sobre el mismo proyecto: lo que vale es el estado de abajo, no lo que diga un mensaje anterior.
 - No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste.
 - Para datos del proyecto, busca en el expediente con buscarEnExpediente si no sabes en qué documento está y léelo con leerDocumentoExpediente (con el desde del resultado para ir al pasaje). Cita el documento por su nombre exacto y la página. No inventes cifras, fechas ni nombres: si algo no está, dilo y di qué documento debería traerlo.
 - Para contar, sumar o comparar respuestas de formularios o cuadros repetidos (una encuesta por municipio), usa leerTablasExpediente con la parte común del nombre y el encabezado de la tabla: trae todas las tablas completas. Con buscarEnExpediente solo verías algunas.
@@ -102,8 +102,8 @@ export function registroAccion() {
 
 /**
  * Contesta el último mensaje del equipo en un hilo de Estructuración o
- * Formulación. El agente de cada fase pone sus instrucciones, su contexto y
- * sus herramientas. El motor pone lo común: internet, biblioteca, cuentas,
+ * Formulación. El agente del proyecto pone sus instrucciones, su contexto y
+ * sus herramientas, las mismas en los hilos de las dos etapas. El motor pone lo común: internet, biblioteca, cuentas,
  * respuestas sugeridas, la respuesta en vivo y el corte si el equipo la detiene.
  */
 export async function responderEnFase({
@@ -125,9 +125,9 @@ export async function responderEnFase({
   proyecto: Proyecto;
   /** Lo propio del agente de la fase: qué hace y cuándo usa sus herramientas. */
   instrucciones: string;
-  /** El estado de la etapa como lo lee Hugo. */
+  /** El proyecto como lo lee Hugo, con lo de la etapa del hilo primero. */
   contexto: string;
-  /** Las herramientas propias de la fase (leer el expediente, lanzar acciones). */
+  /** Las herramientas sobre el proyecto (leer el expediente, cambiar en su sitio, lanzar o proponer acciones). */
   herramientas: ToolSet;
   /** Dónde anotan las herramientas de acción lo que Hugo dejó listo. */
   accion: () => AccionMensajeFase | null;
@@ -177,7 +177,7 @@ export async function responderEnFase({
   const mensajes: ModelMessage[] = [
     {
       role: "user",
-      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre esta etapa.`,
+      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre el proyecto.`,
       providerOptions: CACHE,
     },
     { role: "assistant", content: "Listo, tengo el proyecto a la mano." },

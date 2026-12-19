@@ -3,16 +3,15 @@ import type { AccionMensajeFase } from "@/db/schema";
 import { canalHiloFase } from "@/features/agentes/canal";
 import { agregarMensajeFase } from "@/features/agentes/data/agregar-mensaje-fase";
 import { anotarAccionMensaje } from "@/features/agentes/data/anotar-accion-mensaje";
-import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
+import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
 import { cambiosVigentes, registroEdiciones } from "@/features/agentes/domain/edicion";
-import { faseAbierta } from "@/features/agentes/domain/fases";
+import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { esperaConfirmacion, seLanzaAlGuardar } from "@/features/agentes/domain/propuestas";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
-import { contextoEstructuracion, herramientasEstructuracion, INSTRUCCIONES_ESTRUCTURACION } from "@/features/agentes/server/agente-estructuracion";
-import { contextoFormulacion, herramientasFormulacion, INSTRUCCIONES_FORMULACION } from "@/features/agentes/server/agente-formulacion";
+import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "@/features/agentes/server/agente-proyecto";
 import {
   MENSAJE_RESPUESTA_CORTADA_FASE,
   RespuestaFaseCortadaError,
@@ -52,7 +51,7 @@ function vigilarDetencion(hiloId: string, mensajeId: string) {
 
 /**
  * Hugo contesta lo que el equipo escribió en un hilo de Estructuración o
- * Formulación. Lee el expediente, la biblioteca e internet si hace falta y, si
+ * Formulación, con las herramientas de las dos etapas. Lee el expediente, la biblioteca e internet si hace falta y, si
  * el equipo lo pide, deja lista la evaluación, que se lanza en otro paso
  * después de guardar la respuesta, o propone trabajo largo o un compromiso
  * con una tarjeta que una persona confirma en el hilo. Los turnos de un
@@ -109,29 +108,21 @@ export const conversarFaseFn = inngest.createFunction(
 
       const contexto = await obtenerContextoFase(proyectoId);
       if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
-      // Fuera de su etapa, Hugo contesta pero no lanza ni cambia nada: las herramientas lo rechazan.
+      // Hugo tiene todas sus herramientas en cualquier hilo: cada una revisa si su artefacto se puede cambiar.
       const registro = registroAccion();
       const ediciones = registroEdiciones();
-      // Lo que Hugo ya cambió desde cualquier hilo de la fase y nadie deshizo: el dictamen o la evaluación no lo vieron.
-      const deLaFase = await listarMensajesFase(proyectoId, fase);
-      const agente =
-        fase === "estructuracion"
-          ? {
-              instrucciones: INSTRUCCIONES_ESTRUCTURACION,
-              contexto: await contextoEstructuracion(
-                contexto,
-                contexto.evaluacion ? cambiosVigentes(deLaFase, { evaluacionId: contexto.evaluacion.id }) : [],
-              ),
-              herramientas: herramientasEstructuracion(contexto, registro, ediciones),
-            }
-          : {
-              instrucciones: INSTRUCCIONES_FORMULACION,
-              contexto: await contextoFormulacion(
-                contexto,
-                contexto.formulacion ? cambiosVigentes(deLaFase, { formulacionId: contexto.formulacion.id }) : [],
-              ),
-              herramientas: herramientasFormulacion(contexto, registro, ediciones),
-            };
+      // Lo que Hugo ya cambió desde cualquier hilo del proyecto y nadie deshizo: el dictamen o la evaluación no lo vieron.
+      const delProyecto = await listarMensajesProyecto(proyectoId);
+      const agente = {
+        instrucciones: instruccionesProyecto(fase),
+        contexto: await contextoProyecto({
+          fase,
+          contexto,
+          corregidos: contexto.evaluacion ? cambiosVigentes(delProyecto, { evaluacionId: contexto.evaluacion.id }) : [],
+          cambiados: contexto.formulacion ? cambiosVigentes(delProyecto, { formulacionId: contexto.formulacion.id }) : [],
+        }),
+        herramientas: herramientasProyecto(contexto, registro, ediciones),
+      };
 
       // Los criterios aprobados de la línea van con el contexto de la etapa, que se lee del caché.
       const criterios = await criteriosParaProyecto(proyectoId);
@@ -161,8 +152,8 @@ export const conversarFaseFn = inngest.createFunction(
           return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [] };
         }
 
-        // Una acción o un cambio solo se guardan si la etapa sigue abierta.
-        const abierta = faseAbierta(fase, contexto.proyecto.estado);
+        // Con el proyecto listo o radicado no se guarda ninguna acción ni cambio, aunque una herramienta lo dejara pasar.
+        const abierta = !motivoProyectoCerrado(contexto.proyecto.estado);
         const accion = salida.accion && abierta ? salida.accion : null;
         const edicion = abierta ? ediciones.todas() : [];
         const respuestaId = crypto.randomUUID();

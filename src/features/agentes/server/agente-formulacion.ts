@@ -2,28 +2,20 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import type { CapituloDocumento } from "@/db/schema";
-import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { CAPITULOS, capituloPorId } from "@/features/formulacion/domain/capitulos";
 import { bloqueEnTexto } from "@/features/formulacion/domain/documento-texto";
 import { dictamenVigente, formulacionEnProceso, formulacionVencida } from "@/features/formulacion/domain/estados";
 import { motivoParaNoRedactar } from "@/features/formulacion/server/lanzar-formulacion";
+import { leerTramo } from "@/features/referencia/server/consulta-referencia";
 import { motivoParaNoAprobarDocumento } from "@/features/formulacion/server/revisar-formulacion";
 import { motivoParaNoDeclararListoAhora } from "@/features/radicacion/server/declarar-listo";
-import { textoFicha } from "@/features/ideacion/server/ficha";
-import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
-import { indiceParaPrompt, leerTramo } from "@/features/referencia/server/consulta-referencia";
-import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import { aplicarOperacionesCapitulo, type RegistroEdiciones } from "../domain/edicion";
-import { faseAbierta } from "../domain/fases";
-import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
-import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
+import { enEtapa, motivoProyectoCerrado } from "../domain/fases";
 import type { registroAccion } from "./conversar-fase";
 
-export const INSTRUCCIONES_FORMULACION = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en la etapa de Formulación: redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y dejarlo listo para que una persona lo apruebe.
-
-En cada mensaje decides qué hacer:
+/** Lo que Hugo hace con el documento técnico, en cualquier hilo del proyecto. */
+export const TAREAS_FORMULACION = `Con el documento técnico (Formulación):
 - Contestar: qué dice un capítulo, por qué el validador dejó una observación, de dónde sale una cifra, qué datos faltan y quién los tiene. Contesta con el documento, el dictamen y el expediente. Lee el capítulo con leerCapitulo antes de opinar sobre él: en el contexto solo está el índice.
 - Cambiar un capítulo en su sitio con editarCapitulo: para cambios puntuales que el equipo pide o confirma en un documento que espera revisión (una frase, una cifra con su fuente, un párrafo nuevo, una fila de una tabla). Lee antes el capítulo con leerCapitulo y copia el texto a buscar tal cual. El cambio se guarda al terminar tu respuesta, el documento se vuelve a validar y se arma el PDF y el equipo lo puede deshacer. Di qué cambiaste. Espera el nuevo dictamen antes de dar el cambio por validado.
 - Redactar con redactarDocumento: cuando el equipo pide una versión nueva o confirma cambios de fondo (varios capítulos, un enfoque distinto, los árboles, datos que se repiten en todo el documento). En "indicaciones" escribe la instrucción para el formulador: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su fuente (documento y página, o URL), y qué capítulos tocar. Si el documento espera revisión, la versión actual queda con ajustes pedidos y la nueva parte de ella. La redacción corre aparte, pasa por el validador, compila el PDF y tarda varios minutos.
@@ -86,34 +78,12 @@ function textoFormulacion(formulacion: ContextoFase["formulacion"], cambiados: s
   return lineas.filter(Boolean).join("\n");
 }
 
-function textoEtapasAnteriores({ evaluacion, presupuesto }: ContextoFase): string {
-  const fila = conEstadoVigente(presupuesto, new Date());
-  return [
-    "=== DE ESTRUCTURACIÓN ===",
-    evaluacion?.estado === "aprobada"
-      ? `Evaluación aprobada del ${fecha(evaluacion.createdAt)}. ${evaluacion.resumen ?? ""}`.trim()
-      : "No hay una evaluación aprobada.",
-    fila?.presupuesto
-      ? "El presupuesto y el cronograma se armaron en Estructuración: el formulador pone sus tablas tal cual en los capítulos de presupuesto y cronograma."
-      : "No se armó el presupuesto en Estructuración: el formulador arma esas tablas con el expediente.",
-  ].join("\n");
+/** Lo de Formulación como lo lee Hugo: el documento técnico con su dictamen y el índice de capítulos. */
+export function seccionFormulacion(contexto: ContextoFase, cambiados: string[] = []): string {
+  return textoFormulacion(contexto.formulacion, cambiados);
 }
 
-/** El contexto de Formulación: ficha, expediente, lo de Estructuración, el documento con su dictamen e índice de la biblioteca. */
-export async function contextoFormulacion(contexto: ContextoFase, cambiados: string[] = []): Promise<string> {
-  const { proyecto } = contexto;
-  const indice = await obtenerIndice();
-  return [
-    textoFicha(proyecto),
-    `Estado del proyecto: ${proyecto.estado}.`,
-    textoInventario(contexto.documentos),
-    textoEtapasAnteriores(contexto),
-    textoFormulacion(contexto.formulacion, cambiados),
-    indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
-  ].join("\n\n");
-}
-
-/** Las herramientas de Formulación: leer el expediente y los capítulos, cambiar un capítulo y dejar lista una redacción. */
+/** Las herramientas de Formulación: leer los capítulos, cambiar un capítulo y dejar lista una redacción. */
 export function herramientasFormulacion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
   const formulacion = contexto.formulacion;
   const documento = formulacion?.documento ?? null;
@@ -122,9 +92,6 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
     (formulacion && ediciones.capitulo(formulacion.id, id)) ?? documento?.capitulos.find((c) => c.id === id);
 
   return {
-    ...herramientasBusquedaExpediente(expedienteBuscable(contexto.documentos)),
-    leerDocumentoExpediente: herramientaLeerDocumento(contexto.documentos),
-
     leerCapitulo: tool({
       description:
         "Lee un capítulo del documento técnico vigente por su id del índice, en tramos de unos 30.000 caracteres, con lo que ya cambiaste en este turno. " +
@@ -183,7 +150,8 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
           .max(10),
       }),
       execute: async ({ capitulo, operaciones }) => {
-        if (!faseAbierta("formulacion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Formulación: el documento no se cambia." };
+        const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+        if (cerrado) return { error: cerrado };
         if (!formulacion || !documento || formulacion.estado !== "esperando_revision") {
           return { error: "Solo se cambia en su sitio un documento que espera revisión. Para otro caso, propón una versión nueva con redactarDocumento." };
         }
@@ -235,7 +203,7 @@ export function herramientasFormulacion(contexto: ContextoFase, registro: Return
         nota: z.string().max(2000).optional().describe("La nota de la revisión, si el equipo dijo algo que deba quedar con la aprobación."),
       }),
       execute: async ({ nota }) => {
-        if (!faseAbierta("formulacion", contexto.proyecto.estado)) return { error: "El proyecto ya no está en Formulación." };
+        if (!enEtapa("formulacion", contexto.proyecto.estado)) return { error: "El proyecto no está en Formulación: el documento no se aprueba ahora." };
         if (!formulacion) return { error: "Todavía no hay documento técnico: primero hay que redactarlo." };
         if (ediciones.todas().some((e) => e.tipo === "capitulo")) {
           return { error: "En este turno cambiaste capítulos: el documento se vuelve a validar y a armar. Propón aprobarlo cuando llegue el dictamen nuevo." };
