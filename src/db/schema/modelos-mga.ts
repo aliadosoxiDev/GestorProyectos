@@ -52,6 +52,18 @@ export type ParticipanteMga = {
 
 export type ObjetivoEspecificoMga = { id: string; texto: string; causaIds: string[] };
 
+export type AfectacionOxiR = {
+  estadoPrevio: string;
+  evento: string;
+  dano: string;
+  registro: string;
+  intervencion: string;
+  relacion: string;
+  evidencias: CitaRespaldo[];
+  acreditadaPor: string;
+  acreditadaEn: string;
+};
+
 /** Sede o sitio de intervención: donde se cuentan beneficiarios, cantidades y, en OXI-R, la afectación. */
 export type SitioMga = {
   id: string;
@@ -63,6 +75,7 @@ export type SitioMga = {
   /** Latitud y longitud. */
   coordenadas: [number, number] | null;
   beneficiarios: Dato<number>;
+  afectacion?: AfectacionOxiR | null;
 };
 
 export type IndicadorMga = { id: string; codigoDnp: string | null; nombre: string; unidad: string | null; meta: Dato<number> };

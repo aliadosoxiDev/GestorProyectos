@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
+import { coberturaOxiR } from "./cobertura-oxi-r";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion } from "./controles";
 
@@ -135,14 +136,14 @@ describe("revisarRadicacion", () => {
 
   it("bloquea una línea que el régimen no admite o un municipio de otro departamento", () => {
     const linea = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion", lineaInversion: "cultura" } });
-    expect(linea.bloqueos.map((b) => b.codigo)).toEqual(["elegibilidad"]);
+    expect(linea.bloqueos.map((b) => b.codigo)).toEqual(["elegibilidad", "afectaciones"]);
     const municipio = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, municipios: ["Medellín"] } });
     expect(municipio.bloqueos[0].detalle).toContain("Medellín");
   });
 
   it("lo que el código no puede decidir del territorio no bloquea, pero se dice", () => {
     const revision = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion" } });
-    expect(revision.bloqueos).toEqual([]);
+    expect(revision.bloqueos.map(b => b.codigo)).toEqual(["afectaciones"]);
     expect(revision.controles[0].detalle).toContain("UNGRD");
   });
 
@@ -162,5 +163,51 @@ describe("revisarRadicacion", () => {
     const [bloqueo] = revisarRadicacion({ ...enOrden, modelo }).bloqueos;
     expect(bloqueo).toMatchObject({ codigo: "datos_respaldados", pedido: PEDIDO_RESPALDO });
     expect(bloqueo.detalle).toBe("Falta la meta de «Sedes dotadas». Sin respaldo: los beneficiarios de IE Mistrató.");
+  });
+});
+
+describe("acreditación OXI-R", () => {
+  const soporte = { documentoId: "d", versionId: "v", documento: "Acta", sugerencias: null };
+  const cita = { ...soporte, pagina: 1, fragmento: "Inundación en la sede" };
+  function caso() {
+    const modelo = modeloCoherente();
+    modelo.sitios[0].afectacion = { estadoPrevio: "En uso", evento: "Inundación", dano: "Pérdida de pupitres",
+      registro: "Acta 1", intervencion: "Reponer", relacion: "Sustitución", acreditadaPor: "ana", acreditadaEn: "2026", evidencias: [cita] };
+    const p = structuredClone(presupuesto);
+    const partida = p.componentes[0].partidas[0];
+    partida.distribucion = [{ sitioId: "sitio", cantidad: 40 }];
+    const insumos = { ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion" as const },
+      presupuesto: { ...enOrden.presupuesto!, presupuesto: p }, modelo, soportes: [soporte] };
+    return { modelo, p, partida, insumos };
+  }
+  it("exige vigencia tanto para la acreditación como para las cifras", () => {
+    const { modelo, insumos } = caso();
+    expect(codigos(insumos)).toEqual([]);
+    modelo.identificacion.poblacion.objetivo.respaldo = { tipo: "con_fuente", cita };
+    expect(codigos({ ...insumos, soportes: [] })).toEqual(["datos_respaldados", "afectaciones"]);
+  });
+  it("prorratea IVA y flete, sin acreditar el resto de un reparto parcial", () => {
+    const { modelo, p, partida, insumos } = caso();
+    partida.flete = 200;
+    partida.distribucion![0].cantidad = 20;
+    const r = coberturaOxiR(modelo, p, [soporte]);
+    expect(r.acreditado).toBeCloseTo(300000 * 1.19 * 20 + 100);
+    expect(r.otros).toBeGreaterThan(0);
+    expect(codigos(insumos)).toContain("afectaciones");
+  });
+  it("separa los montos según la acreditación de cada sitio", () => {
+    const { modelo, p, partida } = caso();
+    modelo.sitios.push({ ...modelo.sitios[0], id: "otro", nombre: "Otra sede", afectacion: null });
+    modelo.preparacion.productos[0].sitioIds.push("otro");
+    partida.distribucion = [{ sitioId: "sitio", cantidad: 10 }, { sitioId: "otro", cantidad: 30 }];
+    const r = coberturaOxiR(modelo, p, [soporte]);
+    expect(r.acreditado).toBe(r.directos / 4);
+    expect(r.sinAcreditar).toEqual(["Otra sede"]);
+  });
+  it.each([[{ sitioId: "sitio", cantidad: 41 }], [{ sitioId: "ajeno", cantidad: 40 }],
+    [{ sitioId: "sitio", cantidad: 30 }, { sitioId: "sitio", cantidad: 10 }]])("no acredita repartos inválidos %j", (...filas) => {
+    const { modelo, p, partida } = caso();
+    partida.distribucion = filas;
+    expect(coberturaOxiR(modelo, p, [soporte]).acreditado).toBe(0);
   });
 });

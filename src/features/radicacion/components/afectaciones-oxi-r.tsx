@@ -1,0 +1,144 @@
+"use client";
+
+import { useState, useTransition, type FormEvent } from "react";
+import type { SitioMga } from "@/db/schema/modelos-mga";
+import type { VistaModelo } from "@/features/mga/server/obtener-vista-modelo";
+import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
+import { acreditarAfectacion, distribuirPartida } from "../actions";
+import { coberturaOxiR, sitiosDeComponente } from "../domain/cobertura-oxi-r";
+
+const campo = "mt-1 w-full rounded-lg border border-slate-400/40 bg-transparent p-2";
+const boton = "cursor-pointer rounded-lg bg-blue-700 px-3 py-2 font-medium text-white disabled:opacity-50";
+const etiquetas = {
+  estadoPrevio: "Estado previo", evento: "Evento", dano: "Daño identificado",
+  registro: "Registro o certificación que acredita el daño", intervencion: "Intervención propuesta", relacion: "Relación con el daño",
+};
+type Props = { vista: VistaModelo; editable: boolean };
+
+function useGuardado() {
+  const [error, mostrar] = useState("");
+  const [pendiente, iniciar] = useTransition();
+  function guardar(accion: () => Promise<{ error: string } | null>) {
+    mostrar("");
+    iniciar(async () => {
+      try {
+        mostrar((await accion())?.error ?? "");
+      } catch {
+        mostrar("No se pudo guardar. Revisa la conexión e intenta de nuevo.");
+      }
+    });
+  }
+  return { guardar, pendiente, aviso: error && <p role="alert" className="text-red-600 dark:text-red-300">{error}</p> };
+}
+
+function Registro({ vista, sitio, editable, vigente }: Props & { sitio: SitioMga; vigente: boolean }) {
+  const { guardar, pendiente, aviso } = useGuardado();
+  const a = sitio.afectacion;
+  const [cuantas, cambiar] = useState(a?.evidencias.length ?? 1);
+  if (!vista.fila) return null;
+  const { proyectoId, version } = vista.fila;
+  const base = { proyectoId, version, sitioId: sitio.id };
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const datos = new FormData(e.currentTarget);
+    const valores = Object.fromEntries(Object.keys(etiquetas).map(k => [k, String(datos.get(k))])) as Record<keyof typeof etiquetas, string>;
+    const citas = datos.getAll("versionId").map((id, i) => ({ versionId: String(id), fragmento: String(datos.getAll("fragmento")[i]) }));
+    guardar(() => acreditarAfectacion({ ...base, afectacion: { ...valores, citas } }));
+  }
+  return (
+    <details className="border-t border-slate-400/20 py-3">
+      <summary className="cursor-pointer">{sitio.nombre} ({sitio.municipio}). {vigente ? "Acreditada" : a ? "Revisar evidencia" : "Sin acreditar"}</summary>
+      <form onSubmit={enviar} className="mt-3 space-y-3">
+        <fieldset disabled={!editable || pendiente} className="grid gap-3 md:grid-cols-2">
+          {Object.entries(etiquetas).map(([k, titulo]) => (
+            <label key={k}>{titulo}<textarea name={k} required maxLength={2000} defaultValue={a?.[k as keyof typeof etiquetas]} className={campo} /></label>
+          ))}
+          {Array.from({ length: cuantas }, (_, i) => {
+            const cita = a?.evidencias[i];
+            const actual = vista.soportes.some(d => d.versionId === cita?.versionId);
+            return (
+              <div key={i} className="space-y-2 md:col-span-2">
+                {cita && <p className="text-xs">{cita.documento}{cita.pagina && `, pág. ${cita.pagina}`}{!actual && ". Esta versión ya no está vigente."}</p>}
+                <label className="block">Documento del expediente
+                  <select required name="versionId" defaultValue={actual ? cita?.versionId : ""} className={campo}>
+                    <option value="">Selecciona el soporte</option>
+                    {vista.soportes.map(d => <option key={d.versionId} value={d.versionId}>{d.documento}</option>)}
+                  </select>
+                </label>
+                <label className="block">Cita literal que respalda el daño
+                  <textarea required minLength={15} maxLength={800} name="fragmento" defaultValue={cita?.fragmento} className={campo} />
+                </label>
+              </div>
+            );
+          })}
+          {editable && <div className="flex flex-wrap items-center gap-4 md:col-span-2">
+            <button className={boton}>Guardar acreditación</button>
+            {cuantas < 8 && <button type="button" onClick={() => cambiar(cuantas + 1)}>Añadir evidencia</button>}
+            {cuantas > 1 && <button type="button" onClick={() => cambiar(cuantas - 1)}>Quitar última cita</button>}
+            {a && <button type="button" onClick={() => {
+              if (window.confirm("¿Retirar la acreditación y sus evidencias de este sitio?")) guardar(() => acreditarAfectacion({ ...base, afectacion: null }));
+            }}>Retirar acreditación</button>}
+          </div>}
+        </fieldset>
+        {aviso}
+      </form>
+    </details>
+  );
+}
+
+type Partida = ReturnType<typeof coberturaOxiR>["partidas"][number];
+
+function Reparto({ vista, editable, p }: Props & { p: Partida }) {
+  const { guardar, pendiente, aviso } = useGuardado();
+  if (!vista.fila) return null;
+  const { proyectoId, version, modelo } = vista.fila;
+  const ids = sitiosDeComponente(modelo, p.componenteId);
+  const sitios = modelo.sitios.filter(s => ids.has(s.id));
+  function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const datos = new FormData(e.currentTarget);
+    const distribucion = sitios.map(s => ({ sitioId: s.id, cantidad: Number(datos.get(s.id)) })).filter(f => f.cantidad > 0);
+    guardar(() => distribuirPartida({ proyectoId, version, versionPresupuesto: vista.versionPresupuesto,
+      componenteId: p.componenteId, partidaId: p.id, distribucion }));
+  }
+  return (
+    <details className="border-t border-slate-400/20 py-3">
+      <summary className="cursor-pointer">{p.concepto}. {p.repartido} de {p.cantidad ?? "?"} {p.unidad}. {pesos(p.acreditado)} de {pesos(p.total)} acreditados.
+        {!p.completa && <strong className="text-amber-700 dark:text-amber-300"> Revisar distribución</strong>}
+      </summary>
+      {!sitios.length ? <p>Asocia sitios al producto de este componente en la cadena de valor.</p> : (
+        <form onSubmit={enviar} className="mt-3 space-y-2">
+          <fieldset className="flex flex-wrap items-end gap-3" disabled={!editable || pendiente}>
+            {sitios.map(s => (
+              <label key={s.id}>{s.nombre} ({s.municipio})
+                <input type="number" min="0" step="any" name={s.id} className={campo} defaultValue={p.distribucion?.find(d => d.sitioId === s.id)?.cantidad ?? ""} />
+              </label>
+            ))}
+            {editable && <button className={boton}>Guardar distribución</button>}
+          </fieldset>
+          {aviso}
+        </form>
+      )}
+    </details>
+  );
+}
+
+export function AfectacionesOxiR({ vista, editable }: Props) {
+  if (!vista.fila) return null;
+  const { modelo } = vista.fila;
+  const r = coberturaOxiR(modelo, vista.presupuesto, vista.soportes);
+  return (
+    <section className="mt-4 space-y-3 rounded-2xl border border-slate-400/30 p-5 text-sm">
+      <h3 className="font-semibold">Afectaciones OXI-R</h3>
+      <p>El equipo verifica que la certificación acredite el daño en cada sitio. El sistema comprueba la cita y la versión del soporte.</p>
+      {modelo.sitios.map(s => <Registro key={s.id + JSON.stringify(s.afectacion)} sitio={s} vista={vista} editable={editable} vigente={r.acreditados.has(s.id)} />)}
+      <h4 className="font-semibold">Distribución por sitio</h4>
+      {r.directos > 0 && <div className="rounded-xl bg-slate-500/5 p-3">
+        <p className="font-medium">{pesos(r.acreditado)} acreditados de {pesos(r.directos)} en costos directos ({porcentaje(r.acreditado / r.directos)})</p>
+        <p>{pesos(r.directos - r.acreditado)} sin acreditar. Otros costos sin asignar a sitios: {pesos(r.otros)}.</p>
+      </div>}
+      {!r.partidas.length && <p>Arma el presupuesto para distribuir sus partidas.</p>}
+      {r.partidas.map(p => <Reparto key={p.componenteId + p.id + JSON.stringify(p.distribucion)} p={p} vista={vista} editable={editable} />)}
+    </section>
+  );
+}

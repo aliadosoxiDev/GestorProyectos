@@ -1,3 +1,4 @@
+import { AfectacionesOxiR } from "@/features/radicacion/components/afectaciones-oxi-r";
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -101,6 +102,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
             vista={vistaModelo}
             editable={modeloEditableEn(proyecto.estado)}
           />
+        {proyecto.modalidad === "oxi_reconstruccion" && <AfectacionesOxiR vista={vistaModelo} editable={modeloEditableEn(proyecto.estado)} />}
         </SeccionEtapa>
       </div>
     </div>

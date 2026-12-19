@@ -14,7 +14,9 @@ import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad
 import { dictamenFavorable, dictamenVigente, formulacionEnProceso, PEDIDO_OBSERVACIONES_DOCUMENTO } from "@/features/formulacion/domain/estados";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
 import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coherencia";
+import { citaVigente, type DocumentoMga } from "@/features/mga/domain/evidencia";
 import { datosDelModelo } from "@/features/mga/domain/operaciones";
+import { coberturaOxiR } from "./cobertura-oxi-r";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 
 /**
@@ -24,7 +26,7 @@ import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
  * (`docs/planes/2026-12-modelo-central-mga.md`, Control de radicación).
  */
 
-export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga" | "datos_respaldados";
+export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga" | "datos_respaldados" | "afectaciones";
 
 export type ControlRadicacion = {
   codigo: CodigoControl;
@@ -65,6 +67,7 @@ export type InsumosRadicacion = {
   /** `costoEstimado.rango` de la idea aprobada. */
   costoEstimado: string | null;
   /** El modelo MGA vigente, o null si no se ha armado. */
+  soportes?: DocumentoMga[];
   modelo: ModeloMga | null;
   /** Los productos del catálogo del DNP con los códigos que usa el modelo. */
   catalogoDnp: ReadonlyMap<string, ProductoDnp>;
@@ -81,6 +84,7 @@ export function revisarRadicacion(insumos: InsumosRadicacion): RevisionRadicacio
     controlPresupuesto(insumos),
     controlModelo(insumos),
     controlDatos(insumos),
+    ...(insumos.proyecto.modalidad === "oxi_reconstruccion" ? [controlAfectaciones(insumos)] : []),
   ];
   return { controles, bloqueos: controles.filter((c) => !c.cumple && !c.aviso) };
 }
@@ -267,18 +271,20 @@ export const PEDIDO_RESPALDO = "Busca en el expediente las cifras del modelo MGA
  * valor y respaldo: con fuente o confirmadas por el equipo. Lo que propuso
  * Hugo sin cita no alcanza para radicar.
  */
-function controlDatos({ modelo }: InsumosRadicacion): ControlRadicacion {
+function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Cifras clave del modelo con respaldo";
   if (!modelo) return { codigo: "datos_respaldados", titulo, cumple: false, detalle: "Sin modelo MGA no hay cifras que revisar.", resuelve: "Armar el modelo primero." };
   const datos = datosDelModelo(modelo);
   const faltan = datos.filter((d) => d.dato.valor === null);
   const sinRespaldo = datos.filter((d) => d.dato.valor !== null && d.dato.respaldo.tipo === "sin_respaldo");
-  if (faltan.length === 0 && sinRespaldo.length === 0) {
+  const vencidos = datos.filter(({ dato: { respaldo } }) => soportes && respaldo.tipo !== "sin_respaldo" && respaldo.cita && !citaVigente(respaldo.cita, soportes));
+  if (!vencidos.length && faltan.length === 0 && sinRespaldo.length === 0) {
     return { codigo: "datos_respaldados", titulo, cumple: true, detalle: `Las ${datos.length} cifras clave tienen fuente o las confirmó el equipo.` };
   }
   const lista = (ds: typeof datos) => `${ds.slice(0, 3).map((d) => d.nombre).join(", ")}${ds.length > 3 ? ` y ${ds.length - 3} más` : ""}`;
   const partes = [
     faltan.length > 0 ? `${faltan.length === 1 ? "Falta" : "Faltan"} ${lista(faltan)}.` : "",
+    vencidos.length ? `Respaldo por revisar: ${lista(vencidos)}.` : "",
     sinRespaldo.length > 0 ? `Sin respaldo: ${lista(sinRespaldo)}.` : "",
   ].filter(Boolean);
   return {
@@ -289,4 +295,19 @@ function controlDatos({ modelo }: InsumosRadicacion): ControlRadicacion {
     resuelve: "El equipo con Confirmar o Buscar respaldo en la sección Modelo MGA, o Hugo con fijarDatoModelo citando el expediente.",
     pedido: PEDIDO_RESPALDO,
   };
+}
+
+function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacion): ControlRadicacion {
+  const codigo = "afectaciones";
+  const titulo = "Afectaciones acreditadas y presupuesto distribuido por sitio";
+  const resuelve = "El equipo acredita los daños y distribuye cada partida en Afectaciones OXI-R del modelo MGA.";
+  if (!modelo || !presupuesto?.presupuesto) return { codigo, titulo, cumple: false, detalle: "Falta el modelo o el presupuesto para revisar afectaciones.", resuelve };
+  const { sinAcreditar, partidas } = coberturaOxiR(modelo, presupuesto.presupuesto, soportes ?? []);
+  const pendientes = partidas.filter(p => !p.completa);
+  const detalle = [
+    sinAcreditar.length ? `Sin acreditación vigente: ${sinAcreditar.join(", ")}.` : "",
+    pendientes.length ? `Revisa la distribución de ${pendientes.map(p => p.concepto).join(", ")}.` : "",
+    !partidas.length ? "Faltan partidas para distribuir." : "",
+  ].filter(Boolean).join(" ");
+  return { codigo, titulo, cumple: !detalle, detalle: detalle || "Todos los sitios intervenidos tienen respaldo vigente y las partidas están distribuidas.", resuelve };
 }

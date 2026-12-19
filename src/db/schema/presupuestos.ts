@@ -33,6 +33,7 @@ export type FuenteCifra = {
  * de una cotización, por ejemplo).
  */
 export type PartidaPresupuesto = {
+  distribucion?: { sitioId: string; cantidad: number }[];
   id: string;
   concepto: string;
   unidad: string;

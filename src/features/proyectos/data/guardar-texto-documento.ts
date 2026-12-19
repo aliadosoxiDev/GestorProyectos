@@ -32,6 +32,7 @@ export async function guardarTextoDocumento({
         estado: sql`excluded.estado`,
         paginas: sql`excluded.paginas`,
         texto: sql`excluded.texto`,
+        sugerenciasMga: sql`case when ${mismoTexto} then ${textosDocumento.sugerenciasMga} else null end`,
         ficha: sql`case when ${mismoTexto} then ${textosDocumento.ficha} else null end`,
         indice: sql`case when ${mismoTexto} then ${textosDocumento.indice} else null end`,
       } });

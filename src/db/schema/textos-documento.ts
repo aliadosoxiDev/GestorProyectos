@@ -3,6 +3,17 @@ import { timestamps } from "./columnas";
 import { versionesDocumento } from "./documentos";
 import { estadoTexto } from "./enums";
 
+export type SugerenciaMga = {
+  clave: string;
+  nombre: string;
+  cantidad: number;
+  unidad: string | null;
+  anio: number | null;
+  orden: number;
+  pagina: number | null;
+  fragmento: string;
+};
+
 export type FichaDocumento = {
   categoria: string;
   resumen: string;
@@ -29,6 +40,7 @@ export const textosDocumento = pgTable("textos_documento", {
   /** Lo que se manda al modelo como texto (resumen en un CSV). Null si no hay texto. */
   texto: text("texto"),
   /** Clasificación orientativa por versión. Nunca sustituye al soporte. */
+  sugerenciasMga: jsonb("sugerencias_mga").$type<SugerenciaMga[]>(),
   ficha: jsonb("ficha").$type<FichaDocumento>(),
   /**
    * Los 16 primeros hexadecimales del SHA-256 del texto, como `huellaTexto`.

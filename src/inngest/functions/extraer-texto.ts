@@ -4,7 +4,7 @@ import { extraerYGuardar } from "@/features/proyectos/server/textos-expediente";
 import { descargarDocumento } from "@/lib/storage";
 import { inngest } from "../client";
 import { env } from "@/env";
-import { clasificacionSolicitada, documentoRegistrado } from "../events";
+import { clasificacionSolicitada, documentoRegistrado, evidenciaSolicitada } from "../events";
 
 /**
  * Extrae el texto de una versión de un documento al subirla y lo guarda, para que el chat y
@@ -35,6 +35,9 @@ export const extraerTextoFn = inngest.createFunction(
     // Un error aquí lo reintenta Inngest. Null es un texto que cambió o se borró.
     if ("indexado" in resultado && resultado.caracteres && !resultado.indexado) {
       await step.run("indexar", async () => ({ fragmentos: await indexarVersion(versionId) }));
+    }
+    if ("caracteres" in resultado && resultado.caracteres) {
+      await step.sendEvent("evidencia-mga", evidenciaSolicitada.create({ versionId }));
     }
     if (env.IA_PROVEEDOR === "deepinfra" && "caracteres" in resultado && resultado.caracteres) {
       await step.sendEvent("clasificar-soporte", clasificacionSolicitada.create({ versionId }));

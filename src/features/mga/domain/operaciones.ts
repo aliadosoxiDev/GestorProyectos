@@ -326,6 +326,11 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
     case "cambiarSitio": {
       const e = buscar(modelo, op.id);
       if (e?.tipo !== "sitio") return noEsta(op.id, "un sitio");
+      if (e.sitio.afectacion && (
+        (op.nombre !== undefined && limpio(op.nombre) !== e.sitio.nombre) ||
+        (op.municipio !== undefined && limpio(op.municipio) !== e.sitio.municipio) ||
+        (op.codigoOficial !== undefined && (opcional(op.codigoOficial) ?? null) !== e.sitio.codigoOficial)
+      )) return { error: "Retira la acreditación de la afectación antes de cambiar la identidad del sitio." };
       if (op.nombre !== undefined) {
         const nombre = limpio(op.nombre);
         if (!nombre) return vacio("El nombre del sitio");

@@ -197,3 +197,40 @@ En las páginas de Estructuración y de Formulación, en la sección **Modelo MG
 (`features/mga/components/panel-modelo-mga.tsx`). Editarlo y volver a armarlo solo está disponible
 mientras el proyecto está en esas etapas. Volver a armar pide confirmación, porque lo agregado a
 mano que no sale de ninguna fuente se pierde.
+
+## Evidencia automática
+
+Cuando termina la extracción de una subida o sincronización de Drive, Inngest ejecuta
+`evidencia-mga` si existe un modelo editable. Se excluyen las copias de la biblioteca, las
+versiones anteriores y los documentos eliminados. El lector recibe hasta diez fragmentos con
+números y palabras del modelo. Propone cifras con citas literales. El código comprueba la cita
+y el número antes de guardar la sugerencia en la versión del texto y al aplicarla. El equipo
+revisa el significado. La selección de fragmentos puede dejar evidencia por fuera.
+
+**Cifras por revisar** reúne primero las cifras faltantes, sin respaldo o con cita vencida,
+y luego las demás propuestas y posibles contradicciones. Una persona puede aceptar una fuente,
+reemplazar expresamente el valor o descartar la propuesta para el equipo. La aceptación comprueba
+la versión del modelo y avisa al documento técnico. Una propuesta por sí sola nunca cambia valores.
+
+Si la cita se conserva en un fragmento de la nueva versión, se actualizan su página y versión.
+La comprobación ignora cambios de espacios y saltos de línea. Si desaparece el soporte o cambia
+el texto citado, la cita anterior sigue visible y bloquea la declaración de listo. El equipo puede
+buscar otra fuente o confirmar la cifra sin cita. Las fotos anteriores no cambian.
+
+## Afectaciones OXI-R
+
+En Estructuración y Formulación, el equipo registra para cada sitio el estado previo, evento,
+daño, registro o certificación, intervención y relación con el daño. Adjunta de una a ocho citas
+literales de documentos vigentes. La app verifica los fragmentos y guarda quién acreditó el daño
+y cuándo. La evaluación de la certificación corresponde al equipo. Si una cita pierde vigencia,
+se revisa la acreditación completa. Para cambiar la identidad del sitio se retira primero la acreditación.
+
+Cada partida se reparte por cantidades entre los sitios del producto vinculado al componente.
+Se admiten borradores parciales. El cálculo de cobertura prorratea el costo con IVA y flete por
+unidades. Cuenta únicamente las cantidades con acreditación vigente. Si el reparto supera el total,
+repite un sitio o quedó apuntando a un sitio ajeno al producto, no se acredita nada de esa partida.
+Los demás costos, incluidos los transversales y financieros, se muestran aparte.
+
+El control de radicación de Reconstrucción exige que estén acreditados todos los sitios vinculados
+a productos y que las partidas estén completamente distribuidas. También aparece en `queFalta`.
+Los proyectos de OXI tradicional no tienen este control.

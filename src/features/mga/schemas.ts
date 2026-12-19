@@ -9,6 +9,12 @@ const citaSchema = z.object({
   fragmento: z.string(),
 });
 
+const textoAfectacion = z.string().trim().min(1).max(2000);
+export const descripcionAfectacion = z.object({
+  estadoPrevio: textoAfectacion, evento: textoAfectacion, dano: textoAfectacion,
+  registro: textoAfectacion, intervencion: textoAfectacion, relacion: textoAfectacion,
+});
+
 const respaldoSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("con_fuente"), cita: citaSchema }),
   z.object({ tipo: z.literal("confirmado"), por: z.string(), cita: citaSchema.nullable() }),
@@ -66,6 +72,9 @@ export const modeloMgaSchema = z.object({
       codigoOficial: z.string().nullable(),
       municipio: z.string(),
       coordenadas: z.tuple([z.number(), z.number()]).nullable(),
+      afectacion: descripcionAfectacion.extend({
+        evidencias: z.array(citaSchema).min(1), acreditadaPor: z.string(), acreditadaEn: z.string(),
+      }).nullable().optional(),
       beneficiarios: dato(z.number().nonnegative()),
     }),
   ),

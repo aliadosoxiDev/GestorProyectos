@@ -1,4 +1,6 @@
 import "server-only";
+import { expedienteMga } from "../data/expediente-mga";
+import { pendientesModelo } from "../domain/evidencia";
 import { listarVersionesModeloMga } from "../data/listar-versiones-modelo-mga";
 import { obtenerFuentesModelo } from "../data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "../data/obtener-modelo-mga";
@@ -12,13 +14,18 @@ import { codigosDnp, revisarCoherencia } from "../domain/coherencia";
  * dicen las comprobaciones de coherencia.
  */
 export async function obtenerVistaModelo(proyectoId: string) {
-  const [fila, fuentes, versiones] = await Promise.all([
+  const [fila, fuentes, versiones, documentos] = await Promise.all([
     obtenerModeloMga(proyectoId),
     obtenerFuentesModelo(proyectoId),
     listarVersionesModeloMga(proyectoId),
+    expedienteMga(proyectoId),
   ]);
   const catalogo = fila ? await obtenerProductosDnp(codigosDnp(fila.modelo)) : null;
   return {
+    soportes: documentos.map(({ documentoId, versionId, documento }) => ({ documentoId, versionId, documento, sugerencias: null })),
+    presupuesto: fuentes?.presupuesto?.presupuesto ?? null,
+    versionPresupuesto: fuentes?.presupuesto?.version ?? 0,
+    pendientes: fila ? pendientesModelo(fila.modelo, documentos) : [],
     fila,
     versiones,
     hayFuentes: fuentes ? hayFuentes(fuentes) : false,

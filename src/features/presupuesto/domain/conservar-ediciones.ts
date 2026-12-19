@@ -52,7 +52,7 @@ function sinQuitadas(componentes: ComponentePresupuesto[], quitadas: Quitada[]):
 
 const delEquipo = (fuente: FuenteCifra | null | undefined) => fuente?.origen === "equipo";
 
-const partidaTocada = (p: PartidaPresupuesto) => delEquipo(p.fuentePrecio) || delEquipo(p.fuenteCantidad);
+const partidaTocada = (p: PartidaPresupuesto) => !!p.distribucion?.length || delEquipo(p.fuentePrecio) || delEquipo(p.fuenteCantidad);
 
 /** El ítem nuevo con el precio o la cantidad que puso el equipo. */
 function conservarPartida(anterior: PartidaPresupuesto, nueva: PartidaPresupuesto): PartidaPresupuesto {
@@ -62,7 +62,7 @@ function conservarPartida(anterior: PartidaPresupuesto, nueva: PartidaPresupuest
   const cantidad = delEquipo(anterior.fuenteCantidad)
     ? { cantidad: anterior.cantidad, cantidadEstimada: anterior.cantidadEstimada, fuenteCantidad: anterior.fuenteCantidad }
     : {};
-  return { ...nueva, ...precio, ...cantidad };
+  return { ...nueva, ...precio, ...cantidad, ...(anterior.distribucion ? { distribucion: anterior.distribucion } : {}) };
 }
 
 function conservarComponentes(anteriores: ComponentePresupuesto[], nuevos: ComponentePresupuesto[]): ComponentePresupuesto[] {

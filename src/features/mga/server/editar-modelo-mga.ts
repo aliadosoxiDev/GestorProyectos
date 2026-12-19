@@ -23,6 +23,7 @@ export async function editarModeloMga(
   proyectoId: string,
   autor: string,
   construir: (modelo: ModeloMga) => OperacionModelo[] | Fallo,
+  versionEsperada?: number,
 ): Promise<Fallo | null> {
   const estado = await obtenerEstadoProyectoModelo(proyectoId);
   if (!estado) return { error: "El proyecto no existe." };
@@ -31,6 +32,7 @@ export async function editarModeloMga(
   for (let intento = 0; intento < 3; intento++) {
     const fila = await obtenerModeloMga(proyectoId);
     if (!fila) return { error: "El proyecto todavía no tiene modelo MGA. Ármalo primero." };
+    if (versionEsperada !== undefined && fila.version !== versionEsperada) return { error: "El modelo cambió. Revisa la cifra antes de confirmar." };
     const operaciones = construir(fila.modelo);
     if ("error" in operaciones) return operaciones;
     const resultado = operarModelo(fila.modelo, operaciones, { autor, ahora: new Date(), nuevoId: randomUUID });
@@ -88,7 +90,7 @@ export async function candidatosRespaldo(proyectoId: string, ruta: RutaDato): Pr
 }
 
 /** Las palabras que acompañan una cifra en el modelo, para reconocer el fragmento que habla de ella. */
-function contextoDe(modelo: ModeloMga, ruta: RutaDato): (string | null | undefined)[] {
+export function contextoDe(modelo: ModeloMga, ruta: RutaDato): (string | null | undefined)[] {
   const ident = modelo.identificacion;
   switch (ruta.dato) {
     case "magnitud":

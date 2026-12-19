@@ -20,6 +20,9 @@ export const fuenteCifraSchema = z.object({
   fecha: z.string().nullable(),
 });
 
+export const distribucionSchema = z.array(z.object({ sitioId: id, cantidad: valor.positive() }))
+  .refine(filas => new Set(filas.map(f => f.sitioId)).size === filas.length, "Hay sitios repetidos.");
+
 export const partidaSchema = z.object({
   id,
   concepto: texto,
@@ -29,6 +32,7 @@ export const partidaSchema = z.object({
   flete: valor,
   cantidad: valor.nullable(),
   cantidadEstimada: z.boolean(),
+  distribucion: distribucionSchema.optional(),
   fuentePrecio: fuenteCifraSchema.nullable(),
   fuenteCantidad: fuenteCifraSchema.nullable(),
 });

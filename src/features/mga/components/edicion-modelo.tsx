@@ -6,6 +6,7 @@ import type { Dato, Respaldo } from "@/db/schema/modelos-mga";
 import { leerCifra } from "@/lib/leer-cifra";
 import { cn } from "@/lib/utils";
 import { buscarProductosDnp, buscarRespaldoCifra, editarModeloMga, fijarCifraModeloMga, indicadoresProductoDnp, respaldarCifraModeloMga } from "../actions";
+import { citaVigente, type DocumentoMga } from "../domain/evidencia";
 import type { RutaDato, ValorMagnitud } from "../domain/operaciones";
 import type { OperacionEstructural } from "../schemas";
 import type { CandidatoRespaldo } from "../server/editar-modelo-mga";
@@ -13,19 +14,20 @@ import type { CandidatoRespaldo } from "../server/editar-modelo-mga";
 type Resultado = { error: string } | null;
 
 type Edicion = {
+  soportes: DocumentoMga[];
   proyectoId: string;
   editable: boolean;
   /** Corre una acción del modelo y muestra su error arriba del panel. Devuelve si salió bien. */
   correr: (accion: () => Promise<Resultado>) => Promise<boolean>;
 };
 
-const ContextoEdicion = createContext<Edicion>({ proyectoId: "", editable: false, correr: async () => false });
+export const ContextoEdicion = createContext<Edicion>({ soportes: [], proyectoId: "", editable: false, correr: async () => false });
 
 /**
  * Lo que comparten las piezas editables del panel: el proyecto, si se puede
  * editar y dónde se muestra el error de la última acción.
  */
-export function EdicionModelo({ proyectoId, editable, children }: { proyectoId: string; editable: boolean; children: ReactNode }) {
+export function EdicionModelo({ proyectoId, editable, children, soportes }: { soportes: DocumentoMga[]; proyectoId: string; editable: boolean; children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const correr = async (accion: () => Promise<Resultado>) => {
     setError(null);
@@ -42,7 +44,7 @@ export function EdicionModelo({ proyectoId, editable, children }: { proyectoId: 
     }
   };
   return (
-    <ContextoEdicion value={{ proyectoId, editable, correr }}>
+    <ContextoEdicion value={{ proyectoId, editable, correr, soportes }}>
       {error && (
         <div className="flex items-start justify-between gap-2">
           <ErrorAgente>{error}</ErrorAgente>
@@ -512,7 +514,9 @@ export function CifraModelo<T extends number | ValorMagnitud>({
   const [editando, setEditando] = useState(false);
   const [pendiente, iniciar] = useTransition();
   const [errorCampo, setErrorCampo] = useState<string | null>(null);
-  const { color, texto } = respaldoTexto(dato.respaldo);
+  const { soportes } = use(ContextoEdicion);
+  const vencida = dato.respaldo.tipo !== "sin_respaldo" && dato.respaldo.cita && !citaVigente(dato.respaldo.cita, soportes);
+  const { color, texto } = vencida ? { color: "bg-amber-500", texto: "Respaldo por revisar" } : respaldoTexto(dato.respaldo);
 
   const fijar = (valor: number | ValorMagnitud | null) =>
     iniciar(async () => {
@@ -565,7 +569,7 @@ export function CifraModelo<T extends number | ValorMagnitud>({
             <BuscarRespaldo ruta={ruta} />
           </>
         )}
-        {editable && !editando && dato.valor !== null && dato.respaldo.tipo === "confirmado" && !dato.respaldo.cita && <BuscarRespaldo ruta={ruta} />}
+        {editable && !editando && dato.valor !== null && (vencida || (dato.respaldo.tipo === "confirmado" && !dato.respaldo.cita)) && <BuscarRespaldo ruta={ruta} />}
       </p>
     </div>
   );

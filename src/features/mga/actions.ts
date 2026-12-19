@@ -4,6 +4,13 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { requireUser } from "@/lib/auth";
+import { descartarSugerencia } from "./data/descartar-sugerencia";
+import { obtenerEstadoProyectoModelo } from "./data/obtener-estado-proyecto-modelo";
+import { modeloEditableEn } from "./domain/edicion";
+import { expedienteMga } from "./data/expediente-mga";
+import { obtenerFragmentoExpediente } from "./data/obtener-fragmento-expediente";
+import { claveDato, verificable } from "./domain/evidencia";
+import { datoEn, nombreDato } from "./domain/operaciones";
 import { buscarCatalogoDnp } from "./data/buscar-catalogo-dnp";
 import { obtenerProductosDnp } from "./data/obtener-productos-dnp";
 import { armarModeloMga } from "./server/armar-modelo-mga";
@@ -87,4 +94,47 @@ export async function indicadoresProductoDnp(input: z.input<typeof codigoSchema>
   await requireUser();
   const { codigo } = codigoSchema.parse(input);
   return (await obtenerProductosDnp([codigo])).get(codigo)?.indicadores ?? [];
+}
+
+const decisionSchema = rutaSchema.extend({
+  descartar: z.boolean().optional(),
+  version: z.number().int(),
+  propuesta: z.object({ versionId: z.uuid(), orden: z.number().int(), cantidad: z.number(), fragmento: z.string().max(450) }).nullable(),
+});
+
+/** Sin propuesta el equipo confirma la cifra actual y desvincula la cita vencida. */
+export async function resolverEvidencia(input: z.input<typeof decisionSchema>) {
+  const usuario = await requireUser();
+  const { proyectoId, version, ruta, propuesta, descartar } = decisionSchema.parse(input);
+  const documentos = await expedienteMga(proyectoId);
+  const doc = documentos.find(d => d.versionId === propuesta?.versionId);
+  const sugerencia = doc?.sugerencias?.find(s => s.clave === claveDato(ruta) && s.orden === propuesta?.orden &&
+    s.cantidad === propuesta.cantidad && s.fragmento === propuesta.fragmento);
+  if (descartar) {
+    const estado = await obtenerEstadoProyectoModelo(proyectoId);
+    if (!estado || !modeloEditableEn(estado) || !sugerencia || !doc?.sugerencias ||
+      !await descartarSugerencia(doc.versionId, doc.sugerencias, doc.sugerencias.indexOf(sugerencia))) {
+      return { error: "La sugerencia cambió o el proyecto ya no admite cambios." };
+    }
+    refresh();
+    return null;
+  }
+  const tramo = propuesta && await obtenerFragmentoExpediente(proyectoId, propuesta.versionId, propuesta.orden);
+  const resultado = await editar(proyectoId, usuario.id, modelo => {
+    const actual = datoEn(modelo, ruta);
+    if (!propuesta && actual?.valor != null) {
+      return [{ op: "fijarDato", ruta, valor: actual.valor, respaldo: { tipo: "confirmado", por: usuario.id, cita: null } }];
+    }
+    if (!sugerencia || sugerencia.nombre !== nombreDato(modelo, ruta) || !tramo ||
+      !verificable({ ...tramo, orden: sugerencia.orden }, sugerencia.fragmento, sugerencia.cantidad)) {
+      return { error: "La sugerencia ya no está vigente. Recarga el proyecto." };
+    }
+    const { cantidad, unidad, anio, fragmento } = sugerencia;
+    const valor = ruta.dato === "magnitud" ? valorDatoSchema.parse({ cantidad, unidad, anio }) : cantidad;
+    const { documentoId, documento, versionId, pagina } = tramo;
+    return [{ op: "fijarDato", ruta, valor, respaldo: { tipo: "con_fuente", cita: { documentoId, documento, versionId, pagina, fragmento } } }];
+  }, version);
+  if (!resultado) await avisarDatosCambiados(proyectoId);
+  refresh();
+  return resultado;
 }

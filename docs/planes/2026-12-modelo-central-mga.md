@@ -298,8 +298,7 @@ Cada fase deja algo usable y se puede detener ahí.
     El panel lo advierte antes.
   - **Hugo no pisa lo confirmado ni lo que tiene fuente**: si encuentra otra cifra, la cuenta y el
     equipo decide. Es la regla de la sincronización, sin una propuesta guardada aparte.
-  - Quedan para después la función de Inngest que sugiere respaldos al entrar un documento y la
-    cita que migra entre versiones (pasos 6 del plan de marco lógico).
+  - El paso 6 de marco lógico quedó integrado con [evidencia automática](../producto/modelo-mga.md#evidencia-automática), migración de citas y pendientes en el panel.
 
 - **Fase 4, hecha el 18 de diciembre de 2026.** El documento técnico guarda bloques `vista` y
   marcadores de cifras que se resuelven con el modelo, el presupuesto y el cronograma al armar el
@@ -323,6 +322,11 @@ Cada fase deja algo usable y se puede detener ahí.
   - **El dictamen se compara con el documento resuelto.** Su huella es la del documento con los
     datos, así un cambio de datos deja el dictamen atrasado sin tocar el documento guardado. La
     formulación guarda en `datos` con qué datos se armó su PDF.
+
+- **Fase 5, implementada.** [Afectaciones OXI-R](../producto/modelo-mga.md#afectaciones-oxi-r)
+  por sitio, citas verificadas, distribución de las partidas y control para declarar listo.
+  La cobertura se calcula sobre los costos directos. No se atribuyen costos transversales
+  a los sitios sin una regla de reparto.
 
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados

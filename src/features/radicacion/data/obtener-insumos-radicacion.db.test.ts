@@ -28,6 +28,7 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
       costoEstimado: null,
       idea: null,
       documentos: 0,
+      soportes: [],
       modelo: null,
       catalogoDnp: new Map(),
     });

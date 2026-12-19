@@ -1,0 +1,1 @@
+ALTER TABLE "textos_documento" ADD COLUMN "sugerencias_mga" jsonb;

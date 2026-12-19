@@ -30,6 +30,10 @@ export const documentoRegistrado = eventType("documento/registrado", {
   }),
 });
 
+export const evidenciaSolicitada = eventType("documento/evidencia-solicitada", {
+  schema: z.object({ versionId: z.uuid() }),
+});
+
 export const clasificacionSolicitada = eventType("documento/clasificacion-solicitada", {
   schema: z.object({ versionId: z.uuid() }),
 });

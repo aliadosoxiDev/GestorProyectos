@@ -1,4 +1,5 @@
 import "server-only";
+import { expedienteMga } from "@/features/mga/data/expediente-mga";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
@@ -83,6 +84,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     idea: ultimaIdea ? { estado: ultimaIdea.estado, validacion: ultimaIdea.validacion ? { pasa: ultimaIdea.validacion.pasa } : null } : null,
     documentos: expediente?.n ?? 0,
     modelo: modelo?.modelo ?? null,
+    soportes: await expedienteMga(proyectoId),
     catalogoDnp,
   };
 }

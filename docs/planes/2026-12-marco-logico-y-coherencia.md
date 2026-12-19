@@ -147,6 +147,8 @@ nunca al revés. Cada vía queda así:
 
 ## Captura de evidencia sin fricción
 
+El paso 6 está implementado. Ver [Evidencia automática](../producto/modelo-mga.md#evidencia-automática) para el alcance y los límites de la búsqueda.
+
 El equipo no llena formularios de evidencia. El respaldo sale de lo que ya hace: subir documentos
 al expediente, hablar con Hugo y corregir cifras.
 

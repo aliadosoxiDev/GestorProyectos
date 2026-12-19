@@ -6,6 +6,7 @@ import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-m
 import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
+import { PendientesModelo } from "./pendientes-modelo";
 import { BotonArmarModelo } from "./boton-armar-modelo";
 import {
   AgregarSitio,
@@ -59,7 +60,7 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
 
   const { modelo } = fila;
   return (
-    <EdicionModelo proyectoId={proyectoId} editable={editable}>
+    <EdicionModelo soportes={vista.soportes} proyectoId={proyectoId} editable={editable}>
       <div className="space-y-4">
         <div className={`${TARJETA} flex flex-wrap items-start justify-between gap-3`}>
           <div className="min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
@@ -86,6 +87,7 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
           {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
         </div>
 
+        <PendientesModelo vista={vista} />
         <Coherencia observaciones={vista.coherencia} />
         <Identificacion modelo={modelo} />
         <Sitios modelo={modelo} municipios={vista.municipios} />
