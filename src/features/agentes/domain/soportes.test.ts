@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cotejarSoportes } from "./soportes";
+import { cotejarSoportes, ubicarCita } from "./soportes";
 
 const documento = "Acta de entrega.pdf";
 const fragmento = "Se entregaron 45 equipos";
@@ -40,5 +40,25 @@ describe("soportes de una corrección", () => {
       documentos: [documento],
       referencias: ["Acta de entrega.pdf (lectura de pág. 4 a 5), «Se entregaron 45 equipos»"],
     });
+  });
+});
+
+describe("ubicarCita", () => {
+  const texto = "[Página 3]\nCertificación de matrícula.\n[Página 4]\nLa sede principal tiene 387 estudiantes matriculados.";
+  const leidas = [{ documento: "Certificación.pdf", texto, paginas: "3 a 4" }];
+
+  it("da la página de la marca anterior a la cita", () => {
+    expect(ubicarCita("Certificación.pdf", "tiene 387 estudiantes matriculados", leidas)).toEqual({ fragmento: "tiene 387 estudiantes matriculados", pagina: 4 });
+    expect(ubicarCita("Certificación.pdf", "Certificación de matrícula", leidas)).toMatchObject({ pagina: 3 });
+  });
+
+  it("sin marcas, la primera página de la lectura", () => {
+    expect(ubicarCita("Acta de entrega.pdf", "Se entregaron 45 equipos", lecturas)).toMatchObject({ pagina: 4 });
+  });
+
+  it("rechaza lo que no se leyó o no está", () => {
+    expect(ubicarCita("Otro.pdf", "tiene 387 estudiantes", leidas)).toHaveProperty("error");
+    expect(ubicarCita("Certificación.pdf", "tiene 390 estudiantes", leidas)).toHaveProperty("error");
+    expect(ubicarCita("Certificación.pdf", "387", leidas)).toHaveProperty("error");
   });
 });

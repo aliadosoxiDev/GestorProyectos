@@ -5,6 +5,7 @@ import {
   evaluaciones,
   formulaciones,
   mensajesFase,
+  modelosMga,
   presupuestos,
   resultadosRequisito,
   type CapituloDocumento,
@@ -15,6 +16,7 @@ import {
 } from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearEvaluacion, crearProyecto, crearRequisitos, crearUsuario } from "@test/db/fixtures";
+import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { agregarMensajeFase } from "./agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./deshacer-edicion-fase";
@@ -140,5 +142,47 @@ describe("cambios de Hugo en su sitio contra Postgres", () => {
     const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario });
     expect(deshecho.resultado).toBe("deshecha");
     expect(await precios()).toEqual([[null, null], [900, "equipo"], [350, "equipo"]]);
+  });
+
+  it("guarda el cambio del modelo MGA con la respuesta, no pisa un guardado del panel y lo deshace", async () => {
+    const { usuario, proyectoId, par } = await preparar("estructuracion");
+    const modelo = (problema: string): ModeloMga => ({
+      identificacion: {
+        alineacion: [],
+        problema: { enunciado: problema, magnitud: { valor: null, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: null, actualizadoEn: "" } },
+        causas: [],
+        efectos: [],
+        participantes: [],
+        poblacion: {
+          descripcion: "",
+          afectada: { valor: null, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: null, actualizadoEn: "" },
+          objetivo: { valor: null, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: null, actualizadoEn: "" },
+          caracteristicas: [],
+        },
+        objetivoGeneral: "",
+        objetivosEspecificos: [],
+      },
+      sitios: [],
+      preparacion: { productos: [] },
+    });
+    const fuentes = { ideacionId: null, formulacionId: null, presupuestoVersion: null };
+    await db.insert(modelosMga).values({ proyectoId, modelo: modelo("Viejo"), fuentes, version: 2 });
+    const fila = async () => (await db.select().from(modelosMga).where(eq(modelosMga.proyectoId, proyectoId)))[0];
+
+    const edicion: EdicionFase = { tipo: "modelo", proyectoId, antes: modelo("Viejo"), despues: modelo("Nuevo"), cambios: ["cambió el problema central a «Nuevo»"] };
+    const { respuesta } = await par({ edicion: [edicion] });
+    expect(await fila()).toMatchObject({ version: 3, modelo: { identificacion: { problema: { enunciado: "Nuevo" } } } });
+
+    const deshecho = await deshacerEdicionFase({ proyectoId, mensajeId: respuesta.id, usuarioId: usuario });
+    expect(deshecho).toEqual({ resultado: "deshecha", revertidas: [edicion] });
+    expect(await fila()).toMatchObject({ version: 4, modelo: { identificacion: { problema: { enunciado: "Viejo" } } } });
+
+    // Alguien lo cambió en el panel mientras Hugo contestaba: el cambio de Hugo no entra.
+    await db.update(modelosMga).set({ modelo: modelo("Del panel") }).where(eq(modelosMga.proyectoId, proyectoId));
+    const { respuesta: otra } = await par({ edicion: [edicion] });
+    expect((await fila()).modelo.identificacion.problema.enunciado).toBe("Del panel");
+    const [mensaje] = await db.select().from(mensajesFase).where(eq(mensajesFase.id, otra.id));
+    expect(mensaje.texto).toContain(NOTA_EDICION_NO_GUARDADA);
+    expect(mensaje.datos.edicion).toBeUndefined();
   });
 });

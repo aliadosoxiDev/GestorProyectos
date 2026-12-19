@@ -5,6 +5,7 @@ import { faseHilo } from "./enums";
 import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
 import type { OpcionHilo, PasoHugo } from "./ideaciones";
+import type { ModeloMga } from "./modelos-mga";
 import type { FuenteCifra } from "./presupuestos";
 import { proyectos } from "./proyectos";
 
@@ -86,8 +87,8 @@ export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justif
 /**
  * Un cambio de Hugo en su sitio, con el antes para deshacerlo: un capítulo
  * entero del documento técnico en revisión, el resultado de un requisito de
- * la evaluación en revisión, o los vacíos del presupuesto que llenó con un
- * estimado.
+ * la evaluación en revisión, los vacíos del presupuesto que llenó con un
+ * estimado o el modelo MGA entero, con las frases de lo que cambió en él.
  */
 export type EdicionFase =
   | {
@@ -100,7 +101,8 @@ export type EdicionFase =
       fragmentos: { antes: string | null; despues: string | null }[];
     }
   | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible }
-  | { tipo: "presupuesto"; proyectoId: string; cifras: CifraEstimadaFase[] };
+  | { tipo: "presupuesto"; proyectoId: string; cifras: CifraEstimadaFase[] }
+  | { tipo: "modelo"; proyectoId: string; antes: ModeloMga; despues: ModeloMga; cambios: string[] };
 
 /**
  * Un vacío del presupuesto que Hugo llenó con un estimado porque el equipo se

@@ -121,7 +121,7 @@ export const conversarFaseFn = inngest.createFunction(
           corregidos: contexto.evaluacion ? cambiosVigentes(delProyecto, { evaluacionId: contexto.evaluacion.id }) : [],
           cambiados: contexto.formulacion ? cambiosVigentes(delProyecto, { formulacionId: contexto.formulacion.id }) : [],
         }),
-        herramientas: herramientasProyecto(contexto, registro, ediciones),
+        herramientas: herramientasProyecto(contexto, registro, ediciones, autor),
       };
 
       // Los criterios aprobados de la línea van con el contexto de la etapa, que se lee del caché.

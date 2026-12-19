@@ -138,3 +138,20 @@ describe("estimados del presupuesto en el registro", () => {
     expect(notaDeEdicion({ edicion: [edicion] })).toBe("(Hugo cambió 2 cifras estimadas del presupuesto (precio de p1, precio de p2).)");
   });
 });
+
+describe("registroEdiciones con el modelo MGA", () => {
+  const modelo = (problema: string) => ({ identificacion: { problema: { enunciado: problema } } }) as never;
+
+  it("junta los cambios del turno con el antes del primero y lo que Hugo vuelve a leer ya los trae", () => {
+    const registro = registroEdiciones();
+    registro.anotar({ tipo: "modelo", proyectoId: "p", antes: modelo("A"), despues: modelo("B"), cambios: ["uno"] });
+    registro.anotar({ tipo: "modelo", proyectoId: "p", antes: modelo("A"), despues: modelo("C"), cambios: ["dos"] });
+    expect(registro.modelo("p")).toEqual(modelo("C"));
+    expect(registro.todas()).toEqual([{ tipo: "modelo", proyectoId: "p", antes: modelo("A"), despues: modelo("C"), cambios: ["uno", "dos"] }]);
+    expect(notaDeEdicion({ edicion: registro.todas() })).toBe("(Hugo cambió el modelo MGA: uno, dos.)");
+
+    // Volver a como estaba no deja cambio.
+    registro.anotar({ tipo: "modelo", proyectoId: "p", antes: modelo("A"), despues: modelo("A"), cambios: ["tres"] });
+    expect(registro.todas()).toEqual([]);
+  });
+});

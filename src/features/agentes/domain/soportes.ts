@@ -44,3 +44,47 @@ export function cotejarSoportes(veredicto: Veredicto, citas: Cita[], lecturas: L
   }
   return { documentos: [...documentos], referencias };
 }
+
+const MARCA_PAGINA = /^\[Página (\d+)\]$/gmu;
+
+/** Primera página de "3" o "3 a 5". */
+const primeraPagina = (paginas: string | null) => {
+  const n = paginas ? Number.parseInt(paginas, 10) : Number.NaN;
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * La página de una cita dentro de lo que se leyó: la de la última marca
+ * `[Página N]` antes del tramo que la contiene o, sin marcas antes, la primera
+ * de la lectura.
+ */
+function paginaDeCita(lectura: Lectura, cita: string): number | null {
+  const marcas = [...lectura.texto.matchAll(MARCA_PAGINA)];
+  const tramos = [{ pagina: primeraPagina(lectura.paginas), desde: 0 }, ...marcas.map((m) => ({ pagina: Number(m[1]), desde: m.index }))];
+  for (const [i, tramo] of tramos.entries()) {
+    const hasta = tramos[i + 1]?.desde ?? lectura.texto.length;
+    if (normalizar(lectura.texto.slice(tramo.desde, hasta)).includes(cita)) return tramo.pagina;
+  }
+  // La cita cruza un salto de página: la del tramo donde empieza.
+  const inicio = cita.slice(0, 40);
+  for (const [i, tramo] of tramos.entries()) {
+    const hasta = tramos[i + 1]?.desde ?? lectura.texto.length;
+    if (normalizar(lectura.texto.slice(tramo.desde, hasta)).includes(inicio)) return tramo.pagina;
+  }
+  return primeraPagina(lectura.paginas);
+}
+
+/**
+ * Verifica que una cita esté en lo que Hugo leyó en este turno, con las mismas
+ * reglas que `cotejarSoportes`, y dice en qué página está. Para respaldar un
+ * dato del modelo con su fuente.
+ */
+export function ubicarCita(documento: string, fragmento: string, lecturas: readonly Lectura[]): { fragmento: string; pagina: number | null } | { error: string } {
+  const cita = normalizar(fragmento);
+  if (cita.length < 12) return { error: `La cita de "${documento}" es muy corta. Copia una frase del soporte de al menos 12 caracteres.` };
+  const leidas = lecturas.filter((l) => l.documento === documento);
+  if (!leidas.length) return { error: `"${documento}" no se leyó en este turno. Léelo con leerDocumentoExpediente y usa el nombre exacto que devuelve.` };
+  const lectura = leidas.find((l) => normalizar(l.texto).includes(cita));
+  if (!lectura) return { error: `La cita «${recorte(cita)}» no está en lo leído de "${documento}". Copia el fragmento tal cual o lee el tramo que lo contiene.` };
+  return { fragmento: cita, pagina: paginaDeCita(lectura, cita) };
+}

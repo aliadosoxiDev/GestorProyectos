@@ -1,10 +1,12 @@
 import type { BloqueDocumento, CapituloDocumento, CifraEstimadaFase, EdicionFase, ResultadoCorregible } from "@/db/schema";
+import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { capituloPorId } from "@/features/formulacion/domain/capitulos";
 
 /**
  * Lo que Hugo cambia en su sitio desde un hilo: fragmentos de un capítulo del
  * documento técnico en revisión, el resultado de un requisito de la
- * evaluación en revisión, o vacíos del presupuesto que llena con un estimado.
+ * evaluación en revisión, vacíos del presupuesto que llena con un estimado,
+ * o el modelo MGA.
  * Cada cambio guarda el antes para deshacerlo.
  */
 
@@ -166,7 +168,7 @@ const clave = (e: EdicionFase) =>
     ? `capitulo:${e.formulacionId}:${e.capitulo}`
     : e.tipo === "requisito"
       ? `requisito:${e.evaluacionId}:${e.codigo}`
-      : `presupuesto:${e.proyectoId}`;
+      : `${e.tipo}:${e.proyectoId}`;
 
 /** Una cifra del presupuesto se reconoce por dónde está, sin el valor. */
 const claveCifra = (c: CifraEstimadaFase) =>
@@ -178,7 +180,7 @@ const claveCifra = (c: CifraEstimadaFase) =>
 
 /** Lo que se agrega a la respuesta de Hugo si un cambio suyo no se pudo guardar. */
 export const NOTA_EDICION_NO_GUARDADA =
-  "_Algo de lo que cambié no quedó guardado: el documento o la evaluación cambió mientras contestaba, o ya no está en revisión._";
+  "_Algo de lo que cambié no quedó guardado: el documento, la evaluación o el modelo MGA cambió mientras contestaba, o ya no está en revisión._";
 
 /** Cuántos capítulos o requisitos puede cambiar Hugo en un turno. */
 export const MAX_EDICIONES_TURNO = 8;
@@ -199,6 +201,11 @@ export function registroEdiciones() {
     requisito: (evaluacionId: string, codigo: string) => {
       const e = ediciones.get(`requisito:${evaluacionId}:${codigo}`);
       return e?.tipo === "requisito" ? e.despues : undefined;
+    },
+    /** El modelo MGA como lo dejó Hugo en este turno, si lo cambió. */
+    modelo: (proyectoId: string): ModeloMga | undefined => {
+      const e = ediciones.get(`modelo:${proyectoId}`);
+      return e?.tipo === "modelo" ? e.despues : undefined;
     },
     /** Las cifras del presupuesto que Hugo ya estimó en este turno. */
     estimadas: (proyectoId: string) => {
@@ -227,7 +234,9 @@ export function registroEdiciones() {
       const junta: Exclude<EdicionFase, { tipo: "presupuesto" }> =
         previa?.tipo === "capitulo" && nueva.tipo === "capitulo"
           ? { ...nueva, antes: previa.antes, fragmentos: [...previa.fragmentos, ...nueva.fragmentos] }
-          : previa && previa.tipo !== "presupuesto"
+          : previa?.tipo === "modelo" && nueva.tipo === "modelo"
+            ? { ...nueva, antes: previa.antes, cambios: [...previa.cambios, ...nueva.cambios] }
+            : previa && previa.tipo !== "presupuesto"
             ? ({ ...nueva, antes: previa.antes } as typeof nueva)
             : nueva;
       if (mismoValor(junta.antes, junta.despues)) ediciones.delete(k);
@@ -247,10 +256,11 @@ export const NOMBRE_VEREDICTO: Record<ResultadoCorregible["veredicto"], string> 
   no_aplica: "no aplica",
 };
 
-/** Qué cambió, en pocas palabras: "el capítulo Justificación", "el requisito R-03" o "3 cifras estimadas del presupuesto". */
+/** Qué cambió, en pocas palabras: "el capítulo Justificación", "el requisito R-03", "el modelo MGA" o "3 cifras estimadas del presupuesto". */
 export function etiquetaEdicion(e: EdicionFase): string {
   if (e.tipo === "capitulo") return `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}`;
   if (e.tipo === "requisito") return `el requisito ${e.codigo}`;
+  if (e.tipo === "modelo") return "el modelo MGA";
   return e.cifras.length === 1 ? "una cifra estimada del presupuesto" : `${e.cifras.length} cifras estimadas del presupuesto`;
 }
 
@@ -262,7 +272,9 @@ export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }
       ? `${etiquetaEdicion(e)} (de ${NOMBRE_VEREDICTO[e.antes.veredicto]} a ${NOMBRE_VEREDICTO[e.despues.veredicto]})`
       : e.tipo === "presupuesto"
         ? `${etiquetaEdicion(e)} (${e.cifras.map((c) => c.etiqueta).join(", ")})`
-        : etiquetaEdicion(e),
+        : e.tipo === "modelo"
+          ? `${etiquetaEdicion(e)}: ${e.cambios.join(", ")}`
+          : etiquetaEdicion(e),
   );
   const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
   return m.deshecha ? `(Hugo cambió ${lista}, pero el equipo lo deshizo.)` : `(Hugo cambió ${lista}.)`;

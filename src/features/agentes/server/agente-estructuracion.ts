@@ -123,8 +123,13 @@ function conEstimadosDelTurno(presupuesto: Presupuesto, cifras: CifraEstimadaFas
 }
 
 /** Las herramientas de Estructuración: leer el expediente y los requisitos, corregir uno, estimar cifras y dejar lista la evaluación o el presupuesto. */
-export function herramientasEstructuracion(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
-  const lecturas: Lectura[] = [];
+export function herramientasEstructuracion(
+  contexto: ContextoFase,
+  registro: ReturnType<typeof registroAccion>,
+  ediciones: RegistroEdiciones,
+  /** Donde quedan las lecturas del expediente del turno, para cotejar citas. Se comparte con las herramientas del modelo. */
+  lecturas: Lectura[] = [],
+) {
   const proyectoId = contexto.proyecto.id;
   const evaluacion = contexto.evaluacion;
 

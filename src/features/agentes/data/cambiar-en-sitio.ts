@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { evaluaciones, formulaciones, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
+import { evaluaciones, formulaciones, modelosMga, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
 import { aplicarEdicion, CAMPOS_ESTIMABLES, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
 import { mismoValor } from "../domain/edicion";
 
@@ -17,12 +17,17 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * Un capítulo cambiado deja el PDF desactualizado hasta que se vuelve a armar:
  * mientras tanto el documento no se puede aprobar.
  *
+ * El modelo MGA va entero, como un capítulo: solo si está como Hugo lo leyó
+ * (o como lo dejó, al deshacer). Cada cambio sube su versión, así un
+ * guardado del panel que lo leyó antes no lo pisa.
+ *
  * Los estimados del presupuesto van cifra por cifra: se llena solo lo que
  * sigue vacío y se deshace solo lo que sigue como lo dejó Hugo. Devuelve lo
  * que se aplicó, o null si nada.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
   if (edicion.tipo === "presupuesto") return cambiarPresupuesto(tx, edicion, hacia);
+  if (edicion.tipo === "modelo") return cambiarModelo(tx, edicion, hacia);
   const esperado = hacia === "despues" ? edicion.antes : edicion.despues;
   const nuevo = hacia === "despues" ? edicion.despues : edicion.antes;
 
@@ -102,4 +107,19 @@ async function cambiarPresupuesto(
     .set({ presupuesto, version: sql`${presupuestos.version} + 1` })
     .where(eq(presupuestos.proyectoId, edicion.proyectoId));
   return { ...edicion, cifras: aplicadas };
+}
+
+async function cambiarModelo(tx: Transaccion, edicion: Extract<EdicionFase, { tipo: "modelo" }>, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
+  const [fila] = await tx
+    .select({ modelo: modelosMga.modelo })
+    .from(modelosMga)
+    .where(eq(modelosMga.proyectoId, edicion.proyectoId))
+    .for("update");
+  const esperado = hacia === "despues" ? edicion.antes : edicion.despues;
+  if (!fila || !mismoValor(fila.modelo, esperado)) return null;
+  await tx
+    .update(modelosMga)
+    .set({ modelo: hacia === "despues" ? edicion.despues : edicion.antes, version: sql`${modelosMga.version} + 1` })
+    .where(eq(modelosMga.proyectoId, edicion.proyectoId));
+  return edicion;
 }

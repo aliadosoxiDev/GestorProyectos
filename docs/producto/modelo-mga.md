@@ -4,8 +4,9 @@ El modelo MGA guarda el proyecto de inversión con la estructura de la MGA y no 
 identificación, sitios de intervención y cadena de valor, con un id estable por elemento y el
 respaldo de cada cifra. Es la base sobre la que las fases siguientes del
 [plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md) montan las comprobaciones de
-coherencia, el trabajo de Hugo y los documentos generados. Por ahora es de solo lectura.
-Las comprobaciones de coherencia y la elegibilidad del régimen ya están (fase 2).
+coherencia, el trabajo de Hugo y los documentos generados. Las comprobaciones de coherencia y la
+elegibilidad del régimen están desde la fase 2. Desde la fase 3, Hugo lo cambia desde los hilos
+(ver [Hugo sobre el modelo](#hugo-sobre-el-modelo)).
 
 ## Qué guarda
 
@@ -43,8 +44,12 @@ demás queda sin vincular y se ve así en el panel.
 
 Se arma solo al aprobar la idea, y desde el panel con **Armar el modelo** o **Volver a armar**.
 Volver a armar conserva los ids de lo que sigue (por texto, municipio, componente o actividad del
-cronograma) y no pisa una cifra con fuente o confirmada. El panel avisa cuando la idea, el
-documento técnico o el presupuesto cambiaron después del último armado.
+cronograma) y lo editado que sigue teniendo sentido (`conservarEdiciones`): las cifras con fuente o
+confirmadas, los sitios de los municipios que siguen en el proyecto, las causas que atiende cada
+objetivo, y de cada producto su objetivo, código, unidad, sitios, indicadores y las actividades que
+no salen del cronograma. Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, por
+ejemplo) no sigue. El panel avisa cuando la idea, el documento técnico o el presupuesto cambiaron
+después del último armado.
 
 ## Integridad
 
@@ -80,6 +85,31 @@ Con el catálogo del DNP se suman las de código: producto sin código (media), 
 (media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
 radicación como **Modelo MGA coherente**, que por ahora solo avisa: mientras el modelo no se pueda
 editar, un producto que el armado no supo atar a su objetivo no tiene cómo corregirse.
+
+## Hugo sobre el modelo
+
+En cualquier hilo del proyecto Hugo lee el modelo con el id de cada elemento y lo que dice la
+coherencia, y lo cambia con tres herramientas (`features/agentes/server/agente-modelo.ts`):
+
+| Herramienta | Qué hace |
+|---|---|
+| `leerModeloMga` | El modelo como va en el turno, con los cambios que Hugo ya hizo |
+| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores y actividades |
+| `fijarDatoModelo` | Fija una cifra con su respaldo |
+
+Las operaciones (`features/mga/domain/operaciones.ts`) son las mismas que usará el panel. Se
+aplican en orden sobre una copia y pasan por el esquema y por `revisarReferencias`: si una falla, no
+cambia nada y Hugo recibe el motivo. Quitar una causa directa se lleva sus indirectas y la saca de
+los objetivos, y quitar un objetivo o un sitio lo saca de los productos.
+
+Una cifra queda **con fuente** si Hugo cita un fragmento de lo que leyó en el turno y el código
+comprueba que la cita está en el documento y trae el número (`fragmentoTraeNumero`), con la
+página de la marca anterior. Si la persona dijo la cifra en el hilo y Hugo no la encuentra, queda
+**confirmada** por quien la dijo. Sin cita ni persona, **sin respaldo**, con la nota de Hugo. Hugo
+no cambia a otro valor una cifra confirmada o con fuente: cuenta la diferencia y el equipo decide.
+
+Como un capítulo o un requisito, el cambio se guarda con la respuesta solo si el modelo sigue como
+Hugo lo leyó, sube la versión y se puede deshacer desde el hilo.
 
 ## Catálogo del DNP
 

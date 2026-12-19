@@ -69,7 +69,7 @@ const normalizar = (texto: string) =>
  *
  * Lo que no se puede deducir queda vacío o sin vincular para que lo marquen
  * las comprobaciones. Con un modelo anterior, los elementos que siguen
- * conservan su id, y un dato que una persona fijó o que tiene fuente no se pisa.
+ * conservan su id y lo editado que sigue teniendo sentido (ver `conservarEdiciones`).
  */
 export function armarModelo(
   fuentes: FuentesArmado,
@@ -157,7 +157,7 @@ export function armarModelo(
     sitios,
     preparacion: { productos },
   };
-  return anterior ? conservarDatosFijados(modelo, anterior) : modelo;
+  return anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
 }
 
 /** Ramas del árbol a nodos: la rama es directa y sus hijos cuelgan de ella. */
@@ -237,24 +237,75 @@ function idsAnteriores(anterior: ModeloMga | null): Map<string, string> {
 /** Un dato con fuente o confirmado por una persona vale más que lo que deduce el armado. */
 const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
 
-function conservarDatosFijados(modelo: ModeloMga, anterior: ModeloMga): ModeloMga {
+/**
+ * Lo que el equipo o Hugo editaron en el modelo anterior y sigue teniendo
+ * sentido con las fuentes nuevas:
+ *
+ * - Las cifras con fuente o confirmadas.
+ * - Los sitios cuyo municipio sigue en el proyecto (los municipios sin sitio
+ *   ganan uno). Sin municipios en la ficha, todos los anteriores.
+ * - De cada objetivo que sigue, las causas que atiende, si alguna sigue.
+ * - De cada producto que sigue, su objetivo, código, unidad, sitios,
+ *   indicadores y las actividades que no salen del cronograma.
+ * - De cada alineación que sigue, el instrumento y la meta.
+ *
+ * Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, un
+ * producto sin componente que la idea no nombra) no sigue: el panel lo avisa
+ * antes de volver a armar.
+ */
+function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: readonly string[]): ModeloMga {
   const previa = anterior.identificacion;
   const ident = modelo.identificacion;
-  const sitiosPrevios = new Map(anterior.sitios.map((s) => [s.id, s]));
+
+  const enProyecto = new Set(municipios);
+  const sitiosConservados = municipios.length === 0 ? anterior.sitios : anterior.sitios.filter((s) => enProyecto.has(s.municipio));
+  const cubiertos = new Set(sitiosConservados.map((s) => s.municipio));
+  const sitios = [...sitiosConservados, ...modelo.sitios.filter((s) => !cubiertos.has(s.municipio) && !sitiosConservados.some((c) => c.id === s.id))];
+  const idsSitios = new Set(sitios.map((s) => s.id));
+
+  const causas = new Set(ident.causas.map((c) => c.id));
+  const objetivosPrevios = new Map(previa.objetivosEspecificos.map((o) => [o.id, o]));
+  const objetivosEspecificos = ident.objetivosEspecificos.map((o) => {
+    const atendidas = (objetivosPrevios.get(o.id)?.causaIds ?? []).filter((c) => causas.has(c));
+    return atendidas.length > 0 ? { ...o, causaIds: atendidas } : o;
+  });
+  const objetivos = new Set(objetivosEspecificos.map((o) => o.id));
+
+  const productosPrevios = new Map(anterior.preparacion.productos.map((p) => [p.id, p]));
+  const productos = modelo.preparacion.productos.map((p) => {
+    const previo = productosPrevios.get(p.id);
+    if (!previo) return { ...p, sitioIds: p.sitioIds.filter((s) => idsSitios.has(s)) };
+    const deCronograma = new Set(p.actividades.map((a) => a.id));
+    const sitioIds = previo.sitioIds.filter((s) => idsSitios.has(s));
+    return {
+      ...p,
+      objetivoId: previo.objetivoId && objetivos.has(previo.objetivoId) ? previo.objetivoId : p.objetivoId,
+      codigoDnp: previo.codigoDnp ?? p.codigoDnp,
+      unidad: previo.unidad ?? p.unidad,
+      sitioIds: sitioIds.length > 0 ? sitioIds : p.sitioIds.filter((s) => idsSitios.has(s)),
+      indicadores: previo.indicadores.length > 0 ? previo.indicadores : p.indicadores,
+      actividades: [...p.actividades, ...previo.actividades.filter((a) => a.cronogramaId === null && !deCronograma.has(a.id))],
+    };
+  });
+
+  const alineacionPrevia = new Map(previa.alineacion.map((a) => [a.id, a]));
   return {
     ...modelo,
     identificacion: {
       ...ident,
+      alineacion: ident.alineacion.map((a) => {
+        const previo = alineacionPrevia.get(a.id);
+        return previo ? { ...a, instrumento: previo.instrumento, meta: previo.meta } : a;
+      }),
       problema: { ...ident.problema, magnitud: fijado(previa.problema.magnitud) ? previa.problema.magnitud : ident.problema.magnitud },
       poblacion: {
         ...ident.poblacion,
         afectada: fijado(previa.poblacion.afectada) ? previa.poblacion.afectada : ident.poblacion.afectada,
         objetivo: fijado(previa.poblacion.objetivo) ? previa.poblacion.objetivo : ident.poblacion.objetivo,
       },
+      objetivosEspecificos,
     },
-    sitios: modelo.sitios.map((s) => {
-      const previo = sitiosPrevios.get(s.id);
-      return previo && fijado(previo.beneficiarios) ? { ...s, beneficiarios: previo.beneficiarios } : s;
-    }),
+    sitios,
+    preparacion: { ...modelo.preparacion, productos },
   };
 }

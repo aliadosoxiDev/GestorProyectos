@@ -9,6 +9,8 @@ import type { RegistroEdiciones } from "../domain/edicion";
 import { enEtapa, FASES_AGENTE, motivoProyectoCerrado, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
 import { herramientasEstructuracion, seccionesEstructuracion, TAREAS_ESTRUCTURACION } from "./agente-estructuracion";
 import { herramientasFormulacion, seccionFormulacion, TAREAS_FORMULACION } from "./agente-formulacion";
+import { herramientasModelo, seccionModelo, TAREAS_MODELO } from "./agente-modelo";
+import type { Lectura } from "../domain/soportes";
 import type { registroAccion } from "./conversar-fase";
 
 /**
@@ -26,7 +28,7 @@ Tienes el proyecto entero y todas tus herramientas en cualquier hilo. Las etapas
 
 En cada mensaje decides qué hacer.
 
-${tareas.join("\n\n")}`;
+${[...tareas, TAREAS_MODELO].join("\n\n")}`;
 }
 
 /** Dónde está el proyecto y en qué etapa se abrió el hilo, en una línea para Hugo. */
@@ -65,16 +67,32 @@ export async function contextoProyecto({
   const indice = await obtenerIndice();
   const estructuracion = seccionesEstructuracion(contexto, corregidos);
   const formulacion = seccionFormulacion(contexto, cambiados);
+  const modelo = await seccionModelo(contexto);
   return [
     textoFicha(proyecto),
     lineaEtapa(fase, contexto),
     textoInventario(contexto.documentos),
     ...(fase === "estructuracion" ? [...estructuracion, formulacion] : [formulacion, ...estructuracion]),
+    modelo,
     indiceParaPrompt(indice, { uso: "chat", modalidad: proyecto.modalidad, catalogo: catalogoDe(proyecto), linea: proyecto.lineaInversion }),
   ].join("\n\n");
 }
 
-/** Todas las herramientas de Hugo sobre el proyecto: las de Estructuración y las de Formulación, en cualquier hilo. */
-export function herramientasProyecto(contexto: ContextoFase, registro: ReturnType<typeof registroAccion>, ediciones: RegistroEdiciones) {
-  return { ...herramientasFormulacion(contexto, registro, ediciones), ...herramientasEstructuracion(contexto, registro, ediciones) };
+/**
+ * Todas las herramientas de Hugo sobre el proyecto: las de Estructuración, las
+ * de Formulación y las del modelo MGA, en cualquier hilo. `autor` es quien
+ * escribió el mensaje que Hugo contesta.
+ */
+export function herramientasProyecto(
+  contexto: ContextoFase,
+  registro: ReturnType<typeof registroAccion>,
+  ediciones: RegistroEdiciones,
+  autor: string | null,
+) {
+  const lecturas: Lectura[] = [];
+  return {
+    ...herramientasFormulacion(contexto, registro, ediciones),
+    ...herramientasEstructuracion(contexto, registro, ediciones, lecturas),
+    ...herramientasModelo({ contexto, ediciones, lecturas, autor }),
+  };
 }

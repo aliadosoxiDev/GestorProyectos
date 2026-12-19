@@ -94,3 +94,67 @@ export const modeloMgaSchema = z.object({
     ),
   }),
 }) satisfies z.ZodType<ModeloMga>;
+
+const id = z.string().trim().min(1);
+const textoCorto = z.string().max(600);
+const opcionalTexto = z.string().max(200).nullable();
+const etapa = z.enum(["preinversion", "inversion", "operacion"]);
+const instrumento = z.enum(["pnd", "departamental", "municipal", "sectorial", "reconstruccion"]);
+
+/**
+ * Los cambios de estructura y de texto del modelo (`OperacionModelo` sin
+ * `fijarDato`): las cifras y su respaldo van por otro camino, porque el
+ * respaldo lo pone el servidor y no quien pide el cambio.
+ */
+export const operacionEstructuralSchema = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("texto"), campo: z.enum(["problema", "objetivoGeneral", "poblacion"]), texto: z.string().max(2000) }),
+  z.object({ op: z.literal("agregarNodo"), arbol: z.enum(["causas", "efectos"]), texto: textoCorto, padreId: id.nullable() }),
+  z.object({ op: z.literal("cambiarNodo"), id, texto: textoCorto.optional(), padreId: id.nullable().optional() }),
+  z.object({ op: z.literal("agregarObjetivo"), texto: textoCorto, causaIds: z.array(id).max(30) }),
+  z.object({ op: z.literal("cambiarObjetivo"), id, texto: textoCorto.optional(), causaIds: z.array(id).max(30).optional() }),
+  z.object({ op: z.literal("agregarSitio"), nombre: z.string().max(200), municipio: z.string().max(100), codigoOficial: opcionalTexto }),
+  z.object({ op: z.literal("cambiarSitio"), id, nombre: z.string().max(200).optional(), municipio: z.string().max(100).optional(), codigoOficial: opcionalTexto.optional() }),
+  z.object({
+    op: z.literal("agregarProducto"),
+    nombre: textoCorto,
+    objetivoId: id.nullable(),
+    codigoDnp: opcionalTexto,
+    unidad: opcionalTexto,
+    sitioIds: z.array(id).max(200),
+    componenteId: id.nullable(),
+  }),
+  z.object({
+    op: z.literal("cambiarProducto"),
+    id,
+    nombre: textoCorto.optional(),
+    objetivoId: id.nullable().optional(),
+    codigoDnp: opcionalTexto.optional(),
+    unidad: opcionalTexto.optional(),
+    sitioIds: z.array(id).max(200).optional(),
+    componenteId: id.nullable().optional(),
+  }),
+  z.object({ op: z.literal("agregarIndicador"), productoId: id, nombre: textoCorto, codigoDnp: opcionalTexto, unidad: opcionalTexto }),
+  z.object({ op: z.literal("cambiarIndicador"), id, nombre: textoCorto.optional(), codigoDnp: opcionalTexto.optional(), unidad: opcionalTexto.optional() }),
+  z.object({ op: z.literal("agregarActividad"), productoId: id, nombre: textoCorto, etapa }),
+  z.object({ op: z.literal("cambiarActividad"), id, nombre: textoCorto.optional(), etapa: etapa.optional(), productoId: id.optional() }),
+  z.object({ op: z.literal("agregarAlineacion"), instrumento, programa: textoCorto, meta: opcionalTexto }),
+  z.object({ op: z.literal("cambiarAlineacion"), id, instrumento: instrumento.optional(), programa: textoCorto.optional(), meta: opcionalTexto.optional() }),
+  z.object({ op: z.literal("quitar"), id }),
+]);
+
+export type OperacionEstructural = z.infer<typeof operacionEstructuralSchema>;
+
+/** Una cifra del modelo, por dónde está (`RutaDato`). */
+export const rutaDatoSchema = z.discriminatedUnion("dato", [
+  z.object({ dato: z.literal("magnitud") }),
+  z.object({ dato: z.literal("poblacion_afectada") }),
+  z.object({ dato: z.literal("poblacion_objetivo") }),
+  z.object({ dato: z.literal("beneficiarios"), id }),
+  z.object({ dato: z.literal("meta"), id }),
+]);
+
+/** El valor de una cifra: un número o, para la magnitud del problema, cantidad, unidad y año. */
+export const valorDatoSchema = z.union([
+  z.number().finite(),
+  z.object({ cantidad: z.number().finite().nonnegative(), unidad: z.string().trim().min(1).max(80), anio: z.number().int().min(1990).max(2100) }),
+]);

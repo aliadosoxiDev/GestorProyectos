@@ -72,8 +72,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
   // y las piezas de conversación, leen la ficha de la idea, el expediente, la
   // evaluación, el presupuesto y el documento técnico, lanzan sus corridas y
-  // leen lo pendiente del proyecto con queFalta, de radicación.
-  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "radicacion", "referencia"],
+  // leen lo pendiente del proyecto con queFalta, de radicación. Leen y cambian
+  // el modelo MGA en su sitio.
+  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
   // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.

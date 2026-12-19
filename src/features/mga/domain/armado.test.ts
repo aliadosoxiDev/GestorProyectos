@@ -3,6 +3,7 @@ import type { PerfilIdea } from "@/db/schema/ideaciones";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
 import { modeloMgaSchema } from "../schemas";
+import { aplicarOperacionesModelo } from "./operaciones";
 import { armarModelo, fuentesCambiaron, fuentesDe, instrumentoDe, type FuentesArmado } from "./armado";
 import { revisarReferencias } from "./referencias";
 
@@ -135,6 +136,34 @@ describe("armarModelo", () => {
     expect(fuentesDe(fuentes)).toEqual({ ideacionId: "idea-1", formulacionId: "f1", presupuestoVersion: 3 });
   });
 
+  it("al volver a armar conserva lo editado que sigue teniendo sentido", () => {
+    const anterior = armarModelo(soloIdea, null, AHORA, contador());
+    const [producto] = anterior.preparacion.productos;
+    const editado = aplicarOperacionesModelo(
+      anterior,
+      [
+        { op: "agregarSitio", nombre: "IE La Esperanza", municipio: "Pijao", codigoOficial: null },
+        { op: "agregarSitio", nombre: "IE Lejana", municipio: "Génova", codigoOficial: null },
+        { op: "cambiarProducto", id: producto.id, codigoDnp: "2201006", unidad: "Número" },
+        { op: "agregarIndicador", productoId: producto.id, nombre: "Sedes dotadas", codigoDnp: null, unidad: null },
+        { op: "agregarActividad", productoId: producto.id, nombre: "Compra", etapa: "inversion" },
+        { op: "agregarNodo", arbol: "causas", texto: "Causa agregada a mano", padreId: null },
+      ],
+      { autor: "u1", ahora: AHORA, nuevoId: () => `editado-${crypto.randomUUID()}` },
+    );
+    if ("error" in editado) throw new Error(editado.error);
+
+    const nuevo = armarModelo(soloIdea, editado.modelo, AHORA, () => `nuevo-${crypto.randomUUID()}`);
+    // Los dos sitios de Pijao siguen. El de Génova ya no es del proyecto.
+    expect(nuevo.sitios.map((s) => s.nombre)).toEqual(["Pijao", "IE La Esperanza"]);
+    expect(nuevo.preparacion.productos[0]).toMatchObject({ id: producto.id, codigoDnp: "2201006", unidad: "Número" });
+    expect(nuevo.preparacion.productos[0].indicadores.map((i) => i.nombre)).toEqual(["Sedes dotadas"]);
+    expect(nuevo.preparacion.productos[0].actividades.map((a) => a.nombre)).toEqual(["Compra"]);
+    // Lo que no sale de ninguna fuente no sigue.
+    expect(nuevo.identificacion.causas.map((c) => c.texto)).toEqual(perfil.causas);
+    expect(revisarReferencias(nuevo)).toEqual([]);
+  });
+
   it("al volver a armar conserva los ids y lo que una persona fijó", () => {
     const anterior = armarModelo(soloIdea, null, AHORA, contador());
     const confirmado: ModeloMga = {
@@ -154,8 +183,9 @@ describe("armarModelo", () => {
     expect(nuevo.sitios[0].id).toBe(anterior.sitios[0].id);
     expect(nuevo.preparacion.productos.map((p) => p.id)).toEqual(anterior.preparacion.productos.map((p) => p.id));
     expect(nuevo.identificacion.poblacion.objetivo.valor).toBe(400);
-    // Tres causas y dos objetivos: ya no se sabe cuál atiende cuál.
-    expect(nuevo.identificacion.objetivosEspecificos.every((o) => o.causaIds.length === 0)).toBe(true);
+    // Tres causas y dos objetivos: ya no se deduce cuál atiende cuál, pero lo atado antes sigue atado.
+    expect(nuevo.identificacion.objetivosEspecificos.map((o) => o.causaIds)).toEqual(anterior.identificacion.objetivosEspecificos.map((o) => o.causaIds));
+    expect(nuevo.identificacion.objetivosEspecificos.map((o) => o.causaIds)).toEqual([[anterior.identificacion.causas[0].id], [anterior.identificacion.causas[1].id]]);
   });
 
   it("sin fuentes arma un modelo vacío y válido", () => {

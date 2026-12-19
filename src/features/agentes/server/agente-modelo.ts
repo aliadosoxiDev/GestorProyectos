@@ -1,0 +1,179 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { tool } from "ai";
+import { z } from "zod";
+import type { CitaRespaldo, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
+import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
+import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
+import { datoEn, nombreDato, valorTexto, type OperacionModelo } from "@/features/mga/domain/operaciones";
+import { operarModelo } from "@/features/mga/operar";
+import { fragmentoTraeNumero, NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
+import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
+import { textoModelo } from "@/features/mga/texto-agentes";
+import { documentoPorNombre } from "@/features/proyectos/server/leer-documento-expediente";
+import type { ContextoFase } from "../data/obtener-contexto-fase";
+import type { RegistroEdiciones } from "../domain/edicion";
+import { motivoProyectoCerrado } from "../domain/fases";
+import { ubicarCita, type Lectura } from "../domain/soportes";
+
+/** Lo que Hugo hace con el modelo MGA, en cualquier hilo del proyecto. */
+export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol de problemas, objetivos, población, sitios y cadena de valor):
+- El modelo es la fuente de verdad del proyecto. Lo ves abajo con el id de cada elemento entre corchetes y lo que dicen las comprobaciones de coherencia, que hace el código. Para verlo como quedó después de tus cambios del turno, usa leerModeloMga.
+- Cambiar la estructura o los textos con cambiarModeloMga: atar un producto a su objetivo, un objetivo a las causas que atiende, poner el código DNP de un producto o un indicador, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores y actividades. Hazlo cuando el equipo lo pide o confirma, o para resolver las observaciones de coherencia que el equipo te pidió resolver. Si ves que conviene un cambio que nadie pidió, propónlo y ofrécelo con sugerirRespuestas. Usa los ids tal como vienen. Varias operaciones van juntas en una llamada y se aplican todas o ninguna. Se guarda al terminar tu respuesta y el equipo lo puede deshacer.
+- Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el hilo ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
+- Lo que el equipo confirmó o tiene fuente no lo cambias por tu cuenta: si encuentras otra cifra, cuéntale la diferencia con los dos documentos y que decida.
+- Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.`;
+
+/** Cuántas operaciones puede pedir Hugo en una llamada. */
+const MAX_OPERACIONES = 25;
+
+/** Las observaciones de coherencia de un modelo, con el catálogo del DNP para sus códigos. */
+async function coherenciaDe(modelo: ModeloMga, contexto: ContextoFase) {
+  const catalogo = await obtenerProductosDnp(codigosDnp(modelo));
+  return revisarCoherencia(modelo, {
+    municipios: contexto.proyecto.municipios,
+    presupuesto: contexto.presupuesto?.presupuesto ?? null,
+    catalogo,
+  });
+}
+
+/** El modelo como lo lee Hugo en el contexto, con su coherencia. */
+export async function seccionModelo(contexto: ContextoFase): Promise<string> {
+  const modelo = contexto.modelo?.modelo ?? null;
+  return textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []);
+}
+
+/**
+ * Las herramientas sobre el modelo MGA: leerlo como va, cambiar su estructura
+ * y fijar una cifra con su respaldo. Los cambios se anotan en `ediciones` y se
+ * guardan con la respuesta, como un capítulo o un requisito. `autor` es quien
+ * escribió el mensaje que Hugo contesta: una cifra que dice en el hilo queda
+ * confirmada por esa persona.
+ */
+export function herramientasModelo({
+  contexto,
+  ediciones,
+  lecturas,
+  autor,
+}: {
+  contexto: ContextoFase;
+  ediciones: RegistroEdiciones;
+  /** Lo que Hugo leyó del expediente en este turno, compartido con las demás herramientas. */
+  lecturas: readonly Lectura[];
+  autor: string | null;
+}) {
+  const proyectoId = contexto.proyecto.id;
+  const leido = contexto.modelo?.modelo ?? null;
+
+  /** El modelo como va en el turno, o el motivo para no cambiarlo. */
+  const modeloEditable = (): { modelo: ModeloMga } | { error: string } => {
+    const cerrado = motivoProyectoCerrado(contexto.proyecto.estado);
+    if (cerrado) return { error: cerrado };
+    const modelo = ediciones.modelo(proyectoId) ?? leido;
+    if (!modelo) return { error: "El proyecto todavía no tiene modelo MGA. Pídele al equipo que lo arme con Armar el modelo en la sección Modelo MGA." };
+    return { modelo };
+  };
+
+  /** Aplica las operaciones y las anota para guardarlas con la respuesta. */
+  const aplicarYAnotar = async (modelo: ModeloMga, operaciones: OperacionModelo[]) => {
+    const resultado = operarModelo(modelo, operaciones, { autor: null, ahora: new Date(), nuevoId: randomUUID });
+    if ("error" in resultado) return resultado;
+    const anotado = ediciones.anotar({ tipo: "modelo", proyectoId, antes: leido!, despues: resultado.modelo, cambios: resultado.cambios });
+    if ("error" in anotado) return anotado;
+    const observaciones = await coherenciaDe(resultado.modelo, contexto);
+    return {
+      ok: true,
+      cambios: resultado.cambios,
+      ...(resultado.nuevos.length > 0 ? { nuevos: resultado.nuevos } : {}),
+      coherencia:
+        observaciones.length === 0
+          ? "Sin observaciones."
+          : observaciones.slice(0, 12).map((o) => `[${o.severidad}] ${o.detalle}`),
+      aviso: "Se guarda al terminar tu respuesta y el equipo lo puede deshacer. Cuéntale qué cambiaste.",
+    };
+  };
+
+  /** La cita verificada al documento del expediente, o el error para Hugo. */
+  const citaVerificada = (documento: string, fragmento: string, numero: number | null): { cita: CitaRespaldo } | { error: string } => {
+    const encontrado = documentoPorNombre(contexto.documentos, documento);
+    if ("candidatos" in encontrado) return { error: `"${documento}" no es un documento del expediente. Usa el nombre exacto que devuelve leerDocumentoExpediente.` };
+    const { doc } = encontrado;
+    if (doc.referencia) return { error: `"${doc.nombre}" es una copia de la biblioteca de referencia, no un soporte del proyecto.` };
+    const ubicada = ubicarCita(doc.nombre, fragmento, lecturas);
+    if ("error" in ubicada) return ubicada;
+    if (numero !== null && !fragmentoTraeNumero(ubicada.fragmento, numero)) {
+      return { error: `La cita no trae el número ${numero.toLocaleString("es-CO")}. Cita el fragmento donde aparece la cifra.` };
+    }
+    return { cita: { documentoId: doc.id, versionId: doc.versionId, documento: doc.nombre, pagina: ubicada.pagina, fragmento: ubicada.fragmento } };
+  };
+
+  return {
+    leerModeloMga: tool({
+      description: "Trae el modelo MGA como va en este turno, con tus cambios, los ids de cada elemento y las observaciones de coherencia.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const modelo = ediciones.modelo(proyectoId) ?? leido;
+        return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) };
+      },
+    }),
+
+    cambiarModeloMga: tool({
+      description:
+        "Cambia la estructura o los textos del modelo MGA: problema central, objetivo general, descripción de la población, causas y efectos, objetivos específicos y las causas que atienden, sitios, productos (objetivo, código DNP, unidad, sitios, componente del presupuesto), indicadores, actividades y alineación. " +
+        "Pasa las operaciones en orden: se aplican todas o ninguna. Usa los ids del modelo. Al agregar, devuelve los ids nuevos en `nuevos`, en el orden de las operaciones que agregan. " +
+        "Quitar una causa directa se lleva sus indirectas, y quitar un objetivo deja sus productos sin objetivo. Las cifras van con fijarDatoModelo.",
+      inputSchema: z.object({ operaciones: z.array(operacionEstructuralSchema).min(1).max(MAX_OPERACIONES) }),
+      execute: async ({ operaciones }) => {
+        const editable = modeloEditable();
+        if ("error" in editable) return editable;
+        return aplicarYAnotar(editable.modelo, operaciones);
+      },
+    }),
+
+    fijarDatoModelo: tool({
+      description:
+        "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio) o la meta de un indicador (con el id del indicador). " +
+        "Con `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) queda con fuente. Con `dichoPorEquipo` queda confirmada por quien la dijo en el hilo. Sin ninguna, queda sin respaldo con tu `nota`. " +
+        "`valor` null la deja vacía. Lo confirmado o con fuente no se cambia a otro valor salvo que el equipo lo diga.",
+      inputSchema: z.object({
+        dato: rutaDatoSchema,
+        valor: valorDatoSchema.nullable(),
+        cita: z.object({ documento: z.string(), fragmento: z.string().max(500) }).optional(),
+        dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo esta cifra en el hilo."),
+        nota: z.string().max(500).optional().describe("Sin cita: de dónde sale la cifra, en una frase."),
+      }),
+      execute: async ({ dato: ruta, valor, cita, dichoPorEquipo, nota }) => {
+        const editable = modeloEditable();
+        if ("error" in editable) return editable;
+        const { modelo } = editable;
+        const actual = datoEn(modelo, ruta);
+        const nombre = nombreDato(modelo, ruta);
+        if (!actual || !nombre) return { error: "Esa cifra no está en el modelo. Usa los ids del modelo tal como vienen." };
+
+        const porEquipo = Boolean(dichoPorEquipo && autor);
+        const cambiaValor = JSON.stringify(actual.valor) !== JSON.stringify(valor);
+        if (cambiaValor && actual.respaldo.tipo !== "sin_respaldo" && !porEquipo) {
+          return {
+            error: `${nombre} está ${NOMBRE_RESPALDO[actual.respaldo.tipo]} en ${valorTexto(actual.valor)}. No la cambies por tu cuenta: cuéntale al equipo la diferencia, con los documentos, y que decida.`,
+          };
+        }
+
+        let citada: CitaRespaldo | null = null;
+        if (cita) {
+          const verificada = citaVerificada(cita.documento, cita.fragmento, numeroDe(valor));
+          if ("error" in verificada) return verificada;
+          citada = verificada.cita;
+        }
+        const respaldo: Respaldo = porEquipo
+          ? { tipo: "confirmado", por: autor!, cita: citada }
+          : citada
+            ? { tipo: "con_fuente", cita: citada }
+            : { tipo: "sin_respaldo", nota: nota?.trim() || null };
+        if (!cambiaValor && JSON.stringify(actual.respaldo) === JSON.stringify(respaldo)) {
+          return { error: `${nombre} ya está en ${valorTexto(valor)} con ese respaldo.` };
+        }
+        return aplicarYAnotar(modelo, [{ op: "fijarDato", ruta, valor, respaldo }]);
+      },
+    }),
+  };
+}

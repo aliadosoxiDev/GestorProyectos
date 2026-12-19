@@ -516,7 +516,15 @@ function CambiosDeHugo({
                 {etiquetaEdicion(e)}
                 {e.tipo === "requisito" && ` ${e.nombre}`}
               </p>
-              {e.tipo === "presupuesto" ? (
+              {e.tipo === "modelo" ? (
+                <ul className="list-disc space-y-0.5 pl-4 text-slate-600 dark:text-slate-300">
+                  {e.cambios.map((c, n) => (
+                    <li key={n} className="first-letter:uppercase">
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              ) : e.tipo === "presupuesto" ? (
                 <ul className="space-y-1">
                   {e.cifras.map((c, n) => (
                     <li key={n} className="text-slate-600 dark:text-slate-300">
@@ -620,7 +628,7 @@ function EntradaHiloFase({
           ediciones={mensaje.edicion}
           deshecha={mensaje.deshecha ? { en: new Date(mensaje.deshecha.en), propia: mensaje.deshecha.por === usuarioId } : null}
           onDeshacer={
-            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
+            onDeshacer && !mensaje.deshecha && mensaje.edicion.every((e) => e.tipo === "presupuesto" || e.tipo === "modelo" || destinoDe(e) === revisionId) ? () => onDeshacer(mensaje.id) : undefined
           }
         />
       )}
