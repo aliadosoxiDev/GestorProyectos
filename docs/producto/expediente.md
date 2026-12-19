@@ -13,7 +13,7 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
   recibe el id de la versión (evento `documento/registrado`) y confirma su SHA-256.
 - Los agentes leen el expediente vigente con `expedienteConTexto` (`src/db/expediente.ts`): cada
   documento con su versión actual, sin los eliminados. `expedienteVigente` es lo mismo sin el texto.
-  El chat de proyecto y los agentes de fase cargan `expedienteConMetadatos`, sin el texto y con su
+  Los hilos del proyecto y el ideador cargan `expedienteConMetadatos`, sin el texto y con su
   estado, ficha, huella, largo e índice, y leen el texto con las herramientas (ver
   [el turno sin texto](../arquitectura/expediente-en-el-contexto.md#turno-sin-texto)).
 

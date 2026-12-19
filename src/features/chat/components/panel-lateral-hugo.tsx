@@ -1,16 +1,25 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { PanelRightOpenIcon } from "lucide-react";
+import { HistoryIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
+import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
-import type { ConversacionInicial, MetaAgenteEtapa } from "../types";
-import { ChatHugo } from "./chat-hugo";
-import type { OpcionModelo } from "@/lib/esfuerzos";
+import { ConsultasAnteriores } from "./consultas-anteriores";
+
+const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
+  ideacion: "Ideación",
+  estructuracion: "Estructuración",
+  formulacion: "Formulación",
+};
+
+const BOTON_CABECERA =
+  "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
 
 function etapaDesdeRuta(pathname: string): IdEtapa {
   if (pathname.endsWith("/estructuracion")) return "estructuracion";
@@ -19,42 +28,52 @@ function etapaDesdeRuta(pathname: string): IdEtapa {
 }
 
 /**
- * Contenedor lateral único de Hugo en las etapas del proyecto.
- * Adapta los controles a la fase que se está viendo sin desmontar la conversación.
+ * El panel de Hugo en las etapas del proyecto: los hilos del proyecto, con
+ * Hugo y todas sus herramientas. La etapa que se ve decide qué hilos muestra
+ * (los del ideador en Ideación, los del proyecto en Estructuración y
+ * Formulación). El historial abre las consultas anteriores de la persona, de
+ * solo lectura.
  */
 export function PanelLateralHugo({
   proyectoId,
-  inicial,
-  tieneDocumentos,
-  modelos,
+  tieneConsultas,
   slotIdeacion,
   slotEstructuracion,
   slotFormulacion,
-  metaIdeacion,
-  metaEstructuracion,
-  metaFormulacion,
 }: {
   proyectoId: string;
-  inicial: ConversacionInicial;
-  tieneDocumentos: boolean;
-  modelos: OpcionModelo[];
-  slotIdeacion?: ReactNode;
-  slotEstructuracion?: ReactNode;
-  slotFormulacion?: ReactNode;
-  metaIdeacion?: MetaAgenteEtapa;
-  metaEstructuracion?: MetaAgenteEtapa;
-  metaFormulacion?: MetaAgenteEtapa;
+  /** La persona tiene consultas de cuando había chat de Consultas: se ve el botón del historial. */
+  tieneConsultas: boolean;
+  slotIdeacion: ReactNode;
+  slotEstructuracion: ReactNode;
+  slotFormulacion: ReactNode;
 }) {
   const pathname = usePathname();
   const etapa = etapaDesdeRuta(pathname);
   const espacio = useEspacioProyecto();
   const colapsado = espacio?.colapsado ?? false;
   const setColapsado = espacio?.setColapsado;
+  const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  // Las consultas se abren en un llamado de Hugo: cuando el artefacto lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
+  const llamado = espacio?.llamado ?? 0;
+  const [consultasEn, setConsultasEn] = useState<number | null>(null);
+  const consultas = consultasEn === llamado;
+  // Hueco de la cabecera donde el hilo pone su selector.
+  const [ranura, setRanura] = useState<HTMLDivElement | null>(null);
 
-  const slotEtapa =
-    etapa === "ideacion" ? slotIdeacion : etapa === "estructuracion" ? slotEstructuracion : slotFormulacion;
-  const metaEtapa =
-    etapa === "ideacion" ? metaIdeacion : etapa === "estructuracion" ? metaEstructuracion : metaFormulacion;
+  const slot = etapa === "ideacion" ? slotIdeacion : etapa === "estructuracion" ? slotEstructuracion : slotFormulacion;
+
+  useEffect(() => {
+    if (!pantallaCompleta) return;
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Si hay un menú de PromptBar o una tabla o un diagrama en pantalla completa, Escape cierra eso primero.
+      if (document.querySelector('.prompt-bar__menu, [data-streamdown="table-fullscreen"], [data-streamdown="mermaid-fullscreen"]')) return;
+      setPantallaCompleta(false);
+    };
+    window.addEventListener("keydown", alTecla);
+    return () => window.removeEventListener("keydown", alTecla);
+  }, [pantallaCompleta]);
 
   return (
     <aside
@@ -70,7 +89,7 @@ export function PanelLateralHugo({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+              className={BOTON_CABECERA}
               onClick={() => setColapsado?.(false)}
               aria-label="Abrir panel de Hugo"
               title="Abrir panel de Hugo"
@@ -93,18 +112,68 @@ export function PanelLateralHugo({
         </div>
       )}
 
-      <div className={cn("h-full", colapsado && "lg:hidden")}>
-        <ChatHugo
-          proyectoId={proyectoId}
-          inicial={inicial}
-          tieneDocumentos={tieneDocumentos}
-          etapa={etapa}
-          slotEtapa={slotEtapa}
-          metaEtapa={metaEtapa}
-          modelos={modelos}
-          onColapsar={() => setColapsado?.(true)}
-        />
-      </div>
+      <section
+        data-chat-hugo=""
+        aria-label="Hugo"
+        className={cn(
+          "relative isolate flex flex-col overflow-hidden bg-white text-slate-900 [--pb-tema-bg:#ffffff] [--pb-tema-ink:#0f172a] [--pb-tema-menu:#ffffff] dark:bg-[#0d0e12] dark:text-slate-100 dark:[--pb-tema-bg:#1e2027] dark:[--pb-tema-ink:#f1f5f9] dark:[--pb-tema-menu:#272a34]",
+          pantallaCompleta ? "fixed inset-0 z-40 h-dvh min-h-0" : "h-full min-h-0",
+          colapsado && "lg:hidden",
+        )}
+      >
+        <div className="relative flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
+          <h2 className="min-w-0 shrink-0">
+            <MarcaHugo subtitulo={ETIQUETA_ETAPA[etapa]} />
+          </h2>
+          <div className="flex min-w-0 items-center gap-1">
+            <div ref={setRanura} className={cn("min-w-0 max-w-60 items-center gap-1", consultas ? "hidden" : "flex")} />
+            {tieneConsultas && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={BOTON_CABECERA}
+                onClick={() => setConsultasEn(consultas ? null : llamado)}
+                aria-label={consultas ? "Volver a los hilos" : "Ver tus consultas anteriores"}
+                title={consultas ? "Volver a los hilos" : "Tus consultas anteriores"}
+                aria-pressed={consultas}
+              >
+                <HistoryIcon />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={BOTON_CABECERA}
+              onClick={() => setPantallaCompleta((v) => !v)}
+              aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+              title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+              aria-pressed={pantallaCompleta}
+            >
+              {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
+            </Button>
+            {!pantallaCompleta && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className={cn("hidden lg:inline-flex", BOTON_CABECERA)}
+                onClick={() => setColapsado?.(true)}
+                aria-label="Ocultar panel de Hugo"
+                title="Ocultar panel de Hugo"
+              >
+                <PanelRightCloseIcon />
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Los hilos no se desmontan al mirar las consultas: una respuesta en curso sigue llegando. */}
+        <div className={cn("flex min-h-0 flex-1 flex-col", consultas && "hidden")}>
+          <ProveedorCabeceraHugo ranura={ranura} pantallaCompleta={pantallaCompleta}>
+            {slot}
+          </ProveedorCabeceraHugo>
+        </div>
+        {consultas && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
+      </section>
     </aside>
   );
 }

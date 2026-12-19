@@ -138,6 +138,7 @@ export const conversarFaseFn = inngest.createFunction(
           ...agente,
           accion: registro.actual,
           historial: historialParaHugo(mensajes.slice(0, hasta + 1)),
+          documentos: contexto.documentos.map((d) => d.nombre),
           eleccion: { modelo, esfuerzo },
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),

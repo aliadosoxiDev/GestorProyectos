@@ -173,10 +173,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
    - guarda un veredicto por requisito, riesgos y borrador de carta a la entidad,
    - **se pausa** hasta que alguien apruebe o rechace (`evaluacion/revisada`).
 
-3. *Hugo*: chat por proyecto, en un panel a la derecha del detalle, sobre
-   `POST /api/proyectos/[id]/chat`. Manda el
-   expediente completo al modelo con caché, responde en vivo citando documentos y guarda la
-   conversación por persona (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).
+3. *Hugo*: un panel a la derecha del detalle con los hilos del proyecto. Todo el equipo los ve,
+   Hugo contesta en vivo desde Inngest, lee el expediente con herramientas y cambia el proyecto
+   desde ahí (ver `docs/producto/agentes-de-fase.md`). En la página de inicio, el chat de cartera
+   sobre todos los proyectos (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).
 4. *Ideación* (`docs/producto/ideacion.md`) y *Formulación* (`docs/producto/formulacion.md`): el
    agente formulador redacta el documento técnico por capítulos, el validador lo revisa y el
    servicio LaTeX arma el PDF para la revisión humana.
@@ -290,9 +290,8 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   `node --env-file=.env.local --conditions=react-server --import tsx scripts/evaluar-busqueda.ts`.
   Hace tres búsquedas por proveedor configurado y dos consultas de Datos Abiertos.
   Cuenta coincidencias de términos en resultados oficiales, sin medir exactitud factual.
-- **Búsqueda por conceptos**. El chat de proyecto permite buscar y ampliar tramos
-  del texto extraído con `buscarEnExpediente` y `leerExpediente`, incluso si el
-  mensaje inicial solo incluyó una muestra. Solo usa los documentos del turno.
+- **Búsqueda por conceptos**. Hugo busca y amplía tramos del texto extraído con
+  `buscarEnExpediente` y `leerExpediente`. Solo usa los documentos del turno.
   En biblioteca, `buscarEnReferencia` ordena siempre con BM25, igual que el
   expediente. La búsqueda literal que iba primero acertaba menos. La huella
   del texto permite comprobar la versión antes de ampliar una lectura.

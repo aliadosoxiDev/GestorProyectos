@@ -1,96 +1,42 @@
 "use client";
 
-import { ArrowLeftIcon, HistoryIcon, Loader2Icon, Maximize2Icon, MessageCircleIcon, MessageSquarePlus, Minimize2Icon, PanelRightCloseIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { Button } from "@/components/ui/button";
-import { RubberSegment } from "@/components/ui/rubber-segment";
-import { useEspacioProyecto, type ModoPanelHugo } from "@/features/proyectos/components/espacio-proyecto";
-import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
-import type { PropuestaAccionEtapa } from "../acciones-etapa";
 import { abrirConversacion } from "../actions";
-import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
-import type { ConversacionInicial, MetaAgenteEtapa } from "../types";
+import type { ConversacionInicial } from "../types";
 import { HistorialChat } from "./historial-chat";
 import { Conversacion } from "./conversacion";
 import { type Esfuerzo, esfuerzoPorDefecto, type OpcionModelo } from "@/lib/esfuerzos";
 
-const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
-  ideacion: "Ideación",
-  estructuracion: "Estructuración",
-  formulacion: "Formulación",
-};
-
-const PUNTO_TONO_PESTANA: Record<MetaAgenteEtapa["tono"], string> = {
-  neutro: "bg-slate-400 dark:bg-slate-500",
-  trabajando: "bg-blue-500",
-  accion: "bg-blue-600 dark:bg-blue-400",
-  exito: "bg-emerald-500",
-  alerta: "bg-amber-500",
-  error: "bg-rose-500",
-};
-
 /**
- * Panel de Hugo. Con `proyectoId` responde sobre el proyecto (su ficha, su
- * ideación y su expediente si ya tiene documentos) y la biblioteca normativa.
- * Con null es el chat de cartera de la página de inicio, sobre todos los
- * proyectos.
+ * El chat de cartera de la página de inicio: Hugo contesta sobre todos los
+ * proyectos y la biblioteca normativa. Cada persona ve solo sus
+ * conversaciones. Lo de un proyecto se habla en sus hilos.
  */
 export function ChatHugo({
-  proyectoId,
-  inicial,
-  tieneDocumentos = true,
-  etapa,
-  slotEtapa,
-  metaEtapa,
   modelos,
   onCerrar,
-  onColapsar,
 }: {
-  proyectoId: string | null;
-  inicial?: ConversacionInicial;
-  /** Orienta las sugerencias según si ya hay documentos cargados o no. */
-  tieneDocumentos?: boolean;
-  /** Etapa actual del proyecto cuando el chat vive dentro de un proyecto. */
-  etapa?: IdEtapa;
-  /** Controles y estado propios de la etapa activa, en su pestaña dedicada. */
-  slotEtapa?: ReactNode;
-  /** Estado resumido del agente de la etapa activa para la pestaña superior. */
-  metaEtapa?: MetaAgenteEtapa;
   /** Modelos que se pueden elegir. El primero es el de por defecto. */
   modelos: OpcionModelo[];
-  /** Si el panel se puede cerrar (el flotante del inicio), muestra el botón y Escape lo cierra. */
+  /** Si el panel se puede cerrar, muestra el botón y Escape lo cierra. */
   onCerrar?: () => void;
-  /** Si el panel lateral del proyecto se puede plegar, muestra el botón en la cabecera. */
-  onColapsar?: () => void;
 }) {
-  const espacio = useEspacioProyecto();
   // Conversaciones montadas: la visible y las que siguen respondiendo en
   // segundo plano. Desmontar una a media respuesta perdía el stream y el
   // indicador de lo que Hugo estaba haciendo.
-  const [montadas, setMontadas] = useState<ConversacionInicial[]>(() => [
-    inicial ?? { id: crypto.randomUUID(), mensajes: [] },
-  ]);
+  const [montadas, setMontadas] = useState<ConversacionInicial[]>(() => [{ id: crypto.randomUUID(), mensajes: [] }]);
   const [activaId, setActivaId] = useState(() => montadas[0]!.id);
   const [enCurso, setEnCurso] = useState<ReadonlySet<string>>(() => new Set());
   const [vista, setVista] = useState<"chat" | "historial">("chat");
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
-  const [hayMensajes, setHayMensajes] = useState(() => (inicial?.mensajes.length ?? 0) > 0);
-  const [modoLocal, setModoLocal] = useState<ModoPanelHugo>("agente");
+  const [hayMensajes, setHayMensajes] = useState(false);
   // Vive aquí y no en la conversación: se conserva al abrir otra o empezar una nueva.
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
-
-  const conAgente = Boolean(slotEtapa);
-  const modo: ModoPanelHugo = conAgente ? (espacio?.modoPanel ?? modoLocal) : "chat";
-  const cambiarModo = useCallback(
-    (siguiente: ModoPanelHugo) => {
-      if (espacio) espacio.setModoPanel(siguiente);
-      else setModoLocal(siguiente);
-    },
-    [espacio],
-  );
 
   useEffect(() => {
     if (!pantallaCompleta && !onCerrar) return;
@@ -145,80 +91,14 @@ export function ChatHugo({
       activar(montada);
       return;
     }
-    const cargada = await abrirConversacion(proyectoId, id);
+    const cargada = await abrirConversacion(null, id);
     activar(cargada);
     setHayMensajes(cargada.mensajes.length > 0);
   };
 
   // Hay una respuesta en curso en otra conversación: el historial lo avisa.
   const otraEnCurso = [...enCurso].some((id) => id !== activaId);
-  const algunaEnCurso = enCurso.size > 0;
-  const mostrarChat = modo === "chat" || !conAgente;
-  // Hueco de la cabecera donde el agente de etapa pone su selector de hilos.
-  const [ranuraAgente, setRanuraAgente] = useState<HTMLDivElement | null>(null);
-  const mostrarHalo = mostrarChat && vista === "chat" && !hayMensajes;
-
-  const aplicarPropuesta = useCallback(
-    (propuesta: PropuestaAccionEtapa) => {
-      setPantallaCompleta(false);
-      if (!espacio) return;
-      if (propuesta.llevaIndicaciones && propuesta.indicaciones) {
-        espacio.enviarAAjustes(propuesta.indicaciones);
-      } else {
-        espacio.abrirPanelHugo("agente");
-      }
-    },
-    [espacio],
-  );
-
-  // Agente o Consultas. En pantalla completa va al centro de la cabecera y no gasta una franja.
-  const selectorModo = (
-    <RubberSegment
-      aria-label="Modo del panel de Hugo"
-      value={modo}
-      onChange={(valor) => cambiarModo(valor)}
-      size="sm"
-      equalSlots
-      className="w-full"
-      items={[
-        {
-          value: "agente",
-          label: (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              {metaEtapa?.enProceso ? (
-                <Loader2Icon className="size-3 shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-hidden />
-              ) : (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    PUNTO_TONO_PESTANA[metaEtapa?.tono ?? "neutro"],
-                    metaEtapa?.requiereAccion && "animate-pulse",
-                  )}
-                />
-              )}
-              <span className="truncate">{metaEtapa?.titulo ?? "Agente de etapa"}</span>
-            </span>
-          ),
-        },
-        {
-          value: "chat",
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              <MessageCircleIcon className="size-3.5 shrink-0" aria-hidden />
-              <span>Consultas</span>
-              {algunaEnCurso && (
-                <span
-                  aria-hidden
-                  className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400"
-                />
-              )}
-            </span>
-          ),
-        },
-      ]}
-    />
-  );
+  const mostrarHalo = vista === "chat" && !hayMensajes;
 
   return (
     <section
@@ -232,20 +112,9 @@ export function ChatHugo({
       <HaloHugo completo={pantallaCompleta} visible={mostrarHalo} />
       <div className="relative flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
         <h2 className="min-w-0 shrink-0">
-          <MarcaHugo subtitulo={etapa ? ETIQUETA_ETAPA[etapa] : undefined} />
+          <MarcaHugo />
         </h2>
-        {conAgente && pantallaCompleta && (
-          <div className="absolute top-1/2 left-1/2 hidden w-88 -translate-x-1/2 -translate-y-1/2 md:block">{selectorModo}</div>
-        )}
         <div className="flex min-w-0 items-center gap-1">
-          {conAgente && (
-            <div
-              ref={setRanuraAgente}
-              className={cn("min-w-0 max-w-60 items-center gap-1", mostrarChat ? "hidden" : "flex")}
-            />
-          )}
-          {mostrarChat && (
-            <>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -284,9 +153,6 @@ export function ChatHugo({
                 <MessageSquarePlus />
                 Nueva conversación
               </Button>
-            </>
-          )}
-          {/* Los dos modos se pueden ver en pantalla completa. */}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -298,18 +164,6 @@ export function ChatHugo({
           >
             {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
           </Button>
-          {onColapsar && !pantallaCompleta && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="hidden text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:inline-flex dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-              onClick={onColapsar}
-              aria-label="Ocultar panel de Hugo"
-              title="Ocultar panel de Hugo"
-            >
-              <PanelRightCloseIcon />
-            </Button>
-          )}
           {onCerrar && (
             <Button
               variant="ghost"
@@ -325,29 +179,10 @@ export function ChatHugo({
         </div>
       </div>
 
-      {conAgente && (
-        <div
-          className={cn(
-            "shrink-0 border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-white/10 dark:bg-white/[0.02]",
-            pantallaCompleta && "md:hidden",
-          )}
-        >
-          {selectorModo}
-        </div>
-      )}
-
-      {conAgente && (
-        <div className={cn("flex min-h-0 flex-1 flex-col", modo !== "agente" && "hidden")}>
-          <ProveedorCabeceraHugo ranura={ranuraAgente} pantallaCompleta={pantallaCompleta}>
-            {slotEtapa}
-          </ProveedorCabeceraHugo>
-        </div>
-      )}
-
-      <div className={mostrarChat ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+      <div className="flex min-h-0 flex-1 flex-col">
         {vista === "historial" && (
           <HistorialChat
-            proyectoId={proyectoId}
+            proyectoId={null}
             activaId={activaId}
             enCurso={enCurso}
             pantallaCompleta={pantallaCompleta}
@@ -364,9 +199,6 @@ export function ChatHugo({
           return (
             <div key={c.id} className={visible ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
               <Conversacion
-                proyectoId={proyectoId}
-                tieneDocumentos={tieneDocumentos}
-                etapa={etapa}
                 conversacionId={c.id}
                 mensajesIniciales={c.mensajes}
                 activa={c.id === activaId}
@@ -378,7 +210,6 @@ export function ChatHugo({
                 pantallaCompleta={pantallaCompleta}
                 onTieneMensajes={setHayMensajes}
                 onOcupado={alCambiarOcupado}
-                onAplicarPropuesta={espacio ? aplicarPropuesta : undefined}
               />
             </div>
           );

@@ -18,8 +18,6 @@ export const BOTON_AGENTE = {
     "cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-200/60 disabled:opacity-60 dark:text-slate-400 dark:hover:bg-white/10",
 } as const;
 
-export type TonoAgente = "neutro" | "trabajando" | "accion" | "exito" | "alerta" | "error";
-
 /** Aviso de un agente: corrida detenida o fallida. */
 export function AvisoAgente({ tono, children }: { tono: "alerta" | "error"; children: ReactNode }) {
   return (

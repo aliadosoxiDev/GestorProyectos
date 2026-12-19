@@ -57,7 +57,7 @@ export function PanelFormulacion({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>Hugo dejó de avanzar hace más de una hora. Reinicia la redacción para volver a intentarlo.</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Agente formulador" conOrbe />}
+        {editable && <BotonAbrirHugo etiqueta="Reiniciar con Hugo" conOrbe />}
       </div>
     );
   }
@@ -71,7 +71,7 @@ export function PanelFormulacion({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
           <span>La redacción falló: {formulacion.error ?? "ocurrió un error inesperado."}</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reintentar en Agente formulador" conOrbe />}
+        {editable && <BotonAbrirHugo etiqueta="Reintentar con Hugo" conOrbe />}
       </div>
     );
   }
@@ -173,7 +173,7 @@ export function PanelFormulacion({
               Documento listo para tu revisión. Aprueba o pide ajustes en el Agente formulador.
             </p>
           </div>
-          <BotonAbrirHugo etiqueta="Revisar en Agente formulador" variante="marca" conOrbe />
+          <BotonAbrirHugo etiqueta="Revisar con Hugo" variante="marca" conOrbe />
         </div>
       )}
     </div>

@@ -17,7 +17,7 @@ export function BotonEvaluarHugo({ proyectoId }: { proyectoId: string }) {
     iniciar(async () => {
       try {
         await solicitarEvaluacion(proyectoId, { forzar: false });
-        espacio?.abrirPanelHugo("agente");
+        espacio?.abrirPanelHugo();
       } catch {
         setError("No se pudo iniciar la evaluación. Intenta de nuevo.");
       }

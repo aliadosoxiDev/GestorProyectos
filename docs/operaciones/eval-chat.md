@@ -1,13 +1,15 @@
-# Medir el chat de proyecto con preguntas de respuesta conocida
+# Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida
 
 `pnpm eval:chat` hace preguntas a Hugo sobre un proyecto real y comprueba si la respuesta trae
 lo que se sabe que es correcto. Sirve para cambiar las herramientas del expediente, las
 instrucciones o el modelo sin depender de una conversación suelta: el arreglo de hoy no debe
 romper la pregunta de ayer.
 
-Cada pregunta abre una conversación nueva con las mismas instrucciones, herramientas y pasos
-que la app (`turnoChat` en `src/features/chat/server/responder.ts`). No guarda mensajes. Abrir
-un documento sin texto lo extrae y lo guarda, igual que en la app.
+Cada pregunta abre un hilo nuevo con las mismas instrucciones, contexto, herramientas y pasos
+que la app (`responderEnFase` en `src/features/agentes/server/conversar-fase.ts`, con el agente
+de `src/features/agentes/server/agente-proyecto.ts`). No guarda mensajes ni cambia el proyecto:
+lo que Hugo edita o deja listo se guarda con su respuesta en la app, y el eval no la guarda.
+Abrir un documento sin texto lo extrae y lo guarda, igual que en la app.
 
 ## Los casos
 
@@ -74,16 +76,16 @@ Opciones:
 | Opción | Para qué |
 |---|---|
 | `--n 3` | Repite cada pregunta: el modelo no responde igual cada vez |
+| `--fase formulacion` | La etapa en que se abre el hilo: ordena el contexto. Por defecto, `estructuracion` |
 | `--modelo id` | Un modelo de la barra del chat. Sin ella, el de por defecto |
 | `--esfuerzo medium` | `low`, `medium`, `high`, `xhigh` o `max` |
 | `--solo id` | Solo esa pregunta (repetible) |
 | `--salida reporte.json` | Guarda cada respuesta y cada llamada con su entrada y el tamaño del resultado |
 
 Por corrida reporta si es correcta, qué faltó o sobró, los segundos, los pasos (y si llegó al
-tope de `MAX_PASOS_EXPEDIENTE_GRANDE`), las herramientas que usó, los tokens y si citó documentos
-del expediente sin consultarlo (en la app esa respuesta lleva un aviso). Al final da el
+tope del turno), las herramientas que usó, los tokens y si citó documentos
+del expediente sin consultarlo (esa respuesta lleva un aviso, que el eval quita antes de calificar). Al final da el
 total de correctas y los promedios.
 
-Gasta dinero: cada corrida es un turno completo del chat, de hasta 12 pasos con un expediente
-grande. `eval:chat:prod` solo lee proyectos de producción, pero usa las llaves de
+Gasta dinero: cada corrida es un turno completo de Hugo en un hilo, de hasta 16 pasos. `eval:chat:prod` solo lee proyectos de producción, pero usa las llaves de
 `.env.produccion` y registra trazas en su Langfuse.

@@ -1,51 +1,40 @@
 # El expediente en el contexto del modelo
 
-El evaluador y el chat incluyen en el contexto inicial las partes del expediente que caben. Lo arma
+Los agentes que trabajan por lotes (el evaluador, el ideador, el presupuestador y el formulador)
+incluyen en el contexto inicial las partes del expediente que caben. Lo arma
 `partesDeExpediente` en `src/lib/ai/partes-documento.ts`, a partir de lo que prepara
 `entradasExpediente` en `src/features/proyectos/server/textos-expediente.ts`.
 
-## Expedientes grandes en el chat
+## Hugo en los hilos: inventario y herramientas
 
-Con más de 40 documentos, o más de 150.000 tokens de texto guardado (o del presupuesto del
-modelo, si es menor), el chat de proyecto no recibe el texto de cada documento. Recibe el
-inventario por categoría que usan los agentes de fase (`src/features/proyectos/domain/inventario.ts`)
-y consulta con `buscarEnExpediente`, `leerExpediente` y `leerDocumentoExpediente`. Lo decide
-`expedienteGrande` en `src/features/chat/server/responder.ts`. Repartir el presupuesto entre
+Hugo en los hilos del proyecto no recibe el texto de cada documento, sea cual sea el tamaño del
+expediente. Recibe el inventario por categoría (`src/features/proyectos/domain/inventario.ts`) y
+consulta con `buscarEnExpediente`, `leerExpediente`, `leerDocumentoExpediente`,
+`leerTablasExpediente` y `calcularTablasExpediente`. Repartir un presupuesto de contexto entre
 cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba cientos de miles
-de tokens. En este modo no se extrae ni se carga texto al preparar el turno (ver
+de tokens. No se extrae ni se carga texto al preparar el turno (ver
 [el turno sin texto](#turno-sin-texto)): se busca en el texto ya guardado y
-`leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Como todo el texto
-llega por herramientas, el turno tiene hasta 12 pasos en vez de 6 (`MAX_PASOS_EXPEDIENTE_GRANDE`).
-`pnpm eval:chat` mide este modo con preguntas de respuesta conocida (ver
-[la guía](../operaciones/eval-chat.md)).
+`leerDocumentoExpediente` extrae al abrir un documento que no lo tiene. Lo mismo vale para el
+ideador antes de que haya una idea. `pnpm eval:chat` mide este modo con preguntas de respuesta
+conocida (ver [la guía](../operaciones/eval-chat.md)).
 
 ### Respuestas sin consultar el expediente
 
 Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre de 2026 dio los
 totales de la matriz de 4 perfiles en un solo paso, sin herramientas, con pestaña y filas, y la
-matrícula era otra. Por eso, con el expediente grande:
-
-- **El primer paso exige una herramienta** (`toolChoice: "required"` en `prepareStep` de
-  `turnoChat`) con el worker local y DeepInfra. Claude con razonamiento no lo admite: el SDK lo
-  pasa a `auto` (`puedeExigirHerramienta` en `src/lib/ai/models.ts`).
-- **Una respuesta que cita un documento del expediente sin haberlo consultado lleva un aviso**
-  (`avisarSinConsulta` y `conAvisoSinConsulta` en `src/features/chat/pasos.ts`), en el stream y
-  en el mensaje guardado. Cuenta como consulta cualquier herramienta del expediente, no la
-  biblioteca. `documentosCitados` reconoce el nombre entre corchetes, sin extensión, tildes ni
-  mayúsculas.
-
-`pnpm eval:chat` cuenta las corridas que llevarían el aviso. Los agentes de fase no tienen esta
-comprobación: su contexto trae la evaluación con los soportes de cada requisito, y citarlos sin
-abrirlos puede ser correcto.
+matrícula era otra. Por eso **una respuesta que cita un documento del expediente sin haberlo
+consultado en el turno lleva un aviso** (`avisoSinConsulta` en
+`src/features/proyectos/domain/citas-expediente.ts`, aplicado en `responderEnFase`). Cuenta como
+consulta cualquier herramienta del expediente, no la biblioteca. `documentosCitados` reconoce el
+nombre entre corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su
+extensión. `pnpm eval:chat` cuenta las corridas que llevan el aviso.
 
 ## Consulta por tramos
 
-En el chat de proyecto, `src/features/proyectos/server/herramientas-expediente.ts` ofrece
-`buscarEnExpediente` y `leerExpediente` sobre el texto guardado, y
-`leerDocumentoExpediente` para abrir un documento por su nombre. Los agentes de
-fase usan la misma `buscarEnExpediente` y leen con `leerDocumentoExpediente` desde la
-posición del resultado (ver `docs/producto/agentes-de-fase.md`). La búsqueda
-incluye tramos que se recortaron al preparar el contexto. Quedan fuera los archivos sin
+`src/features/proyectos/server/herramientas-expediente.ts` ofrece `buscarEnExpediente` y
+`leerExpediente` sobre el texto guardado, y `leerDocumentoExpediente` para abrir un documento por
+su nombre. Los hilos leen con `leerDocumentoExpediente` desde la posición del resultado (ver
+`docs/producto/agentes-de-fase.md`). Quedan fuera los archivos sin
 texto y las copias de la biblioteca, que tienen sus propias herramientas. Cuando la búsqueda
 trabaja sobre el texto guardado, los documentos sin texto vigente se nombran en
 `documentosSinTexto`. Para buscar en un solo documento, `buscarEnExpediente` acepta el id de un
@@ -188,7 +177,7 @@ Postgres. Indexar lo que falta nunca lee más texto que buscar en memoria, que c
 entero, y queda hecho para los turnos siguientes. Deja en el log `expediente: indexadas en el turno`
 con cuántas versiones y cuánto tardó. Si indexar falla o un texto cambia mientras tanto, el turno
 busca en memoria y lo registra con `expediente: no se pudo completar el índice`. Con textos
-precargados (el expediente chico del chat) la búsqueda sigue en memoria, que no lee nada más.
+precargados la búsqueda sigue en memoria, que no lee nada más.
 
 Puntúa con el mismo BM25 que la búsqueda en memoria (`puntuar` en `recuperacion.ts`), en tres
 consultas:
@@ -214,10 +203,9 @@ memoria podía devolver los fragmentos con la frase literal.
 
 ## Turno sin texto
 
-El chat de proyecto (`obtenerContexto`) y los agentes de fase (`obtenerContextoFase`) cargan el
+Los hilos del proyecto (`obtenerContextoFase`) y el ideador cargan el
 expediente con `expedienteConMetadatos` (`src/db/expediente.ts`): estado, versión del extractor,
-ficha, huella, `caracteres` e índice de cada texto, sin el texto. `expedienteGrande` decide con
-`caracteres`. Con Risaralda, preparar el turno pasó de 730 ms, 77 MB de memoria y 58 MB leídos de
+ficha, huella, `caracteres` e índice de cada texto, sin el texto. Con Risaralda, preparar el turno pasó de 730 ms, 77 MB de memoria y 58 MB leídos de
 Postgres a 6 ms, 2 MB y 0,1 MB (base local).
 
 `expedienteBuscable` (`src/features/proyectos/server/leer-documento-expediente.ts`) arma lo que
@@ -234,8 +222,8 @@ indexadas y dos lectores. Cada herramienta lee solo lo que pide:
 - `leerTablasExpediente` y `calcularTablasExpediente`: el texto de los documentos elegidos por
   nombre (hasta 40), una vez por turno.
 
-Con un expediente chico el chat manda el texto completo, así que lo carga (`conTextoGuardado`) y
-las herramientas reutilizan ese texto en vez de volver a leerlo.
+Si quien arma las herramientas ya cargó el texto (`conTextoGuardado`), las herramientas
+reutilizan ese texto en vez de volver a leerlo.
 
 Una sola herramienta todavía puede leer mucho: `leerTablasExpediente` sobre un libro con
 catálogos carga sus 11 millones de caracteres. La [parte B del plan](../planes/2026-12-expediente-indexado-en-postgres.md)
@@ -285,7 +273,7 @@ Las pestañas se resumen de la mayor a la menor hasta que el libro cabe. Cada re
 con su nombre, tamaño, número de filas y encabezado, al final del texto. De las enteras van
 primero las de cotización, resumen, totales o presupuesto (por el nombre) y luego las demás
 de la menor a la mayor, porque el inicio es lo que siempre ve el dictamen. El texto guardado
-no cambia: el chat sigue consultando el catálogo con `leerTablasExpediente`. Con eso los
+no cambia: Hugo sigue consultando el catálogo con `leerTablasExpediente`. Con eso los
 libros de Risaralda bajan de 11 millones a entre 150.000 y 270.000 caracteres y entran en
 la lectura por lotes. La cobertura marca como recortado un libro compactado aunque su
 texto quepa. La compactación es una función del texto guardado, así que la lectura por

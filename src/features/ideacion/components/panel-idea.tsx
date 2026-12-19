@@ -61,7 +61,7 @@ export function PanelIdea({
                 : `Hugo necesita confirmar ${ideacion.preguntas.length} puntos antes de armar la idea`}
             </p>
           </div>
-          {editable && <BotonAbrirHugo etiqueta="Responder al Agente ideador" variante="marca" />}
+          {editable && <BotonAbrirHugo etiqueta="Responder a Hugo" variante="marca" />}
         </div>
         <ol className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
           {ideacion.preguntas.map((p, i) => (
@@ -85,7 +85,7 @@ export function PanelIdea({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>Hugo dejó de avanzar hace más de una hora. Reinicia la ideación para intentarlo de nuevo.</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reiniciar en Agente ideador" conOrbe />}
+        {editable && <BotonAbrirHugo etiqueta="Reiniciar con Hugo" conOrbe />}
       </div>
     );
   }
@@ -107,7 +107,7 @@ export function PanelIdea({
               {etiqueta}
             </p>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Al terminar la investigación y la validación verás aquí el perfil MGA completo. También puedes seguir cada paso en el panel de Agente ideador.
+              Al terminar la investigación y la validación verás aquí el perfil MGA completo. También puedes seguir cada paso en el panel de Hugo.
             </p>
           </div>
         </div>
@@ -122,7 +122,7 @@ export function PanelIdea({
           <AlertCircle size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" />
           <span>La ideación falló: {ideacion.error ?? "ocurrió un error inesperado."}</span>
         </p>
-        {editable && <BotonAbrirHugo etiqueta="Reintentar en Agente ideador" conOrbe />}
+        {editable && <BotonAbrirHugo etiqueta="Reintentar con Hugo" conOrbe />}
       </div>
     );
   }
@@ -161,7 +161,7 @@ function LanzadorIdeaCentro({ proyectoId }: { proyectoId: string }) {
       try {
         // La primera idea se lanza en el hilo principal.
         await solicitarIdea({ proyectoId, indicaciones: indicaciones.trim() || null, hiloId: null });
-        espacio?.abrirPanelHugo("agente");
+        espacio?.abrirPanelHugo();
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo iniciar la ideación. Intenta de nuevo.");
       }

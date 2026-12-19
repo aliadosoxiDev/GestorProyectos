@@ -51,8 +51,9 @@ simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y 
 Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en otros hilos qué acordamos
 sobre población rural». La herramienta `buscarHilos` busca texto literal sin distinguir mayúsculas
 y trae hasta ocho fragmentos recientes de otros hilos del mismo proyecto, incluso anteriores a la
-primera actualización del resumen. Vaciar el resumen conserva los mensajes. El chat privado de
-Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
+primera actualización del resumen. Vaciar el resumen conserva los mensajes. Las consultas
+anteriores de cada persona (de cuando el proyecto tenía chat de Consultas) y el chat de cartera
+quedan fuera tanto del resumen como de la búsqueda.
 
 ## Lo que hace Hugo en un turno
 
@@ -64,7 +65,7 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   y `RespuestaEnVivoFase` la muestra con lo que va leyendo y buscando.
 - Herramientas comunes: búsqueda en internet (hasta 4 por turno), la biblioteca de Aliados Oxi
   (`buscarEnReferencia`, `leerReferencia`), la calculadora (`calcular`), el expediente
-  (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, `leerTablasExpediente`, `calcularTablasExpediente` y
+  (`buscarEnExpediente` con búsqueda BM25, `leerTablasExpediente`, `calcularTablasExpediente` y
   `leerDocumentoExpediente`, en tramos y con el texto que se extrajo al subir cada documento) y
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
 - `queFalta` (`features/radicacion/server/herramienta-que-falta.ts`) trae lo pendiente del proyecto
@@ -74,6 +75,9 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
   línea con sus variantes. Con cientos de archivos Hugo ve de qué está hecho el expediente y
   busca el dato en vez de abrir archivos por el nombre.
+- Una respuesta que cita un documento del expediente sin haber usado en el turno ninguna
+  herramienta del expediente lleva al final un aviso: contestó con el inventario y la cifra puede no
+  salir del documento (`avisoSinConsulta` en `proyectos/domain/citas-expediente.ts`).
 - `leerDocumentoExpediente` (`proyectos/server/leer-documento-expediente.ts`) acepta el nombre sin
   tildes, mayúsculas ni extensión. Si una parte del nombre coincide con varios documentos no abre
   ninguno: devuelve los candidatos.
@@ -169,8 +173,8 @@ el orden de las etapas: la idea aprobada, el expediente con soportes, los tres c
 radicación (presupuesto, requisitos y documento técnico) y, si todo pasa, que una persona lo
 declare listo. Lo decide el código con lo guardado, sin llamar al modelo. Cada pendiente trae qué
 falta, quién lo resuelve y con qué herramienta o botón, y un pedido para Hugo cuando él puede
-ayudar. El primero es el siguiente paso. La herramienta la tienen el ideador, los agentes de
-Estructuración y Formulación y Consultas, y las instrucciones les piden usarla para contestar «¿qué
+ayudar. El primero es el siguiente paso. La herramienta la tienen el ideador y los hilos de
+Estructuración y Formulación, y las instrucciones les piden usarla para contestar «¿qué
 nos falta?» y cerrar con el siguiente paso.
 
 En la columna central y en el hilo, un bloqueo ya no va en un tooltip: se ve como una línea con

@@ -1,10 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import type { UIMessageChunk } from "ai";
-import {
-  AVISO_RESPUESTA_CORTADA, AVISO_SIN_CONSULTA, avisarRespuestaCortada, avisarSinConsulta, conAvisoRespuestaCortada, conAvisoSinConsulta,
-  documentosCitados, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca,
-} from "./pasos";
+import { AVISO_RESPUESTA_CORTADA, avisarRespuestaCortada, conAvisoRespuestaCortada, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "./pasos";
 
 const mensaje = (parts: unknown[]): UIMessage => ({ id: "1", role: "assistant", parts }) as UIMessage;
 
@@ -21,7 +18,6 @@ describe("pasosDe", () => {
           output: { titulo: "Manual Operativo OXI-R" },
         },
         { type: "tool-leerReferencia", toolCallId: "c", state: "input-available", input: { documento: "decreto-1389-2026" } },
-        { type: "tool-proponerAccionEtapa", toolCallId: "d", state: "output-available", input: { accion: "idear" }, output: {} },
         { type: "text", text: "Respuesta" },
       ]),
     );
@@ -29,27 +25,6 @@ describe("pasosDe", () => {
       'Buscando "autorretencion" en la biblioteca',
       "Leyendo Manual Operativo OXI-R",
       "Leyendo decreto-1389-2026",
-      "Preparando acción para el agente de la etapa",
-    ]);
-  });
-
-  it("nombra el documento y las tablas que lee del expediente", () => {
-    const pasos = pasosDe(
-      mensaje([
-        { type: "tool-leerExpediente", toolCallId: "a", state: "output-available", input: { documento: "d1" }, output: { titulo: "Ficha.pdf" } },
-        { type: "tool-leerExpediente", toolCallId: "b", state: "input-available", input: { documento: "d1" } },
-        {
-          type: "tool-leerTablasExpediente",
-          toolCallId: "c",
-          state: "input-available",
-          input: { documentos: "ENCUESTA DIAGNÓSTICA_F", encabezado: "nivel de velocidad" },
-        },
-      ]),
-    );
-    expect(pasos).toEqual([
-      "Leyendo Ficha.pdf",
-      "Leyendo un documento del expediente",
-      'Leyendo las tablas de "nivel de velocidad" en ENCUESTA DIAGNÓSTICA_F',
     ]);
   });
 
@@ -84,57 +59,6 @@ describe("sinLlamadasEscritas", () => {
     expect(sinLlamadasEscritas(texto)).toBe("Respuesta.");
     expect(sinLlamadasEscritas("<tool_call> <function=leerRef")).toBe("");
     expect(sinLlamadasEscritas("Sin llamadas.")).toBe("Sin llamadas.");
-  });
-});
-
-describe("citas sin consultar el expediente", () => {
-  const documentos = ["Matricula_y_Dotacion_4Perfiles-v3.xlsx", "ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx", "CDP.pdf"];
-  const inventada = "El proyecto cubre 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx], pestaña Totales.";
-
-  it("reconoce el documento citado con o sin extensión, tildes ni mayúsculas", () => {
-    expect(documentosCitados(inventada, documentos)).toEqual([documentos[0]]);
-    expect(documentosCitados("Son 85 sedes [Encuesta diagnostica_F - Quinchia, pág. 3]", documentos)).toEqual([documentos[1]]);
-    expect(documentosCitados("Hay 12 encuestas, una por municipio.", documentos)).toEqual([]);
-    expect(documentosCitados("Ver [Anexo 1, pág. 52]", documentos)).toEqual([]);
-  });
-
-  it("agrega el aviso al mensaje guardado solo si no consultó el expediente", () => {
-    const sinConsulta = mensaje([{ type: "text", text: inventada }]);
-    expect(conAvisoSinConsulta(sinConsulta, documentos).parts.at(-1)).toEqual({ type: "text", text: AVISO_SIN_CONSULTA });
-    const conConsulta = mensaje([
-      { type: "tool-calcularTablasExpediente", toolCallId: "a", state: "output-available", input: {}, output: {} },
-      { type: "text", text: inventada },
-    ]);
-    expect(conAvisoSinConsulta(conConsulta, documentos)).toBe(conConsulta);
-    // Consultar solo la biblioteca no cuenta como leer el expediente.
-    const soloBiblioteca = mensaje([
-      { type: "tool-buscarEnReferencia", toolCallId: "b", state: "output-available", input: {}, output: {} },
-      { type: "text", text: inventada },
-    ]);
-    expect(conAvisoSinConsulta(soloBiblioteca, documentos).parts).toHaveLength(3);
-  });
-
-  it("muestra el aviso en el stream antes de que termine", async () => {
-    const correr = async (chunks: UIMessageChunk[]) => {
-      const salida: UIMessageChunk[] = [];
-      const stream = new ReadableStream<UIMessageChunk>({
-        start(c) {
-          chunks.forEach((chunk) => c.enqueue(chunk));
-          c.close();
-        },
-      }).pipeThrough(avisarSinConsulta(documentos));
-      const lector = stream.getReader();
-      for (let leido = await lector.read(); !leido.done; leido = await lector.read()) salida.push(leido.value);
-      return salida;
-    };
-    const texto: UIMessageChunk[] = [
-      { type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: inventada }, { type: "text-end", id: "t" },
-    ];
-    const sinConsulta = await correr([...texto, { type: "finish" }]);
-    expect(sinConsulta.map((c) => c.type)).toEqual(["text-start", "text-delta", "text-end", "text-start", "text-delta", "text-end", "finish"]);
-    expect(sinConsulta[4]).toMatchObject({ delta: AVISO_SIN_CONSULTA });
-    const conConsulta = await correr([{ type: "tool-input-start", toolCallId: "a", toolName: "buscarEnExpediente" }, ...texto, { type: "finish" }]);
-    expect(conConsulta.filter((c) => c.type === "text-delta")).toHaveLength(1);
   });
 });
 

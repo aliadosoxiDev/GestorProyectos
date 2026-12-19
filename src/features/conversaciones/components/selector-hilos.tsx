@@ -124,7 +124,7 @@ export function SelectorHilos({
     </>
   );
 
-  // En el panel de Hugo va en la cabecera, como el historial de Consultas, y no gasta una fila.
+  // En el panel de Hugo va en la cabecera y no gasta una fila.
   return (
     <EnCabeceraHugo
       enLinea={<div className="flex items-center gap-1 border-b border-slate-200/80 px-3 py-1.5 dark:border-white/10">{controles}</div>}

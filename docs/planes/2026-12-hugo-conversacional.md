@@ -14,7 +14,7 @@ pero la experiencia sigue siendo la de un formulario por etapas con un chat al l
 1. **Cinco Hugos que no se hablan.** Consultas (chat de proyecto), el ideador, el evaluador, el
    formulador y los paneles de formatos y certificados tienen cada uno su contexto y sus
    herramientas. Consultas no cambia nada: si la persona pide algo, `proponerAccionEtapa`
-   (`features/chat/server/herramientas-etapa.ts`) le arma una tarjeta para que vaya al agente de
+   le arma una tarjeta para que vaya al agente de
    la etapa y pegue las indicaciones. La persona hace de mensajero entre dos Hugos.
 2. **La etapa cierra puertas.** Fuera de su etapa el hilo queda de consulta y el compositor se
    cierra. El formulador no puede corregir el presupuesto, que es de Estructuración. El
@@ -130,7 +130,7 @@ Cada una deja algo usable.
 | C2 | Tarjetas de propuesta (hecha) | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
 | C3 | Herramientas por riesgo (hecha) | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |
 | C4 | Hugo corrige cifras (hecha) | Cambiar en su sitio una cifra del presupuesto con valor, con fuente y deshacer | C3 |
-| C5 | Un Hugo por proyecto | Consultas y los hilos de fase se juntan. Se retira `proponerAccionEtapa` | C3 |
+| C5 | Un Hugo por proyecto (hecha) | Consultas y los hilos de fase se juntan. Se retira `proponerAccionEtapa` | C3 |
 
 En C3 el ideador quedó aparte: fuera de Ideación sus herramientas no aplican, y corregir la ficha
 aprobada va con C4 y la fase 3 del modelo MGA.
@@ -141,6 +141,14 @@ hilo, y no pisa lo que escribió el equipo sin que lo pida. La cifra nueva llega
 técnico en revisión. La ficha aprobada de la idea sigue sin corregirse desde el hilo: los datos
 que importan viven en el modelo, y Hugo los cambia ahí (ver
 [Agentes de fase](../producto/agentes-de-fase.md#cambiar-en-su-sitio-y-deshacer)).
+
+C5 quedó así. El panel de Hugo del proyecto ya no tiene modo Consultas: solo los hilos.
+Estructuración y Formulación muestran la misma lista de hilos, con la etapa en que se abrió cada
+uno. El hilo del ideador conversa antes de que haya una idea: lee el expediente y la biblioteca y
+contesta, e idear se lanza con el botón **Idear** (ver [Ideación](../producto/ideacion.md)). Una
+respuesta que cita un documento del expediente sin haberlo consultado lleva el aviso que antes
+tenía Consultas. `pnpm eval:chat` mide ahora a Hugo en los hilos. El chat de cartera sigue en la
+página de inicio.
 
 C0 a C2 son cambios de interfaz y de herramientas sobre lo que ya existe y se pueden hacer antes
 de la fase 1 del modelo MGA. C4 conviene hacerla junto con la fase 3 de ese plan, para que Hugo
@@ -162,5 +170,7 @@ escriba sobre el modelo y no dos veces.
   presupuesto y redactar el documento van con tarjeta. Revisarlo con el uso del piloto.
 - ¿Quién puede confirmar un compromiso? Hoy cualquier persona con sesión. Si el equipo crece,
   hace falta un rol de responsable (también es pregunta abierta del plan del modelo MGA).
-- Al juntar Consultas con los hilos de fase, ¿se migran las conversaciones de Consultas o quedan
-  como hilos de solo lectura?
+- Las conversaciones de Consultas no se migran a hilos: eran privadas y los hilos los ve todo el
+  equipo. Cada persona sigue viendo las suyas en **Consultas anteriores** (el botón de historial
+  del panel, solo si tiene alguna), de solo lectura, y las puede borrar. Revisar con el piloto si
+  se pueden borrar del todo.

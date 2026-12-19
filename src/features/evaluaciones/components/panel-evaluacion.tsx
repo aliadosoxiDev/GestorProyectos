@@ -153,7 +153,7 @@ export function PanelEvaluacion({
             </p>
           </div>
         </div>
-        {proyectoId ? <BotonEvaluarHugo proyectoId={proyectoId} /> : <BotonAbrirHugo etiqueta="Evaluar en Agente evaluador" variante="marca" conOrbe />}
+        {proyectoId ? <BotonEvaluarHugo proyectoId={proyectoId} /> : <BotonAbrirHugo etiqueta="Evaluar con Hugo" variante="marca" conOrbe />}
       </div>
     );
   }
@@ -426,7 +426,7 @@ export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }
               </li>
             </ul>
           </div>
-          <BotonAbrirHugo etiqueta="Decidir en Agente evaluador" variante="marca" conOrbe />
+          <BotonAbrirHugo etiqueta="Decidir con Hugo" variante="marca" conOrbe />
         </div>
       </div>
     );

@@ -4,46 +4,37 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { cn } from "@/lib/utils";
 
-export type ModoPanelHugo = "agente" | "chat";
-
 type ReceptorAjustes = (texto?: string) => void;
 
 type ValorEspacioProyecto = {
   colapsado: boolean;
   setColapsado: (v: boolean) => void;
-  modoPanel: ModoPanelHugo;
-  setModoPanel: (modo: ModoPanelHugo) => void;
+  /** Cuenta las veces que el artefacto llamó a Hugo: el panel vuelve a los hilos. */
+  llamado: number;
   registrarReceptorAjustes: (receptor: ReceptorAjustes | null) => void;
   enviarAAjustes: (texto?: string) => void;
-  abrirPanelHugo: (modo?: ModoPanelHugo) => void;
+  abrirPanelHugo: () => void;
 };
 
 const ContextoEspacioProyecto = createContext<ValorEspacioProyecto | null>(null);
 
 /**
  * Conecta el documento de la izquierda con el panel único de Hugo a la derecha:
- * permite alternar entre el agente de la etapa y el chat de consultas, desplegarlo
- * desde acciones del artefacto y enviar observaciones o indicaciones al cajón
- * de ajustes de la etapa.
+ * permite desplegarlo desde acciones del artefacto y dejar un pedido escrito
+ * en el compositor del hilo abierto.
  */
-export function EspacioProyectoProvider({
-  modoInicial = "agente",
-  children,
-}: {
-  modoInicial?: ModoPanelHugo;
-  children: ReactNode;
-}) {
+export function EspacioProyectoProvider({ children }: { children: ReactNode }) {
   const [colapsado, setColapsado] = useState(false);
-  const [modoPanel, setModoPanel] = useState<ModoPanelHugo>(modoInicial);
+  const [llamado, setLlamado] = useState(0);
   const receptorRef = useRef<ReceptorAjustes | null>(null);
 
   const registrarReceptorAjustes = useCallback((receptor: ReceptorAjustes | null) => {
     receptorRef.current = receptor;
   }, []);
 
-  const abrirPanelHugo = useCallback((modo: ModoPanelHugo = "agente") => {
+  const abrirPanelHugo = useCallback(() => {
     setColapsado(false);
-    setModoPanel(modo);
+    setLlamado((n) => n + 1);
     requestAnimationFrame(() => {
       document.getElementById("panel-hugo")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
@@ -51,7 +42,7 @@ export function EspacioProyectoProvider({
 
   const enviarAAjustes = useCallback((texto?: string) => {
     setColapsado(false);
-    setModoPanel("agente");
+    setLlamado((n) => n + 1);
     requestAnimationFrame(() => {
       receptorRef.current?.(texto);
       document.getElementById("panel-hugo")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -63,8 +54,7 @@ export function EspacioProyectoProvider({
       value={{
         colapsado,
         setColapsado,
-        modoPanel,
-        setModoPanel,
+        llamado,
         registrarReceptorAjustes,
         enviarAAjustes,
         abrirPanelHugo,
@@ -81,13 +71,11 @@ export function useEspacioProyecto() {
 
 /** Enlace en el artefacto izquierdo para enfocar o desplegar el panel derecho de Hugo. */
 export function BotonAbrirHugo({
-  etiqueta = "Ir al agente de etapa",
-  modo = "agente",
+  etiqueta = "Ir a Hugo",
   variante = "secundario",
   conOrbe = false,
 }: {
   etiqueta?: string;
-  modo?: ModoPanelHugo;
   variante?: "marca" | "secundario";
   conOrbe?: boolean;
 }) {
@@ -96,7 +84,7 @@ export function BotonAbrirHugo({
   return (
     <button
       type="button"
-      onClick={() => espacio.abrirPanelHugo(modo)}
+      onClick={() => espacio.abrirPanelHugo()}
       className={cn(
         "inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold transition-all",
         variante === "marca"

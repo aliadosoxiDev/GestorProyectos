@@ -70,7 +70,7 @@ export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
           !abierto && "invisible translate-x-full",
         )}
       >
-        {montado && <ChatHugo proyectoId={null} modelos={modelos} onCerrar={cerrar} />}
+        {montado && <ChatHugo modelos={modelos} onCerrar={cerrar} />}
       </div>
     </>
   );

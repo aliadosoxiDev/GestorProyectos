@@ -1,27 +1,33 @@
 /**
- * Mide el chat de proyecto con preguntas de respuesta conocida:
+ * Mide a Hugo en los hilos del proyecto con preguntas de respuesta conocida:
  *
- *   pnpm eval:chat <casos.json> [--n 1] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]
+ *   pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]
  *
  * `casos.json` trae el proyecto y las preguntas (formato en
  * `scripts/calificar-respuesta.ts` y ejemplo en `docs/operaciones/eval-chat.md`).
- * Cada pregunta abre una conversación nueva, con las mismas instrucciones,
- * herramientas y pasos que la app (`turnoChat`), sin guardar mensajes. Reporta
- * si la respuesta trae lo esperado, los segundos, los pasos, si llegó al tope,
- * las herramientas que usó y los tokens.
+ * Cada pregunta abre un hilo nuevo, con las mismas instrucciones, contexto,
+ * herramientas y pasos que la app (`responderEnFase` con el agente del
+ * proyecto), sin guardar mensajes. Reporta si la respuesta trae lo esperado,
+ * los segundos, los pasos, si llegó al tope, las herramientas que usó y los
+ * tokens.
  *
- * Gasta dinero: cada corrida es un turno completo del chat. Abrir un documento
- * sin texto lo extrae y lo guarda, como en la app. `--salida` guarda las
- * respuestas y las llamadas para revisarlas a mano.
+ * No cambia el proyecto: lo que Hugo edita o deja listo se guarda con su
+ * respuesta en la app, y aquí no se guarda. Gasta dinero: cada corrida es un
+ * turno completo. Abrir un documento sin texto lo extrae y lo guarda, como en
+ * la app. `--salida` guarda las respuestas y las llamadas para revisarlas a
+ * mano.
  *
- * Corre con `--conditions=react-server` porque el chat importa `server-only`.
+ * Corre con `--conditions=react-server` porque el agente importa `server-only`.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { generateText, type UIMessage } from "ai";
-import { obtenerContexto } from "../src/features/chat/data/obtener-contexto";
-import { documentosCitados, HERRAMIENTAS_EXPEDIENTE } from "../src/features/chat/pasos";
-import { ambitoProyecto, prepararExpediente, turnoChat } from "../src/features/chat/server/responder";
+import { obtenerContextoFase } from "../src/features/agentes/data/obtener-contexto-fase";
+import { registroEdiciones } from "../src/features/agentes/domain/edicion";
+import { FASES_AGENTE, type FaseAgente } from "../src/features/agentes/domain/fases";
+import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "../src/features/agentes/server/agente-proyecto";
+import { registroAccion, responderEnFase } from "../src/features/agentes/server/conversar-fase";
+import { criteriosParaProyecto } from "../src/features/criterios/server/contexto";
+import { AVISO_SIN_CONSULTA, documentosCitados } from "../src/features/proyectos/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
 
@@ -29,6 +35,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     n: { type: "string", default: "1" },
+    fase: { type: "string", default: "estructuracion" },
     modelo: { type: "string" },
     esfuerzo: { type: "string" },
     solo: { type: "string", multiple: true, default: [] },
@@ -39,8 +46,15 @@ const { values, positionals } = parseArgs({
 const [archivo] = positionals;
 const n = Number(values.n);
 const esfuerzo = values.esfuerzo as Esfuerzo | undefined;
-if (!archivo || !Number.isInteger(n) || n < 1 || (esfuerzo && !Object.values(ESFUERZOS).includes(esfuerzo))) {
-  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
+const fase = values.fase as FaseAgente;
+if (
+  !archivo ||
+  !Number.isInteger(n) ||
+  n < 1 ||
+  !FASES_AGENTE.includes(fase) ||
+  (esfuerzo && !Object.values(ESFUERZOS).includes(esfuerzo))
+) {
+  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
   process.exit(2);
 }
 
@@ -56,7 +70,7 @@ type Corrida = Calificacion & {
   llamadas: Llamada[];
   tokens: { entrada: number; cacheLectura: number; salida: number };
   respuesta: string;
-  /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: en la app llevaría el aviso. */
+  /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: la respuesta lleva el aviso. */
   citasSinConsulta?: string[];
   error?: string;
 };
@@ -69,54 +83,55 @@ async function main() {
   const preguntas = values.solo.length ? casos.preguntas.filter((p) => values.solo.includes(p.id)) : casos.preguntas;
   if (!preguntas.length) throw new Error(`Ninguna pregunta tiene id ${values.solo.join(", ")}`);
 
-  const proyecto = await obtenerContexto(casos.proyectoId);
-  if (!proyecto) throw new Error(`Proyecto ${casos.proyectoId} no existe en esta base de datos`);
-  const expediente = await prepararExpediente(proyecto);
-  const ambito = ambitoProyecto(proyecto, expediente);
-  console.log(
-    `${proyecto.nombre}\n${proyecto.documentos.length} documentos, ${expediente.expediente.buscables.length} con texto buscable, ` +
-      `${expediente.expediente.sinTexto.length} sin texto${expediente.expediente.indexadas ? ", búsqueda en Postgres" : ", búsqueda en memoria"}. ${expediente.grande ? "Expediente grande: inventario y herramientas." : "Expediente completo en el contexto."}`,
-  );
+  const contexto = await obtenerContextoFase(casos.proyectoId);
+  if (!contexto) throw new Error(`Proyecto ${casos.proyectoId} no existe en esta base de datos`);
+  const documentos = contexto.documentos.map((d) => d.nombre);
+  const criterios = await criteriosParaProyecto(casos.proyectoId);
+  const textoContexto = await contextoProyecto({ fase, contexto, corregidos: [], cambiados: [] });
+  console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
 
   const corridas: Corrida[] = [];
   for (const p of preguntas) {
     for (let i = 1; i <= n; i++) {
-      const mensajes: UIMessage[] = [{ id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text: p.pregunta }] }];
-      const turno = await turnoChat({ contexto: expediente.mensaje, ambito, mensajes, modelo: values.modelo, esfuerzo });
+      // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
+      const registro = registroAccion();
       const inicio = Date.now();
       let corrida: Corrida;
       try {
-        const r = await generateText({ ...turno.opciones, tools: turno.herramientas });
-        const respuesta = r.steps.map((s) => s.text).filter(Boolean).join("\n\n");
-        const llamadas = r.steps.flatMap((s) =>
-          s.toolCalls.map((c) => ({
-            herramienta: c.toolName,
-            entrada: c.input,
-            caracteresResultado: JSON.stringify(s.toolResults.find((t) => t.toolCallId === c.toolCallId)?.output ?? "").length,
-          })),
-        );
+        const salida = await responderEnFase({
+          hiloId: crypto.randomUUID(),
+          fase,
+          proyecto: contexto.proyecto,
+          instrucciones: instruccionesProyecto(fase),
+          contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
+          herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), null),
+          accion: registro.actual,
+          historial: [{ de: "equipo", texto: p.pregunta }],
+          documentos,
+          eleccion: { modelo: values.modelo, esfuerzo },
+        });
+        const { medicion } = salida;
+        const respuesta = salida.texto.replace(`\n\n${AVISO_SIN_CONSULTA}`, "");
         corrida = {
           ...calificar(respuesta, p),
           pregunta: p.id,
           corrida: i,
-          modelo: turno.idModelo,
+          modelo: medicion.modelo,
           segundos: Math.round((Date.now() - inicio) / 1000),
-          pasos: r.steps.length,
-          alTope: r.steps.length >= turno.pasos,
-          llamadas,
-          tokens: {
-            entrada: r.totalUsage.inputTokens ?? 0,
-            cacheLectura: r.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
-            salida: r.totalUsage.outputTokens ?? 0,
-          },
+          pasos: medicion.pasos,
+          alTope: medicion.alTope,
+          llamadas: medicion.llamadas.map((l) => ({
+            herramienta: l.toolName,
+            entrada: l.input,
+            caracteresResultado: JSON.stringify(l.output ?? "").length,
+          })),
+          tokens: medicion.tokens,
           respuesta,
-          citasSinConsulta: llamadas.some((l) => HERRAMIENTAS_EXPEDIENTE.has(l.herramienta))
-            ? []
-            : documentosCitados(respuesta, proyecto.documentos.map((d) => d.nombre)),
+          citasSinConsulta: salida.texto.includes(AVISO_SIN_CONSULTA) ? documentosCitados(respuesta, documentos) : [],
         };
       } catch (error) {
         corrida = {
-          correcta: false, faltantes: [], sobrantes: [], pregunta: p.id, corrida: i, modelo: turno.idModelo,
+          correcta: false, faltantes: [], sobrantes: [], pregunta: p.id, corrida: i, modelo: values.modelo ?? "",
           segundos: Math.round((Date.now() - inicio) / 1000), pasos: 0, alTope: false, llamadas: [],
           tokens: { entrada: 0, cacheLectura: 0, salida: 0 }, respuesta: "", error: String(error),
         };
@@ -128,7 +143,7 @@ async function main() {
 
   resumen(corridas);
   if (values.salida) {
-    await writeFile(values.salida, JSON.stringify({ proyectoId: casos.proyectoId, corridas }, null, 2));
+    await writeFile(values.salida, JSON.stringify({ proyectoId: casos.proyectoId, fase, corridas }, null, 2));
     console.log(`\nRespuestas y llamadas en ${values.salida}`);
   }
 }

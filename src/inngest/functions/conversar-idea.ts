@@ -96,6 +96,7 @@ async function responderSinIdea({
       herramientas: herramientasLecturaExpediente(documentos),
       accion: () => null,
       historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), null, new Map()),
+      documentos: documentos.map((d) => d.nombre),
       eleccion,
       alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
       alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),

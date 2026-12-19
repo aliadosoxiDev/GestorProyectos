@@ -1,5 +1,4 @@
-import type { TonoAgente } from "@/components/hugo/agente-hugo";
-import type { EstadoFormulacion, Formulacion } from "@/db/schema";
+import type { EstadoFormulacion } from "@/db/schema";
 
 /** Los dictámenes anteriores al versionado solo cubren la redacción original. */
 export function dictamenVigente(f: { edicionesDocumento: number; validacion: { edicion?: number; pasa: boolean } | null }) {
@@ -42,24 +41,3 @@ export const PASOS_EN_PROCESO: Record<(typeof PASOS_FORMULACION)[number], string
   compilando: "Se arma el PDF",
 };
 
-/** Estado del agente formulador para mostrarlo en la tarjeta y en la pestaña del panel. */
-export function estadoAgenteFormulacion(
-  formulacion: Pick<Formulacion, "estado" | "updatedAt"> | undefined,
-  editable: boolean,
-): { estado: string; tono: TonoAgente; requiereAccion: boolean; enProceso: boolean } {
-  if (!formulacion) return { estado: "Sin redactar", tono: editable ? "accion" : "neutro", requiereAccion: editable, enProceso: false };
-  if (formulacionVencida(formulacion)) return { estado: "Detenida", tono: "alerta", requiereAccion: editable, enProceso: false };
-  if (formulacionEnProceso(formulacion.estado)) return { estado: "En proceso", tono: "trabajando", requiereAccion: false, enProceso: true };
-  switch (formulacion.estado) {
-    case "esperando_revision":
-      return { estado: "Lista para revisar", tono: "accion", requiereAccion: editable, enProceso: false };
-    case "aprobada":
-      return { estado: "Aprobada", tono: "exito", requiereAccion: false, enProceso: false };
-    case "rechazada":
-      return { estado: "Ajustes pedidos", tono: "alerta", requiereAccion: false, enProceso: false };
-    case "fallida":
-      return { estado: "Con error", tono: "error", requiereAccion: editable, enProceso: false };
-    default:
-      return { estado: "Lista", tono: "neutro", requiereAccion: false, enProceso: false };
-  }
-}

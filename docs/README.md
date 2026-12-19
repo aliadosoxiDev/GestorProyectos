@@ -69,11 +69,11 @@ se crea con su primer documento.
 - [Tests contra Postgres real](operaciones/tests-contra-postgres.md)
 - [Quién entra a la app y quién administra](operaciones/accesos.md)
 - [Google Drive: cuenta de servicio para leer las carpetas del expediente](operaciones/google-drive.md)
-- [Medir el chat de proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
+- [Medir a Hugo en los hilos del proyecto con preguntas de respuesta conocida](operaciones/eval-chat.md)
 
 ### Decisiones
 
-- [2026-12 El chat del expediente corre en un route handler, no en Inngest](decisiones/2026-12-chat-en-route-handler.md)
+- [2026-12 El chat de cartera corre en un route handler, no en Inngest](decisiones/2026-12-chat-en-route-handler.md)
 - [2026-12 Hugo llena el formulario de nuevo proyecto desde un route handler](decisiones/2026-12-lectura-expediente-en-route-handler.md)
 - [2026-12 Catálogo de requisitos por modalidad, opción y fase](decisiones/2026-12-catalogo-por-modalidad-opcion-fase.md)
 - [2026-12 Evaluación por votación de tres corridas](decisiones/2026-12-evaluacion-por-votacion.md)

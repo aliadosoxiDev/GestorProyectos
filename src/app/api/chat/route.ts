@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 
 // Chat de cartera de la página de inicio: sin proyecto, sobre todos. Corre en
-// un route handler por la misma razón que el del proyecto. Ver
+// un route handler porque necesita respuesta en vivo. Ver
 // docs/decisiones/2026-12-chat-en-route-handler.md.
 export const maxDuration = 300;
 
@@ -48,7 +48,6 @@ export async function POST(req: Request) {
 
   const { respuesta, terminado } = await responder({
     contexto,
-    ambito: { tipo: "cartera" },
     conversacionId,
     usuarioId: usuario.id,
     mensajes,

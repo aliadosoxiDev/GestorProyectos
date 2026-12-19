@@ -316,7 +316,7 @@ perdido y se puede escribir de nuevo. Si Hugo contesta después de que el equipo
 mensaje en el hilo, esa respuesta tardía se descarta y Hugo contesta el mensaje nuevo. Cada
 respuesta guarda en `respondeA` el mensaje que contesta: si `conversar-idea` se reintenta después de
 guardarla, reusa la que quedó (`respuestaGuardada`) en vez de contestar otra vez. Lo que se manda a ajustes desde el
-perfil de la izquierda o desde Consultas llega a este compositor.
+perfil de la izquierda o con **Pedirle a Hugo** llega a este compositor.
 
 Mientras Hugo contesta en el hilo abierto, el botón de enviar se vuelve **Detener**. La Server
 Action `detenerRespuestaHugo` deja en el hilo una respuesta de error a ese mensaje ("Respuesta

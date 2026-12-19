@@ -15,6 +15,7 @@ import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-preci
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
+import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { vaConTarjeta } from "../domain/propuestas";
@@ -64,6 +65,14 @@ export type SalidaFase = {
   opciones: OpcionHilo[];
   trabajo: TrabajoFase;
   accion: AccionMensajeFase | null;
+  /** Para medir el turno (`pnpm eval:chat`): el modelo, los pasos, las llamadas con su resultado y los tokens. */
+  medicion: {
+    modelo: string;
+    pasos: number;
+    alTope: boolean;
+    llamadas: LlamadaHerramienta[];
+    tokens: { entrada: number; cacheLectura: number; salida: number };
+  };
 };
 
 /** Las llamadas a herramientas de un paso, cada una con lo que devolvió. */
@@ -115,6 +124,7 @@ export async function responderEnFase({
   herramientas,
   accion,
   historial,
+  documentos = [],
   eleccion,
   alEscribir,
   alTrabajar,
@@ -134,6 +144,8 @@ export async function responderEnFase({
   accion: () => AccionMensajeFase | null;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
   historial: { de: MensajeFase["de"]; texto: string }[];
+  /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
+  documentos?: readonly string[];
   eleccion?: EleccionModelo;
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
@@ -254,6 +266,7 @@ export async function responderEnFase({
     for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
 
+    const uso = [await turno.totalUsage];
     let texto = respuesta.trim();
     if (!texto) {
       // Terminó con una herramienta y sin texto: se le pide la respuesta, ya sin herramientas.
@@ -279,19 +292,35 @@ export async function responderEnFase({
       abortSignal?.throwIfAborted();
       if (fallo) throw fallo;
       if ((await cierre.finishReason) === "length") throw new RespuestaFaseCortadaError();
+      uso.push(await cierre.totalUsage);
       texto = texto.trim();
     }
+    const pasos = await turno.steps;
+    const llamadas = pasos.flatMap(llamadasDelPaso);
+    // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
+    const aviso = texto ? avisoSinConsulta(texto, llamadas.map((l) => l.toolName), documentos) : null;
+    if (aviso) texto = `${texto}\n\n${aviso}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error(`La respuesta en el hilo de ${fase} llegó sin texto`);
     await publicar(texto, true);
 
-    const llamadas = (await turno.steps).flatMap(llamadasDelPaso);
     return {
       texto,
       opciones,
       trabajo: { pasos: pasosDeLlamadasFase(llamadas), paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })) },
       accion: accion(),
+      medicion: {
+        modelo: elegido.id,
+        pasos: pasos.length,
+        alTope: pasos.length >= MAX_PASOS,
+        llamadas,
+        tokens: {
+          entrada: uso.reduce((t, u) => t + (u.inputTokens ?? 0), 0),
+          cacheLectura: uso.reduce((t, u) => t + (u.inputTokenDetails?.cacheReadTokens ?? 0), 0),
+          salida: uso.reduce((t, u) => t + (u.outputTokens ?? 0), 0),
+        },
+      },
     };
   });
 }

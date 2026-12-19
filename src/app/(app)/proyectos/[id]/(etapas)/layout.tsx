@@ -8,8 +8,8 @@ import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { FASES_AGENTE, motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
+import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
-import { estadoAgenteEstructuracion } from "@/features/evaluaciones/domain/estados";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { aprobarIdea } from "@/features/formatos/actions";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
@@ -17,18 +17,17 @@ import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { formatosArrancando, formatosEnProceso } from "@/features/formatos/domain/estados";
 import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
-import { estadoAgenteFormulacion } from "@/features/formulacion/domain/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
 import { listarHilos } from "@/features/conversaciones/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
 import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hilos";
-import { estadoAgenteIdeacion } from "@/features/ideacion/domain/estados";
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import { cifrasEstimadas } from "@/features/presupuesto/domain/estimados";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
+import { etapaDe, rutaEtapa } from "@/features/proyectos/domain/etapas";
 import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { requireUser } from "@/lib/auth";
 
@@ -52,6 +51,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     presupuesto,
     hilosProyecto,
     mensajesProyecto,
+    consultas,
   ] = await Promise.all([
     obtenerProyectoPagina(id),
     modelosElegibles(),
@@ -64,6 +64,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     // Estructuración y Formulación comparten los hilos: un solo Hugo con todas sus herramientas.
     listarHilos(id, FASES_AGENTE),
     listarMensajesProyecto(id),
+    // Las consultas de cuando había chat de Consultas: privadas y de solo lectura.
+    listarConversaciones(id, usuario.id),
   ]);
   if (!proyecto) notFound();
   const ideacion = ideaciones.at(-1);
@@ -79,19 +81,10 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
   const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
+  // Pasada la ideación, Hugo sigue en los hilos del proyecto.
+  const actual = etapaDe(proyecto.estado);
+  const seguirEn = enIdeacion ? undefined : { etapa: actual.titulo, href: rutaEtapa(proyecto.id, actual.id) };
 
-  const baseIdeacion = estadoAgenteIdeacion(ideacion, enIdeacion);
-  const metaIdeacion = {
-    titulo: "Agente ideador",
-    ...(formatosEnCurso && !baseIdeacion.enProceso && !baseIdeacion.requiereAccion
-      ? { estado: "Llenando formatos", tono: "trabajando" as const, requiereAccion: false, enProceso: true }
-      : baseIdeacion),
-  };
-  const metaEstructuracion = {
-    titulo: "Agente evaluador",
-    ...estadoAgenteEstructuracion(evaluacion, tieneDocumentos, desactualizada, enEstructuracion),
-  };
-  const metaFormulacion = { titulo: "Agente formulador", ...estadoAgenteFormulacion(formulacion, enFormulacion) };
   const etapaEstructuracion = resumenEstructuracion({
     evaluacion,
     presupuesto: conEstadoVigente(presupuesto, new Date())?.estado ?? null,
@@ -107,13 +100,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     cambiados: formulacion ? cambiosVigentes(mensajesProyecto, { formulacionId: formulacion.id }).length : 0,
   });
 
-  const modoInicial =
-    (enIdeacion && (metaIdeacion.requiereAccion || metaIdeacion.enProceso || formatosEnCurso)) ||
-    (enEstructuracion && (metaEstructuracion.requiereAccion || metaEstructuracion.enProceso)) ||
-    (enFormulacion && (metaFormulacion.requiereAccion || metaFormulacion.enProceso))
-      ? "agente"
-      : "chat";
-
   const accionFormatos =
     enIdeacion && ideacion?.estado === "aprobada" ? (
       formatosEnCurso ? (
@@ -124,7 +110,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     ) : undefined;
 
   return (
-    <EspacioProyectoProvider modoInicial={modoInicial}>
+    <EspacioProyectoProvider>
       <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
         <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
           <FichaProyecto proyecto={proyecto} pie={<BarraEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
@@ -133,12 +119,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
         <PanelLateralHugo
           key={proyecto.id}
           proyectoId={proyecto.id}
-          inicial={{ id: crypto.randomUUID(), mensajes: [] }}
-          tieneDocumentos={tieneDocumentos}
-          modelos={modelos}
-          metaIdeacion={metaIdeacion}
-          metaEstructuracion={metaEstructuracion}
-          metaFormulacion={metaFormulacion}
+          tieneConsultas={consultas.length > 0}
           slotIdeacion={
             <AgenteIdeacion
               proyectoId={proyecto.id}
@@ -150,6 +131,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               accionFormatos={accionFormatos}
               onAprobar={aprobarIdea}
               modelos={modelos}
+              seguirEn={seguirEn}
             />
           }
           slotEstructuracion={

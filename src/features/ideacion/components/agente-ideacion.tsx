@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, MessagesSquare, Sparkles } from "lucide-react";
 import type { Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
@@ -59,6 +60,7 @@ export function AgenteIdeacion({
   accionFormatos,
   onAprobar,
   modelos,
+  seguirEn,
 }: {
   proyectoId: string;
   ideaciones: IdeacionHilo[];
@@ -73,6 +75,8 @@ export function AgenteIdeacion({
   onAprobar?: (input: { ideacionId: string; comentario?: string | null }) => Promise<unknown>;
   /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
   modelos: OpcionModelo[];
+  /** Con la ideación cerrada, la etapa donde se sigue hablando con Hugo. */
+  seguirEn?: { etapa: string; href: string };
 }) {
   // El hilo abierto: null es el principal, que existe desde el primer envío. Un
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
@@ -120,7 +124,7 @@ export function AgenteIdeacion({
   const eleccion = { modelo, esfuerzo: esfuerzoVigente };
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Lo que se envía desde el perfil de la izquierda o desde Consultas llega al compositor.
+  // Lo que se envía desde el perfil de la izquierda o con **Pedirle a Hugo** llega al compositor.
   const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
   useEffect(() => {
     if (!registrarReceptor || !editable) return;
@@ -239,7 +243,7 @@ export function AgenteIdeacion({
 
   // Una respuesta sugerida va a Hugo como si se hubiera escrito, sin borrar lo que haya en el compositor.
   const conversa = modo === "revision" || modo === "conversar" || modo === "idear";
-  // En pantalla completa se ve como Consultas: el hilo en una columna centrada
+  // En pantalla completa el hilo va en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
   const vacio = items.length === 0 && !enviando;
@@ -292,7 +296,7 @@ export function AgenteIdeacion({
 
   return (
     <div className="relative isolate flex min-h-0 flex-1 flex-col">
-      {/* El halo cubre todo el panel, como en Consultas, y no solo la bienvenida. */}
+      {/* El halo cubre todo el panel y no solo la bienvenida. */}
       {vacio && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
       {/* Lo que pasa en otro hilo también refresca: la ficha y la lista de hilos cambian. */}
       <AutoRefresco
@@ -350,6 +354,14 @@ export function AgenteIdeacion({
       {modo === "cerrado" ? (
         <p className="border-t border-slate-200/80 px-4 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
           Etapa cerrada. El hilo queda como registro de lo que se pidió y lo que hizo Hugo.
+          {seguirEn && (
+            <>
+              {" "}
+              <Link href={seguirEn.href} className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white">
+                Seguir con Hugo en {seguirEn.etapa}
+              </Link>
+            </>
+          )}
         </p>
       ) : (
         <div
@@ -359,7 +371,7 @@ export function AgenteIdeacion({
               : cn("px-3 pt-1 pb-3", completo && "px-4 pt-2 pb-5"),
           )}
         >
-          {/* Vacío en pantalla completa, los atajos bajan debajo del compositor, como las sugerencias de Consultas.
+          {/* Vacío en pantalla completa, los atajos bajan debajo del compositor.
               Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
           <div className={cn("flex w-full flex-col gap-2", hero && "max-w-2xl", completo && !hero && "mx-auto max-w-4xl")}>
             <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
@@ -483,7 +495,7 @@ function Bienvenida({
 }: {
   editable: boolean;
   hiloAparte: boolean;
-  /** En pantalla completa: sin orbe y con el título grande, como Consultas. */
+  /** En pantalla completa: sin orbe y con el título grande. */
   grande?: boolean;
 }) {
   return (

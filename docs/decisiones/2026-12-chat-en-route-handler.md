@@ -1,15 +1,19 @@
-# El chat del expediente corre en un route handler, no en Inngest
+# El chat de cartera corre en un route handler, no en Inngest
 
 **Fecha:** diciembre de 2026.
 
 ## Decisión
 
-El chat por proyecto (`POST /api/proyectos/[id]/chat`) llama al modelo desde un route handler con
-streaming, no desde una función de Inngest. Es una excepción a la regla "trabajo con IA o largo →
-Inngest". La otra es [la lectura del expediente al crear un proyecto](2026-12-lectura-expediente-en-route-handler.md).
+El chat de cartera de la página de inicio (`POST /api/chat`) llama al modelo desde un route
+handler con streaming, no desde una función de Inngest. Es una excepción a la regla "trabajo con IA
+o largo → Inngest". La otra es [la lectura del expediente al crear un proyecto](2026-12-lectura-expediente-en-route-handler.md).
 
-El chat de cartera de la página de inicio (`POST /api/chat`) sigue la misma decisión: es el mismo
-asistente sin proyecto, sobre todos.
+Dentro de un proyecto ya no hay chat aparte: Hugo contesta en los hilos del proyecto, que sí
+corren en Inngest y publican la respuesta en vivo por un canal (ver
+[los hilos con Hugo](../producto/agentes-de-fase.md)). Un hilo lo ve todo el equipo y Hugo puede
+cambiar el proyecto desde ahí, así que la respuesta tiene que quedar guardada aunque nadie tenga
+la pantalla abierta. Las consultas que cada persona tuvo en el chat de proyecto que había antes
+siguen guardadas en `mensajes_chat`, privadas y de solo lectura.
 
 ## Por qué
 
@@ -27,26 +31,19 @@ asistente sin proyecto, sobre todos.
 - **Fallos**: si el modelo no escribe nada, se guarda un aviso en lugar de una burbuja vacía, para
   que el historial no quede con un hueco.
 
-## Contexto completo, sin RAG
+## Contexto
 
-Cada turno manda el expediente entero (PDF e imágenes tal cual) con un punto de caché al final de
-los documentos y otro al final del historial. Un expediente cabe en el contexto del modelo (el
-límite de 30 MB por petición es el mismo de la evaluación), las respuestas ven todos los
-documentos a la vez y, desde la segunda pregunta, el expediente se relee del caché. RAG queda
-para cuando haga falta (ver [el plan de siguientes fases](../planes/2026-12-chat-expediente-siguientes-fases.md)).
-
-## Chat de cartera
-
-En vez del expediente, el primer mensaje lleva un resumen de cada proyecto (datos, estado en el
+El primer mensaje lleva un resumen de cada proyecto (datos, estado en el
 tablero, nombres de documentos y conteo de veredictos de la última evaluación vigente) y el índice
 de la biblioteca de todas las modalidades. El detalle de un proyecto se trae bajo demanda con la
-herramienta `consultarProyecto`. No lee el contenido de los documentos: para eso está el chat del
+herramienta `consultarProyecto`. No lee el contenido de los documentos: para eso están los hilos del
 proyecto. Sus conversaciones se guardan con `proyecto_id` nulo.
 
 ## Código
 
-- Rutas: `src/app/api/proyectos/[id]/chat/route.ts` y `src/app/api/chat/route.ts` (cartera)
+- Ruta: `src/app/api/chat/route.ts`
 - Respuesta y persistencia: `src/features/chat/server/responder.ts`
 - Contexto y herramientas de cartera: `src/features/chat/server/cartera.ts`
 - Esquema: `src/db/schema/conversaciones.ts`
-- Panel: `src/features/chat/components/chat-hugo.tsx`, y en el inicio `src/features/chat/components/chat-flotante.tsx`
+- Panel: `src/features/chat/components/chat-hugo.tsx`, dentro de `src/features/chat/components/chat-flotante.tsx`
+- Consultas anteriores de un proyecto: `src/features/chat/components/consultas-anteriores.tsx`

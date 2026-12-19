@@ -205,15 +205,6 @@ export function opcionesAnthropic({
 }
 
 /**
- * Si el proveedor activo respeta `toolChoice: "required"`. Claude con
- * razonamiento no lo admite y el SDK lo cambia a `auto` con una advertencia:
- * ahí hay que pedirlo en las instrucciones y comprobar después.
- */
-export function puedeExigirHerramienta(): boolean {
-  return env.IA_PROVEEDOR !== "anthropic";
-}
-
-/**
  * Muestreo sin azar para los agentes que dan veredictos: el mismo expediente
  * debe dar el mismo resultado. Solo fuera de Claude: los modelos de Claude
  * con `effort` pueden rechazar los parámetros de muestreo. Sin esto, el worker

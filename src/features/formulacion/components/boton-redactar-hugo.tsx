@@ -17,7 +17,7 @@ export function BotonRedactarHugo({ proyectoId }: { proyectoId: string }) {
     iniciar(async () => {
       try {
         await solicitarFormulacion({ proyectoId, indicaciones: null });
-        espacio?.abrirPanelHugo("agente");
+        espacio?.abrirPanelHugo();
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo iniciar la redacción. Intenta de nuevo.");
       }
@@ -29,7 +29,7 @@ export function BotonRedactarHugo({ proyectoId }: { proyectoId: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => espacio?.abrirPanelHugo("agente")}
+          onClick={() => espacio?.abrirPanelHugo()}
           disabled={pendiente}
           className={BOTON_AGENTE.secundario}
         >

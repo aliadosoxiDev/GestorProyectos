@@ -132,7 +132,7 @@ export function AgenteFase({
     }, 300);
   };
 
-  // Lo que se manda desde Consultas ("Llevar ajustes al agente") o con **Pedirle a Hugo** llega al compositor.
+  // Lo que se manda con **Pedirle a Hugo** desde el artefacto llega al compositor.
   const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
   useEffect(() => {
     if (!registrarReceptor || !deLaEtapa) return;
@@ -233,7 +233,7 @@ export function AgenteFase({
 
   const sinMensajes = items.length === 0 && !enviando;
   const atajos = sinMensajes && modo === "conversar" ? etapa.atajos : [];
-  // En pantalla completa se ve como Consultas: el hilo en una columna centrada
+  // En pantalla completa el hilo va en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
   const hero = completo && sinMensajes;
@@ -289,7 +289,7 @@ export function AgenteFase({
               : cn("px-3 pt-1 pb-3", completo && "px-4 pt-2 pb-5"),
           )}
         >
-          {/* Vacío en pantalla completa, lo de la etapa baja debajo del compositor, como las sugerencias de Consultas.
+          {/* Vacío en pantalla completa, lo de la etapa baja debajo del compositor.
               Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
           <div className={cn("flex w-full flex-col gap-2", hero && "max-w-2xl", completo && !hero && "mx-auto max-w-4xl")}>
             {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} centrada={hero} className={cn(hero && "order-4")} />}
@@ -388,7 +388,7 @@ function Bienvenida({
   deLaEtapa: boolean;
   cerrado: boolean;
   hiloAparte: boolean;
-  /** En pantalla completa: sin orbe y con el título grande, como Consultas. */
+  /** En pantalla completa: sin orbe y con el título grande. */
   grande?: boolean;
 }) {
   return (

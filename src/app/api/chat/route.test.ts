@@ -52,7 +52,7 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(200);
     expect(m.asegurarConversacion).toHaveBeenCalledWith(expect.objectContaining({ proyectoId: null, usuarioId: "usuario-1" }));
     expect(m.guardarMensaje).toHaveBeenCalledOnce();
-    expect(m.responder).toHaveBeenCalledWith(expect.objectContaining({ ambito: { tipo: "cartera" } }));
+    expect(m.responder).toHaveBeenCalledWith(expect.objectContaining({ conversacionId: expect.any(String), contexto: expect.objectContaining({ role: "user" }) }));
   });
 
   it("si no se puede leer la cartera no crea la conversación ni guarda la pregunta", async () => {

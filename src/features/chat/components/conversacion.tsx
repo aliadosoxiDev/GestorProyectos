@@ -1,17 +1,14 @@
-import { enlaceDocumento } from "@/features/conversaciones/documentos";
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, getToolName, isToolUIPart, type UIMessage } from "ai";
-import { ArrowRightIcon, SparklesIcon } from "lucide-react";
+import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
-import { leerPropuestaAccion, type PropuestaAccionEtapa } from "../acciones-etapa";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
 import { MAX_CARACTERES_PREGUNTA } from "../schemas";
 import { PromptBar } from "@/components/ui/prompt-bar";
-import { textosDe } from "../sugerencias";
+import { TEXTOS_CARTERA } from "../sugerencias";
+import { textoDe } from "../texto-mensaje";
 import { ESFUERZOS, type Esfuerzo, esfuerzoPorDefecto, type OpcionModelo } from "@/lib/esfuerzos";
 
 type EtiquetaEsfuerzo = keyof typeof ESFUERZOS;
@@ -25,39 +22,14 @@ function respondeDespuesDeConsultar(m: UIMessage) {
   return m.parts.slice(ultimaConsulta + 1).some((p) => p.type === "text" && sinLlamadasEscritas(p.text));
 }
 
-/** Texto de la respuesta. Los tramos entre consultas van en párrafos aparte. */
-const textoDe = (m: UIMessage) =>
-  m.parts
-    .flatMap((p) => {
-      if (isToolUIPart(p) && getToolName(p) === "generarDocumento" && p.state === "output-available") {
-        const enlace = enlaceDocumento(p.output);
-        return enlace ? [enlace] : [];
-      }
-      const texto = p.type === "text" ? sinLlamadasEscritas(p.text) : "";
-      return texto ? [texto] : [];
-    })
-    .join("\n\n");
-
-/** Tarjetas de acción hacia el agente de etapa propuestas durante el turno. */
-function propuestasDe(m: UIMessage): PropuestaAccionEtapa[] {
-  if (m.role !== "assistant") return [];
-  return m.parts.flatMap((p) => {
-    if (!isToolUIPart(p) || getToolName(p) !== "proponerAccionEtapa" || p.state !== "output-available") return [];
-    const propuesta = leerPropuestaAccion(p.output);
-    return propuesta ? [propuesta] : [];
-  });
-}
-
 /** Los errores de nuestra ruta ya vienen en español; los de red no. */
 function textoDeError(error: Error): string {
   const propio = error.message && !/^(failed|network|load failed)/i.test(error.message) && error.message.length < 300;
   return propio ? error.message : "No se pudo enviar la pregunta. Revisa tu conexión e intenta de nuevo.";
 }
 
+/** Una conversación del chat de cartera, en vivo. */
 export function Conversacion({
-  proyectoId,
-  tieneDocumentos,
-  etapa,
   conversacionId,
   mensajesIniciales,
   activa,
@@ -69,11 +41,7 @@ export function Conversacion({
   pantallaCompleta,
   onTieneMensajes,
   onOcupado,
-  onAplicarPropuesta,
 }: {
-  proyectoId: string | null;
-  tieneDocumentos: boolean;
-  etapa?: IdEtapa;
   conversacionId: string;
   mensajesIniciales: UIMessage[];
   /** La que se ve. Las demás siguen montadas solo para terminar su respuesta. */
@@ -86,10 +54,9 @@ export function Conversacion({
   pantallaCompleta: boolean;
   onTieneMensajes: (tiene: boolean) => void;
   onOcupado: (conversacionId: string, ocupado: boolean) => void;
-  onAplicarPropuesta?: (propuesta: PropuestaAccionEtapa) => void;
 }) {
   const final = useRef<HTMLDivElement>(null);
-  const textos = textosDe(proyectoId, tieneDocumentos, etapa);
+  const textos = TEXTOS_CARTERA;
   // Solo los niveles que distingue el modelo elegido.
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
@@ -169,27 +136,13 @@ export function Conversacion({
                   pantallaCompleta ? "text-2xl sm:text-3xl" : "text-xl",
                 )}
               >
-                {proyectoId ? "Consultas sobre el proyecto" : "¿Por dónde empezamos?"}
+                ¿Por dónde empezamos?
               </h3>
-              {proyectoId && (
-                <p className="mx-auto max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  {!tieneDocumentos
-                    ? etapa === "ideacion"
-                      ? "Pregunta sobre la idea, el territorio o la normativa. Para generar o ajustar el perfil MGA, usa la pestaña Agente ideador."
-                      : "Aún no hay documentos en el expediente. Puedes consultar la ficha del proyecto o la normativa."
-                    : etapa === "estructuracion"
-                      ? "Consulta requisitos faltantes, vigencia de soportes o riesgos. Para evaluar o decidir, usa la pestaña Agente evaluador."
-                      : etapa === "formulacion"
-                        ? "Consulta el documento técnico, vacíos u observaciones. Para redactar o ajustar, usa la pestaña Agente formulador."
-                        : "Consulta sobre la idea, los documentos cargados o la normativa. Para generar entregables, usa el agente de la etapa."}
-                </p>
-              )}
             </div>
           )}
 
           {messages.map((m, i) => {
             const texto = textoDe(m);
-            const propuestas = propuestasDe(m);
             if (m.role === "user") {
               return (
                 <div key={m.id} className="space-y-4">
@@ -213,7 +166,7 @@ export function Conversacion({
             }
             // Terminó sin escribir (por ejemplo, se cortó en medio de una búsqueda):
             // se dice en vez de dejar el turno en blanco, como queda guardado.
-            if (!texto && propuestas.length === 0) {
+            if (!texto) {
               // El turno en curso, o uno que falló y ya muestra su error abajo.
               if ((ocupado || error) && i === messages.length - 1) return null;
               return (
@@ -225,14 +178,7 @@ export function Conversacion({
             const escribiendo = status === "streaming" && i === messages.length - 1;
             return (
               <div key={m.id} className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
-                {texto && <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>}
-                {propuestas.map((propuesta, idx) => (
-                  <TarjetaAccionEtapa
-                    key={`${m.id}-${idx}`}
-                    propuesta={propuesta}
-                    onAplicar={onAplicarPropuesta}
-                  />
-                ))}
+                <MarkdownIA isAnimating={escribiendo}>{texto}</MarkdownIA>
               </div>
             );
           })}
@@ -307,44 +253,6 @@ export function Conversacion({
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Tarjeta generada desde el chat para llevar una solicitud o ajuste directo al agente de la etapa. */
-function TarjetaAccionEtapa({
-  propuesta,
-  onAplicar,
-}: {
-  propuesta: PropuestaAccionEtapa;
-  onAplicar?: (propuesta: PropuestaAccionEtapa) => void;
-}) {
-  return (
-    <div className="space-y-2 rounded-xl border border-blue-200/80 bg-blue-50/55 p-3 text-xs dark:border-blue-500/25 dark:bg-blue-950/25">
-      <div className="flex items-start gap-2">
-        <SparklesIcon className="mt-0.5 size-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden />
-        <div className="min-w-0 space-y-1">
-          <p className="font-semibold text-slate-900 dark:text-slate-100">{propuesta.titulo}</p>
-          <p className="leading-relaxed text-slate-600 dark:text-slate-300">{propuesta.resumen}</p>
-        </div>
-      </div>
-      {propuesta.indicaciones && (
-        <p className="max-h-28 overflow-y-auto rounded-lg border border-blue-200/70 bg-white/85 px-2.5 py-2 whitespace-pre-wrap text-[11px] leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
-          {propuesta.indicaciones}
-        </p>
-      )}
-      {onAplicar && (
-        <div className="flex justify-end pt-0.5">
-          <button
-            type="button"
-            onClick={() => onAplicar(propuesta)}
-            className="boton-marca inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
-          >
-            <span>{propuesta.etiquetaBoton}</span>
-            <ArrowRightIcon className="size-3" aria-hidden />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

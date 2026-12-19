@@ -40,7 +40,7 @@ export function Hora({ en }: { en: Date }) {
   );
 }
 
-/** Un turno de Hugo con la misma tipografía que sus respuestas en Consultas. */
+/** Un turno de Hugo con la misma tipografía que sus respuestas en el chat de cartera. */
 export function MensajeHugo({ children }: { children: ReactNode }) {
   return <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">{children}</div>;
 }
