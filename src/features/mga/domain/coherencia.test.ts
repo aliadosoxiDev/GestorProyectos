@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Dato, ModeloMga, ProductoMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
-import { hayObservacionesAltas, revisarCoherencia, type ContextoCoherencia } from "./coherencia";
+import { codigosDnp, hayObservacionesAltas, revisarCoherencia, type ContextoCoherencia, type ProductoDnp } from "./coherencia";
 
 const dato = (valor: number | null): Dato<number> => ({
   valor,
@@ -104,5 +104,55 @@ describe("revisarCoherencia", () => {
   it("ordena de la más grave a la más leve", () => {
     const m = modelo({ ident: { problema: { enunciado: "", magnitud: { ...dato(null), valor: null } } }, productos: [{ ...producto, indicadores: [] }] });
     expect(revisarCoherencia(m, contexto).map((o) => o.severidad)).toEqual(["alta", "media"]);
+  });
+});
+
+describe("revisarCoherencia con el catálogo del DNP", () => {
+  const sedes: ProductoDnp = {
+    codigo: "2201006",
+    nombre: "Infraestructura educativa dotada",
+    vigente: true,
+    indicadores: [
+      { codigo: "220100600", nombre: "Sedes dotadas", principal: true },
+      { codigo: "220100601", nombre: "Ambientes dotados", principal: false },
+    ],
+  };
+  const catalogo = new Map([[sedes.codigo, sedes]]);
+  const conCodigo = { ...producto, codigoDnp: "2201006", indicadores: [{ ...producto.indicadores[0], codigoDnp: "220100600" }] };
+  const conCatalogo = (p: ProductoMga) => revisarCoherencia(modelo({ productos: [p] }), { ...contexto, catalogo });
+
+  it("un producto con su código y su indicador principal no deja observaciones", () => {
+    expect(conCatalogo(conCodigo)).toEqual([]);
+  });
+
+  it("sin catálogo consultado no revisa los códigos", () => {
+    expect(codigos(modelo({ productos: [producto] }), { ...contexto, catalogo: null })).toEqual([]);
+  });
+
+  it("marca el producto sin código y el código que no existe", () => {
+    expect(conCatalogo(producto).map((o) => o.codigo)).toEqual(["producto_sin_codigo"]);
+    const inexistente = conCatalogo({ ...conCodigo, codigoDnp: "9999999" });
+    expect(inexistente.map((o) => [o.codigo, o.severidad])).toEqual([["codigo_producto_inexistente", "alta"]]);
+  });
+
+  it("marca el producto que ya no está vigente", () => {
+    const viejo = new Map([[sedes.codigo, { ...sedes, vigente: false }]]);
+    expect(codigos(modelo({ productos: [conCodigo] }), { ...contexto, catalogo: viejo })).toEqual(["codigo_producto_no_vigente"]);
+  });
+
+  it("marca el indicador sin código, el de otro producto y la falta del principal", () => {
+    const p = {
+      ...conCodigo,
+      indicadores: [
+        { ...producto.indicadores[0], id: "i1", codigoDnp: null },
+        { ...producto.indicadores[0], id: "i2", codigoDnp: "220200100" },
+        { ...producto.indicadores[0], id: "i3", codigoDnp: "220100601" },
+      ],
+    };
+    expect(conCatalogo(p).map((o) => o.codigo)).toEqual(["indicador_sin_codigo", "indicador_ajeno_al_producto", "sin_indicador_principal"]);
+  });
+
+  it("junta los códigos que usa el modelo, sin repetir", () => {
+    expect(codigosDnp(modelo({ productos: [conCodigo, { ...conCodigo, id: "p2" }, producto] }))).toEqual(["2201006"]);
   });
 });

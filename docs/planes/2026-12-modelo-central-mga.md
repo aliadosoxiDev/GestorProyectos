@@ -261,15 +261,17 @@ Cada fase deja algo usable y se puede detener ahí.
   a la del cronograma (`cronogramaId`). Los bloques de preparación, evaluación y programación que
   llegan en las fases 6 y 7, y la afectación OXI-R de la fase 5, todavía no están en el tipo. La
   foto se toma al declarar listo y al radicar. La de aprobar la formulación queda para la fase 4.
-- **Fase 2, en curso desde el 18 de diciembre de 2026.** Hechas la coherencia
-  (`features/mga/domain/coherencia.ts`) y la elegibilidad (`features/elegibilidad/`), con sus
-  controles de radicación (ver [Modelo MGA](../producto/modelo-mga.md#coherencia)). Falta el
-  catálogo del DNP: el equipo entrega el Excel vigente, porque dnp.gov.co no se pudo descargar
-  desde aquí. Diferencias con lo escrito arriba:
+- **Fase 2, hecha el 18 de diciembre de 2026.** Coherencia (`features/mga/domain/coherencia.ts`),
+  catálogo del DNP en la base con sus comprobaciones de código y elegibilidad
+  (`features/elegibilidad/`), con sus controles de radicación (ver
+  [Modelo MGA](../producto/modelo-mga.md#coherencia)). El catálogo es el Excel oficial del DNP con
+  fecha de descarga del 14 de abril de 2025, que entregó el equipo. Diferencias con lo escrito arriba:
   - **La coherencia avisa y no bloquea.** Hasta la fase 3 nadie puede atar un producto a su
     objetivo ni fijar un indicador, y el armado solo ata cuando no hay duda, así que casi todo
     proyecto tendría observaciones sin salida. `MODELO_BLOQUEA` en
     `features/radicacion/domain/controles.ts` se enciende con la edición del modelo.
+  - **Los códigos del catálogo no son un control aparte.** Un código que no existe es una
+    observación alta de la coherencia y entra en el mismo control, **Modelo MGA coherente**.
   - **La validación del documento todavía no recibe la coherencia del modelo** y el validador sigue
     juzgando la cadena de valor en la prosa: la cadena del documento es texto y no sale del modelo
     hasta la fase 4. Sí recibe la elegibilidad, y el validador dejó de juzgar si el territorio y la
@@ -299,8 +301,8 @@ piloto.
   pero decide la cartera real.
 - ¿Qué proporción de la cartera actual es OXI-R? Si es la mayoría, la fase 5 va justo después de
   la 1.
-- ¿Cada cuánto se actualiza el catálogo de productos e indicadores del DNP? El equipo entrega el
-  Excel vigente para la primera carga.
+- ¿Cada cuánto se actualiza el catálogo de productos e indicadores del DNP? La carga es del 14 de
+  abril de 2025 y el Excel dice que los cambios posteriores solo se ven en las plataformas.
 - ¿Se carga el listado de municipios de la UNGRD para Reconstrucción? Con él, la elegibilidad
   territorial de OXI-R deja de quedar siempre por sustentar.
 - ¿Qué parámetros de evaluación del DNP rigen hoy y qué método (costo-beneficio o

@@ -13,7 +13,7 @@ import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad";
 import { dictamenFavorable, dictamenVigente, formulacionEnProceso, PEDIDO_OBSERVACIONES_DOCUMENTO } from "@/features/formulacion/domain/estados";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
-import { revisarCoherencia } from "@/features/mga/domain/coherencia";
+import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coherencia";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 
 /**
@@ -73,6 +73,8 @@ export type InsumosRadicacion = {
   costoEstimado: string | null;
   /** El modelo MGA vigente, o null si no se ha armado. */
   modelo: ModeloMga | null;
+  /** Los productos del catálogo del DNP con los códigos que usa el modelo. */
+  catalogoDnp: ReadonlyMap<string, ProductoDnp>;
 };
 
 export type RevisionRadicacion = { controles: ControlRadicacion[]; bloqueos: ControlRadicacion[] };
@@ -226,7 +228,7 @@ function controlElegibilidad({ proyecto }: InsumosRadicacion): ControlRadicacion
   };
 }
 
-function controlModelo({ modelo, proyecto, presupuesto }: InsumosRadicacion): ControlRadicacion {
+function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Modelo MGA coherente";
   const aviso = !MODELO_BLOQUEA;
   const nota = aviso ? " Por ahora no impide declararlo listo." : "";
@@ -240,7 +242,7 @@ function controlModelo({ modelo, proyecto, presupuesto }: InsumosRadicacion): Co
       resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
     };
   }
-  const altas = revisarCoherencia(modelo, { municipios: proyecto.municipios, presupuesto: presupuesto?.presupuesto ?? null }).filter(
+  const altas = revisarCoherencia(modelo, { municipios: proyecto.municipios, presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
     (o) => o.severidad === "alta",
   );
   if (altas.length > 0) {
@@ -254,5 +256,10 @@ function controlModelo({ modelo, proyecto, presupuesto }: InsumosRadicacion): Co
       resuelve: "El equipo revisa la coherencia en la sección Modelo MGA.",
     };
   }
-  return { codigo: "modelo_mga", titulo, cumple: true, detalle: "Cada causa tiene su objetivo, cada objetivo su producto y la población no se contradice." };
+  return {
+    codigo: "modelo_mga",
+    titulo,
+    cumple: true,
+    detalle: "Cada causa tiene su objetivo, cada objetivo su producto, los códigos existen en el catálogo del DNP y la población no se contradice.",
+  };
 }

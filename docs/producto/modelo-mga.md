@@ -75,9 +75,27 @@ encima de la identificación.
 | Indicador sin meta | media |
 | Falta la población objetivo, o los beneficiarios de los sitios suman más que ella | media |
 
-Las de código de producto e indicador del DNP llegan con el catálogo. Entran en los controles de
+Con el catálogo del DNP se suman las de código: producto sin código (media), código que no existe
+(alta), producto que ya no está vigente (media), indicador sin código o que no es de su producto
+(media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
 radicación como **Modelo MGA coherente**, que por ahora solo avisa: mientras el modelo no se pueda
 editar, un producto que el armado no supo atar a su objetivo no tiene cómo corregirse.
+
+## Catálogo del DNP
+
+El catálogo de productos de la MGA vive en `catalogo_productos_dnp` y `catalogo_indicadores_dnp`
+(`db/schema/catalogo-dnp.ts`): sector, programa, producto con su descripción y cómo se mide, si es
+nacional o territorial, las tipologías de la MGA donde está activo y sus indicadores, con el
+principal marcado. La versión es la fecha de descarga que trae el Excel. Hoy está cargada la del 14
+de abril de 2025: 4.927 productos y 11.087 indicadores.
+
+Para actualizarlo:
+
+1. Descargar el Excel del catálogo de productos desde la página de catálogos del DNP.
+2. `pnpm catalogo-dnp:actualizar <ruta del Excel>` lo convierte en `contenido/catalogo-dnp.json`.
+   Falla si cambió el formato de las columnas o un código no tiene la forma esperada.
+3. `pnpm db:seed` (y `pnpm db:seed:prod`) pone al día los códigos. Lo que ya no viene queda como no
+   vigente y no se borra, porque un modelo pudo haberlo usado.
 
 ## Elegibilidad
 

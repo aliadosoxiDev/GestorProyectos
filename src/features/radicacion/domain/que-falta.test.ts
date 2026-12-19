@@ -44,6 +44,7 @@ const enOrden: InsumosQueFalta = {
   },
   costoEstimado: null,
   modelo: null,
+  catalogoDnp: new Map(),
   idea: { estado: "aprobada", validacion: { pasa: true } },
   documentos: 3,
 };

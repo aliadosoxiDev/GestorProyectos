@@ -1,6 +1,7 @@
 /**
- * Carga inicial del catálogo de requisitos desde contenido/requisitos/*.json y crea
- * el bucket privado de documentos si no existe. Cada archivo es la lista de una
+ * Carga inicial del catálogo de requisitos desde contenido/requisitos/*.json, carga
+ * el catálogo de productos del DNP desde contenido/catalogo-dnp.json y crea el
+ * bucket privado de documentos si no existe. Cada archivo es la lista de una
  * modalidad y una fase, y se carga una vez por cada opción de vinculación que
  * declara.
  *
@@ -14,6 +15,7 @@
  * Se ejecuta a través de `scripts/con-entorno.ts`, que valida DB_ENVIRONMENT.
  */
 import { readdir, readFile } from "node:fs/promises";
+import { and, ne, sql } from "drizzle-orm";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
@@ -73,6 +75,7 @@ async function main() {
       console.log(`✓ ${archivo}: ${nuevos.length} de ${filas.length} requisitos nuevos (${modalidad}, ${opcion}, ${fase})`);
     }
   }
+  await cargarCatalogoDnp(db);
   await client.end();
 
   const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "documentos";
@@ -91,6 +94,72 @@ async function main() {
     if (error) throw error;
     console.log(`✓ Bucket privado "${bucket}" creado (archivos hasta ${limite})`);
   }
+}
+
+const catalogoDnpSchema = z.object({
+  version: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  productos: z.array(
+    z.object({
+      codigo: z.string().regex(/^\d{7}$/),
+      sector: z.string(),
+      sectorNombre: z.string(),
+      programa: z.string(),
+      programaNombre: z.string(),
+      nombre: z.string().min(1),
+      descripcion: z.string(),
+      medidoA: z.string(),
+      nacional: z.boolean(),
+      territorial: z.boolean(),
+      tipologias: z.array(z.string()),
+    }),
+  ),
+  indicadores: z.array(
+    z.object({ codigo: z.string().regex(/^\d{9}$/), productoCodigo: z.string(), nombre: z.string().min(1), unidad: z.string(), principal: z.boolean() }),
+  ),
+});
+
+/**
+ * El catálogo del DNP no se edita en la app: cada carga pone al día los
+ * códigos que trae y deja como no vigentes los que ya no vienen, sin
+ * borrarlos (un modelo pudo haberlos usado).
+ */
+async function cargarCatalogoDnp(db: ReturnType<typeof drizzle<typeof schema>>) {
+  const { version, productos, indicadores } = catalogoDnpSchema.parse(
+    JSON.parse(await readFile(path.join(process.cwd(), "contenido/catalogo-dnp.json"), "utf8")),
+  );
+  const LOTE = 1000;
+  const actualizar = (columnas: string[]) =>
+    Object.fromEntries(columnas.map((c) => [c, sql.raw(`excluded.${c.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`)}`)]));
+
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < productos.length; i += LOTE) {
+      await tx
+        .insert(schema.catalogoProductosDnp)
+        .values(productos.slice(i, i + LOTE).map((p) => ({ ...p, version, vigente: true })))
+        .onConflictDoUpdate({
+          target: schema.catalogoProductosDnp.codigo,
+          set: { ...actualizar(["sector", "sectorNombre", "programa", "programaNombre", "nombre", "descripcion", "medidoA", "nacional", "territorial", "tipologias", "version", "vigente"]), updatedAt: new Date() },
+        });
+    }
+    for (let i = 0; i < indicadores.length; i += LOTE) {
+      await tx
+        .insert(schema.catalogoIndicadoresDnp)
+        .values(indicadores.slice(i, i + LOTE).map((ind) => ({ ...ind, version, vigente: true })))
+        .onConflictDoUpdate({
+          target: schema.catalogoIndicadoresDnp.codigo,
+          set: { ...actualizar(["productoCodigo", "nombre", "unidad", "principal", "version", "vigente"]), updatedAt: new Date() },
+        });
+    }
+    await tx
+      .update(schema.catalogoProductosDnp)
+      .set({ vigente: false })
+      .where(and(ne(schema.catalogoProductosDnp.version, version), sql`${schema.catalogoProductosDnp.vigente}`));
+    await tx
+      .update(schema.catalogoIndicadoresDnp)
+      .set({ vigente: false })
+      .where(and(ne(schema.catalogoIndicadoresDnp.version, version), sql`${schema.catalogoIndicadoresDnp.vigente}`));
+  });
+  console.log(`✓ Catálogo del DNP ${version}: ${productos.length} productos y ${indicadores.length} indicadores vigentes`);
 }
 
 main().catch((e) => {

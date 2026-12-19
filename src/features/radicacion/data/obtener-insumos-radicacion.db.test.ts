@@ -29,6 +29,7 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
       idea: null,
       documentos: 0,
       modelo: null,
+      catalogoDnp: new Map(),
     });
   });
 

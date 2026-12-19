@@ -43,6 +43,7 @@ const enOrden: InsumosRadicacion = {
   },
   costoEstimado: null,
   modelo: null,
+  catalogoDnp: new Map(),
 };
 
 const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqueos.map((b) => b.codigo);

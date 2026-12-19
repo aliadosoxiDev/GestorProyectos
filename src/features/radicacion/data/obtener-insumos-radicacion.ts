@@ -2,6 +2,8 @@ import "server-only";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { documentos, evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
+import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
+import { codigosDnp } from "@/features/mga/domain/coherencia";
 import type { InsumosQueFalta } from "../domain/que-falta";
 
 /**
@@ -49,6 +51,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
   ]);
   if (!proyecto) return null;
 
+  const catalogoDnp = await obtenerProductosDnp(modelo ? codigosDnp(modelo.modelo) : []);
   const incumplidos = evaluacion
     ? await db
         .select({ codigo: resultadosRequisito.codigo, nombre: resultadosRequisito.nombre })
@@ -80,5 +83,6 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     idea: ultimaIdea ? { estado: ultimaIdea.estado, validacion: ultimaIdea.validacion ? { pasa: ultimaIdea.validacion.pasa } : null } : null,
     documentos: expediente?.n ?? 0,
     modelo: modelo?.modelo ?? null,
+    catalogoDnp,
   };
 }

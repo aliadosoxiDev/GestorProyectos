@@ -11,7 +11,8 @@ import type { Presupuesto } from "@/db/schema/presupuestos";
  * coherencia). `revisarReferencias` ya garantiza que ningún id cuelga: aquí
  * se juzga lo que falta, no lo que está roto.
  *
- * Las de código de producto e indicador del DNP llegan con el catálogo.
+ * Los códigos de producto e indicador se comprueban contra el catálogo del
+ * DNP cuando se consultó (`catalogo` no es null).
  */
 
 export type CodigoCoherencia =
@@ -31,7 +32,21 @@ export type CodigoCoherencia =
   | "sitio_fuera_del_proyecto"
   | "sin_poblacion_objetivo"
   | "objetivo_supera_afectada"
-  | "beneficiarios_superan_objetivo";
+  | "beneficiarios_superan_objetivo"
+  | "producto_sin_codigo"
+  | "codigo_producto_inexistente"
+  | "codigo_producto_no_vigente"
+  | "indicador_sin_codigo"
+  | "indicador_ajeno_al_producto"
+  | "sin_indicador_principal";
+
+/** Un producto del catálogo del DNP con sus indicadores, como lo consulta `obtenerProductosDnp`. */
+export type ProductoDnp = {
+  codigo: string;
+  nombre: string;
+  vigente: boolean;
+  indicadores: { codigo: string; nombre: string; principal: boolean }[];
+};
 
 export type ObservacionModelo = {
   codigo: CodigoCoherencia;
@@ -47,13 +62,30 @@ export type ContextoCoherencia = {
   /** Municipios de la ficha del proyecto. Vacío si cubre todo el departamento. */
   municipios: readonly string[];
   presupuesto: Presupuesto | null;
+  /**
+   * Los productos del catálogo del DNP con los códigos que usa el modelo
+   * (`codigosDnp`). Un código que no está no existe en el catálogo. Null si
+   * no se consultó: no se comprueban los códigos.
+   */
+  catalogo?: ReadonlyMap<string, ProductoDnp> | null;
 };
+
+/** Los códigos de producto del DNP que usa el modelo, para consultarlos en el catálogo. */
+export function codigosDnp(modelo: ModeloMga): string[] {
+  return [...new Set(modelo.preparacion.productos.flatMap((p) => (p.codigoDnp ? [p.codigoDnp] : [])))];
+}
 
 const ORDEN: Record<SeveridadObservacion, number> = { alta: 0, media: 1, baja: 2 };
 
 /** Las observaciones del modelo, de la más grave a la más leve. Vacío si es coherente. */
 export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherencia): ObservacionModelo[] {
-  const observaciones = [...identificacion(modelo), ...cadenaDeValor(modelo, contexto), ...sitios(modelo, contexto), ...poblacion(modelo)];
+  const observaciones = [
+    ...identificacion(modelo),
+    ...cadenaDeValor(modelo, contexto),
+    ...(contexto.catalogo ? codigosDelCatalogo(modelo, contexto.catalogo) : []),
+    ...sitios(modelo, contexto),
+    ...poblacion(modelo),
+  ];
   return observaciones.sort((a, b) => ORDEN[a.severidad] - ORDEN[b.severidad]);
 }
 
@@ -131,6 +163,45 @@ function cadenaDeValor({ identificacion: ident, preparacion }: ModeloMga, { pres
     if (!costeados.has(c.id)) {
       resultado.push(
         obs("componente_sin_producto", "media", `El componente "${c.nombre}" del presupuesto no corresponde a ningún producto.`, "Volver a armar el modelo o atar el componente a su producto.", c.id),
+      );
+    }
+  }
+  return resultado;
+}
+
+function codigosDelCatalogo({ preparacion }: ModeloMga, catalogo: ReadonlyMap<string, ProductoDnp>): ObservacionModelo[] {
+  const resultado: ObservacionModelo[] = [];
+  for (const p of preparacion.productos) {
+    if (!p.codigoDnp) {
+      resultado.push(obs("producto_sin_codigo", "media", `El producto "${p.nombre}" no tiene código del catálogo del DNP.`, "Elegir el producto del catálogo que corresponde.", p.id));
+      continue;
+    }
+    const delCatalogo = catalogo.get(p.codigoDnp);
+    if (!delCatalogo) {
+      resultado.push(
+        obs("codigo_producto_inexistente", "alta", `El código ${p.codigoDnp} del producto "${p.nombre}" no existe en el catálogo del DNP.`, "Corregir el código con el catálogo vigente.", p.id),
+      );
+      continue;
+    }
+    if (!delCatalogo.vigente) {
+      resultado.push(
+        obs("codigo_producto_no_vigente", "media", `El producto ${p.codigoDnp} (${delCatalogo.nombre}) ya no está en el catálogo vigente.`, "Cambiarlo por el producto que lo reemplaza en el catálogo.", p.id),
+      );
+    }
+    const propios = new Map(delCatalogo.indicadores.map((i) => [i.codigo, i]));
+    for (const i of p.indicadores) {
+      if (!i.codigoDnp) {
+        resultado.push(obs("indicador_sin_codigo", "media", `El indicador "${i.nombre}" no tiene código del catálogo.`, `Elegir uno de los indicadores del producto ${p.codigoDnp}.`, i.id));
+      } else if (!propios.has(i.codigoDnp)) {
+        resultado.push(
+          obs("indicador_ajeno_al_producto", "media", `El indicador ${i.codigoDnp} no es del producto ${p.codigoDnp} en el catálogo.`, `Elegir uno de los indicadores del producto ${p.codigoDnp}.`, i.id),
+        );
+      }
+    }
+    const principal = delCatalogo.indicadores.find((i) => i.principal);
+    if (principal && p.indicadores.length > 0 && !p.indicadores.some((i) => i.codigoDnp === principal.codigo)) {
+      resultado.push(
+        obs("sin_indicador_principal", "media", `El producto "${p.nombre}" no lleva su indicador principal (${principal.codigo}, ${principal.nombre}).`, "Agregar el indicador principal del catálogo.", p.id),
       );
     }
   }

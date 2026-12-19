@@ -2,8 +2,9 @@ import "server-only";
 import { listarVersionesModeloMga } from "../data/listar-versiones-modelo-mga";
 import { obtenerFuentesModelo } from "../data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "../data/obtener-modelo-mga";
+import { obtenerProductosDnp } from "../data/obtener-productos-dnp";
 import { fuentesCambiaron, fuentesDe, hayFuentes } from "../domain/armado";
-import { revisarCoherencia } from "../domain/coherencia";
+import { codigosDnp, revisarCoherencia } from "../domain/coherencia";
 
 /**
  * Lo que muestra el panel del modelo: el modelo vigente, sus fotos, si hay de
@@ -16,13 +17,18 @@ export async function obtenerVistaModelo(proyectoId: string) {
     obtenerFuentesModelo(proyectoId),
     listarVersionesModeloMga(proyectoId),
   ]);
+  const catalogo = fila ? await obtenerProductosDnp(codigosDnp(fila.modelo)) : null;
   return {
     fila,
     versiones,
     hayFuentes: fuentes ? hayFuentes(fuentes) : false,
     desactualizado: Boolean(fila && fuentes && fuentesCambiaron(fila.fuentes, fuentesDe(fuentes))),
     coherencia: fila
-      ? revisarCoherencia(fila.modelo, { municipios: fuentes?.proyecto.municipios ?? [], presupuesto: fuentes?.presupuesto?.presupuesto ?? null })
+      ? revisarCoherencia(fila.modelo, {
+          municipios: fuentes?.proyecto.municipios ?? [],
+          presupuesto: fuentes?.presupuesto?.presupuesto ?? null,
+          catalogo,
+        })
       : [],
   };
 }

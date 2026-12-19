@@ -44,6 +44,7 @@
     "indices:actualizar": "tsx scripts/indices-dane.ts",
     "acuerdos:actualizar": "tsx scripts/acuerdos-marco.ts",
     "precios-unitarios:actualizar": "tsx scripts/precios-unitarios.ts",
+    "catalogo-dnp:actualizar": "tsx scripts/catalogo-dnp.ts",
     "test:db": "vitest run --config vitest.db.config.mts",
     "eval:recuperacion": "EVAL_DETALLE=1 vitest run src/features/referencia/server/buscar-en-biblioteca.evaluacion.test.ts --silent=false",
     "eval:investigacion": "tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/evaluar-investigacion.ts",

@@ -24,6 +24,7 @@ export * from "./formatos";
 export * from "./certificados";
 export * from "./presupuestos";
 export * from "./modelos-mga";
+export * from "./catalogo-dnp";
 export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./criterios";
