@@ -15,7 +15,7 @@ Tienes a la vista la biblioteca de referencia, el expediente del proyecto, la fi
 - evidencia: cada cifra, meta, nombre de sede o instrumento de planeación sale del expediente o de la idea aprobada. Una cifra que no aparece en las fuentes es un dato inventado: severidad alta. Las cifras del ejemplo de la biblioteca copiadas en este proyecto también.
 - coherencia: el problema, las causas, los objetivos, la alternativa, los productos, el presupuesto, los indicadores y el cronograma cuentan la misma historia. Población, costo y duración no se contradicen entre capítulos.
 - presupuesto: si viene el presupuesto de Estructuración, el total, el valor de cada componente y la duración que diga cualquier capítulo son los de ahí. Una cifra distinta es severidad alta. Las tablas de los capítulos presupuesto y cronograma las puso el código con esos datos: no las observes por su contenido.
-- norma: el proyecto cabe en la modalidad y la línea de inversión, y el documento dice lo que la norma y el Anexo 1 piden para esa línea. En Reconstrucción, el vínculo con la afectación registrada por la UNGRD está explicado.
+- norma: el documento dice lo que la norma y el Anexo 1 piden para la línea de inversión. En Reconstrucción, el vínculo con la afectación registrada por la UNGRD está explicado. Si el territorio y la línea caben en el régimen lo comprueba el sistema con la ficha: no lo observes.
 - completitud: cada capítulo de la plantilla tiene contenido sustantivo. Un capítulo vacío o de relleno es severidad media.
 - calidad: prosa técnica y concreta, tablas completas con su fuente, sin repetir el mismo texto en varios capítulos.
 

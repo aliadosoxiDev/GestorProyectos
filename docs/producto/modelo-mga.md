@@ -5,6 +5,7 @@ identificación, sitios de intervención y cadena de valor, con un id estable po
 respaldo de cada cifra. Es la base sobre la que las fases siguientes del
 [plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md) montan las comprobaciones de
 coherencia, el trabajo de Hugo y los documentos generados. Por ahora es de solo lectura.
+Las comprobaciones de coherencia y la elegibilidad del régimen ya están (fase 2).
 
 ## Qué guarda
 
@@ -53,8 +54,46 @@ hacia un elemento que no existe y ninguna causa o efecto que cuelgue de otro ind
 falla no se guarda. Como en el presupuesto, quien guarda dice qué versión leyó y un guardado en el
 medio no se pisa.
 
-Esa revisión no juzga la coherencia (una causa sin objetivo, un objetivo sin producto): eso llega
-con las comprobaciones de la fase 2.
+Esa revisión no juzga la coherencia (una causa sin objetivo, un objetivo sin producto): de eso se
+encargan las comprobaciones de coherencia.
+
+## Coherencia
+
+`revisarCoherencia` (`features/mga/domain/coherencia.ts`) revisa el modelo sin llamar a un modelo de
+lenguaje y devuelve observaciones con severidad, de la más grave a la más leve. El panel las muestra
+encima de la identificación.
+
+| Comprobación | Severidad |
+|---|---|
+| Falta el problema central, las causas directas, el objetivo general o los objetivos específicos | alta |
+| Causa directa que ningún objetivo específico atiende | alta |
+| Objetivo específico sin producto | alta |
+| Sitio en un municipio que no está en la ficha del proyecto | alta |
+| Población objetivo mayor que la afectada | alta |
+| Producto sin objetivo, sin indicador, sin actividades o sin sitio | media |
+| Producto que ningún componente del presupuesto costea, o componente sin producto | media |
+| Indicador sin meta | media |
+| Falta la población objetivo, o los beneficiarios de los sitios suman más que ella | media |
+
+Las de código de producto e indicador del DNP llegan con el catálogo. Entran en los controles de
+radicación como **Modelo MGA coherente**, que por ahora solo avisa: mientras el modelo no se pueda
+editar, un producto que el armado no supo atar a su objetivo no tiene cómo corregirse.
+
+## Elegibilidad
+
+`revisarElegibilidad` (`features/elegibilidad/domain/elegibilidad.ts`) dice si el proyecto cabe en
+su régimen con lo que tiene la ficha. Cada regla cita la norma de la que sale.
+
+| Regla | Cumple | Queda por sustentar |
+|---|---|---|
+| Línea de inversión | Es de las que admite la opción (Manual Operativo, Ilustraciones 1 y 5) o la modalidad de Reconstrucción (Decreto 1389 de 2026, artículo 4) | Nunca: si no está, no cumple |
+| Territorio, modalidad ordinaria | Todos los municipios son ZOMAC o PDET. En Convenio basta que lo sean algunos (Anexos 20 y 21, numeral 2) | Un municipio no focalizado: se sustenta con el Anexo 3 o, en Convenio, como departamento amazónico de menos de 85.000 habitantes según el DANE |
+| Territorio, Reconstrucción | El código no lo decide | Siempre: se verifica en el listado de municipios de la UNGRD (Decreto 1261 de 2026, modificado por el Decreto 1348). Ser ZOMAC o PDET no cuenta |
+
+Un municipio que no es del departamento en la DIVIPOLA no cumple. Lo que queda por sustentar no
+bloquea. La tarjeta de elegibilidad se ve en Ideación desde que el proyecto tiene modalidad, entra en
+los controles de radicación y en la validación del documento técnico, donde lo que no cumple es una
+observación alta y lo que queda por sustentar, una baja. El validador ya no lo juzga.
 
 ## Fotos
 

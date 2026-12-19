@@ -1,18 +1,22 @@
 import "server-only";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, evaluaciones, formulaciones, ideaciones, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
+import { documentos, evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
 import type { InsumosQueFalta } from "../domain/que-falta";
 
 /**
  * Lo que revisan los controles de radicación y `queFalta`: la última
  * formulación, la última evaluación con sus obligatorios que no cumplen, el
- * presupuesto, el costo estimado de la idea aprobada, la última ideación y
- * cuántos documentos tiene el expediente. Null si el proyecto no existe.
+ * presupuesto, el costo estimado de la idea aprobada, la última ideación,
+ * cuántos documentos tiene el expediente y el modelo MGA. Null si el proyecto
+ * no existe.
  */
 export async function obtenerInsumosRadicacion(proyectoId: string): Promise<InsumosQueFalta | null> {
-  const [proyecto, formulacion, evaluacion, presupuesto, idea, ultimaIdea, [expediente]] = await Promise.all([
-    db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId), columns: { estado: true, opcion: true, fase: true } }),
+  const [proyecto, formulacion, evaluacion, presupuesto, idea, ultimaIdea, [expediente], modelo] = await Promise.all([
+    db.query.proyectos.findFirst({
+      where: eq(proyectos.id, proyectoId),
+      columns: { estado: true, modalidad: true, opcion: true, fase: true, lineaInversion: true, departamento: true, municipios: true },
+    }),
     db.query.formulaciones.findFirst({
       where: eq(formulaciones.proyectoId, proyectoId),
       orderBy: [desc(formulaciones.createdAt)],
@@ -41,6 +45,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
       .select({ n: count() })
       .from(documentos)
       .where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn), isNotNull(documentos.versionActualId))),
+    db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId), columns: { modelo: true } }),
   ]);
   if (!proyecto) return null;
 
@@ -60,12 +65,20 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
 
   return {
     estado: proyecto.estado,
-    proyecto: { opcion: proyecto.opcion, fase: proyecto.fase },
+    proyecto: {
+      modalidad: proyecto.modalidad,
+      opcion: proyecto.opcion,
+      fase: proyecto.fase,
+      lineaInversion: proyecto.lineaInversion,
+      departamento: proyecto.departamento,
+      municipios: proyecto.municipios,
+    },
     formulacion: formulacion ?? null,
     evaluacion: evaluacion ? { estado: evaluacion.estado, obligatoriosIncumplidos: incumplidos.map((r) => `${r.codigo} ${r.nombre}`) } : null,
     presupuesto: presupuesto ?? null,
     costoEstimado: idea?.perfil?.costoEstimado?.rango ?? null,
     idea: ultimaIdea ? { estado: ultimaIdea.estado, validacion: ultimaIdea.validacion ? { pasa: ultimaIdea.validacion.pasa } : null } : null,
     documentos: expediente?.n ?? 0,
+    modelo: modelo?.modelo ?? null,
   };
 }

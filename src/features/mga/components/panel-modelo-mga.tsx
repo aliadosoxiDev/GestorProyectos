@@ -1,6 +1,8 @@
-import { CircleAlert } from "lucide-react";
+import { CheckCircle2, CircleAlert } from "lucide-react";
+import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { Dato, ModeloMga, NodoArbolMga, ProductoMga, Respaldo } from "@/db/schema/modelos-mga";
 import { formatoFechaCorta } from "@/lib/formato";
+import type { ObservacionModelo } from "../domain/coherencia";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
 import { BotonArmarModelo } from "./boton-armar-modelo";
 
@@ -67,6 +69,7 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
         {editable && <BotonArmarModelo proyectoId={proyectoId} primeraVez={false} />}
       </div>
 
+      <Coherencia observaciones={vista.coherencia} />
       <Identificacion modelo={modelo} />
       <Sitios modelo={modelo} />
       <CadenaValor modelo={modelo} />
@@ -82,6 +85,47 @@ function fuentesTexto(fuentes: { ideacionId: string | null; formulacionId: strin
   ].filter((p): p is string => Boolean(p));
   if (partes.length === 0) return "lo que había";
   return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+}
+
+const SEVERIDAD: Record<SeveridadObservacion, { texto: string; color: string }> = {
+  alta: { texto: "Grave", color: "text-red-600 dark:text-red-400" },
+  media: { texto: "Media", color: "text-amber-600 dark:text-amber-400" },
+  baja: { texto: "Leve", color: "text-slate-400 dark:text-slate-500" },
+};
+
+/** Lo que dicen las comprobaciones de coherencia, de la más grave a la más leve. */
+function Coherencia({ observaciones }: { observaciones: ObservacionModelo[] }) {
+  if (observaciones.length === 0) {
+    return (
+      <div className={`${TARJETA} flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300`}>
+        <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        Coherente: cada causa tiene su objetivo, cada objetivo su producto y la población no se contradice.
+      </div>
+    );
+  }
+  const graves = observaciones.filter((o) => o.severidad === "alta").length;
+  return (
+    <div className={`${TARJETA} space-y-3`}>
+      <div className="space-y-0.5">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Coherencia</h3>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {observaciones.length === 1 ? "Una observación" : `${observaciones.length} observaciones`}
+          {graves > 0 && `, ${graves === 1 ? "una grave" : `${graves} graves`}`}. La comprueba el código, sin Hugo.
+        </p>
+      </div>
+      <ul className="space-y-2">
+        {observaciones.map((o, i) => (
+          <li key={`${o.codigo}-${o.refId ?? i}`} className="flex items-start gap-2.5">
+            <CircleAlert size={14} className={`mt-0.5 shrink-0 ${SEVERIDAD[o.severidad].color}`} aria-label={SEVERIDAD[o.severidad].texto} />
+            <div className="min-w-0 text-sm">
+              <p className="text-slate-800 dark:text-slate-200">{o.detalle}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{o.sugerencia}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function Identificacion({ modelo }: { modelo: ModeloMga }) {

@@ -34,7 +34,7 @@ const presupuesto: Presupuesto = {
 /** Un proyecto en formulación que pasa todos los controles. */
 const enOrden: InsumosQueFalta = {
   estado: "en_formulacion",
-  proyecto: { opcion: "convenio", fase: "factibilidad" },
+  proyecto: { modalidad: "oxi_tradicional", opcion: "convenio", fase: "factibilidad", lineaInversion: "educacion", departamento: "Risaralda", municipios: ["Mistrató"] },
   formulacion: { estado: "aprobada", edicionesDocumento: 2, pdfDeEdicion: 2, validacion: { edicion: 2, pasa: true } },
   evaluacion: { estado: "aprobada", obligatoriosIncumplidos: [] },
   presupuesto: {
@@ -43,6 +43,7 @@ const enOrden: InsumosQueFalta = {
     cronograma: { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Entrega", responsable: "Contratista", inicio: 0, semanas: 8, componenteId: "c1", fuente: null }] },
   },
   costoEstimado: null,
+  modelo: null,
   idea: { estado: "aprobada", validacion: { pasa: true } },
   documentos: 3,
 };

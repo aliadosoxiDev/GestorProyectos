@@ -261,6 +261,23 @@ Cada fase deja algo usable y se puede detener ahí.
   a la del cronograma (`cronogramaId`). Los bloques de preparación, evaluación y programación que
   llegan en las fases 6 y 7, y la afectación OXI-R de la fase 5, todavía no están en el tipo. La
   foto se toma al declarar listo y al radicar. La de aprobar la formulación queda para la fase 4.
+- **Fase 2, en curso desde el 18 de diciembre de 2026.** Hechas la coherencia
+  (`features/mga/domain/coherencia.ts`) y la elegibilidad (`features/elegibilidad/`), con sus
+  controles de radicación (ver [Modelo MGA](../producto/modelo-mga.md#coherencia)). Falta el
+  catálogo del DNP: el equipo entrega el Excel vigente, porque dnp.gov.co no se pudo descargar
+  desde aquí. Diferencias con lo escrito arriba:
+  - **La coherencia avisa y no bloquea.** Hasta la fase 3 nadie puede atar un producto a su
+    objetivo ni fijar un indicador, y el armado solo ata cuando no hay duda, así que casi todo
+    proyecto tendría observaciones sin salida. `MODELO_BLOQUEA` en
+    `features/radicacion/domain/controles.ts` se enciende con la edición del modelo.
+  - **La validación del documento todavía no recibe la coherencia del modelo** y el validador sigue
+    juzgando la cadena de valor en la prosa: la cadena del documento es texto y no sale del modelo
+    hasta la fase 4. Sí recibe la elegibilidad, y el validador dejó de juzgar si el territorio y la
+    línea caben en el régimen.
+  - **Elegibilidad sin listas que no tenemos.** El listado de municipios de la UNGRD para
+    Reconstrucción y la población de los departamentos amazónicos no están en la base: esos casos
+    quedan por sustentar, no se adivinan. La meta de un indicador contra las cantidades del
+    presupuesto espera a que haya indicadores.
 
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados
@@ -282,8 +299,10 @@ piloto.
   pero decide la cartera real.
 - ¿Qué proporción de la cartera actual es OXI-R? Si es la mayoría, la fase 5 va justo después de
   la 1.
-- ¿De dónde sale el catálogo de productos e indicadores del DNP (publicación vigente o la copia
-  del equipo) y cada cuánto se actualiza?
+- ¿Cada cuánto se actualiza el catálogo de productos e indicadores del DNP? El equipo entrega el
+  Excel vigente para la primera carga.
+- ¿Se carga el listado de municipios de la UNGRD para Reconstrucción? Con él, la elegibilidad
+  territorial de OXI-R deja de quedar siempre por sustentar.
 - ¿Qué parámetros de evaluación del DNP rigen hoy y qué método (costo-beneficio o
   costo-eficiencia) se espera por línea? Se cargan con su fuente, no de memoria.
 - ¿Quién es la persona responsable que declara un proyecto listo para radicar?

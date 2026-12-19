@@ -59,7 +59,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Agente formulador: lee la ficha y el expediente del proyecto, usa la
   // biblioteca de referencia y arma el documento técnico en LaTeX. Las tablas de
   // presupuesto y cronograma salen de los datos de Estructuración.
-  formulacion: ["catalogos", "presupuesto", "proyectos", "referencia"],
+  // La elegibilidad del proyecto entra en la validación como observación del código.
+  formulacion: ["catalogos", "elegibilidad", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA.
@@ -87,7 +88,11 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con
   // los mismos insumos arma queFalta, lo pendiente del proyecto entero.
   // Al declararlo listo guarda una foto del modelo MGA.
-  radicacion: ["formulacion", "mga", "presupuesto", "proyectos"],
+  // Con la elegibilidad y la coherencia del modelo MGA suma sus controles.
+  radicacion: ["elegibilidad", "formulacion", "mga", "presupuesto", "proyectos"],
+  // Si el proyecto cabe en su régimen por territorio y línea de inversión: reglas
+  // puras sobre las tablas de catalogos (ZOMAC, PDET, DIVIPOLA, líneas admitidas).
+  elegibilidad: ["catalogos"],
   // El proyecto de inversión como datos con la estructura de la MGA: identificación,
   // sitios y cadena de valor. Se arma desde la idea aprobada, los árboles de la
   // formulación y el presupuesto leyendo sus tablas, sin depender de esas features

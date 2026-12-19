@@ -8,6 +8,7 @@ import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { originalesSubidos } from "@/features/formatos/server/originales";
 import { estadoPasoFormatos, formatosArrancando, formatosEnProceso } from "@/features/formatos/domain/estados";
+import { TarjetaElegibilidad } from "@/features/elegibilidad/components/tarjeta-elegibilidad";
 import { AvisoIdeacion } from "@/features/ideacion/components/aviso-ideacion";
 import { PanelIdea } from "@/features/ideacion/components/panel-idea";
 import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes-ideacion";
@@ -68,6 +69,8 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           hayIdeacion={Boolean(ideacion)}
         />
       )}
+
+      {proyecto.modalidad && <TarjetaElegibilidad proyecto={proyecto} />}
 
       <div>
         <PasoEtapa

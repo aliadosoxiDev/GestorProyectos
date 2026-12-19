@@ -1,6 +1,19 @@
-import type { Cronograma, EstadoEvaluacion, EstadoFormulacion, FaseProyecto, FilaPresupuesto, OpcionVinculacion, Presupuesto } from "@/db/schema";
+import type {
+  Cronograma,
+  EstadoEvaluacion,
+  EstadoFormulacion,
+  FaseProyecto,
+  FilaPresupuesto,
+  LineaInversion,
+  Modalidad,
+  OpcionVinculacion,
+  Presupuesto,
+} from "@/db/schema";
+import type { ModeloMga } from "@/db/schema/modelos-mga";
+import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad";
 import { dictamenFavorable, dictamenVigente, formulacionEnProceso, PEDIDO_OBSERVACIONES_DOCUMENTO } from "@/features/formulacion/domain/estados";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
+import { revisarCoherencia } from "@/features/mga/domain/coherencia";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 
 /**
@@ -10,7 +23,15 @@ import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
  * (`docs/planes/2026-12-modelo-central-mga.md`, Control de radicación).
  */
 
-export type CodigoControl = "documento_tecnico" | "requisitos" | "presupuesto";
+export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga";
+
+/**
+ * La coherencia del modelo MGA se muestra pero todavía no bloquea: hasta la
+ * fase 3 del plan nadie puede atar a mano un producto a su objetivo ni fijar
+ * un indicador, así que un bloqueo no tendría salida. Se vuelve bloqueante
+ * cuando el panel del modelo sea editable.
+ */
+const MODELO_BLOQUEA = false;
 
 export type ControlRadicacion = {
   codigo: CodigoControl;
@@ -22,12 +43,21 @@ export type ControlRadicacion = {
   resuelve?: string;
   /** Si no cumple y Hugo puede ayudar: lo que se le pide en el hilo con **Pedirle a Hugo**. */
   pedido?: string;
+  /** Se muestra pero no impide declararlo listo. */
+  aviso?: boolean;
 };
 
 type Falta = Omit<ControlRadicacion, "codigo" | "titulo" | "cumple">;
 
 export type InsumosRadicacion = {
-  proyecto: { opcion: OpcionVinculacion | null; fase: FaseProyecto | null };
+  proyecto: {
+    modalidad: Modalidad | null;
+    opcion: OpcionVinculacion | null;
+    fase: FaseProyecto | null;
+    lineaInversion: LineaInversion | null;
+    departamento: string | null;
+    municipios: string[];
+  };
   /** La formulación más reciente, o null si nunca se redactó. */
   formulacion: {
     estado: EstadoFormulacion;
@@ -41,14 +71,22 @@ export type InsumosRadicacion = {
   presupuesto: { estado: FilaPresupuesto["estado"]; presupuesto: Presupuesto | null; cronograma: Cronograma | null } | null;
   /** `costoEstimado.rango` de la idea aprobada. */
   costoEstimado: string | null;
+  /** El modelo MGA vigente, o null si no se ha armado. */
+  modelo: ModeloMga | null;
 };
 
 export type RevisionRadicacion = { controles: ControlRadicacion[]; bloqueos: ControlRadicacion[] };
 
 /** Los controles y los que bloquean. Sin bloqueos, una persona puede declararlo listo. */
 export function revisarRadicacion(insumos: InsumosRadicacion): RevisionRadicacion {
-  const controles = [controlDocumento(insumos), controlRequisitos(insumos), controlPresupuesto(insumos)];
-  return { controles, bloqueos: controles.filter((c) => !c.cumple) };
+  const controles = [
+    controlElegibilidad(insumos),
+    controlDocumento(insumos),
+    controlRequisitos(insumos),
+    controlPresupuesto(insumos),
+    controlModelo(insumos),
+  ];
+  return { controles, bloqueos: controles.filter((c) => !c.cumple && !c.aviso) };
 }
 
 /** Motivo para no declararlo listo, en una línea, o null si pasa todos los controles. */
@@ -161,4 +199,60 @@ function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: Insu
     });
   }
   return { codigo: "presupuesto", titulo, cumple: true, detalle: "Sin cifras faltantes ni reglas de los anexos incumplidas." };
+}
+
+function controlElegibilidad({ proyecto }: InsumosRadicacion): ControlRadicacion {
+  const titulo = "Elegible en el régimen por territorio y línea de inversión";
+  const { reglas } = revisarElegibilidad(proyecto);
+  const fallan = reglas.filter((r) => r.veredicto === "no_cumple" || r.veredicto === "sin_datos");
+  if (fallan.length > 0) {
+    return {
+      codigo: "elegibilidad",
+      titulo,
+      cumple: false,
+      detalle: fallan.map((r) => r.detalle).join(" "),
+      resuelve: "Una persona corrige la modalidad, la opción, la línea o el territorio en la ficha del proyecto.",
+    };
+  }
+  const porSustentar = reglas.filter((r) => r.veredicto === "por_confirmar");
+  return {
+    codigo: "elegibilidad",
+    titulo,
+    cumple: true,
+    detalle:
+      porSustentar.length === 0
+        ? "La línea es admitida y el territorio es ZOMAC o PDET."
+        : `Cumple lo que el gestor puede comprobar. Queda por sustentar: ${porSustentar.map((r) => r.detalle).join(" ")}`,
+  };
+}
+
+function controlModelo({ modelo, proyecto, presupuesto }: InsumosRadicacion): ControlRadicacion {
+  const titulo = "Modelo MGA coherente";
+  const aviso = !MODELO_BLOQUEA;
+  const nota = aviso ? " Por ahora no impide declararlo listo." : "";
+  if (!modelo) {
+    return {
+      codigo: "modelo_mga",
+      titulo,
+      cumple: false,
+      aviso,
+      detalle: `El proyecto no tiene modelo MGA.${nota}`,
+      resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
+    };
+  }
+  const altas = revisarCoherencia(modelo, { municipios: proyecto.municipios, presupuesto: presupuesto?.presupuesto ?? null }).filter(
+    (o) => o.severidad === "alta",
+  );
+  if (altas.length > 0) {
+    const n = altas.length;
+    return {
+      codigo: "modelo_mga",
+      titulo,
+      cumple: false,
+      aviso,
+      detalle: `El modelo tiene ${n === 1 ? "una observación grave" : `${n} observaciones graves`}. ${altas[0].detalle}${n > 1 ? " Revisa las demás en el modelo." : ""}${nota}`,
+      resuelve: "El equipo revisa la coherencia en la sección Modelo MGA.",
+    };
+  }
+  return { codigo: "modelo_mga", titulo, cumple: true, detalle: "Cada causa tiene su objetivo, cada objetivo su producto y la población no se contradice." };
 }

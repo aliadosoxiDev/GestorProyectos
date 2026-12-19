@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleAlert } from "lucide-react";
+import { CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { PedirleAHugo } from "@/features/proyectos/components/pedirle-a-hugo";
 import type { RevisionRadicacion } from "../domain/controles";
 import { BotonDeclararListo } from "./boton-declarar-listo";
@@ -8,8 +8,8 @@ const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark
 /**
  * Los controles de radicación del proyecto y, en formulación, el paso para
  * declararlo listo. Cada control que no pasa dice qué falta y, si Hugo puede
- * resolverlo, lleva **Pedirle a Hugo**. `editable` es false fuera de
- * formulación: queda para consulta.
+ * resolverlo, lleva **Pedirle a Hugo**. Un aviso se muestra sin bloquear.
+ * `editable` es false fuera de formulación: queda para consulta.
  */
 export function PanelRadicacion({
   proyectoId,
@@ -28,6 +28,8 @@ export function PanelRadicacion({
           <li key={c.codigo} className="flex items-start gap-2.5">
             {c.cumple ? (
               <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : c.aviso ? (
+              <Info size={16} className="mt-0.5 shrink-0 text-slate-400 dark:text-slate-500" />
             ) : (
               <CircleAlert size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
             )}

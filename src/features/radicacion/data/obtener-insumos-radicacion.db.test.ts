@@ -14,13 +14,21 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
     const proyecto = await crearProyecto({ estado: "en_formulacion", opcion: "convenio", fase: "prefactibilidad" });
     expect(await obtenerInsumosRadicacion(proyecto.id)).toEqual({
       estado: "en_formulacion",
-      proyecto: { opcion: "convenio", fase: "prefactibilidad" },
+      proyecto: {
+        modalidad: "oxi_reconstruccion",
+        opcion: "convenio",
+        fase: "prefactibilidad",
+        lineaInversion: null,
+        departamento: null,
+        municipios: [],
+      },
       formulacion: null,
       evaluacion: null,
       presupuesto: null,
       costoEstimado: null,
       idea: null,
       documentos: 0,
+      modelo: null,
     });
   });
 

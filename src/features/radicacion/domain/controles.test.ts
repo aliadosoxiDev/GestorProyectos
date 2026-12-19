@@ -33,7 +33,7 @@ const presupuesto: Presupuesto = {
 };
 
 const enOrden: InsumosRadicacion = {
-  proyecto: { opcion: "convenio", fase: "factibilidad" },
+  proyecto: { modalidad: "oxi_tradicional", opcion: "convenio", fase: "factibilidad", lineaInversion: "educacion", departamento: "Risaralda", municipios: ["Mistrató"] },
   formulacion: { estado: "aprobada", edicionesDocumento: 2, pdfDeEdicion: 2, validacion: { edicion: 2, pasa: true } },
   evaluacion: { estado: "aprobada", obligatoriosIncumplidos: [] },
   presupuesto: {
@@ -42,6 +42,7 @@ const enOrden: InsumosRadicacion = {
     cronograma: { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Entrega", responsable: "Contratista", inicio: 0, semanas: 8, componenteId: "c1", fuente: null }] },
   },
   costoEstimado: null,
+  modelo: null,
 };
 
 const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqueos.map((b) => b.codigo);
@@ -49,7 +50,7 @@ const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqu
 describe("revisarRadicacion", () => {
   it("sin bloqueos cuando el documento, los requisitos y el presupuesto están en orden", () => {
     const revision = revisarRadicacion(enOrden);
-    expect(revision.controles.map((c) => c.codigo)).toEqual(["documento_tecnico", "requisitos", "presupuesto"]);
+    expect(revision.controles.map((c) => c.codigo)).toEqual(["elegibilidad", "documento_tecnico", "requisitos", "presupuesto", "modelo_mga"]);
     expect(revision.bloqueos).toEqual([]);
     expect(motivoParaNoDeclararListo(revision)).toBeNull();
   });
@@ -128,5 +129,24 @@ describe("revisarRadicacion", () => {
     const [bloqueo] = revisarRadicacion({ ...enOrden, presupuesto: { ...enOrden.presupuesto!, presupuesto: estimado } }).bloqueos;
     expect(bloqueo.codigo).toBe("presupuesto");
     expect(bloqueo.pedido).toBe(PEDIDO_ESTIMADOS);
+  });
+
+  it("bloquea una línea que el régimen no admite o un municipio de otro departamento", () => {
+    const linea = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion", lineaInversion: "cultura" } });
+    expect(linea.bloqueos.map((b) => b.codigo)).toEqual(["elegibilidad"]);
+    const municipio = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, municipios: ["Medellín"] } });
+    expect(municipio.bloqueos[0].detalle).toContain("Medellín");
+  });
+
+  it("lo que el código no puede decidir del territorio no bloquea, pero se dice", () => {
+    const revision = revisarRadicacion({ ...enOrden, proyecto: { ...enOrden.proyecto, modalidad: "oxi_reconstruccion" } });
+    expect(revision.bloqueos).toEqual([]);
+    expect(revision.controles[0].detalle).toContain("UNGRD");
+  });
+
+  it("el modelo MGA sin armar o con observaciones graves avisa sin bloquear", () => {
+    const sinModelo = revisarRadicacion(enOrden).controles.find((c) => c.codigo === "modelo_mga")!;
+    expect(sinModelo).toMatchObject({ cumple: false, aviso: true });
+    expect(sinModelo.detalle).toContain("no impide");
   });
 });

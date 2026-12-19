@@ -99,9 +99,11 @@ Debajo del documento, la página muestra los **controles de radicación**
 
 | Control | Bloquea si |
 |---|---|
+| Elegibilidad | La línea de inversión no es de las que admite el régimen, un municipio no es del departamento o faltan modalidad, opción, línea o departamento en la ficha (ver [Elegibilidad](modelo-mga.md#elegibilidad)) |
 | Documento técnico | No hay documento, no está aprobado, o el dictamen o el PDF no son de su última edición o el dictamen no es favorable |
 | Revisión de requisitos | No hay evaluación, la última está en curso, falló, se rechazó o no está aprobada, o algún requisito obligatorio quedó en `no_cumple` |
 | Presupuesto y cronograma | No hay presupuesto, Hugo lo está armando o tiene alertas altas (cifras faltantes, estimados sin confirmar, reglas de los Anexos 13 y 23, cronograma) |
+| Modelo MGA coherente | Por ahora no bloquea: avisa si no hay modelo o si tiene observaciones graves de [coherencia](modelo-mga.md#coherencia). Bloqueará cuando el modelo se pueda editar |
 
 Cada control que no pasa dice qué falta y, si Hugo puede resolverlo, lleva **Pedirle a Hugo**, que
 deja el pedido escrito en el hilo de Formulación. Los mismos controles alimentan la herramienta

@@ -55,13 +55,15 @@ const TERMINADO: Partial<Record<EstadoProyecto, string>> = {
 };
 
 const ETAPA_CONTROL: Record<ControlRadicacion["codigo"], EtapaPendiente> = {
+  elegibilidad: "ideacion",
   presupuesto: "estructuracion",
   requisitos: "estructuracion",
   documento_tecnico: "formulacion",
+  modelo_mga: "formulacion",
 };
 
 /** El orden en que se presentan los controles: el de las etapas, no el del panel de radicación. */
-const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = ["presupuesto", "requisitos", "documento_tecnico"];
+const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = ["elegibilidad", "presupuesto", "requisitos", "documento_tecnico", "modelo_mga"];
 
 export function queFalta(insumos: InsumosQueFalta): QueFalta {
   const nota = TERMINADO[insumos.estado];
@@ -84,7 +86,8 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
       : []),
     ...ORDEN_CONTROLES.flatMap((codigo) => {
       const c = controles.find((x) => x.codigo === codigo);
-      if (!c || c.cumple) return [];
+      // Un aviso no es un paso pendiente: no impide declararlo listo.
+      if (!c || c.cumple || c.aviso) return [];
       return [{ codigo, etapa: ETAPA_CONTROL[codigo], titulo: c.titulo, detalle: c.detalle, resuelve: c.resuelve ?? "", pedido: c.pedido ?? null }];
     }),
   ];
