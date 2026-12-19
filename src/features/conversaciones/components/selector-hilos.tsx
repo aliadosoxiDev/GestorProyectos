@@ -23,7 +23,7 @@ function cuando(fecha: Date) {
 }
 
 /**
- * Los hilos de la fase del proyecto, como los chats de un proyecto de Claude:
+ * Los hilos del proyecto, como los chats de un proyecto de Claude:
  * el que está abierto, la lista para cambiar a otro y el botón para abrir uno
  * nuevo. Los hilos son del equipo: todos ven los mismos.
  */
@@ -33,6 +33,7 @@ export function SelectorHilos({
   activoId,
   hiloNuevo,
   ocupados,
+  etiqueta,
   puedeAbrir,
   onAbrir,
   onNuevo,
@@ -44,6 +45,8 @@ export function SelectorHilos({
   hiloNuevo: boolean;
   /** Hilos donde Hugo está contestando. */
   ocupados: ReadonlySet<string>;
+  /** Una marca corta junto al título, por ejemplo la etapa en que se abrió un hilo de otra etapa. */
+  etiqueta?: (hilo: Hilo) => string | null;
   /** Se pueden abrir hilos nuevos: hay una idea propuesta y la etapa está abierta. */
   puedeAbrir: boolean;
   onAbrir: (id: string) => void;
@@ -78,6 +81,7 @@ export function SelectorHilos({
               {hilos.map((h) => (
                 <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
                   <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
+                  {etiqueta?.(h) && <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">{etiqueta(h)}</span>}
                   {ocupados.has(h.id) && (
                     <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
                   )}

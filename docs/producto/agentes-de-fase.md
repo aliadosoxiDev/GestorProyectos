@@ -9,10 +9,13 @@ en `features/agentes/`.
 
 ## El hilo
 
-- Como en Ideación, cada fase tiene un **hilo principal** y el equipo abre otros desde el selector
-  de arriba del panel (`SelectorHilos`). Los hilos son del equipo: todos los ven y escriben en ellos.
-  Van en la tabla `hilos` con su fase y sus mensajes en `mensajes_fase`, aparte de `mensajes_hilo`
-  porque no cuelgan de una versión de la idea.
+- Estructuración y Formulación comparten **los hilos del proyecto**: las dos páginas muestran la
+  misma lista en el selector de arriba del panel (`SelectorHilos`), con el hilo principal de la
+  etapa que se ve primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.
+  Un hilo nuevo queda en la etapa de la página. Cada hilo contesta con la etapa en que se abrió, que
+  solo decide qué contexto lee Hugo primero. Los hilos son del equipo: todos los ven y escriben en
+  ellos. Van en la tabla `hilos` con su fase y sus mensajes en `mensajes_fase`, aparte de
+  `mensajes_hilo` porque no cuelgan de una versión de la idea.
 - El componente es `AgenteFase` (`features/agentes/components/agente-fase.tsx`) y usa las mismas
   piezas que el ideador (`features/conversaciones/components/piezas-hilo.tsx`): burbujas del equipo,
   respuestas de Hugo en Markdown, la línea plegada con lo que hizo y las respuestas sugeridas bajo

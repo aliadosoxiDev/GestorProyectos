@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
-import { listarMensajesFase } from "@/features/agentes/data/listar-mensajes-fase";
+import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
-import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
+import { FASES_AGENTE, motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
@@ -50,10 +50,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     formatos,
     formulacion,
     presupuesto,
-    hilosEstructuracion,
-    mensajesEstructuracion,
-    hilosFormulacion,
-    mensajesFormulacion,
+    hilosProyecto,
+    mensajesProyecto,
   ] = await Promise.all([
     obtenerProyectoPagina(id),
     modelosElegibles(),
@@ -63,10 +61,9 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     listarFormatos(id),
     obtenerUltimaFormulacion(id),
     obtenerPresupuesto(id),
-    listarHilos(id, "estructuracion"),
-    listarMensajesFase(id, "estructuracion"),
-    listarHilos(id, "formulacion"),
-    listarMensajesFase(id, "formulacion"),
+    // Estructuración y Formulación comparten los hilos: un solo Hugo con todas sus herramientas.
+    listarHilos(id, FASES_AGENTE),
+    listarMensajesProyecto(id),
   ]);
   if (!proyecto) notFound();
   const ideacion = ideaciones.at(-1);
@@ -82,8 +79,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
   const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
-  // Hugo cambia lo mismo desde los hilos de las dos etapas.
-  const mensajesProyecto = [...mensajesEstructuracion, ...mensajesFormulacion];
 
   const baseIdeacion = estadoAgenteIdeacion(ideacion, enIdeacion);
   const metaIdeacion = {
@@ -161,8 +156,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
             <AgenteFase
               proyectoId={proyecto.id}
               fase="estructuracion"
-              hilos={hilosEstructuracion}
-              mensajes={mensajesEstructuracion}
+              hilos={hilosProyecto}
+              mensajes={mensajesProyecto}
               usuarioId={usuario.id}
               deLaEtapa={enEstructuracion}
               cerrado={cerrado}
@@ -174,8 +169,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
             <AgenteFase
               proyectoId={proyecto.id}
               fase="formulacion"
-              hilos={hilosFormulacion}
-              mensajes={mensajesFormulacion}
+              hilos={hilosProyecto}
+              mensajes={mensajesProyecto}
               usuarioId={usuario.id}
               deLaEtapa={enFormulacion}
               cerrado={cerrado}

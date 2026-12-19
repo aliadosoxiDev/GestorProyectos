@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa } from "../etapa";
-import { NOMBRE_AGENTE, type FaseAgente } from "../domain/fases";
+import { NOMBRE_AGENTE, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
 import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "../hilo";
 import { accionEnCamino, pendientesFase } from "../mensajes";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
@@ -67,7 +67,7 @@ export function AgenteFase({
 }: {
   proyectoId: string;
   fase: FaseAgente;
-  /** Los hilos de la fase: el principal primero. */
+  /** Los hilos del proyecto de Estructuración y Formulación: los principales primero. */
   hilos: Hilo[];
   /** Los mensajes de todos esos hilos, en orden. */
   mensajes: MensajeFase[];
@@ -79,7 +79,13 @@ export function AgenteFase({
   modelos: OpcionModelo[];
   etapa: ResumenEtapa;
 }) {
-  const principal = hilos.find((h) => h.principal);
+  // Un solo Hugo para las dos etapas: cada hilo recuerda en cuál se abrió, y el principal es el de la etapa que se ve.
+  const principal = hilos.find((h) => h.principal && h.fase === fase);
+  const ordenados = useMemo(() => (principal ? [principal, ...hilos.filter((h) => h.id !== principal.id)] : hilos), [hilos, principal]);
+  const faseDe = (hiloId: string | null | undefined): FaseAgente => {
+    const f = hilos.find((h) => h.id === hiloId)?.fase;
+    return f === "estructuracion" || f === "formulacion" ? f : fase;
+  };
   const [elegido, setElegido] = useState<string | null>(null);
   const activoId = elegido ?? principal?.id ?? null;
   const existente = hilos.find((h) => h.id === activoId);
@@ -167,7 +173,8 @@ export function AgenteFase({
     }
     ejecutar(
       limpio,
-      () => escribirAHugoEnFase({ proyectoId, fase, hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente }),
+      () =>
+        escribirAHugoEnFase({ proyectoId, fase: faseDe(activoId), hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente }),
       limpiar,
     );
   };
@@ -193,7 +200,8 @@ export function AgenteFase({
       null,
       async () => {
         try {
-          const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase, mensajeId });
+          const hiloId = mensajes.find((m) => m.id === mensajeId)?.hiloId;
+          const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase: faseDe(hiloId), mensajeId });
           if (resultado?.error) throw new Error(resultado.error);
         } finally {
           setConfirmando(null);
@@ -206,7 +214,7 @@ export function AgenteFase({
   /** Devuelve a como estaba lo que Hugo cambió con una respuesta. Conserva lo que se estaba escribiendo. */
   const deshacer = (mensajeId: string) => {
     if (pendiente) return;
-    ejecutar(null, () => deshacerCambioDeHugo({ proyectoId, fase, mensajeId }), false);
+    ejecutar(null, () => deshacerCambioDeHugo({ proyectoId, fase: faseDe(mensajes.find((m) => m.id === mensajeId)?.hiloId), mensajeId }), false);
   };
 
   const contestando = modo === "pensando" ? delHilo.at(-1) : undefined;
@@ -236,7 +244,8 @@ export function AgenteFase({
       <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
       <SelectorHilos
         proyectoId={proyectoId}
-        hilos={hilos}
+        hilos={ordenados}
+        etiqueta={(h) => (h.fase === fase ? null : NOMBRE_ETAPA[faseDe(h.id)])}
         activoId={activoId}
         hiloNuevo={hiloNuevo}
         ocupados={new Set(pendientes.map((m) => m.hiloId))}
