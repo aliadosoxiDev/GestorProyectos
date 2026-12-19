@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Presupuesto } from "@/db/schema";
+import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 import { motivoParaNoDeclararListo, revisarRadicacion, type InsumosRadicacion } from "./controles";
 
 const presupuesto: Presupuesto = {
@@ -89,5 +90,43 @@ describe("revisarRadicacion", () => {
   it("el motivo junta los controles que no pasan", () => {
     const motivo = motivoParaNoDeclararListo(revisarRadicacion({ ...enOrden, formulacion: null, presupuesto: null }));
     expect(motivo).toBe("No pasa 2 controles de radicación. Hugo no ha redactado el documento técnico. El proyecto no tiene presupuesto.");
+  });
+
+  it("cada control que no pasa dice quién lo resuelve y, si Hugo puede, qué pedirle", () => {
+    const sinNada = revisarRadicacion({ ...enOrden, formulacion: null, evaluacion: null, presupuesto: null });
+    for (const b of sinNada.bloqueos) {
+      expect(b.resuelve).toBeTruthy();
+      expect(b.pedido).toBeTruthy();
+    }
+    // Lo que solo hace una persona no lleva pedido para Hugo.
+    const sinAprobar = revisarRadicacion({ ...enOrden, formulacion: { ...enOrden.formulacion!, estado: "esperando_revision" } });
+    expect(sinAprobar.bloqueos[0]).toMatchObject({ detalle: "Falta que una persona apruebe el documento técnico." });
+    expect(sinAprobar.bloqueos[0].pedido).toBeUndefined();
+  });
+
+  it("distingue una revisión de requisitos en curso, fallida o con obligatorios pendientes", () => {
+    const detalle = (evaluacion: InsumosRadicacion["evaluacion"]) => revisarRadicacion({ ...enOrden, evaluacion }).bloqueos[0];
+    expect(detalle({ estado: "en_curso", obligatoriosIncumplidos: [] })).toMatchObject({ detalle: "Hugo está evaluando el expediente contra los requisitos." });
+    expect(detalle({ estado: "fallida", obligatoriosIncumplidos: [] }).pedido).toBe("Vuelve a evaluar el expediente contra los requisitos.");
+    // En revisión, lo que no cumple pesa más que la aprobación que falta.
+    expect(detalle({ estado: "esperando_revision", obligatoriosIncumplidos: ["OXIR-02 Localización"] }).pedido).toBe(
+      "¿Qué falta para que cumpla el requisito obligatorio OXIR-02 Localización, y quién debe conseguirlo?",
+    );
+    expect(detalle({ estado: "esperando_revision", obligatoriosIncumplidos: [] }).pedido).toBeUndefined();
+  });
+
+  it("con solo cifras estimadas pendientes, el pedido es que Hugo explique de dónde salen", () => {
+    const estimado: Presupuesto = {
+      ...presupuesto,
+      componentes: [
+        {
+          ...presupuesto.componentes[0],
+          partidas: [{ ...presupuesto.componentes[0].partidas[0], fuentePrecio: { origen: "estimado", referencia: "SECOP", fecha: null } }],
+        },
+      ],
+    };
+    const [bloqueo] = revisarRadicacion({ ...enOrden, presupuesto: { ...enOrden.presupuesto!, presupuesto: estimado } }).bloqueos;
+    expect(bloqueo.codigo).toBe("presupuesto");
+    expect(bloqueo.pedido).toBe(PEDIDO_ESTIMADOS);
   });
 });

@@ -100,8 +100,12 @@ Debajo del documento, la página muestra los **controles de radicación**
 | Control | Bloquea si |
 |---|---|
 | Documento técnico | No hay documento, no está aprobado, o el dictamen o el PDF no son de su última edición o el dictamen no es favorable |
-| Revisión de requisitos | No hay evaluación, la última no está aprobada o algún requisito obligatorio quedó en `no_cumple` |
+| Revisión de requisitos | No hay evaluación, la última está en curso, falló, se rechazó o no está aprobada, o algún requisito obligatorio quedó en `no_cumple` |
 | Presupuesto y cronograma | No hay presupuesto, Hugo lo está armando o tiene alertas altas (cifras faltantes, estimados sin confirmar, reglas de los Anexos 13 y 23, cronograma) |
+
+Cada control que no pasa dice qué falta y, si Hugo puede resolverlo, lleva **Pedirle a Hugo**, que
+deja el pedido escrito en el hilo de Formulación. Los mismos controles alimentan la herramienta
+`queFalta` de Hugo (ver [Agentes de fase](agentes-de-fase.md#qué-falta)).
 
 Sin bloqueos, una persona lo declara listo con **Declarar listo para radicar**
 (`declararListoParaRadicar`), que vuelve a revisar los controles en el servidor antes de mover el

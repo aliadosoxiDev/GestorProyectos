@@ -21,6 +21,7 @@ vi.mock("./descargas", () => ({ descargarConCache: vi.fn() }));
 vi.mock("./cartera", () => ({ herramientasCartera: vi.fn(), INSTRUCCIONES_CARTERA: "" }));
 vi.mock("@/features/referencia/server/herramientas-referencia", () => ({ herramientasReferencia: vi.fn(), REGLAS_FUERA_DE_LA_BIBLIOTECA: "" }));
 vi.mock("./modelo-chat", () => ({ modeloChat: vi.fn() }));
+vi.mock("@/features/radicacion/server/herramienta-que-falta", () => ({ herramientaQueFalta: vi.fn(() => ({})), REGLA_QUE_FALTA: "" }));
 vi.mock("./paso-final", () => ({ pasoFinal: vi.fn() }));
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({
   entradasExpediente: async () => [],
@@ -175,7 +176,7 @@ describe("turno con expediente grande", () => {
     const { expedienteBuscable } = await import("@/features/proyectos/server/leer-documento-expediente");
     const turno = (grande: boolean) => turnoChat({
       contexto: { role: "user", content: "Proyecto" },
-      ambito: { tipo: "proyecto", expediente: expedienteBuscable([]), grande, documentos: [], modalidad: null },
+      ambito: { tipo: "proyecto", proyectoId: "00000000-0000-4000-8000-000000000000", expediente: expedienteBuscable([]), grande, documentos: [], modalidad: null },
       mensajes: [],
     });
 

@@ -5,6 +5,7 @@ import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type
 import { z } from "zod";
 import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
@@ -52,6 +53,7 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
 - Aprobar o rechazar la etapa lo hace una persona con los botones del panel, nunca tú. Si te lo piden, explica dónde está el botón y qué pasa al usarlo.
+- ${REGLA_QUE_FALTA}
 
 Escribe en español de Colombia, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
 
@@ -159,6 +161,7 @@ export async function responderEnFase({
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
     sugerirRespuestas,
+    ...herramientaQueFalta(proyecto.id),
     ...herramientas,
   };
 

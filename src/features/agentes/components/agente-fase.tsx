@@ -17,6 +17,7 @@ import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
 import { deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
@@ -96,26 +97,29 @@ export function AgenteFase({
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
 
-  // Lo que se manda desde Consultas ("Llevar ajustes al agente") llega al compositor.
+  /** Deja un pedido en el compositor, sin mandarlo, y lo enfoca: la persona lo revisa y lo envía. */
+  const escribirPedido = (entrante?: string) => {
+    setError(null);
+    const limpio = entrante?.trim();
+    if (limpio) {
+      setTexto((prev) => {
+        if (!prev.trim()) return limpio;
+        if (prev.includes(limpio)) return prev;
+        return `${prev.trimEnd()}\n${limpio}`;
+      });
+    }
+    setPulso(true);
+    setTimeout(() => {
+      areaRef.current?.focus();
+      setPulso(false);
+    }, 300);
+  };
+
+  // Lo que se manda desde Consultas ("Llevar ajustes al agente") o con **Pedirle a Hugo** llega al compositor.
   const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
   useEffect(() => {
     if (!registrarReceptor || !editable) return;
-    registrarReceptor((entrante) => {
-      setError(null);
-      const limpio = entrante?.trim();
-      if (limpio) {
-        setTexto((prev) => {
-          if (!prev.trim()) return limpio;
-          if (prev.includes(limpio)) return prev;
-          return `${prev.trimEnd()}\n${limpio}`;
-        });
-      }
-      setPulso(true);
-      setTimeout(() => {
-        areaRef.current?.focus();
-        setPulso(false);
-      }, 300);
-    });
+    registrarReceptor(escribirPedido);
     return () => registrarReceptor(null);
   }, [registrarReceptor, editable]);
 
@@ -261,7 +265,6 @@ export function AgenteFase({
                       type="button"
                       onClick={() => decidir(true)}
                       disabled={pendiente || etapa.revision.bloqueo !== null}
-                      title={etapa.revision.bloqueo ?? undefined}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                     >
                       <Check size={12} />
@@ -282,6 +285,15 @@ export function AgenteFase({
                   </button>
                 ))}
               </div>
+            )}
+
+            {etapa.revision?.bloqueo && (
+              <LineaBloqueo
+                bloqueo={etapa.revision.bloqueo}
+                onPedir={escribirPedido}
+                disabled={modo === "pensando" || pendiente}
+                className={cn(hero && "order-3 justify-center")}
+              />
             )}
 
             {error && <ErrorAgente>{error}</ErrorAgente>}

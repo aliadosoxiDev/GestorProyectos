@@ -14,6 +14,7 @@ import type {
   ValidacionIdea,
 } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -58,6 +59,8 @@ Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliad
 Cuentas. Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en tu respuesta y en la ficha el número que devolvió.
 
 Siguiente paso. Aprobar la idea y pasar a Estructuración lo hace una persona con los botones del hilo: tú no lo haces ni lo prometes. Si la idea está en revisión, el dictamen no deja observaciones graves y el equipo pregunta qué sigue o parece conforme, propón aprobarla y pasar a Estructuración, donde se evalúa el expediente con la clasificación precargada. Si quedan observaciones graves, propón resolverlas antes. Si la idea ya está aprobada, lo que sigue es pasar a Estructuración.
+
+Qué falta. ${REGLA_QUE_FALTA}
 
 Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como estaba: no lo vuelvas a aplicar salvo que te lo pida.
 
@@ -226,6 +229,7 @@ export async function responderEnHilo({
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
+    ...herramientaQueFalta(proyecto.id),
     ...ficha.herramientas,
   };
 

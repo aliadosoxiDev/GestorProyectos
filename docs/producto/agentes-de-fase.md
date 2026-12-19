@@ -59,6 +59,8 @@ Consultas y el de cartera quedan fuera tanto del resumen como de la búsqueda.
   (`buscarEnExpediente`, la búsqueda BM25 del chat de proyecto, `leerTablasExpediente`, `calcularTablasExpediente` y
   `leerDocumentoExpediente`, en tramos y con el texto que se extrajo al subir cada documento) y
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
+- `queFalta` (`features/radicacion/server/herramienta-que-falta.ts`) trae lo pendiente del proyecto
+  entero con su motivo y con quién lo resuelve (ver [Qué falta](#qué-falta)).
 - El contexto no trae el texto del expediente sino su inventario (`proyectos/domain/inventario.ts`): los
   documentos por categoría con el resumen y los municipios de la ficha de clasificación. Los
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
@@ -108,6 +110,23 @@ mensaje guarda en `accion` si se lanzó o por qué no, y el hilo lo muestra bajo
 
 Los botones de la columna central (*Evaluar completitud*, *Redactar con Hugo*, *Armar presupuesto*)
 siguen lanzando lo mismo con las mismas funciones de `server/`.
+
+## Qué falta
+
+`queFalta` (`features/radicacion/domain/que-falta.ts`) junta lo pendiente del proyecto entero, en
+el orden de las etapas: la idea aprobada, el expediente con soportes, los tres controles de
+radicación (presupuesto, requisitos y documento técnico) y, si todo pasa, que una persona lo
+declare listo. Lo decide el código con lo guardado, sin llamar al modelo. Cada pendiente trae qué
+falta, quién lo resuelve y con qué herramienta o botón, y un pedido para Hugo cuando él puede
+ayudar. El primero es el siguiente paso. La herramienta la tienen el ideador, los agentes de
+Estructuración y Formulación y Consultas, y las instrucciones les piden usarla para contestar «¿qué
+nos falta?» y cerrar con el siguiente paso.
+
+En la columna central y en el hilo, un bloqueo ya no va en un tooltip: se ve como una línea con
+**Pedirle a Hugo** (`proyectos/components/pedirle-a-hugo.tsx`), que deja el pedido escrito en el
+compositor del agente de la etapa sin mandarlo. Así pasa con el botón de aprobar del hilo (cifras
+estimadas en Estructuración, observaciones graves en Formulación), el certificado de precios y los
+controles de radicación. El botón sigue gris.
 
 ## Cambiar en su sitio y deshacer
 

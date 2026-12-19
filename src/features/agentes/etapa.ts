@@ -1,7 +1,19 @@
 import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/domain/pasos";
-import { dictamenFavorable, dictamenVigente, formulacionEnProceso, formulacionVencida, PASOS_EN_PROCESO, PASOS_FORMULACION } from "@/features/formulacion/domain/estados";
+import {
+  dictamenFavorable,
+  dictamenVigente,
+  formulacionEnProceso,
+  formulacionVencida,
+  PASOS_EN_PROCESO,
+  PASOS_FORMULACION,
+  PEDIDO_OBSERVACIONES_DOCUMENTO,
+} from "@/features/formulacion/domain/estados";
+import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
+
+/** Por qué no se puede aprobar todavía, a la vista bajo el botón, y lo que se le pide a Hugo para resolverlo. */
+export type BloqueoRevision = { motivo: string; pedido: string };
 
 /** Lo que la persona decide desde el panel del agente: aprobar la evaluación o el documento. */
 export type RevisionEtapa =
@@ -10,7 +22,7 @@ export type RevisionEtapa =
       id: string;
       resumen: string;
       /** Por qué todavía no se puede aprobar (rechazar sí), o null. */
-      bloqueo: string | null;
+      bloqueo: BloqueoRevision | null;
     }
   | {
       tipo: "formulacion";
@@ -18,7 +30,7 @@ export type RevisionEtapa =
       edicion: number;
       resumen: string;
       /** Por qué no se puede aprobar (pedir ajustes en el hilo sí), o null. */
-      bloqueo: string | null;
+      bloqueo: BloqueoRevision | null;
     };
 
 /**
@@ -72,10 +84,14 @@ export function resumenEstructuracion({
     }`;
     const bloqueo =
       estimadas > 0
-        ? `El presupuesto tiene ${estimadas === 1 ? "una cifra estimada" : `${estimadas} cifras estimadas`} por Hugo sin confirmar. Confírmalas en la tabla antes de aprobar.`
+        ? {
+            motivo: `El presupuesto tiene ${estimadas === 1 ? "una cifra estimada" : `${estimadas} cifras estimadas`} por Hugo sin confirmar. Confírmalas en la tabla antes de aprobar.`,
+            pedido: PEDIDO_ESTIMADOS,
+          }
         : null;
     if (editable) revision = { tipo: "evaluacion", id: evaluacion.id, resumen, bloqueo };
-    texto = [resumen, desactualizada && "Subiste documentos después de esta evaluación.", bloqueo].filter(Boolean).join(" ");
+    // Con el botón de aprobar a la vista, el bloqueo va en su línea, bajo el botón.
+    texto = [resumen, desactualizada && "Subiste documentos después de esta evaluación.", !revision && bloqueo?.motivo].filter(Boolean).join(" ");
   } else if (evaluacion?.estado === "aprobada") {
     texto = "Evaluación aprobada. El proyecto pasó a formulación.";
   } else if (evaluacion?.estado === "fallida") {
@@ -175,7 +191,9 @@ export function resumenFormulacion({
               id: formulacion.id,
               edicion: formulacion.pdfDeEdicion,
               resumen,
-              bloqueo: dictamenFavorable(formulacion) ? null : "Con observaciones graves del validador no se aprueba. Pide los ajustes a Hugo en el hilo.",
+              bloqueo: dictamenFavorable(formulacion)
+                ? null
+                : { motivo: "Con observaciones graves del validador no se aprueba. Pide los ajustes a Hugo en el hilo.", pedido: PEDIDO_OBSERVACIONES_DOCUMENTO },
             }
           : null,
         atajos: editable

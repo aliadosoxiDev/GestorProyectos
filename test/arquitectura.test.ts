@@ -42,10 +42,12 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
   // proyectos, los catálogos y la biblioteca de referencia. El panel de Hugo
   // le presta su cabecera a los agentes de etapa.
-  chat: ["catalogos", "conversaciones", "proyectos", "referencia"],
+  // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
+  chat: ["catalogos", "conversaciones", "proyectos", "radicacion", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
-  ideacion: ["catalogos", "conversaciones", "proyectos", "referencia"],
+  // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
+  ideacion: ["catalogos", "conversaciones", "proyectos", "radicacion", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -65,8 +67,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   presupuesto: ["catalogos", "proyectos", "referencia"],
   // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
   // y las piezas de conversación, leen la ficha de la idea, el expediente, la
-  // evaluación, el presupuesto y el documento técnico, y lanzan sus corridas.
-  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "referencia"],
+  // evaluación, el presupuesto y el documento técnico, lanzan sus corridas y
+  // leen lo pendiente del proyecto con queFalta, de radicación.
+  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "presupuesto", "proyectos", "radicacion", "referencia"],
   // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
@@ -78,7 +81,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   certificados: ["catalogos", "conversaciones", "ideacion", "presupuesto", "proyectos", "referencia"],
   // Controles para declarar un proyecto listo para radicar: el dictamen de la
   // formulación y las alertas del presupuesto (la revisión de requisitos la lee
-  // de la base). Mueve el proyecto con el cambio de estado de proyectos.
+  // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con
+  // los mismos insumos arma queFalta, lo pendiente del proyecto entero.
   radicacion: ["formulacion", "presupuesto", "proyectos"],
 };
 

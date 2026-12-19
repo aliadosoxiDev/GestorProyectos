@@ -57,7 +57,7 @@ describe("resumenFormulacion", () => {
   it("con dictamen desfavorable muestra la revisión pero no deja aprobar", () => {
     const r = resumenFormulacion({ formulacion: { ...formulacion("esperando_revision"), edicionesDocumento: 3, pdfDeEdicion: 3, validacion: { pasa: false, edicion: 3 } }, editable: true });
     expect(r.revision).toMatchObject({ tipo: "formulacion", resumen: "El validador dejó observaciones graves." });
-    expect(r.revision?.bloqueo).toContain("no se aprueba");
+    expect(r.revision?.bloqueo?.motivo).toContain("no se aprueba");
   });
 
   it("oculta el dictamen anterior incluso si el PDF ya se recompiló", () => {

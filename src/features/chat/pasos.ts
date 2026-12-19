@@ -167,6 +167,8 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
         return "Consultando el detalle de un proyecto";
       case "proponerAccionEtapa":
         return "Preparando acción para el agente de la etapa";
+      case "queFalta":
+        return "Revisando qué le falta al proyecto";
       default:
         return "Consultando una herramienta";
     }

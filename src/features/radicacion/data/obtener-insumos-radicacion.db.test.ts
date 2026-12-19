@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { evaluaciones, resultadosRequisito } from "@/db/schema";
-import { crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
+import { documentos, evaluaciones, resultadosRequisito } from "@/db/schema";
+import { crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import { obtenerInsumosRadicacion } from "./obtener-insumos-radicacion";
 
 describe("obtenerInsumosRadicacion contra Postgres", () => {
@@ -19,6 +19,8 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
       evaluacion: null,
       presupuesto: null,
       costoEstimado: null,
+      idea: null,
+      documentos: 0,
     });
   });
 
@@ -42,5 +44,13 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
 
     const insumos = await obtenerInsumosRadicacion(proyecto.id);
     expect(insumos?.evaluacion).toEqual({ estado: "aprobada", obligatoriosIncumplidos: ["RAD-01 Requisito RAD-01"] });
+  });
+
+  it("cuenta los documentos vigentes del expediente y no los eliminados", async () => {
+    const proyecto = await crearProyecto({ estado: "expediente" });
+    await crearDocumentoConVersion(proyecto.id, "uno.pdf");
+    const eliminado = await crearDocumentoConVersion(proyecto.id, "dos.pdf");
+    await db.update(documentos).set({ eliminadoEn: new Date() }).where(eq(documentos.id, eliminado.id));
+    expect((await obtenerInsumosRadicacion(proyecto.id))?.documentos).toBe(1);
   });
 });

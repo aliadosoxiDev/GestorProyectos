@@ -11,6 +11,9 @@ export function dictamenFavorable(f: { edicionesDocumento: number; validacion: {
   return dictamenVigente(f) && f.validacion!.pasa;
 }
 
+/** Lo que se le pide a Hugo cuando el validador dejó observaciones graves en el documento técnico. */
+export const PEDIDO_OBSERVACIONES_DOCUMENTO = "Resume las observaciones graves del validador y corrige los capítulos que las tienen.";
+
 /** Estados en que los agentes todavía trabajan. */
 const EN_PROCESO: ReadonlySet<EstadoFormulacion> = new Set(["pendiente", "redactando", "validando", "compilando"]);
 

@@ -28,6 +28,9 @@ export function cifrasEstimadas(presupuesto: Presupuesto): string[] {
   return cifras;
 }
 
+/** Lo que se le pide a Hugo cuando las cifras estimadas bloquean algo: él no las confirma, explica de dónde salen. */
+export const PEDIDO_ESTIMADOS = "¿De dónde sale cada cifra estimada del presupuesto y cuáles puedo confirmar?";
+
 /** El motivo para no seguir con cifras estimadas, o null si no hay. */
 export function motivoPorEstimados(presupuesto: Presupuesto | null | undefined, para: string): string | null {
   const cifras = presupuesto ? cifrasEstimadas(presupuesto) : [];

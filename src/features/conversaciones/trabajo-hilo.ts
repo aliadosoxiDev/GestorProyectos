@@ -82,6 +82,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const pasa = campo(l.output, "pasa");
       return [{ tipo: "validacion", pasa: typeof pasa === "boolean" ? pasa : null }];
     }
+    case "queFalta": {
+      const pendientes = campo(l.output, "pendientes");
+      return [{ tipo: "pendientes", cuantos: Array.isArray(pendientes) ? pendientes.length : null }];
+    }
     default:
       return [];
   }
@@ -113,6 +117,12 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
           : p.pasa
             ? "El validador revisó la ficha y la dio por buena"
             : "El validador revisó la ficha y dejó observaciones graves";
+      case "pendientes":
+        return p.cuantos === null
+          ? "Revisó qué le falta al proyecto"
+          : p.cuantos === 0
+            ? "Revisó qué le falta al proyecto. No queda nada pendiente"
+            : `Revisó qué le falta al proyecto. ${p.cuantos === 1 ? "Queda un pendiente" : `Quedan ${p.cuantos} pendientes`}`;
     }
   });
 }
@@ -134,6 +144,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
     contar(["validacion"]) > 0 ? "validación" : null,
+    contar(["pendientes"]) > 0 ? "revisión de lo pendiente" : null,
   ].filter((p) => p !== null);
   return partes.length > 0 ? enumerar(partes) : "Contestó con lo que ya tenía";
 }

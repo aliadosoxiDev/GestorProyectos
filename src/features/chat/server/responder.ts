@@ -41,6 +41,7 @@ import { descargarConCache } from "./descargas";
 import { herramientasCartera, INSTRUCCIONES_CARTERA } from "./cartera";
 import { herramientasExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientasEtapa } from "./herramientas-etapa";
+import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
 import { modeloChat } from "./modelo-chat";
 import { pasoFinal } from "./paso-final";
@@ -71,6 +72,7 @@ Alcance de este chat vs el agente de la etapa:
   1. Nunca digas solamente "no puedo" ni finjas que ya aplicaste el cambio o generaste el archivo.
   2. Ayúdala en tu respuesta aterrizando el contenido (por ejemplo, redactando la mejora exacta del problema, las indicaciones concretas o explicando qué paso sigue según el estado actual del proyecto).
   3. Llama a la herramienta proponerAccionEtapa con las indicaciones concretas listas para que la persona pase al agente de la etapa en un clic.
+- ${REGLA_QUE_FALTA}
 
 Cómo responder:
 - Para los datos concretos del proyecto, básate solo en la ficha, la ideación y los documentos del expediente. No inventes cifras, fechas, nombres ni datos de la entidad.
@@ -326,6 +328,7 @@ export function soloTexto(m: UIMessage): UIMessage {
 export type AmbitoChat =
   | {
       tipo: "proyecto";
+      proyectoId: string;
       /** Lo que las herramientas buscan y leen (de `prepararExpediente`). */
       expediente: ExpedienteBuscable;
       /** Si el contexto lleva solo el inventario (de `prepararExpediente`): el turno tiene más pasos. */
@@ -344,6 +347,7 @@ export function ambitoProyecto(
 ): AmbitoChat {
   return {
     tipo: "proyecto",
+    proyectoId: proyecto.id,
     expediente: expediente.expediente,
     grande: expediente.grande,
     documentos: proyecto.documentos,
@@ -369,6 +373,7 @@ function configuracion(ambito: AmbitoChat) {
           ...herramientasReferencia({ modalidad: ambito.modalidad }),
           ...herramientasExpediente({ ...ambito.expediente, documentos: ambito.documentos }),
           ...(ambito.estadoEtapa ? herramientasEtapa(ambito.estadoEtapa) : {}),
+          ...herramientaQueFalta(ambito.proyectoId),
         },
       }
     : { funcion: "chat-cartera", instrucciones: INSTRUCCIONES_CARTERA, pasos: MAX_PASOS, herramientas: herramientasCartera() };
