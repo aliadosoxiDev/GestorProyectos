@@ -103,7 +103,8 @@ Debajo del documento, la página muestra los **controles de radicación**
 | Documento técnico | No hay documento, no está aprobado, o el dictamen o el PDF no son de su última edición o el dictamen no es favorable |
 | Revisión de requisitos | No hay evaluación, la última está en curso, falló, se rechazó o no está aprobada, o algún requisito obligatorio quedó en `no_cumple` |
 | Presupuesto y cronograma | No hay presupuesto, Hugo lo está armando o tiene alertas altas (cifras faltantes, estimados sin confirmar, reglas de los Anexos 13 y 23, cronograma) |
-| Modelo MGA coherente | Por ahora no bloquea: avisa si no hay modelo o si tiene observaciones graves de [coherencia](modelo-mga.md#coherencia). Bloqueará cuando el modelo se pueda editar |
+| Modelo MGA coherente | No hay modelo o tiene observaciones graves de [coherencia](modelo-mga.md#coherencia) |
+| Cifras clave del modelo con respaldo | Falta la magnitud del problema, la población afectada u objetivo, los beneficiarios de un sitio o la meta de un indicador, o alguna no tiene fuente ni la confirmó el equipo |
 
 Cada control que no pasa dice qué falta y, si Hugo puede resolverlo, lleva **Pedirle a Hugo**, que
 deja el pedido escrito en el hilo de Formulación. Los mismos controles alimentan la herramienta

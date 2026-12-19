@@ -14,6 +14,7 @@ import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad
 import { dictamenFavorable, dictamenVigente, formulacionEnProceso, PEDIDO_OBSERVACIONES_DOCUMENTO } from "@/features/formulacion/domain/estados";
 import { alertasPresupuesto } from "@/features/presupuesto/domain/alertas";
 import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coherencia";
+import { datosDelModelo } from "@/features/mga/domain/operaciones";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 
 /**
@@ -23,15 +24,7 @@ import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
  * (`docs/planes/2026-12-modelo-central-mga.md`, Control de radicación).
  */
 
-export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga";
-
-/**
- * La coherencia del modelo MGA se muestra pero todavía no bloquea: hasta la
- * fase 3 del plan nadie puede atar a mano un producto a su objetivo ni fijar
- * un indicador, así que un bloqueo no tendría salida. Se vuelve bloqueante
- * cuando el panel del modelo sea editable.
- */
-const MODELO_BLOQUEA = false;
+export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga" | "datos_respaldados";
 
 export type ControlRadicacion = {
   codigo: CodigoControl;
@@ -87,6 +80,7 @@ export function revisarRadicacion(insumos: InsumosRadicacion): RevisionRadicacio
     controlRequisitos(insumos),
     controlPresupuesto(insumos),
     controlModelo(insumos),
+    controlDatos(insumos),
   ];
   return { controles, bloqueos: controles.filter((c) => !c.cumple && !c.aviso) };
 }
@@ -230,15 +224,12 @@ function controlElegibilidad({ proyecto }: InsumosRadicacion): ControlRadicacion
 
 function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Modelo MGA coherente";
-  const aviso = !MODELO_BLOQUEA;
-  const nota = aviso ? " Por ahora no impide declararlo listo." : "";
   if (!modelo) {
     return {
       codigo: "modelo_mga",
       titulo,
       cumple: false,
-      aviso,
-      detalle: `El proyecto no tiene modelo MGA.${nota}`,
+      detalle: "El proyecto no tiene modelo MGA.",
       resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
     };
   }
@@ -251,9 +242,9 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       codigo: "modelo_mga",
       titulo,
       cumple: false,
-      aviso,
-      detalle: `El modelo tiene ${n === 1 ? "una observación grave" : `${n} observaciones graves`}. ${altas[0].detalle}${n > 1 ? " Revisa las demás en el modelo." : ""}${nota}`,
-      resuelve: "El equipo revisa la coherencia en la sección Modelo MGA.",
+      detalle: `El modelo tiene ${n === 1 ? "una observación grave" : `${n} observaciones graves`}. ${altas[0].detalle}${n > 1 ? " Revisa las demás en el modelo." : ""}`,
+      resuelve: "El equipo en la sección Modelo MGA, o Hugo con cambiarModeloMga.",
+      pedido: PEDIDO_COHERENCIA,
     };
   }
   return {
@@ -261,5 +252,41 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
     titulo,
     cumple: true,
     detalle: "Cada causa tiene su objetivo, cada objetivo su producto, los códigos existen en el catálogo del DNP y la población no se contradice.",
+  };
+}
+
+/** Lo que se le pide a Hugo cuando el modelo tiene observaciones graves. */
+export const PEDIDO_COHERENCIA = "Resuelve las observaciones graves de coherencia del modelo MGA y cuéntame qué cambiaste.";
+
+/** Lo que se le pide a Hugo cuando faltan cifras del modelo o su respaldo. */
+export const PEDIDO_RESPALDO = "Busca en el expediente las cifras del modelo MGA que faltan o no tienen respaldo y fíjalas con su cita. Dime cuáles no encontraste.";
+
+/**
+ * Las cifras clave del modelo (magnitud del problema, población afectada y
+ * objetivo, beneficiarios de cada sitio y meta de cada indicador) tienen
+ * valor y respaldo: con fuente o confirmadas por el equipo. Lo que propuso
+ * Hugo sin cita no alcanza para radicar.
+ */
+function controlDatos({ modelo }: InsumosRadicacion): ControlRadicacion {
+  const titulo = "Cifras clave del modelo con respaldo";
+  if (!modelo) return { codigo: "datos_respaldados", titulo, cumple: false, detalle: "Sin modelo MGA no hay cifras que revisar.", resuelve: "Armar el modelo primero." };
+  const datos = datosDelModelo(modelo);
+  const faltan = datos.filter((d) => d.dato.valor === null);
+  const sinRespaldo = datos.filter((d) => d.dato.valor !== null && d.dato.respaldo.tipo === "sin_respaldo");
+  if (faltan.length === 0 && sinRespaldo.length === 0) {
+    return { codigo: "datos_respaldados", titulo, cumple: true, detalle: `Las ${datos.length} cifras clave tienen fuente o las confirmó el equipo.` };
+  }
+  const lista = (ds: typeof datos) => `${ds.slice(0, 3).map((d) => d.nombre).join(", ")}${ds.length > 3 ? ` y ${ds.length - 3} más` : ""}`;
+  const partes = [
+    faltan.length > 0 ? `${faltan.length === 1 ? "Falta" : "Faltan"} ${lista(faltan)}.` : "",
+    sinRespaldo.length > 0 ? `Sin respaldo: ${lista(sinRespaldo)}.` : "",
+  ].filter(Boolean);
+  return {
+    codigo: "datos_respaldados",
+    titulo,
+    cumple: false,
+    detalle: partes.join(" "),
+    resuelve: "El equipo con Confirmar o Buscar respaldo en la sección Modelo MGA, o Hugo con fijarDatoModelo citando el expediente.",
+    pedido: PEDIDO_RESPALDO,
   };
 }

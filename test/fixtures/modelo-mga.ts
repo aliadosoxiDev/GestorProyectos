@@ -1,0 +1,38 @@
+import type { Dato, ModeloMga } from "@/db/schema/modelos-mga";
+
+const confirmado = <T>(valor: T): Dato<T> => ({ valor, respaldo: { tipo: "confirmado", por: "u1", cita: null }, actualizadoPor: "u1", actualizadoEn: "2026-12-18T12:00:00.000Z" });
+
+/**
+ * Un modelo MGA coherente y con todas sus cifras confirmadas, en Mistrató: no
+ * tiene observaciones graves y pasa los controles de radicación del modelo.
+ */
+export function modeloCoherente(): ModeloMga {
+  return {
+    identificacion: {
+      alineacion: [],
+      problema: { enunciado: "Mobiliario escolar deteriorado", magnitud: confirmado({ cantidad: 40, unidad: "pupitres", anio: 2026 }) },
+      causas: [{ id: "causa", texto: "Sin reposición desde 2010", padreId: null }],
+      efectos: [{ id: "efecto", texto: "Deserción", padreId: null }],
+      participantes: [],
+      poblacion: { descripcion: "Estudiantes", afectada: confirmado(120), objetivo: confirmado(100), caracteristicas: [] },
+      objetivoGeneral: "Ambientes escolares adecuados",
+      objetivosEspecificos: [{ id: "objetivo", texto: "Renovar el mobiliario", causaIds: ["causa"] }],
+    },
+    sitios: [{ id: "sitio", nombre: "IE Mistrató", codigoOficial: null, municipio: "Mistrató", coordenadas: null, beneficiarios: confirmado(100) }],
+    preparacion: {
+      productos: [
+        {
+          id: "producto",
+          objetivoId: "objetivo",
+          codigoDnp: null,
+          nombre: "Sedes dotadas",
+          unidad: "Número",
+          sitioIds: ["sitio"],
+          componenteId: "c1",
+          indicadores: [{ id: "indicador", codigoDnp: null, nombre: "Sedes dotadas", unidad: "Número", meta: confirmado(1) }],
+          actividades: [{ id: "actividad", nombre: "Entrega", etapa: "inversion", cronogramaId: "a1" }],
+        },
+      ],
+    },
+  };
+}

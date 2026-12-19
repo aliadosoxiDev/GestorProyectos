@@ -83,8 +83,11 @@ encima de la identificación.
 Con el catálogo del DNP se suman las de código: producto sin código (media), código que no existe
 (alta), producto que ya no está vigente (media), indicador sin código o que no es de su producto
 (media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
-radicación como **Modelo MGA coherente**, que por ahora solo avisa: mientras el modelo no se pueda
-editar, un producto que el armado no supo atar a su objetivo no tiene cómo corregirse.
+radicación como **Modelo MGA coherente**, que desde la fase 3 bloquea: sin modelo o con una
+observación grave el proyecto no se declara listo. A su lado, **Cifras clave del modelo con
+respaldo** bloquea mientras falte la magnitud del problema, la población afectada u objetivo, los
+beneficiarios de un sitio o la meta de un indicador, o alguna esté sin respaldo. Las dos llevan
+**Pedirle a Hugo**.
 
 ## Hugo sobre el modelo
 

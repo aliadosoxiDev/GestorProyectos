@@ -60,10 +60,11 @@ const ETAPA_CONTROL: Record<ControlRadicacion["codigo"], EtapaPendiente> = {
   requisitos: "estructuracion",
   documento_tecnico: "formulacion",
   modelo_mga: "formulacion",
+  datos_respaldados: "formulacion",
 };
 
 /** El orden en que se presentan los controles: el de las etapas, no el del panel de radicación. */
-const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = ["elegibilidad", "presupuesto", "requisitos", "documento_tecnico", "modelo_mga"];
+const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = ["elegibilidad", "presupuesto", "requisitos", "documento_tecnico", "modelo_mga", "datos_respaldados"];
 
 export function queFalta(insumos: InsumosQueFalta): QueFalta {
   const nota = TERMINADO[insumos.estado];

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
-import { motivoParaNoDeclararListo, revisarRadicacion, type InsumosRadicacion } from "./controles";
+import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion } from "./controles";
 
 const presupuesto: Presupuesto = {
   componentes: [
@@ -42,7 +43,7 @@ const enOrden: InsumosRadicacion = {
     cronograma: { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Entrega", responsable: "Contratista", inicio: 0, semanas: 8, componenteId: "c1", fuente: null }] },
   },
   costoEstimado: null,
-  modelo: null,
+  modelo: modeloCoherente(),
   catalogoDnp: new Map(),
 };
 
@@ -51,7 +52,7 @@ const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqu
 describe("revisarRadicacion", () => {
   it("sin bloqueos cuando el documento, los requisitos y el presupuesto están en orden", () => {
     const revision = revisarRadicacion(enOrden);
-    expect(revision.controles.map((c) => c.codigo)).toEqual(["elegibilidad", "documento_tecnico", "requisitos", "presupuesto", "modelo_mga"]);
+    expect(revision.controles.map((c) => c.codigo)).toEqual(["elegibilidad", "documento_tecnico", "requisitos", "presupuesto", "modelo_mga", "datos_respaldados"]);
     expect(revision.bloqueos).toEqual([]);
     expect(motivoParaNoDeclararListo(revision)).toBeNull();
   });
@@ -145,9 +146,21 @@ describe("revisarRadicacion", () => {
     expect(revision.controles[0].detalle).toContain("UNGRD");
   });
 
-  it("el modelo MGA sin armar o con observaciones graves avisa sin bloquear", () => {
-    const sinModelo = revisarRadicacion(enOrden).controles.find((c) => c.codigo === "modelo_mga")!;
-    expect(sinModelo).toMatchObject({ cumple: false, aviso: true });
-    expect(sinModelo.detalle).toContain("no impide");
+  it("bloquea sin modelo MGA o con observaciones graves de coherencia", () => {
+    expect(codigos({ ...enOrden, modelo: null })).toEqual(["modelo_mga", "datos_respaldados"]);
+    const modelo = modeloCoherente();
+    modelo.identificacion.objetivosEspecificos[0].causaIds = [];
+    const [bloqueo] = revisarRadicacion({ ...enOrden, modelo }).bloqueos;
+    expect(bloqueo).toMatchObject({ codigo: "modelo_mga", pedido: PEDIDO_COHERENCIA });
+    expect(bloqueo.detalle).toContain("Sin reposición desde 2010");
+  });
+
+  it("bloquea cifras clave que faltan o que Hugo propuso sin respaldo", () => {
+    const modelo = modeloCoherente();
+    modelo.sitios[0].beneficiarios = { ...modelo.sitios[0].beneficiarios, respaldo: { tipo: "sin_respaldo", nota: "Estimado" } };
+    modelo.preparacion.productos[0].indicadores[0].meta = { ...modelo.preparacion.productos[0].indicadores[0].meta, valor: null };
+    const [bloqueo] = revisarRadicacion({ ...enOrden, modelo }).bloqueos;
+    expect(bloqueo).toMatchObject({ codigo: "datos_respaldados", pedido: PEDIDO_RESPALDO });
+    expect(bloqueo.detalle).toBe("Falta la meta de «Sedes dotadas». Sin respaldo: los beneficiarios de IE Mistrató.");
   });
 });

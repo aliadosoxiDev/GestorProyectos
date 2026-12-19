@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { queFalta, type InsumosQueFalta } from "./que-falta";
 
@@ -43,7 +44,7 @@ const enOrden: InsumosQueFalta = {
     cronograma: { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Entrega", responsable: "Contratista", inicio: 0, semanas: 8, componenteId: "c1", fuente: null }] },
   },
   costoEstimado: null,
-  modelo: null,
+  modelo: modeloCoherente(),
   catalogoDnp: new Map(),
   idea: { estado: "aprobada", validacion: { pasa: true } },
   documentos: 3,
