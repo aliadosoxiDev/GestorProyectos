@@ -4,7 +4,7 @@ import type { ModeloMga } from "@/db/schema/modelos-mga";
 import type { Presupuesto } from "@/db/schema/presupuestos";
 import { modeloMgaSchema } from "../schemas";
 import { aplicarOperacionesModelo } from "./operaciones";
-import { armarModelo, fuentesCambiaron, fuentesDe, instrumentoDe, type FuentesArmado } from "./armado";
+import { armarModelo, fuentesCambiaron, fuentesDe, instrumentoDe, sinCitas, type FuentesArmado } from "./armado";
 import { revisarReferencias } from "./referencias";
 
 const AHORA = new Date("2026-12-18T12:00:00.000Z");
@@ -210,5 +210,20 @@ describe("instrumentoDe", () => {
     expect(instrumentoDe("Plan de Desarrollo Departamental del Tolima")).toBe("departamental");
     expect(instrumentoDe("Plan de Acción Específico para la Recuperación tras la emergencia")).toBe("reconstruccion");
     expect(instrumentoDe("Plan Decenal de Educación")).toBe("sectorial");
+  });
+});
+
+describe("sinCitas", () => {
+  it("quita las referencias a fuentes del perfil y conserva los ids al volver a armar", () => {
+    expect(sinCitas("con 42.897 estudiantes en 67 instituciones [2]")).toBe("con 42.897 estudiantes en 67 instituciones");
+    expect(sinCitas("Ausencia de mobiliario en 66 sedes [1, 3]. Otra frase [12]")).toBe("Ausencia de mobiliario en 66 sedes. Otra frase");
+
+    const conCitas = { ...soloIdea, idea: { id: "idea-1", perfil: { ...perfil, causas: perfil.causas.map((c) => `${c} [1]`) } } };
+    const anterior = armarModelo(conCitas, null, AHORA, contador());
+    // Un modelo armado antes con las referencias conserva sus ids.
+    const viejo = { ...anterior, identificacion: { ...anterior.identificacion, causas: anterior.identificacion.causas.map((c) => ({ ...c, texto: `${c.texto} [1]` })) } };
+    const nuevo = armarModelo(conCitas, viejo, AHORA, () => "nuevo");
+    expect(nuevo.identificacion.causas.map((c) => c.texto)).toEqual(perfil.causas);
+    expect(nuevo.identificacion.causas.map((c) => c.id)).toEqual(anterior.identificacion.causas.map((c) => c.id));
   });
 });

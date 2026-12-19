@@ -45,8 +45,41 @@ export function hayFuentes(fuentes: FuentesArmado): boolean {
   return fuentes.idea !== null || fuentes.formulacion !== null || Boolean(fuentes.presupuesto?.presupuesto);
 }
 
+/**
+ * Quita las referencias a fuentes que trae el perfil de la idea ("[1]",
+ * "[1, 3]"): apuntan a la lista de fuentes del perfil y en el modelo no
+ * llevan a ningún lado.
+ */
+export function sinCitas(texto: string): string {
+  return texto
+    .replace(/\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+}
+
+function perfilSinCitas(perfil: PerfilIdea): PerfilIdea {
+  return {
+    ...perfil,
+    problema: sinCitas(perfil.problema),
+    causas: perfil.causas.map(sinCitas),
+    efectos: perfil.efectos.map(sinCitas),
+    poblacion: { ...perfil.poblacion, descripcion: sinCitas(perfil.poblacion.descripcion) },
+    objetivoGeneral: sinCitas(perfil.objetivoGeneral),
+    objetivosEspecificos: perfil.objetivosEspecificos.map(sinCitas),
+    alternativa: { ...perfil.alternativa, productos: perfil.alternativa.productos.map(sinCitas) },
+    alineacion: perfil.alineacion.map((a) => ({ instrumento: sinCitas(a.instrumento), como: sinCitas(a.como) })),
+  };
+}
+
+function arbolSinCitas(arbol: ArbolDocumento | null): ArbolDocumento | null {
+  if (!arbol) return null;
+  const ramas = (rs: ArbolDocumento["causas"]) => rs.map((r) => ({ ...r, texto: sinCitas(r.texto), hijos: r.hijos.map(sinCitas) }));
+  return { centro: sinCitas(arbol.centro), causas: ramas(arbol.causas), efectos: ramas(arbol.efectos) };
+}
+
+/** Clave de un texto para reconocerlo entre armados: sin tildes, mayúsculas ni referencias a fuentes. */
 const normalizar = (texto: string) =>
-  texto
+  sinCitas(texto)
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
@@ -98,9 +131,9 @@ export function armarModelo(
     actualizadoEn: en,
   });
 
-  const perfil = fuentes.idea?.perfil ?? null;
-  const arbolProblemas = fuentes.formulacion?.arbolProblemas ?? null;
-  const arbolObjetivos = fuentes.formulacion?.arbolObjetivos ?? null;
+  const perfil = fuentes.idea ? perfilSinCitas(fuentes.idea.perfil) : null;
+  const arbolProblemas = arbolSinCitas(fuentes.formulacion?.arbolProblemas ?? null);
+  const arbolObjetivos = arbolSinCitas(fuentes.formulacion?.arbolObjetivos ?? null);
 
   const causas = arbolProblemas
     ? nodosDeRamas(arbolProblemas.causas, (texto) => id("causa", texto))

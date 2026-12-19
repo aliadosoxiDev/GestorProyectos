@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext, use, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Link2, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ErrorAgente } from "@/components/hugo/agente-hugo";
@@ -177,7 +175,16 @@ export function BotonQuitar({ id, que, aviso }: { id: string; que: string; aviso
 }
 
 /** "Agregar ...": abre un campo de texto y agrega el elemento con lo escrito. */
-export function AgregarTexto({ etiqueta, operacion }: { etiqueta: string; operacion: (texto: string) => OperacionEstructural }) {
+export function AgregarTexto({
+  etiqueta,
+  operacion,
+  alPasar,
+}: {
+  etiqueta: string;
+  operacion: (texto: string) => OperacionEstructural;
+  /** Solo se ve al pasar el cursor por el elemento que lo contiene (con la clase `group/fila`) o con el foco. */
+  alPasar?: boolean;
+}) {
   const { editable, pendiente, operar } = useOperar();
   const [abierto, setAbierto] = useState(false);
   if (!editable) return null;
@@ -195,7 +202,12 @@ export function AgregarTexto({ etiqueta, operacion }: { etiqueta: string; operac
     );
   }
   return (
-    <button type="button" onClick={() => setAbierto(true)} disabled={pendiente} className={ENLACE}>
+    <button
+      type="button"
+      onClick={() => setAbierto(true)}
+      disabled={pendiente}
+      className={cn(ENLACE, alPasar && "opacity-0 group-hover/fila:opacity-100 focus:opacity-100")}
+    >
       {pendiente ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
       {etiqueta}
     </button>

@@ -37,7 +37,7 @@ Lo que se calcula no se guarda: valor total, árboles, regionalización y costos
 | Sitios | Uno por municipio del proyecto, sin beneficiarios |
 | Productos | Un producto por componente del presupuesto, con las actividades del cronograma de ese componente. Sin presupuesto, los productos de la idea |
 
-Las relaciones solo se atan cuando no hay duda: un objetivo atiende la causa directa de su misma
+Los textos llegan sin las referencias a fuentes del perfil ("[1]", "[1, 3]"), que en el modelo no llevan a ningún lado (`sinCitas`). Las relaciones solo se atan cuando no hay duda: un objetivo atiende la causa directa de su misma
 posición si hay tantos objetivos como causas directas, un producto atiende el objetivo de su
 posición si hay tantos productos como objetivos y va al único sitio si el proyecto tiene uno. Lo
 demás queda sin vincular y se ve así en el panel.

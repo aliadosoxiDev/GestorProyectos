@@ -1,3 +1,5 @@
+"use client";
+
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-mga";
@@ -251,7 +253,7 @@ function Arbol({ titulo, arbol, nodos }: { titulo: string; arbol: "causas" | "ef
           {directos.map((d) => {
             const hijos = nodos.filter((n) => n.padreId === d.id);
             return (
-              <li key={d.id}>
+              <li key={d.id} className="group/fila">
                 <span className="flex items-start gap-1">
                   <TextoEditable texto={d.texto} vacio="Sin texto" etiqueta={articulo} operacion={(texto) => ({ op: "cambiarNodo", id: d.id, texto })} className="min-w-0 flex-1" />
                   <BotonQuitar id={d.id} que={`${articulo} "${d.texto}"`} aviso={hijos.length > 0 ? "Se lleva sus indirectas." : undefined} />
@@ -266,7 +268,11 @@ function Arbol({ titulo, arbol, nodos }: { titulo: string; arbol: "causas" | "ef
                     </li>
                   ))}
                   <li className="list-none">
-                    <AgregarTexto etiqueta={arbol === "causas" ? "Agregar causa indirecta" : "Agregar efecto indirecto"} operacion={(texto) => ({ op: "agregarNodo", arbol, texto, padreId: d.id })} />
+                    <AgregarTexto
+                      alPasar
+                      etiqueta={arbol === "causas" ? "Agregar causa indirecta" : "Agregar efecto indirecto"}
+                      operacion={(texto) => ({ op: "agregarNodo", arbol, texto, padreId: d.id })}
+                    />
                   </li>
                 </ul>
               </li>
