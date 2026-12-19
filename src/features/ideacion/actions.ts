@@ -22,7 +22,7 @@ import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
-import { ideacionEnProceso, limiteVencimiento } from "./domain/estados";
+import { ideacionEnProceso, limiteVencimiento, sinIdeaPropuesta } from "./domain/estados";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { conNota, resolverRespuestas } from "./domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
@@ -239,23 +239,26 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
 }
 
 /**
- * El equipo le escribe a Hugo sobre una idea ya propuesta. Hugo contesta en
- * Inngest: responde la pregunta o, si entiende un cambio concreto, lanza otra
- * versión con ese ajuste.
+ * El equipo le escribe a Hugo en un hilo de Ideación. Hugo contesta en
+ * Inngest. Sobre una idea ya propuesta responde la pregunta o, si entiende un
+ * cambio concreto, cambia la ficha o lanza otra versión con ese ajuste. Antes
+ * de idear (`ideacionId` null) contesta sobre el proyecto, el expediente y la
+ * norma, sin cambiar nada.
  */
 export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   const usuario = await requireUser();
-  const { ideacionId, texto, hiloId: destino, hiloNuevo, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
+  const { proyectoId, ideacionId, texto, hiloId: destino, hiloNuevo, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
 
-  const ideacion = await obtenerIdeacion(ideacionId);
-  if (!ideacion) throw new Error("Ideación no encontrada");
-  if ((await obtenerEstadoProyecto(ideacion.proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
-  // Solo se conversa sobre la última versión: un ajuste sobre una anterior abriría una corrida paralela.
-  if ((await obtenerUltimaIdeacion(ideacion.proyectoId))?.id !== ideacion.id) {
-    throw new Error("Hay una versión más reciente de la idea. Escríbele a Hugo sobre esa.");
+  if ((await obtenerEstadoProyecto(proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
+  const ultima = await obtenerUltimaIdeacion(proyectoId);
+  if (ideacionId) {
+    // Solo se conversa sobre la última versión: un ajuste sobre una anterior abriría una corrida paralela.
+    if (ultima?.id !== ideacionId) throw new Error("Hay una versión más reciente de la idea. Escríbele a Hugo sobre esa.");
+  } else if (!sinIdeaPropuesta(ultima)) {
+    throw new Error("Ya hay una idea en curso. Escríbele a Hugo sobre esa.");
   }
 
-  const hiloId = await resolverHilo({ proyectoId: ideacion.proyectoId, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
+  const hiloId = await resolverHilo({ proyectoId, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
   const mensajeId = crypto.randomUUID();
   const resultado = await agregarMensajeHilo({
     hiloId,
@@ -265,7 +268,7 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo o la idea ya no admite mensajes");
 
   try {
-    await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId: ideacion.proyectoId, hiloId, mensajeId, modelo, esfuerzo }));
+    await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId, hiloId, mensajeId, modelo, esfuerzo }));
   } catch (err) {
     // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
     await agregarMensajeHilo({
@@ -307,9 +310,9 @@ export async function deshacerEdicion(input: z.input<typeof deshacerEdicionSchem
   refresh();
 }
 
-/** Token para ver en vivo lo que Hugo escribe en el hilo de una idea. */
-export async function tokenHiloIdea(ideacionId: string) {
+/** Token para ver en vivo lo que Hugo escribe en el hilo de una idea, o en el hilo mismo antes de idear. */
+export async function tokenHiloIdea(canalId: string) {
   await requireUser();
-  const id = z.uuid().parse(ideacionId);
+  const id = z.uuid().parse(canalId);
   return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "trabajo", "edicion", "listo"] });
 }

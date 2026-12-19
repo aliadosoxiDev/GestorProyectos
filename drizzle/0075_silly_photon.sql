@@ -1,0 +1,1 @@
+ALTER TABLE "mensajes_hilo" ALTER COLUMN "ideacion_id" DROP NOT NULL;

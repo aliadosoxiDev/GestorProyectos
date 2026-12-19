@@ -175,7 +175,11 @@ export type PasoHugo =
   /** Pasó la ficha por el validador. `pasa` es null si la llamada falló. */
   | { tipo: "validacion"; pasa: boolean | null }
   /** Revisó qué le falta al proyecto con queFalta. `cuantos` es null si la llamada falló o no ha terminado. */
-  | { tipo: "pendientes"; cuantos: number | null };
+  | { tipo: "pendientes"; cuantos: number | null }
+  /** Leyó un documento del expediente. */
+  | { tipo: "expediente"; documento: string }
+  /** Buscó palabras o tablas en el texto del expediente. */
+  | { tipo: "busquedaExpediente"; consulta: string };
 
 /**
  * Lo que hizo Hugo para contestar un mensaje del hilo: los pasos en orden y

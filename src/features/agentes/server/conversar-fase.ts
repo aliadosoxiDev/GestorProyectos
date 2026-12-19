@@ -14,7 +14,7 @@ import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo"
 import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-precios";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
-import type { FaseAgente } from "../domain/fases";
+import type { FaseHilo } from "@/db/schema";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { vaConTarjeta } from "../domain/propuestas";
@@ -44,7 +44,7 @@ export class RespuestaFaseCortadaError extends Error {
 
 /** Reglas comunes a los agentes de fase, después de las propias de cada uno. */
 export const REGLAS_COMUNES = `Cómo trabajas:
-- El equipo te escribe en uno de varios hilos del proyecto, abiertos en Estructuración o en Formulación. Cada hilo es una conversación aparte, pero todos trabajan sobre el mismo proyecto: lo que vale es el estado de abajo, no lo que diga un mensaje anterior.
+- El equipo te escribe en uno de varios hilos del proyecto, cada uno abierto en una de sus etapas. Cada hilo es una conversación aparte, pero todos trabajan sobre el mismo proyecto: lo que vale es el estado de abajo, no lo que diga un mensaje anterior.
 - No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste.
 - Para datos del proyecto, busca en el expediente con buscarEnExpediente si no sabes en qué documento está y léelo con leerDocumentoExpediente (con el desde del resultado para ir al pasaje). Cita el documento por su nombre exacto y la página. No inventes cifras, fechas ni nombres: si algo no está, dilo y di qué documento debería traerlo.
 - Para contar, sumar o comparar respuestas de formularios o cuadros repetidos (una encuesta por municipio), usa leerTablasExpediente con la parte común del nombre y el encabezado de la tabla: trae todas las tablas completas. Con buscarEnExpediente solo verías algunas.
@@ -120,7 +120,8 @@ export async function responderEnFase({
   alTrabajar,
   abortSignal,
 }: {
-  fase: FaseAgente;
+  /** La etapa en que se abrió el hilo: nombra la traza. En Ideación, una pregunta de antes de idear. */
+  fase: FaseHilo;
   hiloId: string;
   proyecto: Proyecto;
   /** Lo propio del agente de la fase: qué hace y cuándo usa sus herramientas. */

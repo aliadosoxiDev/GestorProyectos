@@ -51,7 +51,9 @@ export const respuestasIdeaSchema = z.object({
 
 /** Lo que el equipo le escribe a Hugo sobre una idea ya propuesta. */
 export const mensajeIdeaSchema = z.object({
-  ideacionId: z.uuid(),
+  proyectoId: z.uuid(),
+  /** La versión de la idea sobre la que se escribe. Null antes de idear: una pregunta sobre el proyecto. */
+  ideacionId: z.uuid().nullable(),
   ...hiloDestinoSchema.shape,
   texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,

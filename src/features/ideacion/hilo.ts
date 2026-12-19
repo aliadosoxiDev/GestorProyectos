@@ -63,7 +63,8 @@ export type ItemHilo =
   | {
       tipo: "mensaje";
       id: string;
-      ideacionId: string;
+      /** Null si se escribió antes de que hubiera una idea. */
+      ideacionId: string | null;
       en: Date;
       mensaje: MensajeHilo;
       propio: boolean;
@@ -75,7 +76,7 @@ export type ItemHilo =
       vigente: boolean;
     }
   /** Hugo está contestando el último mensaje del equipo. */
-  | { tipo: "pensando"; id: string; ideacionId: string; mensajeId: string };
+  | { tipo: "pensando"; id: string; ideacionId: string | null; hiloId: string; mensajeId: string };
 
 /** Lo que respondió el equipo en esta corrida: va al final de `respuestas`, después de lo heredado. */
 function respuestasDeLaCorrida(i: IdeacionHilo, preguntas: PreguntaIdea[]): RespuestaIdea[] {
@@ -208,7 +209,7 @@ export function armarHilo({
   const propios = mensajesDelHilo(mensajes, hilo);
   let versionAnterior: string | null = null;
   for (const m of propios) {
-    const i = porId.get(m.ideacionId);
+    const i = m.ideacionId ? porId.get(m.ideacionId) : undefined;
     // Si la conversación pasa a otra versión que no se ideó en este hilo, se dice cuál.
     if (versionAnterior !== null && m.ideacionId !== versionAnterior && i && !corridaEnHilo(i, hilo)) {
       entradas.push({ en: new Date(m.en), items: [{ tipo: "version", id: `${m.id}:version`, nombre: i.perfil?.nombre ?? null }] });
@@ -238,15 +239,19 @@ export function armarHilo({
     .sort((a, b) => a.en.getTime() - b.en.getTime() || a.k - b.k)
     .flatMap((e) => e.items);
 
-  // Las respuestas sugeridas siguen a la mano si la última palabra del hilo es de Hugo sobre la idea actual.
+  // Las respuestas sugeridas siguen a la mano si la última palabra del hilo es de Hugo sobre la idea actual,
+  // o de antes de idear mientras no hay una idea propuesta.
+  const ultima = ideaciones.at(-1);
+  const propuesta = ultima?.perfil && (ultima.estado === "esperando_revision" || ultima.estado === "aprobada");
+  const sobre = propuesta ? ultimaId : null;
   const ultimo = items.at(-1);
-  if (ultimo?.tipo === "mensaje" && ultimo.mensaje.de === "hugo" && !ultimo.mensaje.error && ultimo.ideacionId === ultimaId) {
+  if (ultimo?.tipo === "mensaje" && ultimo.mensaje.de === "hugo" && !ultimo.mensaje.error && ultimo.ideacionId === sobre) {
     ultimo.vigente = true;
   }
 
   const pendiente = propios.at(-1);
   if (pendiente && hugoContestando(propios, ahora)) {
-    items.push({ tipo: "pensando", id: `${pendiente.id}:pensando`, ideacionId: pendiente.ideacionId, mensajeId: pendiente.id });
+    items.push({ tipo: "pensando", id: `${pendiente.id}:pensando`, ideacionId: pendiente.ideacionId, hiloId: pendiente.hiloId, mensajeId: pendiente.id });
   }
   return items;
 }
@@ -255,7 +260,7 @@ export function armarHilo({
 export type ModoCompositor = "idear" | "trabajando" | "pensando" | "preguntas" | "preguntas_en_otro_hilo" | "revision" | "conversar" | "cerrado";
 
 /**
- * - idear: el botón Idear lanza una ideación con lo escrito como indicaciones (no hay idea, o falló). Enter no la lanza.
+ * - idear: no hay idea, o falló. Lo escrito va a Hugo como pregunta y el botón Idear lanza una ideación con lo escrito como indicaciones.
  * - revision y conversar: lo escrito va a Hugo, que responde o lanza un ajuste. En revisión además se puede aprobar.
  * - preguntas: lo escrito responde las preguntas de Hugo. Si las hizo en otro hilo, se responden allá.
  * - trabajando y pensando: Hugo está en una corrida o contestando un mensaje de este hilo.
@@ -275,7 +280,7 @@ export function modoCompositor({
   ahora?: Date;
 }): ModoCompositor {
   if (!editable) return "cerrado";
-  if (!ultima || ideacionVencida(ultima, ahora)) return "idear";
+  if (!ultima || ideacionVencida(ultima, ahora)) return hugoContestando(mensajes, ahora) ? "pensando" : "idear";
   const estado: EstadoIdeacion = ultima.estado;
   if (estado === "esperando_respuestas" && ultima.preguntas) return corridaEnHilo(ultima, hilo) ? "preguntas" : "preguntas_en_otro_hilo";
   if (ideacionEnProceso(estado)) return "trabajando";

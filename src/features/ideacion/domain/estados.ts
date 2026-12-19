@@ -23,6 +23,22 @@ export const limiteVencimiento = (ahora = new Date()) => new Date(ahora.getTime(
 export const ideacionVencida = (i: { estado: EstadoIdeacion; updatedAt: Date }, ahora = new Date()) =>
   TRABAJANDO.has(i.estado) && i.updatedAt < limiteVencimiento(ahora);
 
+/**
+ * Si el proyecto todavía no tiene una idea sobre la cual conversar: no hay
+ * ideación, la última falló o se venció, o terminó sin perfil. Entonces lo que
+ * el equipo le escribe a Hugo son preguntas de antes de idear, y Idear lanza
+ * la primera versión.
+ */
+export function sinIdeaPropuesta(
+  ultima: { estado: EstadoIdeacion; perfil: unknown; updatedAt: Date } | undefined,
+  ahora = new Date(),
+): boolean {
+  if (!ultima || ideacionVencida(ultima, ahora)) return true;
+  if (ideacionEnProceso(ultima.estado)) return false;
+  if (ultima.estado === "esperando_revision") return false;
+  return !(ultima.estado === "aprobada" && ultima.perfil);
+}
+
 /** Qué se ve mientras los agentes trabajan. */
 export const PASOS_EN_PROCESO: Record<"pendiente" | "investigando" | "ideando" | "validando", string> = {
   pendiente: "En cola",

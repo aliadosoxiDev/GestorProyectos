@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 import { datosDeMensaje } from "@/features/ideacion/mensajes-hilo";
+import { sinIdeaPropuesta } from "@/features/ideacion/domain/estados";
 
 /**
  * - `agregado`: el mensaje quedó en el hilo.
@@ -19,9 +20,11 @@ export type ResultadoMensajeHilo = "agregado" | "descartado" | "ficha-cambio";
  * Suma un mensaje a un hilo. El hilo queda bloqueado mientras tanto, así cada
  * mensaje del equipo tiene su respuesta aunque dos personas escriban a la vez.
  *
- * Uno del equipo solo entra si la idea ya está propuesta (en revisión o
- * aprobada) y Hugo no está contestando otro en ese hilo. Una respuesta de Hugo
- * con `respondeA` solo entra si ese sigue siendo el último mensaje del hilo.
+ * Uno del equipo solo entra si Hugo no está contestando otro en ese hilo y,
+ * con `ideacionId`, si la idea ya está propuesta (en revisión o aprobada). Sin
+ * ella es una pregunta de antes de idear: entra si no hay una idea propuesta
+ * ni una ideación en curso. Una respuesta de Hugo con `respondeA` solo entra
+ * si ese sigue siendo el último mensaje del hilo.
  *
  * Si Hugo cambió la ficha, `perfil` la guarda en la misma transacción, solo si
  * la idea sigue en revisión y su ficha es todavía `perfilBase`, la que Hugo
@@ -38,8 +41,8 @@ export async function agregarMensajeHilo({
   investigacion,
 }: {
   hiloId: string;
-  /** La versión de la idea sobre la que se escribe. */
-  ideacionId: string;
+  /** La versión de la idea sobre la que se escribe. Null antes de que haya una idea. */
+  ideacionId: string | null;
   mensaje: MensajeIdea;
   /** La ficha antes y después de los cambios que hizo Hugo en este mensaje. */
   perfil?: { base: PerfilIdea; nuevo: PerfilIdea };
@@ -60,16 +63,27 @@ export async function agregarMensajeHilo({
     if (mensaje.de === "equipo") {
       const contestando = ultimo?.de === "equipo" && ultimo.en.getTime() > Date.now() - ESPERA_RESPUESTA_HUGO_MS;
       if (contestando) return "descartado";
-      const [propuesta] = await tx
-        .select({ id: ideaciones.id })
-        .from(ideaciones)
-        .where(and(eq(ideaciones.id, ideacionId), inArray(ideaciones.estado, ["esperando_revision", "aprobada"])));
-      if (!propuesta) return "descartado";
+      if (ideacionId) {
+        const [propuesta] = await tx
+          .select({ id: ideaciones.id })
+          .from(ideaciones)
+          .where(and(eq(ideaciones.id, ideacionId), inArray(ideaciones.estado, ["esperando_revision", "aprobada"])));
+        if (!propuesta) return "descartado";
+      } else {
+        const [proyecto] = await tx.select({ id: hilos.proyectoId }).from(hilos).where(eq(hilos.id, hiloId));
+        const [ultima] = await tx
+          .select({ estado: ideaciones.estado, perfil: ideaciones.perfil, updatedAt: ideaciones.updatedAt })
+          .from(ideaciones)
+          .where(eq(ideaciones.proyectoId, proyecto.id))
+          .orderBy(desc(ideaciones.createdAt))
+          .limit(1);
+        if (!sinIdeaPropuesta(ultima)) return "descartado";
+      }
     } else if (mensaje.respondeA && ultimo?.id !== mensaje.respondeA) {
       return "descartado";
     }
 
-    if (perfil) {
+    if (perfil && ideacionId) {
       const cambiada = await tx
         .update(ideaciones)
         .set({ perfil: perfil.nuevo, ...(validacion ? { validacion } : {}) })
@@ -83,7 +97,7 @@ export async function agregarMensajeHilo({
         .returning({ id: ideaciones.id });
       if (cambiada.length === 0) return "ficha-cambio";
     }
-    if (investigacion) await tx.update(ideaciones).set({ investigacion }).where(eq(ideaciones.id, ideacionId));
+    if (investigacion && ideacionId) await tx.update(ideaciones).set({ investigacion }).where(eq(ideaciones.id, ideacionId));
 
     const en = new Date(mensaje.en);
     await tx.insert(mensajesHilo).values({

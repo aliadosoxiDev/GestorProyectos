@@ -82,6 +82,19 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const pasa = campo(l.output, "pasa");
       return [{ tipo: "validacion", pasa: typeof pasa === "boolean" ? pasa : null }];
     }
+    case "leerDocumentoExpediente": {
+      const documento = texto(campo(l.output, "documento")) ?? texto(campo(l.input, "documento"));
+      return documento ? [{ tipo: "expediente", documento }] : [];
+    }
+    case "buscarEnExpediente": {
+      const consulta = texto(campo(l.input, "consulta"));
+      return consulta ? [{ tipo: "busquedaExpediente", consulta }] : [];
+    }
+    case "calcularTablasExpediente":
+    case "leerTablasExpediente": {
+      const encabezado = texto(campo(l.input, "encabezado"));
+      return encabezado ? [{ tipo: "busquedaExpediente", consulta: encabezado }] : [];
+    }
     case "queFalta": {
       const pendientes = campo(l.output, "pendientes");
       return [{ tipo: "pendientes", cuantos: Array.isArray(pendientes) ? pendientes.length : null }];
@@ -117,6 +130,10 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
           : p.pasa
             ? "El validador revisó la ficha y la dio por buena"
             : "El validador revisó la ficha y dejó observaciones graves";
+      case "expediente":
+        return `Leyó del expediente ${p.documento}`;
+      case "busquedaExpediente":
+        return `Buscó en el expediente «${p.consulta}»`;
       case "pendientes":
         return p.cuantos === null
           ? "Revisó qué le falta al proyecto"
@@ -135,8 +152,12 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
   const hilos = contar(["hilos"]);
   const biblioteca = contar(["biblioteca", "referencia"]);
   const ediciones = contar(["edicion"]);
+  const expediente = contar(["expediente"]);
+  const enExpediente = contar(["busquedaExpediente"]);
   const cuentas = trabajo.pasos.reduce((n, p) => n + (p.tipo === "calculo" ? p.etiquetas.length : 0), 0);
   const partes = [
+    expediente > 0 ? `${expediente} ${expediente === 1 ? "documento leído" : "documentos leídos"} del expediente` : null,
+    enExpediente > 0 ? `${enExpediente} ${enExpediente === 1 ? "búsqueda" : "búsquedas"} en el expediente` : null,
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
     hilos > 0 ? `${hilos} ${hilos === 1 ? "búsqueda" : "búsquedas"} en otros hilos` : null,

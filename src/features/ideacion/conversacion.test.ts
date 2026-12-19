@@ -100,6 +100,12 @@ describe("mensajesParaHugo", () => {
     ]);
   });
 
+  it("marca lo que se habló antes de que hubiera una idea", () => {
+    const antes: MensajeHilo = { ...mensaje("equipo", "¿Qué trae el expediente?"), hiloId: "h", ideacionId: null };
+    expect(mensajesParaHugo([antes], "actual", new Map())[0].texto).toBe("[Antes de que hubiera una idea] ¿Qué trae el expediente?");
+    expect(mensajesParaHugo([antes], null, new Map())[0].texto).toBe("¿Qué trae el expediente?");
+  });
+
   it("le recuerda qué cambió en la ficha y qué ajuste lanzó", () => {
     const edicion = [{ campo: "problema", indice: null, antes: "a", despues: "b" }];
     const [editado, ajuste] = mensajesParaHugo(

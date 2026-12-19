@@ -259,6 +259,12 @@ describe("modoCompositor", () => {
     expect(modo(ideacion({ id: "a", estado: "aprobada" }), false)).toBe("cerrado");
   });
 
+  it("antes de idear, espera mientras Hugo contesta una pregunta", () => {
+    const pendiente = [{ id: "m", de: "equipo" as const, texto: "¿Qué trae el expediente?", en: hace(1).toISOString(), autor: YO, ajuste: null }];
+    expect(modo(undefined, true, pendiente)).toBe("pensando");
+    expect(modo(ideacion({ id: "a", estado: "fallida" }), true, pendiente)).toBe("pensando");
+  });
+
   it("manda a responder las preguntas en el hilo donde Hugo las hizo", () => {
     const preguntando = ideacion({ id: "a", estado: "esperando_respuestas", preguntas: [] });
     expect(modo(preguntando, true, [], APARTE)).toBe("preguntas_en_otro_hilo");

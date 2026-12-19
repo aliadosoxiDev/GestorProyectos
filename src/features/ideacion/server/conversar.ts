@@ -35,6 +35,9 @@ import { herramientasFicha } from "./herramientas-ficha";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
+import { herramientasLecturaExpediente } from "./consultar-sin-idea";
+import { textoInventario } from "@/features/proyectos/domain/inventario";
+import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
@@ -49,7 +52,8 @@ Validar. Después de cambiar cifras, fuentes o la lista de causas, efectos u obj
 
 En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en tu respuesta una lista de botones.
 
-Buscar y consultar. Puedes buscar en internet y consultar la biblioteca de Aliados Oxi en cualquier turno, sin rehacer la idea:
+Buscar y consultar. Puedes leer el expediente, buscar en internet y consultar la biblioteca de Aliados Oxi en cualquier turno, sin rehacer la idea:
+- Para datos del proyecto, busca en el expediente con buscarEnExpediente si no sabes en qué documento está y léelo con leerDocumentoExpediente. Para contar o sumar filas de tablas repetidas usa leerTablasExpediente y calcularTablasExpediente. Cita el documento por su nombre exacto y la página.
 - Busca en internet cuando el equipo te pida un dato, una verificación o algo que no traen la ficha, el perfil ni la investigación. Lo que ya está no lo busques otra vez. Prioriza fuentes oficiales (.gov.co, DANE, DNP, UNGRD, ART, gobernaciones y alcaldías) y lee la página cuando el extracto no trae la cifra.
 - Consulta la biblioteca cuando la pregunta sea qué exige la norma, un requisito del Anexo 1 o cómo se diligencia algo. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral.
 - En tu respuesta, cita la URL de cada dato de internet y el documento y la página de cada norma. Lo que sepas de memoria no cuenta como fuente: si no lo encontraste, dilo.
@@ -147,6 +151,7 @@ export async function responderEnHilo({
   investigacion,
   respuestas,
   documentos,
+  expediente,
   historial,
   anteriores,
   criterios = "",
@@ -166,6 +171,8 @@ export async function responderEnHilo({
   respuestas: RespuestaIdea[];
   /** Nombres de los documentos del expediente: fuentes que Hugo puede citar. */
   documentos: string[];
+  /** El expediente con el texto que tenga guardado: lo que Hugo busca y lee. */
+  expediente: readonly DocumentoConMetadatos[];
   /** Lo que se habló en el hilo hasta el mensaje que contesta (ver `mensajesParaHugo`). */
   historial: { de: MensajeIdea["de"]; texto: string }[];
   /** Versiones de las que viene la idea, de la más antigua a la más reciente. */
@@ -230,6 +237,7 @@ export async function responderEnHilo({
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
     ...herramientaQueFalta(proyecto.id),
+    ...herramientasLecturaExpediente(expediente),
     ...ficha.herramientas,
   };
 
@@ -239,7 +247,7 @@ export async function responderEnHilo({
     `=== PERFIL DE LA IDEA QUE PROPUSISTE ===\n${JSON.stringify(perfil, null, 2)}`,
     validacion ? `=== DICTAMEN DEL VALIDADOR ===\n${JSON.stringify(validacion, null, 2)}` : "",
     investigacion ? `=== INVESTIGACIÓN EN INTERNET ===\n${investigacion}` : "",
-    documentos.length > 0 ? `Documentos del expediente (puedes citarlos como fuente por su nombre exacto): ${documentos.join(", ")}` : "",
+    documentos.length > 0 ? `${textoInventario(expediente)}\n\nPuedes citar cada documento del expediente como fuente por su nombre exacto.` : "",
     textoHistoria(anteriores),
     criterios,
     indiceParaPrompt(indice, {

@@ -128,14 +128,14 @@ se ve en los demás.
 
 - El **hilo principal** existe en todo proyecto (se crea con la primera idea o el primer mensaje,
   `asegurarHiloPrincipal`) y es donde se ideó la primera vez. Los hilos nuevos se abren desde el
-  selector de arriba del panel (`SelectorHilos`) una vez hay una idea propuesta, y toman como
-  título su primer mensaje.
+  selector de arriba del panel (`SelectorHilos`), también antes de idear, y toman como título su
+  primer mensaje.
 - Cada corrida de ideación queda en el hilo donde se lanzó (`ideaciones.hilo_id`): ahí se ven su
   trabajo, sus preguntas y su resultado. Un ajuste que Hugo lanza desde un hilo sigue en ese hilo, y
   uno pedido al revisar sigue en el hilo de la versión rechazada.
 - Un hilo sigue de una versión de la idea a la siguiente: cada mensaje guarda la versión sobre la
-  que se escribió (`mensajes_hilo.ideacion_id`). Si la conversación pasa a una versión ideada en
-  otro hilo, el hilo lo marca con una línea.
+  que se escribió (`mensajes_hilo.ideacion_id`), o ninguna si se escribió antes de idear. Si la
+  conversación pasa a una versión ideada en otro hilo, el hilo lo marca con una línea.
 - Si Hugo está ideando o espera respuestas en otro hilo, el compositor lo dice y lleva a ese hilo.
   Las preguntas se responden donde Hugo las hizo.
 
@@ -146,11 +146,22 @@ y cada dictamen del validador. Se muestra plegado en una línea con su resumen, 
 trabaja. Las ideaciones anteriores a la traza muestran solo sus totales (búsquedas y versiones).
 
 Hay un solo compositor abajo y lo que se escribe depende del momento (`modoCompositor`): sin idea,
-o con la idea fallida, lo escrito son indicaciones y la ideación solo arranca con el botón *Idear*.
-Enter ahí hace salto de línea, para que un saludo no lance la investigación. Antes de la primera
-idea no hay conversación: para preguntarle algo a Hugo está Consultas. Con preguntas abiertas,
-responde. Mientras Hugo trabaja, el botón de enviar lo detiene. Con la idea propuesta (en revisión
-o aprobada) el mensaje va a Hugo, y en revisión *Aprobar idea* queda como acción a la mano.
+o con la idea fallida (`sinIdeaPropuesta`), lo escrito es una pregunta para Hugo y el botón *Idear*
+de arriba del compositor lanza la ideación con lo escrito como indicaciones. Enviar nunca lanza la
+investigación. Con preguntas abiertas, responde. Mientras Hugo trabaja, el botón de enviar lo
+detiene. Con la idea propuesta (en revisión o aprobada) el mensaje va a Hugo, y en revisión
+*Aprobar idea* queda como acción a la mano.
+
+### Preguntar antes de idear
+
+Antes de que haya una idea, `escribirAHugo` guarda la pregunta sin versión de la idea
+(`ideacion_id` null) y `conversar-idea` la contesta con el motor de los hilos del proyecto
+(`responderEnFase`), con las instrucciones y el contexto de `server/consultar-sin-idea.ts`: la
+ficha, el inventario del expediente, los criterios de la línea y el índice de la biblioteca. Hugo
+lee el expediente, la biblioteca e internet, cuenta y sugiere respuestas, pero no cambia nada: si el
+expediente ya sostiene la idea o el equipo quiere avanzar, propone idear y sugiere las indicaciones.
+La respuesta se ve en vivo por el canal del hilo, porque todavía no hay una idea. Mientras Hugo
+contesta no se puede idear en ese hilo.
 
 ### Conversar sobre la idea
 
@@ -163,7 +174,9 @@ nuevo) y la función de Inngest `conversar-idea` (`inngest/functions/conversar-i
   general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
   hace falta busca en internet o en la biblioteca (ver [Buscar y consultar sin volver a
   idear](#buscar-y-consultar-sin-volver-a-idear)). Si el cambio es ambiguo propone versiones para
-  elegir. No lee los documentos del expediente: para eso está Consultas.
+  elegir. Lee el expediente con las mismas herramientas que los hilos de las otras etapas
+  (`buscarEnExpediente`, `leerDocumentoExpediente`, `leerTablasExpediente` y
+  `calcularTablasExpediente`), con el inventario en el contexto.
 - **Cambio en la ficha**: un cambio concreto dentro de la misma idea, o elegir una de las
   redacciones que Hugo propuso. Hugo lo hace él mismo con la herramienta `editarFicha`, sin otra
   versión (ver [Cambiar la ficha desde el hilo](#cambiar-la-ficha-desde-el-hilo)).

@@ -28,7 +28,7 @@ const SUGERENCIAS = [
 ] as const;
 
 const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
-  idear: "Indicaciones para la idea (opcional)",
+  idear: "Pregúntale a Hugo, o escribe indicaciones y pulsa Idear",
   trabajando: "Hugo está trabajando en la idea",
   pensando: "Hugo está contestando",
   preguntas: "Responde con tus palabras o elige opciones arriba",
@@ -45,8 +45,9 @@ const esfuerzoInicial = (esfuerzos: readonly Esfuerzo[]) =>
 /**
  * Agente ideador en el panel derecho de Hugo, como un hilo: lo que pidió el
  * equipo, lo que hizo Hugo (búsquedas, lecturas, validaciones) y lo que
- * propuso, en orden. Un solo compositor abajo: lo que se escribe idea, pide
- * ajustes o responde a Hugo según el momento.
+ * propuso, en orden. Un solo compositor abajo: lo que se escribe le pregunta
+ * a Hugo, pide ajustes o responde sus preguntas según el momento, y antes de
+ * que haya una idea el botón Idear la lanza con lo escrito como indicaciones.
  */
 export function AgenteIdeacion({
   proyectoId,
@@ -170,13 +171,26 @@ export function AgenteIdeacion({
     });
   };
 
+  /** Lanza la ideación con lo escrito como indicaciones. Solo con el botón: Enter le pregunta a Hugo. */
+  const idear = () => {
+    if (pendiente || modo !== "idear") return;
+    const limpio = texto.trim();
+    ejecutar(limpio || "Idear con lo que hay en la ficha", () => solicitarIdea({ proyectoId, indicaciones: limpio || null, ...destino, ...eleccion }));
+  };
+
+  // Sobre qué versión se le escribe a Hugo: antes de idear, ninguna.
+  const sobreIdea = modo === "idear" ? null : (ultima?.id ?? null);
+
   const enviar = (escrito: string) => {
     if (pendiente) return;
     const limpio = escrito.trim();
     if (modo === "idear") {
-      ejecutar(limpio || "Idear con lo que hay en la ficha", () =>
-        solicitarIdea({ proyectoId, indicaciones: limpio || null, ...destino, ...eleccion }),
-      );
+      if (!limpio) {
+        setError("Escribe tu pregunta, o pulsa Idear para que Hugo arme la idea.");
+        areaRef.current?.focus();
+        return;
+      }
+      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: null, texto: limpio, ...destino, ...eleccion }));
     } else if ((modo === "revision" || modo === "conversar") && ultima) {
       // Hugo decide si es una pregunta (responde) o un cambio concreto (lanza otra versión).
       if (!limpio) {
@@ -184,7 +198,7 @@ export function AgenteIdeacion({
         areaRef.current?.focus();
         return;
       }
-      ejecutar(limpio, () => escribirAHugo({ ideacionId: ultima.id, texto: limpio, ...destino, ...eleccion }));
+      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: ultima.id, texto: limpio, ...destino, ...eleccion }));
     } else if (modo === "preguntas" && ultima?.preguntas) {
       const preguntas = ultima.preguntas;
       const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
@@ -224,15 +238,15 @@ export function AgenteIdeacion({
   };
 
   // Una respuesta sugerida va a Hugo como si se hubiera escrito, sin borrar lo que haya en el compositor.
-  const conversa = modo === "revision" || modo === "conversar";
+  const conversa = modo === "revision" || modo === "conversar" || modo === "idear";
   // En pantalla completa se ve como Consultas: el hilo en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
   const vacio = items.length === 0 && !enviando;
   const hero = completo && vacio && modo !== "cerrado";
   const elegirOpcion = (mensaje: string) => {
-    if (!ultima || pendiente) return;
-    ejecutar(mensaje, () => escribirAHugo({ ideacionId: ultima.id, texto: mensaje, ...destino, ...eleccion }), false);
+    if (pendiente || (sobreIdea === null && modo !== "idear")) return;
+    ejecutar(mensaje, () => escribirAHugo({ proyectoId, ideacionId: sobreIdea, texto: mensaje, ...destino, ...eleccion }), false);
   };
 
   const deshacer = (ideacionId: string, mensajeId: string) => {
@@ -291,7 +305,7 @@ export function AgenteIdeacion({
         activoId={activoId}
         hiloNuevo={hiloNuevo}
         ocupados={new Set(pendientes.map((m) => m.hiloId))}
-        puedeAbrir={editable && Boolean(ultima?.perfil)}
+        puedeAbrir={editable}
         onAbrir={(id) => abrirHilo(id === principal?.id ? null : id)}
         onNuevo={() => abrirHilo(crypto.randomUUID())}
       />
@@ -366,6 +380,17 @@ export function AgenteIdeacion({
                   Que Hugo decida
                 </button>
               )}
+              {modo === "idear" && (
+                <button
+                  type="button"
+                  onClick={idear}
+                  disabled={pendiente}
+                  className="boton-marca inline-flex cursor-pointer items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
+                >
+                  <Sparkles size={12} />
+                  {texto.trim() ? "Idear con estas indicaciones" : "Idear"}
+                </button>
+              )}
               {modo === "idear" &&
                 SUGERENCIAS.map((s) => (
                   <button
@@ -438,10 +463,7 @@ export function AgenteIdeacion({
                 busy={modo === "trabajando" || contestando !== undefined}
                 onStop={detener}
                 disabled={modo === "trabajando" || modo === "pensando" || modo === "preguntas_en_otro_hilo" || pendiente}
-                allowEmpty={modo === "idear" || (modo === "preguntas" && Object.keys(elecciones).length > 0)}
-                // Idear lanza la investigación y el perfil completos: solo con el botón, nunca con un Enter al saludar.
-                sendLabel={modo === "idear" ? "Idear" : undefined}
-                enterSends={modo !== "idear"}
+                allowEmpty={modo === "preguntas" && Object.keys(elecciones).length > 0}
                 maxLength={3000}
                 placeholder={PLACEHOLDER[modo]}
                 ariaLabel="Mensaje para el agente ideador"
@@ -480,7 +502,7 @@ function Bienvenida({
           ? "Este proyecto no pasó por el agente de ideación."
           : hiloAparte
             ? "Pregúntale a Hugo, pídele que busque un dato o que cambie algo puntual de la ficha. Lo que hablen queda en este hilo y todo el equipo lo ve."
-            : "Investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador. Pulsa Idear para que parta de la ficha, con indicaciones si quieres."}
+            : "Pregúntale por el expediente o la norma antes de idear. Al pulsar Idear investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador, con lo que escribas como indicaciones."}
       </p>
     </div>
   );

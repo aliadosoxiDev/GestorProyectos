@@ -116,7 +116,8 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
  */
 export function mensajesParaHugo(
   mensajes: readonly MensajeHilo[],
-  ideacionId: string,
+  /** La versión sobre la que se contesta. Null antes de que haya una idea. */
+  ideacionId: string | null,
   nombres: ReadonlyMap<string, string | null>,
 ): { de: MensajeIdea["de"]; texto: string }[] {
   return mensajes.slice(-MAX_MENSAJES_HILO).map((m) => {
@@ -124,8 +125,13 @@ export function mensajesParaHugo(
       m.de === "hugo" ? notaDeEdicion(m) : null,
       m.ajuste ? `(Lanzaste otra versión de la idea con este ajuste: ${recortar(m.ajuste)})` : null,
     ].filter(Boolean);
-    const nombre = nombres.get(m.ideacionId);
-    const marca = m.ideacionId === ideacionId ? "" : `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
+    const nombre = m.ideacionId ? nombres.get(m.ideacionId) : null;
+    const marca =
+      m.ideacionId === ideacionId
+        ? ""
+        : m.ideacionId === null
+          ? "[Antes de que hubiera una idea] "
+          : `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
     return { de: m.de, texto: [`${marca}${recortar(m.texto)}`, ...notas].join("\n\n") };
   });
 }

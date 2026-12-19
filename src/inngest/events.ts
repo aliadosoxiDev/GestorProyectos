@@ -86,7 +86,8 @@ export const ideacionRespondida = eventType("ideacion/respondida", {
 /** El equipo le escribió a Hugo sobre una idea ya propuesta: Hugo responde o lanza un ajuste. */
 export const ideacionMensaje = eventType("ideacion/mensaje", {
   schema: z.object({
-    ideacionId: z.uuid(),
+    /** Null si el equipo pregunta antes de que haya una idea. */
+    ideacionId: z.uuid().nullable(),
     proyectoId: z.uuid(),
     /** El hilo donde se escribió el mensaje: Hugo contesta ahí. */
     hiloId: z.uuid(),

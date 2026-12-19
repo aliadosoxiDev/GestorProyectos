@@ -224,7 +224,7 @@ export function EntradaHilo({
             <CambiosEnFicha
               cambios={mensaje.edicion}
               deshecha={item.deshecha}
-              onDeshacer={item.deshacible && onDeshacer ? () => onDeshacer(item.ideacionId, mensaje.id) : undefined}
+              onDeshacer={item.deshacible && item.ideacionId && onDeshacer ? () => onDeshacer(item.ideacionId!, mensaje.id) : undefined}
             />
           )}
           {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
@@ -241,7 +241,8 @@ export function EntradaHilo({
     }
 
     case "pensando":
-      return <RespuestaEnVivo ideacionId={item.ideacionId} mensajeId={item.mensajeId} />;
+      // Antes de idear, Hugo contesta en el canal del hilo: todavía no hay una idea.
+      return <RespuestaEnVivo canalId={item.ideacionId ?? item.hiloId} mensajeId={item.mensajeId} />;
 
     case "version":
       return (

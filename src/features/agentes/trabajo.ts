@@ -1,4 +1,4 @@
-import type { AccionFase, PasoAgente, TrabajoFase } from "@/db/schema";
+import type { AccionFase, PasoAgente, PasoHugo, TrabajoFase } from "@/db/schema";
 import { enumerar } from "@/lib/formato";
 import { frasesDeTrabajo, pasosDeLlamadas, resumenTrabajoMensaje, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 
@@ -24,19 +24,6 @@ function pasoPropio(l: LlamadaHerramienta): PasoAgente[] | null {
     return [{ tipo: "accion", accion: HERRAMIENTA_ACCION[l.toolName] }];
   }
   switch (l.toolName) {
-    case "leerDocumentoExpediente": {
-      const documento = texto(campo(l.output, "documento")) ?? texto(campo(l.input, "documento"));
-      return documento ? [{ tipo: "expediente", documento }] : [];
-    }
-    case "buscarEnExpediente": {
-      const consulta = texto(campo(l.input, "consulta"));
-      return consulta ? [{ tipo: "busquedaExpediente", consulta }] : [];
-    }
-    case "calcularTablasExpediente":
-    case "leerTablasExpediente": {
-      const encabezado = texto(campo(l.input, "encabezado"));
-      return encabezado ? [{ tipo: "busquedaExpediente", consulta: encabezado }] : [];
-    }
     case "leerCapitulo": {
       const capitulo = texto(campo(l.output, "titulo")) ?? texto(campo(l.input, "capitulo"));
       return capitulo ? [{ tipo: "capitulo", capitulo }] : [];
@@ -88,17 +75,17 @@ const FRASE_ACCION: Record<AccionFase, string> = {
   declarar_listo: "Propuso declarar el proyecto listo para radicar",
 };
 
-const propio = (p: PasoAgente) =>
-  p.tipo === "expediente" || p.tipo === "busquedaExpediente" || p.tipo === "capitulo" || p.tipo === "requisitos" || p.tipo === "accion" || p.tipo === "cambio";
+const propio = (p: PasoAgente) => p.tipo === "capitulo" || p.tipo === "requisitos" || p.tipo === "accion" || p.tipo === "cambio";
+
+/** Los pasos que Hugo comparte con el ideador (internet, biblioteca, expediente, cuentas). */
+export function soloComunes(pasos: readonly PasoAgente[]): PasoHugo[] {
+  return pasos.filter((p): p is PasoHugo => !propio(p));
+}
 
 /** Los pasos de Hugo como frases para la línea de trabajo del hilo. */
 export function frasesDeTrabajoFase(trabajo: TrabajoFase): string[] {
   return trabajo.pasos.flatMap((p) => {
     switch (p.tipo) {
-      case "expediente":
-        return [`Leyó del expediente ${p.documento}`];
-      case "busquedaExpediente":
-        return [`Buscó en el expediente «${p.consulta}»`];
       case "capitulo":
         return [`Leyó el capítulo ${p.capitulo}`];
       case "requisitos":
@@ -116,15 +103,11 @@ export function frasesDeTrabajoFase(trabajo: TrabajoFase): string[] {
 /** Resumen de una línea: "1 documento del expediente y 2 búsquedas en internet". */
 export function resumenTrabajoFase(trabajo: TrabajoFase): string {
   const contar = (tipo: PasoAgente["tipo"]) => trabajo.pasos.filter((p) => p.tipo === tipo).length;
-  const expediente = contar("expediente");
-  const busquedas = contar("busquedaExpediente");
   const capitulos = contar("capitulo");
   const requisitos = contar("requisitos");
   const comunes = trabajo.pasos.filter((p) => !propio(p));
-  const resto = comunes.length > 0 ? resumenTrabajoMensaje({ pasos: comunes as Exclude<PasoAgente, { tipo: "expediente" | "busquedaExpediente" | "capitulo" | "requisitos" | "accion" | "cambio" }>[], paginas: trabajo.paginas }) : null;
+  const resto = comunes.length > 0 ? resumenTrabajoMensaje({ pasos: soloComunes(comunes), paginas: trabajo.paginas }) : null;
   const partes = [
-    expediente > 0 ? `${expediente} ${expediente === 1 ? "documento leído" : "documentos leídos"} del expediente` : null,
-    busquedas > 0 ? `${busquedas} ${busquedas === 1 ? "búsqueda" : "búsquedas"} en el expediente` : null,
     capitulos > 0 ? `${capitulos} ${capitulos === 1 ? "capítulo leído" : "capítulos leídos"}` : null,
     requisitos > 0 ? "revisión de requisitos" : null,
     resto,

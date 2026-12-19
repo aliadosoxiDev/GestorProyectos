@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EstadoIdeacion, PerfilIdea, ValidacionIdea } from "@/db/schema";
-import { estadoPasoIdea, pasoEnCurso } from "./estados";
+import { estadoPasoIdea, pasoEnCurso, sinIdeaPropuesta } from "./estados";
 
 const AHORA = new Date("2026-12-10T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000);
@@ -61,5 +61,23 @@ describe("pasoEnCurso", () => {
   it("no agrega paso si la corrida espera al equipo o terminó", () => {
     expect(pasoEnCurso("esperando_respuestas", 1, [])).toBeNull();
     expect(pasoEnCurso("aprobada", 1, [])).toBeNull();
+  });
+});
+
+describe("sinIdeaPropuesta", () => {
+  const ahora = new Date("2026-12-18T12:00:00Z");
+  const con = (estado: EstadoIdeacion, perfil: unknown = null, minutos = 1) => ({ estado, perfil, updatedAt: new Date(ahora.getTime() - minutos * 60_000) });
+
+  it("no hay idea si no se ha ideado, si falló o si la corrida se perdió", () => {
+    expect(sinIdeaPropuesta(undefined, ahora)).toBe(true);
+    expect(sinIdeaPropuesta(con("fallida"), ahora)).toBe(true);
+    expect(sinIdeaPropuesta(con("ideando", null, 90), ahora)).toBe(true);
+  });
+
+  it("hay idea en curso o propuesta mientras se idea, se revisa o está aprobada", () => {
+    expect(sinIdeaPropuesta(con("ideando"), ahora)).toBe(false);
+    expect(sinIdeaPropuesta(con("esperando_revision", {}), ahora)).toBe(false);
+    expect(sinIdeaPropuesta(con("aprobada", {}), ahora)).toBe(false);
+    expect(sinIdeaPropuesta(con("aprobada"), ahora)).toBe(true);
   });
 });

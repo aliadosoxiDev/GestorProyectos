@@ -8,8 +8,10 @@ export type DatosMensajeHilo = Omit<MensajeIdea, "id" | "de" | "texto" | "en" | 
 
 /**
  * Un mensaje de un hilo. `ideacionId` es la versión de la idea sobre la que
- * se escribió: un hilo sigue de una versión a la siguiente. Una respuesta de
- * Hugo lleva en `respondeA` el mensaje del equipo que contesta.
+ * se escribió: un hilo sigue de una versión a la siguiente. Null antes de que
+ * haya una idea propuesta: el equipo le pregunta a Hugo por el expediente o la
+ * norma antes de idear. Una respuesta de Hugo lleva en `respondeA` el mensaje
+ * del equipo que contesta.
  */
 export const mensajesHilo = pgTable(
   "mensajes_hilo",
@@ -18,9 +20,7 @@ export const mensajesHilo = pgTable(
     hiloId: uuid("hilo_id")
       .notNull()
       .references(() => hilos.id, { onDelete: "cascade" }),
-    ideacionId: uuid("ideacion_id")
-      .notNull()
-      .references(() => ideaciones.id, { onDelete: "cascade" }),
+    ideacionId: uuid("ideacion_id").references(() => ideaciones.id, { onDelete: "cascade" }),
     de: text("de").$type<MensajeIdea["de"]>().notNull(),
     respondeA: uuid("responde_a"),
     texto: text("texto").notNull(),
@@ -37,5 +37,5 @@ export const mensajesHilo = pgTable(
 
 export type FilaMensajeHilo = typeof mensajesHilo.$inferSelect;
 
-/** Un mensaje tal como lo usan el hilo y Hugo: el de siempre, con su hilo y la versión de la idea. */
-export type MensajeHilo = MensajeIdea & { hiloId: string; ideacionId: string };
+/** Un mensaje tal como lo usan el hilo y Hugo: el de siempre, con su hilo y la versión de la idea (null antes de idear). */
+export type MensajeHilo = MensajeIdea & { hiloId: string; ideacionId: string | null };

@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { expedienteVigente } from "@/db/expediente";
+import { expedienteConMetadatos } from "@/db/expediente";
 import { ideaciones, mensajesHilo, proyectos } from "@/db/schema";
 import { cadenaDeVersiones, type VersionAnterior } from "../conversacion";
 import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
@@ -11,8 +11,9 @@ import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
  * la ficha del proyecto, el perfil, el dictamen del validador, la
  * investigación, las decisiones del equipo, lo que se habló en el hilo, las
  * versiones de las que viene la idea (con el nombre de cada una, para marcar
- * los mensajes que hablan de ellas) y los nombres de los documentos del
- * expediente (para comprobar las fuentes). Null si algo no existe.
+ * los mensajes que hablan de ellas) y el expediente con el texto que tenga
+ * guardado (para buscar y leer, y sus nombres para comprobar las fuentes).
+ * Null si algo no existe.
  */
 export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId: string) {
   const ideacion = await db.query.ideaciones.findFirst({
@@ -35,7 +36,7 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
       where: eq(ideaciones.proyectoId, ideacion.proyectoId),
       columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true },
     }),
-    expedienteVigente(ideacion.proyectoId),
+    expedienteConMetadatos(ideacion.proyectoId),
     db.select().from(mensajesHilo).where(eq(mensajesHilo.hiloId, hiloId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
   ]);
   if (!proyecto) return null;
@@ -47,6 +48,7 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
     anteriores: cadenaDeVersiones(ideacion.id, versiones),
     nombres: new Map(versiones.map((v) => [v.id, v.nombre])),
     documentos: docs.map((d) => d.nombre),
+    expediente: docs,
     mensajes: filas.map(filaAMensaje),
   };
 }

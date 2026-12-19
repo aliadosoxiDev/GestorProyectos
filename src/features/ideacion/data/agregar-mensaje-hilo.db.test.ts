@@ -51,6 +51,27 @@ const delHilo = async (hiloId: string) =>
 const idea = async (id: string) => (await db.select().from(ideaciones).where(eq(ideaciones.id, id)))[0];
 
 describe("agregarMensajeHilo contra Postgres", () => {
+  it("antes de idear, acepta preguntas sin idea y su respuesta", async () => {
+    const usuario = await crearUsuario();
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    const { id: hiloId } = await asegurarHiloPrincipal({ proyectoId: proyecto.id, fase: "ideacion", creadoPor: usuario });
+    const pregunta = mensaje("equipo");
+
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: null, mensaje: pregunta })).toBe("agregado");
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: null, mensaje: mensaje("hugo", { respondeA: pregunta.id }) })).toBe("agregado");
+    const [leido] = await db.select().from(mensajesHilo).where(eq(mensajesHilo.id, pregunta.id));
+    expect(leido.ideacionId).toBeNull();
+  });
+
+  it("no acepta una pregunta sin idea si ya hay una idea en curso o propuesta", async () => {
+    for (const estado of ["ideando", "esperando_revision"] as const) {
+      const { hiloId } = await preparar(estado);
+      expect(await agregarMensajeHilo({ hiloId, ideacionId: null, mensaje: mensaje("equipo") })).toBe("descartado");
+    }
+    const fallida = await preparar("fallida");
+    expect(await agregarMensajeHilo({ hiloId: fallida.hiloId, ideacionId: null, mensaje: mensaje("equipo") })).toBe("agregado");
+  });
+
   it("agrega el mensaje del equipo y la respuesta de Hugo en orden, con todo lo que traen", async () => {
     const { id, hiloId } = await preparar("esperando_revision");
     const pregunta = mensaje("equipo");

@@ -20,6 +20,11 @@ import {
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
+import { obtenerContextoSinIdea } from "@/features/ideacion/data/obtener-contexto-sin-idea";
+import { contextoSinIdea, herramientasLecturaExpediente, INSTRUCCIONES_SIN_IDEA } from "@/features/ideacion/server/consultar-sin-idea";
+import { RespuestaFaseCortadaError, responderEnFase } from "@/features/agentes/server/conversar-fase";
+import { soloComunes } from "@/features/agentes/trabajo";
+import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { inngest } from "../client";
 import { ideacionMensaje, ideacionSolicitada, turnoGuardado } from "../events";
 
@@ -50,6 +55,83 @@ function vigilarDetencion(hiloId: string, mensajeId: string) {
       .catch((err) => console.warn("conversar-idea: no se pudo revisar si detuvieron la respuesta:", err));
   }, INTERVALO_DETENER_MS);
   return { signal: corte.signal, parar: () => clearInterval(reloj) };
+}
+
+/**
+ * Contesta una pregunta de antes de idear con el motor de los hilos del
+ * proyecto, solo con herramientas de lectura. Devuelve si la respuesta quedó
+ * guardada: si el equipo la detuvo o escribió otra cosa, se descarta.
+ */
+async function responderSinIdea({
+  proyectoId,
+  hiloId,
+  mensajeId,
+  eleccion,
+}: {
+  proyectoId: string;
+  hiloId: string;
+  mensajeId: string;
+  eleccion: EleccionModelo;
+}): Promise<boolean> {
+  const contexto = await obtenerContextoSinIdea(proyectoId, hiloId);
+  if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
+  const { proyecto, documentos, mensajes } = contexto;
+  const hasta = mensajes.findIndex((m) => m.id === mensajeId);
+  if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
+  // Sin idea, el canal en vivo es el del hilo.
+  const canal = canalHiloIdea(hiloId);
+  if (respuestaGuardada(mensajes, mensajeId) || mensajes.at(-1)?.id !== mensajeId) {
+    await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+    return Boolean(respuestaGuardada(mensajes, mensajeId));
+  }
+
+  const detencion = vigilarDetencion(hiloId, mensajeId);
+  try {
+    const salida = await responderEnFase({
+      fase: "ideacion",
+      hiloId,
+      proyecto,
+      instrucciones: INSTRUCCIONES_SIN_IDEA,
+      contexto: await contextoSinIdea(proyecto, documentos, await criteriosParaProyecto(proyecto.id)),
+      herramientas: herramientasLecturaExpediente(documentos),
+      accion: () => null,
+      historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), null, new Map()),
+      eleccion,
+      alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
+      alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
+      abortSignal: detencion.signal,
+    }).catch((err: unknown) => {
+      if (detencion.signal.aborted) return null;
+      // Con el mismo hilo y el mismo esfuerzo volvería a cortarse.
+      if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(MENSAJE_RESPUESTA_CORTADA);
+      throw err;
+    });
+    if (!salida) {
+      await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+      return false;
+    }
+    const pasos = soloComunes(salida.trabajo.pasos);
+    const resultado = await agregarMensajeHilo({
+      hiloId,
+      ideacionId: null,
+      mensaje: {
+        id: crypto.randomUUID(),
+        de: "hugo",
+        texto: salida.texto,
+        en: new Date().toISOString(),
+        autor: null,
+        respondeA: mensajeId,
+        ajuste: null,
+        ...(salida.opciones.length > 0 ? { opciones: salida.opciones } : {}),
+        ...(pasos.length > 0 ? { trabajo: { pasos, paginas: salida.trabajo.paginas } } : {}),
+      },
+    });
+    await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
+    return resultado === "agregado";
+  } finally {
+    detencion.parar();
+    await flushTelemetria().catch((err) => console.warn("conversar-idea: no se pudo enviar la telemetría:", err));
+  }
 }
 
 /**
@@ -89,13 +171,20 @@ export const conversarIdeaFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { ideacionId, hiloId, mensajeId, modelo, esfuerzo } = event.data;
+    const { ideacionId, proyectoId: delEvento, hiloId, mensajeId, modelo, esfuerzo } = event.data;
     const eleccion = { modelo, esfuerzo };
+
+    // Antes de idear: Hugo contesta sobre el proyecto, el expediente y la norma, sin cambiar nada.
+    if (ideacionId === null) {
+      const guardada = await step.run("responder-sin-idea", () => responderSinIdea({ proyectoId: delEvento, hiloId, mensajeId, eleccion }));
+      if (guardada) await step.sendEvent("actualizar-memoria", turnoGuardado.create({ proyectoId: delEvento, hiloId, mensajeId }));
+      return { ideacionId, tipo: "respuesta", descartada: !guardada };
+    }
 
     const respuesta = await step.run("responder", async () => {
       const contexto = await obtenerContextoConversacionIdea(ideacionId, hiloId);
       if (!contexto) throw new NonRetriableError(`La ideación ${ideacionId} no existe o no tiene perfil`);
-      const { ideacion, proyecto, anteriores, nombres, documentos, mensajes } = contexto;
+      const { ideacion, proyecto, anteriores, nombres, documentos, expediente, mensajes } = contexto;
       // El hilo hasta el mensaje que disparó esta corrida.
       const hasta = mensajes.findIndex((m) => m.id === mensajeId);
       if (hasta === -1) throw new NonRetriableError(`El mensaje ${mensajeId} no está en el hilo`);
@@ -127,6 +216,7 @@ export const conversarIdeaFn = inngest.createFunction(
           investigacion: ideacion.investigacion,
           respuestas: ideacion.respuestas,
           documentos,
+          expediente,
           historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), ideacionId, nombres),
           anteriores,
           criterios: await criteriosParaProyecto(proyecto.id),

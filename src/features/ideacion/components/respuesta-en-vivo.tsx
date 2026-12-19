@@ -18,10 +18,10 @@ const TOPICOS = ["texto", "trabajo", "listo"] as const;
  * Si el canal no conecta, se queda en "contestando" y el refresco periódico
  * del hilo trae la respuesta.
  */
-export function RespuestaEnVivo({ ideacionId, mensajeId }: { ideacionId: string; mensajeId: string }) {
+export function RespuestaEnVivo({ canalId, mensajeId }: { canalId: string; mensajeId: string }) {
   const router = useRouter();
-  const canal = useMemo(() => canalHiloIdea(ideacionId), [ideacionId]);
-  const token = useCallback(() => tokenHiloIdea(ideacionId), [ideacionId]);
+  const canal = useMemo(() => canalHiloIdea(canalId), [canalId]);
+  const token = useCallback(() => tokenHiloIdea(canalId), [canalId]);
   const { messages } = useRealtime({ channel: canal, topics: TOPICOS, token, historyLimit: 20 });
 
   // Solo cuenta lo que responde a este mensaje: el canal puede traer respuestas anteriores.
