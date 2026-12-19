@@ -39,7 +39,19 @@ const titulos = (bloques: BloqueDocumento[]) => bloques.map((b) => (b.tipo === "
 
 describe("vistasDisponibles", () => {
   it("con el modelo y el presupuesto completos, todas", () => {
-    expect(vistasDisponibles(datos)).toEqual(["alineacion", "poblacion", "involucrados", "presupuesto", "cadena", "productos", "cronograma"]);
+    expect(vistasDisponibles(datos)).toEqual([
+      "alineacion",
+      "necesidades",
+      "poblacion",
+      "alternativas",
+      "involucrados",
+      "presupuesto",
+      "cadena",
+      "riesgos",
+      "operacion",
+      "productos",
+      "cronograma",
+    ]);
   });
 
   it("sin participantes ni alineación, esas no", () => {
@@ -54,6 +66,46 @@ describe("vistasDisponibles", () => {
 });
 
 describe("tablasVista", () => {
+  it("la matriz de riesgos va con nivel, tipo, probabilidad e impacto", () => {
+    const m = modeloCompleto();
+    m.preparacion.riesgos.push({
+      id: "r2",
+      nivel: "actividad",
+      refId: "actividad",
+      tipo: "costos",
+      descripcion: "Alza de precios",
+      probabilidad: 4,
+      impacto: 2,
+      efectos: "",
+      mitigacion: "Cotizar al firmar",
+    });
+    const [riesgos] = tablasVista("riesgos", { ...datos, modelo: m }) as Tabla[];
+    expect(riesgos.filas).toEqual([
+      ["Objetivo general. De calendario", "Retraso en la entrega", "2 Improbable, 3 Moderado", "Las clases empiezan sin pupitres", "Entregas por sede"],
+      ["Actividad: Entrega. De costos", "Alza de precios", "4 Probable, 2 Menor", "Por confirmar", "Cotizar al firmar"],
+    ]);
+  });
+
+  it("la alternativa del proyecto cuesta el total del presupuesto y la descartada lo que dice el modelo", () => {
+    const m = modeloCompleto();
+    m.preparacion.alternativas.push({ ...m.preparacion.alternativas[0], id: "otra", nombre: "Reparar", seleccionada: false, motivo: "Dura menos" });
+    const [alternativas] = tablasVista("alternativas", { ...datos, modelo: m }) as Tabla[];
+    expect(alternativas.filas).toEqual([
+      ["Dotación nueva", pesos(calcularPresupuesto(presupuestoCompleto).total), "Seleccionada. Menor costo"],
+      ["Reparar", pesos(0), "Descartada. Dura menos"],
+    ]);
+  });
+
+  it("la oferta y la demanda llevan el déficit calculado", () => {
+    const [necesidades] = tablasVista("necesidades", datos) as Tabla[];
+    expect(necesidades.filas).toEqual([["Pupitres (pupitres)", "2026", "60", "100", "40"]]);
+  });
+
+  it("la operación dice quién la asume, su costo y de dónde sale", () => {
+    const [operacion] = tablasVista("operacion", datos) as Tabla[];
+    expect(operacion.filas).toEqual([["Secretaría de Educación", "Mantenimiento anual del mobiliario", pesos(2000000), "Confirmado por el equipo"]]);
+  });
+
   it("la cadena de valor va por producto con su objetivo, indicador y meta, y actividades", () => {
     const [cadena] = tablasVista("cadena", datos) as Tabla[];
     expect(cadena.filas).toEqual([["Renovar el mobiliario", "Sedes dotadas", "Sedes dotadas: 1 Número", "Entrega"]]);
@@ -194,19 +246,19 @@ describe("conVistas", () => {
           { nivel: 2, titulo: "Productos e indicadores esperados", bloques: [{ tipo: "parrafo", texto: "Así." }, tablaDelFormulador] },
         ],
       },
-      { id: "riesgos", bloques: [tablaDelFormulador], apartados: [] },
+      { id: "introduccion", bloques: [tablaDelFormulador], apartados: [] },
     ],
     vacios: ["Población por sede"],
   };
 
   it("cambia las tablas del formulador por vistas después del texto, y deja las de otros capítulos", () => {
-    const [presupuesto, cronograma, resultados, riesgos] = conVistas(salida, datos).capitulos;
+    const [presupuesto, cronograma, resultados, introduccion] = conVistas(salida, datos).capitulos;
     expect(titulos(presupuesto.bloques)).toEqual(["parrafo", "vista:presupuesto"]);
     expect(presupuesto.apartados[0].bloques).toEqual([{ tipo: "parrafo", texto: "Dirige." }]);
     expect(titulos(cronograma.bloques)).toEqual(["parrafo", "vista:cronograma"]);
     expect(titulos(resultados.bloques)).toEqual([]);
     expect(titulos(resultados.apartados[1].bloques)).toEqual(["parrafo", "vista:productos"]);
-    expect(riesgos.bloques).toEqual([tablaDelFormulador]);
+    expect(introduccion.bloques).toEqual([tablaDelFormulador]);
   });
 
   it("sin datos para una vista deja lo que escribió el formulador", () => {

@@ -35,6 +35,18 @@ const CAPITULO: Record<CodigoCoherencia, string> = {
   sin_poblacion_objetivo: "poblacion",
   objetivo_supera_afectada: "poblacion",
   beneficiarios_superan_objetivo: "poblacion",
+  sin_alternativa: "alternativa",
+  sin_alternativa_seleccionada: "alternativa",
+  alternativa_sin_costo: "alternativa",
+  alternativa_sin_motivo: "alternativa",
+  necesidad_sin_cifras: "diagnostico",
+  necesidad_sin_deficit: "diagnostico",
+  sin_riesgos: "riesgos",
+  sin_riesgo_proposito: "riesgos",
+  riesgo_sin_mitigacion: "riesgos",
+  sin_operacion: "sostenibilidad",
+  operacion_sin_costo: "sostenibilidad",
+  beneficio_sin_cifras: "sostenibilidad",
 };
 
 export function observacionesDelModelo(observaciones: readonly ObservacionModelo[]): ObservacionFormulacion[] {

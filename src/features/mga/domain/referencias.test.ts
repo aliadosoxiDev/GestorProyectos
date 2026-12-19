@@ -21,6 +21,7 @@ function modelo(cambios: { causas?: ModeloMga["identificacion"]["causas"]; objet
       productos: cambios.productos ?? [
         { id: "p1", objetivoId: "o1", codigoDnp: null, nombre: "Producto", unidad: null, sitioIds: ["s1"], componenteId: null, indicadores: [], actividades: [] },
       ],
+      necesidades: [], alternativas: [], riesgos: [], operacion: null, beneficios: [],
     },
   };
 }

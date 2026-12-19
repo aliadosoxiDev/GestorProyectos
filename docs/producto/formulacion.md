@@ -23,8 +23,9 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
    - **El documento es una vista de los datos** (`features/formulacion/vistas.ts`). El contexto
      lleva el [modelo MGA](modelo-mga.md), las tablas que pone el código y los marcadores de cifras.
      Al terminar la redacción, `conVistas` quita las tablas que el formulador haya escrito en los
-     capítulos que tienen vista y deja en su lugar un bloque `vista` (alineación, población,
-     involucrados, cadena de valor, productos, presupuesto y cronograma). El árbol de problemas sale
+     capítulos que tienen vista y deja en su lugar un bloque `vista` (alineación, oferta y demanda,
+     población, alternativas, involucrados, cadena de valor, riesgos, operación y mantenimiento,
+     productos, presupuesto y cronograma). El árbol de problemas sale
      del modelo, y el de objetivos toma del modelo el centro y los medios directos y del formulador
      los fines y los medios indirectos si cuadran. También fija la duración con la del cronograma y
      declara como vacío los ítems sin precio o sin cantidad. Las cifras de la prosa van como
@@ -179,5 +180,5 @@ documento al descargarla.
   [Formatos](formatos.md). El presupuesto, el cronograma y el certificado de precios se descargan
   en Estructuración.
 - Una cifra que el formulador escribe en la prosa sin marcador no se pone al día con los datos: la
-  cuida el validador. La matriz de riesgos sigue escrita por el formulador hasta que el modelo
-  tenga riesgos (fase 6 del [plan del modelo central](../planes/2026-12-modelo-central-mga.md)).
+  cuida el validador. La matriz de riesgos la escribe el formulador solo si el modelo todavía no
+  tiene riesgos: con riesgos en el modelo, la tabla sale de él.

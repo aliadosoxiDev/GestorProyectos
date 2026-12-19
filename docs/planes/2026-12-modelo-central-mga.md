@@ -328,6 +328,30 @@ Cada fase deja algo usable y se puede detener ahí.
   La cobertura se calcula sobre los costos directos. No se atribuyen costos transversales
   a los sitios sin una regla de reparto.
 
+- **Fase 6, hecha el 19 de diciembre de 2026.** La preparación entra al modelo: alternativas,
+  necesidades con oferta y demanda por año, riesgos por nivel, operación y mantenimiento y
+  beneficios, con sus operaciones para Hugo y el panel, sus cifras con respaldo y su coherencia. El
+  documento técnico toma del modelo las tablas de alternativas, oferta y demanda, riesgos y
+  operación, y la plantilla MGA las hojas Alternativa y Riesgos (ver
+  [Modelo MGA](../producto/modelo-mga.md)). Diferencias con lo escrito arriba:
+  - **La coherencia de la preparación avisa y no bloquea.** Ninguna de sus observaciones es grave:
+    los proyectos que ya existen no la tenían, y bloquearlos la volvería un trámite. Sus cifras
+    tampoco entran en **Cifras clave del modelo con respaldo**: respaldar los supuestos es el
+    control de la fase 7.
+  - **La operación no guarda el compromiso como respaldo.** Guarda quién opera, qué asume y el
+    costo anual con su respaldo. El compromiso firmado de la entidad sigue siendo un requisito del
+    catálogo, que se verifica en el expediente.
+  - **El costo de la alternativa elegida no se guarda.** Es el total del presupuesto. El modelo
+    guarda el costo de las descartadas para compararlas.
+  - **La alternativa de la idea se siembra al armar.** Con el nombre de la idea, como la del
+    proyecto. Riesgos, necesidades y beneficios empiezan vacíos: ninguna fuente los trae
+    estructurados.
+  - **Las hojas Necesidades e Ingresos y beneficios de la plantilla MGA no se escriben.** No
+    tenemos sus celdas verificadas contra el original de la ART. Los beneficios tampoco tienen
+    tabla en el documento técnico: entran con el flujo económico de la fase 7.
+  - **La matriz del Anexo 8 no cambia.** Es de riesgo de desastres, no la matriz de riesgos de la
+    MGA, y la sigue llenando Hugo.
+
 - **Fase 8, hecha el 19 de diciembre de 2026.** El catálogo tiene `exigibleDesde`, `verificaCon` y
   `exceptuable`, las excepciones internas quedan en `excepciones_radicacion` y las observaciones
   de la ART o del ministerio en `observaciones_radicacion`, con su plazo, su respuesta y una foto

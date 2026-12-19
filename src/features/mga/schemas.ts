@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { ModeloMga } from "@/db/schema/modelos-mga";
+import type { ModeloMga, TipoRiesgo } from "@/db/schema/modelos-mga";
+import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 
 const citaSchema = z.object({
   documentoId: z.string(),
@@ -25,6 +26,10 @@ const dato = <T extends z.ZodType>(valor: T) =>
   z.object({ valor: valor.nullable(), respaldo: respaldoSchema, actualizadoPor: z.string().nullable(), actualizadoEn: z.string() });
 
 const nodoSchema = z.object({ id: z.string(), texto: z.string(), padreId: z.string().nullable() });
+
+const tipoRiesgo = z.enum(Object.keys(NOMBRE_TIPO_RIESGO) as [TipoRiesgo, ...TipoRiesgo[]]);
+
+const escala = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]);
 
 /**
  * El modelo MGA tal como se guarda. Se valida antes de cada guardado, junto con
@@ -101,14 +106,69 @@ export const modeloMgaSchema = z.object({
         ),
       }),
     ),
+    // Con valor por defecto: un modelo de antes de la fase 6 (una foto, un deshacer) no los trae.
+    necesidades: z
+      .array(
+        z.object({
+          id: z.string(),
+          bien: z.string(),
+          unidad: z.string(),
+          serie: z.array(z.object({ anio: z.number().int(), oferta: dato(z.number().nonnegative()), demanda: dato(z.number().nonnegative()) })),
+        }),
+      )
+      .default([]),
+    alternativas: z
+      .array(
+        z.object({
+          id: z.string(),
+          nombre: z.string(),
+          descripcion: z.string(),
+          seleccionada: z.boolean(),
+          costoInversion: dato(z.number().nonnegative()),
+          motivo: z.string(),
+        }),
+      )
+      .default([]),
+    riesgos: z
+      .array(
+        z.object({
+          id: z.string(),
+          nivel: z.enum(["proposito", "componente", "actividad"]),
+          refId: z.string().nullable(),
+          tipo: tipoRiesgo,
+          descripcion: z.string(),
+          probabilidad: escala,
+          impacto: escala,
+          efectos: z.string(),
+          mitigacion: z.string(),
+        }),
+      )
+      .default([]),
+    operacion: z.object({ responsable: z.string(), descripcion: z.string(), costoAnual: dato(z.number().nonnegative()) }).nullable().default(null),
+    beneficios: z
+      .array(
+        z.object({
+          id: z.string(),
+          tipo: z.enum(["beneficio", "costo_evitado", "ingreso"]),
+          descripcion: z.string(),
+          unidad: z.string(),
+          serie: z.array(z.object({ anio: z.number().int(), cantidad: dato(z.number().nonnegative()), valorUnitario: dato(z.number().nonnegative()) })),
+        }),
+      )
+      .default([]),
   }),
-}) satisfies z.ZodType<ModeloMga>;
+}) satisfies z.ZodType<ModeloMga, unknown>;
 
 const id = z.string().trim().min(1);
 const textoCorto = z.string().max(600);
 const opcionalTexto = z.string().max(200).nullable();
 const etapa = z.enum(["preinversion", "inversion", "operacion"]);
 const instrumento = z.enum(["pnd", "departamental", "municipal", "sectorial", "reconstruccion"]);
+const anio = z.number().int().min(1990).max(2100);
+const anios = z.array(anio).max(30);
+const nivelRiesgo = z.enum(["proposito", "componente", "actividad"]);
+const tipoBeneficio = z.enum(["beneficio", "costo_evitado", "ingreso"]);
+const textoLargo = z.string().max(2000);
 
 /**
  * Los cambios de estructura y de texto del modelo (`OperacionModelo` sin
@@ -148,6 +208,36 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("cambiarActividad"), id, nombre: textoCorto.optional(), etapa: etapa.optional(), productoId: id.optional() }),
   z.object({ op: z.literal("agregarAlineacion"), instrumento, programa: textoCorto, meta: opcionalTexto }),
   z.object({ op: z.literal("cambiarAlineacion"), id, instrumento: instrumento.optional(), programa: textoCorto.optional(), meta: opcionalTexto.optional() }),
+  z.object({
+    op: z.literal("agregarRiesgo"),
+    nivel: nivelRiesgo,
+    refId: id.nullable().describe("Null para el objetivo general. El id del producto o de la actividad para los otros niveles."),
+    tipo: tipoRiesgo,
+    descripcion: textoCorto,
+    probabilidad: escala,
+    impacto: escala,
+    efectos: textoCorto,
+    mitigacion: textoCorto,
+  }),
+  z.object({
+    op: z.literal("cambiarRiesgo"),
+    id,
+    nivel: nivelRiesgo.optional(),
+    refId: id.nullable().optional(),
+    tipo: tipoRiesgo.optional(),
+    descripcion: textoCorto.optional(),
+    probabilidad: escala.optional(),
+    impacto: escala.optional(),
+    efectos: textoCorto.optional(),
+    mitigacion: textoCorto.optional(),
+  }),
+  z.object({ op: z.literal("agregarAlternativa"), nombre: textoCorto, descripcion: textoLargo, motivo: textoCorto, seleccionada: z.boolean() }),
+  z.object({ op: z.literal("cambiarAlternativa"), id, nombre: textoCorto.optional(), descripcion: textoLargo.optional(), motivo: textoCorto.optional(), seleccionada: z.boolean().optional() }),
+  z.object({ op: z.literal("agregarNecesidad"), bien: textoCorto, unidad: z.string().max(80), anios }),
+  z.object({ op: z.literal("cambiarNecesidad"), id, bien: textoCorto.optional(), unidad: z.string().max(80).optional(), anios: anios.optional() }),
+  z.object({ op: z.literal("operacion"), responsable: textoCorto.optional(), descripcion: textoLargo.optional() }),
+  z.object({ op: z.literal("agregarBeneficio"), tipo: tipoBeneficio, descripcion: textoCorto, unidad: z.string().max(80), anios }),
+  z.object({ op: z.literal("cambiarBeneficio"), id, tipo: tipoBeneficio.optional(), descripcion: textoCorto.optional(), unidad: z.string().max(80).optional(), anios: anios.optional() }),
   z.object({ op: z.literal("quitar"), id }),
 ]);
 
@@ -160,6 +250,10 @@ export const rutaDatoSchema = z.discriminatedUnion("dato", [
   z.object({ dato: z.literal("poblacion_objetivo") }),
   z.object({ dato: z.literal("beneficiarios"), id }),
   z.object({ dato: z.literal("meta"), id }),
+  z.object({ dato: z.literal("costo_alternativa"), id }),
+  z.object({ dato: z.literal("costo_operacion") }),
+  z.object({ dato: z.enum(["oferta", "demanda"]), id, anio }),
+  z.object({ dato: z.enum(["beneficio_cantidad", "beneficio_valor"]), id, anio }),
 ]);
 
 /** El valor de una cifra: un número o, para la magnitud del problema, cantidad, unidad y año. */

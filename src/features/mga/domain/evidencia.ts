@@ -5,7 +5,8 @@ import { fragmentoTraeNumero, numeroDe } from "./respaldo";
 
 export type DocumentoMga = Pick<CitaRespaldo, "documentoId" | "versionId" | "documento"> & { sugerencias: SugerenciaMga[] | null };
 export type Tramo = { orden: number; pagina: number | null; texto: string };
-export const claveDato = (ruta: RutaDato) => "id" in ruta ? ruta.dato + ":" + ruta.id : ruta.dato;
+export const claveDato = (ruta: RutaDato) =>
+  "anio" in ruta ? `${ruta.dato}:${ruta.id}:${ruta.anio}` : "id" in ruta ? `${ruta.dato}:${ruta.id}` : ruta.dato;
 export const compacto = (texto: string) => texto.replace(/\s+/g, " ").trim();
 
 export function citaVigente(cita: CitaRespaldo, documentos: DocumentoMga[]) {
@@ -36,11 +37,12 @@ export function verificable(tramo: Tramo, fragmento: string, cantidad: number) {
 }
 
 export function pendientesModelo(modelo: ModeloMga, documentos: DocumentoMga[]) {
-  return datosDelModelo(modelo).map(({ ruta, nombre, dato }) => {
+  return datosDelModelo(modelo).map(({ ruta, nombre, dato, clave }) => {
     const actual = numeroDe(dato.valor);
     const cita = dato.respaldo.tipo === "sin_respaldo" ? null : dato.respaldo.cita;
     const vencida = cita && !citaVigente(cita, documentos);
-    const motivo = actual === null ? "Falta la cifra" : vencida ? "Respaldo por revisar" :
+    // Una cifra de la preparación que falta la avisa la coherencia: aquí no se repite.
+    const motivo = actual === null ? (clave ? "Falta la cifra" : null) : vencida ? "Respaldo por revisar" :
       dato.respaldo.tipo === "sin_respaldo" ? "Sin respaldo" : null;
     const valor = dato.valor;
     const contradice = (s: SugerenciaMga) => actual !== null && (actual !== s.cantidad ||

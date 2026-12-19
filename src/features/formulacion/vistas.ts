@@ -10,6 +10,7 @@ import type {
 } from "@/db/schema";
 import type { Dato, InstrumentoAlineacion, ModeloMga, NodoArbolMga, ParticipanteMga } from "@/db/schema/modelos-mga";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
+import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 import { pesos, pesosEnLetras } from "@/features/presupuesto/domain/pesos";
 import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
@@ -22,8 +23,9 @@ import type { SalidaGrupo } from "./schemas";
  * formulador escribe la prosa y el código pone lo que sale del modelo MGA y
  * del presupuesto:
  *
- * - Las tablas de alineación, población, involucrados, presupuesto, cadena de
- *   valor, productos con sus indicadores y cronograma. En el documento
+ * - Las tablas de alineación, necesidades, población, alternativas,
+ *   involucrados, presupuesto, cadena de valor, riesgos, operación y
+ *   mantenimiento, productos con sus indicadores y cronograma. En el documento
  *   guardado son bloques `vista`. Se resuelven al armar el PDF, así un cambio
  *   en el modelo o en el presupuesto llega al documento sin volver a redactar.
  * - Las cifras clave de la prosa, que el formulador escribe como marcadores
@@ -41,10 +43,14 @@ const POR_CONFIRMAR = "Por confirmar";
 /** Dónde va cada vista: el capítulo y, si la tabla es de un apartado, cómo se llama. */
 export const VISTAS: Record<VistaDocumento, { capitulo: string; nombre: string; apartado?: RegExp }> = {
   alineacion: { capitulo: "politica", nombre: "la alineación con los instrumentos de planeación" },
+  necesidades: { capitulo: "diagnostico", nombre: "la oferta, la demanda y el déficit" },
   poblacion: { capitulo: "poblacion", nombre: "la población afectada y objetivo" },
+  alternativas: { capitulo: "alternativa", nombre: "las alternativas de solución" },
   involucrados: { capitulo: "involucrados", nombre: "los involucrados" },
   presupuesto: { capitulo: "presupuesto", nombre: "los costos directos y la estructura de costos" },
   cadena: { capitulo: "cadena", nombre: "la cadena de valor" },
+  riesgos: { capitulo: "riesgos", nombre: "la matriz de riesgos" },
+  operacion: { capitulo: "sostenibilidad", nombre: "la operación y el mantenimiento" },
   productos: { capitulo: "resultados", nombre: "los productos e indicadores esperados", apartado: /producto/i },
   cronograma: { capitulo: "cronograma", nombre: "el cronograma" },
 };
@@ -68,6 +74,14 @@ export function vistaDisponible(cual: VistaDocumento, { modelo, presupuesto, cro
       return presupuesto !== null;
     case "cadena":
       return (modelo?.preparacion.productos.length ?? 0) > 0;
+    case "necesidades":
+      return (modelo?.preparacion.necesidades.some((n) => n.serie.length > 0) ?? false);
+    case "alternativas":
+      return (modelo?.preparacion.alternativas.length ?? 0) > 0;
+    case "riesgos":
+      return (modelo?.preparacion.riesgos.length ?? 0) > 0;
+    case "operacion":
+      return Boolean(modelo?.preparacion.operacion);
     case "productos":
       return (modelo?.preparacion.productos.some((p) => p.indicadores.length > 0) ?? false);
     case "cronograma":
@@ -218,6 +232,75 @@ function tablaProductos(modelo: ModeloMga): BloqueDocumento {
   );
 }
 
+function tablaNecesidades(modelo: ModeloMga): BloqueDocumento {
+  const celda = (d: Dato<number>) => (d.valor === null ? POR_CONFIRMAR : numero(d.valor));
+  return tabla(
+    "Oferta, demanda y déficit",
+    ["Bien o servicio", "Año", "Oferta", "Demanda", "Déficit"],
+    modelo.preparacion.necesidades.flatMap((n) =>
+      n.serie.map((s) => [
+        n.unidad ? `${n.bien} (${n.unidad})` : n.bien,
+        String(s.anio),
+        celda(s.oferta),
+        celda(s.demanda),
+        s.oferta.valor !== null && s.demanda.valor !== null ? numero(s.demanda.valor - s.oferta.valor) : POR_CONFIRMAR,
+      ]),
+    ),
+  );
+}
+
+/** Las alternativas: la del proyecto cuesta lo que dice el presupuesto, las otras lo que se fijó en el modelo. */
+function tablaAlternativas(modelo: ModeloMga, totalPresupuesto: string | null): BloqueDocumento {
+  return tabla(
+    "Alternativas de solución",
+    ["Alternativa", "Costo de inversión", "Decisión"],
+    modelo.preparacion.alternativas.map((a) => [
+      a.nombre,
+      a.seleccionada ? (totalPresupuesto ?? POR_CONFIRMAR) : a.costoInversion.valor === null ? POR_CONFIRMAR : pesos(a.costoInversion.valor),
+      a.seleccionada ? `Seleccionada${a.motivo ? `. ${a.motivo}` : ""}` : `Descartada${a.motivo ? `. ${a.motivo}` : ""}`,
+    ]),
+  );
+}
+
+const PROBABILIDAD = ["Raro", "Improbable", "Moderado", "Probable", "Casi seguro"] as const;
+const IMPACTO = ["Insignificante", "Menor", "Moderado", "Mayor", "Catastrófico"] as const;
+
+/** La matriz de riesgos: primero los del objetivo general, luego los de cada producto y sus actividades. */
+function tablaRiesgos(modelo: ModeloMga): BloqueDocumento {
+  const productos = modelo.preparacion.productos;
+  const nombreProducto = new Map(productos.map((p) => [p.id, p.nombre]));
+  const nombreActividad = new Map(productos.flatMap((p) => p.actividades.map((a) => [a.id, a.nombre] as const)));
+  const orden = (nivel: string) => ["proposito", "componente", "actividad"].indexOf(nivel);
+  return tabla(
+    "Matriz de riesgos",
+    ["Nivel y tipo", "Descripción", "Probabilidad e impacto", "Efectos", "Mitigación"],
+    modelo.preparacion.riesgos
+      .toSorted((a, b) => orden(a.nivel) - orden(b.nivel))
+      .map((r) => {
+        const de =
+          r.nivel === "proposito"
+            ? "Objetivo general"
+            : r.nivel === "componente"
+              ? `Producto: ${nombreProducto.get(r.refId ?? "") ?? POR_CONFIRMAR}`
+              : `Actividad: ${nombreActividad.get(r.refId ?? "") ?? POR_CONFIRMAR}`;
+        return [
+          `${de}. ${NOMBRE_TIPO_RIESGO[r.tipo]}`,
+          r.descripcion,
+          `${r.probabilidad} ${PROBABILIDAD[r.probabilidad - 1]}, ${r.impacto} ${IMPACTO[r.impacto - 1]}`,
+          r.efectos || POR_CONFIRMAR,
+          r.mitigacion || POR_CONFIRMAR,
+        ];
+      }),
+  );
+}
+
+function tablaOperacion(modelo: ModeloMga): BloqueDocumento {
+  const o = modelo.preparacion.operacion!;
+  return tabla("Operación y mantenimiento", ["Responsable", "Qué asume", "Costo anual", "Fuente"], [
+    [o.responsable, o.descripcion || POR_CONFIRMAR, o.costoAnual.valor === null ? POR_CONFIRMAR : pesos(o.costoAnual.valor), fuenteDato(o.costoAnual)],
+  ]);
+}
+
 /**
  * Las tablas de una vista con los datos que hay. Si ya no alcanzan (alguien
  * quitó los participantes del modelo después de redactar), queda un párrafo
@@ -241,6 +324,14 @@ export function tablasVista(cual: VistaDocumento, datos: DatosDocumento): Bloque
       return [tablaCadena(modelo!)];
     case "productos":
       return [tablaProductos(modelo!)];
+    case "necesidades":
+      return [tablaNecesidades(modelo!)];
+    case "alternativas":
+      return [tablaAlternativas(modelo!, valoresMarcadores(datos).valor_total)];
+    case "riesgos":
+      return [tablaRiesgos(modelo!)];
+    case "operacion":
+      return [tablaOperacion(modelo!)];
     case "cronograma": {
       const t = tablaCronograma(cronograma);
       return t ? [t] : [];

@@ -66,7 +66,7 @@ function perfilSinCitas(perfil: PerfilIdea): PerfilIdea {
     poblacion: { ...perfil.poblacion, descripcion: sinCitas(perfil.poblacion.descripcion) },
     objetivoGeneral: sinCitas(perfil.objetivoGeneral),
     objetivosEspecificos: perfil.objetivosEspecificos.map(sinCitas),
-    alternativa: { ...perfil.alternativa, productos: perfil.alternativa.productos.map(sinCitas) },
+    alternativa: { descripcion: sinCitas(perfil.alternativa.descripcion), productos: perfil.alternativa.productos.map(sinCitas) },
     alineacion: perfil.alineacion.map((a) => ({ instrumento: sinCitas(a.instrumento), como: sinCitas(a.como) })),
   };
 }
@@ -99,6 +99,8 @@ const normalizar = (texto: string) =>
  *   componente es un producto) con sus actividades del cronograma o, sin
  *   presupuesto, los productos de la idea. Se atan al objetivo de su misma
  *   posición cuando hay tantos productos como objetivos.
+ * - Alternativas: la de la idea, como la seleccionada. Necesidades, riesgos,
+ *   operación y beneficios no salen de ninguna fuente: empiezan vacíos.
  *
  * Lo que no se puede deducir queda vacío o sin vincular para que lo marquen
  * las comprobaciones. Con un modelo anterior, los elementos que siguen
@@ -188,7 +190,26 @@ export function armarModelo(
       objetivosEspecificos,
     },
     sitios,
-    preparacion: { productos },
+    preparacion: {
+      productos,
+      necesidades: [],
+      alternativas:
+        perfil && perfil.alternativa.descripcion.trim()
+          ? [
+              {
+                id: id("alternativa", perfil.nombre || "alternativa de la idea"),
+                nombre: perfil.nombre.trim() || "Alternativa propuesta",
+                descripcion: perfil.alternativa.descripcion.trim(),
+                seleccionada: true,
+                costoInversion: dato<number>(null),
+                motivo: "",
+              },
+            ]
+          : [],
+      riesgos: [],
+      operacion: null,
+      beneficios: [],
+    },
   };
   return anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
 }
@@ -281,6 +302,10 @@ const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
  * - De cada producto que sigue, su objetivo, código, unidad, sitios,
  *   indicadores y las actividades que no salen del cronograma.
  * - De cada alineación que sigue, el instrumento y la meta.
+ * - Las necesidades, las alternativas, la operación y los beneficios, que no
+ *   salen de ninguna fuente sino del equipo y de Hugo. Si había alternativas,
+ *   la de la idea no se agrega otra vez.
+ * - Los riesgos cuyo producto o actividad sigue.
  *
  * Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, un
  * producto sin componente que la idea no nombra) no sigue: el panel lo avisa
@@ -321,6 +346,10 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
     };
   });
 
+  const previaPrep = anterior.preparacion;
+  const siguen = new Set([...productos.map((p) => p.id), ...productos.flatMap((p) => p.actividades.map((a) => a.id))]);
+  const riesgos = previaPrep.riesgos.filter((r) => r.refId === null || siguen.has(r.refId));
+
   const alineacionPrevia = new Map(previa.alineacion.map((a) => [a.id, a]));
   return {
     ...modelo,
@@ -339,6 +368,14 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       objetivosEspecificos,
     },
     sitios,
-    preparacion: { ...modelo.preparacion, productos },
+    preparacion: {
+      ...modelo.preparacion,
+      productos,
+      necesidades: previaPrep.necesidades,
+      alternativas: previaPrep.alternativas.length > 0 ? previaPrep.alternativas : modelo.preparacion.alternativas,
+      riesgos,
+      operacion: previaPrep.operacion,
+      beneficios: previaPrep.beneficios,
+    },
   };
 }

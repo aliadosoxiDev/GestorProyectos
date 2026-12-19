@@ -14,12 +14,14 @@ o, donde no eligió, con la clasificación que propuso la idea:
   participantes, población, objetivos, alternativa, localización, cadena de valor y riesgos. No toca
   presupuesto, necesidades, indicadores ni fuentes de financiación. Si el proyecto ya tiene
   [modelo MGA](modelo-mga.md), la problemática, los participantes, la población (con la fuente de
-  cada cifra), los objetivos y la cadena de valor salen del modelo y pisan lo que haya escrito Hugo
-  (`domain/plantilla-mga.ts`). Lo que no cabe en las casillas (más de cinco causas directas, más de
-  ocho participantes, más de tres productos por objetivo o de cuatro actividades por producto) queda
-  en los pendientes. La plantilla no se vuelve a llenar sola cuando cambia el modelo: se usa
+  cada cifra), los objetivos, la cadena de valor, la alternativa y los riesgos salen del modelo y
+  pisan lo que haya escrito Hugo (`domain/plantilla-mga.ts`). Lo que no cabe en las casillas (más de
+  cinco causas directas, más de ocho participantes, más de tres productos por objetivo, de cuatro
+  actividades por producto, de dos alternativas o de los riesgos de cada sección) queda en los
+  pendientes. La plantilla no se vuelve a llenar sola cuando cambia el modelo: se usa
   *Volver a llenar*.
-- **Matriz de análisis de riesgo** (Anexo 8, Excel). En Reconstrucción se llena la de la modalidad
+- **Matriz de análisis de riesgo** (Anexo 8, Excel). Es la de riesgo de desastres (amenazas y
+  vulnerabilidad), distinta de los riesgos del modelo: la sigue llenando Hugo. En Reconstrucción se llena la de la modalidad
   ordinaria con una nota para verificarla contra el Anexo 8 del Manual OXI-R, que no está en la
   biblioteca.
 - **Carta de presentación** (Word), por fase y opción: Anexo 6 o 19 en prefactibilidad, carta de

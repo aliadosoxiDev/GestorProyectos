@@ -1,8 +1,9 @@
 # Modelo MGA: el proyecto como datos
 
 El modelo MGA guarda el proyecto de inversión con la estructura de la MGA y no como prosa:
-identificación, sitios de intervención y cadena de valor, con un id estable por elemento y el
-respaldo de cada cifra. Es la base sobre la que las fases siguientes del
+identificación, sitios de intervención, cadena de valor y preparación (alternativas, oferta y
+demanda, riesgos, operación y beneficios), con un id estable por elemento y el respaldo de cada
+cifra. Es la base sobre la que las fases siguientes del
 [plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md) montan las comprobaciones de
 coherencia, el trabajo de Hugo y los documentos generados. Las comprobaciones de coherencia y la
 elegibilidad del régimen están desde la fase 2. Desde la fase 3, Hugo lo cambia desde los hilos
@@ -18,12 +19,15 @@ Una fila por proyecto en `modelos_mga` (`db/schema/modelos-mga.ts`), con el mode
 | Identificación | Alineación con instrumentos de planeación, problema central y su magnitud, causas y efectos en dos niveles, participantes, población afectada y objetivo, objetivo general y objetivos específicos con las causas que atienden |
 | Sitios | Sedes o sitios de intervención con municipio, código oficial, coordenadas y beneficiarios |
 | Cadena de valor | Productos con el objetivo que atienden, el componente del presupuesto que los costea, sus sitios, indicadores y actividades |
+| Preparación | Alternativas (la del proyecto y las descartadas, con su motivo), necesidades con oferta y demanda por año, riesgos del objetivo general, de un producto o de una actividad, quién opera y mantiene con su costo anual, y beneficios, costos evitados o ingresos por año |
 
-Cada cifra (magnitud del problema, población, beneficiarios, metas) lleva su respaldo: **con
+Cada cifra (magnitud del problema, población, beneficiarios, metas y las de la preparación) lleva su respaldo: **con
 fuente** (cita verificada a un documento del expediente), **confirmado** (lo fijó una persona) o
 **sin respaldo**. El panel lo muestra con un punto de color junto al dato.
 
-Lo que se calcula no se guarda: valor total, árboles, regionalización y costos por beneficiario.
+Lo que se calcula no se guarda: valor total, árboles, regionalización, costos por beneficiario y
+el déficit de cada año (demanda menos oferta). El costo de la alternativa del proyecto es el total
+del presupuesto: el modelo solo guarda el de las descartadas, para compararlas.
 
 ## Cómo se arma
 
@@ -36,6 +40,8 @@ Lo que se calcula no se guarda: valor total, árboles, regionalización y costos
 | Población objetivo y alineación | La idea aprobada. Si la fuente que escribió Hugo nombra un documento del expediente y ese documento trae la cifra como número suelto, la cantidad queda con fuente, con el fragmento y la página (`citaDesdeFuente`). Si no, queda sin respaldo con esa fuente como nota |
 | Sitios | Uno por municipio del proyecto, sin beneficiarios |
 | Productos | Un producto por componente del presupuesto, con las actividades del cronograma de ese componente. Sin presupuesto, los productos de la idea |
+| Alternativas | La de la idea aprobada, con el nombre de la idea, como la del proyecto |
+| Necesidades, riesgos, operación y beneficios | Ninguna fuente: empiezan vacíos y los llenan el equipo o Hugo |
 
 Los textos llegan sin las referencias a fuentes del perfil ("[1]", "[1, 3]"), que en el modelo no llevan a ningún lado (`sinCitas`). Las relaciones solo se atan cuando no hay duda: un objetivo atiende la causa directa de su misma
 posición si hay tantos objetivos como causas directas, un producto atiende el objetivo de su
@@ -46,8 +52,9 @@ Se arma solo al aprobar la idea, y desde el panel con **Armar el modelo** o **Vo
 Volver a armar conserva los ids de lo que sigue (por texto, municipio, componente o actividad del
 cronograma) y lo editado que sigue teniendo sentido (`conservarEdiciones`): las cifras con fuente o
 confirmadas, los sitios de los municipios que siguen en el proyecto, las causas que atiende cada
-objetivo, y de cada producto su objetivo, código, unidad, sitios, indicadores y las actividades que
-no salen del cronograma. Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, por
+objetivo, de cada producto su objetivo, código, unidad, sitios, indicadores y las actividades que
+no salen del cronograma, y la preparación entera salvo los riesgos de un producto o una actividad
+que ya no está. Si había alternativas, la de la idea no se agrega otra vez. Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, por
 ejemplo) no sigue. El panel avisa cuando la idea, el documento técnico o el presupuesto cambiaron
 después del último armado.
 
@@ -56,7 +63,9 @@ después del último armado.
 Antes de cada guardado, `guardarModeloMga` valida el modelo con `modeloMgaSchema` y con
 `revisarReferencias` (`features/mga/domain/referencias.ts`): ningún id repetido, ninguna relación
 hacia un elemento que no existe y ninguna causa o efecto que cuelgue de otro indirecto. Si algo
-falla no se guarda. Como en el presupuesto, quien guarda dice qué versión leyó y un guardado en el
+falla no se guarda. También revisa que cada riesgo apunte a lo de su nivel (nada para el objetivo
+general, un producto o una actividad), que haya a lo sumo una alternativa elegida y que una serie no
+repita un año. Como en el presupuesto, quien guarda dice qué versión leyó y un guardado en el
 medio no se pisa.
 
 Esa revisión no juzga la coherencia (una causa sin objetivo, un objetivo sin producto): de eso se
@@ -80,6 +89,17 @@ encima de la identificación.
 | Indicador sin meta | media |
 | Falta la población objetivo, o los beneficiarios de los sitios suman más que ella | media |
 
+La preparación suma observaciones que avisan y no bloquean, porque un proyecto armado antes no
+tenía dónde ponerla:
+
+| Comprobación | Severidad |
+|---|---|
+| Sin alternativa, o ninguna elegida como la del proyecto | media |
+| Necesidad sin oferta y demanda en todos sus años, o sin déficit en ningún año | media |
+| Proyecto con productos y sin riesgos, o riesgo sin mitigación | media |
+| Proyecto con productos y sin quien opere y mantenga | media |
+| Alternativa descartada sin costo o sin motivo, ningún riesgo del objetivo general, operación sin costo anual, beneficio sin cifras en todos sus años | baja |
+
 Con el catálogo del DNP se suman las de código: producto sin código (media), código que no existe
 (alta), producto que ya no está vigente (media), indicador sin código o que no es de su producto
 (media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
@@ -87,7 +107,8 @@ radicación como **Modelo MGA coherente**, que desde la fase 3 bloquea: sin mode
 observación grave el proyecto no se declara listo. A su lado, **Cifras clave del modelo con
 respaldo** bloquea mientras falte la magnitud del problema, la población afectada u objetivo, los
 beneficiarios de un sitio o la meta de un indicador, o alguna esté sin respaldo. Las dos llevan
-**Pedirle a Hugo**.
+**Pedirle a Hugo**. Las cifras de la preparación no entran en ese control: sus faltas las marca la
+coherencia, y respaldar los supuestos de la evaluación económica es un control de la fase 7.
 
 ## Hugo sobre el modelo
 
@@ -97,13 +118,15 @@ coherencia, y lo cambia con tres herramientas (`features/agentes/server/agente-m
 | Herramienta | Qué hace |
 |---|---|
 | `leerModeloMga` | El modelo como va en el turno, con los cambios que Hugo ya hizo |
-| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores y actividades |
+| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores, actividades, alternativas, necesidades, riesgos, operación y beneficios |
 | `fijarDatoModelo` | Fija una cifra con su respaldo |
 
 Las operaciones (`features/mga/domain/operaciones.ts`) son las mismas que usará el panel. Se
 aplican en orden sobre una copia y pasan por el esquema y por `revisarReferencias`: si una falla, no
 cambia nada y Hugo recibe el motivo. Quitar una causa directa se lleva sus indirectas y la saca de
-los objetivos, y quitar un objetivo o un sitio lo saca de los productos.
+los objetivos, quitar un objetivo o un sitio lo saca de los productos y quitar un producto o una
+actividad se lleva sus riesgos. Elegir una alternativa deja las otras sin elegir, y cambiar los años
+de una necesidad o un beneficio conserva las cifras de los años que siguen.
 
 Una cifra queda **con fuente** si Hugo cita un fragmento de lo que leyó en el turno y el código
 comprueba que la cita está en el documento y trae el número (`fragmentoTraeNumero`), con la
@@ -127,6 +150,9 @@ el modelo en su sitio desde la sección **Modelo MGA**
 - Códigos DNP: el de un producto se busca en el catálogo por código o nombre, y el de un indicador
   se elige entre los del producto.
 - Agregar y quitar elementos. Quitar pide confirmación y dice qué se lleva.
+- La preparación, en su tarjeta (`features/mga/components/preparacion-modelo.tsx`): la decisión y
+  el motivo de cada alternativa, los años de una serie (`2024, 2025` o `2024-2026`), el nivel, el
+  tipo, la probabilidad y el impacto de cada riesgo, y cada cifra con su respaldo como las demás.
 
 El guardado lee el modelo vigente, aplica las operaciones por id y lo guarda con quien lo cambió. Si
 Hugo u otra persona guardó en el medio, lo aplica otra vez sobre lo nuevo.
@@ -182,14 +208,16 @@ Un fallo al tomarla queda en el registro y no deshace el cambio de estado.
 
 ## Documentos desde el modelo
 
-- **Documento técnico.** Las tablas de alineación, población, involucrados, cadena de valor y
-  productos, los árboles y las cifras de la prosa salen del modelo al armar el PDF (ver
+- **Documento técnico.** Las tablas de alineación, oferta y demanda, población, alternativas,
+  involucrados, cadena de valor, riesgos, operación y mantenimiento y productos, los árboles y las cifras de la prosa salen del modelo al armar el PDF (ver
   [Formulación](formulacion.md#documento-al-día-con-los-datos)). Un cambio en el modelo pone al día
   el documento en revisión, y las observaciones de coherencia entran en su dictamen.
 - **Plantilla de requerimientos MGA.** Al llenarla, el código escribe con el modelo las hojas de
-  problemática, participantes, población, objetivos y cadena de valor encima de lo que haya puesto
-  Hugo (`features/formatos/domain/plantilla-mga.ts`). Lo que no cabe en las casillas de la
-  plantilla va a los pendientes del formato. Ver [Formatos](formatos.md).
+  problemática, participantes, población, objetivos, cadena de valor, alternativa y riesgos encima
+  de lo que haya puesto Hugo (`features/formatos/domain/plantilla-mga.ts`). Lo que no cabe en las casillas de la
+  plantilla va a los pendientes del formato. Ver [Formatos](formatos.md). La hoja Riesgos lleva los
+  del objetivo general, los de los tres primeros productos de la cadena de valor y los de las dos
+  primeras actividades con riesgos. Las hojas de necesidades y de beneficios no se escriben todavía.
 
 ## Dónde se ve
 

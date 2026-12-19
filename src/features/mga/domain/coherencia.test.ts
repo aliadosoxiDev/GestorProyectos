@@ -22,8 +22,21 @@ const producto: ProductoMga = {
   actividades: [{ id: "a1", nombre: "Comprar mobiliario", etapa: "inversion", cronogramaId: "cr1" }],
 };
 
+/** Una preparación sin observaciones: la alternativa elegida, un riesgo mitigado y quién opera con su costo. */
+const preparacionCompleta = (): Omit<ModeloMga["preparacion"], "productos"> => ({
+  necesidades: [],
+  alternativas: [{ id: "al1", nombre: "Dotación nueva", descripcion: "", seleccionada: true, costoInversion: dato(null), motivo: "" }],
+  riesgos: [
+    { id: "r1", nivel: "proposito", refId: null, tipo: "calendario", descripcion: "Retraso", probabilidad: 2, impacto: 3, efectos: "Clases sin mobiliario", mitigacion: "Entregas por sede" },
+  ],
+  operacion: { responsable: "Secretaría de Educación", descripcion: "", costoAnual: dato(0) },
+  beneficios: [],
+});
+
 /** Un modelo coherente: cada pieza tiene lo que pide la cadena de valor. */
-function modelo(cambios: Partial<{ ident: Partial<ModeloMga["identificacion"]>; sitios: ModeloMga["sitios"]; productos: ProductoMga[] }> = {}): ModeloMga {
+function modelo(
+  cambios: Partial<{ ident: Partial<ModeloMga["identificacion"]>; sitios: ModeloMga["sitios"]; productos: ProductoMga[]; preparacion: Partial<ModeloMga["preparacion"]> }> = {},
+): ModeloMga {
   return {
     identificacion: {
       alineacion: [],
@@ -40,7 +53,7 @@ function modelo(cambios: Partial<{ ident: Partial<ModeloMga["identificacion"]>; 
       ...cambios.ident,
     },
     sitios: cambios.sitios ?? [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: null, beneficiarios: dato(400) }],
-    preparacion: { productos: cambios.productos ?? [producto] },
+    preparacion: { productos: cambios.productos ?? [producto], ...preparacionCompleta(), ...cambios.preparacion },
   };
 }
 

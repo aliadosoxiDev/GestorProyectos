@@ -75,6 +75,35 @@ describe("celdasDelModelo", () => {
     expect(celdas.some((c) => c.hoja === "Participantes")).toBe(false);
   });
 
+  it("pone la alternativa elegida con su X y los riesgos en la sección de su nivel, y borra las filas que sobran", () => {
+    const modelo = modeloCoherente();
+    modelo.preparacion.alternativas.push({ ...modelo.preparacion.alternativas[0], id: "otra", nombre: "Reparar", seleccionada: false });
+    modelo.preparacion.riesgos.push({ ...modelo.preparacion.riesgos[0], id: "ra", nivel: "actividad", refId: "actividad", tipo: "costos", descripcion: "Alza de precios", probabilidad: 4, impacto: 2 });
+    const celdas = celdasDelModelo(modelo);
+    expect([valorDe(celdas, "Alternativa", "C3"), valorDe(celdas, "Alternativa", "D3"), valorDe(celdas, "Alternativa", "C4")]).toEqual(["Dotación nueva", "X", "Reparar"]);
+    expect(["A5", "B5", "C5", "D5", "E5", "F5"].map((c) => valorDe(celdas, "Riesgos", c))).toEqual([
+      "De calendario",
+      "Retraso en la entrega",
+      "2. Improbable",
+      "3. Moderado",
+      "Las clases empiezan sin pupitres",
+      "Entregas por sede",
+    ]);
+    expect(valorDe(celdas, "Riesgos", "B6")).toBe("");
+    expect(valorDe(celdas, "Riesgos", "B17")).toBe("");
+    expect([valorDe(celdas, "Riesgos", "B53"), valorDe(celdas, "Riesgos", "C53")]).toEqual(["Alza de precios", "4. Probable"]);
+    expect(valorDe(celdas, "Riesgos", "F72")).toBe("");
+    expect(valorDe(celdas, "Riesgos", "A73")).toBeUndefined();
+  });
+
+  it("sin riesgos ni alternativas en el modelo deja esas hojas al llenador", () => {
+    const modelo = modeloCoherente();
+    modelo.preparacion.riesgos = [];
+    modelo.preparacion.alternativas = [];
+    const celdas = celdasDelModelo(modelo);
+    expect(celdas.some((c) => c.hoja === "Riesgos" || c.hoja === "Alternativa")).toBe(false);
+  });
+
   it("avisa lo que no cabe en la plantilla", () => {
     const modelo = modeloConRamas();
     modelo.preparacion.productos[0].actividades = Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, nombre: `Actividad ${i}`, etapa: "inversion" as const, cronogramaId: null }));
@@ -82,5 +111,8 @@ describe("celdasDelModelo", () => {
     expect(avisos.some((a) => a.includes("4 actividades por producto"))).toBe(true);
     expect(avisos.some((a) => a.includes("Hinchas del Pereira"))).toBe(true);
     expect(sobrantesDelModelo(modeloCoherente())).toEqual([]);
+    const conRiesgos = modeloCoherente();
+    conRiesgos.preparacion.riesgos = Array.from({ length: 10 }, (_, i) => ({ ...conRiesgos.preparacion.riesgos[0], id: `r${i}` }));
+    expect(sobrantesDelModelo(conRiesgos)).toEqual([expect.stringContaining("Un riesgo no cabe")]);
   });
 });

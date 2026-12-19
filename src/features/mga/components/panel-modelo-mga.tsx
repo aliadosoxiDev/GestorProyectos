@@ -6,7 +6,9 @@ import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-m
 import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
+import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 import { PendientesModelo } from "./pendientes-modelo";
+import { PreparacionModelo } from "./preparacion-modelo";
 import { BotonArmarModelo } from "./boton-armar-modelo";
 import {
   AgregarSitio,
@@ -20,10 +22,6 @@ import {
   TextoEditable,
 } from "./edicion-modelo";
 
-const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
-const SUBTITULO = "text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400";
-const VACIO = "text-sm text-slate-400 italic dark:text-slate-500";
-const DETALLE = "text-xs text-slate-500 dark:text-slate-400";
 
 const MOTIVOS = {
   aprobar_formulacion: "Al aprobar el documento técnico",
@@ -41,7 +39,7 @@ const INSTRUMENTOS = {
 const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operacion: "Operación" } as const;
 
 /**
- * El modelo MGA del proyecto: identificación, sitios y cadena de valor, cada
+ * El modelo MGA del proyecto: identificación, sitios, cadena de valor y preparación, cada
  * cifra con su respaldo. Se arma desde la idea aprobada, los árboles del
  * documento técnico y el presupuesto. Con `editable`, el equipo lo cambia en
  * su sitio (textos, vínculos, códigos, cifras y su respaldo) y lo vuelve a
@@ -97,6 +95,7 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
         <Identificacion modelo={modelo} />
         <Sitios modelo={modelo} municipios={vista.municipios} />
         <CadenaValor modelo={modelo} componentes={vista.componentes} />
+        <PreparacionModelo modelo={modelo} />
       </div>
     </EdicionModelo>
   );

@@ -346,7 +346,7 @@ export const PEDIDO_RESPALDO = "Busca en el expediente las cifras del modelo MGA
 function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacion {
   const titulo = "Cifras clave del modelo con respaldo";
   if (!modelo) return { codigo: "datos_respaldados", titulo, cumple: false, detalle: "Sin modelo MGA no hay cifras que revisar.", resuelve: "Armar el modelo primero." };
-  const datos = datosDelModelo(modelo);
+  const datos = datosDelModelo(modelo).filter((d) => d.clave);
   const faltan = datos.filter((d) => d.dato.valor === null);
   const sinRespaldo = datos.filter((d) => d.dato.valor !== null && d.dato.respaldo.tipo === "sin_respaldo");
   const vencidos = datos.filter(({ dato: { respaldo } }) => soportes && respaldo.tipo !== "sin_respaldo" && respaldo.cita && !citaVigente(respaldo.cita, soportes));

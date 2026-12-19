@@ -23,6 +23,10 @@ export function revisarReferencias(modelo: ModeloMga): string[] {
     ...identificacion.objetivosEspecificos.map((o) => o.id),
     ...sitios.map((s) => s.id),
     ...preparacion.productos.flatMap((p) => [p.id, ...p.indicadores.map((i) => i.id), ...p.actividades.map((a) => a.id)]),
+    ...preparacion.necesidades.map((n) => n.id),
+    ...preparacion.alternativas.map((a) => a.id),
+    ...preparacion.riesgos.map((r) => r.id),
+    ...preparacion.beneficios.map((b) => b.id),
   ];
   for (const id of ids) {
     if (vistos.has(id)) problemas.push(`El id ${id} está repetido.`);
@@ -47,6 +51,17 @@ export function revisarReferencias(modelo: ModeloMga): string[] {
     for (const sitioId of producto.sitioIds) {
       if (!idsSitios.has(sitioId)) problemas.push(`El producto "${producto.nombre}" va a un sitio que no existe (${sitioId}).`);
     }
+  }
+
+  const productos = new Set(preparacion.productos.map((p) => p.id));
+  const actividades = new Set(preparacion.productos.flatMap((p) => p.actividades.map((a) => a.id)));
+  for (const r of preparacion.riesgos) {
+    const valido = r.nivel === "proposito" ? r.refId === null : r.refId !== null && (r.nivel === "componente" ? productos : actividades).has(r.refId);
+    if (!valido) problemas.push(`El riesgo "${r.descripcion}" apunta a ${r.refId ? `un elemento que no es de su nivel o no existe (${r.refId})` : "nada y no es del objetivo general"}.`);
+  }
+  if (preparacion.alternativas.filter((a) => a.seleccionada).length > 1) problemas.push("Hay más de una alternativa seleccionada.");
+  for (const serie of [...preparacion.necesidades.map((n) => ({ nombre: n.bien, anios: n.serie.map((s) => s.anio) })), ...preparacion.beneficios.map((b) => ({ nombre: b.descripcion, anios: b.serie.map((s) => s.anio) }))]) {
+    if (new Set(serie.anios).size !== serie.anios.length) problemas.push(`La serie de "${serie.nombre}" repite un año.`);
   }
   return problemas;
 }

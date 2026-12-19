@@ -106,6 +106,22 @@ export function contextoDe(modelo: ModeloMga, ruta: RutaDato): (string | null | 
       const indicador = modelo.preparacion.productos.flatMap((p) => p.indicadores).find((i) => i.id === ruta.id);
       return [indicador?.nombre, indicador?.unidad];
     }
+    case "costo_alternativa": {
+      const alternativa = modelo.preparacion.alternativas.find((a) => a.id === ruta.id);
+      return [alternativa?.nombre, "costo", "inversión"];
+    }
+    case "costo_operacion":
+      return [modelo.preparacion.operacion?.responsable, "operación", "mantenimiento", "costo anual"];
+    case "oferta":
+    case "demanda": {
+      const necesidad = modelo.preparacion.necesidades.find((n) => n.id === ruta.id);
+      return [necesidad?.bien, necesidad?.unidad, ruta.dato, String(ruta.anio)];
+    }
+    case "beneficio_cantidad":
+    case "beneficio_valor": {
+      const beneficio = modelo.preparacion.beneficios.find((b) => b.id === ruta.id);
+      return [beneficio?.descripcion, beneficio?.unidad, String(ruta.anio)];
+    }
   }
 }
 

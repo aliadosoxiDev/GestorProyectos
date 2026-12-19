@@ -17,10 +17,11 @@ import type { Lectura } from "../domain/soportes";
 import { verificarCita } from "./cita-expediente";
 
 /** Lo que Hugo hace con el modelo MGA, en cualquier hilo del proyecto. */
-export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol de problemas, objetivos, población, sitios y cadena de valor):
+export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol de problemas, objetivos, población, sitios, cadena de valor, alternativas, necesidades, riesgos, operación y beneficios):
 - El modelo es la fuente de verdad del proyecto. Lo ves abajo con el id de cada elemento entre corchetes y lo que dicen las comprobaciones de coherencia, que hace el código. Para verlo como quedó después de tus cambios del turno, usa leerModeloMga.
 - Cambiar la estructura o los textos con cambiarModeloMga: atar un producto a su objetivo, un objetivo a las causas que atiende, poner el código DNP de un producto o un indicador, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores y actividades. Hazlo cuando el equipo lo pide o confirma, o para resolver las observaciones de coherencia que el equipo te pidió resolver. Si ves que conviene un cambio que nadie pidió, propónlo y ofrécelo con sugerirRespuestas. Usa los ids tal como vienen. Varias operaciones van juntas en una llamada y se aplican todas o ninguna. Se guarda al terminar tu respuesta y el equipo lo puede deshacer.
-- Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el hilo ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
+- La preparación también va con cambiarModeloMga: las alternativas (la del proyecto y las descartadas con su motivo), las necesidades con los años de su serie, los riesgos (del objetivo general, de un producto o de una actividad, con tipo, probabilidad e impacto de 1 a 5, efectos y mitigación), quién opera y mantiene, y los beneficios con sus años. Los riesgos son propios del proyecto, no genéricos: salen del expediente, del territorio y de las actividades. El documento técnico y la plantilla MGA toman los riesgos y las alternativas del modelo.
+- Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador, costo de una alternativa descartada, costo anual de operación, oferta y demanda de un año, cantidad y valor unitario de un beneficio en un año) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el hilo ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
 - Lo que el equipo confirmó o tiene fuente no lo cambias por tu cuenta: si encuentras otra cifra, cuéntale la diferencia con los dos documentos y que decida.
 - Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.`;
 
@@ -105,7 +106,8 @@ export function herramientasModelo({
 
     cambiarModeloMga: tool({
       description:
-        "Cambia la estructura o los textos del modelo MGA: problema central, objetivo general, descripción de la población, causas y efectos, objetivos específicos y las causas que atienden, sitios, productos (objetivo, código DNP, unidad, sitios, componente del presupuesto), indicadores, actividades y alineación. " +
+        "Cambia la estructura o los textos del modelo MGA: problema central, objetivo general, descripción de la población, causas y efectos, objetivos específicos y las causas que atienden, sitios, productos (objetivo, código DNP, unidad, sitios, componente del presupuesto), indicadores, actividades, alineación, alternativas, necesidades, riesgos, operación y mantenimiento (op operacion) y beneficios. " +
+        "Elegir una alternativa (seleccionada true) deja las otras sin elegir. Los años de una necesidad o un beneficio se cambian con `anios`: los que siguen conservan sus cifras. Quitar un producto o una actividad se lleva sus riesgos, y la operación se quita con quitar y el id \"operacion\". " +
         "Pasa las operaciones en orden: se aplican todas o ninguna. Usa los ids del modelo. Al agregar, devuelve los ids nuevos en `nuevos`, en el orden de las operaciones que agregan. " +
         "Quitar una causa directa se lleva sus indirectas, y quitar un objetivo deja sus productos sin objetivo. Las cifras van con fijarDatoModelo.",
       inputSchema: z.object({ operaciones: z.array(operacionEstructuralSchema).min(1).max(MAX_OPERACIONES) }),
@@ -118,7 +120,7 @@ export function herramientasModelo({
 
     fijarDatoModelo: tool({
       description:
-        "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio) o la meta de un indicador (con el id del indicador). " +
+        "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio), la meta de un indicador (con el id del indicador), el costo de una alternativa que no se eligió, el costo anual de operación, la oferta o la demanda de una necesidad en un año, o la cantidad o el valor unitario de un beneficio en un año (con el id y el año). " +
         "Con `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) queda con fuente. Con `dichoPorEquipo` queda confirmada por quien la dijo en el hilo. Sin ninguna, queda sin respaldo con tu `nota`. " +
         "`valor` null la deja vacía. Lo confirmado o con fuente no se cambia a otro valor salvo que el equipo lo diga.",
       inputSchema: z.object({

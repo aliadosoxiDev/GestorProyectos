@@ -13,7 +13,18 @@ import { proyectos } from "./proyectos";
  * población, los involucrados, el presupuesto, la cadena de valor, los
  * productos con sus indicadores y el cronograma.
  */
-export type VistaDocumento = "alineacion" | "poblacion" | "involucrados" | "presupuesto" | "cadena" | "productos" | "cronograma";
+export type VistaDocumento =
+  | "alineacion"
+  | "necesidades"
+  | "poblacion"
+  | "alternativas"
+  | "involucrados"
+  | "presupuesto"
+  | "cadena"
+  | "riesgos"
+  | "operacion"
+  | "productos"
+  | "cronograma";
 
 /**
  * Un bloque del cuerpo del documento técnico. El agente entrega datos, no

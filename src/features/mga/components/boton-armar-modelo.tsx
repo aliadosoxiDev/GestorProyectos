@@ -14,7 +14,7 @@ export function BotonArmarModelo({ proyectoId, primeraVez }: { proyectoId: strin
     if (
       !primeraVez &&
       !window.confirm(
-        "Volver a armar trae otra vez la idea, los árboles y el presupuesto. Conserva las cifras fijadas, los sitios, los vínculos, los códigos y los indicadores de lo que sigue, pero lo que se agregó a mano y no sale de ninguna fuente (una causa o un producto nuevo) se pierde. ¿Seguir?",
+        "Volver a armar trae otra vez la idea, los árboles y el presupuesto. Conserva las cifras fijadas, los sitios, los vínculos, los códigos y los indicadores de lo que sigue, y las necesidades, alternativas, riesgos, operación y beneficios, pero lo que se agregó a mano y no sale de ninguna fuente (una causa o un producto nuevo) se pierde. ¿Seguir?",
       )
     ) {
       return;

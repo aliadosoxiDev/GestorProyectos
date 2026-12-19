@@ -1,5 +1,6 @@
-import type { Dato, ModeloMga, NodoArbolMga } from "@/db/schema/modelos-mga";
+import type { Dato, ModeloMga, NodoArbolMga, RiesgoMga } from "@/db/schema/modelos-mga";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
+import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 
 /** Una celda de la plantilla que se escribe con el modelo. Cadena vacía la borra. */
 export type CeldaModelo = { hoja: string; celda: string; valor: string };
@@ -10,6 +11,16 @@ const INDIRECTOS = 2;
 const PARTICIPANTES = 8;
 const PRODUCTOS_POR_OBJETIVO = 3;
 const ACTIVIDADES_POR_PRODUCTO = 4;
+
+/** Las secciones de la hoja Riesgos: la primera fila y cuántas caben. */
+const SECCION_PROPOSITO = { primera: 5, filas: 9 };
+const SECCIONES_PRODUCTO = [17, 29, 41].map((primera) => ({ primera, filas: 9 }));
+const SECCIONES_ACTIVIDAD = [
+  { primera: 53, filas: 9 },
+  { primera: 65, filas: 8 },
+];
+const PROBABILIDAD = ["1. Raro", "2. Improbable", "3. Moderado", "4. Probable", "5. Casi seguro"] as const;
+const IMPACTO = ["1. Insignificante", "2. Menor", "3. Moderado", "4. Mayor", "5. Catastrófico"] as const;
 
 const POSICIONES = { cooperante: "Cooperante", beneficiario: "Beneficiario", oponente: "Oponente", perjudicado: "Perjudicado" } as const;
 
@@ -95,14 +106,51 @@ function cifraConFuente(d: Dato<number>, celdaNumero: string, celdaFuente: strin
   ];
 }
 
+/** Los productos en el orden de la hoja Cadena de valor: por objetivo, en el orden de los objetivos. */
+function productosEnOrden(modelo: ModeloMga) {
+  const objetivos = modelo.identificacion.objetivosEspecificos.map((o) => o.id);
+  const orden = (id: string | null) => (id === null || !objetivos.includes(id) ? Number.MAX_SAFE_INTEGER : objetivos.indexOf(id));
+  return modelo.preparacion.productos.toSorted((a, b) => orden(a.objetivoId) - orden(b.objetivoId));
+}
+
+/** Los riesgos de cada sección de la hoja Riesgos: el objetivo general, tres productos y dos actividades. */
+function riesgosPorSeccion(modelo: ModeloMga) {
+  const riesgos = modelo.preparacion.riesgos;
+  const de = (refId: string) => riesgos.filter((r) => r.refId === refId);
+  const productos = productosEnOrden(modelo);
+  const actividades = productos.flatMap((p) => p.actividades).filter((a) => de(a.id).length > 0);
+  return {
+    proposito: riesgos.filter((r) => r.nivel === "proposito"),
+    productos: productos.map((p) => de(p.id)),
+    actividades: actividades.map((a) => de(a.id)),
+  };
+}
+
+/** Las filas de una sección de la hoja Riesgos, con las que sobran en blanco. */
+function filasRiesgo({ primera, filas }: { primera: number; filas: number }, riesgos: RiesgoMga[]): CeldaModelo[] {
+  return Array.from({ length: filas }, (_, i) => {
+    const r = riesgos[i];
+    const fila = primera + i;
+    const celda = (columna: string, valor: string | undefined) => ({ hoja: "Riesgos", celda: `${columna}${fila}`, valor: valor ?? "" });
+    return [
+      celda("A", r && NOMBRE_TIPO_RIESGO[r.tipo]),
+      celda("B", r?.descripcion),
+      celda("C", r && PROBABILIDAD[r.probabilidad - 1]),
+      celda("D", r && IMPACTO[r.impacto - 1]),
+      celda("E", r?.efectos),
+      celda("F", r?.mitigacion),
+    ];
+  }).flat();
+}
+
 /**
  * Las celdas de la plantilla de requerimientos MGA que salen del modelo:
  * problemática, participantes, población, objetivos y cadena de valor
  * (Fase 4 de `docs/planes/2026-12-modelo-central-mga.md`). Se escriben después
  * de las del llenador y pisan lo que él haya puesto en esas celdas, porque
  * el modelo manda. Una sección del modelo vacía no se escribe: queda lo del
- * llenador. Lo que el modelo no tiene (alineación con los planes, alternativa,
- * localización, riesgos, indicadores del objetivo general) lo sigue llenando
+ * llenador. Lo que el modelo no tiene (alineación con los planes, análisis
+ * técnico, localización, indicadores del objetivo general) lo sigue llenando
  * Hugo con la idea.
  *
  * La disposición es la de la plantilla de la ART (ver la guía en
@@ -176,6 +224,29 @@ export function celdasDelModelo(modelo: ModeloMga): CeldaModelo[] {
     });
   }
 
+  // Alternativa: la del proyecto con su X y la primera descartada.
+  const alternativas = preparacion.alternativas;
+  if (alternativas.length > 0) {
+    const elegida = alternativas.find((a) => a.seleccionada);
+    const otra = alternativas.find((a) => !a.seleccionada);
+    celdas.push(
+      { hoja: "Alternativa", celda: "C3", valor: (elegida ?? alternativas[0]).nombre },
+      { hoja: "Alternativa", celda: "D3", valor: elegida ? "X" : "" },
+      { hoja: "Alternativa", celda: "C4", valor: elegida ? (otra?.nombre ?? "") : (alternativas[1]?.nombre ?? "") },
+      { hoja: "Alternativa", celda: "D4", valor: "" },
+    );
+  }
+
+  // Riesgos: los del objetivo general, de los tres primeros productos y de dos actividades.
+  if (preparacion.riesgos.length > 0) {
+    const secciones = riesgosPorSeccion(modelo);
+    celdas.push(
+      ...filasRiesgo(SECCION_PROPOSITO, secciones.proposito),
+      ...SECCIONES_PRODUCTO.flatMap((s, i) => filasRiesgo(s, secciones.productos[i] ?? [])),
+      ...SECCIONES_ACTIVIDAD.flatMap((s, i) => filasRiesgo(s, secciones.actividades[i] ?? [])),
+    );
+  }
+
   return celdas;
 }
 
@@ -209,6 +280,21 @@ export function sobrantesDelModelo(modelo: ModeloMga): string[] {
   const caracteristicas = identificacion.poblacion.caracteristicas.filter((c) => c.valor.valor !== null && filaCaracteristica(c.categoria) === null);
   if (caracteristicas.length > 0) {
     avisos.push(`Estas características de la población no tienen renglón en la hoja Población: ${caracteristicas.map((c) => c.categoria).join(", ")}.`);
+  }
+  if (preparacion.alternativas.length > 2) {
+    avisos.push(`Hay ${preparacion.alternativas.length} alternativas y la hoja Alternativa trae dos. Las demás van directo en la MGA Web.`);
+  }
+  if (preparacion.riesgos.length > 0) {
+    const secciones = riesgosPorSeccion(modelo);
+    const fuera =
+      Math.max(0, secciones.proposito.length - SECCION_PROPOSITO.filas) +
+      secciones.productos.reduce((n, rs, i) => n + Math.max(0, rs.length - (SECCIONES_PRODUCTO[i]?.filas ?? 0)), 0) +
+      secciones.actividades.reduce((n, rs, i) => n + Math.max(0, rs.length - (SECCIONES_ACTIVIDAD[i]?.filas ?? 0)), 0);
+    if (fuera > 0) {
+      avisos.push(
+        `${fuera === 1 ? "Un riesgo no cabe" : `${fuera} riesgos no caben`} en la hoja Riesgos (objetivo general, tres productos y dos actividades). Pásalos en la MGA Web.`,
+      );
+    }
   }
   return avisos;
 }

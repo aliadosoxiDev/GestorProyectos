@@ -103,6 +103,79 @@ export type ProductoMga = {
   actividades: ActividadMga[];
 };
 
+/** Los tipos de riesgo de la MGA, en el orden de la hoja Riesgos de la plantilla. */
+export const TIPOS_RIESGO = [
+  "administrativo",
+  "financiero",
+  "natural",
+  "operacional",
+  "legal",
+  "ambiental",
+  "costos",
+  "calendario",
+  "mercado",
+  "politico",
+  "social",
+] as const;
+export type TipoRiesgo = (typeof TIPOS_RIESGO)[number];
+
+/** Escala de 1 (raro, insignificante) a 5 (casi seguro, catastrófico), como en la MGA. */
+export type EscalaRiesgo = 1 | 2 | 3 | 4 | 5;
+
+/**
+ * Un riesgo de la matriz de la MGA. `nivel` dice de qué es: del propósito
+ * (el objetivo general, `refId` null), de un producto (`componente`, con el id
+ * del producto) o de una actividad (con el id de la actividad).
+ */
+export type RiesgoMga = {
+  id: string;
+  nivel: "proposito" | "componente" | "actividad";
+  refId: string | null;
+  tipo: TipoRiesgo;
+  descripcion: string;
+  probabilidad: EscalaRiesgo;
+  impacto: EscalaRiesgo;
+  efectos: string;
+  mitigacion: string;
+};
+
+/**
+ * Un bien o servicio del estudio de necesidades: cuánto se ofrece y cuánto se
+ * demanda cada año. El déficit no se guarda: es demanda menos oferta.
+ */
+export type NecesidadMga = {
+  id: string;
+  bien: string;
+  unidad: string;
+  serie: { anio: number; oferta: Dato<number>; demanda: Dato<number> }[];
+};
+
+/**
+ * Una alternativa de solución. La seleccionada es la del proyecto y su costo
+ * sale del presupuesto: `costoInversion` es para comparar las que no se eligieron.
+ */
+export type AlternativaMga = {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  seleccionada: boolean;
+  costoInversion: Dato<number>;
+  /** Por qué se eligió o se descartó. */
+  motivo: string;
+};
+
+/** Quién opera y mantiene lo que deja el proyecto, y cuánto cuesta al año. */
+export type OperacionMga = { responsable: string; descripcion: string; costoAnual: Dato<number> };
+
+/** Un beneficio, un costo evitado o un ingreso del proyecto, por año: cantidad y valor unitario en pesos. */
+export type BeneficioMga = {
+  id: string;
+  tipo: "beneficio" | "costo_evitado" | "ingreso";
+  descripcion: string;
+  unidad: string;
+  serie: { anio: number; cantidad: Dato<number>; valorUnitario: Dato<number> }[];
+};
+
 /**
  * El proyecto de inversión como datos, con la estructura de la MGA. Los
  * agentes proponen cambios, una persona los acepta cuando hace falta, el
@@ -129,7 +202,15 @@ export type ModeloMga = {
     objetivosEspecificos: ObjetivoEspecificoMga[];
   };
   sitios: SitioMga[];
-  preparacion: { productos: ProductoMga[] };
+  preparacion: {
+    productos: ProductoMga[];
+    necesidades: NecesidadMga[];
+    alternativas: AlternativaMga[];
+    riesgos: RiesgoMga[];
+    /** Null mientras nadie diga quién opera y mantiene lo que deja el proyecto. */
+    operacion: OperacionMga | null;
+    beneficios: BeneficioMga[];
+  };
 };
 
 /**

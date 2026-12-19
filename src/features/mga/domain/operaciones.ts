@@ -1,12 +1,18 @@
 import type {
   ActividadMga,
+  AlternativaMga,
+  BeneficioMga,
   Dato,
+  EscalaRiesgo,
   IndicadorMga,
   InstrumentoAlineacion,
   ModeloMga,
+  NecesidadMga,
   NodoArbolMga,
   ProductoMga,
   Respaldo,
+  RiesgoMga,
+  TipoRiesgo,
 } from "@/db/schema/modelos-mga";
 import { revisarReferencias } from "./referencias";
 
@@ -24,7 +30,16 @@ export type RutaDato =
   | { dato: "poblacion_afectada" }
   | { dato: "poblacion_objetivo" }
   | { dato: "beneficiarios"; id: string }
-  | { dato: "meta"; id: string };
+  | { dato: "meta"; id: string }
+  /** El costo de una alternativa que no se eligió: el de la seleccionada sale del presupuesto. */
+  | { dato: "costo_alternativa"; id: string }
+  | { dato: "costo_operacion" }
+  | { dato: "oferta" | "demanda"; id: string; anio: number }
+  | { dato: "beneficio_cantidad" | "beneficio_valor"; id: string; anio: number };
+
+/** Las cifras clave: las que exige el control de radicación. Las de la preparación las revisa la coherencia. */
+const RUTAS_CLAVE = new Set<RutaDato["dato"]>(["magnitud", "poblacion_afectada", "poblacion_objetivo", "beneficiarios", "meta"]);
+export const esCifraClave = (ruta: RutaDato) => RUTAS_CLAVE.has(ruta.dato);
 
 export type ValorMagnitud = { cantidad: number; unidad: string; anio: number };
 
@@ -63,8 +78,41 @@ export type OperacionModelo =
   | { op: "cambiarActividad"; id: string; nombre?: string; etapa?: Etapa; productoId?: string }
   | { op: "agregarAlineacion"; instrumento: InstrumentoAlineacion; programa: string; meta: string | null }
   | { op: "cambiarAlineacion"; id: string; instrumento?: InstrumentoAlineacion; programa?: string; meta?: string | null }
+  | {
+      op: "agregarRiesgo";
+      nivel: RiesgoMga["nivel"];
+      refId: string | null;
+      tipo: TipoRiesgo;
+      descripcion: string;
+      probabilidad: EscalaRiesgo;
+      impacto: EscalaRiesgo;
+      efectos: string;
+      mitigacion: string;
+    }
+  | {
+      op: "cambiarRiesgo";
+      id: string;
+      nivel?: RiesgoMga["nivel"];
+      refId?: string | null;
+      tipo?: TipoRiesgo;
+      descripcion?: string;
+      probabilidad?: EscalaRiesgo;
+      impacto?: EscalaRiesgo;
+      efectos?: string;
+      mitigacion?: string;
+    }
+  | { op: "agregarAlternativa"; nombre: string; descripcion: string; motivo: string; seleccionada: boolean }
+  | { op: "cambiarAlternativa"; id: string; nombre?: string; descripcion?: string; motivo?: string; seleccionada?: boolean }
+  | { op: "agregarNecesidad"; bien: string; unidad: string; anios: number[] }
+  | { op: "cambiarNecesidad"; id: string; bien?: string; unidad?: string; anios?: number[] }
+  | { op: "operacion"; responsable?: string; descripcion?: string }
+  | { op: "agregarBeneficio"; tipo: BeneficioMga["tipo"]; descripcion: string; unidad: string; anios: number[] }
+  | { op: "cambiarBeneficio"; id: string; tipo?: BeneficioMga["tipo"]; descripcion?: string; unidad?: string; anios?: number[] }
   | { op: "quitar"; id: string }
   | { op: "fijarDato"; ruta: RutaDato; valor: number | ValorMagnitud | null; respaldo: Respaldo };
+
+/** El id con que se quita la operación y el mantenimiento, que es uno solo y no lleva id propio. */
+export const ID_OPERACION = "operacion";
 
 /** Quién hace el cambio y cuándo. `autor` null: Hugo o el armado. */
 export type AutoriaCambio = { autor: string | null; ahora: Date; nuevoId: () => string };
@@ -92,7 +140,11 @@ type Elemento =
   | { tipo: "producto"; producto: ProductoMga }
   | { tipo: "indicador"; indicador: IndicadorMga; producto: ProductoMga }
   | { tipo: "actividad"; actividad: ActividadMga; producto: ProductoMga }
-  | { tipo: "alineacion"; alineacion: ModeloMga["identificacion"]["alineacion"][number] };
+  | { tipo: "alineacion"; alineacion: ModeloMga["identificacion"]["alineacion"][number] }
+  | { tipo: "riesgo"; riesgo: RiesgoMga }
+  | { tipo: "alternativa"; alternativa: AlternativaMga }
+  | { tipo: "necesidad"; necesidad: NecesidadMga }
+  | { tipo: "beneficio"; beneficio: BeneficioMga };
 
 function buscar(modelo: ModeloMga, id: string): Elemento | null {
   const { identificacion: ident, sitios, preparacion } = modelo;
@@ -113,6 +165,14 @@ function buscar(modelo: ModeloMga, id: string): Elemento | null {
     const actividad = producto.actividades.find((a) => a.id === id);
     if (actividad) return { tipo: "actividad", actividad, producto };
   }
+  const riesgo = preparacion.riesgos.find((r) => r.id === id);
+  if (riesgo) return { tipo: "riesgo", riesgo };
+  const alternativa = preparacion.alternativas.find((a) => a.id === id);
+  if (alternativa) return { tipo: "alternativa", alternativa };
+  const necesidad = preparacion.necesidades.find((n) => n.id === id);
+  if (necesidad) return { tipo: "necesidad", necesidad };
+  const beneficio = preparacion.beneficios.find((b) => b.id === id);
+  if (beneficio) return { tipo: "beneficio", beneficio };
   return null;
 }
 
@@ -125,6 +185,10 @@ const NOMBRE_ELEMENTO: Record<Elemento["tipo"], string> = {
   indicador: "el indicador",
   actividad: "la actividad",
   alineacion: "la alineación",
+  riesgo: "el riesgo",
+  alternativa: "la alternativa",
+  necesidad: "la necesidad",
+  beneficio: "el beneficio",
 };
 
 function textoDe(e: Elemento): string {
@@ -144,6 +208,14 @@ function textoDe(e: Elemento): string {
       return e.actividad.nombre;
     case "alineacion":
       return e.alineacion.programa;
+    case "riesgo":
+      return e.riesgo.descripcion;
+    case "alternativa":
+      return e.alternativa.nombre;
+    case "necesidad":
+      return e.necesidad.bien;
+    case "beneficio":
+      return e.beneficio.descripcion;
   }
 }
 
@@ -163,6 +235,24 @@ export function nombreDato(modelo: ModeloMga, ruta: RutaDato): string | null {
     case "meta": {
       const e = buscar(modelo, ruta.id);
       return e?.tipo === "indicador" ? `la meta de ${comillas(e.indicador.nombre)}` : null;
+    }
+    case "costo_alternativa": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "alternativa" ? `el costo de la alternativa ${comillas(e.alternativa.nombre)}` : null;
+    }
+    case "costo_operacion":
+      return modelo.preparacion.operacion ? "el costo anual de operación y mantenimiento" : null;
+    case "oferta":
+    case "demanda": {
+      const e = buscar(modelo, ruta.id);
+      if (e?.tipo !== "necesidad" || !e.necesidad.serie.some((s) => s.anio === ruta.anio)) return null;
+      return `la ${ruta.dato} de ${comillas(e.necesidad.bien)} en ${ruta.anio}`;
+    }
+    case "beneficio_cantidad":
+    case "beneficio_valor": {
+      const e = buscar(modelo, ruta.id);
+      if (e?.tipo !== "beneficio" || !e.beneficio.serie.some((s) => s.anio === ruta.anio)) return null;
+      return `${ruta.dato === "beneficio_cantidad" ? "la cantidad" : "el valor unitario"} de ${comillas(e.beneficio.descripcion)} en ${ruta.anio}`;
     }
   }
 }
@@ -184,19 +274,84 @@ export function datoEn(modelo: ModeloMga, ruta: RutaDato): Dato<number> | Dato<V
       const e = buscar(modelo, ruta.id);
       return e?.tipo === "indicador" ? e.indicador.meta : null;
     }
+    case "costo_alternativa": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "alternativa" ? e.alternativa.costoInversion : null;
+    }
+    case "costo_operacion":
+      return modelo.preparacion.operacion?.costoAnual ?? null;
+    case "oferta":
+    case "demanda": {
+      const e = buscar(modelo, ruta.id);
+      const anio = e?.tipo === "necesidad" ? e.necesidad.serie.find((s) => s.anio === ruta.anio) : undefined;
+      return anio ? anio[ruta.dato] : null;
+    }
+    case "beneficio_cantidad":
+    case "beneficio_valor": {
+      const e = buscar(modelo, ruta.id);
+      const anio = e?.tipo === "beneficio" ? e.beneficio.serie.find((s) => s.anio === ruta.anio) : undefined;
+      if (!anio) return null;
+      return ruta.dato === "beneficio_cantidad" ? anio.cantidad : anio.valorUnitario;
+    }
   }
 }
 
-/** Todas las cifras del modelo con su ruta y su nombre, en el orden del panel. */
-export function datosDelModelo(modelo: ModeloMga): { ruta: RutaDato; nombre: string; dato: Dato<number> | Dato<ValorMagnitud> }[] {
+export type CifraDelModelo = { ruta: RutaDato; nombre: string; dato: Dato<number> | Dato<ValorMagnitud>; clave: boolean };
+
+/**
+ * Todas las cifras del modelo con su ruta y su nombre, en el orden del panel.
+ * `clave`: las que exige el control de radicación (magnitud, población,
+ * beneficiarios y metas). Las de la preparación vienen después. El costo de la
+ * alternativa seleccionada no está: sale del presupuesto.
+ */
+export function datosDelModelo(modelo: ModeloMga): CifraDelModelo[] {
+  const { preparacion } = modelo;
   const rutas: RutaDato[] = [
     { dato: "magnitud" },
     { dato: "poblacion_afectada" },
     { dato: "poblacion_objetivo" },
     ...modelo.sitios.map((s): RutaDato => ({ dato: "beneficiarios", id: s.id })),
-    ...modelo.preparacion.productos.flatMap((p) => p.indicadores.map((i): RutaDato => ({ dato: "meta", id: i.id }))),
+    ...preparacion.productos.flatMap((p) => p.indicadores.map((i): RutaDato => ({ dato: "meta", id: i.id }))),
+    ...preparacion.necesidades.flatMap((n) =>
+      n.serie.flatMap((s): RutaDato[] => [
+        { dato: "oferta", id: n.id, anio: s.anio },
+        { dato: "demanda", id: n.id, anio: s.anio },
+      ]),
+    ),
+    ...preparacion.alternativas.filter((a) => !a.seleccionada).map((a): RutaDato => ({ dato: "costo_alternativa", id: a.id })),
+    ...(preparacion.operacion ? [{ dato: "costo_operacion" } as const] : []),
+    ...preparacion.beneficios.flatMap((b) =>
+      b.serie.flatMap((s): RutaDato[] => [
+        { dato: "beneficio_cantidad", id: b.id, anio: s.anio },
+        { dato: "beneficio_valor", id: b.id, anio: s.anio },
+      ]),
+    ),
   ];
-  return rutas.map((ruta) => ({ ruta, nombre: nombreDato(modelo, ruta)!, dato: datoEn(modelo, ruta)! }));
+  return rutas.map((ruta) => ({ ruta, nombre: nombreDato(modelo, ruta)!, dato: datoEn(modelo, ruta)!, clave: esCifraClave(ruta) }));
+}
+
+/** Los años de una serie: enteros, sin repetir y en orden. */
+function aniosValidos(anios: readonly number[]): number[] | { error: string } {
+  const unicos = [...new Set(anios)].sort((a, b) => a - b);
+  if (unicos.some((a) => !Number.isInteger(a) || a < 1990 || a > 2100)) return { error: "Los años van de 1990 a 2100." };
+  if (unicos.length > 30) return { error: "Una serie lleva a lo sumo 30 años." };
+  return unicos;
+}
+
+/** La serie con los años pedidos: los que siguen conservan sus cifras y los nuevos quedan vacíos. */
+function conAnios<T extends { anio: number }>(serie: T[], anios: number[], vacio: (anio: number) => T): T[] {
+  return anios.map((anio) => serie.find((s) => s.anio === anio) ?? vacio(anio));
+}
+
+const NIVEL_RIESGO: Record<RiesgoMga["nivel"], string> = { proposito: "del objetivo general", componente: "de un producto", actividad: "de una actividad" };
+
+/** Que el riesgo apunte a lo que dice su nivel: nada para el propósito, un producto o una actividad. */
+function revisarNivelRiesgo(modelo: ModeloMga, nivel: RiesgoMga["nivel"], refId: string | null): string | null {
+  if (nivel === "proposito") return refId === null ? null : "Un riesgo del objetivo general no apunta a ningún elemento: refId va null.";
+  const e = refId ? buscar(modelo, refId) : null;
+  const esperado = nivel === "componente" ? "producto" : "actividad";
+  if (e?.tipo !== esperado) return `Un riesgo ${NIVEL_RIESGO[nivel]} lleva en refId el id de ${esperado === "producto" ? "un producto" : "una actividad"} del modelo.`;
+  return null;
 }
 
 /** El valor de una cifra dicho para el equipo. */
@@ -239,6 +394,7 @@ type Paso = { cambio: string; nuevo?: string } | { error: string };
 
 function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: AutoriaCambio, en: string): Paso {
   const ident = modelo.identificacion;
+  const vacioDato = (): Dato<number> => ({ valor: null, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: autor, actualizadoEn: en });
   const noEsta = (id: string, que: string) => ({ error: `No hay ${que} con el id ${id}. Usa los ids del modelo tal como vienen.` });
   const vacio = (que: string) => ({ error: `${que} no puede quedar vacío.` });
 
@@ -467,6 +623,165 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       return { cambio: `cambió la alineación con ${comillas(e.alineacion.programa)}` };
     }
 
+    case "agregarRiesgo": {
+      const descripcion = limpio(op.descripcion);
+      if (!descripcion) return vacio("La descripción del riesgo");
+      const problema = revisarNivelRiesgo(modelo, op.nivel, op.refId);
+      if (problema) return { error: problema };
+      const id = nuevoId();
+      modelo.preparacion.riesgos.push({
+        id,
+        nivel: op.nivel,
+        refId: op.refId,
+        tipo: op.tipo,
+        descripcion,
+        probabilidad: op.probabilidad,
+        impacto: op.impacto,
+        efectos: limpio(op.efectos),
+        mitigacion: limpio(op.mitigacion),
+      });
+      return { cambio: `agregó el riesgo ${comillas(descripcion)}`, nuevo: id };
+    }
+
+    case "cambiarRiesgo": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "riesgo") return noEsta(op.id, "un riesgo");
+      const r = e.riesgo;
+      if (op.nivel !== undefined || op.refId !== undefined) {
+        const nivel = op.nivel ?? r.nivel;
+        const refId = op.refId !== undefined ? op.refId : nivel === "proposito" ? null : r.refId;
+        const problema = revisarNivelRiesgo(modelo, nivel, refId);
+        if (problema) return { error: problema };
+        Object.assign(r, { nivel, refId });
+      }
+      if (op.descripcion !== undefined) {
+        const descripcion = limpio(op.descripcion);
+        if (!descripcion) return vacio("La descripción del riesgo");
+        r.descripcion = descripcion;
+      }
+      if (op.tipo !== undefined) r.tipo = op.tipo;
+      if (op.probabilidad !== undefined) r.probabilidad = op.probabilidad;
+      if (op.impacto !== undefined) r.impacto = op.impacto;
+      if (op.efectos !== undefined) r.efectos = limpio(op.efectos);
+      if (op.mitigacion !== undefined) r.mitigacion = limpio(op.mitigacion);
+      return { cambio: `cambió el riesgo ${comillas(r.descripcion)}` };
+    }
+
+    case "agregarAlternativa": {
+      const nombre = limpio(op.nombre);
+      if (!nombre) return vacio("El nombre de la alternativa");
+      const alternativas = modelo.preparacion.alternativas;
+      // La primera es la del proyecto mientras no se diga otra cosa.
+      const seleccionada = op.seleccionada || !alternativas.some((a) => a.seleccionada);
+      if (seleccionada) for (const a of alternativas) a.seleccionada = false;
+      const id = nuevoId();
+      alternativas.push({
+        id,
+        nombre,
+        descripcion: limpio(op.descripcion),
+        motivo: limpio(op.motivo),
+        seleccionada,
+        costoInversion: vacioDato(),
+      });
+      return { cambio: `agregó la alternativa ${comillas(nombre)}${seleccionada ? " como la del proyecto" : ""}`, nuevo: id };
+    }
+
+    case "cambiarAlternativa": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "alternativa") return noEsta(op.id, "una alternativa");
+      const a = e.alternativa;
+      if (op.nombre !== undefined) {
+        const nombre = limpio(op.nombre);
+        if (!nombre) return vacio("El nombre de la alternativa");
+        a.nombre = nombre;
+      }
+      if (op.descripcion !== undefined) a.descripcion = limpio(op.descripcion);
+      if (op.motivo !== undefined) a.motivo = limpio(op.motivo);
+      if (op.seleccionada === true && !a.seleccionada) {
+        for (const otra of modelo.preparacion.alternativas) otra.seleccionada = otra.id === a.id;
+        return { cambio: `eligió la alternativa ${comillas(a.nombre)} como la del proyecto` };
+      }
+      if (op.seleccionada === false && a.seleccionada) {
+        a.seleccionada = false;
+        return { cambio: `dejó la alternativa ${comillas(a.nombre)} sin elegir` };
+      }
+      return { cambio: `cambió la alternativa ${comillas(a.nombre)}` };
+    }
+
+    case "agregarNecesidad": {
+      const bien = limpio(op.bien);
+      const unidad = limpio(op.unidad);
+      if (!bien) return vacio("El bien o servicio");
+      const anios = aniosValidos(op.anios);
+      if ("error" in anios) return anios;
+      const id = nuevoId();
+      modelo.preparacion.necesidades.push({ id, bien, unidad, serie: anios.map((anio) => ({ anio, oferta: vacioDato(), demanda: vacioDato() })) });
+      return { cambio: `agregó la necesidad ${comillas(bien)}`, nuevo: id };
+    }
+
+    case "cambiarNecesidad": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "necesidad") return noEsta(op.id, "una necesidad");
+      const n = e.necesidad;
+      if (op.bien !== undefined) {
+        const bien = limpio(op.bien);
+        if (!bien) return vacio("El bien o servicio");
+        n.bien = bien;
+      }
+      if (op.unidad !== undefined) n.unidad = limpio(op.unidad);
+      if (op.anios !== undefined) {
+        const anios = aniosValidos(op.anios);
+        if ("error" in anios) return anios;
+        n.serie = conAnios(n.serie, anios, (anio) => ({ anio, oferta: vacioDato(), demanda: vacioDato() }));
+      }
+      return { cambio: `cambió la necesidad ${comillas(n.bien)}` };
+    }
+
+    case "operacion": {
+      const prep = modelo.preparacion;
+      const nueva = !prep.operacion;
+      const operacion = prep.operacion ?? {
+        responsable: "",
+        descripcion: "",
+        costoAnual: vacioDato(),
+      };
+      if (op.responsable !== undefined) operacion.responsable = limpio(op.responsable);
+      if (op.descripcion !== undefined) operacion.descripcion = limpio(op.descripcion);
+      if (!operacion.responsable) return vacio("Quién opera y mantiene");
+      prep.operacion = operacion;
+      return { cambio: nueva ? `dejó a ${comillas(operacion.responsable)} a cargo de la operación y el mantenimiento` : "cambió la operación y el mantenimiento" };
+    }
+
+    case "agregarBeneficio": {
+      const descripcion = limpio(op.descripcion);
+      const unidad = limpio(op.unidad);
+      if (!descripcion) return vacio("La descripción del beneficio");
+      const anios = aniosValidos(op.anios);
+      if ("error" in anios) return anios;
+      const id = nuevoId();
+      modelo.preparacion.beneficios.push({ id, tipo: op.tipo, descripcion, unidad, serie: anios.map((anio) => ({ anio, cantidad: vacioDato(), valorUnitario: vacioDato() })) });
+      return { cambio: `agregó el beneficio ${comillas(descripcion)}`, nuevo: id };
+    }
+
+    case "cambiarBeneficio": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "beneficio") return noEsta(op.id, "un beneficio");
+      const b = e.beneficio;
+      if (op.tipo !== undefined) b.tipo = op.tipo;
+      if (op.descripcion !== undefined) {
+        const descripcion = limpio(op.descripcion);
+        if (!descripcion) return vacio("La descripción del beneficio");
+        b.descripcion = descripcion;
+      }
+      if (op.unidad !== undefined) b.unidad = limpio(op.unidad);
+      if (op.anios !== undefined) {
+        const anios = aniosValidos(op.anios);
+        if ("error" in anios) return anios;
+        b.serie = conAnios(b.serie, anios, (anio) => ({ anio, cantidad: vacioDato(), valorUnitario: vacioDato() }));
+      }
+      return { cambio: `cambió el beneficio ${comillas(b.descripcion)}` };
+    }
+
     case "quitar":
       return quitar(modelo, op.id);
 
@@ -474,6 +789,10 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const dato = datoEn(modelo, op.ruta);
       const nombre = nombreDato(modelo, op.ruta);
       if (!dato || !nombre) return { error: "Esa cifra no está en el modelo. Usa los ids del modelo tal como vienen." };
+      const { ruta } = op;
+      if (ruta.dato === "costo_alternativa" && modelo.preparacion.alternativas.some((a) => a.id === ruta.id && a.seleccionada)) {
+        return { error: "El costo de la alternativa del proyecto sale del presupuesto. Solo se fija el de las alternativas que no se eligieron." };
+      }
       const esMagnitud = op.ruta.dato === "magnitud";
       if (op.valor !== null && esMagnitud !== (typeof op.valor === "object")) {
         return { error: esMagnitud ? "La magnitud lleva cantidad, unidad y año." : `${nombre} es un número.` };
@@ -494,9 +813,16 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
 /**
  * Quita un elemento y lo que dependía de él: una causa o un efecto directo se
  * lleva sus indirectos, un objetivo deja sus productos sin objetivo, un sitio
- * sale de los productos y una causa sale de los objetivos que la atendían.
+ * sale de los productos, una causa sale de los objetivos que la atendían y un
+ * producto o una actividad se lleva sus riesgos. La operación y el
+ * mantenimiento se quitan con el id `ID_OPERACION`.
  */
 function quitar(modelo: ModeloMga, id: string): Paso {
+  if (id === ID_OPERACION) {
+    if (!modelo.preparacion.operacion) return { error: "El modelo no tiene operación y mantenimiento." };
+    modelo.preparacion.operacion = null;
+    return { cambio: "quitó la operación y el mantenimiento" };
+  }
   const e = buscar(modelo, id);
   if (!e) return { error: `No hay nada con el id ${id} en el modelo. Usa los ids del modelo tal como vienen.` };
   const ident = modelo.identificacion;
@@ -521,20 +847,44 @@ function quitar(modelo: ModeloMga, id: string): Paso {
       modelo.sitios = modelo.sitios.filter((s) => s.id !== id);
       for (const p of modelo.preparacion.productos) p.sitioIds = p.sitioIds.filter((s) => s !== id);
       break;
-    case "producto":
+    case "producto": {
       modelo.preparacion.productos = modelo.preparacion.productos.filter((p) => p.id !== id);
-      break;
+      const fuera = quitarRiesgosDe(modelo, [id, ...e.producto.actividades.map((a) => a.id)]);
+      return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}${fuera}` };
+    }
     case "indicador":
       e.producto.indicadores = e.producto.indicadores.filter((i) => i.id !== id);
       break;
-    case "actividad":
+    case "actividad": {
       e.producto.actividades = e.producto.actividades.filter((a) => a.id !== id);
-      break;
+      return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}${quitarRiesgosDe(modelo, [id])}` };
+    }
     case "alineacion":
       ident.alineacion = ident.alineacion.filter((a) => a.id !== id);
       break;
+    case "riesgo":
+      modelo.preparacion.riesgos = modelo.preparacion.riesgos.filter((r) => r.id !== id);
+      break;
+    case "alternativa":
+      modelo.preparacion.alternativas = modelo.preparacion.alternativas.filter((a) => a.id !== id);
+      break;
+    case "necesidad":
+      modelo.preparacion.necesidades = modelo.preparacion.necesidades.filter((n) => n.id !== id);
+      break;
+    case "beneficio":
+      modelo.preparacion.beneficios = modelo.preparacion.beneficios.filter((b) => b.id !== id);
+      break;
   }
   return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}` };
+}
+
+/** Quita los riesgos de los elementos que se van y dice cuántos, para la frase del cambio. */
+function quitarRiesgosDe(modelo: ModeloMga, ids: readonly string[]): string {
+  const fuera = new Set(ids);
+  const antes = modelo.preparacion.riesgos.length;
+  modelo.preparacion.riesgos = modelo.preparacion.riesgos.filter((r) => !r.refId || !fuera.has(r.refId));
+  const n = antes - modelo.preparacion.riesgos.length;
+  return n === 0 ? "" : n === 1 ? " con su riesgo" : ` con sus ${n} riesgos`;
 }
 
 /** Si un respaldo lo dejó el equipo o una cita: lo que Hugo no pisa con otro valor. */

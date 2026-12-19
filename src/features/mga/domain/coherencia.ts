@@ -38,7 +38,19 @@ export type CodigoCoherencia =
   | "codigo_producto_no_vigente"
   | "indicador_sin_codigo"
   | "indicador_ajeno_al_producto"
-  | "sin_indicador_principal";
+  | "sin_indicador_principal"
+  | "sin_alternativa"
+  | "sin_alternativa_seleccionada"
+  | "alternativa_sin_costo"
+  | "alternativa_sin_motivo"
+  | "necesidad_sin_cifras"
+  | "necesidad_sin_deficit"
+  | "sin_riesgos"
+  | "sin_riesgo_proposito"
+  | "riesgo_sin_mitigacion"
+  | "sin_operacion"
+  | "operacion_sin_costo"
+  | "beneficio_sin_cifras";
 
 /** Un producto del catálogo del DNP con sus indicadores, como lo consulta `obtenerProductosDnp`. */
 export type ProductoDnp = {
@@ -85,6 +97,7 @@ export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherenci
     ...(contexto.catalogo ? codigosDelCatalogo(modelo, contexto.catalogo) : []),
     ...sitios(modelo, contexto),
     ...poblacion(modelo),
+    ...preparacion(modelo),
   ];
   return observaciones.sort((a, b) => ORDEN[a.severidad] - ORDEN[b.severidad]);
 }
@@ -260,6 +273,64 @@ function poblacion({ identificacion: ident, sitios }: ModeloMga): ObservacionMod
         "Revisar los beneficiarios por sitio o la población objetivo.",
       ),
     );
+  }
+  return resultado;
+}
+
+/**
+ * La preparación (fase 6 del plan del modelo MGA): alternativas, necesidades,
+ * riesgos, operación y beneficios. Avisa lo que falta para la MGA, pero
+ * nada es grave: un proyecto armado antes no tenía dónde ponerlo, y los
+ * controles de radicación solo bloquean con observaciones graves.
+ */
+function preparacion({ preparacion: prep }: ModeloMga): ObservacionModelo[] {
+  const resultado: ObservacionModelo[] = [];
+  const conProductos = prep.productos.length > 0;
+
+  if (prep.alternativas.length === 0) {
+    resultado.push(obs("sin_alternativa", "media", "El modelo no tiene la alternativa de solución.", "Agregar la alternativa del proyecto y las que se descartaron, con su motivo."));
+  } else if (!prep.alternativas.some((a) => a.seleccionada)) {
+    resultado.push(obs("sin_alternativa_seleccionada", "media", "Ninguna alternativa está elegida como la del proyecto.", "Elegir la alternativa que se formula."));
+  }
+  for (const a of prep.alternativas) {
+    if (a.seleccionada) continue;
+    if (a.costoInversion.valor === null) {
+      resultado.push(obs("alternativa_sin_costo", "baja", `La alternativa "${a.nombre}" no tiene costo de inversión.`, "Fijar su costo estimado para compararla con la del proyecto.", a.id));
+    }
+    if (!a.motivo) resultado.push(obs("alternativa_sin_motivo", "baja", `La alternativa "${a.nombre}" no dice por qué se descartó.`, "Escribir el motivo.", a.id));
+  }
+
+  for (const n of prep.necesidades) {
+    const completos = n.serie.filter((s) => s.oferta.valor !== null && s.demanda.valor !== null);
+    if (n.serie.length === 0 || completos.length < n.serie.length) {
+      resultado.push(obs("necesidad_sin_cifras", "media", `La necesidad "${n.bien}" no tiene oferta y demanda en todos sus años.`, "Fijar la oferta y la demanda de cada año, con su fuente.", n.id));
+    }
+    if (completos.length > 0 && completos.every((s) => s.demanda.valor! <= s.oferta.valor!)) {
+      resultado.push(
+        obs("necesidad_sin_deficit", "media", `En "${n.bien}" la oferta cubre la demanda todos los años: no hay déficit que atender.`, "Revisar las cifras de oferta y demanda o el bien que se mide.", n.id),
+      );
+    }
+  }
+
+  if (conProductos && prep.riesgos.length === 0) {
+    resultado.push(obs("sin_riesgos", "media", "El modelo no tiene riesgos.", "Identificar los riesgos del objetivo general, de los productos y de las actividades, con su mitigación."));
+  } else if (prep.riesgos.length > 0 && !prep.riesgos.some((r) => r.nivel === "proposito")) {
+    resultado.push(obs("sin_riesgo_proposito", "baja", "Ningún riesgo es del objetivo general.", "Agregar al menos un riesgo del objetivo general."));
+  }
+  for (const r of prep.riesgos) {
+    if (!r.mitigacion) resultado.push(obs("riesgo_sin_mitigacion", "media", `El riesgo "${r.descripcion}" no tiene medidas de mitigación.`, "Escribir cómo se mitiga.", r.id));
+  }
+
+  if (conProductos && !prep.operacion) {
+    resultado.push(obs("sin_operacion", "media", "No dice quién opera y mantiene lo que deja el proyecto.", "Fijar el responsable de la operación y el mantenimiento y su costo anual."));
+  } else if (prep.operacion && prep.operacion.costoAnual.valor === null) {
+    resultado.push(obs("operacion_sin_costo", "baja", "Falta el costo anual de operación y mantenimiento.", "Fijarlo con su fuente, o en cero si no hay costo."));
+  }
+
+  for (const b of prep.beneficios) {
+    if (b.serie.length === 0 || b.serie.some((s) => s.cantidad.valor === null || s.valorUnitario.valor === null)) {
+      resultado.push(obs("beneficio_sin_cifras", "baja", `El beneficio "${b.descripcion}" no tiene cantidad y valor en todos sus años.`, "Fijar la cantidad y el valor unitario de cada año.", b.id));
+    }
   }
   return resultado;
 }

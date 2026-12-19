@@ -33,6 +33,23 @@ export function modeloCoherente(): ModeloMga {
           actividades: [{ id: "actividad", nombre: "Entrega", etapa: "inversion", cronogramaId: "a1" }],
         },
       ],
+      necesidades: [{ id: "necesidad", bien: "Pupitres", unidad: "pupitres", serie: [{ anio: 2026, oferta: confirmado(60), demanda: confirmado(100) }] }],
+      alternativas: [{ id: "alternativa", nombre: "Dotación nueva", descripcion: "Comprar pupitres nuevos", seleccionada: true, costoInversion: confirmado(0), motivo: "Menor costo" }],
+      riesgos: [
+        {
+          id: "riesgo",
+          nivel: "proposito",
+          refId: null,
+          tipo: "calendario",
+          descripcion: "Retraso en la entrega",
+          probabilidad: 2,
+          impacto: 3,
+          efectos: "Las clases empiezan sin pupitres",
+          mitigacion: "Entregas por sede",
+        },
+      ],
+      operacion: { responsable: "Secretaría de Educación", descripcion: "Mantenimiento anual del mobiliario", costoAnual: confirmado(2000000) },
+      beneficios: [],
     },
   };
 }

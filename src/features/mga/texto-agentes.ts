@@ -1,4 +1,5 @@
 import type { Dato, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
+import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 import type { ObservacionModelo } from "./domain/coherencia";
 import { valorTexto, type ValorMagnitud } from "./domain/operaciones";
 
@@ -49,12 +50,61 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
     for (const a of p.actividades) lineas.push(`  - Actividad [${a.id}] ${a.nombre} (${a.etapa})`);
   }
 
+  lineas.push(...textoPreparacion(preparacion));
+
   lineas.push(
     observaciones.length === 0
       ? "Coherencia: sin observaciones."
       : ["Coherencia (la comprueba el código):", ...observaciones.map((o) => `- [${o.severidad}] ${o.detalle} ${o.sugerencia}`)].join("\n"),
   );
   return lineas.join("\n");
+}
+
+
+const NOMBRE_BENEFICIO = { beneficio: "beneficio", costo_evitado: "costo evitado", ingreso: "ingreso" } as const;
+
+/** Alternativas, necesidades, riesgos, operación y beneficios, con ids y cifras como el resto del modelo. */
+function textoPreparacion(prep: ModeloMga["preparacion"]): string[] {
+  const lineas: string[] = ["Alternativas:"];
+  if (prep.alternativas.length === 0) lineas.push("- (ninguna)");
+  for (const a of prep.alternativas) {
+    lineas.push(
+      `- [${a.id}] ${a.nombre}${a.seleccionada ? " (la del proyecto: su costo sale del presupuesto)" : `. Costo de inversión: ${dato(a.costoInversion)}`}. ${a.descripcion || "(sin descripción)"}${a.motivo ? ` Motivo: ${a.motivo}` : ""}`,
+    );
+  }
+
+  lineas.push("Necesidades (oferta y demanda por año, el déficit lo calcula el código):");
+  if (prep.necesidades.length === 0) lineas.push("- (ninguna)");
+  for (const n of prep.necesidades) {
+    lineas.push(`- [${n.id}] ${n.bien}${n.unidad ? `, en ${n.unidad}` : ", sin unidad"}`);
+    for (const s of n.serie) {
+      const deficit = s.oferta.valor !== null && s.demanda.valor !== null ? `. Déficit: ${(s.demanda.valor - s.oferta.valor).toLocaleString("es-CO")}` : "";
+      lineas.push(`  - ${s.anio}: oferta ${dato(s.oferta)}, demanda ${dato(s.demanda)}${deficit}`);
+    }
+  }
+
+  lineas.push("Riesgos:");
+  if (prep.riesgos.length === 0) lineas.push("- (ninguno)");
+  for (const r of prep.riesgos) {
+    const de = r.nivel === "proposito" ? "objetivo general" : `${r.nivel === "componente" ? "producto" : "actividad"} [${r.refId}]`;
+    lineas.push(
+      `- [${r.id}] De ${de}. ${NOMBRE_TIPO_RIESGO[r.tipo]}: ${r.descripcion}. Probabilidad ${r.probabilidad}, impacto ${r.impacto}. Efectos: ${r.efectos || "(sin efectos)"}. Mitigación: ${r.mitigacion || "(sin mitigación)"}`,
+    );
+  }
+
+  lineas.push(
+    prep.operacion
+      ? `Operación y mantenimiento: ${prep.operacion.responsable}. ${prep.operacion.descripcion || "(sin descripción)"} Costo anual: ${dato(prep.operacion.costoAnual)}`
+      : "Operación y mantenimiento: (sin responsable)",
+  );
+
+  lineas.push("Beneficios:");
+  if (prep.beneficios.length === 0) lineas.push("- (ninguno)");
+  for (const b of prep.beneficios) {
+    lineas.push(`- [${b.id}] ${NOMBRE_BENEFICIO[b.tipo]}: ${b.descripcion}${b.unidad ? `, en ${b.unidad}` : ", sin unidad"}`);
+    for (const s of b.serie) lineas.push(`  - ${s.anio}: cantidad ${dato(s.cantidad)}, valor unitario ${dato(s.valorUnitario)}`);
+  }
+  return lineas;
 }
 
 function arbol(nodos: ModeloMga["identificacion"]["causas"]): string[] {
