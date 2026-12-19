@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { crearDocumento } from "@/features/proyectos/data/crear-documento";
-import { evaluaciones, evaluacionVersiones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
+import { evaluaciones, evaluacionVersiones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type EtapaRequisito, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
 
 /** Un usuario en `auth.users`, que en la app crea Supabase Auth. */
 export async function crearUsuario(): Promise<string> {
@@ -41,12 +41,20 @@ export async function crearProyecto(
 }
 
 export async function crearRequisitos(
-  codigos: { codigo: string; activo?: boolean; opcion?: OpcionVinculacion; fase?: FaseProyecto; documento?: DocumentoRequisito }[],
+  codigos: {
+    codigo: string;
+    activo?: boolean;
+    opcion?: OpcionVinculacion;
+    fase?: FaseProyecto;
+    documento?: DocumentoRequisito;
+    exigibleDesde?: EtapaRequisito;
+    exceptuable?: boolean;
+  }[],
 ) {
   return db
     .insert(requisitos)
     .values(
-      codigos.map(({ codigo, activo = true, opcion, fase, documento }, i) => ({
+      codigos.map(({ codigo, activo = true, opcion, fase, documento, exigibleDesde, exceptuable }, i) => ({
         modalidad: "oxi_reconstruccion" as const,
         opcion,
         fase,
@@ -57,6 +65,8 @@ export async function crearRequisitos(
         documento: documento ?? ("mga" as const),
         orden: i,
         activo,
+        exigibleDesde,
+        exceptuable,
       })),
     )
     .returning();

@@ -54,7 +54,7 @@ describe("modelo MGA contra Postgres", () => {
 
     const modelo = modeloVacio();
     await guardarModeloMga({ proyectoId: proyecto.id, modelo, fuentes: fuentesVacias, version: 0, actualizadoPor: null });
-    expect(await registrarVersionModeloMga({ proyectoId: proyecto.id, motivo: "declarar_listo", creadaPor: paula })).toBe(1);
+    expect(await registrarVersionModeloMga({ proyectoId: proyecto.id, motivo: "declarar_listo", creadaPor: paula })).toMatchObject({ version: 1 });
 
     const otro = { ...modelo, identificacion: { ...modelo.identificacion, objetivoGeneral: "Cambiado" } };
     await guardarModeloMga({ proyectoId: proyecto.id, modelo: otro, fuentes: fuentesVacias, version: 1, actualizadoPor: paula });

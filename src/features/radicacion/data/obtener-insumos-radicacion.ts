@@ -2,14 +2,27 @@ import "server-only";
 import { expedienteMga } from "@/features/mga/data/expediente-mga";
 import { and, count, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { documentos, evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito } from "@/db/schema";
+import {
+  documentos,
+  evaluaciones,
+  excepcionesRadicacion,
+  formulaciones,
+  observacionesRadicacion,
+  ideaciones,
+  modelosMga,
+  presupuestos,
+  proyectos,
+  requisitos,
+  resultadosRequisito,
+} from "@/db/schema";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp } from "@/features/mga/domain/coherencia";
 import type { InsumosQueFalta } from "../domain/que-falta";
 
 /**
  * Lo que revisan los controles de radicación y `queFalta`: la última
- * formulación, la última evaluación con sus obligatorios que no cumplen, el
+ * formulación, la última evaluación con sus obligatorios que no cumplen (con
+ * desde cuándo se exigen y la excepción vigente, si la tienen), el
  * presupuesto, el costo estimado de la idea aprobada, la última ideación,
  * cuántos documentos tiene el expediente y el modelo MGA. Null si el proyecto
  * no existe.
@@ -53,19 +66,38 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
   if (!proyecto) return null;
 
   const catalogoDnp = await obtenerProductosDnp(modelo ? codigosDnp(modelo.modelo) : []);
-  const incumplidos = evaluacion
-    ? await db
-        .select({ codigo: resultadosRequisito.codigo, nombre: resultadosRequisito.nombre })
-        .from(resultadosRequisito)
-        .where(
-          and(
-            eq(resultadosRequisito.evaluacionId, evaluacion.id),
-            eq(resultadosRequisito.obligatorio, true),
-            eq(resultadosRequisito.veredicto, "no_cumple"),
-          ),
-        )
-        .orderBy(resultadosRequisito.codigo)
-    : [];
+  const [incumplidos, excepciones, observaciones] = await Promise.all([
+    evaluacion
+      ? db
+          .select({
+            requisitoId: resultadosRequisito.requisitoId,
+            codigo: resultadosRequisito.codigo,
+            nombre: resultadosRequisito.nombre,
+            exigibleDesde: requisitos.exigibleDesde,
+            verificaCon: requisitos.verificaCon,
+            responsable: requisitos.responsable,
+            exceptuable: requisitos.exceptuable,
+          })
+          .from(resultadosRequisito)
+          .innerJoin(requisitos, eq(requisitos.id, resultadosRequisito.requisitoId))
+          .where(
+            and(
+              eq(resultadosRequisito.evaluacionId, evaluacion.id),
+              eq(resultadosRequisito.obligatorio, true),
+              eq(resultadosRequisito.veredicto, "no_cumple"),
+            ),
+          )
+          .orderBy(resultadosRequisito.codigo)
+      : [],
+    db
+      .select({ id: excepcionesRadicacion.id, requisitoId: excepcionesRadicacion.requisitoId, motivo: excepcionesRadicacion.motivo })
+      .from(excepcionesRadicacion)
+      .where(and(eq(excepcionesRadicacion.proyectoId, proyectoId), isNull(excepcionesRadicacion.retiradaEn))),
+    db
+      .select({ emisor: observacionesRadicacion.emisor, plazo: observacionesRadicacion.plazo, respondidaEn: observacionesRadicacion.respondidaEn })
+      .from(observacionesRadicacion)
+      .where(eq(observacionesRadicacion.proyectoId, proyectoId)),
+  ]);
 
   return {
     estado: proyecto.estado,
@@ -78,7 +110,15 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
       municipios: proyecto.municipios,
     },
     formulacion: formulacion ?? null,
-    evaluacion: evaluacion ? { estado: evaluacion.estado, obligatoriosIncumplidos: incumplidos.map((r) => `${r.codigo} ${r.nombre}`) } : null,
+    evaluacion: evaluacion
+      ? {
+          estado: evaluacion.estado,
+          obligatoriosIncumplidos: incumplidos.map((r) => {
+            const excepcion = excepciones.find((e) => e.requisitoId === r.requisitoId);
+            return { ...r, excepcion: excepcion ? { id: excepcion.id, motivo: excepcion.motivo } : null };
+          }),
+        }
+      : null,
     presupuesto: presupuesto ?? null,
     costoEstimado: idea?.perfil?.costoEstimado?.rango ?? null,
     idea: ultimaIdea ? { estado: ultimaIdea.estado, validacion: ultimaIdea.validacion ? { pasa: ultimaIdea.validacion.pasa } : null } : null,
@@ -86,5 +126,6 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     modelo: modelo?.modelo ?? null,
     soportes: await expedienteMga(proyectoId),
     catalogoDnp,
+    observaciones,
   };
 }

@@ -3,7 +3,7 @@ import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { coberturaOxiR } from "./cobertura-oxi-r";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
-import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion } from "./controles";
+import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion, type RequisitoIncumplido } from "./controles";
 
 const presupuesto: Presupuesto = {
   componentes: [
@@ -32,6 +32,22 @@ const presupuesto: Presupuesto = {
   encargoFiduciario: null,
   porcentajeContingente: 0.05,
   fuenteContingente: null,
+};
+
+/** Un obligatorio que no cumple, de los que sube el equipo al expediente. */
+const incumplido = (texto: string, extra: Partial<RequisitoIncumplido> = {}): RequisitoIncumplido => {
+  const [codigo, ...nombre] = texto.split(" ");
+  return {
+    requisitoId: `id-${codigo}`,
+    codigo,
+    nombre: nombre.join(" "),
+    exigibleDesde: "estructuracion",
+    verificaCon: "expediente",
+    responsable: null,
+    exceptuable: false,
+    excepcion: null,
+    ...extra,
+  };
 };
 
 const enOrden: InsumosRadicacion = {
@@ -74,9 +90,40 @@ describe("revisarRadicacion", () => {
   it("bloquea sin revisión de requisitos aprobada o con obligatorios que no cumplen", () => {
     expect(codigos({ ...enOrden, evaluacion: null })).toEqual(["requisitos"]);
     expect(codigos({ ...enOrden, evaluacion: { estado: "rechazada", obligatoriosIncumplidos: [] } })).toEqual(["requisitos"]);
-    const incumplidos = ["OXIR-02 Localización", "OXIR-03 Afectación", "OXIR-05 Matriz", "OXIR-07 Documento"];
+    const incumplidos = ["OXIR-02 Localización", "OXIR-03 Afectación", "OXIR-05 Matriz", "OXIR-07 Documento"].map((t) => incumplido(t));
     const revision = revisarRadicacion({ ...enOrden, evaluacion: { estado: "aprobada", obligatoriosIncumplidos: incumplidos } });
     expect(revision.bloqueos[0].detalle).toBe("4 requisitos obligatorios no cumplen: OXIR-02 Localización, OXIR-03 Afectación, OXIR-05 Matriz y otros.");
+  });
+
+  it("una excepción interna solo levanta el bloqueo de un requisito que la admite", () => {
+    const excepcion = { id: "e1", motivo: "La entidad lo entrega con la radicación" };
+    const conExcepcion = (exceptuable: boolean) =>
+      revisarRadicacion({ ...enOrden, evaluacion: { estado: "aprobada", obligatoriosIncumplidos: [incumplido("ORD-13 Sostenibilidad", { exceptuable, excepcion })] } });
+    const admitida = conExcepcion(true);
+    expect(admitida.bloqueos).toEqual([]);
+    const requisitos = admitida.controles.find((c) => c.codigo === "requisitos")!;
+    expect(requisitos.detalle).toContain("Con excepción interna: ORD-13 (La entidad lo entrega con la radicación).");
+    expect(requisitos.excepciones?.vigentes).toEqual([{ id: "e1", codigo: "ORD-13", nombre: "Sostenibilidad", motivo: excepcion.motivo }]);
+    // Lo obligatorio por la norma no se exceptúa, aunque haya quedado una excepción registrada.
+    expect(conExcepcion(false).bloqueos.map((b) => b.codigo)).toEqual(["requisitos"]);
+  });
+
+  it("dice quién expide lo que falta y desde qué etapa se resuelve", () => {
+    const revision = revisarRadicacion({
+      ...enOrden,
+      evaluacion: {
+        estado: "aprobada",
+        obligatoriosIncumplidos: [
+          incumplido("ORD-12 Certificado de planeación", { verificaCon: "tercero", responsable: "Secretaría de Planeación", exigibleDesde: "radicacion" }),
+          incumplido("ORD-13 Sostenibilidad", { verificaCon: "tercero", responsable: "Alcaldía", exigibleDesde: "radicacion", exceptuable: true }),
+        ],
+      },
+    });
+    const [bloqueo] = revision.bloqueos;
+    expect(bloqueo.resuelve).toContain("ORD-12, ORD-13 los expiden Secretaría de Planeación, Alcaldía: el equipo los pide y los sube al expediente.");
+    expect(bloqueo.resuelve).toContain("ORD-13 admite una excepción interna justificada.");
+    expect(bloqueo.desde).toBe("radicacion");
+    expect(bloqueo.excepciones?.candidatos).toEqual([{ requisitoId: "id-ORD-13", codigo: "ORD-13", nombre: "Sostenibilidad" }]);
   });
 
   it("bloquea un presupuesto que falta, se está armando o tiene partidas sin precio", () => {
@@ -113,7 +160,7 @@ describe("revisarRadicacion", () => {
     expect(detalle({ estado: "en_curso", obligatoriosIncumplidos: [] })).toMatchObject({ detalle: "Hugo está evaluando el expediente contra los requisitos." });
     expect(detalle({ estado: "fallida", obligatoriosIncumplidos: [] }).pedido).toBe("Vuelve a evaluar el expediente contra los requisitos.");
     // En revisión, lo que no cumple pesa más que la aprobación que falta.
-    expect(detalle({ estado: "esperando_revision", obligatoriosIncumplidos: ["OXIR-02 Localización"] }).pedido).toBe(
+    expect(detalle({ estado: "esperando_revision", obligatoriosIncumplidos: [incumplido("OXIR-02 Localización")] }).pedido).toBe(
       "¿Qué falta para que cumpla el requisito obligatorio OXIR-02 Localización, y quién debe conseguirlo?",
     );
     expect(detalle({ estado: "esperando_revision", obligatoriosIncumplidos: [] }).pedido).toBeUndefined();

@@ -40,6 +40,9 @@ const archivoSchema = z.object({
       documento: z.enum(schema.documentoRequisito.enumValues),
       responsable: z.string().optional(),
       obligatorio: z.boolean().default(true),
+      exigibleDesde: z.enum(schema.etapaRequisito.enumValues),
+      verificaCon: z.enum(schema.verificacionRequisito.enumValues),
+      exceptuable: z.boolean().default(false),
       comprobaciones: z
         .array(
           z.object({

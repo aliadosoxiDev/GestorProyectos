@@ -55,6 +55,7 @@ se crea con su primer documento.
 - [Certificados de la entidad territorial: Hugo los redacta con el expediente](producto/certificados.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
 - [Modelo MGA: el proyecto como datos](producto/modelo-mga.md)
+- [Requisitos a lo largo del ciclo: etapas, excepciones y observaciones de la radicación](producto/requisitos.md)
 - [Agentes de Estructuración y Formulación: hilos con Hugo](producto/agentes-de-fase.md)
 - [Criterios por línea de inversión: lo que Hugo aprende de proyectos aprobados y de los evaluadores](producto/criterios.md)
 

@@ -107,6 +107,23 @@ export const estadoEvaluacion = pgEnum("estado_evaluacion", [
 export const veredicto = pgEnum("veredicto", ["cumple", "parcial", "no_cumple", "no_aplica"]);
 
 /**
+ * Etapa desde la que se exige un requisito en un proyecto propio. Antes de
+ * ella, lo que falta es pendiente y no incumplido: el proyecto todavía no
+ * tiene lo que se está formulando (ver `features/evaluaciones/domain/exigencia.ts`).
+ */
+export const etapaRequisito = pgEnum("etapa_requisito", ["ideacion", "estructuracion", "formulacion", "radicacion"]);
+
+/**
+ * Cómo se verifica un requisito: lo lee el evaluador en el expediente, lo
+ * produce el gestor (modelo MGA, presupuesto, documento técnico, formatos) o
+ * es un soporte que firma otro y solo se puede pedir.
+ */
+/** Quién devolvió el proyecto con observaciones después de radicarlo. */
+export const emisorObservacion = pgEnum("emisor_observacion", ["art", "ministerio", "otra"]);
+
+export const verificacionRequisito = pgEnum("verificacion_requisito", ["expediente", "modelo", "tercero"]);
+
+/**
  * Estado de una ideación: Hugo investiga, propone la idea, el validador la
  * revisa (y la devuelve al ideador si no pasa) y una persona la aprueba o
  * pide ajustes.
@@ -169,7 +186,7 @@ export const estadoPresupuesto = pgEnum("estado_presupuesto", ["pendiente", "arm
  * Por qué se tomó una foto del modelo MGA: al aprobar el documento técnico, al
  * declarar el proyecto listo para radicar o al radicarlo.
  */
-export const motivoVersionModelo = pgEnum("motivo_version_modelo", ["declarar_listo", "radicar", "aprobar_formulacion"]);
+export const motivoVersionModelo = pgEnum("motivo_version_modelo", ["declarar_listo", "radicar", "aprobar_formulacion", "responder_observaciones"]);
 
 /**
  * Estado de una formulación: Hugo redacta el documento técnico por capítulos,
@@ -294,6 +311,9 @@ export type OrigenIdeacion = (typeof origenIdeacion.enumValues)[number];
 export type FaseHilo = (typeof faseHilo.enumValues)[number];
 export type EstadoFormulacion = (typeof estadoFormulacion.enumValues)[number];
 export type Veredicto = (typeof veredicto.enumValues)[number];
+export type EtapaRequisito = (typeof etapaRequisito.enumValues)[number];
+export type VerificacionRequisito = (typeof verificacionRequisito.enumValues)[number];
+export type EmisorObservacion = (typeof emisorObservacion.enumValues)[number];
 export type RolMensaje = (typeof rolMensaje.enumValues)[number];
 export type EstadoTexto = (typeof estadoTexto.enumValues)[number];
 export type OrigenDocumento = (typeof origenDocumento.enumValues)[number];

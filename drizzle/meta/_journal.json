@@ -540,6 +540,20 @@
       "when": 1797653481193,
       "tag": "0076_sugerencias_mga",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797719503765,
+      "tag": "0077_spooky_frog_thor",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797719506234,
+      "tag": "0078_requisitos_por_etapa",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { NOMBRE_ETAPA_REQUISITO, NOMBRE_VERIFICACION } from "@/features/catalogos/exigencia-requisitos";
 import { ArrowDownIcon, ArrowUpIcon, ClipboardList, EyeOffIcon, FileTextIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -215,6 +216,22 @@ function Fila({
             {!r.obligatorio && (
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
                 Opcional
+              </span>
+            )}
+            <span
+              className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400"
+              title={`${NOMBRE_VERIFICACION[r.verificaCon].nombre}. ${NOMBRE_VERIFICACION[r.verificaCon].descripcion}.`}
+            >
+              Desde {NOMBRE_ETAPA_REQUISITO[r.exigibleDesde]}
+            </span>
+            {r.verificaCon !== "expediente" && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                {r.verificaCon === "modelo" ? "Gestor" : "Tercero"}
+              </span>
+            )}
+            {r.exceptuable && (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                Admite excepción
               </span>
             )}
             {r.comprobaciones.length > 0 && (

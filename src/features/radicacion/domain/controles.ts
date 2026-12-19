@@ -1,6 +1,9 @@
 import type {
   Cronograma,
+  EmisorObservacion,
   EstadoEvaluacion,
+  EtapaRequisito,
+  VerificacionRequisito,
   EstadoFormulacion,
   FaseProyecto,
   FilaPresupuesto,
@@ -17,6 +20,9 @@ import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coher
 import { citaVigente, type DocumentoMga } from "@/features/mga/domain/evidencia";
 import { datosDelModelo } from "@/features/mga/domain/operaciones";
 import { coberturaOxiR } from "./cobertura-oxi-r";
+import { NOMBRE_EMISOR, observacionesPendientes } from "./observaciones";
+import { formatoDiaCorto } from "@/lib/formato";
+import { primeraEtapa } from "@/features/catalogos/exigencia-requisitos";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
 
 /**
@@ -26,7 +32,15 @@ import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
  * (`docs/planes/2026-12-modelo-central-mga.md`, Control de radicación).
  */
 
-export type CodigoControl = "elegibilidad" | "documento_tecnico" | "requisitos" | "presupuesto" | "modelo_mga" | "datos_respaldados" | "afectaciones";
+export type CodigoControl =
+  | "elegibilidad"
+  | "documento_tecnico"
+  | "requisitos"
+  | "presupuesto"
+  | "modelo_mga"
+  | "datos_respaldados"
+  | "afectaciones"
+  | "observaciones";
 
 export type ControlRadicacion = {
   codigo: CodigoControl;
@@ -40,9 +54,32 @@ export type ControlRadicacion = {
   pedido?: string;
   /** Se muestra pero no impide declararlo listo. */
   aviso?: boolean;
+  /**
+   * Si no cumple, la etapa en que se resuelve cuando es posterior a la del
+   * control: un certificado que firma la entidad se pide al final.
+   */
+  desde?: EtapaRequisito;
+  /** Solo en el de requisitos: los que admiten una excepción interna y las que ya hay. */
+  excepciones?: { candidatos: { requisitoId: string; codigo: string; nombre: string }[]; vigentes: { id: string; codigo: string; nombre: string; motivo: string }[] };
+};
+
+/** Un requisito obligatorio que la última evaluación dejó en `no_cumple`. */
+export type RequisitoIncumplido = {
+  requisitoId: string;
+  codigo: string;
+  nombre: string;
+  exigibleDesde: EtapaRequisito;
+  verificaCon: VerificacionRequisito;
+  responsable: string | null;
+  exceptuable: boolean;
+  /** La excepción interna vigente, si la tiene. */
+  excepcion: { id: string; motivo: string } | null;
 };
 
 type Falta = Omit<ControlRadicacion, "codigo" | "titulo" | "cumple">;
+
+/** Una excepción solo vale si el requisito la admite: lo obligatorio por la norma no se exceptúa. */
+const exceptuado = (r: RequisitoIncumplido) => r.exceptuable && r.excepcion !== null;
 
 export type InsumosRadicacion = {
   proyecto: {
@@ -61,7 +98,7 @@ export type InsumosRadicacion = {
     validacion: { edicion?: number; pasa: boolean } | null;
   } | null;
   /** La evaluación más reciente, con los requisitos obligatorios que no cumplen. Null si no hay. */
-  evaluacion: { estado: EstadoEvaluacion; obligatoriosIncumplidos: string[] } | null;
+  evaluacion: { estado: EstadoEvaluacion; obligatoriosIncumplidos: RequisitoIncumplido[] } | null;
   /** La fila del presupuesto, o null si nadie lo ha armado. */
   presupuesto: { estado: FilaPresupuesto["estado"]; presupuesto: Presupuesto | null; cronograma: Cronograma | null } | null;
   /** `costoEstimado.rango` de la idea aprobada. */
@@ -71,6 +108,8 @@ export type InsumosRadicacion = {
   modelo: ModeloMga | null;
   /** Los productos del catálogo del DNP con los códigos que usa el modelo. */
   catalogoDnp: ReadonlyMap<string, ProductoDnp>;
+  /** Las observaciones de la ART o del ministerio después de radicar. Sin ellas, el control no aparece. */
+  observaciones?: { emisor: EmisorObservacion; plazo: string | null; respondidaEn: Date | null }[];
 };
 
 export type RevisionRadicacion = { controles: ControlRadicacion[]; bloqueos: ControlRadicacion[] };
@@ -85,6 +124,7 @@ export function revisarRadicacion(insumos: InsumosRadicacion): RevisionRadicacio
     controlModelo(insumos),
     controlDatos(insumos),
     ...(insumos.proyecto.modalidad === "oxi_reconstruccion" ? [controlAfectaciones(insumos)] : []),
+    ...(insumos.observaciones?.length ? [controlObservaciones(insumos.observaciones)] : []),
   ];
   return { controles, bloqueos: controles.filter((c) => !c.cumple && !c.aviso) };
 }
@@ -152,19 +192,51 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
       pedido: "¿Qué debo ajustar en el expediente antes de volver a evaluarlo?",
     });
   }
-  const n = evaluacion.obligatoriosIncumplidos.length;
+  const incumplidos = evaluacion.obligatoriosIncumplidos;
+  const bloquean = incumplidos.filter((r) => !exceptuado(r));
+  const excepciones = {
+    candidatos: bloquean.filter((r) => r.exceptuable).map(({ requisitoId, codigo, nombre }) => ({ requisitoId, codigo, nombre })),
+    vigentes: incumplidos.flatMap((r) => (exceptuado(r) && r.excepcion ? [{ id: r.excepcion.id, codigo: r.codigo, nombre: r.nombre, motivo: r.excepcion.motivo }] : [])),
+  };
+  const conExcepcion =
+    excepciones.vigentes.length > 0
+      ? ` Con excepción interna: ${excepciones.vigentes.map((e) => `${e.codigo} (${e.motivo})`).join(", ")}.`
+      : "";
+  const n = bloquean.length;
   if (n > 0) {
-    const lista = evaluacion.obligatoriosIncumplidos.slice(0, 3).join(", ");
+    const lista = bloquean.slice(0, 3).map((r) => `${r.codigo} ${r.nombre}`).join(", ");
+    const deTerceros = bloquean.filter((r) => r.verificaCon === "tercero");
+    const quienes = [...new Set(deTerceros.map((r) => r.responsable).filter((x): x is string => Boolean(x)))];
+    const delEquipo = bloquean.filter((r) => r.verificaCon !== "tercero");
+    const resuelve = [
+      deTerceros.length > 0
+        ? `${deTerceros.map((r) => r.codigo).join(", ")} ${deTerceros.length === 1 ? "lo expide" : "los expiden"} ${quienes.length > 0 ? quienes.slice(0, 3).join(", ") : "un tercero"}: el equipo ${deTerceros.length === 1 ? "lo pide y lo sube" : "los pide y los sube"} al expediente.`
+        : "",
+      delEquipo.length > 0
+        ? "El equipo sube los soportes que faltan o Hugo los produce. Si el evaluador leyó mal uno, Hugo lo corrige en Estructuración con corregirRequisito."
+        : "",
+      excepciones.candidatos.length > 0 ? `${excepciones.candidatos.map((c) => c.codigo).join(", ")} admite una excepción interna justificada.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     return no({
-      detalle: `${n === 1 ? "Un requisito obligatorio no cumple" : `${n} requisitos obligatorios no cumplen`}: ${lista}${n > 3 ? " y otros" : ""}.`,
-      resuelve: "El equipo sube los soportes que faltan. Si el evaluador leyó mal uno, Hugo lo corrige en Estructuración con corregirRequisito.",
+      detalle: `${n === 1 ? "Un requisito obligatorio no cumple" : `${n} requisitos obligatorios no cumplen`}: ${lista}${n > 3 ? " y otros" : ""}.${conExcepcion}`,
+      resuelve,
       pedido: `¿Qué falta para que ${n === 1 ? "cumpla el requisito obligatorio" : "cumplan los requisitos obligatorios"} ${lista}${n > 3 ? " y los demás" : ""}, y quién debe conseguirlo?`,
+      desde: primeraEtapa(bloquean.map((r) => r.exigibleDesde)) ?? undefined,
+      excepciones,
     });
   }
   if (evaluacion.estado !== "aprobada") {
-    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el hilo de Estructuración." });
+    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el hilo de Estructuración.", excepciones });
   }
-  return { codigo: "requisitos", titulo, cumple: true, detalle: "Aprobada, y todos los obligatorios cumplen o no aplican." };
+  return {
+    codigo: "requisitos",
+    titulo,
+    cumple: true,
+    detalle: `Aprobada, y todos los obligatorios cumplen o no aplican.${conExcepcion}`,
+    excepciones,
+  };
 }
 
 function controlPresupuesto({ presupuesto: fila, proyecto, costoEstimado }: InsumosRadicacion): ControlRadicacion {
@@ -310,4 +382,28 @@ function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacio
     !partidas.length ? "Faltan partidas para distribuir." : "",
   ].filter(Boolean).join(" ");
   return { codigo, titulo, cumple: !detalle, detalle: detalle || "Todos los sitios intervenidos tienen respaldo vigente y las partidas están distribuidas.", resuelve };
+}
+
+/**
+ * Un proyecto devuelto con observaciones no se vuelve a declarar listo
+ * mientras alguna siga sin respuesta.
+ */
+function controlObservaciones(observaciones: NonNullable<InsumosRadicacion["observaciones"]>): ControlRadicacion {
+  const codigo = "observaciones";
+  const titulo = "Observaciones de la radicación respondidas";
+  const pendientes = observacionesPendientes(observaciones);
+  if (pendientes.length === 0) {
+    return { codigo, titulo, cumple: true, detalle: `${observaciones.length === 1 ? "La observación tiene" : `Las ${observaciones.length} observaciones tienen`} respuesta.` };
+  }
+  const n = pendientes.length;
+  const deQuien = [...new Set(pendientes.map((o) => NOMBRE_EMISOR[o.emisor]))].join(", ");
+  const plazo = pendientes[0].plazo ? ` La más próxima vence el ${formatoDiaCorto(new Date(`${pendientes[0].plazo}T00:00:00Z`))}.` : "";
+  return {
+    codigo,
+    titulo,
+    cumple: false,
+    detalle: `${n === 1 ? "Una observación" : `${n} observaciones`} de ${deQuien} sin responder.${plazo}`,
+    resuelve: "El equipo corrige lo observado y registra la respuesta en Observaciones de la radicación.",
+    pedido: "Ayúdame a responder las observaciones de la radicación: qué piden y qué hay que corregir en el proyecto.",
+  };
 }

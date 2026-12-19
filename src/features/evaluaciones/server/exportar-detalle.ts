@@ -1,7 +1,8 @@
 import "server-only";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
-import type { RespuestaComprobacion, ResultadoRequisito, Veredicto } from "@/db/schema";
+import type { EtapaRequisito, RespuestaComprobacion, ResultadoRequisito, Veredicto } from "@/db/schema";
+import { textoPendiente, type VeredictoEnEtapa } from "../domain/exigencia";
 import { convertirDocumento } from "@/lib/documentos/compilador-latex";
 import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
 import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos } from "../domain/filtro-requisitos";
@@ -25,8 +26,14 @@ export const esFormatoDetalle = (valor: string | null): valor is FormatoDetalle 
 
 type Resultado = Pick<
   ResultadoRequisito,
-  "codigo" | "nombre" | "obligatorio" | "veredicto" | "justificacion" | "documentosSoporte" | "accionRequerida" | "votos" | "discrepancias" | "comprobaciones"
->;
+  "codigo" | "nombre" | "obligatorio" | "justificacion" | "documentosSoporte" | "accionRequerida" | "votos" | "discrepancias" | "comprobaciones"
+> & {
+  /** Como se cuenta en la etapa del proyecto (ver `enEtapa`). */
+  veredicto: VeredictoEnEtapa;
+  /** El que dio el evaluador, sobre el que votaron las corridas. */
+  veredictoEvaluador: Veredicto;
+  requisito: { exigibleDesde: EtapaRequisito };
+};
 
 export type DatosDetalle = {
   proyecto: string;
@@ -36,7 +43,10 @@ export type DatosDetalle = {
   resultados: Resultado[];
 };
 
-const VEREDICTO: Record<Veredicto, string> = { cumple: "Cumple", parcial: "Parcial", no_cumple: "No cumple", no_aplica: "No aplica" };
+const VEREDICTO: Record<VeredictoEnEtapa, string> = { cumple: "Cumple", parcial: "Parcial", no_cumple: "No cumple", no_aplica: "No aplica", pendiente: "Pendiente" };
+
+/** "Pendiente. Se exige desde Formulación", o el veredicto sin más. */
+const veredictoTexto = (r: Resultado) => (r.veredicto === "pendiente" ? `${VEREDICTO.pendiente}. ${textoPendiente(r.requisito.exigibleDesde)}` : VEREDICTO[r.veredicto]);
 const RESPUESTA: Record<RespuestaComprobacion, string> = { si: "Sí", no: "No", no_aplica: "No aplica" };
 
 const suma = (votos: Record<string, number>) => Object.values(votos).reduce((a, b) => a + b, 0);
@@ -49,7 +59,7 @@ const deCorridas = (votos: Record<string, number>, elegido: string) => {
 /** "2 de 3 corridas", o vacío si la evaluación fue de una sola corrida. */
 function consenso(r: Resultado) {
   if (!r.votos) return "";
-  return deCorridas(r.votos, r.veredicto);
+  return deCorridas(r.votos, r.veredictoEvaluador);
 }
 
 const limpio = (texto: string) => textoPlano(texto).trim();
@@ -78,11 +88,12 @@ const fechaLarga = (fecha: Date) => fecha.toLocaleDateString("es-CO", { day: "nu
 const etiquetaFiltro = (filtro: FiltroRequisitos) => FILTROS_REQUISITOS.find((f) => f.id === filtro)?.etiqueta ?? "Todos";
 
 function conteos(resultados: Resultado[]) {
-  const de = (v: Veredicto) => resultados.filter((r) => r.veredicto === v).length;
+  const de = (v: VeredictoEnEtapa) => resultados.filter((r) => r.veredicto === v).length;
   return [
     ["Cumplen", de("cumple")],
     ["Parciales", de("parcial")],
     ["Faltan", de("no_cumple")],
+    ["Pendientes", de("pendiente")],
     ["No aplican", de("no_aplica")],
   ] as const;
 }
@@ -108,7 +119,7 @@ export async function libroDetalle({ proyecto, fecha, filtro, resultados }: Dato
     r.codigo,
     r.nombre,
     r.obligatorio ? "Obligatorio" : "Opcional",
-    VEREDICTO[r.veredicto],
+    veredictoTexto(r),
     consenso(r),
     limpio(r.justificacion),
     r.comprobaciones
@@ -199,13 +210,13 @@ export function fuenteDetalle({ proyecto, fecha, filtro, resultados }: DatosDeta
   ].filter(Boolean);
 
   const resumen = resultados
-    .map((r) => [r.codigo, r.nombre, VEREDICTO[r.veredicto], consenso(r)].map(escaparLatex).join(" & ") + " \\tabularnewline")
+    .map((r) => [r.codigo, r.nombre, veredictoTexto(r), consenso(r)].map(escaparLatex).join(" & ") + " \\tabularnewline")
     .join("\n");
 
   const detalle = resultados.map((r) => {
     const partes: string[] = [`\\subsection*{${escaparLatex(`${r.codigo}. ${r.nombre}`)}}`];
     partes.push(
-      `\\textbf{Veredicto:} ${escaparLatex([VEREDICTO[r.veredicto], consenso(r), r.obligatorio ? "" : "Opcional"].filter(Boolean).join(". "))}`,
+      `\\textbf{Veredicto:} ${escaparLatex([veredictoTexto(r), consenso(r), r.obligatorio ? "" : "Opcional"].filter(Boolean).join(". "))}`,
     );
     partes.push(`\\textbf{Justificación}\n\n${escaparLatexParrafos(limpio(r.justificacion)) || "Sin justificación."}`);
     if (r.comprobaciones.length > 0) {

@@ -2,6 +2,7 @@ import { CheckCircle2, CircleAlert, Info } from "lucide-react";
 import { PedirleAHugo } from "@/features/proyectos/components/pedirle-a-hugo";
 import type { RevisionRadicacion } from "../domain/controles";
 import { BotonDeclararListo } from "./boton-declarar-listo";
+import { ExcepcionesRequisitos } from "./excepciones-requisitos";
 
 const TARJETA = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#121824]";
 
@@ -36,6 +37,7 @@ export function PanelRadicacion({
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{c.titulo}</p>
               <p className="text-sm text-slate-600 dark:text-slate-300">{c.detalle}</p>
+              {c.excepciones && <ExcepcionesRequisitos proyectoId={proyectoId} excepciones={c.excepciones} editable={editable} />}
             </div>
             {editable && !c.cumple && c.pedido && <PedirleAHugo pedido={c.pedido} />}
           </li>

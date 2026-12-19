@@ -18,7 +18,9 @@
       "categoria": "Presentación",
       "documento": "carta",
       "responsable": "Representante legal de la entidad que presenta",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-02",
@@ -27,7 +29,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-03",
@@ -36,7 +40,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "UNGRD",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-03A",
@@ -45,7 +51,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-04",
@@ -54,7 +62,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-04A",
@@ -63,7 +73,9 @@
       "categoria": "Financiación",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-05",
@@ -72,7 +84,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-06",
@@ -81,7 +95,9 @@
       "categoria": "Documento técnico de soporte",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-07",
@@ -90,7 +106,9 @@
       "categoria": "Documento técnico de soporte",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "OXIRP-08",
@@ -99,7 +117,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIRP-09",
@@ -108,7 +128,9 @@
       "categoria": "Predio",
       "documento": "predio",
       "responsable": "Entidad territorial",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-10A",
@@ -117,7 +139,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Secretaría de planeación",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-10B",
@@ -126,7 +150,9 @@
       "categoria": "Financiación",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial y del contribuyente",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-10C",
@@ -135,7 +161,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-10D",
@@ -144,7 +172,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad que opera",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIRP-11",
@@ -153,7 +183,9 @@
       "categoria": "Requisitos sectoriales",
       "documento": "sectoriales",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     }
   ]
 }

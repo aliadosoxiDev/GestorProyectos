@@ -15,7 +15,9 @@
       "categoria": "Presentación",
       "documento": "carta",
       "responsable": "Representante legal de la entidad que presenta",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-02",
@@ -24,7 +26,9 @@
       "categoria": "Elegibilidad territorial",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-02A",
@@ -33,7 +37,9 @@
       "categoria": "Elegibilidad territorial",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-03",
@@ -42,7 +48,9 @@
       "categoria": "Elegibilidad territorial",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-04",
@@ -51,7 +59,9 @@
       "categoria": "Financiación",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-05",
@@ -60,7 +70,9 @@
       "categoria": "MGA",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-06",
@@ -69,7 +81,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-07",
@@ -78,7 +92,9 @@
       "categoria": "Documento técnico de soporte",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-08",
@@ -87,7 +103,9 @@
       "categoria": "Documento técnico de soporte",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "ORD-09",
@@ -96,7 +114,9 @@
       "categoria": "Estudios técnicos",
       "documento": "estudios",
       "responsable": "Profesional competente",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "ORD-10",
@@ -105,7 +125,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "ORD-10A",
@@ -114,7 +136,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "ORD-11",
@@ -123,7 +147,9 @@
       "categoria": "Predio",
       "documento": "predio",
       "responsable": "Entidad territorial",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-12",
@@ -132,7 +158,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Secretaría de planeación",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-12F",
@@ -141,7 +169,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-13",
@@ -150,7 +180,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad que opera",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-13A",
@@ -159,7 +191,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "ORD-14",
@@ -168,7 +202,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "MEC de Buenaventura o alcaldía",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "ORD-15",
@@ -177,7 +213,9 @@
       "categoria": "Requisitos sectoriales",
       "documento": "sectoriales",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "ORD-16",
@@ -186,7 +224,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     }
   ]
 }

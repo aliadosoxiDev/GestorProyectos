@@ -18,7 +18,9 @@
       "categoria": "Presentación",
       "documento": "carta",
       "responsable": "Representante legal de la entidad que presenta",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-02",
@@ -27,7 +29,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-03",
@@ -36,7 +40,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "UNGRD",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-03A",
@@ -45,7 +51,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-04",
@@ -54,7 +62,9 @@
       "categoria": "Elegibilidad por el sismo",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-04A",
@@ -63,7 +73,9 @@
       "categoria": "Financiación",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-05",
@@ -72,7 +84,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-06",
@@ -81,7 +95,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-06A",
@@ -90,7 +106,9 @@
       "categoria": "Riesgos",
       "documento": "riesgos",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "OXIR-07",
@@ -100,6 +118,8 @@
       "documento": "mga",
       "responsable": "Formulador",
       "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "modelo",
       "comprobaciones": [
         {
           "id": "OXIR-07.1",
@@ -180,7 +200,9 @@
       "categoria": "Documento técnico de soporte",
       "documento": "mga",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "formulacion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "OXIR-09",
@@ -189,7 +211,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "modelo"
     },
     {
       "codigo": "OXIR-10",
@@ -198,7 +222,9 @@
       "categoria": "Presupuesto y costos",
       "documento": "presupuesto",
       "responsable": "Formulador",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "OXIR-11",
@@ -207,7 +233,9 @@
       "categoria": "Predio",
       "documento": "predio",
       "responsable": "Entidad territorial",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-12A",
@@ -216,7 +244,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Secretaría de planeación",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-12B",
@@ -225,7 +255,9 @@
       "categoria": "Financiación",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-12C",
@@ -234,7 +266,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Secretaría de planeación",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-12D",
@@ -243,7 +277,9 @@
       "categoria": "Estudios técnicos",
       "documento": "estudios",
       "responsable": "Profesional competente",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente"
     },
     {
       "codigo": "OXIR-12E",
@@ -252,7 +288,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad que opera",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-12F",
@@ -261,7 +299,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "Representante legal de la entidad territorial",
-      "obligatorio": true
+      "obligatorio": true,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-13",
@@ -270,7 +310,9 @@
       "categoria": "Certificaciones de la entidad territorial",
       "documento": "certificados",
       "responsable": "MEC de Buenaventura o alcaldía",
-      "obligatorio": false
+      "obligatorio": false,
+      "exigibleDesde": "radicacion",
+      "verificaCon": "tercero"
     },
     {
       "codigo": "OXIR-14",
@@ -280,6 +322,8 @@
       "documento": "sectoriales",
       "responsable": "Formulador",
       "obligatorio": true,
+      "exigibleDesde": "estructuracion",
+      "verificaCon": "expediente",
       "comprobaciones": [
         {
           "id": "OXIR-14.1",

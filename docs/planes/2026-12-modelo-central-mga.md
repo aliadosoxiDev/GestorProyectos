@@ -323,10 +323,33 @@ Cada fase deja algo usable y se puede detener ahí.
     datos, así un cambio de datos deja el dictamen atrasado sin tocar el documento guardado. La
     formulación guarda en `datos` con qué datos se armó su PDF.
 
-- **Fase 5, implementada.** [Afectaciones OXI-R](../producto/modelo-mga.md#afectaciones-oxi-r)
+- **Fase 5, hecha.** [Afectaciones OXI-R](../producto/modelo-mga.md#afectaciones-oxi-r)
   por sitio, citas verificadas, distribución de las partidas y control para declarar listo.
   La cobertura se calcula sobre los costos directos. No se atribuyen costos transversales
   a los sitios sin una regla de reparto.
+
+- **Fase 8, hecha el 19 de diciembre de 2026.** El catálogo tiene `exigibleDesde`, `verificaCon` y
+  `exceptuable`, las excepciones internas quedan en `excepciones_radicacion` y las observaciones
+  de la ART o del ministerio en `observaciones_radicacion`, con su plazo, su respuesta y una foto
+  del modelo al responder (ver [Requisitos a lo largo del ciclo](../producto/requisitos.md)).
+  Diferencias con lo escrito arriba:
+  - **`verificaCon: modelo` todavía no reemplaza al evaluador.** Dice de dónde sale el soporte y
+    orienta a Hugo y al equipo, pero el veredicto sigue siendo el que el evaluador lee en el
+    expediente. Que el código lo dé con el modelo exige atar cada requisito a una comprobación
+    (elegibilidad, cadena de valor, presupuesto), y se retoma requisito por requisito.
+  - **La exigencia cambia cómo se cuenta, no lo que se evalúa.** En un proyecto propio, lo que
+    falta de un requisito que aún no se exige es pendiente en el panel, en la descarga y en el
+    contexto de Hugo. Los controles de radicación siguen exigiendo todo, y aprobar la evaluación
+    no depende de los requisitos, como antes.
+  - **La primera clasificación sale del entregable** en que se verifica cada requisito, con
+    algunas excepciones por nombre, y la carga una migración. Falta que el equipo la revise
+    requisito por requisito en el catálogo.
+  - **Ningún requisito es exceptuable todavía.** El campo existe y se edita en el catálogo, pero
+    marcar cuáles admiten excepción lo decide el equipo.
+  - **Devolver con observaciones no es un estado.** El proyecto sigue `radicado`. Las observaciones
+    sin responder bloquean volver a declararlo listo y `queFalta` las lista.
+  - **La interfaz no se renombró a revisión de requisitos** en todas partes. Los controles ya lo
+    dicen así. El paso de Estructuración sigue diciendo Evaluación.
 
 En paralelo, desde la fase 0, el banco de casos de referencia de
 [Calidad de los agentes](2026-12-calidad-agentes-proyectos.md), con expedientes anonimizados

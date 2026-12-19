@@ -23,7 +23,8 @@ export async function obtenerContextoFase(proyectoId: string) {
       where: eq(evaluaciones.proyectoId, proyectoId),
       orderBy: [desc(evaluaciones.createdAt)],
       with: {
-        resultados: true,
+        // Desde cuándo se exige cada requisito y de dónde sale (fase 8 del modelo MGA).
+        resultados: { with: { requisito: { columns: { exigibleDesde: true, verificaCon: true, responsable: true } } } },
         // Para saber qué cambió en el expediente desde que se evaluó.
         versiones: { columns: { versionId: true, nombre: true }, with: { version: { columns: { documentoId: true } } } },
       },

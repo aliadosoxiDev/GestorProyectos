@@ -92,7 +92,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // los mismos insumos arma queFalta, lo pendiente del proyecto entero.
   // Al declararlo listo guarda una foto del modelo MGA.
   // Con la elegibilidad y la coherencia del modelo MGA suma sus controles.
-  radicacion: ["elegibilidad", "formulacion", "mga", "presupuesto", "proyectos"],
+  // Los requisitos incumplidos dicen desde qué etapa se exigen (catalogos), y
+  // registra las excepciones internas y las observaciones de la radicación.
+  radicacion: ["catalogos", "elegibilidad", "formulacion", "mga", "presupuesto", "proyectos"],
   // Si el proyecto cabe en su régimen por territorio y línea de inversión: reglas
   // puras sobre las tablas de catalogos (ZOMAC, PDET, DIVIPOLA, líneas admitidas).
   elegibilidad: ["catalogos"],

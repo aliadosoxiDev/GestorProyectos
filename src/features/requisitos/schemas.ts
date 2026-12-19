@@ -4,6 +4,7 @@ import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { DOCUMENTOS } from "./domain/documentos";
+import { ETAPAS_REQUISITO, VERIFICACIONES } from "@/features/catalogos/exigencia-requisitos";
 
 /** Una lista de verificación: modalidad, opción de vinculación y fase. */
 export const catalogoSchema = z.object({
@@ -47,6 +48,11 @@ export const requisitoSchema = z
       .optional()
       .transform((v) => v || null),
     obligatorio: z.boolean(),
+    /** Etapa desde la que se exige en un proyecto propio. Antes, lo que falta queda pendiente. */
+    exigibleDesde: z.enum(ETAPAS_REQUISITO, "Elige desde qué etapa se exige"),
+    verificaCon: z.enum(VERIFICACIONES, "Elige cómo se verifica"),
+    /** Admite una excepción interna al declarar el proyecto listo. Lo obligatorio por la norma, no. */
+    exceptuable: z.boolean(),
     /** Las preguntas en que se parte el requisito (ver `features/evaluaciones/domain/comprobaciones.ts`). */
     comprobaciones: z.array(comprobacionSchema).max(40).default([]),
   })

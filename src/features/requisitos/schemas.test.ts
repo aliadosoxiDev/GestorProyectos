@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { requisitoSchema } from "./schemas";
 
-const base = { codigo: "oxir-14", nombre: "Sectoriales", descripcion: "Anexo 1", categoria: "Sectoriales", documento: "sectoriales", obligatorio: true };
+const base = { codigo: "oxir-14", nombre: "Sectoriales", descripcion: "Anexo 1", categoria: "Sectoriales", documento: "sectoriales", obligatorio: true,
+  exigibleDesde: "estructuracion", verificaCon: "expediente", exceptuable: false };
 
 describe("requisitoSchema", () => {
   it("numera las comprobaciones con el código y su posición", () => {
@@ -16,6 +17,11 @@ describe("requisitoSchema", () => {
       { id: "OXIR-14.1", pregunta: "¿Hay certificado de la secretaría?", fuente: "Anexo 1, pág. 65", condicion: null, tipologias: [] },
       { id: "OXIR-14.2", pregunta: "¿Trae fichas técnicas?", fuente: "Anexo 1, pág. 66", condicion: "Solo si hay equipos.", tipologias: ["educacion_computo_tic"] },
     ]);
+  });
+
+  it("exige la etapa y la forma de verificarlo del catálogo", () => {
+    expect(requisitoSchema.safeParse({ ...base, exigibleDesde: "piloto" }).success).toBe(false);
+    expect(requisitoSchema.safeParse({ ...base, verificaCon: undefined }).success).toBe(false);
   });
 
   it("sin comprobaciones queda una lista vacía", () => {

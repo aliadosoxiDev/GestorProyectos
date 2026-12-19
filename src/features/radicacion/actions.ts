@@ -16,6 +16,13 @@ import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
 import { obtenerProyectoOxiR } from "./data/obtener-proyecto-oxi-r";
 import { coberturaOxiR } from "./domain/cobertura-oxi-r";
 import { declararListo } from "./server/declarar-listo";
+import { obtenerEstadoProyecto } from "./data/obtener-estado-proyecto";
+import { registrarExcepcion as guardarExcepcion } from "./data/registrar-excepcion";
+import { retirarExcepcion as quitarExcepcion } from "./data/retirar-excepcion";
+import { excepcionEditableEn } from "./domain/excepciones";
+import { registrarObservacion as guardarObservacion } from "./data/registrar-observacion";
+import { responderObservacion as guardarRespuesta } from "./data/responder-observacion";
+import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
 
 const declararListoSchema = z.object({ proyectoId: z.uuid() });
 
@@ -97,6 +104,96 @@ export async function distribuirPartida(input: z.input<typeof distribuir>) {
     version: versionPresupuesto, editadoPor: usuario.id });
   if (!guardado.guardado) return conflicto;
   await avisarDatosCambiados(proyectoId);
+  refresh();
+  return null;
+}
+
+const registrarExcepcionSchema = z.object({
+  proyectoId: z.uuid(),
+  requisitoId: z.uuid(),
+  motivo: z.string().trim().min(15, "Explica el motivo en al menos 15 caracteres.").max(1000, "El motivo no puede pasar de 1000 caracteres."),
+});
+
+/**
+ * Una persona registra una excepción interna justificada a un requisito que
+ * la admite. Queda con quién y cuándo, y se ve en los controles de radicación.
+ */
+export async function registrarExcepcion(input: z.input<typeof registrarExcepcionSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const datos = registrarExcepcionSchema.safeParse(input);
+  if (!datos.success) return { error: datos.error.issues[0]?.message ?? "Revisa el motivo." };
+  const { proyectoId, requisitoId, motivo } = datos.data;
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado || !excepcionEditableEn(estado)) return { error: "Las excepciones se registran antes de declarar el proyecto listo." };
+  if (!(await guardarExcepcion({ proyectoId, requisitoId, motivo, usuarioId: usuario.id }))) {
+    return { error: "Ese requisito no admite excepción: lo exige la norma." };
+  }
+  refresh();
+  return null;
+}
+
+const retirarExcepcionSchema = z.object({ proyectoId: z.uuid(), excepcionId: z.uuid() });
+
+/** Retira una excepción vigente. El requisito vuelve a bloquear si sigue sin cumplir. */
+export async function retirarExcepcion(input: z.input<typeof retirarExcepcionSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const { proyectoId, excepcionId } = retirarExcepcionSchema.parse(input);
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado || !excepcionEditableEn(estado)) return { error: "Las excepciones se cambian antes de declarar el proyecto listo." };
+  if (!(await quitarExcepcion({ proyectoId, excepcionId, usuarioId: usuario.id }))) return { error: "La excepción ya no estaba vigente. Recarga la página." };
+  refresh();
+  return null;
+}
+
+const fecha = z.iso.date("Usa una fecha válida.");
+
+const registrarObservacionSchema = z
+  .object({
+    proyectoId: z.uuid(),
+    emisor: z.enum(["art", "ministerio", "otra"]),
+    entidad: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .transform((v) => v || null),
+    texto: z.string().trim().min(10, "Escribe la observación como la dejaron.").max(8000),
+    recibidaEl: fecha,
+    plazo: fecha.optional().or(z.literal("").transform(() => undefined)).transform((v) => v ?? null),
+  })
+  .refine((d) => !d.plazo || d.plazo >= d.recibidaEl, { message: "El plazo no puede ser anterior a la fecha en que llegó.", path: ["plazo"] });
+
+/** Registra una observación de la ART o del ministerio a un proyecto radicado. */
+export async function registrarObservacion(input: z.input<typeof registrarObservacionSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const datos = registrarObservacionSchema.safeParse(input);
+  if (!datos.success) return { error: datos.error.issues[0]?.message ?? "Revisa los datos de la observación." };
+  if ((await obtenerEstadoProyecto(datos.data.proyectoId)) !== "radicado") return { error: "Las observaciones se registran en un proyecto radicado." };
+  await guardarObservacion({ ...datos.data, usuarioId: usuario.id });
+  refresh();
+  return null;
+}
+
+const responderObservacionSchema = z.object({
+  proyectoId: z.uuid(),
+  observacionId: z.uuid(),
+  respuesta: z.string().trim().min(10, "Escribe la respuesta que se envió.").max(8000),
+});
+
+/**
+ * Registra la respuesta del equipo a una observación. Toma una foto del
+ * modelo MGA con que se respondió, para comparar después con lo radicado.
+ */
+export async function responderObservacion(input: z.input<typeof responderObservacionSchema>): Promise<{ error: string } | null> {
+  const usuario = await requireUser();
+  const datos = responderObservacionSchema.safeParse(input);
+  if (!datos.success) return { error: datos.error.issues[0]?.message ?? "Revisa la respuesta." };
+  const { proyectoId, observacionId, respuesta } = datos.data;
+  if ((await obtenerEstadoProyecto(proyectoId)) !== "radicado") return { error: "Las observaciones se responden en un proyecto radicado." };
+  const versionModeloId = await fotografiarModeloMga(proyectoId, "responder_observaciones", usuario.id, "Respuesta a observaciones de la radicación.");
+  if (!(await guardarRespuesta({ proyectoId, observacionId, respuesta, versionModeloId, usuarioId: usuario.id }))) {
+    return { error: "La observación ya tenía respuesta. Recarga la página." };
+  }
   refresh();
   return null;
 }

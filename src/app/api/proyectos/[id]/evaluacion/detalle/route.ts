@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { obtenerDetalleRequisitos } from "@/features/evaluaciones/data/obtener-detalle-requisitos";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
+import { resultadosEnEtapa } from "@/features/evaluaciones/domain/exigencia";
 import { esFiltroRequisitos } from "@/features/evaluaciones/domain/filtro-requisitos";
 import { esFormatoDetalle, generarDetalle, respuestaDetalle } from "@/features/evaluaciones/server/exportar-detalle";
 import { requireUser } from "@/lib/auth";
@@ -30,7 +31,10 @@ export async function GET(req: Request, ctx: RouteContext<"/api/proyectos/[id]/e
         proyecto: detalle.nombre,
         fecha: evaluacion.createdAt,
         filtro,
-        resultados: [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden),
+        resultados: resultadosEnEtapa(
+          [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden),
+          detalle.contexto,
+        ),
       },
       req.signal,
     );

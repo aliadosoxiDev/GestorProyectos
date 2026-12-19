@@ -7,6 +7,7 @@ import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { FASES_AGENTE, motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
+import { resultadosEnEtapa } from "@/features/evaluaciones/domain/exigencia";
 import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
 import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
@@ -86,7 +87,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const seguirEn = enIdeacion ? undefined : { etapa: actual.titulo, href: rutaEtapa(proyecto.id, actual.id) };
 
   const etapaEstructuracion = resumenEstructuracion({
-    evaluacion,
+    // Lo que falta de un requisito que todavía no se exige no cuenta en contra.
+    evaluacion: evaluacion && { ...evaluacion, resultados: resultadosEnEtapa(evaluacion.resultados, { estado: proyecto.estado, origen: proyecto.origen }) },
     presupuesto: conEstadoVigente(presupuesto, new Date())?.estado ?? null,
     tieneDocumentos,
     desactualizada,

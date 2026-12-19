@@ -10,6 +10,9 @@ import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { PanelRadicacion } from "@/features/radicacion/components/panel-radicacion";
 import { obtenerInsumosRadicacion } from "@/features/radicacion/data/obtener-insumos-radicacion";
+import { listarObservaciones } from "@/features/radicacion/data/listar-observaciones";
+import { ObservacionesRadicacion } from "@/features/radicacion/components/observaciones-radicacion";
+import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { revisarRadicacion } from "@/features/radicacion/domain/controles";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
@@ -32,11 +35,12 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
-  const [proyecto, formulacion, insumosRadicacion, vistaModelo] = await Promise.all([
+  const [proyecto, formulacion, insumosRadicacion, vistaModelo, observaciones] = await Promise.all([
     obtenerProyectoPagina(id),
     obtenerUltimaFormulacion(id),
     obtenerInsumosRadicacion(id),
     obtenerVistaModelo(id),
+    listarObservaciones(id),
   ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
@@ -44,9 +48,20 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   const catalogo = catalogoDe(proyecto);
   const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo ? { ...catalogo, radicadoEn: proyecto.radicadoEn } : null;
 
+  const conObservaciones = observaciones.length > 0 || proyecto.estado === "radicado";
+
   return (
     <div className="space-y-10">
       {radicado && <PlazoRevision {...radicado} />}
+      {conObservaciones && (
+        <SeccionEtapa
+          id="observaciones"
+          titulo="Observaciones de la radicación"
+          descripcion="Lo que devolvieron la ART o el ministerio, con su plazo y la respuesta del equipo. Responder guarda una foto del modelo MGA."
+        >
+          <ObservacionesRadicacion proyectoId={proyecto.id} observaciones={observaciones} hoy={hoyEnColombia()} editable={proyecto.estado === "radicado"} />
+        </SeccionEtapa>
+      )}
       <SeccionEtapa
         id="documento-tecnico"
         titulo="Documento técnico"

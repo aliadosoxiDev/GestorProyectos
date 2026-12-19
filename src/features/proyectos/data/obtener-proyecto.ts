@@ -21,7 +21,7 @@ export async function obtenerProyecto(id: string) {
           limit: 1,
           with: {
             resultados: {
-              with: { requisito: { columns: { orden: true } } },
+              with: { requisito: { columns: { orden: true, exigibleDesde: true, verificaCon: true, responsable: true } } },
             },
             versiones: {
               columns: { versionId: true, nombre: true, leida: true, cobertura: true },

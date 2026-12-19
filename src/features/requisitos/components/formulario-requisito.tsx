@@ -6,7 +6,8 @@ import { GlideSelect } from "@/components/ui/glide-select";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import type { DocumentoRequisito } from "@/db/schema";
+import type { DocumentoRequisito, EtapaRequisito, VerificacionRequisito } from "@/db/schema";
+import { ETAPAS_REQUISITO, NOMBRE_ETAPA_REQUISITO, NOMBRE_VERIFICACION, VERIFICACIONES } from "@/features/catalogos/exigencia-requisitos";
 import type { Catalogo } from "@/features/catalogos/catalogo";
 import { actualizarRequisito, crearRequisito, type ResultadoRequisito } from "../actions";
 import { DOCUMENTOS, DOCUMENTOS_REQUISITO } from "../domain/documentos";
@@ -24,6 +25,9 @@ type Campos = {
   documento: DocumentoRequisito | "";
   responsable: string;
   obligatorio: boolean;
+  exigibleDesde: EtapaRequisito;
+  verificaCon: VerificacionRequisito;
+  exceptuable: boolean;
   comprobaciones: ComprobacionEditable[];
 };
 
@@ -35,6 +39,9 @@ const VACIO: Campos = {
   documento: "",
   responsable: "",
   obligatorio: true,
+  exigibleDesde: "estructuracion",
+  verificaCon: "expediente",
+  exceptuable: false,
   comprobaciones: [],
 };
 
@@ -53,6 +60,8 @@ function camposDe(requisito: RequisitoCatalogo): Campos {
 }
 
 const OPCIONES_DOCUMENTO = DOCUMENTOS.map((d) => ({ value: d, label: DOCUMENTOS_REQUISITO[d].nombre }));
+const OPCIONES_ETAPA = ETAPAS_REQUISITO.map((e) => ({ value: e, label: NOMBRE_ETAPA_REQUISITO[e] }));
+const OPCIONES_VERIFICACION = VERIFICACIONES.map((v) => ({ value: v, label: NOMBRE_VERIFICACION[v].nombre }));
 
 /**
  * Crea un requisito en la lista elegida o edita uno existente. Se monta con
@@ -217,6 +226,53 @@ export function FormularioRequisito({
               className="size-4 accent-azul-claro-marca"
             />
             Obligatorio
+          </label>
+
+          <div className="grid grid-cols-2 gap-x-3">
+            <Campo
+              etiqueta="Se exige desde"
+              ayuda="En un proyecto propio, antes de esta etapa lo que falta queda pendiente."
+              errores={errores.exigibleDesde}
+            >
+              {(id) => (
+                <GlideSelect
+                  id={id}
+                  options={OPCIONES_ETAPA}
+                  value={campos.exigibleDesde}
+                  onChange={(v) => cambiar("exigibleDesde", v as EtapaRequisito)}
+                  fullWidth
+                  ariaInvalid={errores.exigibleDesde ? true : undefined}
+                />
+              )}
+            </Campo>
+            <Campo etiqueta="Cómo se verifica" ayuda={NOMBRE_VERIFICACION[campos.verificaCon].descripcion} errores={errores.verificaCon}>
+              {(id) => (
+                <GlideSelect
+                  id={id}
+                  options={OPCIONES_VERIFICACION}
+                  value={campos.verificaCon}
+                  onChange={(v) => cambiar("verificaCon", v as VerificacionRequisito)}
+                  menuWidth={260}
+                  fullWidth
+                  ariaInvalid={errores.verificaCon ? true : undefined}
+                />
+              )}
+            </Campo>
+          </div>
+
+          <label className="flex items-start gap-x-2 text-sm">
+            <input
+              type="checkbox"
+              checked={campos.exceptuable}
+              onChange={(e) => cambiar("exceptuable", e.target.checked)}
+              className="mt-0.5 size-4 accent-azul-claro-marca"
+            />
+            <span>
+              Admite excepción interna
+              <span className="block text-xs text-muted-foreground">
+                Solo si la norma no lo exige. Con una excepción justificada no impide declarar el proyecto listo.
+              </span>
+            </span>
           </label>
 
           <EditorComprobaciones

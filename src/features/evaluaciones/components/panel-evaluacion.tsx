@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  Clock,
   FileText,
   Info,
   Loader2,
@@ -25,6 +26,8 @@ import { evaluacionEnProceso } from "../domain/estados";
 import type { EvaluacionDetalle } from "../types";
 import { CORRIDAS_POR_EVALUACION } from "../domain/consolidar";
 import { cumplimientoDe } from "../domain/pasos";
+import { NOMBRE_ETAPA_REQUISITO } from "@/features/catalogos/exigencia-requisitos";
+import { resultadosEnEtapa, etapaDelProyecto, type ContextoExigencia } from "../domain/exigencia";
 import { textoPlano } from "../domain/texto-plano";
 import { CartaSolicitud } from "./carta-solicitud";
 import { TablaRequisitos } from "./tabla-requisitos";
@@ -124,10 +127,13 @@ function RiesgoItem({ riesgo, corridas }: { riesgo: RiesgoEvaluacion; corridas: 
 export function PanelEvaluacion({
   proyectoId,
   evaluacion,
+  contexto,
   tieneDocumentos = true,
 }: {
   proyectoId?: string;
   evaluacion?: EvaluacionDetalle;
+  /** Etapa y origen del proyecto: deciden qué se exige ya y qué queda pendiente. */
+  contexto: ContextoExigencia;
   tieneDocumentos?: boolean;
 }) {
   if (!evaluacion) {
@@ -176,7 +182,7 @@ export function PanelEvaluacion({
     );
   }
 
-  return <PanelResultados evaluacion={evaluacion} />;
+  return <PanelResultados evaluacion={evaluacion} contexto={contexto} />;
 }
 
 function PanelEnProceso({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
@@ -258,9 +264,12 @@ function Conteo({ icono, etiqueta, valor, tenue }: { icono: ReactNode; etiqueta:
   );
 }
 
-function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
-  const resultados = [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden);
-  const { cumplen, parciales, faltan, noAplica, evaluables, porcentaje } = cumplimientoDe(resultados);
+function PanelResultados({ evaluacion, contexto }: { evaluacion: EvaluacionDetalle; contexto: ContextoExigencia }) {
+  const resultados = resultadosEnEtapa(
+    [...evaluacion.resultados].sort((a, b) => a.requisito.orden - b.requisito.orden),
+    contexto,
+  );
+  const { cumplen, parciales, faltan, noAplica, pendientes, evaluables, porcentaje } = cumplimientoDe(resultados);
   const ancho = (n: number) => `${(n / evaluables) * 100}%`;
   const sinConsenso = resultados.filter((r) => r.discrepancias.length > 0).length;
 
@@ -310,7 +319,16 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
                 tenue
               />
             )}
+            {pendientes > 0 && (
+              <Conteo icono={<Clock size={13} className="text-slate-400 dark:text-slate-500" />} etiqueta="Pendientes" valor={pendientes} tenue />
+            )}
           </ul>
+          {pendientes > 0 && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {pendientes === 1 ? "Un requisito se exige" : `${pendientes} requisitos se exigen`} en una etapa posterior a{" "}
+              {NOMBRE_ETAPA_REQUISITO[etapaDelProyecto(contexto.estado)]}. No cuentan en contra todavía, pero sí al declarar el proyecto listo.
+            </p>
+          )}
           {sinConsenso > 0 && <AvisoSinConsenso cantidad={sinConsenso} corridas={evaluacion.corridas} />}
         </div>
       ),
@@ -395,9 +413,9 @@ function PanelResultados({ evaluacion }: { evaluacion: EvaluacionDetalle }) {
 }
 
 /** Paso final: la persona decide con el resultado a la vista, o ve lo que ya decidió. */
-export function PanelRevision({ evaluacion }: { evaluacion?: EvaluacionDetalle }) {
+export function PanelRevision({ evaluacion, contexto }: { evaluacion?: EvaluacionDetalle; contexto: ContextoExigencia }) {
   if (evaluacion?.estado === "esperando_revision") {
-    const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
+    const { cumplen, evaluables } = cumplimientoDe(resultadosEnEtapa(evaluacion.resultados, contexto));
     const riesgos = evaluacion.riesgos.length;
     const sinConsenso = evaluacion.resultados.filter((r) => r.discrepancias.length > 0).length;
     return (

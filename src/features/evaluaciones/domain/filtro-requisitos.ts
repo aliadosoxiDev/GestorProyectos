@@ -1,16 +1,18 @@
-import type { RespuestaComprobacion, Veredicto, VotosVeredicto } from "@/db/schema";
+import type { RespuestaComprobacion, VotosVeredicto } from "@/db/schema";
+import type { VeredictoEnEtapa } from "./exigencia";
 
 /**
  * Filtros del detalle por requisito. Los comparten la tabla y la descarga,
  * que exporta lo mismo que se está viendo.
  */
-export type FiltroRequisitos = "todos" | Veredicto | "sin_consenso";
+export type FiltroRequisitos = "todos" | VeredictoEnEtapa | "sin_consenso";
 
 export const FILTROS_REQUISITOS: { id: FiltroRequisitos; etiqueta: string }[] = [
   { id: "todos", etiqueta: "Todos" },
   { id: "cumple", etiqueta: "Cumplen" },
   { id: "parcial", etiqueta: "Parciales" },
   { id: "no_cumple", etiqueta: "Faltan" },
+  { id: "pendiente", etiqueta: "Pendientes" },
   { id: "no_aplica", etiqueta: "No aplican" },
   { id: "sin_consenso", etiqueta: "Sin consenso" },
 ];
@@ -19,7 +21,7 @@ export const esFiltroRequisitos = (valor: string | null): valor is FiltroRequisi
   FILTROS_REQUISITOS.some((f) => f.id === valor);
 
 type ResultadoFiltrable = {
-  veredicto: Veredicto;
+  veredicto: VeredictoEnEtapa;
   discrepancias: readonly unknown[];
   comprobaciones: readonly { respuesta: RespuestaComprobacion; votos: Record<RespuestaComprobacion, number> | null }[];
   votos?: VotosVeredicto | null;

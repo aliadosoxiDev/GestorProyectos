@@ -12,6 +12,8 @@ import { revisarRadicacion, type ControlRadicacion, type InsumosRadicacion } fro
 
 export type EtapaPendiente = "ideacion" | "estructuracion" | "formulacion" | "radicacion";
 
+const ETAPAS: readonly EtapaPendiente[] = ["ideacion", "estructuracion", "formulacion", "radicacion"];
+
 export const NOMBRE_ETAPA_PENDIENTE: Record<EtapaPendiente, string> = {
   ideacion: "Ideación",
   estructuracion: "Estructuración",
@@ -62,14 +64,43 @@ const ETAPA_CONTROL: Record<ControlRadicacion["codigo"], EtapaPendiente> = {
   modelo_mga: "formulacion",
   afectaciones: "estructuracion",
   datos_respaldados: "formulacion",
+  observaciones: "radicacion",
 };
 
 /** El orden en que se presentan los controles: el de las etapas, no el del panel de radicación. */
-const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = ["elegibilidad", "presupuesto", "afectaciones", "requisitos", "documento_tecnico", "modelo_mga", "datos_respaldados"];
+const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = [
+  "elegibilidad",
+  "presupuesto",
+  "afectaciones",
+  "requisitos",
+  "documento_tecnico",
+  "modelo_mga",
+  "datos_respaldados",
+  "observaciones",
+];
 
 export function queFalta(insumos: InsumosQueFalta): QueFalta {
   const nota = TERMINADO[insumos.estado];
-  if (nota) return { pendientes: [], nota };
+  if (nota) {
+    // Radicado y devuelto con observaciones: lo que sigue es responderlas.
+    const observaciones = insumos.estado === "radicado" && insumos.observaciones?.length ? revisarRadicacion(insumos).controles.find((c) => c.codigo === "observaciones") : undefined;
+    if (observaciones && !observaciones.cumple) {
+      return {
+        pendientes: [
+          {
+            codigo: "observaciones",
+            etapa: "radicacion",
+            titulo: observaciones.titulo,
+            detalle: observaciones.detalle,
+            resuelve: observaciones.resuelve ?? "",
+            pedido: observaciones.pedido ?? null,
+          },
+        ],
+        nota,
+      };
+    }
+    return { pendientes: [], nota };
+  }
 
   const { controles } = revisarRadicacion(insumos);
   const pendientes: Pendiente[] = [
@@ -90,7 +121,9 @@ export function queFalta(insumos: InsumosQueFalta): QueFalta {
       const c = controles.find((x) => x.codigo === codigo);
       // Un aviso no es un paso pendiente: no impide declararlo listo.
       if (!c || c.cumple || c.aviso) return [];
-      return [{ codigo, etapa: ETAPA_CONTROL[codigo], titulo: c.titulo, detalle: c.detalle, resuelve: c.resuelve ?? "", pedido: c.pedido ?? null }];
+      // Un control que se resuelve más adelante (un certificado que se pide al final) va en esa etapa.
+      const etapa = c.desde && ETAPAS.indexOf(c.desde) > ETAPAS.indexOf(ETAPA_CONTROL[codigo]) ? c.desde : ETAPA_CONTROL[codigo];
+      return [{ codigo, etapa, titulo: c.titulo, detalle: c.detalle, resuelve: c.resuelve ?? "", pedido: c.pedido ?? null }];
     }),
   ];
 

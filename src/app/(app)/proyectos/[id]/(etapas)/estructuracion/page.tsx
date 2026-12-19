@@ -49,7 +49,8 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
   const evaluandoAhora = Boolean(evaluacion && evaluacionEnProceso(evaluacion.estado));
   const procesando = evaluandoAhora || armandoPresupuesto;
   const hayDocumentos = proyecto.documentos.length > 0;
-  const [pasoExpediente, evaluacionSinNumero, revisionSinNumero] = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion });
+  const contexto = { estado: proyecto.estado, origen: proyecto.origen };
+  const [pasoExpediente, evaluacionSinNumero, revisionSinNumero] = pasosDelProyecto({ documentos: proyecto.documentos, evaluacion, contexto });
   // El presupuesto y el cronograma van entre el expediente y la evaluación, para que el evaluador los vea.
   const pasoPresupuesto: Paso = {
     id: "presupuesto",
@@ -83,12 +84,12 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
       >
         <div className="space-y-3">
           {desactualizada && !procesando && <AvisoCambiosExpediente proyectoId={proyecto.id} cambios={cambios} />}
-          <PanelEvaluacion proyectoId={proyecto.id} evaluacion={evaluacion} tieneDocumentos={hayDocumentos} />
+          <PanelEvaluacion proyectoId={proyecto.id} evaluacion={evaluacion} contexto={contexto} tieneDocumentos={hayDocumentos} />
         </div>
       </PasoEtapa>
 
       <PasoEtapa {...propsPaso(pasoRevision)} descripcion="Con el resultado a la vista, decide si el expediente pasa a formulación." ultimo>
-        <PanelRevision evaluacion={evaluacion} />
+        <PanelRevision evaluacion={evaluacion} contexto={contexto} />
       </PasoEtapa>
 
       <div className="mt-10">

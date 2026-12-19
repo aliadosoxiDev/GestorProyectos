@@ -1,6 +1,7 @@
-import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo, Veredicto } from "@/db/schema";
+import type { EstadoEvaluacion, EstadoFormulacion, OpcionHilo } from "@/db/schema";
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
 import { cumplimientoDe } from "@/features/evaluaciones/domain/pasos";
+import type { VeredictoEnEtapa } from "@/features/evaluaciones/domain/exigencia";
 import {
   dictamenFavorable,
   dictamenVigente,
@@ -57,7 +58,7 @@ export function resumenEstructuracion({
   corregidos = 0,
   estimadas = 0,
 }: {
-  evaluacion: { id: string; estado: EstadoEvaluacion; resultados: readonly { veredicto: Veredicto }[]; riesgos: readonly unknown[] } | undefined;
+  evaluacion: { id: string; estado: EstadoEvaluacion; resultados: readonly { veredicto: VeredictoEnEtapa }[]; riesgos: readonly unknown[] } | undefined;
   /** Estado vigente del presupuesto (ver `conEstadoVigente`), o null si nadie lo ha armado. */
   presupuesto: "pendiente" | "armando" | "listo" | "fallido" | null;
   tieneDocumentos: boolean;

@@ -8,11 +8,12 @@ import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../domain/filtro-requisitos";
+import { textoPendiente, type EnEtapa } from "../domain/exigencia";
 import type { EvaluacionDetalle } from "../types";
 import { DescargarDetalle } from "./descargar-detalle";
 import { TextoIA } from "./texto-ia";
 
-type Resultado = EvaluacionDetalle["resultados"][number];
+type Resultado = EnEtapa<EvaluacionDetalle["resultados"][number]>;
 type VersionLeida = EvaluacionDetalle["versiones"][number];
 
 const normalizar = (nombre: string) => nombre.trim().toLocaleLowerCase("es");
@@ -46,7 +47,7 @@ const ETIQUETA_VEREDICTO: Record<Veredicto, string> = {
 function Consenso({ resultado }: { resultado: Resultado }) {
   if (!resultado.votos) return null;
   const total = Object.values(resultado.votos).reduce((a, b) => a + b, 0);
-  const aFavor = resultado.votos[resultado.veredicto];
+  const aFavor = resultado.votos[resultado.veredictoEvaluador];
   const unanime = resultado.discrepancias.length === 0;
   return (
     <span
@@ -57,6 +58,32 @@ function Consenso({ resultado }: { resultado: Resultado }) {
     >
       {!unanime && <AlertCircle size={11} />}
       {aFavor} de {total}
+    </span>
+  );
+}
+
+/**
+ * El veredicto como se cuenta en la etapa. Un pendiente dice desde cuándo se
+ * exige y qué había dicho el evaluador.
+ */
+function CeldaVeredicto({ resultado }: { resultado: Resultado }) {
+  if (resultado.veredicto !== "pendiente") return <EstadoBadge estado={resultado.veredicto} />;
+  return (
+    <span className="inline-flex flex-col items-start gap-0.5">
+      <EstadoBadge estado="pendiente" />
+      <span className="text-[11px] leading-tight text-slate-400 dark:text-slate-500">{textoPendiente(resultado.requisito.exigibleDesde)}</span>
+    </span>
+  );
+}
+
+/** De dónde sale lo que pide el requisito, cuando no es un soporte que el equipo sube sin más. */
+function Origen({ resultado }: { resultado: Resultado }) {
+  const { verificaCon, responsable } = resultado.requisito;
+  if (verificaCon === "expediente") return null;
+  const texto = verificaCon === "modelo" ? "Lo produce el gestor" : responsable ? `Lo expide ${responsable}` : "Lo expide un tercero";
+  return (
+    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400" title={texto}>
+      {verificaCon === "modelo" ? "Gestor" : "Tercero"}
     </span>
   );
 }
@@ -143,7 +170,8 @@ export function TablaRequisitos({
   versiones = [],
 }: {
   proyectoId: string;
-  resultados: EvaluacionDetalle["resultados"];
+  /** Con el veredicto como se cuenta en la etapa del proyecto (ver `enEtapa`). */
+  resultados: readonly Resultado[];
   /** Versiones que leyó la evaluación. Vacío en las anteriores a las versiones: los soportes no se abren. */
   versiones?: readonly VersionLeida[];
 }) {
@@ -152,7 +180,7 @@ export function TablaRequisitos({
   const [indiceSoporte, setIndiceSoporte] = useState<number | null>(null);
 
   const cantidad = (id: Filtro) => resultados.filter((r) => pasaFiltro(r, id)).length;
-  const filtros = FILTROS_REQUISITOS.filter((f) => (f.id !== "no_aplica" && f.id !== "sin_consenso") || cantidad(f.id) > 0);
+  const filtros = FILTROS_REQUISITOS.filter((f) => !["no_aplica", "sin_consenso", "pendiente"].includes(f.id) || cantidad(f.id) > 0);
   const visibles = resultados.filter((r) => pasaFiltro(r, filtro));
 
   return (
@@ -224,16 +252,17 @@ export function TablaRequisitos({
                           Opcional
                         </span>
                       )}
+                      <Origen resultado={r} />
                       <span className="ml-auto flex items-center gap-1.5 @xl:hidden">
-                        <EstadoBadge estado={r.veredicto} />
+                        <CeldaVeredicto resultado={r} />
                         <Consenso resultado={r} />
                       </span>
                     </div>
                     <p className="mt-0.5 font-medium leading-snug text-slate-900 dark:text-slate-100">{r.nombre}</p>
                   </div>
 
-                  <div className="hidden pt-0.5 whitespace-nowrap @xl:flex @xl:flex-col @xl:items-start @xl:gap-1">
-                    <EstadoBadge estado={r.veredicto} />
+                  <div className="hidden pt-0.5 @xl:flex @xl:flex-col @xl:items-start @xl:gap-1">
+                    <CeldaVeredicto resultado={r} />
                     <Consenso resultado={r} />
                   </div>
 

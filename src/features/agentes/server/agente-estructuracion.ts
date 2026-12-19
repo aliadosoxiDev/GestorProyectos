@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { CifraEstimadaFase, Presupuesto, ResultadoCorregible, RiesgoEvaluacion } from "@/db/schema";
 import { cambiosDeLaEvaluacion, cumplimientoDe, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
+import { resultadosEnEtapa, textoPendiente, type ContextoExigencia } from "@/features/evaluaciones/domain/exigencia";
 import { evaluacionSinCambios, motivoParaNoEvaluar } from "@/features/evaluaciones/server/lanzar-evaluacion";
 import { motivoParaNoRevisarEvaluacion } from "@/features/evaluaciones/server/revisar-evaluacion";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
@@ -65,24 +66,35 @@ function avisoCambios(contexto: ContextoFase): string {
     .join(" ");
 }
 
-function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], aviso: string, corregidos: string[]): string {
+/** De dónde sale lo que pide un requisito, si no es un soporte que el equipo sube. */
+function origenRequisito({ verificaCon, responsable }: { verificaCon: string; responsable: string | null }): string {
+  if (verificaCon === "modelo") return " Lo produce el gestor.";
+  if (verificaCon === "tercero") return ` Lo expide ${responsable ?? "un tercero"}: solo se puede pedir.`;
+  return "";
+}
+
+function textoEvaluacion(evaluacion: ContextoFase["evaluacion"], aviso: string, corregidos: string[], exigencia: ContextoExigencia): string {
   if (!evaluacion) return "=== EVALUACIÓN DEL EXPEDIENTE ===\nTodavía no se ha evaluado.";
   const fecha = evaluacion.createdAt.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
   const cabecera = `=== EVALUACIÓN DEL EXPEDIENTE (${evaluacion.estado}, del ${fecha}) ===`;
   if (evaluacion.estado === "pendiente" || evaluacion.estado === "en_curso") return `${cabecera}\nLa evaluación está corriendo.`;
   if (evaluacion.estado === "fallida") return `${cabecera}\nLa evaluación falló: ${evaluacion.error ?? "sin detalle"}.`;
-  const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
-  const pendientes = evaluacion.resultados
-    .filter((r) => r.veredicto === "parcial" || r.veredicto === "no_cumple")
-    .sort((a, b) => a.codigo.localeCompare(b.codigo))
-    .map((r) => `- ${r.codigo} ${r.nombre}${r.obligatorio ? "" : " (opcional)"}: ${VEREDICTO[r.veredicto]}${r.accionRequerida ? `. Acción: ${r.accionRequerida}` : ""}`);
+  const resultados = resultadosEnEtapa(evaluacion.resultados, exigencia).sort((a, b) => a.codigo.localeCompare(b.codigo));
+  const { cumplen, evaluables } = cumplimientoDe(resultados);
+  const linea = (r: (typeof resultados)[number]) =>
+    `- ${r.codigo} ${r.nombre}${r.obligatorio ? "" : " (opcional)"}: ${VEREDICTO[r.veredictoEvaluador]}${r.veredicto === "pendiente" ? `. ${textoPendiente(r.requisito.exigibleDesde)}` : ""}.${origenRequisito(r.requisito)}${r.accionRequerida ? ` Acción: ${r.accionRequerida}` : ""}`;
+  const pendientes = resultados.filter((r) => r.veredicto === "parcial" || r.veredicto === "no_cumple").map(linea);
+  const porEtapa = resultados.filter((r) => r.veredicto === "pendiente").map(linea);
   return [
     cabecera,
     `${cumplen} de ${evaluables} requisitos cumplen.`,
     evaluacion.resumen ? `Resumen: ${evaluacion.resumen}` : "",
     aviso,
     corregidos.length > 0 ? `Requisitos corregidos desde el hilo: ${corregidos.join(", ")}. El resumen y los riesgos son de antes de corregirlos.` : "",
-    pendientes.length > 0 ? `Requisitos que no cumplen del todo:\n${pendientes.join("\n")}` : "Todos los requisitos evaluables cumplen.",
+    pendientes.length > 0 ? `Requisitos que no cumplen del todo:\n${pendientes.join("\n")}` : "Todos los requisitos que ya se exigen cumplen.",
+    porEtapa.length > 0
+      ? `Requisitos que faltan pero todavía no se exigen en esta etapa (no cuentan en contra ni impiden aprobar la evaluación, pero sí declarar el proyecto listo):\n${porEtapa.join("\n")}`
+      : "",
     evaluacion.riesgos.length > 0 ? `Riesgos:\n${evaluacion.riesgos.map(textoRiesgo).join("\n")}` : "",
     evaluacion.comentarioRevision ? `Comentario de la revisión: ${evaluacion.comentarioRevision}` : "",
   ]
@@ -114,7 +126,10 @@ function textoPresupuestoFase({ proyecto, presupuesto, idea }: ContextoFase): st
 
 /** Lo de Estructuración como lo lee Hugo: la evaluación con lo que cambió desde ella y el presupuesto. */
 export function seccionesEstructuracion(contexto: ContextoFase, corregidos: string[] = []): string[] {
-  return [textoEvaluacion(contexto.evaluacion, avisoCambios(contexto), corregidos), textoPresupuestoFase(contexto)];
+  return [
+    textoEvaluacion(contexto.evaluacion, avisoCambios(contexto), corregidos, { estado: contexto.proyecto.estado, origen: contexto.proyecto.origen }),
+    textoPresupuestoFase(contexto),
+  ];
 }
 
 /** Cuántas cifras puede estimar Hugo en una llamada. */
@@ -184,6 +199,8 @@ export function herramientasEstructuracion(
             nombre: r.nombre,
             obligatorio: r.obligatorio,
             veredicto: VEREDICTO[r.veredicto],
+            seExigeDesde: r.requisito.exigibleDesde,
+            origen: origenRequisito(r.requisito).trim() || "Soporte del expediente.",
             justificacion: r.justificacion,
             soportes: r.documentosSoporte,
             accion: r.accionRequerida,

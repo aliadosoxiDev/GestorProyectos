@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
-import { documentoRequisito, faseProyecto, modalidad, opcionVinculacion } from "./enums";
+import { documentoRequisito, etapaRequisito, faseProyecto, modalidad, opcionVinculacion, verificacionRequisito } from "./enums";
 
 /**
  * Una pregunta concreta en que se parte un requisito, tomada de la norma que
@@ -40,6 +40,19 @@ export const requisitos = pgTable(
     /** Entregable en que se verifica. La pantalla del catálogo agrupa por él. */
     documento: documentoRequisito("documento").notNull(),
     obligatorio: boolean("obligatorio").notNull().default(true),
+    /**
+     * Etapa desde la que se exige en un proyecto propio. Antes, lo que falta
+     * queda pendiente y no incumplido. En un proyecto externo se exige todo
+     * desde el principio.
+     */
+    exigibleDesde: etapaRequisito("exigible_desde").notNull().default("estructuracion"),
+    /** Cómo se verifica: en el expediente, con lo que produce el gestor o con el soporte de un tercero. */
+    verificaCon: verificacionRequisito("verifica_con").notNull().default("expediente"),
+    /**
+     * Si admite una excepción interna justificada al declarar el proyecto
+     * listo. Lo obligatorio por la norma no la admite: por defecto, no.
+     */
+    exceptuable: boolean("exceptuable").notNull().default(false),
     /** Entidad que expide el soporte (municipio, UNGRD, ministerio...). */
     responsable: text("responsable"),
     orden: integer("orden").notNull().default(0),

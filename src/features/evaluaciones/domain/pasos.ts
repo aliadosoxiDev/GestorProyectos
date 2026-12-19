@@ -1,6 +1,7 @@
-import type { EstadoEvaluacion, Veredicto } from "@/db/schema";
+import type { EstadoEvaluacion, EtapaRequisito, Veredicto } from "@/db/schema";
 import { cambiosDesdeEvaluacion, hayCambios, type CambiosExpediente, type DocumentoVigente } from "./cambios-expediente";
 import { evaluacionEnProceso } from "./estados";
+import { veredictoEnEtapa, type ContextoExigencia, type VeredictoEnEtapa } from "./exigencia";
 
 /** Cómo se ve un paso del flujo: listo, en el que está la persona, por venir o con algo que atender. */
 export type EstadoPaso = "hecho" | "actual" | "pendiente" | "alerta";
@@ -9,11 +10,23 @@ export type IdPaso = "expediente" | "presupuesto" | "evaluacion" | "revision";
 
 export type Paso = { id: IdPaso; numero: number; titulo: string; detalle: string; estado: EstadoPaso };
 
-type Cumplimiento = { cumplen: number; parciales: number; faltan: number; noAplica: number; evaluables: number; porcentaje: number | null };
+type Cumplimiento = {
+  cumplen: number;
+  parciales: number;
+  faltan: number;
+  noAplica: number;
+  /** Lo que falta de requisitos que todavía no se exigen (ver `exigencia.ts`). */
+  pendientes: number;
+  evaluables: number;
+  porcentaje: number | null;
+};
 
-/** Conteo por veredicto. El porcentaje usa como base solo los requisitos que aplican. */
-export function cumplimientoDe(resultados: readonly { veredicto: Veredicto }[]): Cumplimiento {
-  const conteo = (v: Veredicto) => resultados.filter((r) => r.veredicto === v).length;
+/**
+ * Conteo por veredicto. El porcentaje usa como base solo los requisitos que
+ * aplican y ya se exigen: un pendiente no cuenta en contra.
+ */
+export function cumplimientoDe(resultados: readonly { veredicto: VeredictoEnEtapa }[]): Cumplimiento {
+  const conteo = (v: VeredictoEnEtapa) => resultados.filter((r) => r.veredicto === v).length;
   const cumplen = conteo("cumple");
   const parciales = conteo("parcial");
   const faltan = conteo("no_cumple");
@@ -23,6 +36,7 @@ export function cumplimientoDe(resultados: readonly { veredicto: Veredicto }[]):
     parciales,
     faltan,
     noAplica: conteo("no_aplica"),
+    pendientes: conteo("pendiente"),
     evaluables,
     porcentaje: evaluables > 0 ? Math.round((cumplen / evaluables) * 100) : null,
   };
@@ -33,10 +47,17 @@ type Entrada = {
   evaluacion?: {
     estado: EstadoEvaluacion;
     createdAt: Date;
-    resultados: readonly { codigo: string; veredicto: Veredicto; documentosSoporte: readonly string[] }[];
+    resultados: readonly {
+      codigo: string;
+      veredicto: Veredicto;
+      documentosSoporte: readonly string[];
+      requisito?: { exigibleDesde: EtapaRequisito };
+    }[];
     /** Versiones que leyó. Vacío en las evaluaciones anteriores a las versiones. */
     versiones: readonly { versionId: string; nombre: string; version: { documentoId: string } }[];
   };
+  /** Etapa y origen del proyecto. Sin él, el cumplimiento cuenta todo como exigible. */
+  contexto?: ContextoExigencia;
 };
 
 /**
@@ -98,7 +119,16 @@ export function pasosDelProyecto(entrada: Entrada): [Paso, Paso, Paso] {
           ? { estado: "alerta", detalle: "Falló, vuelve a ejecutarla" }
           : evaluacionDesactualizada(entrada)
             ? { estado: "alerta", detalle: "El expediente cambió" }
-            : { estado: "hecho", detalle: detalleCumplimiento(cumplimientoDe(evaluacion.resultados)) }),
+            : {
+                estado: "hecho",
+                detalle: detalleCumplimiento(
+                  cumplimientoDe(
+                    evaluacion.resultados.map((r) => ({
+                      veredicto: r.requisito && entrada.contexto ? veredictoEnEtapa(r.veredicto, r.requisito.exigibleDesde, entrada.contexto) : r.veredicto,
+                    })),
+                  ),
+                ),
+              }),
   };
 
   const revision: Paso = {
