@@ -1,7 +1,6 @@
 import { channel } from "inngest/realtime";
 import { z } from "zod";
 import { ORIGENES } from "@/features/catalogos/origenes";
-import { ESTADOS_INICIALES } from "./domain/estados";
 import { CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type ValorLectura } from "./lectura-expediente";
 
 export const mensajeSchema = z.object({
@@ -29,7 +28,6 @@ const cambioSchema = z.object({
 export const respuestaSchema = z.object({
   texto: z.string(),
   opciones: z.array(z.string()),
-  estado: z.enum(ESTADOS_INICIALES).nullable(),
   origen: z.enum(ORIGENES).nullable(),
   formuladoPor: z.string().nullable(),
   descripcion: z.string(),
@@ -37,23 +35,10 @@ export const respuestaSchema = z.object({
 });
 export type Respuesta = z.infer<typeof respuestaSchema>;
 
-/**
- * Etapa con el nombre que ve la persona. El estado `expediente` se llama
- * Estructuración en la interfaz, y con ese identificador el modelo devolvía
- * `ideacion` aunque escribiera "sigue en estructuración".
- */
-const ETAPA_A_ESTADO = {
-  ideacion: "ideacion",
-  estructuracion: "expediente",
-  formulacion: "en_formulacion",
-} as const satisfies Record<string, (typeof ESTADOS_INICIALES)[number]>;
-const ETAPAS = Object.keys(ETAPA_A_ESTADO) as (keyof typeof ETAPA_A_ESTADO)[];
-
 /** Lo que escribe el modelo. Las claves van en este orden en el JSON: `cambios` queda al final. */
 export const salidaHugoSchema = z.object({
   texto: z.string(),
   opciones: z.array(z.string()),
-  etapa: z.enum(ETAPAS).nullable().describe("null mientras la persona no haya dicho en qué etapa va"),
   origen: z.enum(ORIGENES).nullable(),
   formuladoPor: z.string().nullable(),
   descripcion: z.string().describe("Descripción completa y actualizada para guardar. Incluye el problema, la población y un párrafo de alcance con lo incluido y excluido. Si no hay información, cadena vacía."),
@@ -61,12 +46,11 @@ export const salidaHugoSchema = z.object({
 });
 export type SalidaHugo = z.infer<typeof salidaHugoSchema>;
 
-/** Traduce la etapa y deja un cambio por campo: el primero, sin valores vacíos. */
-export function respuestaDeSalida({ etapa, cambios, ...resto }: SalidaHugo): Respuesta {
+/** Deja un cambio por campo: el primero, sin valores vacíos. */
+export function respuestaDeSalida({ cambios, ...resto }: SalidaHugo): Respuesta {
   const vistos = new Set<string>();
   return {
     ...resto,
-    estado: etapa ? ETAPA_A_ESTADO[etapa] : null,
     cambios: cambios.filter((c) => {
       if (!c.valor.trim() || vistos.has(c.campo)) return false;
       vistos.add(c.campo);

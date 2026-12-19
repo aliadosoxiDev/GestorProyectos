@@ -163,6 +163,8 @@ export type ProyectoRetomado = {
 type PropsAsistente = {
   requisitos: Record<ClaveCatalogo, ReactNode>;
   evaluarProyecto: (proyectoId: string) => Promise<unknown>;
+  /** Pide a Hugo la idea de un proyecto recién creado con expediente. Solo al crear. */
+  idearProyecto?: (proyectoId: string) => Promise<unknown>;
   retomado?: ProyectoRetomado;
   usuarioId?: string;
   /** Correo de la cuenta de servicio de Drive. Sin él, no se ofrece vincular carpeta. */
@@ -217,9 +219,9 @@ function Entrada(props: PropsEntrada) {
     if (previo && !window.confirm("¿Empezar de nuevo? Se reemplazará el borrador de este navegador.")) return;
     const texto = modo === "idea"
       ? "Cuéntame, ¿qué problema quieres resolver o qué oportunidad has identificado?"
-      : "Puedes subir el expediente o contarme qué avances tienes. ¿En qué punto está el proyecto?";
+      : "Puedes subir el expediente o contarme qué avances tienes. Con eso armo la ficha y, al crearlo, la idea del proyecto. ¿Qué problema atiende?";
     setInicio({
-      modo, datos: { ...DATOS_VACIOS, estado: modo === "idea" ? "ideacion" : "" },
+      modo, datos: DATOS_VACIOS,
       mensajes: modo === "manual" ? [] : [{ autor: "hugo", texto }],
       archivos: [], marcas: {}, otraEntidad: false,
     });
@@ -255,6 +257,7 @@ function Entrada(props: PropsEntrada) {
 function Asistente({
   requisitos,
   evaluarProyecto,
+  idearProyecto,
   retomado,
   correoDrive,
   pickerDriveDisponible,
@@ -316,8 +319,10 @@ function Asistente({
     marcasRef.current = marcas;
   }, [datos, otraEntidad, marcas]);
 
-  /** Solo en estructuración el agente evalúa el expediente al terminar. En ideación aún no hay qué evaluar y en formulación ya se cumplió. */
+  /** Solo en estructuración el agente evalúa el expediente al terminar. En ideación aún no hay qué evaluar. */
   const evaluaAlTerminar = datos.estado === "expediente" && documentos.length > 0;
+  /** Un proyecto nuevo que trae expediente cruza Ideación con la idea que Hugo arma de ese material. */
+  const ideaAlTerminar = Boolean(idearProyecto) && !retomado && datos.estado === "ideacion" && (documentos.length > 0 || Boolean(carpetaVinculada));
   const hayCambios = !guardados || JSON.stringify(guardados) !== JSON.stringify(datos);
   const entidadNacional =
     datos.modalidad && datos.lineaInversion ? entidadNacionalCompetente(datos.modalidad, datos.lineaInversion) : undefined;
@@ -334,7 +339,7 @@ function Asistente({
   }), [modo, datos, marcas, mensajes, archivosHugo, carpetaDrive, otraEntidad]);
 
   const conContenido = mensajes.length > 1 || archivosHugo.length > 0 || Boolean(carpetaDrive) || Object.entries(datos).some(([campo, valor]) =>
-    campo === "estado" && modo === "idea" ? valor !== "ideacion" : Boolean(valor?.length));
+    campo !== "estado" && Boolean(valor?.length));
 
   useEffect(() => {
     if (!usuarioId || proyectoId) return;
@@ -384,7 +389,6 @@ function Asistente({
       aplicarCambios(respuesta, () => datosRef.current.departamento ?? "", recibirDeHugo);
       const actualizado: DatosAsistente = {
         ...datosRef.current,
-        estado: datosRef.current.estado || respuesta.estado || "",
         origen: datosRef.current.origen || respuesta.origen || "",
         formuladoPor: datosRef.current.formuladoPor || respuesta.formuladoPor?.slice(0, 200) || "",
       };
@@ -601,6 +605,17 @@ function Asistente({
       olvidarRutaActual(retomado ? `/proyectos/${retomado.id}/estructurar` : "/proyectos/nuevo");
       router.replace(`/proyectos/${proyectoId}`);
     };
+    if (ideaAlTerminar && idearProyecto) {
+      iniciar(async () => {
+        try {
+          await idearProyecto(proyectoId);
+          irAlProyecto();
+        } catch {
+          setErrorGeneral("No se pudo pedir la idea a Hugo. Puedes pedírsela desde el proyecto.");
+        }
+      });
+      return;
+    }
     if (!evaluaAlTerminar) {
       irAlProyecto();
       return;
@@ -643,7 +658,7 @@ function Asistente({
     ? pendiente ? "Guardando…" : "Guardar cambios"
     : pendiente ? "Creando…" : "Crear proyecto";
   const textoSiguiente = paso === 2 ? textoPaso2 : "Continuar";
-  const textoFinal = pendiente ? "Enviando…" : evaluaAlTerminar ? "Evaluar completitud" : "Ir al proyecto";
+  const textoFinal = pendiente ? "Enviando…" : evaluaAlTerminar ? "Evaluar completitud" : ideaAlTerminar ? "Armar la idea con Hugo" : "Ir al proyecto";
 
   const formularioDatos = (
     <PasoDatos
@@ -862,6 +877,7 @@ function Asistente({
           <Step title={datos.estado === "expediente" ? "Evaluar" : "Confirmar"}>
             <PasoEvaluar
               evaluaAlTerminar={evaluaAlTerminar}
+              ideaAlTerminar={ideaAlTerminar}
               datos={datos}
               proyectoId={proyectoId}
               documentos={documentos}

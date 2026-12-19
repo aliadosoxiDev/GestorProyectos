@@ -20,7 +20,7 @@ import {
   type TiemposReproduccion,
   type VistaEdicion,
 } from "@/lib/reproduccion-edicion";
-import { ETAPAS_INICIALES } from "../../domain/estados";
+import { columnaDe } from "../../domain/estados";
 import type { DatosAsistente } from "./formulario";
 
 /** Orden visual de los campos en la ficha del proyecto, de arriba abajo. */
@@ -56,7 +56,7 @@ export const TIEMPOS_FICHA: TiemposReproduccion = {
 export function textoVisualCampo(datos: DatosAsistente, campo: CampoFicha): string {
   switch (campo) {
     case "estado":
-      return datos.estado ? (ETAPAS_INICIALES[datos.estado]?.nombre ?? "") : "";
+      return columnaDe(datos.estado).titulo;
     case "origen":
       return datos.origen ? (ORIGENES_PROYECTO[datos.origen]?.nombre ?? "") : "";
     case "formuladoPor":

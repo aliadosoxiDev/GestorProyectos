@@ -125,7 +125,7 @@ Cada una deja algo usable.
 
 | # | Fase | Entrega | Depende de |
 |---:|---|---|---|
-| C0 | Todo entra por Ideación | Quitar etapas iniciales avanzadas. Hugo propone aprobar la idea y pasar a Estructuración cuando el expediente ya lo sostiene | Nada |
+| C0 | Todo entra por Ideación (hecha) | Quitar etapas iniciales avanzadas. Hugo propone aprobar la idea y pasar a Estructuración cuando el expediente ya lo sostiene | Nada |
 | C1 | Qué falta | Herramienta `queFalta` en todos los agentes. Bloqueos visibles con **Pedirle a Hugo** en lugar de tooltips | C0 |
 | C2 | Tarjetas de propuesta | Confirmar o ajustar en el hilo para trabajo largo y compromisos. Aprobar y declarar listo desde la conversación | C1 |
 | C3 | Herramientas por riesgo | Las herramientas de todas las etapas en todos los hilos. El compositor no se cierra fuera de la etapa | C2 |

@@ -1,7 +1,7 @@
 import { FileCheck2, Loader2, Sparkles } from "lucide-react";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { textoMunicipios } from "@/features/catalogos/divipola";
-import { ETAPAS_INICIALES } from "../../domain/estados";
+import { columnaDe } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -16,6 +16,7 @@ import { ListaDocumentos } from "./lista-documentos";
 
 export function PasoEvaluar({
   evaluaAlTerminar,
+  ideaAlTerminar,
   datos,
   proyectoId,
   documentos,
@@ -25,6 +26,7 @@ export function PasoEvaluar({
   onGestionarDocumentos,
 }: {
   evaluaAlTerminar: boolean;
+  ideaAlTerminar: boolean;
   datos: DatosAsistente;
   proyectoId: string | null;
   documentos: DocumentoVisor[];
@@ -54,7 +56,7 @@ export function PasoEvaluar({
         <div className="grid gap-x-4 gap-y-2 border-t border-border/70 pt-3 text-xs sm:grid-cols-2">
           <div>
             <span className="text-muted-foreground">Etapa: </span>
-            <span className="font-medium text-slate-900 dark:text-slate-100">{datos.estado ? ETAPAS_INICIALES[datos.estado].nombre : ""}</span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">{columnaDe(datos.estado).titulo}</span>
           </div>
           <div>
             <span className="text-muted-foreground">Origen: </span>
@@ -144,7 +146,7 @@ export function PasoEvaluar({
 
       <div
         className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs ${
-          evaluaAlTerminar
+          evaluaAlTerminar || ideaAlTerminar
             ? "border-azul-marca/25 bg-azul-marca/5 text-slate-700 dark:border-azul-claro-marca/30 dark:bg-azul-claro-marca/10 dark:text-slate-200"
             : "border-border bg-slate-50 text-muted-foreground dark:bg-white/[0.03]"
         }`}
@@ -153,10 +155,10 @@ export function PasoEvaluar({
         <p>
           {evaluaAlTerminar
             ? "Al pulsar Evaluar completitud, la IA contrasta los documentos cargados contra los requisitos normativos en segundo plano y abre la vista del proyecto."
-            : datos.estado === "ideacion"
-              ? "El proyecto queda en Ideación. Cuando tengas la idea y los soportes, pásalo a Estructuración desde el proyecto o el tablero. Ahí eliges la clasificación normativa y Hugo evalúa el expediente."
-              : datos.estado === "en_formulacion"
-                ? "El proyecto queda en Formulación, sin pasar por la evaluación de requisitos. Puedes evaluarlo desde el proyecto si quieres una revisión."
+            : ideaAlTerminar
+              ? "Todo proyecto empieza en Ideación. Al pulsar Armar la idea con Hugo, Hugo arma el perfil con el expediente cargado y lo valida. Si el material lo sostiene, te propone aprobarlo y pasar a Estructuración."
+              : datos.estado === "ideacion"
+                ? "El proyecto queda en Ideación. Hugo arma la idea contigo y, cuando la apruebes, lo pasas a Estructuración. Ahí eliges la clasificación normativa y Hugo evalúa el expediente."
                 : "Aún no hay documentos en el expediente. Puedes abrir el proyecto ahora y subirlos cuando los tengas listos."}
         </p>
       </div>

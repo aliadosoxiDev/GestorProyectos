@@ -1,6 +1,5 @@
 import { AlertTriangle, Building2, Info } from "lucide-react";
 import type { Modalidad, OpcionVinculacion } from "@/db/schema";
-import { ESTADOS_INICIALES, ETAPAS_INICIALES } from "../../domain/estados";
 import { avisoFase, FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { lineaPorNombre, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -34,18 +33,12 @@ export function PasoDatos({
       <section className="space-y-4">
         <div>
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">1. Punto de partida</h2>
-          <p className="text-xs text-muted-foreground">En qué etapa va el proyecto y de dónde viene. Define dónde aparece en el tablero.</p>
+          <p className="text-xs text-muted-foreground">
+            {ideacion
+              ? "De dónde viene el proyecto. Todo proyecto empieza en Ideación, aunque ya traiga el expediente avanzado."
+              : "De dónde viene el proyecto."}
+          </p>
         </div>
-
-        <CampoTarjetas
-          nombre="estado"
-          etiqueta="Etapa"
-          opciones={ESTADOS_INICIALES.map((e) => ({ valor: e, ...ETAPAS_INICIALES[e] }))}
-          valor={datos.estado}
-          onCambio={cambiar("estado")}
-          errores={errores.estado}
-          className="sm:grid-cols-3"
-        />
 
         <CampoTarjetas
           nombre="origen"
@@ -70,11 +63,7 @@ export function PasoDatos({
         )}
       </section>
 
-      {!datos.estado ? (
-        <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-muted-foreground dark:border-white/15">
-          Elige la etapa para ver qué datos pide el proyecto.
-        </p>
-      ) : ideacion ? (
+      {ideacion ? (
         <section className="space-y-2 border-t border-border/70 pt-5">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">2. Clasificación normativa</h2>
           <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
@@ -186,68 +175,66 @@ export function PasoDatos({
         </section>
       )}
 
-      {datos.estado && (
 
-        <section className="space-y-4 border-t border-border/70 pt-5">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">3. Identificación del proyecto</h2>
-            <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
-          </div>
+      <section className="space-y-4 border-t border-border/70 pt-5">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">3. Identificación del proyecto</h2>
+          <p className="text-xs text-muted-foreground">Nombre y contexto general para reconocerlo en el tablero.</p>
+        </div>
 
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <CampoTexto
-              id="nombre"
-              etiqueta="Nombre tentativo del proyecto"
-              placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
-              ayuda="La MGA asigna el nombre definitivo al registrar los objetivos. Lo actualizas con el BPIN en Datos de registro."
-              valor={datos.nombre}
-              onCambio={cambiar("nombre")}
-              errores={errores.nombre}
-              marca={marcas.nombre}
-            />
-            <CampoTexto
-              id="bpin"
-              etiqueta="Código BPIN (opcional)"
-              placeholder="Solo números"
-              inputMode="numeric"
-              maxLength={20}
-              valor={datos.bpin}
-              onCambio={cambiar("bpin")}
-              errores={errores.bpin}
-              marca={marcas.bpin}
-            />
-          </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <CampoTexto
+            id="nombre"
+            etiqueta="Nombre tentativo del proyecto"
+            placeholder="Ej. Dotación de mobiliario escolar para sedes educativas rurales de Tumaco"
+            ayuda="La MGA asigna el nombre definitivo al registrar los objetivos. Lo actualizas con el BPIN en Datos de registro."
+            valor={datos.nombre}
+            onCambio={cambiar("nombre")}
+            errores={errores.nombre}
+            marca={marcas.nombre}
+          />
+          <CampoTexto
+            id="bpin"
+            etiqueta="Código BPIN (opcional)"
+            placeholder="Solo números"
+            inputMode="numeric"
+            maxLength={20}
+            valor={datos.bpin}
+            onCambio={cambiar("bpin")}
+            errores={errores.bpin}
+            marca={marcas.bpin}
+          />
+        </div>
 
-          <div className="space-y-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor="descripcion" className="text-sm font-medium">
-                {ideacion ? "Necesidad o problema que atiende" : "Descripción (opcional)"}
-              </label>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {longitudDescripcion} / {MAX_DESCRIPCION}
-              </span>
-            </div>
-            <textarea
-              id="descripcion"
-              rows={4}
-              maxLength={MAX_DESCRIPCION}
-              placeholder={
-                ideacion
-                  ? "Ej. Las sedes rurales de Mistrató no tienen computadores y los estudiantes no practican lo que ven en clase"
-                  : "Ej. Alcance general, población beneficiaria o necesidad que atiende el proyecto"
-              }
-              aria-invalid={errores.descripcion ? true : undefined}
-              value={datos.descripcion}
-              onChange={(e) => cambiar("descripcion")(e.target.value)}
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-            />
-            {errores.descripcion?.map((e) => (
-              <p key={e} className="text-sm text-destructive">{e}</p>
-            ))}
-            <MarcaHugo fuente={marcas.descripcion} />
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="descripcion" className="text-sm font-medium">
+              {ideacion ? "Necesidad o problema que atiende" : "Descripción (opcional)"}
+            </label>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {longitudDescripcion} / {MAX_DESCRIPCION}
+            </span>
           </div>
-        </section>
-      )}
+          <textarea
+            id="descripcion"
+            rows={4}
+            maxLength={MAX_DESCRIPCION}
+            placeholder={
+              ideacion
+                ? "Ej. Las sedes rurales de Mistrató no tienen computadores y los estudiantes no practican lo que ven en clase"
+                : "Ej. Alcance general, población beneficiaria o necesidad que atiende el proyecto"
+            }
+            aria-invalid={errores.descripcion ? true : undefined}
+            value={datos.descripcion}
+            onChange={(e) => cambiar("descripcion")(e.target.value)}
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+          />
+          {errores.descripcion?.map((e) => (
+            <p key={e} className="text-sm text-destructive">{e}</p>
+          ))}
+          <MarcaHugo fuente={marcas.descripcion} />
+        </div>
+      </section>
     </div>
   );
 }

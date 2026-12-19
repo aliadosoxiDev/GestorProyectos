@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
-import { ESTADOS_INICIALES } from "./domain/estados";
+import { ESTADOS_ASISTENTE } from "./domain/estados";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION, lineasAdmitidas } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
@@ -27,8 +27,8 @@ const enumOpcional = <const T extends readonly [string, ...string[]]>(valores: T
  */
 export const camposProyectoSchema = z.object({
   nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
-  /** Etapa en que ya va el proyecto al crearlo: ideación, estructuración o formulación. */
-  estado: z.enum(ESTADOS_INICIALES, { error: "Elige en qué etapa va el proyecto" }),
+  /** Ideación al crearlo. Estructuración cuando el asistente lo pasa de etapa con la idea aprobada. */
+  estado: z.enum(ESTADOS_ASISTENTE, { error: "Etapa inválida" }),
   /** Si lo idea Aliados Oxi o llega formulado por un tercero. Le da contexto a Hugo. */
   origen: z.enum(ORIGENES, { error: "Elige de dónde viene el proyecto" }),
   /** Quién lo formuló, si viene de un tercero. Se ignora en un proyecto propio. */

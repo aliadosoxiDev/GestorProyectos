@@ -50,7 +50,16 @@ export type ItemHilo =
   | { tipo: "error"; id: string; texto: string; detenida: boolean }
   /** La conversación sigue sobre una versión nueva de la idea, ideada en otro hilo. */
   | { tipo: "version"; id: string; nombre: string | null }
-  | { tipo: "revision"; id: string; en: Date; propio: boolean; aprobada: boolean; comentario: string | null }
+  | {
+      tipo: "revision";
+      id: string;
+      en: Date;
+      propio: boolean;
+      aprobada: boolean;
+      comentario: string | null;
+      /** Es la revisión de la última versión de la idea: si la aprobó, lo que sigue es Estructuración. */
+      vigente: boolean;
+    }
   | {
       tipo: "mensaje";
       id: string;
@@ -189,6 +198,7 @@ export function armarHilo({
             propio: i.revisadaPor === usuarioId,
             aprobada: i.estado === "aprobada",
             comentario: i.comentarioRevision,
+            vigente: i.id === ultimaId,
           },
         ],
       });

@@ -119,6 +119,15 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
 }
 
 /**
+ * Pide la idea de un proyecto recién creado que ya trae expediente: todo
+ * proyecto entra por Ideación y Hugo arma el perfil con ese material.
+ */
+export async function idearConExpediente(proyectoId: string) {
+  await requireUser();
+  await solicitarIdea({ proyectoId: z.uuid().parse(proyectoId), indicaciones: null, hiloId: null });
+}
+
+/**
  * Detiene una ideación en curso (por ejemplo si el servidor se reinició y la
  * corrida se perdió) para que el equipo pueda volver a idear sin esperar.
  */

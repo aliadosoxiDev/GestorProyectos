@@ -8,28 +8,31 @@ etapa va (`features/proyectos/domain/estados.ts`).
 
 | Columna | Estados | Quién los mueve |
 |---|---|---|
-| Ideación | `ideacion` | A mano, hacia Estructuración y de vuelta |
+| Ideación | `ideacion` | Hacia Estructuración con la idea aprobada, por el asistente. De vuelta, a mano |
 | Estructuración | `expediente`, `en_evaluacion`, `en_revision` | El expediente a mano. Evaluación y revisión humana, el flujo de evaluación |
 | Formulación | `en_formulacion` | Llega al aprobar la revisión humana. Pasa a Listo para radicar solo con los [controles de radicación](formulacion.md#declarar-listo-para-radicar) en orden, desde la etapa |
 | Listo para radicar, Radicado, Aprobado, Rechazado | uno cada una | A mano. Listo puede volver a Formulación |
 
-Al crear el proyecto se elige la etapa en que ya va: **Ideación** (se parte de cero),
-**Estructuración** (hay documentos y Hugo los evalúa al terminar el asistente) o **Formulación**
-(los requisitos ya están cumplidos). También se marca el **origen**: propio de Aliados Oxi o
-externo, con quién lo formuló. Hugo recibe ambos datos.
+**Todo proyecto se crea en Ideación** y recorre todas las etapas, aunque llegue con el expediente
+avanzado ([Hugo conversacional](../planes/2026-12-hugo-conversacional.md), fase C0). Si trae
+documentos, el último paso del asistente le pide la idea a Hugo, que la arma con ese material y,
+si el validador la da por buena, propone en el hilo aprobarla y pasar a Estructuración. Así un
+proyecto avanzado cruza la etapa en minutos sin saltarse la idea ni la evaluación. El servidor
+rechaza crear un proyecto en otra etapa (`crearProyecto`). También se marca el **origen**: propio
+de Aliados Oxi o externo, con quién lo formuló. Hugo lo recibe.
 
-Lo primero que pide el asistente es la etapa, y de ella depende el resto del formulario:
+Para crearlo basta con nombre tentativo, origen y la necesidad o el problema que atiende. La
+clasificación normativa (modalidad, opción, fase de presentación, línea, tipo de intervención y
+tipología) y la entidad beneficiaria quedan en null hasta Estructuración, que las exige: el
+expediente se evalúa contra el catálogo de la modalidad, la opción y la fase
+(`features/catalogos/clasificacion.ts`).
 
-- **Ideación** pide nombre tentativo, origen y la necesidad o el problema que atiende. La
-  clasificación normativa (modalidad, opción, fase de presentación, línea, tipo de intervención y
-  tipología) y la entidad beneficiaria son opcionales y en la BD quedan en null.
-- **Estructuración** y **Formulación** exigen todo eso: el expediente se evalúa contra el catálogo
-  de la modalidad, la opción y la fase (`features/catalogos/clasificacion.ts`).
-
-Para pasar de Ideación a Estructuración, desde el tablero o desde el aviso del proyecto, se abre
-el asistente con los datos ya cargados (`/proyectos/[id]/estructurar`) para completar la
-clasificación. El servidor no hace ese cambio desde el tablero y no evalúa un proyecto sin
-clasificación (`pasaPorAsistente` en `estados.ts` y `solicitarEvaluacion`).
+Para pasar de Ideación a Estructuración hace falta la idea aprobada. Desde el tablero, el aviso
+del proyecto o el hilo de Hugo se abre el asistente con los datos ya cargados
+(`/proyectos/[id]/estructurar`) y la clasificación de la idea precargada. Sin idea aprobada esa
+página vuelve a Ideación, y el servidor no guarda el cambio (`actualizarProyecto` en `data/`). Tampoco
+lo hace desde el tablero ni evalúa un proyecto sin clasificación (`pasaPorAsistente` en
+`estados.ts` y `solicitarEvaluacion`).
 
 La **fase de presentación** (prefactibilidad o factibilidad) es otra cosa: el alcance con que se
 presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.

@@ -54,12 +54,12 @@ describe("reproducción visual de la ficha de proyecto", () => {
     const objetivos = cambiosVisualesFicha(antes, despues);
 
     let m = sincronizar(null, { clave: "t1", objetivos, final: true, confirmada: true }, () => "", 0);
-    expect(progresoFicha(datosVisiblesFicha(despues, antes, vistaDe(m!))).completados).toBe(1);
+    expect(progresoFicha(datosVisiblesFicha(despues, antes, vistaDe(m!))).completados).toBe(0);
 
     // Termina nombre ("Aula Viva" -> ~650ms vuelo + ~240ms escritura).
     m = correr(m, 0, 1_100);
     expect(vistaDe(m!).campos[0].estado).toBe("hecho");
-    expect(progresoFicha(datosVisiblesFicha(despues, antes, vistaDe(m!))).completados).toBe(2);
+    expect(progresoFicha(datosVisiblesFicha(despues, antes, vistaDe(m!))).completados).toBe(1);
 
     // Termina todo y entra en cierre.
     m = correr(m, 1_100, 4_500);

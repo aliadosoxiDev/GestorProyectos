@@ -72,10 +72,10 @@ const TRANSICIONES_MANUALES: Partial<Record<EstadoProyecto, readonly EstadoProye
 };
 
 /**
- * De ideación a estructuración no se mueve sin más: falta la clasificación
- * normativa con la que se evalúa el expediente. El tablero abre el asistente
- * para completarla (`/proyectos/[id]/estructurar`) y el servidor rechaza el
- * cambio directo.
+ * De ideación a estructuración no se mueve sin más: hace falta la idea
+ * aprobada y la clasificación normativa con la que se evalúa el expediente.
+ * El tablero abre el asistente para completarla (`/proyectos/[id]/estructurar`)
+ * y el servidor rechaza el cambio directo.
  */
 export const pasaPorAsistente = (origen: EstadoProyecto, destino: EstadoProyecto) => origen === "ideacion" && destino === "expediente";
 
@@ -88,25 +88,14 @@ export const puedeMover = (origen: EstadoProyecto, destino: EstadoProyecto) =>
 export const destinoEnColumna = (origen: EstadoProyecto, columna: ColumnaTablero) =>
   columna.estados.includes(origen) ? undefined : columna.estados.find((e) => puedeMover(origen, e));
 
-/** Estados en que se puede crear un proyecto, según la etapa en que ya va. */
-export const ESTADOS_INICIALES = ["ideacion", "expediente", "en_formulacion"] as const satisfies readonly EstadoProyecto[];
-export type EstadoInicial = (typeof ESTADOS_INICIALES)[number];
-
-/** Cómo se presenta cada etapa de inicio en el asistente. */
-export const ETAPAS_INICIALES: Record<EstadoInicial, { nombre: string; descripcion: string }> = {
-  ideacion: {
-    nombre: "Ideación",
-    descripcion: "Se parte de cero: hay un problema o una necesidad y falta armar la idea y sus soportes",
-  },
-  expediente: {
-    nombre: "Estructuración",
-    descripcion: "Ya hay documentos del proyecto y Hugo revisa si cumplen los requisitos",
-  },
-  en_formulacion: {
-    nombre: "Formulación",
-    descripcion: "Los requisitos ya están cumplidos y falta el documento técnico y la MGA",
-  },
-};
+/**
+ * Estados que guarda el asistente del proyecto. Todo proyecto se crea en
+ * ideación y recorre todas las etapas: si ya trae material, Hugo arma la idea
+ * con él y la etapa se cruza rápido, pero no se salta. El mismo asistente lo
+ * pasa a estructuración (`/proyectos/[id]/estructurar`) con la idea aprobada.
+ */
+export const ESTADOS_ASISTENTE = ["ideacion", "expediente"] as const satisfies readonly EstadoProyecto[];
+export type EstadoAsistente = (typeof ESTADOS_ASISTENTE)[number];
 
 /**
  * Qué pasa con la fecha de radicación al mover el proyecto: pasar de listo a

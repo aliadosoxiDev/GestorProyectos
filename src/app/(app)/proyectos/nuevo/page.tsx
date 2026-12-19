@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { FoldText } from "@/components/ui/fold-text";
 import { solicitarEvaluacion } from "@/features/evaluaciones/actions";
 import { panelesRequisitos } from "@/features/evaluaciones/server/paneles-requisitos";
+import { idearConExpediente } from "@/features/ideacion/actions";
 import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
 import { correoCuentaServicio } from "@/features/proyectos/server/google-drive";
 import { pickerDriveDisponible } from "@/features/proyectos/server/google-drive-oauth";
@@ -29,6 +30,7 @@ async function NuevoProyecto() {
       pickerDriveDisponible={pickerDriveDisponible()}
       requisitos={panelesRequisitos}
       evaluarProyecto={solicitarEvaluacion}
+      idearProyecto={idearConExpediente}
     />
   );
 }

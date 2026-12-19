@@ -14,7 +14,9 @@ export type Borrador = {
   otraEntidad: boolean;
 };
 
-// Se valida sin transformar los campos opcionales vacíos en null.
+// Se valida sin transformar los campos opcionales vacíos en null. Todo
+// proyecto se crea en ideación: un borrador de cuando se elegía la etapa
+// vuelve a ella.
 const esquema = z.object({
   modo: z.enum(["idea", "expediente", "manual"]),
   datos: z.custom<DatosAsistente>((entrada) => {
@@ -22,9 +24,9 @@ const esquema = z.object({
     return datos && Array.isArray(datos.municipios) &&
     Object.entries(camposProyectoSchema.shape).every(([campo, tipo]) => {
       const valor = datos[campo];
-      return campo === "municipios" || typeof valor === "string" && (campo === "nombre" || campo === "entidad" || campo === "bpin" || valor === "" || tipo.safeParse(valor).success);
+      return campo === "municipios" || typeof valor === "string" && (campo === "estado" || campo === "nombre" || campo === "entidad" || campo === "bpin" || valor === "" || tipo.safeParse(valor).success);
     });
-  }),
+  }).transform((datos): DatosAsistente => ({ ...datos, estado: "ideacion" })),
   mensajes: z.array(mensajeSchema),
   marcas: z.record(z.string(), z.string()),
   archivos: z.array(archivoLeidoSchema),

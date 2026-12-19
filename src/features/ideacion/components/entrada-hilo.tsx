@@ -1,4 +1,6 @@
-import { BookmarkPlus, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BookmarkPlus, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
@@ -22,6 +24,7 @@ export function EntradaHilo({
   onElegir,
   onOpcion,
   onDeshacer,
+  rutaEstructurar,
 }: {
   item: ItemHilo;
   elecciones: Record<string, string>;
@@ -31,6 +34,8 @@ export function EntradaHilo({
   /** Manda a Hugo una de las respuestas que sugirió. */
   onOpcion?: (mensaje: string) => void;
   onDeshacer?: (ideacionId: string, mensajeId: string) => void;
+  /** Con el proyecto aún en Ideación, adónde se pasa a Estructuración tras aprobar la idea. */
+  rutaEstructurar?: string;
 }) {
   switch (item.tipo) {
     case "pedido":
@@ -147,7 +152,15 @@ export function EntradaHilo({
               <span>Después del dictamen cambié en la ficha {enumerar(item.editados)}. El validador no revisó esos textos.</span>
             </p>
           )}
-          {item.enRevision && <p>Puedes aprobarla, preguntarme lo que quieras o decirme qué cambiar.</p>}
+          {item.enRevision &&
+            (item.validacion.pasa ? (
+              <p>
+                Si la ves bien, te propongo aprobarla y pasar a Estructuración con su clasificación precargada. También puedes
+                preguntarme lo que quieras o decirme qué cambiar.
+              </p>
+            ) : (
+              <p>Te propongo resolver primero las observaciones graves. Dime qué cambiar, pregúntame lo que quieras o apruébala si ya lo tienes resuelto.</p>
+            ))}
         </MensajeHugo>
       );
     }
@@ -243,6 +256,7 @@ export function EntradaHilo({
 
     case "revision":
       return (
+        <>
         <BurbujaEquipo
           texto={
             item.aprobada ? (
@@ -257,6 +271,16 @@ export function EntradaHilo({
           etiqueta={item.propio ? "Tú" : "Equipo"}
           en={item.en}
         />
+        {item.aprobada && item.vigente && rutaEstructurar && (
+          <MensajeHugo>
+            <p>Con la idea aprobada sigue Estructuración. Ahí revisas la clasificación normativa, que ya va precargada, y evalúo el expediente.</p>
+            <Link href={rutaEstructurar} className={buttonVariants({ size: "sm" })}>
+              Pasar a Estructuración
+              <ArrowRight />
+            </Link>
+          </MensajeHugo>
+        )}
+        </>
       );
   }
 }

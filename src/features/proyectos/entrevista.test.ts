@@ -31,30 +31,26 @@ describe("entrevista de proyecto", () => {
   const salida: SalidaHugo = {
     texto: "Queda registrado que Aliados Oxi ideó el proyecto. ¿Revisamos la ficha?",
     opciones: ["Sí, revisemos"],
-    etapa: "estructuracion",
     origen: "propio",
     formuladoPor: "Aliados Oxi",
     descripcion: "Conectividad escolar en Risaralda.",
     cambios: [],
   };
 
-  it("traduce la etapa visible al estado y deja un cambio por campo", () => {
+  it("deja un cambio por campo", () => {
     const respuesta = respuestaDeSalida({ ...salida, cambios: [
       { campo: "nombre", valor: "Conectividad escolar en Risaralda", sugerido: false },
       { campo: "opcion", valor: "", sugerido: false },
       { campo: "nombre", valor: "Otro nombre", sugerido: false },
     ] });
-    expect(respuesta.estado).toBe("expediente");
     expect(respuesta.cambios).toEqual([{ campo: "nombre", valor: "Conectividad escolar en Risaralda", sugerido: false }]);
-    expect(respuestaDeSalida({ ...salida, etapa: "formulacion" }).estado).toBe("en_formulacion");
-    expect(respuestaDeSalida({ ...salida, etapa: null }).estado).toBeNull();
   });
 
   it("rescata la respuesta cuando el modelo repite cambios hasta el tope de tokens", async () => {
     const cambio = '{"campo":"nombre","valor":"Conectividad escolar en Risaralda","sugerido":false}';
     const cortado = `${JSON.stringify(salida).slice(0, -3)}[${Array(40).fill(cambio).join(",")},{"campo":"nombre","valor":"Conectiv`;
     const rescate = salidaCortada((await parsePartialJson(cortado)).value);
-    expect(rescate).toMatchObject({ texto: salida.texto, etapa: "estructuracion", origen: "propio" });
+    expect(rescate).toMatchObject({ texto: salida.texto, origen: "propio" });
     expect(respuestaDeSalida(rescate!).cambios).toEqual([JSON.parse(cambio)]);
   });
 
@@ -81,8 +77,21 @@ describe("borrador local", () => {
     expect(leerBorrador("b")).toBeNull();
     guardarBorrador("a", null);
     expect(leerBorrador("a")).toBeNull();
-    almacen.set("a", JSON.stringify({ ...borrador, datos: { ...borrador.datos, estado: "inválido" } }));
+    almacen.set("a", JSON.stringify({ ...borrador, datos: { ...borrador.datos, modalidad: "inválida" } }));
     expect(leerBorrador("a")).toBeNull();
+  });
+
+  it("retoma en ideación un borrador que eligió una etapa más avanzada", () => {
+    const almacen = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      setItem: almacen.set.bind(almacen), getItem: almacen.get.bind(almacen), removeItem: almacen.delete.bind(almacen),
+    });
+    const borrador = {
+      modo: "expediente", datos: { ...DATOS_VACIOS, nombre: "Aula Viva", estado: "en_formulacion" },
+      archivos: [], otraEntidad: false, marcas: {}, mensajes: [],
+    };
+    almacen.set("a", JSON.stringify(borrador));
+    expect(leerBorrador("a")?.datos.estado).toBe("ideacion");
   });
 });
 
@@ -90,7 +99,7 @@ describe("ficha durante la conversación", () => {
   const idea = { ...DATOS_VACIOS, estado: "ideacion", origen: "propio", descripcion: "Deserción escolar" } as const;
 
   it("identifica el nombre pendiente y solo da por lista una ficha válida", () => {
-    expect(progresoFicha(idea)).toEqual({ pendientes: ["nombre"], completados: 3, total: 4, lista: false });
+    expect(progresoFicha(idea)).toEqual({ pendientes: ["nombre"], completados: 2, total: 3, lista: false });
     expect(progresoFicha({ ...idea, nombre: "A " }).lista).toBe(false);
     expect(progresoFicha({ ...idea, nombre: "Aula Viva" }).lista).toBe(true);
     expect(progresoFicha({ ...idea, nombre: "Aula Viva", bpin: "abc" }).pendientes).toEqual(["bpin"]);

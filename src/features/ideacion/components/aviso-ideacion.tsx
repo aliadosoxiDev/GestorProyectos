@@ -2,7 +2,10 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
-/** Invita a pasar a Estructuración según si la idea ya quedó aprobada o sigue en preparación. */
+/**
+ * Pasar a Estructuración pide la idea aprobada: con ella invita a hacerlo y,
+ * mientras tanto, explica cómo se llega.
+ */
 export function AvisoIdeacion({
   proyectoId,
   listaParaEstructurar,
@@ -30,19 +33,10 @@ export function AvisoIdeacion({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-slate-500 dark:text-slate-400">
-      <span>
-        {hayIdeacion
-          ? "También puedes pasar directo a Estructuración si ya cuentas con el expediente."
-          : "¿Ya tienes el expediente completo? Puedes omitir la ideación."}
-      </span>
-      <Link
-        href={`/proyectos/${proyectoId}/estructurar`}
-        className="inline-flex items-center gap-1 font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-      >
-        <span>Saltar a estructuración</span>
-        <ArrowRight size={13} />
-      </Link>
-    </div>
+    <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+      {hayIdeacion
+        ? "Cuando apruebes la idea pasas a Estructuración con su clasificación precargada. Si el expediente ya la sostiene, es un paso rápido."
+        : "Todo proyecto empieza aquí. Si ya tienes el expediente, súbelo y pídele la idea a Hugo: la arma con ese material y te propone pasar a Estructuración."}
+    </p>
   );
 }

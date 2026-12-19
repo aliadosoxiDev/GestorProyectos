@@ -1,17 +1,18 @@
 import type { z } from "zod";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TipoIntervencion } from "@/db/schema";
-import type { EstadoInicial } from "../../domain/estados";
+import type { EstadoAsistente } from "../../domain/estados";
 import type { CampoLectura } from "../../lectura-expediente";
 import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, crearProyectoSchema, EXIGIDOS_AL_ESTRUCTURAR } from "../../schemas";
 import type { Tipologia } from "@/features/catalogos/tipologias";
 
-/** Etapa, origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
+/** Origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
 export type DatosAsistente = Omit<
   z.input<typeof crearProyectoSchema>,
   "estado" | "origen" | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios"
 > & {
   municipios: string[];
-  estado: EstadoInicial | "";
+  /** Ideación al crear. Estructuración al pasarlo de etapa (`datosParaEstructurar`). */
+  estado: EstadoAsistente;
   origen: OrigenProyecto | "";
   modalidad: Modalidad | "";
   opcion: OpcionVinculacion | "";
@@ -53,7 +54,7 @@ export const PASO_DATOS = camposProyectoSchema
 export const OTRA_ENTIDAD = "Otra entidad";
 
 export const DATOS_VACIOS: DatosAsistente = {
-  estado: "",
+  estado: "ideacion",
   origen: "",
   formuladoPor: "",
   nombre: "",
@@ -103,11 +104,11 @@ export function datosParaEstructurar(p: ProyectoEnIdeacion): DatosAsistente {
   };
 }
 
-/** Hasta elegir etapa solo se cuentan los datos comunes. Los errores de campos opcionales también impiden crear. */
+/** En ideación basta con la necesidad. Los errores de campos opcionales también impiden crear. */
 export function progresoFicha(datos: DatosAsistente) {
-  const campos = new Set<CampoAsistente>(["estado", "origen", "nombre"]);
+  const campos = new Set<CampoAsistente>(["origen", "nombre"]);
   if (datos.estado === "ideacion") campos.add("descripcion");
-  else if (datos.estado) {
+  else {
     for (const campo of Object.keys(EXIGIDOS_AL_ESTRUCTURAR)) campos.add(campo as CampoAsistente);
     if (!tipologiaValida(datos.lineaInversion || null, null)) campos.add("tipologia");
   }

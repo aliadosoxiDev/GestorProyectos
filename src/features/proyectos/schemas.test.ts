@@ -23,8 +23,9 @@ describe("crearProyectoSchema", () => {
     expect(crearProyectoSchema.parse({ ...BASE, origen: "propio", formuladoPor: "Alcaldía de Apía" }).formuladoPor).toBeNull();
   });
 
-  it("solo admite crear el proyecto en una etapa de inicio", () => {
+  it("solo admite las etapas del asistente: ideación y el paso a estructuración", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, estado: "ideacion", descripcion: "Falta conectividad rural" }).success).toBe(true);
+    expect(crearProyectoSchema.safeParse({ ...BASE, estado: "en_formulacion" }).success).toBe(false);
     expect(crearProyectoSchema.safeParse({ ...BASE, estado: "radicado" }).success).toBe(false);
   });
 

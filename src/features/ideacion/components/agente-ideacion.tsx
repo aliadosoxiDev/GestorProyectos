@@ -314,6 +314,7 @@ export function AgenteIdeacion({
                 respuestasEnVuelo={respuestasEnVuelo}
                 onOpcion={conversa && !pendiente ? elegirOpcion : undefined}
                 onDeshacer={editable && !pendiente ? deshacer : undefined}
+                rutaEstructurar={editable ? `/proyectos/${proyectoId}/estructurar` : undefined}
                 onElegir={
                   modo === "preguntas" && !pendiente
                     ? (preguntaId, opcionId) =>

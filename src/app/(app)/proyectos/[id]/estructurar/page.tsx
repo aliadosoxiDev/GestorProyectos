@@ -15,7 +15,11 @@ import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Pasar a estructuración" };
 
-/** Abre el asistente sobre un proyecto en ideación para completar la clasificación normativa. */
+/**
+ * Abre el asistente sobre un proyecto en ideación para completar la
+ * clasificación normativa. Sin idea aprobada vuelve a Ideación: ninguna etapa
+ * se salta.
+ */
 async function Estructurar({ params }: { params: PageProps<"/proyectos/[id]/estructurar">["params"] }) {
   await requireUser();
   const { id } = await params;
@@ -24,10 +28,11 @@ async function Estructurar({ params }: { params: PageProps<"/proyectos/[id]/estr
   const [proyecto, idea] = await Promise.all([obtenerProyecto(id), obtenerIdeaAprobada(id)]);
   if (!proyecto) notFound();
   if (proyecto.estado !== "ideacion") redirect(`/proyectos/${id}`);
+  if (!idea) redirect(`/proyectos/${id}/ideacion`);
 
   // Lo que el equipo no eligió se completa con la clasificación de la idea aprobada.
   const base = datosParaEstructurar(proyecto);
-  const { datos, completados } = idea?.perfil ? completarConIdea(base, idea.perfil.clasificacion) : { datos: base, completados: [] };
+  const { datos, completados } = idea.perfil ? completarConIdea(base, idea.perfil.clasificacion) : { datos: base, completados: [] };
 
   return (
     <>

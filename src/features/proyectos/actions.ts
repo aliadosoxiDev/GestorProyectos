@@ -63,6 +63,8 @@ export async function crearProyecto(input: z.input<typeof crearProyectoSchema>):
   const usuario = await requireUser();
   const parsed = crearProyectoSchema.safeParse(input);
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
+  // Todo proyecto entra por Ideación: si ya trae material, Hugo arma la idea con él.
+  if (parsed.data.estado !== "ideacion") return { errores: { estado: ["Todo proyecto empieza en Ideación"] } };
 
   const proyecto = await insertarProyecto({ ...parsed.data, creadoPor: usuario.id });
   return { id: proyecto.id };
@@ -79,7 +81,7 @@ export async function actualizarProyecto(
   if (!parsed.success) return { errores: z.flattenError(parsed.error).fieldErrors };
 
   const proyecto = await guardarProyecto(id, parsed.data);
-  if (!proyecto) throw new Error("Proyecto no encontrado o ya no se puede corregir desde el asistente");
+  if (!proyecto) throw new Error("Proyecto no encontrado, ya no se puede corregir desde el asistente o le falta la idea aprobada");
   return { id: proyecto.id };
 }
 

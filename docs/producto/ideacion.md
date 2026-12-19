@@ -1,9 +1,11 @@
 # Ideación: agente de ideación y validador
 
-Cuando un proyecto no llega con expediente, entra a **Ideación** y Hugo arma la idea desde lo que
-haya: la necesidad y el territorio de la ficha, lo que el equipo suba y lo que encuentre en
-internet. Un segundo agente la valida antes de que una persona la apruebe. Si el proyecto ya trae
-expediente, se crea en Estructuración y no pasa por aquí.
+Todo proyecto entra a **Ideación** y Hugo arma la idea desde lo que haya: la necesidad y el
+territorio de la ficha, lo que el equipo suba y lo que encuentre en internet. Un segundo agente la
+valida antes de que una persona la apruebe. Si el proyecto ya trae expediente, el asistente de
+creación le pide la idea a Hugo al terminar, el perfil sale de esos documentos y, si el validador
+lo da por bueno, Hugo propone en el hilo aprobarlo y pasar a Estructuración. Sin idea aprobada no
+se pasa a Estructuración.
 
 ## Flujo
 

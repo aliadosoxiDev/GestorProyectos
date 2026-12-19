@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { VistaEdicion } from "@/lib/reproduccion-edicion";
 import { cn } from "@/lib/utils";
 import { textoMunicipios } from "@/features/catalogos/divipola";
-import { ETAPAS_INICIALES } from "../../domain/estados";
+import { columnaDe } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -119,7 +119,7 @@ export function ResumenProyecto({
   const datosProgreso = edicion && datosAntes ? datosVisiblesFicha(datos, datosAntes, edicion) : datos;
   const { completados, total, lista, pendientes } = progresoFicha(datosProgreso);
   const filas: [CampoFicha, string | undefined][] = [
-    ["estado", datos.estado && ETAPAS_INICIALES[datos.estado].nombre],
+    ["estado", columnaDe(datos.estado).titulo],
     ["origen", datos.origen && ORIGENES_PROYECTO[datos.origen].nombre],
     ["formuladoPor", datos.origen === "externo" ? datos.formuladoPor : undefined],
     ["modalidad", datos.modalidad && MODALIDADES_PROYECTO[datos.modalidad].nombre],
