@@ -91,7 +91,14 @@ se pasa a Estructuración.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
      clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
      o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
-     propuso la idea. El código decide si pasa: no pasa si hay una observación de severidad alta
+     propuso la idea. Antes de llamarlo, el código coteja con el texto extraído cada cifra que
+     el perfil cita a un documento del expediente (`features/ideacion/domain/cotejo-cifras.ts`,
+     `server/cotejo-expediente.ts`): la cifra de la cláusula que precede a la cita [n], buscada
+     sin importar los separadores de miles. El validador recibe si aparece y el contexto de la
+     aparición que más palabras comparte con la frase, o que no aparece. Una cifra que no está
+     en el documento citado no tiene respaldo, salvo una conversión o un redondeo evidente.
+     Coteja hasta 40 cifras, las más largas primero, y solo lee de Postgres los documentos
+     citados. El código decide si pasa: no pasa si hay una observación de severidad alta
      (`features/ideacion/domain/validacion.ts`).
    - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
      lo sumo dos versiones (`MAX_RONDAS`). Si la segunda tampoco pasa, llega a revisión con las

@@ -184,7 +184,7 @@ export const idearProyectoFn = inngest.createFunction(
               const previo = reintentoDe ? await recuperarAvance(proyectoId, clave) : null;
               const resultado = previo?.posiciones
                 ? { ...previo.posiciones, usage: null }
-                : await leerLoteIdea(plan, lote, datos, modelo.modelo);
+                : await leerLoteIdea(plan, lote, datos, { modelo: modelo.modelo, esfuerzo: modelo.esfuerzoMinimo });
               const { filas, hallazgos } = resultado;
               await guardarAvance(ideacionId, clave, { filas, hallazgos });
               return resultado;
@@ -301,13 +301,14 @@ export const idearProyectoFn = inngest.createFunction(
           await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
           return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
         }
-        const { proyecto, respuestas } = await insumos();
+        const { proyecto, respuestas, documentos } = await insumos();
         try {
           const resultado = await validarPerfil({
             proyecto,
             perfil: propuesta.perfil!,
             investigacion,
             documentos: propuesta.leidos.documentos,
+            expediente: documentos,
             respuestas,
             ronda: numero,
           });
