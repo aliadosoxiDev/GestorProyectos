@@ -29,6 +29,18 @@ export const canalHiloIdea = channel({
 export const borradorEnVivoSchema = z.object({ ronda: z.number().int(), borrador: z.unknown() });
 
 /**
+ * Cómo va el worker local antes de que haya borrador: cuánto del prompt leyó
+ * y cuántos tokens lleva generados (el razonamiento no se ve). Solo con el worker local.
+ */
+export const avanceEnVivoSchema = z.object({
+  ronda: z.number().int(),
+  fase: z.enum(["lectura", "generacion"]),
+  procesados: z.number(),
+  total: z.number(),
+  generados: z.number(),
+});
+
+/**
  * Lo que Hugo va escribiendo mientras arma el perfil en una corrida de
  * ideación, para ver la ficha crecer en vez de esperar sin señales. Va por ideación.
  */
@@ -36,5 +48,6 @@ export const canalCorridaIdea = channel({
   name: (ideacionId: string) => `corrida-idea:${ideacionId}`,
   topics: {
     borrador: { schema: borradorEnVivoSchema },
+    avance: { schema: avanceEnVivoSchema },
   },
 });

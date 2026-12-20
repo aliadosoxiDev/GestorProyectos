@@ -9,13 +9,13 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import { cn } from "@/lib/utils";
-import { borradorEnVivoSchema, canalCorridaIdea } from "../canal";
+import { avanceEnVivoSchema, borradorEnVivoSchema, canalCorridaIdea } from "../canal";
 import { tokenCorridaIdea } from "../actions";
 import { quitarCitas } from "../domain/citas";
-import { BORRADOR_VACIO, caracteresBorrador, leerBorrador, recortarBorrador, type Borrador } from "../domain/borrador";
+import { BORRADOR_VACIO, caracteresBorrador, describirAvance, leerBorrador, recortarBorrador, type Borrador } from "../domain/borrador";
 import { TARJETA_INTERNA } from "./estilos-perfil";
 
-const TOPICOS = ["borrador"] as const;
+const TOPICOS = ["borrador", "avance"] as const;
 
 /** Letras por segundo como mínimo, y en cuánto alcanza lo que ya llegó. */
 const VELOCIDAD_MINIMA = 60;
@@ -58,13 +58,13 @@ export function FichaEnCurso({
 }) {
   const canal = useMemo(() => canalCorridaIdea(ideacionId), [ideacionId]);
   const token = useCallback(() => tokenCorridaIdea(ideacionId), [ideacionId]);
-  const { messages } = useRealtime({ channel: canal, topics: TOPICOS, token, historyLimit: 1, enabled: ronda !== null });
+  const { messages } = useRealtime({ channel: canal, topics: TOPICOS, token, historyLimit: 2, enabled: ronda !== null });
 
-  let crudo: unknown = null;
-  for (const m of messages.all) {
-    const dato = borradorEnVivoSchema.safeParse(m.data);
-    if (dato.success && dato.data.ronda === ronda) crudo = dato.data.borrador;
-  }
+  // Lo último de cada tema, si es de esta ronda: el canal trae también lo de rondas anteriores.
+  const ultimoBorrador = borradorEnVivoSchema.safeParse(messages.byTopic.borrador?.data);
+  const crudo = ultimoBorrador.success && ultimoBorrador.data.ronda === ronda ? ultimoBorrador.data.borrador : null;
+  const ultimoAvance = avanceEnVivoSchema.safeParse(messages.byTopic.avance?.data);
+  const avance = ultimoAvance.success && ultimoAvance.data.ronda === ronda && escribiendo ? describirAvance(ultimoAvance.data) : null;
   const borrador = useMemo(() => (crudo === null ? BORRADOR_VACIO : leerBorrador(crudo)), [crudo]);
   const visible = useEscritura(borrador);
   const hayBorrador = ronda !== null && caracteresBorrador(borrador) > 0;
@@ -81,11 +81,35 @@ export function FichaEnCurso({
               <Loader2 size={14} className="animate-spin text-blue-600 dark:text-blue-400" />
               {etiqueta}
             </p>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {hayBorrador
-                ? "Hugo escribe el perfil aquí abajo. Al terminar, el validador lo revisa antes de dejarlo para tu revisión."
-                : "Al terminar la investigación y la validación verás aquí el perfil MGA completo. También puedes seguir cada paso en el panel de Hugo."}
-            </p>
+            {hayBorrador || !avance ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                {hayBorrador
+                  ? "Hugo escribe el perfil aquí abajo. Al terminar, el validador lo revisa antes de dejarlo para tu revisión."
+                  : "Al terminar la investigación y la validación verás aquí el perfil MGA completo. También puedes seguir cada paso en el panel de Hugo."}
+              </p>
+            ) : (
+              <div className="space-y-1.5" aria-live="polite">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-slate-600 dark:text-slate-300">
+                  <span>{avance.texto}</span>
+                  {avance.detalle && <span className="text-xs tabular-nums text-slate-400 dark:text-slate-500">{avance.detalle}</span>}
+                </p>
+                {avance.porcentaje !== null && (
+                  <div
+                    role="progressbar"
+                    aria-label="Lectura del expediente"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={avance.porcentaje}
+                    className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10"
+                  >
+                    <div
+                      className="h-full rounded-full bg-blue-500 transition-[width] duration-700 ease-out dark:bg-blue-400"
+                      style={{ width: `${avance.porcentaje}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

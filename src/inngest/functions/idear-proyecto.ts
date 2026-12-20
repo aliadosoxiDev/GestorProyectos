@@ -21,13 +21,38 @@ import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
+import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
+import { env } from "@/env";
 import { canalCorridaIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
 import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
 
 /** Cuánto espera Hugo las respuestas del equipo antes de dar la ideación por vencida. */
 const ESPERA_RESPUESTAS = "7d";
+
+/** Cada cuánto se le pregunta al worker local cómo va mientras el ideador trabaja. */
+const INTERVALO_AVANCE_MS = 3000;
+
+/**
+ * Publica cada `INTERVALO_AVANCE_MS` cómo va el worker local: leer el prompt y
+ * razonar le toma minutos sin escribir nada visible. Devuelve con qué parar.
+ * Con Claude o DeepInfra no hace nada: no informan su avance.
+ */
+function vigilarAvance(publicar: (avance: AvanceWorker) => Promise<unknown>): () => void {
+  if (env.IA_PROVEEDOR !== "local") return () => {};
+  let vivo = true;
+  void (async () => {
+    while (vivo) {
+      const avance = await avanceWorker();
+      if (avance && vivo) await publicar(avance);
+      await new Promise((r) => setTimeout(r, INTERVALO_AVANCE_MS));
+    }
+  })();
+  return () => {
+    vivo = false;
+  };
+}
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type Uso = Omit<ConsumoIdeacion, "busquedasWeb">;
@@ -184,6 +209,12 @@ export const idearProyectoFn = inngest.createFunction(
       step.run(id, async (): Promise<Idea> => {
         await avanzar({ estado: "ideando", rondas: numero });
         const { proyecto, documentos, indicaciones, anterior, respuestas, yaPregunto } = await insumos();
+        const canal = canalCorridaIdea(ideacionId);
+        // Verlo en vivo es un extra: si el canal falla, la ideación sigue.
+        const enVivo = async (publicacion: Promise<unknown>) => {
+          await publicacion.catch((err: unknown) => console.warn("idear-proyecto: no se pudo publicar en vivo:", err));
+        };
+        const pararAvance = vigilarAvance((avance) => enVivo(inngest.realtime.publish(canal.avance, { ronda: numero, ...avance })));
         try {
           const resultado = await idearConDocumentos({
             proyecto,
@@ -198,11 +229,7 @@ export const idearProyectoFn = inngest.createFunction(
             puedePreguntar: numero === 1 && !yaPregunto && !anterior,
             ronda: numero,
             eleccion,
-            // Verlo en vivo es un extra: si el canal falla, la ideación sigue.
-            alEscribir: (borrador) =>
-              inngest.realtime
-                .publish(canalCorridaIdea(ideacionId).borrador, { ronda: numero, borrador })
-                .catch((err: unknown) => console.warn("idear-proyecto: no se pudo publicar el borrador:", err)),
+            alEscribir: (borrador) => enVivo(inngest.realtime.publish(canal.borrador, { ronda: numero, borrador })),
           });
           await anotar(
             { tipo: "lectura", ronda: numero, ...resultado.leidos, omitidos: resultado.omitidos },
@@ -218,6 +245,7 @@ export const idearProyectoFn = inngest.createFunction(
           }
           throw err;
         } finally {
+          pararAvance();
           await flushTelemetria();
         }
       });

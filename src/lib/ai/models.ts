@@ -147,6 +147,47 @@ function estadoWorker(): Promise<EstadoWorker> {
   return cacheWorker.estado;
 }
 
+/** Las peticiones que el worker atiende ahora, según `GET /status`. */
+const peticionesWorkerSchema = z
+  .object({
+    active_requests: z.array(
+      z
+        .object({
+          phase: z.string(),
+          prompt_tokens: z.number(),
+          prompt_processed: z.number(),
+          generated_tokens: z.number(),
+        })
+        .loose(),
+    ),
+  })
+  .loose();
+
+/**
+ * Cómo va la petición más grande del worker local: leyendo el prompt
+ * (`lectura`) o generando (`generacion`, que incluye el razonamiento que no se
+ * ve). El worker no dice de quién es cada petición: la del ideador es la de
+ * prompt más largo. Null sin worker local, si no responde o si no atiende nada.
+ */
+export type AvanceWorker = { fase: "lectura" | "generacion"; procesados: number; total: number; generados: number };
+
+export async function avanceWorker(): Promise<AvanceWorker | null> {
+  if (env.IA_PROVEEDOR !== "local") return null;
+  try {
+    const { active_requests } = peticionesWorkerSchema.parse(await getWorker(new URL("/status", env.IA_LOCAL_URL).href));
+    const mayor = active_requests.toSorted((a, b) => b.prompt_tokens - a.prompt_tokens)[0];
+    if (!mayor) return null;
+    return {
+      fase: mayor.phase === "prefill" ? "lectura" : "generacion",
+      procesados: mayor.prompt_processed,
+      total: mayor.prompt_tokens,
+      generados: mayor.generated_tokens,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** Modelos que el worker local tiene cargados. Lista vacía si no hay worker local o no responde. */
 export async function modelosCargados(): Promise<ModeloCargado[]> {
   if (env.IA_PROVEEDOR !== "local") return [];

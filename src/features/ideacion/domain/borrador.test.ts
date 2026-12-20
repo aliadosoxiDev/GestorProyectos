@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BORRADOR_VACIO, caracteresBorrador, leerBorrador, recortarBorrador } from "./borrador";
+import { BORRADOR_VACIO, caracteresBorrador, describirAvance, leerBorrador, recortarBorrador } from "./borrador";
 
 describe("leerBorrador", () => {
   it("separa la cabecera y deja solo los campos con texto, en el orden de la ficha", () => {
@@ -50,5 +50,24 @@ describe("recortarBorrador", () => {
     expect(recortarBorrador(borrador, 16)).toMatchObject({ campos: [{ clave: "causas", textos: ["Uno"] }] });
     expect(recortarBorrador(borrador, 0)).toEqual(BORRADOR_VACIO);
     expect(recortarBorrador(borrador, 1000)).toEqual(borrador);
+  });
+});
+
+describe("describirAvance", () => {
+  it("en la lectura da el porcentaje del prompt", () => {
+    expect(describirAvance({ fase: "lectura", procesados: 112_640, total: 193_201, generados: 0 })).toEqual({
+      texto: "Hugo lee el expediente y la investigación: 58 %",
+      detalle: "112.640 de 193.201 tokens",
+      porcentaje: 58,
+    });
+  });
+
+  it("mientras razona cuenta los tokens, sin porcentaje", () => {
+    expect(describirAvance({ fase: "generacion", procesados: 10, total: 10, generados: 5580 })).toEqual({
+      texto: "Hugo piensa el perfil antes de escribirlo",
+      detalle: "5.580 tokens de razonamiento",
+      porcentaje: null,
+    });
+    expect(describirAvance({ fase: "generacion", procesados: 10, total: 10, generados: 0 }).detalle).toBeNull();
   });
 });

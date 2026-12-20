@@ -83,3 +83,28 @@ export function recortarBorrador(b: Borrador, n: number): Borrador {
     .filter((c) => c.textos.length > 0);
   return { nombre, resumen, preguntas, campos };
 }
+
+/** Cómo va el worker local antes de que haya borrador (ver `avanceEnVivoSchema`). */
+export type AvanceIdea = { fase: "lectura" | "generacion"; procesados: number; total: number; generados: number };
+
+const miles = new Intl.NumberFormat("es-CO");
+
+/**
+ * El avance en palabras para la tarjeta de Hugo. `porcentaje` es lo leído del
+ * prompt (null mientras razona: no se sabe cuánto le falta).
+ */
+export function describirAvance(avance: AvanceIdea): { texto: string; detalle: string | null; porcentaje: number | null } {
+  if (avance.fase === "lectura") {
+    const porcentaje = avance.total > 0 ? Math.min(100, Math.floor((avance.procesados / avance.total) * 100)) : 0;
+    return {
+      texto: `Hugo lee el expediente y la investigación: ${porcentaje} %`,
+      detalle: `${miles.format(avance.procesados)} de ${miles.format(avance.total)} tokens`,
+      porcentaje,
+    };
+  }
+  return {
+    texto: "Hugo piensa el perfil antes de escribirlo",
+    detalle: avance.generados > 0 ? `${miles.format(avance.generados)} tokens de razonamiento` : null,
+    porcentaje: null,
+  };
+}

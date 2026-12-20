@@ -321,9 +321,9 @@ export async function tokenHiloIdea(canalId: string) {
   return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "trabajo", "edicion", "listo"] });
 }
 
-/** Token para ver en vivo el perfil que Hugo va escribiendo en una corrida de ideación. */
+/** Token para ver en vivo cómo avanza Hugo y el perfil que va escribiendo en una corrida de ideación. */
 export async function tokenCorridaIdea(ideacionId: string) {
   await requireUser();
   const id = z.uuid().parse(ideacionId);
-  return getClientSubscriptionToken(inngest, { channel: canalCorridaIdea(id), topics: ["borrador"] });
+  return getClientSubscriptionToken(inngest, { channel: canalCorridaIdea(id), topics: ["borrador", "avance"] });
 }
