@@ -38,6 +38,7 @@ import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
@@ -222,6 +223,7 @@ export async function responderEnHilo({
         // Lo que Hugo consultó en el turno cuenta como fuente igual que la investigación.
         investigacion: { informe: investigacion ?? "", fuentes: [...paginas].map(([url, titulo]) => ({ url, titulo })) },
         documentos,
+        expediente,
         respuestas,
         ronda: 0,
       });
@@ -390,13 +392,17 @@ export async function responderEnHilo({
     if (finishReason === "length") throw new RespuestaHiloCortadaError();
     if (finishReason !== "stop") throw new Error(`El cierre del turno en el hilo terminó con finishReason=${finishReason}`);
     const salida = await resultado.output;
-    const texto = descargas.conDescargas(textoTrabajo || ("texto" in salida ? salida.texto.trim() : ""));
+    // Con lo que devolvió cada herramienta (el título del documento leído, por ejemplo).
+    const llamadas = (await trabajoTurno.steps).flatMap(llamadasDelPaso);
+    const respuestaFinal = textoTrabajo || ("texto" in salida ? salida.texto.trim() : "");
+    // Hugo ve el inventario, no el texto: una cita que no salió de una consulta
+    // del turno ni de las fuentes del perfil con que empezó no está respaldada.
+    const conocidos = perfil.fuentes.flatMap((f) => (f.documento ? [f.documento] : []));
+    const aviso = respuestaFinal ? avisoSinConsulta(respuestaFinal, llamadas, documentos, conocidos) : null;
+    const texto = descargas.conDescargas(aviso ? `${respuestaFinal}\n\n${aviso}` : respuestaFinal);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error("La respuesta en el hilo llegó sin texto");
     await publicar(texto, true);
-
-    // Al final, con lo que devolvió cada herramienta (el título del documento leído, por ejemplo).
-    const llamadas = (await trabajoTurno.steps).flatMap(llamadasDelPaso);
     const trabajo: TrabajoMensaje = {
       pasos: pasosDeLlamadas(llamadas),
       paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })),

@@ -27,7 +27,7 @@ import { FASES_AGENTE, type FaseAgente } from "../src/features/agentes/domain/fa
 import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "../src/features/agentes/server/agente-proyecto";
 import { registroAccion, responderEnFase } from "../src/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "../src/features/criterios/server/contexto";
-import { AVISO_SIN_CONSULTA, documentosCitados } from "../src/features/proyectos/domain/citas-expediente";
+import { documentosCitados, separarAvisoSinConsulta } from "../src/features/proyectos/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
 
@@ -111,7 +111,7 @@ async function main() {
           eleccion: { modelo: values.modelo, esfuerzo },
         });
         const { medicion } = salida;
-        const respuesta = salida.texto.replace(`\n\n${AVISO_SIN_CONSULTA}`, "");
+        const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
         corrida = {
           ...calificar(respuesta, p),
           pregunta: p.id,
@@ -127,7 +127,7 @@ async function main() {
           })),
           tokens: medicion.tokens,
           respuesta,
-          citasSinConsulta: salida.texto.includes(AVISO_SIN_CONSULTA) ? documentosCitados(respuesta, documentos) : [],
+          citasSinConsulta: conAviso ? documentosCitados(respuesta, documentos) : [],
         };
       } catch (error) {
         corrida = {

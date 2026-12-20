@@ -297,7 +297,7 @@ export async function responderEnFase({
     const pasos = await turno.steps;
     const llamadas = pasos.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
-    const aviso = texto ? avisoSinConsulta(texto, llamadas.map((l) => l.toolName), documentos) : null;
+    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos) : null;
     if (aviso) texto = `${texto}\n\n${aviso}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.

@@ -24,10 +24,16 @@ Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre 
 totales de la matriz de 4 perfiles en un solo paso, sin herramientas, con pestaña y filas, y la
 matrícula era otra. Por eso **una respuesta que cita un documento del expediente sin haberlo
 consultado en el turno lleva un aviso** (`avisoSinConsulta` en
-`src/features/proyectos/domain/citas-expediente.ts`, aplicado en `responderEnFase`). Cuenta como
-consulta cualquier herramienta del expediente, no la biblioteca. `documentosCitados` reconoce el
-nombre entre corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su
-extensión. `pnpm eval:chat` cuenta las corridas que llevan el aviso.
+`src/features/proyectos/domain/citas-expediente.ts`, aplicado en `responderEnFase` y en
+`responderEnHilo` de Ideación). Consultar un documento no respalda la cita de otro: cuenta como
+consultado el documento que nombra la salida de una herramienta del expediente (`titulo`,
+`documento`, `sinTablas`, `sinFilas`), no los `pendientes` ni los que no tienen texto. Si Hugo no
+consultó nada, el aviso es el general. Si consultó otros, nombra los que citó sin abrir. Consultar
+solo la biblioteca no cuenta. En Ideación no avisa de los documentos que ya son fuentes del perfil
+con que empezó el turno: esas cifras las coteja el validador (ver
+[producto/ideacion.md](../producto/ideacion.md)). `documentosCitados` reconoce el nombre entre
+corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su extensión.
+`pnpm eval:chat` cuenta las corridas que llevan el aviso (`separarAvisoSinConsulta`).
 
 ## Consulta por tramos
 
@@ -92,7 +98,9 @@ y los grupos.
 
 Las filas cuya primera celda con texto empieza por "total", "subtotal" o "gran total" no se
 cuentan ni suman y se nombran en `filasDeTotal`. Un cuadro repetido igual en el mismo documento
-se calcula una vez. `total` trae `avisosTotal` si alguna tabla no entró por faltarle una columna,
+se calcula una vez. Un documento con el mismo texto que otro de la serie (misma huella, como un
+libro y su copia "(2)") no se lee ni se suma en `leerTablasExpediente` ni en
+`calcularTablasExpediente`: va en `copias` con el documento al que es igual (`sinTextoRepetido`). `total` trae `avisosTotal` si alguna tabla no entró por faltarle una columna,
 si las tablas sumadas tienen columnas distintas (una hoja de resumen y una de detalle se sumarían
 juntas) o si una hoja se recortó al extraer el texto (más de 5.000 filas), y en ese caso la tabla
 trae `parcial`. Con `filas`, los documentos sin ninguna fila que las contenga van en `sinFilas`
