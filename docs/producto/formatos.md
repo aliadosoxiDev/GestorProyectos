@@ -45,7 +45,8 @@ de costos y certificado de precios unitarios.
    (`pendiente`) de inmediato para que la sección *Formatos del expediente* los muestre sin esperar
    al worker y manda el evento `formatos/solicitados`. El botón *Volver a llenar* (`llenarFormatos`)
    hace lo mismo con la última idea aprobada, p. ej. después de elegir la opción para que salga la
-   carta.
+   carta. Los formatos que ya no aplican salen de la lista (`prepararFormatos`), y su documento
+   sigue en el expediente como cualquier archivo.
 2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
    en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda
    `fallido` sin detener a los demás.

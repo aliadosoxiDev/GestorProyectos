@@ -57,6 +57,21 @@ describe("formatos llenados contra Postgres", () => {
     ]);
   });
 
+  it("al preparar otra vez quita de la lista los formatos que ya no aplican y deja su documento en el expediente", async () => {
+    const { proyecto } = await preparar();
+    const ideacionId = (await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id)))[0].ideacionId!;
+    const { documentoId } = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
+
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: ["anexo-8-matriz-riesgos"] });
+    const filas = await db.select({ formato: formatosLlenados.formato }).from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
+    expect(filas).toEqual([{ formato: "anexo-8-matriz-riesgos" }]);
+    const [doc] = await db.select({ eliminadoEn: documentos.eliminadoEn }).from(documentos).where(eq(documentos.id, documentoId));
+    expect(doc).toEqual({ eliminadoEn: null });
+
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: [] });
+    expect(await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id))).toEqual([]);
+  });
+
   it("si alguien quitó el documento del expediente, el formato llenado crea uno nuevo", async () => {
     const { proyecto } = await preparar();
     const primero = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
