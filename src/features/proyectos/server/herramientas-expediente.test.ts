@@ -159,6 +159,23 @@ describe("calcularTablasExpediente", () => {
     expect(conError).toMatchObject({ avisosTotal: [expect.stringContaining("1 tabla no entró")] });
   });
 
+  it("no lee ni suma la copia de un documento con el mismo texto", async () => {
+    const libro = "Equipos por sede\n| Sede | Equipos |\n| Opirama | 4 |\n| Batero | 3 |";
+    const textos = [
+      { documento: "a", titulo: "232.amp-conectividad.xlsb", version: null, texto: libro },
+      { documento: "b", titulo: "232.amp-conectividad (2).xlsb", version: null, texto: libro },
+    ];
+    const herramientas = herramientasExpediente({ ...enMemoria(textos), documentos: [] });
+    const r = await herramientas.calcularTablasExpediente.execute!({ documentos: "232.amp", encabezado: "equipos sede", sumar: ["Equipos"] }, opciones);
+    expect(r).toMatchObject({
+      documentos: [{ documento: "232.amp-conectividad.xlsb", tablas: [{ filas: 2 }] }],
+      copias: [{ documento: "232.amp-conectividad (2).xlsb", igualA: "232.amp-conectividad.xlsb" }],
+    });
+    expect(r).not.toHaveProperty("total");
+    const tablas = await herramientas.leerTablasExpediente.execute!({ documentos: "232.amp", encabezado: "equipos sede" }, opciones);
+    expect(tablas).toMatchObject({ documentos: [{ documento: "232.amp-conectividad.xlsb" }], copias: [expect.anything()] });
+  });
+
   it("avisa cuando el nombre no coincide con ningún documento", async () => {
     expect(await calcular({ documentos: "inexistente", encabezado: "velocidad" }, opciones)).toMatchObject({ documentos: [], aviso: expect.any(String) });
   });

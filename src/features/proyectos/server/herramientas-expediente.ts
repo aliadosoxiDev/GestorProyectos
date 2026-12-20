@@ -138,8 +138,8 @@ function documentosQueContienen<D extends { nombre: string }>(documentos: readon
  * del nombre que no tienen texto.
  */
 async function documentosConTexto({ buscables, sinTexto, textos }: ExpedienteBuscable, documentos: string) {
-  const elegidos = documentosQueContienen(buscables.map((v) => ({ nombre: v.titulo, version: v })), documentos);
-  const { dentro, fuera } = dentroDelTope(elegidos);
+  const { unicos, copias } = sinTextoRepetido(documentosQueContienen(buscables.map((v) => ({ nombre: v.titulo, version: v })), documentos));
+  const { dentro, fuera } = dentroDelTope(unicos);
   const leidos = new Map((await textos(dentro.map((e) => e.version))).map((t) => [t.documento, t.texto]));
   return {
     elegidos: dentro.flatMap((e) => {
@@ -148,6 +148,36 @@ async function documentosConTexto({ buscables, sinTexto, textos }: ExpedienteBus
     }),
     fuera: fuera.map((d) => d.nombre),
     sinTexto: documentosQueContienen(sinTexto.map((nombre) => ({ nombre })), documentos).map((d) => d.nombre),
+    copias,
+  };
+}
+
+/**
+ * Deja una sola versión de cada texto. Con Risaralda, "232.amp-conectividad4g"
+ * traía el libro y su copia "(2)": la serie sumaba cada tabla dos veces.
+ */
+export function sinTextoRepetido<D extends { nombre: string; version: { huella: string | null } }>(elegidos: readonly D[]) {
+  const primero = new Map<string, string>();
+  const unicos: D[] = [];
+  const copias: { documento: string; igualA: string }[] = [];
+  for (const e of elegidos) {
+    const igualA = e.version.huella ? primero.get(e.version.huella) : undefined;
+    if (igualA) {
+      copias.push({ documento: e.nombre, igualA });
+      continue;
+    }
+    if (e.version.huella) primero.set(e.version.huella, e.nombre);
+    unicos.push(e);
+  }
+  return { unicos, copias };
+}
+
+/** El aviso de las copias que no se leyeron ni se sumaron, o nada. */
+function avisoCopias(copias: readonly { documento: string; igualA: string }[]) {
+  if (!copias.length) return {};
+  return {
+    copias,
+    avisoCopias: "Estos documentos tienen el mismo texto que otro de la serie: no se leyeron ni se sumaron para no contarlos dos veces.",
   };
 }
 
@@ -173,7 +203,7 @@ export function herramientaTablasExpediente(expediente: ExpedienteBuscable) {
       filas: z.string().trim().min(2).max(200).optional().describe("Para tablas largas, como una hoja de cálculo: solo el encabezado y las filas que contienen estas palabras (por ejemplo 'LA VIRGINIA')."),
     }),
     execute: async ({ documentos, encabezado, filas }) => {
-      const { elegidos, fuera, sinTexto: sinTextoElegidos } = await documentosConTexto(expediente, documentos);
+      const { elegidos, fuera, sinTexto: sinTextoElegidos, copias } = await documentosConTexto(expediente, documentos);
       if (!elegidos.length) {
         return sinTextoElegidos.length
           ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
@@ -213,6 +243,7 @@ export function herramientaTablasExpediente(expediente: ExpedienteBuscable) {
           pendientes,
           aviso: `${pendientes.length} documentos no cupieron en esta respuesta. Pídelos en otra llamada, con su nombre, antes de dar totales.`,
         }),
+        ...avisoCopias(copias),
         ...avisoSinTexto(sinTextoElegidos),
       };
     },
@@ -293,7 +324,7 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
       listar: nombreColumna.optional().describe("Columna cuyos valores se listan de las filas contadas (por ejemplo Sede). Sin ella, la primera."),
     }),
     execute: async ({ documentos, encabezado, ...pedido }) => {
-      const { elegidos, fuera, sinTexto: sinTextoElegidos } = await documentosConTexto(expediente, documentos);
+      const { elegidos, fuera, sinTexto: sinTextoElegidos, copias } = await documentosConTexto(expediente, documentos);
       if (!elegidos.length) {
         return sinTextoElegidos.length
           ? { documentos: [], ...avisoSinTexto(sinTextoElegidos) }
@@ -334,6 +365,7 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
         ...(sinFilas.length && { sinFilas, avisoFilas: avisoSinFilas(pedido.filas!, sinFilas) }),
         ...(sinTablas.length && { sinTablas, avisoTablas: "Estos documentos no tienen una tabla que coincida con el encabezado. Mira sus tablas con leerTablasExpediente." }),
         ...(fuera.length && { pendientes: fuera, aviso: `${fuera.length} documentos no entraron en el cálculo: pídelos en otra llamada antes de dar totales.` }),
+        ...avisoCopias(copias),
         ...avisoSinTexto(sinTextoElegidos),
       };
     },
