@@ -1,7 +1,8 @@
 import "server-only";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
-import { muestreoDeterminista } from "./models";
+import type { Esfuerzo } from "@/lib/esfuerzos";
+import { muestreoDeterminista, opcionesAnthropic } from "./models";
 import { validarSeleccion, type Segmento } from "./lotes";
 
 const respuestaLote = z.object({
@@ -16,7 +17,7 @@ const respuestaLote = z.object({
 
 /** La IA señala posiciones. Solo la aplicación puede reconstruir citas del texto original. */
 export async function seleccionarEvidencias({
-  lote, segmentos, catalogo, model, instructions, functionId, proyecto,
+  lote, segmentos, catalogo, model, instructions, functionId, proyecto, esfuerzo,
 }: {
   lote: Segmento[];
   segmentos: { segmento: number; nombre: string; bloques: { bloque: number; texto: string }[] }[];
@@ -25,6 +26,12 @@ export async function seleccionarEvidencias({
   model: LanguageModel;
   instructions: string;
   functionId: string;
+  /**
+   * Razonamiento del lector. Señalar bloques es mecánico: sin esto el modelo
+   * razona con su nivel por defecto, y en el worker local eso son minutos
+   * de tokens que nadie lee por cada lote.
+   */
+  esfuerzo?: Esfuerzo;
 }) {
   const { output, finishReason, totalUsage } = await generateText({
     model,
@@ -32,6 +39,7 @@ export async function seleccionarEvidencias({
     prompt: JSON.stringify({ proyecto, catalogo, segmentos }),
     output: Output.object({ schema: respuestaLote }),
     maxOutputTokens: 12_000,
+    ...(esfuerzo && { reasoning: esfuerzo, providerOptions: opcionesAnthropic({ effort: esfuerzo }) }),
     ...muestreoDeterminista(),
     telemetry: { functionId },
   });
