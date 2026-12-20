@@ -101,7 +101,11 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
    la que le tocaba al validador. Ahora cada propuesta sigue desde las notas de la lectura anterior
    y consulta solo lo que piden las respuestas o las observaciones, con un tope de 6 pasos. Un campo
    mal llenado se reescribe con una llamada corta (`repararForma`) sin gastar ronda, y la traza dice
-   qué campo falló. Falta medirlo con otra corrida.
+   qué campo falló. Medido en una corrida nueva del mismo proyecto, con la misma decisión de
+   modalidad: 16 minutos y 1,70 millones de tokens, frente a 21 minutos y 2,4 millones. La propuesta
+   después de la respuesta bajó de 7,3 a 2,7 minutos y la ronda con las observaciones del validador
+   tomó 3,5. Esta vez el perfil salió bien de forma y el validador revisó las dos rondas. Una cifra
+   quedó citada a un documento que no la trae (114 docentes a la ficha de evaluación, que dice 116).
 2. **Validador con herramientas.** Con el cotejo como punto de partida, que pueda abrir el pasaje
    de una cifra que no apareció antes de dictaminar.
 3. **Memoria de hechos del expediente.** Al indexar cada versión, un lector barato extrae hechos
