@@ -89,7 +89,7 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
         <div className="relative min-h-0 flex-1 bg-white">
           {cargandoOriginal && <CargaDocumento etiqueta="Cargando vista previa" />}
           <iframe
-            src={`/api/referencia/${archivo.id}/vista`}
+            src={`/api/referencia/${archivo.id}/vista?v=${archivo.versionVista}`}
             title={`Original de ${archivo.titulo}`}
             onLoad={() => setCargandoOriginal(false)}
             className="h-full w-full bg-white"

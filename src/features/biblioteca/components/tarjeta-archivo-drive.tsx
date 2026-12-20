@@ -111,7 +111,7 @@ export function MenuArchivo({
           <FileTextIcon />
           <span>Ver documento</span>
         </DropdownMenuItem>
-        <DropdownMenuItem render={<a href={`/api/referencia/${a.id}/vista`} target="_blank" rel="noreferrer" />}>
+        <DropdownMenuItem render={<a href={`/api/referencia/${a.id}/vista?v=${a.versionVista}`} target="_blank" rel="noreferrer" />}>
           <ExternalLinkIcon />
           <span>Abrir aparte</span>
         </DropdownMenuItem>
@@ -259,7 +259,7 @@ export function TarjetaArchivoDrive({
         title={a.descripcion}
         className="relative block h-44 overflow-hidden rounded-lg border border-slate-200/80 bg-white transition-colors group-hover:border-slate-300/80 dark:border-white/10 dark:group-hover:border-white/15"
       >
-        <MiniaturaDocumento id={a.id} titulo={a.titulo} />
+        <MiniaturaDocumento id={a.id} titulo={a.titulo} versionVista={a.versionVista} />
 
         {estado && (
           <div className="pointer-events-none absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)]">
@@ -307,7 +307,7 @@ export function TarjetaArchivoDrive({
  * Carga la vista previa en miniatura solo cuando la tarjeta entra cerca de la
  * pantalla y la escala al ancho real del marco.
  */
-function MiniaturaDocumento({ id, titulo }: { id: string; titulo: string }) {
+function MiniaturaDocumento({ id, titulo, versionVista }: Pick<ArchivoBiblioteca, "id" | "titulo" | "versionVista">) {
   const marco = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [cargada, setCargada] = useState(false);
@@ -362,7 +362,7 @@ function MiniaturaDocumento({ id, titulo }: { id: string; titulo: string }) {
 
       {visible && (
         <iframe
-          src={`/api/referencia/${id}/miniatura`}
+          src={`/api/referencia/${id}/miniatura?v=${versionVista}`}
           title={`Vista previa de ${titulo}`}
           tabIndex={-1}
           onLoad={() => setCargada(true)}

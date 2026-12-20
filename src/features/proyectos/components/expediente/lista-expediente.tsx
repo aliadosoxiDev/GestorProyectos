@@ -219,7 +219,7 @@ function EstadoClasificacion({ proyectoId, documentos, clasificados, pendientes 
   const total = vigentes.length;
   const activo = listos < total;
 
-  useRefrescoPeriodico(activo, 6000);
+  useRefrescoPeriodico(activo, 10_000);
   useEffect(() => {
     if (!activo) return;
     const espera = setTimeout(() => {

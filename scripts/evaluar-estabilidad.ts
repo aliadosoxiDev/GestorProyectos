@@ -20,7 +20,7 @@ import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import type { DetalleComprobaciones } from "../src/features/evaluaciones/domain/comprobaciones";
 import { consolidarCorridas } from "../src/features/evaluaciones/domain/consolidar";
-import { obtenerInsumos } from "../src/features/evaluaciones/data/obtener-insumos";
+import { insumosConTextos } from "../src/features/evaluaciones/server/textos-evaluacion";
 import { medirEstabilidad } from "../src/features/evaluaciones/domain/estabilidad";
 import { cumplimientoDe } from "../src/features/evaluaciones/domain/pasos";
 import type { SalidaEvaluador } from "../src/features/evaluaciones/schemas";
@@ -47,7 +47,7 @@ if (!proyectoId || !Number.isInteger(n) || n < 2 || !Number.isInteger(votacion) 
 const ABREVIATURA = { cumple: "C", parcial: "P", no_cumple: "F", no_aplica: "NA" } as const;
 
 async function main() {
-  const completos = await obtenerInsumos(proyectoId);
+  const completos = await insumosConTextos(proyectoId);
   if (!completos) throw new Error(`Proyecto ${proyectoId} no existe`);
   const quitar = values.quitar;
   const insumos = {

@@ -4,6 +4,7 @@ import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { buscarDocumento, leerTexto, obtenerIndiceCompleto } from "@/features/referencia/server/indice";
+import { versionVista } from "@/features/referencia/server/version-vista";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/domain/documentos";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
@@ -33,6 +34,7 @@ export type SeccionBiblioteca = {
 
 /** Un archivo de la biblioteca, listo para la interfaz. */
 export type ArchivoBiblioteca = {
+  versionVista: string;
   id: string;
   titulo: string;
   descripcion: string;
@@ -135,6 +137,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
   const fases = (doc.fases ?? []).map((f) => FASES_PROYECTO[f].nombre);
   return {
     id: doc.id,
+    versionVista: versionVista(doc),
     titulo: doc.titulo,
     descripcion: doc.descripcion,
     archivo: doc.archivo,

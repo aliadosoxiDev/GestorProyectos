@@ -66,6 +66,8 @@ export type TextoGuardado = {
   indice?: number | null;
   /** Largo del texto en caracteres, calculado por Postgres. */
   caracteres?: number | null;
+  /** Solo para planear lotes. Los caracteres fuera del plano básico ocupan dos unidades en JS. */
+  longitudUtf16?: number | null;
 };
 
 /** Lo guardado de una versión sin el texto: lo que un turno necesita para decidir qué leer. */
@@ -143,12 +145,17 @@ export async function expedienteConTexto(proyectoId: string): Promise<DocumentoE
  * turno del chat o de un agente de fase. El texto se lee después, por
  * tramos o por documento, con lo que piden las herramientas.
  */
-export async function expedienteConMetadatos(proyectoId: string): Promise<DocumentoExpedienteConMetadatos[]> {
+export async function expedienteConMetadatos(proyectoId: string, medirUtf16 = false): Promise<DocumentoExpedienteConMetadatos[]> {
   const filas = await db.query.documentos.findMany({
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
-    with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: { columns: COLUMNAS_METADATOS } } } },
+    with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: {
+      columns: COLUMNAS_METADATOS,
+      extras: medirUtf16 ? (t) => ({
+        longitudUtf16: sql<number | null>`${t.caracteres} + regexp_count(${t.texto}, '[\u{10000}-\u{10ffff}]')`.as("longitud_utf16"),
+      }) : undefined,
+    } } } },
   });
   return filas.flatMap(({ versionActual, ...doc }) => {
     if (!versionActual) return [];

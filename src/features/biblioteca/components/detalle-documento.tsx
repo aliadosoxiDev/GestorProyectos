@@ -111,7 +111,7 @@ export function DetalleDocumento({
             <Button
               variant="outline"
               size="sm"
-              render={<a href={`/api/referencia/${archivo.id}/vista`} target="_blank" rel="noreferrer" />}
+              render={<a href={`/api/referencia/${archivo.id}/vista?v=${archivo.versionVista}`} target="_blank" rel="noreferrer" />}
               nativeButton={false}
             >
               <ExternalLinkIcon />

@@ -102,7 +102,7 @@ export function AccionesDocumento({ archivo, filtro }: { archivo: ArchivoBibliot
 
 /** Mientras haya archivos extrayendo texto o una sincronización en curso, vuelve a pedir la página. */
 export function RefrescarMientrasProcesa({ pendientes, sincronizando = false }: { pendientes: number; sincronizando?: boolean }) {
-  useRefrescoPeriodico(pendientes > 0 || sincronizando, 4_000);
+  useRefrescoPeriodico(pendientes > 0 || sincronizando, 8_000);
   return null;
 }
 

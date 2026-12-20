@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { aplicarLotes, ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "./lotes";
+import { aplicarLotes, leerLote, planearLotes, verificarPlan } from "./lotes";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { ExpedienteCambiadoError, insumosConTextos } from "./textos-evaluacion";
 import { huellaTexto } from "@/lib/ai/recuperacion";
 
 const { env, insumos, entradas, filas, tramos, generar, presupuesto } = vi.hoisted(() => ({
@@ -167,4 +168,34 @@ it("lee solo el tramo de cada segmento con los mismos hallazgos, y el texto ente
   })));
   await leerLote("p", plan, plan.lotes[0]);
   expect(filas).toHaveBeenCalled();
+});
+
+it("planea igual con metadatos y recupera el texto íntegro en las tres corridas", async () => {
+  const originales = preparar(100);
+  const datos = await insumos();
+  const proyectoId = "plan-sin-texto";
+  const completo = (await planearLotes(proyectoId))!;
+  const textos = originales.map((d) => d.extraido.texto!);
+  const documentos = originales.map((d, i) => ({
+    versionId: String(i), nombre: d.nombre, mimeType: d.mimeType,
+    texto: { version: 3, estado: "texto", paginas: 0, longitudUtf16: textos[i].length, huella: huellaTexto(textos[i]) },
+  }));
+  insumos.mockResolvedValue({ ...datos, documentos });
+  entradas.mockResolvedValue(originales.map((d) => ({ ...d, extraido: { ...d.extraido, texto: null } })));
+  filas.mockClear();
+  const plan = (await planearLotes(proyectoId))!;
+  expect(plan).toEqual(completo);
+  expect(filas).not.toHaveBeenCalled();
+
+  for (let i = 0; i < 3; i++) {
+    const corrida = (await insumosConTextos(proyectoId))!;
+    expect(corrida.documentos.map((d) => d.texto?.texto)).toEqual(textos);
+    await verificarPlan(corrida, plan);
+  }
+  expect(filas).toHaveBeenCalledTimes(1);
+  datos.documentos[0].texto.texto = "Contenido actualizado";
+  documentos[0].texto.huella = huellaTexto("Contenido actualizado");
+  const cambio = (await insumosConTextos(proyectoId))!;
+  expect(filas).toHaveBeenLastCalledWith(proyectoId, ["0"]);
+  await expect(verificarPlan(cambio, plan)).rejects.toThrow(ExpedienteCambiadoError);
 });

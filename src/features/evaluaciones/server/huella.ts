@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Requisito } from "@/db/schema";
-import type { DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import type { DocumentoExpedienteConMetadatos } from "@/db/expediente";
 import { muestreoDeterminista, nombreModelo } from "@/lib/ai/models";
 import { CORRIDAS_POR_EVALUACION, VERSION_CONSOLIDACION } from "../domain/consolidar";
 import { salidaEvaluadorSchema } from "../schemas";
@@ -45,7 +45,7 @@ export async function huellaEvaluacion({
 }: {
   proyecto: EntradaEvaluador["proyecto"];
   requisitos: Requisito[];
-  documentos: DocumentoConTexto[];
+  documentos: DocumentoExpedienteConMetadatos[];
   presupuesto: EntradaEvaluador["presupuesto"];
   criterios: EntradaEvaluador["criterios"];
 }): Promise<string> {

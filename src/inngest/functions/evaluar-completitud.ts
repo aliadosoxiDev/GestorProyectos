@@ -3,11 +3,11 @@ import { consolidarCorridas, CORRIDAS_POR_EVALUACION } from "@/features/evaluaci
 import { guardarResultados } from "@/features/evaluaciones/data/guardar-resultados";
 import { marcarEnCurso } from "@/features/evaluaciones/data/marcar-en-curso";
 import { marcarFallida } from "@/features/evaluaciones/data/marcar-fallida";
-import { obtenerInsumos } from "@/features/evaluaciones/data/obtener-insumos";
+import { ExpedienteCambiadoError, insumosConTextos } from "@/features/evaluaciones/server/textos-evaluacion";
 import { registrarRevision } from "@/features/evaluaciones/data/registrar-revision";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { evaluarExpediente } from "@/features/evaluaciones/server/evaluar-expediente";
-import { ExpedienteCambiadoError, leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
+import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/server/lotes";
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -77,15 +77,15 @@ export const evaluarCompletitudFn = inngest.createFunction(
     // un paso queda guardada en Inngest y debe ser pequeña.
     const corrida = (numero: number) =>
       step.run(`evaluar-expediente-${numero}`, async () => {
-        const insumos = await obtenerInsumos(proyectoId);
-        if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
-        if (insumos.requisitos.length === 0) {
-          const { modalidad, opcion, fase } = insumos.proyecto;
-          throw new NonRetriableError(`No hay requisitos cargados para ${modalidad}, ${opcion}, ${fase}`);
-        }
-        if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
-
         try {
+          const insumos = await insumosConTextos(proyectoId);
+          if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
+          if (insumos.requisitos.length === 0) {
+            const { modalidad, opcion, fase } = insumos.proyecto;
+            throw new NonRetriableError(`No hay requisitos cargados para ${modalidad}, ${opcion}, ${fase}`);
+          }
+          if (insumos.documentos.length === 0) throw new NonRetriableError("El proyecto no tiene documentos");
+
           if (plan) await verificarPlan(insumos, plan);
           const resultado = await evaluarExpediente({ ...insumos, corrida: numero, lectura });
           // La huella y las versiones leídas salen de los mismos insumos que leyó la primera corrida.

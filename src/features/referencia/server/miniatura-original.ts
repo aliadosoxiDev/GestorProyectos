@@ -33,13 +33,13 @@ const MIME_POR_EXTENSION: Record<string, string> = {
   ".gif": "image/gif",
 };
 
-function respuestaMiniatura(html: string) {
+function respuestaMiniatura(html: string, inmutable = false) {
   return new Response(html, {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": CSP_MINIATURA,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": inmutable ? "private, max-age=604800, immutable" : "private, max-age=3600",
     },
   });
 }
@@ -318,19 +318,19 @@ async function miniaturaDesdeOriginal(doc: DocumentoReferencia): Promise<string 
  */
 export async function miniaturaOriginal(doc: DocumentoReferencia): Promise<Response> {
   const { storagePath } = doc.subido;
-  const pagina = (cuerpo: string) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo));
+  const pagina = (cuerpo: string, inmutable: boolean) => respuestaMiniatura(envolverPaginaMiniatura(doc.titulo, cuerpo), inmutable);
   const guardada = esRutaExterna(storagePath) ? null : rutaMiniatura(storagePath);
   if (guardada) {
     const cuerpo = await descargarDocumento(guardada).then((bytes) => decodificarTexto(bytes), () => null);
-    if (cuerpo) return pagina(cuerpo);
+    if (cuerpo) return pagina(cuerpo, true);
   }
 
   const cuerpo = esRutaExterna(storagePath) ? null : await miniaturaDesdeOriginal(doc);
-  if (cuerpo === null) return pagina(await miniaturaDesdeTexto(doc));
+  if (cuerpo === null) return pagina(await miniaturaDesdeTexto(doc), false);
   if (guardada) {
     await subirArchivo(guardada, new TextEncoder().encode(cuerpo), "text/html; charset=utf-8").catch((err: unknown) =>
       console.warn(`miniatura: no se pudo guardar la de ${doc.id}:`, err),
     );
   }
-  return pagina(cuerpo);
+  return pagina(cuerpo, true);
 }

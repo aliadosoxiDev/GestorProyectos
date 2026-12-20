@@ -19,6 +19,7 @@ vi.mock("@/lib/storage", async (original) => ({
 vi.mock("./indice", () => ({ leerTexto: async () => "Texto extraído del documento" }));
 
 const { miniaturaOriginal } = await import("./miniatura-original");
+const { respuestaVersionada, versionVista } = await import("./version-vista");
 const { rutaMiniatura } = await import("@/lib/storage");
 
 function documento(archivo: string, mimeType: string, storagePath: string, titulo = "Lista de precios") {
@@ -61,4 +62,19 @@ it("no descarga el original de un formato sin dibujo propio", async () => {
   await miniaturaOriginal(documento("plano.dwg", "application/acad", ruta));
   expect(descargas).not.toContain(ruta);
   expect(bucket.has(rutaMiniatura(ruta))).toBe(false);
+});
+
+it("reserva la caché larga para la versión vigente y nunca guarda los errores", async () => {
+  const doc = documento("precios.csv", "text/csv", "referencia/app/precios.csv");
+  bucket.set(doc.subido.storagePath, new TextEncoder().encode("Ítem,Valor\nSilla,500"));
+  const req = new Request(`https://app.local/miniatura?v=${versionVista(doc)}`);
+  const actual = respuestaVersionada(req, doc, await miniaturaOriginal(doc));
+  expect(actual.headers.get("Cache-Control")).toBe("private, max-age=604800, immutable");
+  const otra = { ...doc, sha256: "otra" };
+  expect(versionVista(otra)).not.toBe(versionVista(doc));
+  expect(versionVista({ ...doc, titulo: "Corregido" })).not.toBe(versionVista(doc));
+  const anterior = respuestaVersionada(req, otra, await miniaturaOriginal(otra));
+  expect(anterior.headers.get("Cache-Control")).toBe("private, max-age=300");
+  const error = new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  expect(respuestaVersionada(req, otra, error).headers.get("Cache-Control")).toBe("no-store");
 });

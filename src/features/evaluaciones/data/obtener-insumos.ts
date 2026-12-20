@@ -1,19 +1,18 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { expedienteConTexto } from "@/db/expediente";
+import { expedienteConMetadatos } from "@/db/expediente";
 import { criteriosLinea, presupuestos, proyectos, requisitos } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 
 /**
  * Lo que necesita el agente evaluador: el proyecto, el catálogo activo de su
- * modalidad, opción de vinculación y fase, la lista de documentos (sin el
- * contenido, que está en Storage) y el presupuesto y el cronograma armados en
+ * modalidad, opción de vinculación y fase, los metadatos del expediente y el presupuesto y el cronograma armados en
  * Estructuración, o null si nadie los ha armado. También los criterios
  * aprobados de su línea de inversión, o null si no hay.
  * Devuelve null si el proyecto no existe.
  */
-export async function obtenerInsumos(proyectoId: string) {
+export async function obtenerInsumos(proyectoId: string, medirUtf16 = false) {
   const proyecto = await db.query.proyectos.findFirst({ where: eq(proyectos.id, proyectoId) });
   if (!proyecto) return null;
   const clasificacion = catalogoDe(proyecto);
@@ -30,7 +29,7 @@ export async function obtenerInsumos(proyectoId: string) {
       ),
       orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
     }),
-    expedienteConTexto(proyectoId),
+    expedienteConMetadatos(proyectoId, medirUtf16),
     db.query.presupuestos.findFirst({
       where: eq(presupuestos.proyectoId, proyectoId),
       columns: { presupuesto: true, cronograma: true },

@@ -94,10 +94,22 @@ export async function crearUrlDeDescarga(storagePath: string, nombre: string) {
   return data.signedUrl;
 }
 
-/** URL firmada y de corta vida para que el navegador muestre un archivo (un PDF en su visor) sin descargarlo. */
+// Una firma nueva cambia la URL y evita que el navegador reutilice la respuesta.
+// Se valida la sesión en cada petición. Solo se reutiliza la firma del mismo objeto.
+const vistas = new Map<string, { url: string; renovarEn: number }>();
+const VIGENCIA_VISTA = 1800;
+const MAX_VISTAS = 512;
+
 export async function crearUrlDeVista(storagePath: string) {
-  const { data, error } = await bucket().createSignedUrl(storagePath, 60);
+  const ahora = Date.now();
+  const vista = vistas.get(storagePath);
+  if (vista && ahora < vista.renovarEn) return vista.url;
+  const { data, error } = await bucket().createSignedUrl(storagePath, VIGENCIA_VISTA);
   if (error) throw new Error(`No se pudo preparar la vista de ${storagePath}: ${error.message}`);
+  // Margen para que el visor de PDF pueda pedir rangos durante la apertura.
+  vistas.delete(storagePath);
+  if (vistas.size >= MAX_VISTAS) vistas.delete(vistas.keys().next().value!);
+  vistas.set(storagePath, { url: data.signedUrl, renovarEn: ahora + (VIGENCIA_VISTA - 300) * 1000 });
   return data.signedUrl;
 }
 
@@ -111,11 +123,14 @@ export async function descargarDocumento(storagePath: string) {
 export async function subirArchivo(storagePath: string, contenido: Uint8Array, mimeType: string) {
   const { error } = await bucket().upload(storagePath, contenido, { contentType: mimeType, upsert: true });
   if (error) throw new Error(`No se pudo subir ${storagePath}: ${error.message}`);
+  vistas.delete(storagePath);
 }
 
 export async function moverArchivo(origen: string, destino: string) {
   const { error } = await bucket().move(origen, destino);
   if (error) throw new Error(`No se pudo mover ${origen}: ${error.message}`);
+  vistas.delete(origen);
+  vistas.delete(destino);
 }
 
 /** Rutas de los archivos que hay directamente en una carpeta, sin entrar en subcarpetas. */
@@ -134,4 +149,5 @@ export async function listarArchivos(carpeta: string) {
 export async function eliminarArchivos(storagePaths: string[]) {
   const { error } = await bucket().remove(storagePaths);
   if (error) throw new Error(`No se pudieron borrar los archivos: ${error.message}`);
+  for (const ruta of storagePaths) vistas.delete(ruta);
 }

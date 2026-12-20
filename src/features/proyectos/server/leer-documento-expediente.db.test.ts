@@ -107,3 +107,13 @@ describe("documentos de la biblioteca de referencia en el expediente", () => {
     }
   });
 });
+
+it("mide las posiciones de los lotes como JavaScript sin devolver el contenido", async () => {
+  const texto = "Póliza 📄 de obra 🏗️ y valor en pesos";
+  const proyectoId = await proyectoConTexto({ "Obra.pdf": texto, "Escaneado.pdf": null }, { indexar: false });
+  const docs = await expedienteConMetadatos(proyectoId, true);
+  const obra = docs.find((d) => d.nombre === "Obra.pdf")!;
+  expect(obra.texto).toMatchObject({ longitudUtf16: texto.length, caracteres: [...texto].length, huella: huellaTexto(texto) });
+  expect(obra.texto).not.toHaveProperty("texto");
+  expect(docs.find((d) => d.nombre === "Escaneado.pdf")?.texto?.longitudUtf16).toBeNull();
+});

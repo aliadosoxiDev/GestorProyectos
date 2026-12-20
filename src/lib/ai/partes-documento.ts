@@ -115,6 +115,8 @@ const AVISO_TEXTO_IMAGEN =
  * decide después si un PDF va como archivo o como texto, y cuánto texto cabe.
  */
 type Pieza = {
+  /** Para planear basta el largo exacto, aunque aún no se haya leído el texto. */
+  longitud: number;
   doc: DocumentoEntrada;
   /** Páginas del PDF (0 si no es PDF). */
   paginas: number;
@@ -133,10 +135,11 @@ type Pieza = {
 };
 
 /** Arma la pieza de un documento a partir de su texto ya extraído. */
-function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
+function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto, longitud = doc.extraido.texto?.length ?? 0): Pieza {
   const { estado, paginas, texto } = doc.extraido;
   const base = {
     doc,
+    longitud: 0,
     paginas: 0,
     tokensArchivo: null,
     texto: null,
@@ -148,7 +151,7 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
   if (doc.referencia) return { ...base, aviso: avisoReferencia(doc.referencia) };
   if (esImagen(doc.mimeType)) {
     // Sin lectura de archivos, la transcripción del OCR si la hay.
-    if (!presupuesto.pdfComoArchivo) return texto ? { ...base, texto, modo: "texto" } : { ...base, aviso: "Imagen sin transcripción disponible." };
+    if (!presupuesto.pdfComoArchivo) return longitud ? { ...base, texto, longitud, modo: "texto" } : { ...base, aviso: "Imagen sin transcripción disponible." };
     return { ...base, tokensArchivo: TOKENS_POR_IMAGEN, modo: "archivo" };
   }
   if (esPdf(doc.mimeType)) {
@@ -159,17 +162,17 @@ function armarPieza(doc: DocumentoEntrada, presupuesto: Presupuesto): Pieza {
       const estimadas = Math.max(1, Math.ceil(doc.tamanoBytes / 100_000));
       return { ...base, paginas: estimadas, tokensArchivo: estimadas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
     }
-    const pieza = { ...base, paginas, texto, maxCaracteres: SIN_TOPE };
+    const pieza = { ...base, paginas, texto, longitud, maxCaracteres: SIN_TOPE };
     if (presupuesto.pdfComoArchivo) return { ...pieza, tokensArchivo: paginas * TOKENS_POR_PAGINA_PDF, modo: "archivo" };
-    return texto ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
+    return longitud ? { ...pieza, modo: "texto" } : { ...pieza, aviso: ESCANEADO_SIN_ARCHIVO };
   }
   if (estado === "danado") return { ...base, aviso: DANADO };
-  if (estado !== "texto" || !texto) return { ...base, aviso: NO_LEGIBLE };
+  if (estado !== "texto" || !longitud) return { ...base, aviso: NO_LEGIBLE };
   const office = doc.mimeType === MIME_WORD || esHojaDeCalculo(doc.mimeType);
-  return { ...base, texto, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
+  return { ...base, texto, longitud, maxCaracteres: office ? SIN_TOPE : MAX_CARACTERES_TEXTO, modo: "texto" };
 }
 
-const caracteresDe = (p: Pieza) => Math.min(p.texto?.length ?? 0, p.maxCaracteres, p.topeReparto);
+const caracteresDe = (p: Pieza) => Math.min(p.longitud, p.maxCaracteres, p.topeReparto);
 
 function tokensDe(p: Pieza): number {
   if (p.modo === "archivo") return p.tokensArchivo ?? 0;
@@ -202,7 +205,7 @@ function ajustarArchivos(piezas: Pieza[], presupuesto: Presupuesto, uso: string)
 
   while (excede()) {
     const pdf = enArchivo(piezas)
-      .filter((p) => p.texto)
+      .filter((p) => p.longitud)
       .sort((a, b) => (b.tokensArchivo ?? 0) - (a.tokensArchivo ?? 0))[0];
     if (!pdf) break;
     pdf.modo = "texto";
@@ -268,8 +271,8 @@ function topeParejo(textos: Pieza[], disponible: number): number {
 
 /** Calcula el espacio de cada selección antes de leer por lotes.
  * Se conserva una selección de cada soporte, sin descartar los más largos. */
-export function limitesParaLotes(documentos: DocumentoEntrada[], presupuesto: Presupuesto) {
-  const piezas = documentos.map((d) => armarPieza(d, presupuesto));
+export function limitesParaLotes(documentos: DocumentoEntrada[], presupuesto: Presupuesto, longitudes?: readonly number[]) {
+  const piezas = documentos.map((d, i) => armarPieza(d, presupuesto, longitudes?.[i]));
   ajustarArchivos(piezas, presupuesto, "la lectura por lotes");
   const textos = piezas.filter((p) => p.modo === "texto");
   const disponible = presupuesto.maxTokens - sumar(piezas.filter((p) => p.modo !== "texto"), tokensDe);
@@ -283,7 +286,7 @@ export function limitesParaLotes(documentos: DocumentoEntrada[], presupuesto: Pr
     if (p.modo !== "texto") return null;
     const tokens = priorizar ? (p.doc.prioritario ? MIN_TOKENS_POR_DOCUMENTO : secundario) : tope;
     const limite = Math.min(caracteresDe(p), tokens * CARACTERES_POR_TOKEN);
-    if (limite < 300 && limite < p.texto!.length) {
+    if (limite < 300 && limite < p.longitud) {
       throw new ExpedienteDemasiadoGrandeError("No hay espacio para reunir las evidencias de todos los soportes en el dictamen.");
     }
     return limite;

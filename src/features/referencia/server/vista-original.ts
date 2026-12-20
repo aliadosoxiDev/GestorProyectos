@@ -109,7 +109,7 @@ function respuestaHtml(html: string, status: number) {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": CSP,
       // Un aviso no se guarda: el archivo puede subirse o reintentarse en cualquier momento.
-      "Cache-Control": status === 200 ? "private, max-age=300" : "no-store",
+      "Cache-Control": status === 200 ? "private, max-age=86400" : "no-store",
     },
   });
 }
