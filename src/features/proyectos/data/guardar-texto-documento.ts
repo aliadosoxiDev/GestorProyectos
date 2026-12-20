@@ -12,6 +12,7 @@ import { fragmentosDocumento, textosDocumento, versionesDocumento, type EstadoTe
 export async function guardarTextoDocumento({
   versionId,
   sha256,
+  conservarVigente = false,
   ...texto
 }: {
   versionId: string;
@@ -20,14 +21,19 @@ export async function guardarTextoDocumento({
   paginas: number;
   texto: string | null;
   sha256: string;
+  conservarVigente?: boolean;
 }) {
   const mismoTexto = sql`${textosDocumento.texto} is not distinct from excluded.texto`;
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     // El texto viaja una sola vez: el resto de la fila se toma de `excluded`.
-    await tx
+    const guardadas = await tx
       .insert(textosDocumento)
       .values({ versionId, ...texto })
-      .onConflictDoUpdate({ target: textosDocumento.versionId, set: {
+      .onConflictDoUpdate({ target: textosDocumento.versionId,
+        // La extracción al subir y la lectura en línea pueden terminar en cualquier orden.
+        setWhere: conservarVigente ? sql`${textosDocumento.version} < excluded.version or
+          (${textosDocumento.version} = excluded.version and ${textosDocumento.texto} is null)` : undefined,
+        set: {
         version: sql`excluded.version`,
         estado: sql`excluded.estado`,
         paginas: sql`excluded.paginas`,
@@ -35,7 +41,14 @@ export async function guardarTextoDocumento({
         sugerenciasMga: sql`case when ${mismoTexto} then ${textosDocumento.sugerenciasMga} else null end`,
         ficha: sql`case when ${mismoTexto} then ${textosDocumento.ficha} else null end`,
         indice: sql`case when ${mismoTexto} then ${textosDocumento.indice} else null end`,
-      } });
+      } }).returning({ id: textosDocumento.versionId });
+    if (!guardadas.length) {
+      // El conflicto mantiene el bloqueo hasta que leamos el resultado ganador.
+      const [vigente] = await tx.select({
+        estado: textosDocumento.estado, paginas: textosDocumento.paginas, texto: textosDocumento.texto,
+      }).from(textosDocumento).where(eq(textosDocumento.versionId, versionId));
+      return vigente;
+    }
     // La misma huella que `huellaTexto` en src/lib/ai/recuperacion.ts, sobre el texto ya guardado.
     await tx.update(textosDocumento).set({
       huella: sql`left(encode(sha256(convert_to(${textosDocumento.texto}, 'UTF8')), 'hex'), 16)`,

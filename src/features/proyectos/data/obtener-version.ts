@@ -8,7 +8,7 @@ export async function obtenerVersion(versionId: string) {
   const version = await db.query.versionesDocumento.findFirst({
     where: eq(versionesDocumento.id, versionId),
     columns: { id: true, mimeType: true, storagePath: true },
-    with: { documento: { columns: { nombre: true } } },
+    with: { texto: { columns: { version: true, estado: true, paginas: true, caracteres: true, indice: true } }, documento: { columns: { nombre: true } } },
   });
-  return version ? { versionId: version.id, nombre: version.documento.nombre, mimeType: version.mimeType, storagePath: version.storagePath } : null;
+  return version ? { texto: version.texto, versionId: version.id, nombre: version.documento.nombre, mimeType: version.mimeType, storagePath: version.storagePath } : null;
 }

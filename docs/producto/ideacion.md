@@ -360,3 +360,22 @@ lo escribió, el mensaje que contesta y en `datos` lo demás de `MensajeIdea` (e
 hallazgos, dictamen, opciones). La migración `0041_mover_conversacion_a_hilos` pasó la conversación
 que cada ideación guardaba en jsonb al hilo principal de su proyecto. Después de Ideación la idea se sigue viendo en esa página, solo
 para consulta.
+
+## Reintentos
+
+Si la última ideación falló sin perfil, abrir Hugo y pulsar **Reintentar con las
+mismas indicaciones**. Escribir otras indicaciones cambia la consulta. Se crea
+una ejecución nueva y se recalcula el plan con el expediente vigente.
+
+El informe y sus fuentes se reutilizan si coinciden la ficha que recibe el
+investigador, las indicaciones con preferencias y criterios, y la lista de
+versiones y nombres. Para cada lote se comprueban la consulta, el modelo,
+los segmentos, las versiones, los nombres y las huellas del texto. En hojas
+de cálculo también se comprueba el límite de selección. Los resultados
+recuperados no suman búsquedas ni tokens nuevos.
+
+La tabla `avances_ideacion` conserva las claves y posiciones de los lotes.
+El informe sigue en `ideaciones`. Solo se consulta el intento fallido anterior
+del mismo proyecto. Si falta un avance o su clave cambia, Hugo repite ese
+trabajo. Las preguntas, la propuesta y la validación no se recuperan de estos
+avances.

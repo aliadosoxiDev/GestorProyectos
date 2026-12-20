@@ -33,3 +33,4 @@ export * from "./criterios";
 export * from "./accesos";
 export * from "./relaciones";
 export * from "./memoria-proyecto";
+export * from "./avances-ideacion";

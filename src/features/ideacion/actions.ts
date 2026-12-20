@@ -63,16 +63,17 @@ async function lanzar(valores: {
   basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
   origen: OrigenIdeacion;
   hiloId: string;
+  reintentoDe?: string;
   eleccion?: EleccionModelo;
 }) {
-  const { eleccion, ...datos } = valores;
+  const { eleccion, reintentoDe, ...datos } = valores;
   const ideacion = await crearIdeacion({
     ...datos,
     basadaEn: valores.basadaEn?.id ?? null,
     respuestas: valores.basadaEn?.respuestas ?? [],
   });
   try {
-    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId, ...eleccion }));
+    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId, reintentoDe, ...eleccion }));
   } catch (err) {
     await marcarIdeacionFallida({
       ideacionId: ideacion.id,
@@ -112,6 +113,7 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     iniciadaPor: usuario.id,
     indicaciones: indicaciones || null,
     basadaEn: ultima?.perfil ? ultima : null,
+    reintentoDe: ultima?.estado === "fallida" && !ultima.perfil ? ultima.id : undefined,
     origen: "equipo",
     hiloId: hilo,
     eleccion: { modelo, esfuerzo },

@@ -62,3 +62,16 @@ describe("guardarTextoDocumento contra Postgres", () => {
     expect(await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId))).toEqual([]);
   });
 });
+
+it("dos extracciones automáticas usan el primer texto confirmado y una versión nueva sí lo reemplaza", async () => {
+  const { versionId } = await nuevaVersion();
+  const guardar = (texto: string, version = 3) => guardarTextoDocumento({
+    versionId, texto, version, conservarVigente: true, estado: "texto", paginas: 1, sha256: "igual",
+  });
+  const resultados = await Promise.all([guardar("OCR uno"), guardar("OCR dos")]);
+  const [fila] = await db.select().from(textosDocumento).where(eq(textosDocumento.versionId, versionId));
+  expect(resultados.filter(Boolean)).toEqual([{ estado: "texto", paginas: 1, texto: fila.texto }]);
+  expect(fila.huella).toBe(huellaTexto(fila.texto!));
+  await guardar("Nueva extracción", 4);
+  expect(await guardar("Antigua")).toMatchObject({ texto: "Nueva extracción" });
+});

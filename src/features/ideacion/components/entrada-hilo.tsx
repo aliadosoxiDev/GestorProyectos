@@ -168,7 +168,7 @@ export function EntradaHilo({
     case "error":
       return (
         <AvisoAgente tono={item.detenida ? "alerta" : "error"}>
-          {item.texto} Escríbeme abajo para volver a idear.
+          {item.texto} Al reintentar, Hugo reutiliza la investigación y los lotes que sigan vigentes.
         </AvisoAgente>
       );
 

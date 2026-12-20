@@ -20,16 +20,19 @@ export type DocumentoConTexto = DocumentoExpedienteConTexto;
  * retoman el paso `indexar` de `extraer-texto`, la primera búsqueda del turno
  * (`completarIndice`) o el relleno (`pnpm expediente:indexar`).
  */
-async function guardar(versionId: string, extraido: TextoExtraido, sha256: string): Promise<boolean> {
-  await guardarTextoDocumento({ versionId, version: VERSION_EXTRACCION, ...extraido, sha256 });
-  if (!extraido.texto) return false;
-  return indexarTexto(versionId, extraido.texto).then(
+async function guardar(versionId: string, extraido: TextoExtraido, sha256: string) {
+  const vigente = await guardarTextoDocumento({
+    versionId, version: VERSION_EXTRACCION, ...extraido, sha256, conservarVigente: true,
+  }) ?? extraido;
+  if (!vigente.texto) return { ...vigente, indexado: false };
+  const indexado = await indexarTexto(versionId, vigente.texto).then(
     (guardados) => guardados !== null,
     (err: unknown) => {
       console.error(`textos-expediente: no se pudo indexar el texto de la versión ${versionId}:`, err);
       return false;
     },
   );
+  return { ...vigente, indexado };
 }
 
 /** El nombre del documento de la biblioteca que es este archivo recién leído (su versión no traía huella), o null. */
@@ -69,8 +72,7 @@ function semaforo(limite: number) {
  */
 export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint8Array): Promise<TextoExtraido & { indexado: boolean }> {
   const extraido = await extraerTexto({ ...doc, contenido });
-  const indexado = await guardar(doc.versionId, extraido, huellaArchivo(contenido));
-  return { ...extraido, indexado };
+  return guardar(doc.versionId, extraido, huellaArchivo(contenido));
 }
 
 /**
@@ -81,18 +83,22 @@ export async function extraerYGuardar(doc: DocumentoParaExtraer, contenido: Uint
  * extraído. Extrae `MAX_EXTRACCIONES_SIMULTANEAS` a la vez. Marca los
  * documentos que son archivos de la biblioteca de referencia (por su huella).
  */
+type EntradaConHuella = DocumentoEntrada & { sha256: string | null };
+
 export async function entradasExpediente(
   documentos: DocumentoConTexto[],
   descargar: (storagePath: string) => Promise<Uint8Array>,
-): Promise<DocumentoEntrada[]> {
+  exigirGuardado = false,
+): Promise<EntradaConHuella[]> {
   const turno = semaforo(MAX_EXTRACCIONES_SIMULTANEAS);
   return Promise.all(
-    documentos.map(async (doc): Promise<DocumentoEntrada> => {
+    documentos.map(async (doc): Promise<EntradaConHuella> => {
       const base = { nombre: doc.nombre, mimeType: doc.mimeType, tamanoBytes: doc.tamanoBytes };
       if (doc.texto && doc.texto.version === VERSION_EXTRACCION) {
         const { estado, paginas, texto } = doc.texto;
         return {
           ...base,
+          sha256: doc.sha256,
           categoria: doc.texto.ficha?.categoria,
           extraido: { estado, paginas, texto },
           descargar: () => descargar(doc.storagePath),
@@ -103,10 +109,11 @@ export async function entradasExpediente(
         const contenido = await descargar(doc.storagePath);
         const extraido = await extraerTexto({ ...doc, contenido });
         const sha256 = huellaArchivo(contenido);
-        await guardar(doc.versionId, extraido, sha256).catch((err: unknown) =>
-          console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err),
-        );
-        return { ...base, extraido, descargar: async () => contenido, referencia: doc.referencia ?? (await referenciaDe(sha256)) };
+        const vigente = await guardar(doc.versionId, extraido, sha256).catch((err: unknown) => {
+          if (exigirGuardado) throw err;
+          console.error(`textos-expediente: no se pudo guardar el texto de ${doc.nombre}:`, err);
+        });
+        return { ...base, sha256, extraido: vigente ?? extraido, descargar: async () => contenido, referencia: doc.referencia ?? (await referenciaDe(sha256)) };
       });
     }),
   );

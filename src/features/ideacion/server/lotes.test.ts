@@ -2,13 +2,17 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
 import { huellaTexto } from "@/lib/ai/recuperacion";
 import { sinCopias } from "../domain/lectura";
-import { aplicarLectura, CambioExpediente, leerLoteIdea, planDeLectura } from "./lotes";
+import { claveLote } from "./avances";
+import { prepararEntradas, aplicarLectura, CambioExpediente, leerLoteIdea, planDeLectura } from "./lotes";
 
 const { textos, tramos, generar } = vi.hoisted(() => ({ textos: vi.fn(), tramos: vi.fn(), generar: vi.fn() }));
 vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: textos }));
 vi.mock("@/features/proyectos/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
-vi.mock("@/features/proyectos/server/textos-expediente", () => ({}));
-vi.mock("@/lib/storage", () => ({}));
+vi.mock("@/features/proyectos/server/textos-expediente", () => ({
+  conTextoGuardado: (docs: unknown) => docs,
+  entradasExpediente: () => ["a", "b", "c"].map((nombre) => ({ ...entrada(nombre, "texto"), sha256: nombre === "c" ? "otra" : "igual" })),
+}));
+vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 vi.mock("./agente-ideador", () => ({}));
 vi.mock("@/features/conversaciones/server/modelo-elegido", () => ({ modeloElegido: () => ({ modelo: {} }) }));
 vi.mock("@/lib/ai/models", () => ({ muestreoDeterminista: () => ({}) }));
@@ -110,4 +114,26 @@ it("lee de Postgres solo el tramo de cada segmento y da los mismos bloques que c
   tramos.mockResolvedValue([{ indice: 0, versionId: "a", nombre: "", mimeType: "", huella: "otra", largo: largos[0].length, texto: "" }]);
   porVersion.a = largos[0] + "cambio";
   await expect(leerLoteIdea(plan, plan.lotes[0], datos(plan.versiones))).rejects.toThrow(CambioExpediente);
+});
+
+it("descarta las copias descubiertas al extraer antes de fijar versiones y posiciones", async () => {
+  const documentos = datos(["a", "b", "c"]).documentos.map((d) => ({ ...d, nombre: d.versionId, sha256: null }));
+  const resultado = await prepararEntradas(documentos);
+  expect(resultado.versiones).toEqual(["a", "c"]);
+  expect(resultado.entradas.map((e) => e.nombre)).toEqual(["a", "c"]);
+  expect(resultado.copias).toEqual([{ nombre: "b", original: "a" }]);
+});
+
+it("la clave invalida solo los lotes afectados por una huella distinta y respeta la consulta y el modelo", () => {
+  const insumos = datos(["a", "b"]);
+  const plan = planDeLectura([entrada("a", "x".repeat(9000)), entrada("b", "y".repeat(9000))],
+    ["a", "b"], { ...presupuesto, maxTokens: 2000 });
+  const claves = () => plan.lotes.map((l) => claveLote(plan, l, insumos, "modelo"));
+  const originales = claves();
+  plan.fuentes[0].huella = "nueva";
+  expect(claves()[0]).not.toBe(originales[0]);
+  expect(claves().at(-1)).toBe(originales.at(-1));
+  expect(claveLote(plan, plan.lotes.at(-1)!, insumos, "otro")).not.toBe(originales.at(-1));
+  insumos.indicaciones = "Priorizar escuelas rurales";
+  expect(claves().at(-1)).not.toBe(originales.at(-1));
 });

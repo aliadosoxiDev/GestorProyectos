@@ -1,7 +1,11 @@
 import { NonRetriableError } from "inngest";
 import type { EventoIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
+import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
+import { guardarAvance } from "@/features/ideacion/data/guardar-avance";
+import { recuperarAvance } from "@/features/ideacion/data/recuperar-avance";
+import { claveInvestigacion, claveLote } from "@/features/ideacion/server/avances";
 import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
 import { avanzarIdeacion } from "@/features/ideacion/data/avanzar-ideacion";
 import { guardarPreguntasIdea } from "@/features/ideacion/data/guardar-preguntas-idea";
@@ -54,7 +58,7 @@ export const idearProyectoFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { ideacionId, proyectoId } = event.data;
+    const { ideacionId, proyectoId, reintentoDe } = event.data;
     const preferencias = await step.run("preferencias-proyecto", () => preferenciasProyecto(proyectoId));
     // Los criterios aprobados de la línea del proyecto: se fijan al empezar, como las preferencias.
     const criterios = await step.run("criterios-linea", () => criteriosParaProyecto(proyectoId));
@@ -81,7 +85,14 @@ export const idearProyectoFn = inngest.createFunction(
     };
 
     const investigacion = await step.run("investigar", async () => {
-      const { proyecto, documentos, indicaciones, investigacionAnterior } = await insumos();
+      const datos = await insumos();
+      const { proyecto, documentos, indicaciones } = datos;
+      const clave = claveInvestigacion(datos);
+      const previo = reintentoDe ? await recuperarAvance(proyectoId, reintentoDe, clave) : null;
+      const investigacionAnterior = datos.investigacionAnterior ?? (previo?.investigacion ? {
+        informe: previo.investigacion,
+        paginas: previo.traza.flatMap((e) => e.tipo === "investigacion" ? e.paginas : []),
+      } : null);
 
       // Un ajuste parte de una idea ya investigada: reusa ese informe en vez de volver a pagar las búsquedas.
       if (investigacionAnterior) {
@@ -93,6 +104,7 @@ export const idearProyectoFn = inngest.createFunction(
           reutilizada: true,
         });
         await avanzar({ estado: "ideando", investigacion: investigacionAnterior.informe });
+        if (previo) await guardarAvance(ideacionId, clave, null);
         return {
           informe: investigacionAnterior.informe,
           fuentes: investigacionAnterior.paginas,
@@ -114,6 +126,7 @@ export const idearProyectoFn = inngest.createFunction(
           });
         }
         await avanzar({ estado: "ideando", investigacion: resultado?.informe || null });
+        if (resultado?.informe) await guardarAvance(ideacionId, clave, null);
         return resultado;
       } finally {
         await flushTelemetria();
@@ -139,7 +152,16 @@ export const idearProyectoFn = inngest.createFunction(
         const resultados = await Promise.all(plan.lotes.slice(i, i + simultaneos).map((lote, j) =>
           step.run(`leer-lote-${i + j}`, async () => {
             try {
-              return await leerLoteIdea(plan, lote, await insumos(), eleccion);
+              const datos = await insumos();
+              const modelo = await modeloElegido("ideador", eleccion, "low");
+              const clave = claveLote(plan, lote, datos, modelo.id);
+              const previo = reintentoDe ? await recuperarAvance(proyectoId, reintentoDe, clave) : null;
+              const resultado = previo?.posiciones
+                ? { ...previo.posiciones, usage: null }
+                : await leerLoteIdea(plan, lote, datos, modelo.modelo);
+              const { filas, hallazgos } = resultado;
+              await guardarAvance(ideacionId, clave, { filas, hallazgos });
+              return resultado;
             } catch (err) {
               if (err instanceof CambioExpediente) throw new NonRetriableError(err.message);
               throw err;

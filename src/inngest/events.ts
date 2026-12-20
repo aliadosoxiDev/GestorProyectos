@@ -73,6 +73,7 @@ export const criteriosSolicitados = eventType("criterios/solicitados", {
 /** Se pide al agente de ideación que proponga (o ajuste) la idea de un proyecto en ideación. */
 export const ideacionSolicitada = eventType("ideacion/solicitada", {
   schema: z.object({
+    reintentoDe: z.uuid().optional(),
     ideacionId: z.uuid(),
     proyectoId: z.uuid(),
     ...eleccionModeloSchema.shape,

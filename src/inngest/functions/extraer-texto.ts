@@ -1,6 +1,7 @@
 import { obtenerVersion } from "@/features/proyectos/data/obtener-version";
 import { indexarVersion } from "@/features/proyectos/server/indexar-texto";
 import { extraerYGuardar } from "@/features/proyectos/server/textos-expediente";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { inngest } from "../client";
 import { env } from "@/env";
@@ -28,6 +29,11 @@ export const extraerTextoFn = inngest.createFunction(
     const resultado = await step.run("extraer-y-guardar", async () => {
       const version = await obtenerVersion(versionId);
       if (!version) return { versionId, omitido: "El documento ya no existe" };
+      // La lectura en línea pudo terminar mientras la versión esperaba en la cola.
+      if (version.texto?.version === VERSION_EXTRACCION && version.texto.caracteres) {
+        const { estado, paginas, caracteres, indice } = version.texto;
+        return { versionId, estado, paginas, caracteres, indexado: indice !== null };
+      }
       const { estado, paginas, texto, indexado } = await extraerYGuardar(version, await descargarDocumento(version.storagePath));
       return { versionId, estado, paginas, caracteres: texto?.length ?? 0, indexado };
     });

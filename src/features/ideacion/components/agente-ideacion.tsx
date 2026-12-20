@@ -98,6 +98,7 @@ export function AgenteIdeacion({
 
   const items = useMemo(() => armarHilo({ ideaciones, mensajes, hilo, usuarioId }), [ideaciones, mensajes, hilo, usuarioId]);
   const ultima = ideaciones.at(-1);
+  const reintentar = ultima?.estado === "fallida" && !ultima.perfil;
   const delHilo = useMemo(() => mensajesDelHilo(mensajes, hilo), [mensajes, hilo]);
   const modo = modoCompositor({ ultima, mensajes: delHilo, hilo, editable });
   const pendientes = mensajesPendientes(mensajes);
@@ -178,7 +179,7 @@ export function AgenteIdeacion({
   /** Lanza la ideación con lo escrito como indicaciones. Solo con el botón: Enter le pregunta a Hugo. */
   const idear = () => {
     if (pendiente || modo !== "idear") return;
-    const limpio = texto.trim();
+    const limpio = texto.trim() || (reintentar ? ultima.indicaciones : null);
     ejecutar(limpio || "Idear con lo que hay en la ficha", () => solicitarIdea({ proyectoId, indicaciones: limpio || null, ...destino, ...eleccion }));
   };
 
@@ -400,7 +401,7 @@ export function AgenteIdeacion({
                   className="boton-marca inline-flex cursor-pointer items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
                 >
                   <Sparkles size={12} />
-                  {texto.trim() ? "Idear con estas indicaciones" : "Idear"}
+                  {texto.trim() ? "Idear con estas indicaciones" : reintentar ? "Reintentar con las mismas indicaciones" : "Idear"}
                 </button>
               )}
               {modo === "idear" &&
