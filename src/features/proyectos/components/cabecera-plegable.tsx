@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // Recorrido del gesto (en píxeles de rueda o toque) que consume la cabecera.
-// Primero se pliegan los datos y, ya casi ocultos, el título se achica.
-const RECORRIDO = 240;
-const FIN_DATOS = 140;
-const INICIO_TITULO = 100;
+// El detalle se oculta primero; luego el título completo hace cross-fade limpio
+// hacia su versión de una sola línea sin cortar renglones a la mitad.
+const RECORRIDO = 220;
+const FIN_DETALLE = 120;
+const INICIO_TITULO = 90;
+const FIN_TITULO = 210;
+const ESPERA_ASENTAR_MS = 150;
 
 const acotar = (valor: number) => Math.min(1, Math.max(0, valor));
 const mezclar = (desde: number, hasta: number, t: number) => desde + (hasta - desde) * t;
+const suavizar = (t: number) => t * t * (3 - 2 * t);
 
 /** El primer ancestro que de verdad se desplaza: cambia según el ancho de pantalla. */
 function contenedorConScroll(elemento: HTMLElement) {
@@ -21,18 +26,25 @@ function contenedorConScroll(elemento: HTMLElement) {
 }
 
 /**
- * Cabecera fija arriba que se pliega con el gesto de desplazamiento. Mientras el
- * contenido está al inicio, la rueda, el toque o el teclado contraen primero la
- * cabecera y el contenido solo se mueve cuando ya quedó solo el título. Al volver
- * arriba, el gesto inverso la abre. El avance se suaviza para que no dé saltos.
+ * Cabecera fija arriba que se pliega con el gesto de desplazamiento o con el botón
+ * de alternar. En la transición, el detalle se desvanece y colapsa primero; luego
+ * el título expandido hace un fundido cruzado hacia el título de una línea con
+ * elipsis real, sin recortar texto a la mitad en ningún fotograma.
  */
 export function CabeceraPlegable({
+  icono,
   titulo,
+  tituloCompacto,
   acciones,
   detalle,
   pie,
 }: {
+  /** Elemento fijo a la izquierda del título (p. ej. selector de color). */
+  icono?: ReactNode;
+  /** Título completo que se muestra cuando la cabecera está extendida. */
   titulo: ReactNode;
+  /** Texto plano de una sola línea con elipsis real para el estado contraído. */
+  tituloCompacto: string;
   acciones: ReactNode;
   detalle: ReactNode;
   /** Va debajo de todo y no se pliega, p. ej. la barra de etapas. */
@@ -40,15 +52,26 @@ export function CabeceraPlegable({
 }) {
   const cabeceraRef = useRef<HTMLElement>(null);
   const marcoRef = useRef<HTMLDivElement>(null);
-  const tituloRef = useRef<HTMLDivElement>(null);
+  const filaRef = useRef<HTMLDivElement>(null);
+  const tituloZonaRef = useRef<HTMLDivElement>(null);
+  const tituloExpandidoRef = useRef<HTMLDivElement>(null);
+  const tituloCompactoRef = useRef<HTMLButtonElement>(null);
   const detalleRef = useRef<HTMLDivElement>(null);
+  const detalleContenidoRef = useRef<HTMLDivElement>(null);
+  const alternarRef = useRef<(() => void) | null>(null);
+  const [plegada, setPlegada] = useState(false);
 
   useEffect(() => {
     const cabecera = cabeceraRef.current;
     const marco = marcoRef.current;
-    const titulo = tituloRef.current;
-    const detalle = detalleRef.current;
-    if (!cabecera || !marco || !titulo || !detalle) return;
+    const tituloZona = tituloZonaRef.current;
+    const tituloExpandido = tituloExpandidoRef.current;
+    const tituloCompactoEl = tituloCompactoRef.current;
+    const detalleEl = detalleRef.current;
+    const detalleContenido = detalleContenidoRef.current;
+    if (!cabecera || !marco || !tituloZona || !tituloExpandido || !tituloCompactoEl || !detalleEl || !detalleContenido) {
+      return;
+    }
 
     const movimientoReducido = window.matchMedia("(prefers-reduced-motion: reduce)");
     let scroller = contenedorConScroll(cabecera);
@@ -56,8 +79,21 @@ export function CabeceraPlegable({
     let destino = avance;
     let ultimoTiempo = 0;
     let cuadro = 0;
+    let temporizadorAsentar = 0;
     let toqueX = 0;
     let toqueY = 0;
+    let ultimaPlegada = avance >= RECORRIDO * 0.85;
+
+    // Medidas cacheadas fuera del loop de animación para evitar reflow en cada cuadro.
+    let altoDetalleMedido = detalleContenido.offsetHeight;
+    let altoTituloMedido = tituloExpandido.offsetHeight;
+    let altoCompactoMedido = Math.max(26, tituloCompactoEl.offsetHeight);
+
+    const medir = () => {
+      altoDetalleMedido = detalleContenido.offsetHeight;
+      altoTituloMedido = tituloExpandido.offsetHeight;
+      altoCompactoMedido = Math.max(26, tituloCompactoEl.offsetHeight);
+    };
 
     // El canal de la barra de scroll queda fuera de lo que pinta la cabecera y
     // mostraría el fondo gris a su lado. Se pinta una franja del mismo color y alto
@@ -75,76 +111,114 @@ export function CabeceraPlegable({
     };
 
     const pintar = () => {
-      const datos = 1 - acotar(avance / FIN_DATOS);
-      const plegado = acotar((avance - INICIO_TITULO) / (RECORRIDO - INICIO_TITULO));
+      const progresoDetalle = suavizar(acotar(avance / FIN_DETALLE));
+      const datos = 1 - progresoDetalle;
+      const progresoTitulo = suavizar(acotar((avance - INICIO_TITULO) / (FIN_TITULO - INICIO_TITULO)));
+      const estaPlegada = progresoTitulo >= 0.85;
 
-      // Todas las medidas se leen antes de escribir estilos: leer después de
-      // escribir obliga al navegador a recalcular el diseño de la página entera
-      // en mitad del cuadro, y con mucho contenido debajo eso frena la animación.
-      const contenidoDetalle = detalle.firstElementChild as HTMLElement | null;
-      const contenidoTitulo = titulo.firstElementChild as HTMLElement | null;
-      const altoDetalle = contenidoDetalle?.getBoundingClientRect().height ?? 0;
-      const altoTituloMedido = contenidoTitulo?.getBoundingClientRect().height;
-      detalle.style.maxHeight = datos === 1 ? "" : `${altoDetalle * datos}px`;
-      detalle.style.overflow = datos < 1 ? "hidden" : "";
-      detalle.style.opacity = String(datos);
-      if (contenidoDetalle) {
-        contenidoDetalle.style.transformOrigin = "50% 0";
-        contenidoDetalle.style.transform =
-          datos === 1 || movimientoReducido.matches ? "" : `translateY(${-10 * (1 - datos)}px) scale(${0.985 + 0.015 * datos})`;
+      // 1) Bloque de detalle: se desvanece, sube ligeramente y colapsa su altura.
+      const altoDetalle = altoDetalleMedido * datos;
+      detalleEl.style.height = datos === 1 ? "" : `${altoDetalle}px`;
+      detalleEl.style.overflow = datos < 1 ? "hidden" : "";
+      detalleEl.style.opacity = String(datos);
+      detalleEl.style.pointerEvents = datos < 0.25 ? "none" : "";
+      detalleContenido.style.transform =
+        datos === 1 || movimientoReducido.matches ? "" : `translateY(${-8 * progresoDetalle}px)`;
+      detalleEl.inert = datos === 0;
+
+      // 2) Cross-fade entre título expandido (multilínea) y compacto (1 línea con elipsis).
+      const opacidadExpandido = 1 - acotar(progresoTitulo * 1.35);
+      const opacidadCompacto = acotar((progresoTitulo - 0.28) / 0.72);
+      const altoZona = mezclar(Math.max(altoTituloMedido, altoCompactoMedido), altoCompactoMedido, progresoTitulo);
+
+      tituloZona.style.height = progresoTitulo === 0 ? "" : `${altoZona}px`;
+      tituloExpandido.style.opacity = String(opacidadExpandido);
+      tituloExpandido.style.transform =
+        progresoTitulo === 0 || movimientoReducido.matches ? "" : `translateY(${-6 * progresoTitulo}px)`;
+      tituloExpandido.style.pointerEvents = opacidadExpandido < 0.2 ? "none" : "";
+      tituloExpandido.inert = opacidadExpandido === 0;
+
+      tituloCompactoEl.style.opacity = String(opacidadCompacto);
+      tituloCompactoEl.style.transform =
+        progresoTitulo === 1 || movimientoReducido.matches ? "" : `translateY(${6 * (1 - opacidadCompacto)}px)`;
+      tituloCompactoEl.style.pointerEvents = opacidadCompacto < 0.3 ? "none" : "";
+      tituloCompactoEl.tabIndex = estaPlegada ? 0 : -1;
+
+      // 3) Espaciado vertical y elevación al plegarse.
+      marco.style.paddingTop = `${mezclar(20, 11, progresoTitulo)}px`;
+      marco.style.paddingBottom = `${mezclar(16, 10, progresoTitulo)}px`;
+      cabecera.dataset.plegada = String(estaPlegada);
+      cabecera.style.setProperty("--progreso-pliegue", String(progresoTitulo));
+
+      if (estaPlegada !== ultimaPlegada) {
+        ultimaPlegada = estaPlegada;
+        setPlegada(estaPlegada);
       }
-      detalle.inert = datos === 0;
-
-      // El título baja de tamaño y se recorta hasta una sola línea.
-      const linea = mezclar(32, 26, plegado);
-      titulo.style.fontSize = `${mezclar(24, 18, plegado)}px`;
-      titulo.style.lineHeight = `${linea}px`;
-      const altoTitulo = altoTituloMedido ?? linea;
-      titulo.style.maxHeight = plegado === 0 ? "" : `${mezclar(altoTitulo, linea, plegado)}px`;
-      cabecera.dataset.plegada = String(plegado === 1);
-
-      marco.style.paddingTop = `${mezclar(24, 12, plegado)}px`;
-      marco.style.paddingBottom = `${mezclar(20, 12, plegado)}px`;
       pintarCanal();
     };
 
     const actualizar = (tiempo = performance.now()) => {
       cuadro = 0;
-      // Se usa el tiempo real transcurrido: si un cuadro tarda, la cabecera salta
-      // a donde debía estar en vez de ir en cámara lenta.
-      const dt = ultimoTiempo ? Math.min(0.5, (tiempo - ultimoTiempo) / 1000) : 1 / 60;
+      const dt = ultimoTiempo ? Math.min(0.06, (tiempo - ultimoTiempo) / 1000) : 1 / 60;
       ultimoTiempo = tiempo;
-      avance += (destino - avance) * (movimientoReducido.matches ? 1 : 1 - Math.pow(0.85, dt * 60));
-      if (Math.abs(destino - avance) < 0.2) avance = destino;
+      const factor = movimientoReducido.matches ? 1 : 1 - Math.pow(0.8, dt * 60);
+      avance += (destino - avance) * factor;
+      if (Math.abs(destino - avance) < 0.35) avance = destino;
       pintar();
       if (avance !== destino) cuadro = requestAnimationFrame(actualizar);
       else ultimoTiempo = 0;
     };
+
     const programar = () => {
       if (!cuadro) cuadro = requestAnimationFrame(actualizar);
     };
 
+    // Si el usuario deja la cabecera en un punto intermedio al soltar el gesto,
+    // la asienta suavemente hacia el extremo más cercano para no dejar texto ambiguo.
+    const programarAsentamiento = () => {
+      window.clearTimeout(temporizadorAsentar);
+      if (destino === 0 || destino === RECORRIDO) return;
+      temporizadorAsentar = window.setTimeout(() => {
+        if (!scroller || scroller.scrollTop > 0) {
+          destino = RECORRIDO;
+        } else {
+          destino = destino >= RECORRIDO * 0.42 ? RECORRIDO : 0;
+        }
+        programar();
+      }, ESPERA_ASENTAR_MS);
+    };
+
+    alternarRef.current = () => {
+      window.clearTimeout(temporizadorAsentar);
+      const abrir = destino > RECORRIDO * 0.5;
+      if (abrir && scroller && scroller.scrollTop > 0) {
+        scroller.scrollTo({ top: 0, behavior: movimientoReducido.matches ? "auto" : "smooth" });
+      }
+      destino = abrir ? 0 : RECORRIDO;
+      programar();
+    };
+
     const consumir = (delta: number, evento: Event) => {
       scroller ??= contenedorConScroll(cabecera);
-      // Con un modal abierto el fondo está bloqueado: no se toca nada.
       if (!scroller || !delta || !evento.cancelable || document.body.hasAttribute("data-scroll-locked")) return;
       const objetivo = evento.target instanceof Element ? evento.target : null;
       if (!objetivo || !scroller.contains(objetivo) || scroller.scrollTop > 0) return;
       if (objetivo.closest('[role="dialog"], [role="listbox"], [role="menu"], textarea, select')) return;
-      // Una lista interna que aún puede desplazarse en esa dirección se queda con el gesto.
       for (let elemento: Element | null = objetivo; elemento && elemento !== scroller; elemento = elemento.parentElement) {
         const overflow = getComputedStyle(elemento).overflowY;
         if (
           (overflow === "auto" || overflow === "scroll") &&
           elemento.scrollHeight > elemento.clientHeight + 1 &&
           (delta > 0 ? elemento.scrollTop + elemento.clientHeight < elemento.scrollHeight - 1 : elemento.scrollTop > 0)
-        )
+        ) {
           return;
+        }
       }
       if ((delta > 0 && destino < RECORRIDO) || (delta < 0 && destino > 0)) {
         evento.preventDefault();
         destino = Math.min(RECORRIDO, Math.max(0, destino + delta));
         programar();
+        programarAsentamiento();
       }
     };
 
@@ -177,27 +251,28 @@ export function CabeceraPlegable({
                 : 0;
       consumir(delta, evento);
     };
-    // Si el contenido se mueve por otra vía (barra de scroll, un salto a un ancla),
-    // la cabecera se pliega del todo para no tapar lo que se ve.
     const alDesplazar = (evento: Event) => {
       if (!scroller || evento.target !== scroller || scroller.scrollTop === 0 || destino === RECORRIDO) return;
+      window.clearTimeout(temporizadorAsentar);
       destino = RECORRIDO;
       programar();
     };
-    // Al cambiar el ancho puede cambiar quién se desplaza y el alto de los datos.
-    // Solo el ancho: el alto cambia en cada cuadro del pliegue y repintar aquí
-    // duplicaría el trabajo de toda la animación.
-    let anchoPrevio = -1;
-    const observador = new ResizeObserver(([entrada]) => {
-      const ancho = entrada?.contentRect.width ?? 0;
-      if (ancho === anchoPrevio) return;
-      anchoPrevio = ancho;
-      limpiarCanal();
-      scroller = contenedorConScroll(cabecera);
+
+    // Remide cuando cambia el ancho o el contenido del detalle (p. ej. "Ver más").
+    const observador = new ResizeObserver(() => {
+      const nuevoScroller = contenedorConScroll(cabecera);
+      if (nuevoScroller !== scroller) {
+        limpiarCanal();
+        scroller = nuevoScroller;
+      }
+      medir();
       pintar();
     });
     observador.observe(marco);
+    observador.observe(detalleContenido);
+    observador.observe(tituloExpandido);
 
+    medir();
     pintar();
     window.addEventListener("wheel", alRueda, { passive: false });
     window.addEventListener("touchstart", alInicioToque, { passive: true });
@@ -210,27 +285,64 @@ export function CabeceraPlegable({
       window.removeEventListener("touchmove", alMoverToque);
       window.removeEventListener("keydown", alTeclado);
       document.removeEventListener("scroll", alDesplazar, { capture: true });
+      window.clearTimeout(temporizadorAsentar);
       cancelAnimationFrame(cuadro);
       observador.disconnect();
       limpiarCanal();
+      alternarRef.current = null;
     };
   }, []);
 
   return (
     <header
       ref={cabeceraRef}
-      className="group/cabecera sticky top-0 z-20 -mx-6 -mt-8 border-b border-slate-200 bg-white lg:m-0 dark:border-white/10 dark:bg-[#101622]"
+      data-plegada="false"
+      className="group/cabecera sticky top-0 z-20 -mx-6 -mt-8 border-b border-slate-200 bg-white/95 backdrop-blur-sm transition-shadow duration-200 data-[plegada=true]:shadow-[0_1px_12px_rgb(15_23_42/0.06)] lg:m-0 dark:border-white/10 dark:bg-[#101622]/95 dark:data-[plegada=true]:shadow-[0_1px_14px_rgb(0_0_0/0.35)]"
     >
-      <div ref={marcoRef} className="mx-auto flex w-full max-w-5xl items-start justify-between gap-4 px-6 pt-6 pb-5">
-        <div className="min-w-0 flex-1">
-          <div ref={tituloRef} className="overflow-hidden text-2xl group-data-[plegada=true]/cabecera:[&_.fold-text]:inline group-data-[plegada=true]/cabecera:[&_.fold-text]:whitespace-nowrap group-data-[plegada=true]/cabecera:[&_h1]:truncate">
-            <div>{titulo}</div>
+      <div ref={marcoRef} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-4">
+        <div ref={filaRef} className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-start gap-x-3 sm:gap-x-3.5">
+            {icono && <span className="flex h-7 w-7 shrink-0 items-center justify-center">{icono}</span>}
+            <div className="min-w-0 flex-1">
+              <div ref={tituloZonaRef} className="relative overflow-hidden">
+                <div ref={tituloExpandidoRef} className="will-change-[opacity,transform]">
+                  {titulo}
+                </div>
+                <button
+                  ref={tituloCompactoRef}
+                  type="button"
+                  title={tituloCompacto}
+                  aria-label="Expandir ficha del proyecto"
+                  tabIndex={-1}
+                  onClick={() => alternarRef.current?.()}
+                  className="pointer-events-none absolute inset-x-0 top-0 flex h-7 w-full cursor-pointer items-center gap-x-1.5 text-left opacity-0 will-change-[opacity,transform] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/50 rounded-sm"
+                >
+                  <span className="min-w-0 truncate text-[16px] leading-6 font-semibold tracking-[-0.01em] text-slate-900 dark:text-white">
+                    {tituloCompacto}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
-          <div ref={detalleRef}>
-            <div>{detalle}</div>
+          <div className="flex shrink-0 items-center gap-x-2">
+            {acciones}
+            <button
+              type="button"
+              onClick={() => alternarRef.current?.()}
+              aria-label={plegada ? "Expandir ficha del proyecto" : "Contraer ficha del proyecto"}
+              title={plegada ? "Expandir ficha" : "Contraer ficha"}
+              aria-expanded={!plegada}
+              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/50 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
+            >
+              <ChevronDown size={15} className={plegada ? "transition-transform duration-200" : "rotate-180 transition-transform duration-200"} />
+            </button>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-x-2">{acciones}</div>
+        <div ref={detalleRef}>
+          <div ref={detalleContenidoRef} className="will-change-[opacity,transform]">
+            {detalle}
+          </div>
+        </div>
       </div>
       {pie && <div className="mx-auto w-full max-w-5xl px-6">{pie}</div>}
     </header>

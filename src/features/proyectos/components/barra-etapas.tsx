@@ -20,8 +20,8 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
   return (
     // El corrimiento a la izquierda centra el círculo de la primera pestaña en el
     // mismo eje que el color del proyecto y los pasos de la etapa (14 px del borde).
-    <nav aria-label="Etapas del proyecto" className="-mb-px -ml-2">
-      <ol className="flex gap-x-1 overflow-x-auto">
+    <nav aria-label="Etapas del proyecto" className="-mb-px -ml-2 border-t border-slate-100 dark:border-white/[0.06]">
+      <ol className="flex items-stretch gap-x-1 overflow-x-auto">
         {ETAPAS.map((etapa, i) => {
           const href = rutaEtapa(proyectoId, etapa.id);
           const vista = ruta === href;
@@ -47,7 +47,7 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
             </>
           );
           const clases = cn(
-            "flex items-center gap-x-2.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors",
+            "flex items-center gap-x-2.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors",
             vista
               ? "border-blue-600 text-slate-900 dark:border-blue-400 dark:text-white"
               : "border-transparent text-slate-600 dark:text-slate-300",
@@ -71,7 +71,7 @@ export function BarraEtapas({ proyectoId, estado }: { proyectoId: string; estado
             </li>
           );
         })}
-        <li className="ml-2 border-l border-slate-200 pl-2 dark:border-white/10">
+        <li className="relative ml-2 flex items-stretch pl-2 before:absolute before:inset-y-2.5 before:left-0 before:w-px before:bg-slate-200 dark:before:bg-white/10">
           <PestanaCertificados href={`/proyectos/${proyectoId}/certificados`} vista={ruta === `/proyectos/${proyectoId}/certificados`} />
         </li>
       </ol>
@@ -86,7 +86,7 @@ function PestanaCertificados({ href, vista }: { href: string; vista: boolean }) 
       href={href}
       aria-current={vista ? "page" : undefined}
       className={cn(
-        "flex items-center gap-x-2.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors",
+        "flex items-center gap-x-2.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition-colors",
         vista
           ? "border-blue-600 text-slate-900 dark:border-blue-400 dark:text-white"
           : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white",

@@ -80,8 +80,13 @@ export function EditarDatosRegistro({
 
   return (
     <Dialog open={abierto} onOpenChange={abrir}>
-      <Button variant="ghost" size="sm" onClick={() => abrir(true)} className="text-slate-600 dark:text-slate-300">
-        <PencilLine />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => abrir(true)}
+        className="h-7 border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+      >
+        <PencilLine className="size-3.5" />
         Datos de registro
       </Button>
       <DialogContent>

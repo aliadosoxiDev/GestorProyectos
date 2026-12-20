@@ -1,7 +1,6 @@
-import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Layers, MapPin, Milestone, Route } from "lucide-react";
+import { Blocks, Briefcase, Building2, CalendarCheck, FileBadge, Hammer, Handshake, Hash, Info, Layers, MapPin, Milestone, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import { EstadoBadge } from "@/components/estado/estado-badge";
-import { FoldText } from "@/components/ui/fold-text";
 import { formatoFechaCorta } from "@/lib/formato";
 import { colorDe } from "../domain/colores";
 import { textoMunicipios } from "@/features/catalogos/divipola";
@@ -17,6 +16,7 @@ import { tipologiasDe } from "@/features/catalogos/tipologias";
 import type { ProyectoDetalle } from "../types";
 import { AccionesProyecto } from "./acciones-proyecto";
 import { CabeceraPlegable } from "./cabecera-plegable";
+import { DescripcionPlegable } from "./descripcion-plegable";
 import { EditarDatosRegistro } from "./editar-datos-registro";
 import { SelectorColor } from "./selector-color";
 import { SelectorTipologia } from "./selector-tipologia";
@@ -63,29 +63,31 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
       : []),
   ];
 
+  const mostrarDescripcion =
+    proyecto.estado === "ideacion" &&
+    proyecto.descripcion &&
+    proyecto.descripcion.trim().toLowerCase() !== proyecto.nombre.trim().toLowerCase();
+
   return (
     <CabeceraPlegable
       pie={pie}
+      icono={<SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />}
+      tituloCompacto={proyecto.nombre}
       titulo={
-        <div className="flex items-start gap-x-3 sm:gap-x-4">
-          {/* Alineado a la primera línea: al plegarse el título queda en una sola. Ocupa
-              el mismo ancho que los círculos de los pasos y con la misma separación, así
-              el color, las pestañas y la línea de tiempo comparten eje y el nombre arranca
-              donde los títulos de los pasos. */}
-          <span className="flex h-[1lh] w-7 shrink-0 items-center justify-center">
-            <SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />
-          </span>
-          <h1 className="min-w-0 font-semibold">
-            <FoldText text={proyecto.nombre} splitBy="word" stagger={0.08} hoverRefold refoldRadius={60} />
-          </h1>
-        </div>
+        <h1 className="min-w-0 text-[21px] leading-[1.3] font-semibold tracking-[-0.015em] text-balance text-slate-900 dark:text-white">
+          {proyecto.nombre}
+        </h1>
       }
       detalle={
-        <div className="space-y-3 pt-3">
+        // Alineado con el inicio del título (ancho del icono 28px + separación 12px / 14px).
+        <div className="space-y-2.5 pt-2.5 pl-10 sm:pl-[42px]">
           {nombreTentativo(proyecto) && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.</p>
+            <p className="inline-flex items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <Info size={12} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+              <span>Nombre tentativo. La MGA asigna el definitivo y el BPIN al registrar el proyecto.</span>
+            </p>
           )}
-          <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+          <dl className="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] leading-5 text-slate-600 dark:text-slate-300">
             {datos.map((d) => (
               <div key={d.etiqueta} title={d.detalle ?? d.etiqueta} className="inline-flex max-w-full items-center gap-x-1.5">
                 <dt className="shrink-0 text-slate-400 dark:text-slate-500">
@@ -96,14 +98,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
               </div>
             ))}
           </dl>
-          {proyecto.estado === "ideacion" &&
-            proyecto.descripcion &&
-            proyecto.descripcion.trim().toLowerCase() !== proyecto.nombre.trim().toLowerCase() && (
-              <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-300">
-                <span className="text-slate-400 dark:text-slate-500">Necesidad: </span>
-                {proyecto.descripcion}
-              </p>
-            )}
+          {mostrarDescripcion && proyecto.descripcion && <DescripcionPlegable texto={proyecto.descripcion} />}
         </div>
       }
       acciones={
