@@ -1,4 +1,6 @@
+import type { Presupuesto } from "@/db/schema";
 import type { Dato, ModeloMga } from "@/db/schema/modelos-mga";
+import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 
 const confirmado = <T>(valor: T): Dato<T> => ({ valor, respaldo: { tipo: "confirmado", por: "u1", cita: null }, actualizadoPor: "u1", actualizadoEn: "2026-12-18T12:00:00.000Z" });
 
@@ -50,6 +52,19 @@ export function modeloCoherente(): ModeloMga {
       ],
       operacion: { responsable: "Secretaría de Educación", descripcion: "Mantenimiento anual del mobiliario", costoAnual: confirmado(2000000) },
       beneficios: [],
+    },
+    evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
+    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
+  };
+}
+
+/** El modelo con una fuente de obras por impuestos que aporta el total del presupuesto: pasa el control de financiación. */
+export function financiado(modelo: ModeloMga, presupuesto: Presupuesto): ModeloMga {
+  return {
+    ...modelo,
+    programacion: {
+      ...modelo.programacion,
+      fuentes: [{ id: "fuente", tipo: "oxi", entidad: "Contribuyente", vigencia: 2027, valor: confirmado(calcularPresupuesto(presupuesto).total) }],
     },
   };
 }

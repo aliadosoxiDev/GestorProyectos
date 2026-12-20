@@ -24,6 +24,8 @@ export async function obtenerVistaModelo(proyectoId: string) {
   return {
     soportes: documentos.map(({ documentoId, versionId, documento }) => ({ documentoId, versionId, documento, sugerencias: null })),
     presupuesto: fuentes?.presupuesto?.presupuesto ?? null,
+    /** El cronograma, para repartir la inversión por año en la evaluación económica. */
+    cronograma: fuentes?.presupuesto?.presupuesto ? (fuentes.presupuesto.cronograma ?? null) : null,
     versionPresupuesto: fuentes?.presupuesto?.version ?? 0,
     pendientes: fila ? pendientesModelo(fila.modelo, documentos) : [],
     fila,

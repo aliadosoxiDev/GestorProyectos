@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { modeloCoherente } from "@test/fixtures/modelo-mga";
+import { financiado, modeloCoherente as coherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { coberturaOxiR } from "./cobertura-oxi-r";
 import { PEDIDO_ESTIMADOS } from "@/features/presupuesto/domain/estimados";
-import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion, type RequisitoIncumplido } from "./controles";
+import { motivoParaNoDeclararListo, PEDIDO_COHERENCIA, PEDIDO_EVALUACION, PEDIDO_RESPALDO, revisarRadicacion, type InsumosRadicacion, type RequisitoIncumplido } from "./controles";
+
+/** El modelo coherente, financiado con el total del presupuesto de las pruebas. */
+const modeloCoherente = () => financiado(coherente(), presupuesto);
 
 const presupuesto: Presupuesto = {
   componentes: [
@@ -69,7 +72,7 @@ const codigos = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).bloqu
 describe("revisarRadicacion", () => {
   it("sin bloqueos cuando el documento, los requisitos y el presupuesto están en orden", () => {
     const revision = revisarRadicacion(enOrden);
-    expect(revision.controles.map((c) => c.codigo)).toEqual(["elegibilidad", "documento_tecnico", "requisitos", "presupuesto", "modelo_mga", "datos_respaldados"]);
+    expect(revision.controles.map((c) => c.codigo)).toEqual(["elegibilidad", "documento_tecnico", "requisitos", "presupuesto", "modelo_mga", "datos_respaldados", "evaluacion"]);
     expect(revision.bloqueos).toEqual([]);
     expect(motivoParaNoDeclararListo(revision)).toBeNull();
   });
@@ -195,7 +198,7 @@ describe("revisarRadicacion", () => {
   });
 
   it("bloquea sin modelo MGA o con observaciones graves de coherencia", () => {
-    expect(codigos({ ...enOrden, modelo: null })).toEqual(["modelo_mga", "datos_respaldados"]);
+    expect(codigos({ ...enOrden, modelo: null })).toEqual(["modelo_mga", "datos_respaldados", "evaluacion"]);
     const modelo = modeloCoherente();
     modelo.identificacion.objetivosEspecificos[0].causaIds = [];
     const [bloqueo] = revisarRadicacion({ ...enOrden, modelo }).bloqueos;
@@ -256,5 +259,53 @@ describe("acreditación OXI-R", () => {
     const { modelo, p, partida } = caso();
     partida.distribucion = filas;
     expect(coberturaOxiR(modelo, p, [soporte]).acreditado).toBe(0);
+  });
+});
+
+describe("evaluación económica y fuentes de financiación", () => {
+  const parametros = { codigo: "prueba", nombre: "De prueba", tasaDescuento: 0.09, rpcEstandar: 1, fuente: "Prueba" };
+  const control = (insumos: InsumosRadicacion) => revisarRadicacion(insumos).controles.find((c) => c.codigo === "evaluacion")!;
+
+  /** El modelo en orden, evaluado por costo-eficiencia con los parámetros de prueba. */
+  const evaluado = () => {
+    const m = modeloCoherente();
+    m.evaluacion = { metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 10, parametros: "prueba" };
+    return m;
+  };
+
+  it("sin parámetros del DNP cargados, la evaluación se muestra y no se exige", () => {
+    const c = control(enOrden);
+    expect(c).toMatchObject({ cumple: false, aviso: true });
+    expect(c.detalle).toContain("Las fuentes suman el valor total");
+    expect(codigos(enOrden)).toEqual([]);
+  });
+
+  it("bloquea por las fuentes aunque no haya parámetros", () => {
+    const sinFuentes = coherente();
+    expect(codigos({ ...enOrden, modelo: sinFuentes })).toEqual(["evaluacion"]);
+    expect(control({ ...enOrden, modelo: sinFuentes }).detalle).toContain("Faltan las fuentes de financiación");
+
+    const corta = modeloCoherente();
+    corta.programacion.fuentes[0].valor.valor = 1000;
+    expect(control({ ...enOrden, modelo: corta }).detalle).toMatch(/Las fuentes suman \$\s?1\.000 y el proyecto vale/);
+    expect(control({ ...enOrden, modelo: corta }).pedido).toBe(PEDIDO_EVALUACION);
+  });
+
+  it("con parámetros cargados exige la evaluación calculada", () => {
+    expect(codigos({ ...enOrden, parametrosEvaluacion: [parametros] })).toEqual(["evaluacion"]);
+    expect(control({ ...enOrden, parametrosEvaluacion: [parametros] }).detalle).toContain("La evaluación no se calcula: falta el método");
+
+    const c = control({ ...enOrden, modelo: evaluado(), parametrosEvaluacion: [parametros] });
+    expect(c.cumple).toBe(true);
+    expect(c.detalle).toContain("Evaluación calculada con prueba");
+    expect(c.detalle).toContain("por beneficiario");
+  });
+
+  it("con parámetros cargados exige que los supuestos del flujo tengan respaldo", () => {
+    const m = evaluado();
+    m.preparacion.operacion!.costoAnual.respaldo = { tipo: "sin_respaldo", nota: null };
+    const c = control({ ...enOrden, modelo: m, parametrosEvaluacion: [parametros] });
+    expect(c.cumple).toBe(false);
+    expect(c.detalle).toContain("Supuestos sin respaldo: el costo anual de operación y mantenimiento");
   });
 });

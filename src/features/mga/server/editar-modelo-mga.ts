@@ -122,6 +122,14 @@ export function contextoDe(modelo: ModeloMga, ruta: RutaDato): (string | null | 
       const beneficio = modelo.preparacion.beneficios.find((b) => b.id === ruta.id);
       return [beneficio?.descripcion, beneficio?.unidad, String(ruta.anio)];
     }
+    case "fuente": {
+      const fuente = modelo.programacion.fuentes.find((f) => f.id === ruta.id);
+      return [fuente?.entidad, "aporte", "vigencia", fuente ? String(fuente.vigencia) : null];
+    }
+    case "focalizacion": {
+      const f = modelo.programacion.focalizacion.find((x) => x.id === ruta.id);
+      return [f?.categoria, "beneficiarios"];
+    }
   }
 }
 

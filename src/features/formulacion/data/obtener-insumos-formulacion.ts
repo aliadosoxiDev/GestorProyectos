@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConTexto } from "@/db/expediente";
 import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, proyectos, resultadosRequisito, type DatosDocumento } from "@/db/schema";
+import { obtenerParametrosDelModelo } from "./obtener-parametros-del-modelo";
 
 /**
  * Lo que necesita el agente formulador: la ficha del proyecto, el expediente
@@ -62,6 +63,7 @@ export async function obtenerInsumosFormulacion(formulacionId: string) {
       modelo: modelo?.modelo ?? null,
       presupuesto: presupuesto?.presupuesto ?? null,
       cronograma: presupuesto?.presupuesto ? presupuesto.cronograma : null,
+      parametros: await obtenerParametrosDelModelo(modelo?.modelo ?? null),
     } satisfies DatosDocumento,
     indicaciones: formulacion.indicaciones,
     anterior: anterior?.documento ? { documento: anterior.documento, comentario: anterior.comentarioRevision } : null,

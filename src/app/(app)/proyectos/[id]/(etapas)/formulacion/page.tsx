@@ -1,4 +1,6 @@
 import { AfectacionesOxiR } from "@/features/radicacion/components/afectaciones-oxi-r";
+import { PanelEvaluacionEconomica } from "@/features/evaluacion-economica/components/panel-evaluacion";
+import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server/obtener-analisis";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -44,6 +46,7 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
   ]);
   if (!proyecto) notFound();
   if (!etapaAlcanzada("formulacion", proyecto.estado)) redirect(rutaProyecto(proyecto));
+  const analisis = await obtenerAnalisisEconomico(vistaModelo);
 
   const catalogo = catalogoDe(proyecto);
   const radicado = proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo ? { ...catalogo, radicadoEn: proyecto.radicadoEn } : null;
@@ -75,6 +78,7 @@ async function Formulacion({ params }: { params: PageProps<"/proyectos/[id]/form
         descripcion="El proyecto como datos: identificación, sitios y cadena de valor, cada cifra con su respaldo. Sale de la idea aprobada, los árboles del documento técnico y el presupuesto."
       >
         <PanelModeloMga proyectoId={proyecto.id} vista={vistaModelo} editable={modeloEditableEn(proyecto.estado)} />
+        <PanelEvaluacionEconomica vista={vistaModelo} analisis={analisis} editable={modeloEditableEn(proyecto.estado)} />
         {proyecto.modalidad === "oxi_reconstruccion" && <AfectacionesOxiR vista={vistaModelo} editable={modeloEditableEn(proyecto.estado)} />}
       </SeccionEtapa>
       {insumosRadicacion && (

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { modeloCoherente } from "@test/fixtures/modelo-mga";
+import { financiado, modeloCoherente as coherente } from "@test/fixtures/modelo-mga";
 import type { Presupuesto } from "@/db/schema";
 import { queFalta, type InsumosQueFalta } from "./que-falta";
+
+/** El modelo coherente, financiado con el total del presupuesto de las pruebas. */
+const modeloCoherente = () => financiado(coherente(), presupuesto);
 
 const presupuesto: Presupuesto = {
   componentes: [

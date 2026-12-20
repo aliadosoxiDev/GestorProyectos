@@ -26,6 +26,7 @@ export * from "./presupuestos";
 export * from "./modelos-mga";
 export * from "./radicacion";
 export * from "./catalogo-dnp";
+export * from "./parametros-evaluacion";
 export * from "./conversaciones";
 export * from "./biblioteca";
 export * from "./criterios";

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BloqueDocumento, DatosDocumento, DocumentoTecnico } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { cronogramaCompleto, partida, presupuestoCompleto } from "@test/fixtures/presupuesto";
-import { modeloCoherente } from "@test/fixtures/modelo-mga";
+import { financiado, modeloCoherente } from "@test/fixtures/modelo-mga";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
 import { pesos } from "@/features/presupuesto/domain/pesos";
 import { revisarFuentes } from "./domain/fuentes";
@@ -288,5 +288,43 @@ describe("conVistas", () => {
     const partidas = Array.from({ length: 8 }, (_, i) => partida({ id: `p${i}`, concepto: `Ítem ${i + 1}`, valorUnitario: null }));
     const [vacio] = conVistas({ ...salida, vacios: [] }, { ...datos, presupuesto: { ...presupuestoCompleto, componentes: [{ id: "c1", nombre: "A", partidas }] } }).vacios;
     expect(vacio).toContain("8 ítems del presupuesto (Ítem 1, Ítem 2, Ítem 3, Ítem 4, Ítem 5 y 3 otros)");
+  });
+});
+
+describe("evaluación económica y financiación", () => {
+  const parametros = { codigo: "prueba", nombre: "De prueba", tasaDescuento: 0.09, rpcEstandar: 0.8, fuente: "Prueba" };
+  const evaluado = (): ModeloMga => {
+    const m = financiado(modeloCompleto(), presupuestoCompleto);
+    m.evaluacion = { metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 5, parametros: "prueba" };
+    return m;
+  };
+
+  it("salen cuando el código puede calcular la evaluación y hay fuentes", () => {
+    const disponibles = vistasDisponibles({ ...datos, modelo: evaluado(), parametros });
+    expect(disponibles.slice(-2)).toEqual(["evaluacion", "financiacion"]);
+    expect(vistasDisponibles({ ...datos, modelo: evaluado() })).not.toContain("evaluacion");
+  });
+
+  it("la evaluación lleva el flujo, los indicadores, la sensibilidad y los parámetros con su fuente", () => {
+    const bloques = tablasVista("evaluacion", { ...datos, modelo: evaluado(), parametros });
+    expect(titulos(bloques)).toEqual(["Flujo económico a precios cuenta", "Indicadores de decisión", "Análisis de sensibilidad", "parrafo"]);
+    const indicadores = bloques[1] as Tabla;
+    expect(indicadores.filas.map((f) => f[0])).toContain("Costo por beneficiario");
+    expect(indicadores.filas.find((f) => f[0] === "Tasa social de descuento")?.[1]).toBe("9 %");
+    expect((bloques[3] as { texto: string }).texto).toBe("Parámetros: De prueba. Fuente: Prueba.");
+  });
+
+  it("las fuentes de financiación van por vigencia con su respaldo, y pasan la revisión de fuentes", () => {
+    const [tabla] = tablasVista("financiacion", { ...datos, modelo: evaluado() }) as Tabla[];
+    expect(tabla.filas[0]).toEqual(["2027", "Contribuyente", "Obras por impuestos", pesos(calcularPresupuesto(presupuestoCompleto).total), "Confirmado por el equipo"]);
+    const documento: DocumentoTecnico = {
+      nombreCorto: "",
+      duracionMeses: null,
+      capitulos: [{ id: "presupuesto", bloques: [tabla, ...tablasVista("evaluacion", { ...datos, modelo: evaluado(), parametros })], apartados: [] }],
+      arbolProblemas: null,
+      arbolObjetivos: null,
+      vacios: [],
+    };
+    expect(revisarFuentes(documento, [])).toEqual([]);
   });
 });

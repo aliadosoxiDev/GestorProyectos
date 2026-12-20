@@ -47,6 +47,10 @@ const CAPITULO: Record<CodigoCoherencia, string> = {
   sin_operacion: "sostenibilidad",
   operacion_sin_costo: "sostenibilidad",
   beneficio_sin_cifras: "sostenibilidad",
+  fuente_sin_valor: "presupuesto",
+  metas_vigencia_no_cuadran: "resultados",
+  focalizacion_sin_cifra: "poblacion",
+  focalizacion_supera_objetivo: "poblacion",
 };
 
 export function observacionesDelModelo(observaciones: readonly ObservacionModelo[]): ObservacionFormulacion[] {

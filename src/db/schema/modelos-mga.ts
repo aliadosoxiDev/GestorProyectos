@@ -177,6 +177,38 @@ export type BeneficioMga = {
 };
 
 /**
+ * Cómo se evalúa el proyecto: el método, el horizonte y los parámetros del DNP
+ * con que se calcula. El flujo económico y los indicadores no se guardan: los
+ * calcula el código con el presupuesto, el cronograma, la operación y los
+ * beneficios (`features/evaluacion-economica`). Null mientras nadie lo fije.
+ */
+export type EvaluacionMga = {
+  metodo: "costo_beneficio" | "costo_eficiencia" | null;
+  /** El año de la primera inversión: el año 0 del flujo. */
+  anioInicio: number | null;
+  /** Años que se evalúan después del año 0. */
+  horizonteAnios: number | null;
+  /** El código de `parametros_evaluacion` con que se calcula. */
+  parametros: string | null;
+};
+
+/** Cuánto aporta una fuente en una vigencia. Todas juntas suman el valor total del proyecto. */
+export type FuenteFinanciacionMga = {
+  id: string;
+  tipo: "oxi" | "entidad_territorial" | "otra";
+  /** Quién aporta: el contribuyente, la entidad territorial u otra. */
+  entidad: string;
+  vigencia: number;
+  valor: Dato<number>;
+};
+
+/** Cuántos beneficiarios de una categoría de focalización (víctimas, mujeres, grupos étnicos...). */
+export type FocalizacionMga = { id: string; categoria: string; beneficiarios: Dato<number> };
+
+/** Cuánto de la meta de un indicador se cumple en una vigencia. Sumadas dan la meta del indicador. */
+export type MetaVigenciaMga = { indicadorId: string; vigencia: number; meta: number };
+
+/**
  * El proyecto de inversión como datos, con la estructura de la MGA. Los
  * agentes proponen cambios, una persona los acepta cuando hace falta, el
  * código calcula y comprueba, y los documentos se generan desde aquí (ver
@@ -210,6 +242,12 @@ export type ModeloMga = {
     /** Null mientras nadie diga quién opera y mantiene lo que deja el proyecto. */
     operacion: OperacionMga | null;
     beneficios: BeneficioMga[];
+  };
+  evaluacion: EvaluacionMga;
+  programacion: {
+    metasPorVigencia: MetaVigenciaMga[];
+    fuentes: FuenteFinanciacionMga[];
+    focalizacion: FocalizacionMga[];
   };
 };
 

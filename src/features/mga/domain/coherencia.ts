@@ -50,7 +50,11 @@ export type CodigoCoherencia =
   | "riesgo_sin_mitigacion"
   | "sin_operacion"
   | "operacion_sin_costo"
-  | "beneficio_sin_cifras";
+  | "beneficio_sin_cifras"
+  | "fuente_sin_valor"
+  | "metas_vigencia_no_cuadran"
+  | "focalizacion_sin_cifra"
+  | "focalizacion_supera_objetivo";
 
 /** Un producto del catálogo del DNP con sus indicadores, como lo consulta `obtenerProductosDnp`. */
 export type ProductoDnp = {
@@ -98,6 +102,7 @@ export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherenci
     ...sitios(modelo, contexto),
     ...poblacion(modelo),
     ...preparacion(modelo),
+    ...programacion(modelo),
   ];
   return observaciones.sort((a, b) => ORDEN[a.severidad] - ORDEN[b.severidad]);
 }
@@ -330,6 +335,55 @@ function preparacion({ preparacion: prep }: ModeloMga): ObservacionModelo[] {
   for (const b of prep.beneficios) {
     if (b.serie.length === 0 || b.serie.some((s) => s.cantidad.valor === null || s.valorUnitario.valor === null)) {
       resultado.push(obs("beneficio_sin_cifras", "baja", `El beneficio "${b.descripcion}" no tiene cantidad y valor en todos sus años.`, "Fijar la cantidad y el valor unitario de cada año.", b.id));
+    }
+  }
+  return resultado;
+}
+
+/**
+ * La programación (fase 7): las metas por vigencia suman la meta del
+ * indicador, cada fuente dice cuánto aporta y ninguna categoría de
+ * focalización pasa de la población objetivo. Que las fuentes sumen el valor
+ * total del proyecto lo revisa `features/evaluacion-economica`, que calcula el
+ * presupuesto. Como la preparación, avisa y no bloquea.
+ */
+function programacion({ programacion: prog, preparacion: prep, identificacion: ident }: ModeloMga): ObservacionModelo[] {
+  const resultado: ObservacionModelo[] = [];
+  for (const f of prog.fuentes) {
+    if (f.valor.valor === null) {
+      resultado.push(obs("fuente_sin_valor", "baja", `La fuente "${f.entidad}" de ${f.vigencia} no dice cuánto aporta.`, "Fijar su aporte en pesos.", f.id));
+    }
+  }
+  for (const i of prep.productos.flatMap((p) => p.indicadores)) {
+    const metas = prog.metasPorVigencia.filter((m) => m.indicadorId === i.id);
+    if (metas.length === 0 || i.meta.valor === null) continue;
+    const suma = metas.reduce((a, m) => a + m.meta, 0);
+    if (Math.abs(suma - i.meta.valor) > 1e-6) {
+      resultado.push(
+        obs(
+          "metas_vigencia_no_cuadran",
+          "media",
+          `Las metas por vigencia de "${i.nombre}" suman ${cifra(suma)} y la meta del indicador es ${cifra(i.meta.valor)}.`,
+          "Ajustar las metas por vigencia o la meta del indicador.",
+          i.id,
+        ),
+      );
+    }
+  }
+  const objetivo = ident.poblacion.objetivo.valor;
+  for (const f of prog.focalizacion) {
+    if (f.beneficiarios.valor === null) {
+      resultado.push(obs("focalizacion_sin_cifra", "baja", `La focalización "${f.categoria}" no tiene beneficiarios.`, "Fijar cuántos beneficiarios son de esa categoría.", f.id));
+    } else if (objetivo !== null && f.beneficiarios.valor > objetivo) {
+      resultado.push(
+        obs(
+          "focalizacion_supera_objetivo",
+          "media",
+          `La focalización "${f.categoria}" (${cifra(f.beneficiarios.valor)}) pasa de la población objetivo (${cifra(objetivo)}).`,
+          "Una categoría de focalización es parte de la población objetivo. Revisar las dos cifras.",
+          f.id,
+        ),
+      );
     }
   }
   return resultado;

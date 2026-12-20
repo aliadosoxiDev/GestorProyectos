@@ -1,4 +1,6 @@
 import { AfectacionesOxiR } from "@/features/radicacion/components/afectaciones-oxi-r";
+import { PanelEvaluacionEconomica } from "@/features/evaluacion-economica/components/panel-evaluacion";
+import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server/obtener-analisis";
 import { PanelModeloMga } from "@/features/mga/components/panel-modelo-mga";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
@@ -43,6 +45,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
 
   const evaluacion = proyecto.evaluaciones[0];
   const [vista, vistaModelo] = await Promise.all([obtenerVistaPresupuesto(proyecto.id), obtenerVistaModelo(proyecto.id)]);
+  const analisis = await obtenerAnalisisEconomico(vistaModelo);
   // Una corrida de Hugo que se perdió se muestra como fallida, y no refresca la página para siempre.
   const vistaPresupuesto = { ...vista, fila: conEstadoVigente(vista.fila, new Date()) };
   const armandoPresupuesto = vistaPresupuesto.fila?.estado === "armando";
@@ -103,6 +106,7 @@ async function Estructuracion({ params }: { params: PageProps<"/proyectos/[id]/e
             vista={vistaModelo}
             editable={modeloEditableEn(proyecto.estado)}
           />
+        <PanelEvaluacionEconomica vista={vistaModelo} analisis={analisis} editable={modeloEditableEn(proyecto.estado)} />
         {proyecto.modalidad === "oxi_reconstruccion" && <AfectacionesOxiR vista={vistaModelo} editable={modeloEditableEn(proyecto.estado)} />}
         </SeccionEtapa>
       </div>

@@ -10,6 +10,9 @@ import { operarModelo } from "@/features/mga/operar";
 import { NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
 import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
 import { textoModelo } from "@/features/mga/texto-agentes";
+import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
+import { analizarProyecto } from "@/features/evaluacion-economica/domain/analisis";
+import { textoEvaluacion } from "@/features/evaluacion-economica/texto-agentes";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { motivoProyectoCerrado } from "../domain/fases";
@@ -23,7 +26,9 @@ export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol 
 - La preparación también va con cambiarModeloMga: las alternativas (la del proyecto y las descartadas con su motivo), las necesidades con los años de su serie, los riesgos (del objetivo general, de un producto o de una actividad, con tipo, probabilidad e impacto de 1 a 5, efectos y mitigación), quién opera y mantiene, y los beneficios con sus años. Los riesgos son propios del proyecto, no genéricos: salen del expediente, del territorio y de las actividades. El documento técnico y la plantilla MGA toman los riesgos y las alternativas del modelo.
 - Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador, costo de una alternativa descartada, costo anual de operación, oferta y demanda de un año, cantidad y valor unitario de un beneficio en un año) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el hilo ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
 - Lo que el equipo confirmó o tiene fuente no lo cambias por tu cuenta: si encuentras otra cifra, cuéntale la diferencia con los dos documentos y que decida.
-- Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.`;
+- Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.
+- La evaluación económica y la programación también van con cambiarModeloMga: el método (costo-beneficio o costo-eficiencia), el año 0, el horizonte y los parámetros del DNP (op evaluacion), las fuentes de financiación por vigencia, las categorías de focalización y las metas de cada indicador por vigencia (op metaVigencia). Sus cifras (el aporte de una fuente, los beneficiarios de una focalización) van con fijarDatoModelo.
+- El flujo económico, el valor presente neto, la tasa interna de retorno, la relación beneficio costo, el costo anual equivalente, la sensibilidad, la regionalización y si las fuentes suman el total los calcula el código: los ves abajo en EVALUACIÓN ECONÓMICA. Nunca los calcules ni los estimes tú: explícalos y di qué falta para que el código los calcule. Los parámetros del DNP no los inventes: si no hay ninguno cargado, dilo y que el equipo los cargue con su fuente. El método lo elige el equipo: propón uno con su razón y espera que lo confirme.`;
 
 /** Cuántas operaciones puede pedir Hugo en una llamada. */
 const MAX_OPERACIONES = 25;
@@ -38,10 +43,22 @@ async function coherenciaDe(modelo: ModeloMga, contexto: ContextoFase) {
   });
 }
 
-/** El modelo como lo lee Hugo en el contexto, con su coherencia. */
+/** La evaluación económica y la financiación que calcula el código, como las lee Hugo. Vacío sin modelo. */
+async function evaluacionDe(modelo: ModeloMga | null, contexto: ContextoFase): Promise<string> {
+  if (!modelo) return "";
+  const analisis = analizarProyecto({
+    modelo,
+    presupuesto: contexto.presupuesto?.presupuesto ?? null,
+    cronograma: contexto.presupuesto?.presupuesto ? (contexto.presupuesto.cronograma ?? null) : null,
+    disponibles: await listarParametrosEvaluacion(),
+  });
+  return `\n\n${textoEvaluacion(analisis)}`;
+}
+
+/** El modelo como lo lee Hugo en el contexto, con su coherencia, su evaluación económica y su financiación. */
 export async function seccionModelo(contexto: ContextoFase): Promise<string> {
   const modelo = contexto.modelo?.modelo ?? null;
-  return textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []);
+  return textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) + (await evaluacionDe(modelo, contexto));
 }
 
 /**
@@ -100,13 +117,13 @@ export function herramientasModelo({
       inputSchema: z.object({}),
       execute: async () => {
         const modelo = ediciones.modelo(proyectoId) ?? leido;
-        return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) };
+        return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) + (await evaluacionDe(modelo, contexto)) };
       },
     }),
 
     cambiarModeloMga: tool({
       description:
-        "Cambia la estructura o los textos del modelo MGA: problema central, objetivo general, descripción de la población, causas y efectos, objetivos específicos y las causas que atienden, sitios, productos (objetivo, código DNP, unidad, sitios, componente del presupuesto), indicadores, actividades, alineación, alternativas, necesidades, riesgos, operación y mantenimiento (op operacion) y beneficios. " +
+        "Cambia la estructura o los textos del modelo MGA: problema central, objetivo general, descripción de la población, causas y efectos, objetivos específicos y las causas que atienden, sitios, productos (objetivo, código DNP, unidad, sitios, componente del presupuesto), indicadores, actividades, alineación, alternativas, necesidades, riesgos, operación y mantenimiento (op operacion), beneficios, la evaluación (op evaluacion: método, año 0, horizonte y parámetros), las fuentes de financiación, la focalización y las metas por vigencia de un indicador (op metaVigencia, meta null la quita). " +
         "Elegir una alternativa (seleccionada true) deja las otras sin elegir. Los años de una necesidad o un beneficio se cambian con `anios`: los que siguen conservan sus cifras. Quitar un producto o una actividad se lleva sus riesgos, y la operación se quita con quitar y el id \"operacion\". " +
         "Pasa las operaciones en orden: se aplican todas o ninguna. Usa los ids del modelo. Al agregar, devuelve los ids nuevos en `nuevos`, en el orden de las operaciones que agregan. " +
         "Quitar una causa directa se lleva sus indirectas, y quitar un objetivo deja sus productos sin objetivo. Las cifras van con fijarDatoModelo.",
@@ -120,7 +137,7 @@ export function herramientasModelo({
 
     fijarDatoModelo: tool({
       description:
-        "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio), la meta de un indicador (con el id del indicador), el costo de una alternativa que no se eligió, el costo anual de operación, la oferta o la demanda de una necesidad en un año, o la cantidad o el valor unitario de un beneficio en un año (con el id y el año). " +
+        "Fija una cifra del modelo MGA con su respaldo: la magnitud del problema (cantidad, unidad y año), la población afectada u objetivo, los beneficiarios de un sitio (con el id del sitio), la meta de un indicador (con el id del indicador), el costo de una alternativa que no se eligió, el costo anual de operación, la oferta o la demanda de una necesidad en un año, la cantidad o el valor unitario de un beneficio en un año (con el id y el año), el aporte de una fuente de financiación o los beneficiarios de una categoría de focalización (con su id). " +
         "Con `cita` (documento y frase literal de leerDocumentoExpediente en este turno, que traiga el número) queda con fuente. Con `dichoPorEquipo` queda confirmada por quien la dijo en el hilo. Sin ninguna, queda sin respaldo con tu `nota`. " +
         "`valor` null la deja vacía. Lo confirmado o con fuente no se cambia a otro valor salvo que el equipo lo diga.",
       inputSchema: z.object({

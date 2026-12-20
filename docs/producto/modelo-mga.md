@@ -1,9 +1,10 @@
 # Modelo MGA: el proyecto como datos
 
 El modelo MGA guarda el proyecto de inversión con la estructura de la MGA y no como prosa:
-identificación, sitios de intervención, cadena de valor y preparación (alternativas, oferta y
-demanda, riesgos, operación y beneficios), con un id estable por elemento y el respaldo de cada
-cifra. Es la base sobre la que las fases siguientes del
+identificación, sitios de intervención, cadena de valor, preparación (alternativas, oferta y
+demanda, riesgos, operación y beneficios), evaluación y programación (método, fuentes de
+financiación, focalización y metas por vigencia), con un id estable por elemento y el respaldo de
+cada cifra. Es la base sobre la que las fases siguientes del
 [plan del modelo central MGA](../planes/2026-12-modelo-central-mga.md) montan las comprobaciones de
 coherencia, el trabajo de Hugo y los documentos generados. Las comprobaciones de coherencia y la
 elegibilidad del régimen están desde la fase 2. Desde la fase 3, Hugo lo cambia desde los hilos
@@ -20,13 +21,17 @@ Una fila por proyecto en `modelos_mga` (`db/schema/modelos-mga.ts`), con el mode
 | Sitios | Sedes o sitios de intervención con municipio, código oficial, coordenadas y beneficiarios |
 | Cadena de valor | Productos con el objetivo que atienden, el componente del presupuesto que los costea, sus sitios, indicadores y actividades |
 | Preparación | Alternativas (la del proyecto y las descartadas, con su motivo), necesidades con oferta y demanda por año, riesgos del objetivo general, de un producto o de una actividad, quién opera y mantiene con su costo anual, y beneficios, costos evitados o ingresos por año |
+| Evaluación | El método (costo-beneficio o costo-eficiencia), el año 0, el horizonte en años y el código de los parámetros del DNP con que se calcula |
+| Programación | Fuentes de financiación por vigencia con su aporte, categorías de focalización con sus beneficiarios y la meta de cada indicador por vigencia |
 
-Cada cifra (magnitud del problema, población, beneficiarios, metas y las de la preparación) lleva su respaldo: **con
+Cada cifra (magnitud del problema, población, beneficiarios, metas, las de la preparación, el aporte de cada fuente y los beneficiarios de cada focalización) lleva su respaldo: **con
 fuente** (cita verificada a un documento del expediente), **confirmado** (lo fijó una persona) o
 **sin respaldo**. El panel lo muestra con un punto de color junto al dato.
 
-Lo que se calcula no se guarda: valor total, árboles, regionalización, costos por beneficiario y
-el déficit de cada año (demanda menos oferta). El costo de la alternativa del proyecto es el total
+Lo que se calcula no se guarda: valor total, árboles, regionalización, costos por beneficiario,
+el déficit de cada año (demanda menos oferta), el flujo económico y los indicadores de decisión.
+Las metas por vigencia son números sin respaldo propio: reparten la meta del indicador, que sí lo
+lleva. El costo de la alternativa del proyecto es el total
 del presupuesto: el modelo solo guarda el de las descartadas, para compararlas.
 
 ## Cómo se arma
@@ -42,6 +47,7 @@ del presupuesto: el modelo solo guarda el de las descartadas, para compararlas.
 | Productos | Un producto por componente del presupuesto, con las actividades del cronograma de ese componente. Sin presupuesto, los productos de la idea |
 | Alternativas | La de la idea aprobada, con el nombre de la idea, como la del proyecto |
 | Necesidades, riesgos, operación y beneficios | Ninguna fuente: empiezan vacíos y los llenan el equipo o Hugo |
+| Evaluación y programación | Ninguna fuente: empiezan sin fijar y vacías |
 
 Los textos llegan sin las referencias a fuentes del perfil ("[1]", "[1, 3]"), que en el modelo no llevan a ningún lado (`sinCitas`). Las relaciones solo se atan cuando no hay duda: un objetivo atiende la causa directa de su misma
 posición si hay tantos objetivos como causas directas, un producto atiende el objetivo de su
@@ -53,8 +59,9 @@ Volver a armar conserva los ids de lo que sigue (por texto, municipio, component
 cronograma) y lo editado que sigue teniendo sentido (`conservarEdiciones`): las cifras con fuente o
 confirmadas, los sitios de los municipios que siguen en el proyecto, las causas que atiende cada
 objetivo, de cada producto su objetivo, código, unidad, sitios, indicadores y las actividades que
-no salen del cronograma, y la preparación entera salvo los riesgos de un producto o una actividad
-que ya no está. Si había alternativas, la de la idea no se agrega otra vez. Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, por
+no salen del cronograma, la preparación entera salvo los riesgos de un producto o una actividad
+que ya no está, y la evaluación y la programación salvo las metas por vigencia de un indicador que
+ya no está. Si había alternativas, la de la idea no se agrega otra vez. Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, por
 ejemplo) no sigue. El panel avisa cuando la idea, el documento técnico o el presupuesto cambiaron
 después del último armado.
 
@@ -100,6 +107,17 @@ tenía dónde ponerla:
 | Proyecto con productos y sin quien opere y mantenga | media |
 | Alternativa descartada sin costo o sin motivo, ningún riesgo del objetivo general, operación sin costo anual, beneficio sin cifras en todos sus años | baja |
 
+La programación también avisa y no bloquea:
+
+| Comprobación | Severidad |
+|---|---|
+| Las metas por vigencia de un indicador no suman su meta | media |
+| Una categoría de focalización pasa de la población objetivo | media |
+| Fuente sin aporte, focalización sin beneficiarios | baja |
+
+Que las fuentes sumen el valor total del proyecto no es una observación de coherencia: lo revisa el
+control de [evaluación y financiación](#evaluación-económica-y-programación), que calcula el presupuesto.
+
 Con el catálogo del DNP se suman las de código: producto sin código (media), código que no existe
 (alta), producto que ya no está vigente (media), indicador sin código o que no es de su producto
 (media) y producto sin su indicador principal (media). Las observaciones entran en los controles de
@@ -108,7 +126,8 @@ observación grave el proyecto no se declara listo. A su lado, **Cifras clave de
 respaldo** bloquea mientras falte la magnitud del problema, la población afectada u objetivo, los
 beneficiarios de un sitio o la meta de un indicador, o alguna esté sin respaldo. Las dos llevan
 **Pedirle a Hugo**. Las cifras de la preparación no entran en ese control: sus faltas las marca la
-coherencia, y respaldar los supuestos de la evaluación económica es un control de la fase 7.
+coherencia, y los supuestos que entran al flujo económico los exige el control de
+[evaluación y financiación](#evaluación-económica-y-programación).
 
 ## Hugo sobre el modelo
 
@@ -118,7 +137,7 @@ coherencia, y lo cambia con tres herramientas (`features/agentes/server/agente-m
 | Herramienta | Qué hace |
 |---|---|
 | `leerModeloMga` | El modelo como va en el turno, con los cambios que Hugo ya hizo |
-| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores, actividades, alternativas, necesidades, riesgos, operación y beneficios |
+| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores, actividades, alternativas, necesidades, riesgos, operación y beneficios, y la evaluación, las fuentes, la focalización y las metas por vigencia |
 | `fijarDatoModelo` | Fija una cifra con su respaldo |
 
 Las operaciones (`features/mga/domain/operaciones.ts`) son las mismas que usará el panel. Se
@@ -212,12 +231,74 @@ Un fallo al tomarla queda en el registro y no deshace el cambio de estado.
   involucrados, cadena de valor, riesgos, operación y mantenimiento y productos, los árboles y las cifras de la prosa salen del modelo al armar el PDF (ver
   [Formulación](formulacion.md#documento-al-día-con-los-datos)). Un cambio en el modelo pone al día
   el documento en revisión, y las observaciones de coherencia entran en su dictamen.
+- **Evaluación y financiación.** Cuando el código puede calcular la evaluación, el capítulo de
+  alternativas lleva el flujo a precios cuenta, los indicadores de decisión, la sensibilidad y los
+  parámetros con su fuente. Con fuentes en el modelo, el capítulo de presupuesto lleva las fuentes
+  de financiación por vigencia. Las dos tablas se resuelven con los datos al armar el PDF, como las
+  demás.
 - **Plantilla de requerimientos MGA.** Al llenarla, el código escribe con el modelo las hojas de
   problemática, participantes, población, objetivos, cadena de valor, alternativa y riesgos encima
   de lo que haya puesto Hugo (`features/formatos/domain/plantilla-mga.ts`). Lo que no cabe en las casillas de la
   plantilla va a los pendientes del formato. Ver [Formatos](formatos.md). La hoja Riesgos lleva los
   del objetivo general, los de los tres primeros productos de la cadena de valor y los de las dos
-  primeras actividades con riesgos. Las hojas de necesidades y de beneficios no se escriben todavía.
+  primeras actividades con riesgos. Las hojas de necesidades, de beneficios y de evaluación no se
+  escriben todavía: no tenemos sus celdas verificadas contra el original de la ART.
+
+## Evaluación económica y programación
+
+La evaluación económica la calcula el código (`features/evaluacion-economica/domain/flujo.ts`), no
+un modelo de lenguaje, con lo que ya está en el modelo y el presupuesto. Nada de esto se guarda:
+cambia una cifra y el resultado cambia con ella.
+
+| Del flujo | Sale de |
+|---|---|
+| Inversión | El total del presupuesto, repartido por partes iguales en los meses del cronograma. El año 0 son los doce primeros meses desde la primera actividad. Sin cronograma, toda va en el año 0 |
+| Operación y mantenimiento | El costo anual de la operación, cada año después del último año de inversión hasta el horizonte |
+| Beneficios | Cantidad por valor unitario de cada beneficio, costo evitado o ingreso, en el año que dice su serie. Lo que cae fuera del horizonte no entra y se avisa |
+| Precios cuenta | Todo el flujo por la razón precio cuenta estándar de los parámetros elegidos |
+
+Con el flujo calcula el valor presente de los costos, el costo anual equivalente y el costo por
+persona de la población objetivo. En costo-beneficio suma el valor presente de los beneficios, el
+valor presente neto, la tasa interna de retorno (si el flujo cambia de signo) y la relación
+beneficio costo. La sensibilidad repite el cálculo con los costos 10 % más altos y, en
+costo-beneficio, con los beneficios 10 % más bajos y con los dos. Si falta algo (el método, el
+horizonte, el año 0 en costo-beneficio, los parámetros, el total del presupuesto, el costo de
+operación, la población objetivo en costo-eficiencia o los beneficios del horizonte), no calcula y
+dice qué falta.
+
+**Parámetros del DNP.** La tasa social de descuento y la razón precio cuenta están en
+`parametros_evaluacion` (`db/schema/parametros-evaluacion.ts`), cada fila con su fuente y su
+vigencia, y el modelo nombra la que usa por su código. Se cargan desde
+`contenido/parametros-evaluacion.json` con `pnpm db:seed` (y `pnpm db:seed:prod`), y una fila
+cargada no cambia: para otros valores se carga un código nuevo. El archivo está vacío hasta que el
+equipo confirme cuáles rigen. Mientras no haya ninguno la evaluación se muestra como pendiente y no
+se exige para radicar.
+
+**Financiación y regionalización** (`features/evaluacion-economica/domain/programacion.ts`). Las
+fuentes cuadran cuando todas dicen cuánto aportan y suman el total del presupuesto, con un peso de
+tolerancia. La regionalización reparte cada partida entre los municipios de sus sitios en
+proporción a la [distribución](#afectaciones-oxi-r) de sus cantidades. Una partida sin repartir va
+al municipio de los sitios de su producto cuando es uno solo. Lo demás queda sin regionalizar, y los
+costos transversales y financieros van aparte porque no hay una regla de reparto, salvo que todo lo
+directo caiga en un mismo municipio.
+
+**Dónde se ve.** En la tarjeta **Evaluación económica y programación**, debajo del modelo, en
+Estructuración y en Formulación. El equipo elige ahí el método, el año 0, el horizonte y los
+parámetros, agrega las fuentes y la focalización con sus cifras y su respaldo, y reparte la meta de
+cada indicador entre las vigencias de las fuentes y el año 0. Hugo la lee en su contexto con lo que
+calcula el código y la cambia con `cambiarModeloMga` y `fijarDatoModelo`. No calcula ni estima los
+indicadores, y no inventa parámetros.
+
+**Control de radicación.** **Evaluación económica y fuentes de financiación** bloquea si las
+fuentes no suman el total o alguna no dice cuánto aporta. Con parámetros cargados también bloquea si
+la evaluación no se calcula o si un supuesto del flujo no tiene respaldo (el costo anual de operación
+y, en costo-beneficio, las cifras de los beneficios del horizonte). Lleva **Pedirle a Hugo** y entra
+en `queFalta`.
+
+**Límites.** Una sola razón precio cuenta para todo el flujo: el presupuesto no clasifica las
+partidas por tipo de insumo (mano de obra calificada, bienes importados) y aplicar razones por
+insumo exige esa clasificación. La inversión se reparte por partes iguales en los meses del
+cronograma y no por el costo de cada actividad. No hay valor de salvamento.
 
 ## Dónde se ve
 

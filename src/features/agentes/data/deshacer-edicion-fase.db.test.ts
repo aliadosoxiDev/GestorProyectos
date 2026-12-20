@@ -200,6 +200,8 @@ describe("cambios de Hugo en su sitio contra Postgres", () => {
       },
       sitios: [],
       preparacion: { productos: [], necesidades: [], alternativas: [], riesgos: [], operacion: null, beneficios: [] },
+      evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
+      programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
     });
     const fuentes = { ideacionId: null, formulacionId: null, presupuestoVersion: null };
     await db.insert(modelosMga).values({ proyectoId, modelo: modelo("Viejo"), fuentes, version: 2 });

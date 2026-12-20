@@ -1,7 +1,7 @@
 import type { Dato, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 import type { ObservacionModelo } from "./domain/coherencia";
-import { valorTexto, type ValorMagnitud } from "./domain/operaciones";
+import { NOMBRE_METODO, valorTexto, type ValorMagnitud } from "./domain/operaciones";
 
 /**
  * El modelo MGA como lo lee Hugo: cada elemento con su id entre corchetes para
@@ -51,6 +51,7 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
   }
 
   lineas.push(...textoPreparacion(preparacion));
+  lineas.push(...textoProgramacion(modelo));
 
   lineas.push(
     observaciones.length === 0
@@ -104,6 +105,28 @@ function textoPreparacion(prep: ModeloMga["preparacion"]): string[] {
     lineas.push(`- [${b.id}] ${NOMBRE_BENEFICIO[b.tipo]}: ${b.descripcion}${b.unidad ? `, en ${b.unidad}` : ", sin unidad"}`);
     for (const s of b.serie) lineas.push(`  - ${s.anio}: cantidad ${dato(s.cantidad)}, valor unitario ${dato(s.valorUnitario)}`);
   }
+  return lineas;
+}
+
+const NOMBRE_TIPO_FUENTE = { oxi: "obras por impuestos", entidad_territorial: "entidad territorial", otra: "otra" } as const;
+
+/** Cómo se evalúa, las fuentes, la focalización y las metas por vigencia. El flujo y los indicadores los calcula el código aparte. */
+function textoProgramacion({ evaluacion: ev, programacion: prog, preparacion }: ModeloMga): string[] {
+  const lineas: string[] = [
+    `Evaluación económica: método ${ev.metodo ? NOMBRE_METODO[ev.metodo] : "sin fijar"}, año 0 ${ev.anioInicio ?? "sin fijar"}, horizonte ${
+      ev.horizonteAnios === null ? "sin fijar" : `${ev.horizonteAnios} años`
+    }, parámetros del DNP ${ev.parametros ?? "sin elegir"}.`,
+  ];
+  lineas.push("Fuentes de financiación (deben sumar el valor total del proyecto):");
+  if (prog.fuentes.length === 0) lineas.push("- (ninguna)");
+  for (const f of prog.fuentes) lineas.push(`- [${f.id}] ${f.entidad} (${NOMBRE_TIPO_FUENTE[f.tipo]}), vigencia ${f.vigencia}: ${dato(f.valor)}`);
+  lineas.push("Focalización:");
+  if (prog.focalizacion.length === 0) lineas.push("- (ninguna)");
+  for (const f of prog.focalizacion) lineas.push(`- [${f.id}] ${f.categoria}: ${dato(f.beneficiarios)}`);
+  const indicadores = new Map(preparacion.productos.flatMap((p) => p.indicadores.map((i) => [i.id, i.nombre])));
+  lineas.push("Metas por vigencia:");
+  if (prog.metasPorVigencia.length === 0) lineas.push("- (ninguna)");
+  for (const m of prog.metasPorVigencia) lineas.push(`- Indicador [${m.indicadorId}] ${indicadores.get(m.indicadorId) ?? ""}, ${m.vigencia}: ${valorTexto(m.meta)}`);
   return lineas;
 }
 

@@ -157,6 +157,30 @@ export const modeloMgaSchema = z.object({
       )
       .default([]),
   }),
+  // Con valor por defecto: un modelo de antes de la fase 7 (una foto, un deshacer) no los trae.
+  evaluacion: z
+    .object({
+      metodo: z.enum(["costo_beneficio", "costo_eficiencia"]).nullable(),
+      anioInicio: z.number().int().min(1990).max(2100).nullable(),
+      horizonteAnios: z.number().int().min(1).max(50).nullable(),
+      parametros: z.string().nullable(),
+    })
+    .default({ metodo: null, anioInicio: null, horizonteAnios: null, parametros: null }),
+  programacion: z
+    .object({
+      metasPorVigencia: z.array(z.object({ indicadorId: z.string(), vigencia: z.number().int(), meta: z.number() })),
+      fuentes: z.array(
+        z.object({
+          id: z.string(),
+          tipo: z.enum(["oxi", "entidad_territorial", "otra"]),
+          entidad: z.string(),
+          vigencia: z.number().int(),
+          valor: dato(z.number().nonnegative()),
+        }),
+      ),
+      focalizacion: z.array(z.object({ id: z.string(), categoria: z.string(), beneficiarios: dato(z.number().nonnegative()) })),
+    })
+    .default({ metasPorVigencia: [], fuentes: [], focalizacion: [] }),
 }) satisfies z.ZodType<ModeloMga, unknown>;
 
 const id = z.string().trim().min(1);
@@ -169,6 +193,7 @@ const anios = z.array(anio).max(30);
 const nivelRiesgo = z.enum(["proposito", "componente", "actividad"]);
 const tipoBeneficio = z.enum(["beneficio", "costo_evitado", "ingreso"]);
 const textoLargo = z.string().max(2000);
+const tipoFuente = z.enum(["oxi", "entidad_territorial", "otra"]);
 
 /**
  * Los cambios de estructura y de texto del modelo (`OperacionModelo` sin
@@ -238,6 +263,23 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("operacion"), responsable: textoCorto.optional(), descripcion: textoLargo.optional() }),
   z.object({ op: z.literal("agregarBeneficio"), tipo: tipoBeneficio, descripcion: textoCorto, unidad: z.string().max(80), anios }),
   z.object({ op: z.literal("cambiarBeneficio"), id, tipo: tipoBeneficio.optional(), descripcion: textoCorto.optional(), unidad: z.string().max(80).optional(), anios: anios.optional() }),
+  z.object({
+    op: z.literal("evaluacion"),
+    metodo: z.enum(["costo_beneficio", "costo_eficiencia"]).nullable().optional(),
+    anioInicio: anio.nullable().optional().describe("El año de la primera inversión: el año 0 del flujo."),
+    horizonteAnios: z.number().int().min(1).max(50).nullable().optional().describe("Años que se evalúan después del año 0."),
+    parametros: z.string().max(80).nullable().optional().describe("El código de los parámetros del DNP con que se calcula."),
+  }),
+  z.object({
+    op: z.literal("metaVigencia"),
+    indicadorId: id,
+    vigencia: anio,
+    meta: z.number().finite().nullable().describe("Null quita la meta de esa vigencia."),
+  }),
+  z.object({ op: z.literal("agregarFuente"), tipo: tipoFuente, entidad: textoCorto, vigencia: anio }),
+  z.object({ op: z.literal("cambiarFuente"), id, tipo: tipoFuente.optional(), entidad: textoCorto.optional(), vigencia: anio.optional() }),
+  z.object({ op: z.literal("agregarFocalizacion"), categoria: textoCorto }),
+  z.object({ op: z.literal("cambiarFocalizacion"), id, categoria: textoCorto }),
   z.object({ op: z.literal("quitar"), id }),
 ]);
 
@@ -254,6 +296,8 @@ export const rutaDatoSchema = z.discriminatedUnion("dato", [
   z.object({ dato: z.literal("costo_operacion") }),
   z.object({ dato: z.enum(["oferta", "demanda"]), id, anio }),
   z.object({ dato: z.enum(["beneficio_cantidad", "beneficio_valor"]), id, anio }),
+  z.object({ dato: z.literal("fuente"), id }),
+  z.object({ dato: z.literal("focalizacion"), id }),
 ]);
 
 /** El valor de una cifra: un número o, para la magnitud del problema, cantidad, unidad y año. */

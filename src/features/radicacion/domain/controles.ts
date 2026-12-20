@@ -20,6 +20,9 @@ import { revisarCoherencia, type ProductoDnp } from "@/features/mga/domain/coher
 import { citaVigente, type DocumentoMga } from "@/features/mga/domain/evidencia";
 import { datosDelModelo } from "@/features/mga/domain/operaciones";
 import { coberturaOxiR } from "./cobertura-oxi-r";
+import { analizarProyecto } from "@/features/evaluacion-economica/domain/analisis";
+import type { Parametros } from "@/features/evaluacion-economica/domain/flujo";
+import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { NOMBRE_EMISOR, observacionesPendientes } from "./observaciones";
 import { formatoDiaCorto } from "@/lib/formato";
 import { primeraEtapa } from "@/features/catalogos/exigencia-requisitos";
@@ -40,6 +43,7 @@ export type CodigoControl =
   | "modelo_mga"
   | "datos_respaldados"
   | "afectaciones"
+  | "evaluacion"
   | "observaciones";
 
 export type ControlRadicacion = {
@@ -108,6 +112,8 @@ export type InsumosRadicacion = {
   modelo: ModeloMga | null;
   /** Los productos del catálogo del DNP con los códigos que usa el modelo. */
   catalogoDnp: ReadonlyMap<string, ProductoDnp>;
+  /** Los parámetros del DNP cargados. Sin ninguno, la evaluación económica se muestra y no se exige. */
+  parametrosEvaluacion?: Parametros[];
   /** Las observaciones de la ART o del ministerio después de radicar. Sin ellas, el control no aparece. */
   observaciones?: { emisor: EmisorObservacion; plazo: string | null; respondidaEn: Date | null }[];
 };
@@ -124,6 +130,7 @@ export function revisarRadicacion(insumos: InsumosRadicacion): RevisionRadicacio
     controlModelo(insumos),
     controlDatos(insumos),
     ...(insumos.proyecto.modalidad === "oxi_reconstruccion" ? [controlAfectaciones(insumos)] : []),
+    controlEvaluacion(insumos),
     ...(insumos.observaciones?.length ? [controlObservaciones(insumos.observaciones)] : []),
   ];
   return { controles, bloqueos: controles.filter((c) => !c.cumple && !c.aviso) };
@@ -367,6 +374,56 @@ function controlDatos({ modelo, soportes }: InsumosRadicacion): ControlRadicacio
     resuelve: "El equipo con Confirmar o Buscar respaldo en la sección Modelo MGA, o Hugo con fijarDatoModelo citando el expediente.",
     pedido: PEDIDO_RESPALDO,
   };
+}
+
+/** Lo que se le pide a Hugo cuando la evaluación o la financiación no están completas. */
+export const PEDIDO_EVALUACION = "Revisa la evaluación económica y las fuentes de financiación del modelo MGA: qué falta para calcularla, qué supuestos no tienen respaldo y si las fuentes suman el total. Resuelve lo que puedas con el expediente y dime qué debe decidir el equipo.";
+
+/**
+ * Las fuentes de financiación suman el valor total del proyecto y la
+ * evaluación económica está calculada con sus supuestos respaldados (fase 7
+ * del plan del modelo MGA). Mientras no haya parámetros del DNP cargados, la
+ * evaluación no se exige: el control solo bloquea por las fuentes.
+ */
+function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: InsumosRadicacion): ControlRadicacion {
+  const codigo = "evaluacion";
+  const titulo = "Evaluación económica y fuentes de financiación";
+  const resuelve = "El equipo en Evaluación económica y programación, junto al modelo MGA, o Hugo con cambiarModeloMga y fijarDatoModelo.";
+  if (!modelo) return { codigo, titulo, cumple: false, detalle: "Sin modelo MGA no hay evaluación ni fuentes.", resuelve: "Armar el modelo primero." };
+  const disponibles = parametrosEvaluacion ?? [];
+  const { resultado, financiacion: f } = analizarProyecto({ modelo, presupuesto: presupuesto?.presupuesto ?? null, cronograma: presupuesto?.cronograma ?? null, disponibles });
+
+  const problemas: string[] = [];
+  if (f.total !== null) {
+    if (modelo.programacion.fuentes.length === 0) problemas.push("Faltan las fuentes de financiación.");
+    else if (f.sinValor > 0) problemas.push(`${f.sinValor === 1 ? "Una fuente no dice" : `${f.sinValor} fuentes no dicen`} cuánto aporta.`);
+    else if (!f.cuadra) problemas.push(`Las fuentes suman ${pesos(f.suma)} y el proyecto vale ${pesos(f.total)}.`);
+  }
+  const exigida = disponibles.length > 0;
+  if (exigida && resultado.estado === "incompleta") problemas.push(`La evaluación no se calcula: falta ${resultado.faltan.slice(0, 3).join(", ")}${resultado.faltan.length > 3 ? " y más" : ""}.`);
+  if (exigida && resultado.estado === "calculada" && resultado.sinRespaldo.length > 0) {
+    const n = resultado.sinRespaldo.length;
+    problemas.push(`Supuestos sin respaldo: ${resultado.sinRespaldo.slice(0, 3).join(", ")}${n > 3 ? ` y ${n - 3} más` : ""}.`);
+  }
+  if (problemas.length > 0) return { codigo, titulo, cumple: false, detalle: problemas.join(" "), resuelve, pedido: PEDIDO_EVALUACION };
+
+  const fuentes = f.total === null ? "" : "Las fuentes suman el valor total. ";
+  if (!exigida) {
+    return {
+      codigo,
+      titulo,
+      cumple: false,
+      aviso: true,
+      detalle: `${fuentes}La evaluación económica no se exige mientras no haya parámetros del DNP cargados con su fuente.`,
+    };
+  }
+  if (resultado.estado !== "calculada") return { codigo, titulo, cumple: false, detalle: "La evaluación no se calcula.", resuelve };
+  const i = resultado.indicadores;
+  const indicadores =
+    resultado.metodo === "costo_beneficio"
+      ? `valor presente neto ${pesos(i.vpn!)}${i.tir === null ? "" : `, tasa interna de retorno ${porcentaje(i.tir)}`}`
+      : `costo anual equivalente ${pesos(i.cae)}${i.costoPorBeneficiario === null ? "" : `, ${pesos(i.costoPorBeneficiario)} por beneficiario`}`;
+  return { codigo, titulo, cumple: true, detalle: `${fuentes}Evaluación calculada con ${resultado.parametros.codigo} y sus supuestos respaldados: ${indicadores}.` };
 }
 
 function controlAfectaciones({ modelo, presupuesto, soportes }: InsumosRadicacion): ControlRadicacion {

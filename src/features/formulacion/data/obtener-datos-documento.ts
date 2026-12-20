@@ -2,8 +2,9 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { modelosMga, presupuestos, type DatosDocumento } from "@/db/schema";
+import { obtenerParametrosDelModelo } from "./obtener-parametros-del-modelo";
 
-/** El modelo MGA, el presupuesto y el cronograma vigentes del proyecto: con ellos se resuelve el documento técnico. */
+/** El modelo MGA, el presupuesto, el cronograma y los parámetros del DNP vigentes del proyecto: con ellos se resuelve el documento técnico. */
 export async function obtenerDatosDocumento(proyectoId: string): Promise<DatosDocumento> {
   const [modelo, presupuesto] = await Promise.all([
     db.query.modelosMga.findFirst({ where: eq(modelosMga.proyectoId, proyectoId), columns: { modelo: true } }),
@@ -14,5 +15,6 @@ export async function obtenerDatosDocumento(proyectoId: string): Promise<DatosDo
     modelo: modelo?.modelo ?? null,
     presupuesto: presupuesto?.presupuesto ?? null,
     cronograma: presupuesto?.presupuesto ? presupuesto.cronograma : null,
+    parametros: await obtenerParametrosDelModelo(modelo?.modelo ?? null),
   };
 }

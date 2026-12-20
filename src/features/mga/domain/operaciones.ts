@@ -4,6 +4,9 @@ import type {
   BeneficioMga,
   Dato,
   EscalaRiesgo,
+  EvaluacionMga,
+  FocalizacionMga,
+  FuenteFinanciacionMga,
   IndicadorMga,
   InstrumentoAlineacion,
   ModeloMga,
@@ -35,7 +38,11 @@ export type RutaDato =
   | { dato: "costo_alternativa"; id: string }
   | { dato: "costo_operacion" }
   | { dato: "oferta" | "demanda"; id: string; anio: number }
-  | { dato: "beneficio_cantidad" | "beneficio_valor"; id: string; anio: number };
+  | { dato: "beneficio_cantidad" | "beneficio_valor"; id: string; anio: number }
+  /** Lo que aporta una fuente de financiación en su vigencia. */
+  | { dato: "fuente"; id: string }
+  /** Los beneficiarios de una categoría de focalización. */
+  | { dato: "focalizacion"; id: string };
 
 /** Las cifras clave: las que exige el control de radicación. Las de la preparación las revisa la coherencia. */
 const RUTAS_CLAVE = new Set<RutaDato["dato"]>(["magnitud", "poblacion_afectada", "poblacion_objetivo", "beneficiarios", "meta"]);
@@ -108,6 +115,13 @@ export type OperacionModelo =
   | { op: "operacion"; responsable?: string; descripcion?: string }
   | { op: "agregarBeneficio"; tipo: BeneficioMga["tipo"]; descripcion: string; unidad: string; anios: number[] }
   | { op: "cambiarBeneficio"; id: string; tipo?: BeneficioMga["tipo"]; descripcion?: string; unidad?: string; anios?: number[] }
+  | { op: "evaluacion"; metodo?: EvaluacionMga["metodo"]; anioInicio?: number | null; horizonteAnios?: number | null; parametros?: string | null }
+  /** La meta de un indicador en una vigencia. `meta` null la quita. */
+  | { op: "metaVigencia"; indicadorId: string; vigencia: number; meta: number | null }
+  | { op: "agregarFuente"; tipo: FuenteFinanciacionMga["tipo"]; entidad: string; vigencia: number }
+  | { op: "cambiarFuente"; id: string; tipo?: FuenteFinanciacionMga["tipo"]; entidad?: string; vigencia?: number }
+  | { op: "agregarFocalizacion"; categoria: string }
+  | { op: "cambiarFocalizacion"; id: string; categoria: string }
   | { op: "quitar"; id: string }
   | { op: "fijarDato"; ruta: RutaDato; valor: number | ValorMagnitud | null; respaldo: Respaldo };
 
@@ -144,7 +158,9 @@ type Elemento =
   | { tipo: "riesgo"; riesgo: RiesgoMga }
   | { tipo: "alternativa"; alternativa: AlternativaMga }
   | { tipo: "necesidad"; necesidad: NecesidadMga }
-  | { tipo: "beneficio"; beneficio: BeneficioMga };
+  | { tipo: "beneficio"; beneficio: BeneficioMga }
+  | { tipo: "fuente"; fuente: FuenteFinanciacionMga }
+  | { tipo: "focalizacion"; focalizacion: FocalizacionMga };
 
 function buscar(modelo: ModeloMga, id: string): Elemento | null {
   const { identificacion: ident, sitios, preparacion } = modelo;
@@ -173,6 +189,10 @@ function buscar(modelo: ModeloMga, id: string): Elemento | null {
   if (necesidad) return { tipo: "necesidad", necesidad };
   const beneficio = preparacion.beneficios.find((b) => b.id === id);
   if (beneficio) return { tipo: "beneficio", beneficio };
+  const fuente = modelo.programacion.fuentes.find((f) => f.id === id);
+  if (fuente) return { tipo: "fuente", fuente };
+  const focalizacion = modelo.programacion.focalizacion.find((f) => f.id === id);
+  if (focalizacion) return { tipo: "focalizacion", focalizacion };
   return null;
 }
 
@@ -189,6 +209,8 @@ const NOMBRE_ELEMENTO: Record<Elemento["tipo"], string> = {
   alternativa: "la alternativa",
   necesidad: "la necesidad",
   beneficio: "el beneficio",
+  fuente: "la fuente",
+  focalizacion: "la categoría de focalización",
 };
 
 function textoDe(e: Elemento): string {
@@ -216,6 +238,10 @@ function textoDe(e: Elemento): string {
       return e.necesidad.bien;
     case "beneficio":
       return e.beneficio.descripcion;
+    case "fuente":
+      return `${e.fuente.entidad} en ${e.fuente.vigencia}`;
+    case "focalizacion":
+      return e.focalizacion.categoria;
   }
 }
 
@@ -253,6 +279,14 @@ export function nombreDato(modelo: ModeloMga, ruta: RutaDato): string | null {
       const e = buscar(modelo, ruta.id);
       if (e?.tipo !== "beneficio" || !e.beneficio.serie.some((s) => s.anio === ruta.anio)) return null;
       return `${ruta.dato === "beneficio_cantidad" ? "la cantidad" : "el valor unitario"} de ${comillas(e.beneficio.descripcion)} en ${ruta.anio}`;
+    }
+    case "fuente": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "fuente" ? `el aporte de ${comillas(e.fuente.entidad)} en ${e.fuente.vigencia}` : null;
+    }
+    case "focalizacion": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "focalizacion" ? `los beneficiarios de la focalización ${comillas(e.focalizacion.categoria)}` : null;
     }
   }
 }
@@ -293,6 +327,14 @@ export function datoEn(modelo: ModeloMga, ruta: RutaDato): Dato<number> | Dato<V
       if (!anio) return null;
       return ruta.dato === "beneficio_cantidad" ? anio.cantidad : anio.valorUnitario;
     }
+    case "fuente": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "fuente" ? e.fuente.valor : null;
+    }
+    case "focalizacion": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "focalizacion" ? e.focalizacion.beneficiarios : null;
+    }
   }
 }
 
@@ -301,7 +343,7 @@ export type CifraDelModelo = { ruta: RutaDato; nombre: string; dato: Dato<number
 /**
  * Todas las cifras del modelo con su ruta y su nombre, en el orden del panel.
  * `clave`: las que exige el control de radicación (magnitud, población,
- * beneficiarios y metas). Las de la preparación vienen después. El costo de la
+ * beneficiarios y metas). Las de la preparación y la programación vienen después. El costo de la
  * alternativa seleccionada no está: sale del presupuesto.
  */
 export function datosDelModelo(modelo: ModeloMga): CifraDelModelo[] {
@@ -326,6 +368,8 @@ export function datosDelModelo(modelo: ModeloMga): CifraDelModelo[] {
         { dato: "beneficio_valor", id: b.id, anio: s.anio },
       ]),
     ),
+    ...modelo.programacion.fuentes.map((f): RutaDato => ({ dato: "fuente", id: f.id })),
+    ...modelo.programacion.focalizacion.map((f): RutaDato => ({ dato: "focalizacion", id: f.id })),
   ];
   return rutas.map((ruta) => ({ ruta, nombre: nombreDato(modelo, ruta)!, dato: datoEn(modelo, ruta)!, clave: esCifraClave(ruta) }));
 }
@@ -342,6 +386,12 @@ function aniosValidos(anios: readonly number[]): number[] | { error: string } {
 function conAnios<T extends { anio: number }>(serie: T[], anios: number[], vacio: (anio: number) => T): T[] {
   return anios.map((anio) => serie.find((s) => s.anio === anio) ?? vacio(anio));
 }
+
+/** Los métodos de evaluación de la MGA, dichos para el equipo. */
+export const NOMBRE_METODO: Record<NonNullable<EvaluacionMga["metodo"]>, string> = {
+  costo_beneficio: "costo-beneficio",
+  costo_eficiencia: "costo-eficiencia",
+};
 
 const NIVEL_RIESGO: Record<RiesgoMga["nivel"], string> = { proposito: "del objetivo general", componente: "de un producto", actividad: "de una actividad" };
 
@@ -782,6 +832,95 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       return { cambio: `cambió el beneficio ${comillas(b.descripcion)}` };
     }
 
+    case "evaluacion": {
+      const ev = modelo.evaluacion;
+      const partes: string[] = [];
+      if (op.metodo !== undefined) {
+        ev.metodo = op.metodo;
+        partes.push(op.metodo ? `el método en ${NOMBRE_METODO[op.metodo]}` : "el método sin fijar");
+      }
+      if (op.anioInicio !== undefined) {
+        if (op.anioInicio !== null && (!Number.isInteger(op.anioInicio) || op.anioInicio < 1990 || op.anioInicio > 2100)) return { error: "El año 0 va de 1990 a 2100." };
+        ev.anioInicio = op.anioInicio;
+        partes.push(op.anioInicio === null ? "el año 0 sin fijar" : `el año 0 en ${op.anioInicio}`);
+      }
+      if (op.horizonteAnios !== undefined) {
+        if (op.horizonteAnios !== null && (!Number.isInteger(op.horizonteAnios) || op.horizonteAnios < 1 || op.horizonteAnios > 50)) {
+          return { error: "El horizonte de evaluación va de 1 a 50 años." };
+        }
+        ev.horizonteAnios = op.horizonteAnios;
+        partes.push(op.horizonteAnios === null ? "el horizonte sin fijar" : `el horizonte en ${op.horizonteAnios} años`);
+      }
+      if (op.parametros !== undefined) {
+        ev.parametros = opcional(op.parametros) ?? null;
+        partes.push(ev.parametros ? `los parámetros ${ev.parametros}` : "los parámetros sin elegir");
+      }
+      if (partes.length === 0) return { error: "Di qué cambia de la evaluación: método, año 0, horizonte o parámetros." };
+      return { cambio: `dejó en la evaluación ${partes.join(", ")}` };
+    }
+
+    case "metaVigencia": {
+      const e = buscar(modelo, op.indicadorId);
+      if (e?.tipo !== "indicador") return noEsta(op.indicadorId, "un indicador");
+      if (!Number.isInteger(op.vigencia) || op.vigencia < 1990 || op.vigencia > 2100) return { error: "La vigencia va de 1990 a 2100." };
+      const prog = modelo.programacion;
+      const otras = prog.metasPorVigencia.filter((m) => !(m.indicadorId === op.indicadorId && m.vigencia === op.vigencia));
+      const nombre = comillas(e.indicador.nombre);
+      if (op.meta === null) {
+        if (otras.length === prog.metasPorVigencia.length) return { error: `${nombre} no tiene meta en ${op.vigencia}.` };
+        prog.metasPorVigencia = otras;
+        return { cambio: `quitó la meta de ${nombre} en ${op.vigencia}` };
+      }
+      if (!Number.isFinite(op.meta)) return { error: "La meta es un número." };
+      prog.metasPorVigencia = [...otras, { indicadorId: op.indicadorId, vigencia: op.vigencia, meta: op.meta }].sort(
+        (a, b) => a.indicadorId.localeCompare(b.indicadorId) || a.vigencia - b.vigencia,
+      );
+      return { cambio: `fijó la meta de ${nombre} en ${op.vigencia} en ${valorTexto(op.meta)}` };
+    }
+
+    case "agregarFuente": {
+      const entidad = limpio(op.entidad);
+      if (!entidad) return vacio("Quién aporta");
+      if (!Number.isInteger(op.vigencia) || op.vigencia < 1990 || op.vigencia > 2100) return { error: "La vigencia va de 1990 a 2100." };
+      const id = nuevoId();
+      modelo.programacion.fuentes.push({ id, tipo: op.tipo, entidad, vigencia: op.vigencia, valor: vacioDato() });
+      return { cambio: `agregó la fuente ${comillas(entidad)} en ${op.vigencia}`, nuevo: id };
+    }
+
+    case "cambiarFuente": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "fuente") return noEsta(op.id, "una fuente de financiación");
+      const f = e.fuente;
+      if (op.entidad !== undefined) {
+        const entidad = limpio(op.entidad);
+        if (!entidad) return vacio("Quién aporta");
+        f.entidad = entidad;
+      }
+      if (op.tipo !== undefined) f.tipo = op.tipo;
+      if (op.vigencia !== undefined) {
+        if (!Number.isInteger(op.vigencia) || op.vigencia < 1990 || op.vigencia > 2100) return { error: "La vigencia va de 1990 a 2100." };
+        f.vigencia = op.vigencia;
+      }
+      return { cambio: `cambió la fuente ${comillas(f.entidad)}` };
+    }
+
+    case "agregarFocalizacion": {
+      const categoria = limpio(op.categoria);
+      if (!categoria) return vacio("La categoría");
+      const id = nuevoId();
+      modelo.programacion.focalizacion.push({ id, categoria, beneficiarios: vacioDato() });
+      return { cambio: `agregó la focalización ${comillas(categoria)}`, nuevo: id };
+    }
+
+    case "cambiarFocalizacion": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "focalizacion") return noEsta(op.id, "una categoría de focalización");
+      const categoria = limpio(op.categoria);
+      if (!categoria) return vacio("La categoría");
+      e.focalizacion.categoria = categoria;
+      return { cambio: `cambió la focalización a ${comillas(categoria)}` };
+    }
+
     case "quitar":
       return quitar(modelo, op.id);
 
@@ -852,9 +991,14 @@ function quitar(modelo: ModeloMga, id: string): Paso {
       const fuera = quitarRiesgosDe(modelo, [id, ...e.producto.actividades.map((a) => a.id)]);
       return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}${fuera}` };
     }
-    case "indicador":
+    case "indicador": {
       e.producto.indicadores = e.producto.indicadores.filter((i) => i.id !== id);
-      break;
+      const prog = modelo.programacion;
+      const antes = prog.metasPorVigencia.length;
+      prog.metasPorVigencia = prog.metasPorVigencia.filter((m) => m.indicadorId !== id);
+      const n = antes - prog.metasPorVigencia.length;
+      return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}${n === 0 ? "" : n === 1 ? " con su meta por vigencia" : ` con sus ${n} metas por vigencia`}` };
+    }
     case "actividad": {
       e.producto.actividades = e.producto.actividades.filter((a) => a.id !== id);
       return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}${quitarRiesgosDe(modelo, [id])}` };
@@ -873,6 +1017,12 @@ function quitar(modelo: ModeloMga, id: string): Paso {
       break;
     case "beneficio":
       modelo.preparacion.beneficios = modelo.preparacion.beneficios.filter((b) => b.id !== id);
+      break;
+    case "fuente":
+      modelo.programacion.fuentes = modelo.programacion.fuentes.filter((f) => f.id !== id);
+      break;
+    case "focalizacion":
+      modelo.programacion.focalizacion = modelo.programacion.focalizacion.filter((f) => f.id !== id);
       break;
   }
   return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}` };

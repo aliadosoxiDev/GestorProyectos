@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { documentos, evaluaciones, excepcionesRadicacion, resultadosRequisito } from "@/db/schema";
+import { documentos, evaluaciones, excepcionesRadicacion, parametrosEvaluacion, resultadosRequisito } from "@/db/schema";
 import { crearDocumentoConVersion, crearEvaluacion, crearProyecto, crearRequisitos } from "@test/db/fixtures";
 import { obtenerInsumosRadicacion } from "./obtener-insumos-radicacion";
 
@@ -32,7 +32,20 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
       modelo: null,
       catalogoDnp: new Map(),
       observaciones: [],
+      parametrosEvaluacion: [],
     });
+  });
+
+  it("trae los parámetros de evaluación cargados, del más reciente al más antiguo", async () => {
+    const proyecto = await crearProyecto({ estado: "en_formulacion" });
+    const fila = { tasaDescuento: 0.09, rpcEstandar: 0.8, fuente: "Prueba", vigenteHasta: null };
+    await db.insert(parametrosEvaluacion).values([
+      { ...fila, codigo: "viejo", nombre: "Viejo", vigenteDesde: "2020-01-01" },
+      { ...fila, codigo: "nuevo", nombre: "Nuevo", vigenteDesde: "2025-01-01" },
+    ]);
+    const insumos = await obtenerInsumosRadicacion(proyecto.id);
+    expect(insumos?.parametrosEvaluacion?.map((p) => p.codigo)).toEqual(["nuevo", "viejo"]);
+    expect(insumos?.parametrosEvaluacion?.[0]).toMatchObject({ tasaDescuento: 0.09, rpcEstandar: 0.8, fuente: "Prueba" });
   });
 
   it("trae solo los obligatorios que no cumplen de la última evaluación, con su etapa y su excepción vigente", async () => {

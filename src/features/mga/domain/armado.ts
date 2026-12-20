@@ -100,7 +100,8 @@ const normalizar = (texto: string) =>
  *   presupuesto, los productos de la idea. Se atan al objetivo de su misma
  *   posición cuando hay tantos productos como objetivos.
  * - Alternativas: la de la idea, como la seleccionada. Necesidades, riesgos,
- *   operación y beneficios no salen de ninguna fuente: empiezan vacíos.
+ *   operación, beneficios, evaluación y programación no salen de ninguna
+ *   fuente: empiezan vacíos.
  *
  * Lo que no se puede deducir queda vacío o sin vincular para que lo marquen
  * las comprobaciones. Con un modelo anterior, los elementos que siguen
@@ -210,6 +211,8 @@ export function armarModelo(
       operacion: null,
       beneficios: [],
     },
+    evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
+    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
   };
   return anterior ? conservarEdiciones(modelo, anterior, fuentes.proyecto.municipios) : modelo;
 }
@@ -306,6 +309,8 @@ const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
  *   salen de ninguna fuente sino del equipo y de Hugo. Si había alternativas,
  *   la de la idea no se agrega otra vez.
  * - Los riesgos cuyo producto o actividad sigue.
+ * - La evaluación, las fuentes de financiación, la focalización y las metas
+ *   por vigencia de los indicadores que siguen.
  *
  * Lo que se agregó a mano y no sale de ninguna fuente (una causa nueva, un
  * producto sin componente que la idea no nombra) no sigue: el panel lo avisa
@@ -350,6 +355,8 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
   const siguen = new Set([...productos.map((p) => p.id), ...productos.flatMap((p) => p.actividades.map((a) => a.id))]);
   const riesgos = previaPrep.riesgos.filter((r) => r.refId === null || siguen.has(r.refId));
 
+  const indicadores = new Set(productos.flatMap((p) => p.indicadores.map((i) => i.id)));
+
   const alineacionPrevia = new Map(previa.alineacion.map((a) => [a.id, a]));
   return {
     ...modelo,
@@ -376,6 +383,11 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       riesgos,
       operacion: previaPrep.operacion,
       beneficios: previaPrep.beneficios,
+    },
+    evaluacion: anterior.evaluacion,
+    programacion: {
+      ...anterior.programacion,
+      metasPorVigencia: anterior.programacion.metasPorVigencia.filter((m) => indicadores.has(m.indicadorId)),
     },
   };
 }

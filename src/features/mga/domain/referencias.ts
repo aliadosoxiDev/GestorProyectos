@@ -27,6 +27,8 @@ export function revisarReferencias(modelo: ModeloMga): string[] {
     ...preparacion.alternativas.map((a) => a.id),
     ...preparacion.riesgos.map((r) => r.id),
     ...preparacion.beneficios.map((b) => b.id),
+    ...modelo.programacion.fuentes.map((f) => f.id),
+    ...modelo.programacion.focalizacion.map((f) => f.id),
   ];
   for (const id of ids) {
     if (vistos.has(id)) problemas.push(`El id ${id} está repetido.`);
@@ -62,6 +64,15 @@ export function revisarReferencias(modelo: ModeloMga): string[] {
   if (preparacion.alternativas.filter((a) => a.seleccionada).length > 1) problemas.push("Hay más de una alternativa seleccionada.");
   for (const serie of [...preparacion.necesidades.map((n) => ({ nombre: n.bien, anios: n.serie.map((s) => s.anio) })), ...preparacion.beneficios.map((b) => ({ nombre: b.descripcion, anios: b.serie.map((s) => s.anio) }))]) {
     if (new Set(serie.anios).size !== serie.anios.length) problemas.push(`La serie de "${serie.nombre}" repite un año.`);
+  }
+
+  const indicadores = new Set(preparacion.productos.flatMap((p) => p.indicadores.map((i) => i.id)));
+  const metas = new Set<string>();
+  for (const m of modelo.programacion.metasPorVigencia) {
+    if (!indicadores.has(m.indicadorId)) problemas.push(`Hay una meta por vigencia de un indicador que no existe (${m.indicadorId}).`);
+    const clave = `${m.indicadorId}:${m.vigencia}`;
+    if (metas.has(clave)) problemas.push(`El indicador ${m.indicadorId} tiene dos metas en ${m.vigencia}.`);
+    metas.add(clave);
   }
   return problemas;
 }

@@ -17,6 +17,7 @@ import {
 } from "@/db/schema";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp } from "@/features/mga/domain/coherencia";
+import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
 import type { InsumosQueFalta } from "../domain/que-falta";
 
 /**
@@ -66,7 +67,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
   if (!proyecto) return null;
 
   const catalogoDnp = await obtenerProductosDnp(modelo ? codigosDnp(modelo.modelo) : []);
-  const [incumplidos, excepciones, observaciones] = await Promise.all([
+  const [incumplidos, excepciones, observaciones, parametrosEvaluacion] = await Promise.all([
     evaluacion
       ? db
           .select({
@@ -97,6 +98,7 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
       .select({ emisor: observacionesRadicacion.emisor, plazo: observacionesRadicacion.plazo, respondidaEn: observacionesRadicacion.respondidaEn })
       .from(observacionesRadicacion)
       .where(eq(observacionesRadicacion.proyectoId, proyectoId)),
+    listarParametrosEvaluacion(),
   ]);
 
   return {
@@ -127,5 +129,6 @@ export async function obtenerInsumosRadicacion(proyectoId: string): Promise<Insu
     soportes: await expedienteMga(proyectoId),
     catalogoDnp,
     observaciones,
+    parametrosEvaluacion,
   };
 }

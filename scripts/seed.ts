@@ -1,6 +1,7 @@
 /**
  * Carga inicial del catálogo de requisitos desde contenido/requisitos/*.json, carga
- * el catálogo de productos del DNP desde contenido/catalogo-dnp.json y crea el
+ * el catálogo de productos del DNP desde contenido/catalogo-dnp.json, los
+ * parámetros de evaluación desde contenido/parametros-evaluacion.json y crea el
  * bucket privado de documentos si no existe. Cada archivo es la lista de una
  * modalidad y una fase, y se carga una vez por cada opción de vinculación que
  * declara.
@@ -79,6 +80,7 @@ async function main() {
     }
   }
   await cargarCatalogoDnp(db);
+  await cargarParametrosEvaluacion(db);
   await client.end();
 
   const bucket = process.env.SUPABASE_STORAGE_BUCKET ?? "documentos";
@@ -169,3 +171,32 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+
+const parametrosSchema = z.object({
+  parametros: z.array(
+    z.object({
+      codigo: z.string().min(1),
+      nombre: z.string().min(1),
+      tasaDescuento: z.number().gt(-1).lt(1),
+      rpcEstandar: z.number().positive(),
+      fuente: z.string().min(1),
+      vigenteDesde: z.iso.date(),
+      vigenteHasta: z.iso.date().nullable().default(null),
+    }),
+  ),
+});
+
+/**
+ * Los parámetros del DNP para la evaluación económica. Solo inserta los
+ * códigos nuevos: uno cargado no cambia, porque un modelo lo nombra y su foto
+ * dice con cuáles se calculó. Para otros valores, un código nuevo.
+ */
+async function cargarParametrosEvaluacion(db: ReturnType<typeof drizzle<typeof schema>>) {
+  const { parametros } = parametrosSchema.parse(JSON.parse(await readFile(path.join(process.cwd(), "contenido/parametros-evaluacion.json"), "utf8")));
+  if (parametros.length === 0) {
+    console.log("✓ Parámetros de evaluación: ninguno en el archivo");
+    return;
+  }
+  const nuevos = await db.insert(schema.parametrosEvaluacion).values(parametros).onConflictDoNothing().returning({ codigo: schema.parametrosEvaluacion.codigo });
+  console.log(`✓ Parámetros de evaluación: ${nuevos.length} de ${parametros.length} nuevos`);
+}

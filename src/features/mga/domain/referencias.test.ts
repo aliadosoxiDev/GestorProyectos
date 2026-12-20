@@ -23,6 +23,8 @@ function modelo(cambios: { causas?: ModeloMga["identificacion"]["causas"]; objet
       ],
       necesidades: [], alternativas: [], riesgos: [], operacion: null, beneficios: [],
     },
+    evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
+    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
   };
 }
 

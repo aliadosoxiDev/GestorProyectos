@@ -12,7 +12,8 @@ import type { Dato, InstrumentoAlineacion, ModeloMga, NodoArbolMga, Participante
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
-import { pesos, pesosEnLetras } from "@/features/presupuesto/domain/pesos";
+import { pesos, pesosEnLetras, porcentaje } from "@/features/presupuesto/domain/pesos";
+import { evaluarProyecto, type EvaluacionCalculada } from "@/features/evaluacion-economica/domain/flujo";
 import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
 import { partidasIncompletas, tablaCronograma, tablasPresupuesto } from "./presupuesto";
 import type { SalidaGrupo } from "./schemas";
@@ -25,7 +26,8 @@ import type { SalidaGrupo } from "./schemas";
  *
  * - Las tablas de alineación, necesidades, población, alternativas,
  *   involucrados, presupuesto, cadena de valor, riesgos, operación y
- *   mantenimiento, productos con sus indicadores y cronograma. En el documento
+ *   mantenimiento, productos con sus indicadores, cronograma, fuentes de
+ *   financiación y evaluación económica. En el documento
  *   guardado son bloques `vista`. Se resuelven al armar el PDF, así un cambio
  *   en el modelo o en el presupuesto llega al documento sin volver a redactar.
  * - Las cifras clave de la prosa, que el formulador escribe como marcadores
@@ -53,6 +55,8 @@ export const VISTAS: Record<VistaDocumento, { capitulo: string; nombre: string; 
   operacion: { capitulo: "sostenibilidad", nombre: "la operación y el mantenimiento" },
   productos: { capitulo: "resultados", nombre: "los productos e indicadores esperados", apartado: /producto/i },
   cronograma: { capitulo: "cronograma", nombre: "el cronograma" },
+  evaluacion: { capitulo: "alternativa", nombre: "la evaluación económica de la alternativa (flujo, indicadores y sensibilidad)" },
+  financiacion: { capitulo: "presupuesto", nombre: "las fuentes de financiación por vigencia" },
 };
 
 const ORDEN_VISTAS = Object.keys(VISTAS) as VistaDocumento[];
@@ -60,8 +64,12 @@ const ORDEN_VISTAS = Object.keys(VISTAS) as VistaDocumento[];
 const SIN_DATOS: DatosDocumento = { modelo: null, presupuesto: null, cronograma: null };
 
 /** Si los datos alcanzan para la tabla de una vista. Sin ellos, el formulador la escribe como antes. */
-export function vistaDisponible(cual: VistaDocumento, { modelo, presupuesto, cronograma }: DatosDocumento): boolean {
+export function vistaDisponible(cual: VistaDocumento, { modelo, presupuesto, cronograma, parametros }: DatosDocumento): boolean {
   switch (cual) {
+    case "evaluacion":
+      return Boolean(modelo && evaluarProyecto({ modelo, presupuesto, cronograma, parametros: parametros ?? null }).estado === "calculada");
+    case "financiacion":
+      return (modelo?.programacion.fuentes.length ?? 0) > 0;
     case "alineacion":
       return (modelo?.identificacion.alineacion.length ?? 0) > 0;
     case "poblacion": {
@@ -336,7 +344,55 @@ export function tablasVista(cual: VistaDocumento, datos: DatosDocumento): Bloque
       const t = tablaCronograma(cronograma);
       return t ? [t] : [];
     }
+    case "evaluacion":
+      return tablasEvaluacion(evaluarProyecto({ modelo: modelo!, presupuesto, cronograma, parametros: datos.parametros ?? null }) as EvaluacionCalculada);
+    case "financiacion":
+      return [tablaFinanciacion(modelo!)];
   }
+}
+
+const NOMBRE_FUENTE = { oxi: "Obras por impuestos", entidad_territorial: "Entidad territorial", otra: "Otra" } as const;
+
+function tablaFinanciacion(modelo: ModeloMga): BloqueDocumento {
+  const fuentes = modelo.programacion.fuentes.toSorted((a, b) => a.vigencia - b.vigencia);
+  return tabla(
+    "Fuentes de financiación",
+    ["Vigencia", "Fuente", "Tipo", "Valor", "Respaldo"],
+    fuentes.map((f) => [String(f.vigencia), f.entidad, NOMBRE_FUENTE[f.tipo], f.valor.valor === null ? POR_CONFIRMAR : pesos(f.valor.valor), fuenteDato(f.valor)]),
+  );
+}
+
+/** El flujo a precios cuenta, los indicadores de decisión y la sensibilidad, como los calcula el código. */
+function tablasEvaluacion(e: EvaluacionCalculada): BloqueDocumento[] {
+  const cb = e.metodo === "costo_beneficio";
+  const i = e.indicadores;
+  const decimal = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+  const flujo = tabla(
+    "Flujo económico a precios cuenta",
+    ["Año", "Inversión", "Operación y mantenimiento", ...(cb ? ["Beneficios"] : []), "Flujo neto"],
+    e.flujo.map((f) => [f.anio === null ? `Año ${f.periodo}` : String(f.anio), pesos(f.inversion), pesos(f.operacion), ...(cb ? [pesos(f.beneficios)] : []), pesos(f.neto)]),
+  );
+  const indicadores = tabla("Indicadores de decisión", ["Indicador", "Valor"], [
+    ["Valor presente de los costos", pesos(i.vpc)],
+    ...(cb
+      ? [
+          ["Valor presente de los beneficios", pesos(i.vpb!)],
+          ["Valor presente neto", pesos(i.vpn!)],
+          ["Tasa interna de retorno", i.tir === null ? "No aplica con este flujo" : porcentaje(i.tir)],
+          ["Relación beneficio costo", i.rbc === null ? "No aplica" : decimal(i.rbc)],
+        ]
+      : []),
+    ["Costo anual equivalente", pesos(i.cae)],
+    ...(i.costoPorBeneficiario === null ? [] : [["Costo por beneficiario", pesos(i.costoPorBeneficiario)]]),
+    ["Tasa social de descuento", porcentaje(e.parametros.tasaDescuento)],
+    ["Razón precio cuenta", decimal(e.parametros.rpcEstandar)],
+  ]);
+  const sensibilidad = tabla(
+    "Análisis de sensibilidad",
+    ["Escenario", cb ? "Valor presente neto" : "Valor presente de los costos", ...(cb ? ["Relación beneficio costo"] : [])],
+    e.sensibilidad.map((s) => [s.nombre, cb ? pesos(s.vpn!) : pesos(s.vpc), ...(cb ? [s.rbc === null ? "No aplica" : decimal(s.rbc)] : [])]),
+  );
+  return [flujo, indicadores, sensibilidad, { tipo: "parrafo", texto: `Parámetros: ${e.parametros.nombre}. Fuente: ${e.parametros.fuente}.` }];
 }
 
 /* -------------------------------------------------------------------------- */

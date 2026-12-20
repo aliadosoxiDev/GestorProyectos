@@ -54,6 +54,8 @@ function modelo(
     },
     sitios: cambios.sitios ?? [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: null, beneficiarios: dato(400) }],
     preparacion: { productos: cambios.productos ?? [producto], ...preparacionCompleta(), ...cambios.preparacion },
+    evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
+    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
   };
 }
 

@@ -64,6 +64,7 @@ const ETAPA_CONTROL: Record<ControlRadicacion["codigo"], EtapaPendiente> = {
   modelo_mga: "formulacion",
   afectaciones: "estructuracion",
   datos_respaldados: "formulacion",
+  evaluacion: "formulacion",
   observaciones: "radicacion",
 };
 
@@ -76,6 +77,7 @@ const ORDEN_CONTROLES: ControlRadicacion["codigo"][] = [
   "documento_tecnico",
   "modelo_mga",
   "datos_respaldados",
+  "evaluacion",
   "observaciones",
 ];
 

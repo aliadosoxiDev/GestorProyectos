@@ -127,7 +127,8 @@ export function TextoEditable({
   texto: string;
   vacio: string;
   etiqueta: string;
-  operacion: (texto: string) => OperacionEstructural;
+  /** Null: lo escrito no sirve y no se guarda nada. */
+  operacion: (texto: string) => OperacionEstructural | null;
   multilinea?: boolean;
   /** Lo que va antes del texto al mostrarlo ("Unidad"), y no al editarlo. */
   prefijo?: string;
@@ -144,7 +145,8 @@ export function TextoEditable({
         alCancelar={() => setEditando(false)}
         alGuardar={(nuevo) => {
           setEditando(false);
-          if (nuevo.trim() !== texto) operar([operacion(nuevo)]);
+          const op = nuevo.trim() !== texto ? operacion(nuevo) : null;
+          if (op) operar([op]);
         }}
       />
     );
@@ -183,7 +185,8 @@ export function AgregarTexto({
   alPasar,
 }: {
   etiqueta: string;
-  operacion: (texto: string) => OperacionEstructural;
+  /** Null: lo escrito no sirve y no se guarda nada. */
+  operacion: (texto: string) => OperacionEstructural | null;
   /** Solo se ve al pasar el cursor por el elemento que lo contiene (con la clase `group/fila`) o con el foco. */
   alPasar?: boolean;
 }) {
@@ -197,8 +200,8 @@ export function AgregarTexto({
         etiqueta={etiqueta}
         alCancelar={() => setAbierto(false)}
         alGuardar={(texto) => {
-          if (!texto.trim()) return;
-          operar([operacion(texto)], (ok) => ok && setAbierto(false));
+          const op = texto.trim() ? operacion(texto) : null;
+          if (op) operar([op], (ok) => ok && setAbierto(false));
         }}
       />
     );

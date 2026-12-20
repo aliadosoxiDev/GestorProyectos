@@ -62,7 +62,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Estructuración, y la coherencia del modelo entra en la validación. Al
   // aprobar el documento guarda una foto del modelo.
   // La elegibilidad del proyecto entra en la validación como observación del código.
-  formulacion: ["catalogos", "elegibilidad", "mga", "presupuesto", "proyectos", "referencia"],
+  formulacion: ["catalogos", "elegibilidad", "evaluacion-economica", "mga", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA.
@@ -76,7 +76,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // evaluación, el presupuesto y el documento técnico, lanzan sus corridas y
   // leen lo pendiente del proyecto con queFalta, de radicación. Leen y cambian
   // el modelo MGA en su sitio.
-  agentes: ["catalogos", "conversaciones", "evaluaciones", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
+  agentes: ["catalogos", "conversaciones", "evaluacion-economica", "evaluaciones", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
   // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
@@ -94,7 +94,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Con la elegibilidad y la coherencia del modelo MGA suma sus controles.
   // Los requisitos incumplidos dicen desde qué etapa se exigen (catalogos), y
   // registra las excepciones internas y las observaciones de la radicación.
-  radicacion: ["catalogos", "elegibilidad", "formulacion", "mga", "presupuesto", "proyectos"],
+  radicacion: ["catalogos", "elegibilidad", "evaluacion-economica", "formulacion", "mga", "presupuesto", "proyectos"],
   // Si el proyecto cabe en su régimen por territorio y línea de inversión: reglas
   // puras sobre las tablas de catalogos (ZOMAC, PDET, DIVIPOLA, líneas admitidas).
   elegibilidad: ["catalogos"],
@@ -103,6 +103,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // formulación y el presupuesto leyendo sus tablas, sin depender de esas features
   // (ideación, proyectos y radicación dependen de esta).
   mga: [],
+  // La evaluación económica y la programación del modelo MGA: flujo, indicadores,
+  // sensibilidad, financiación y regionalización, calculados con el modelo y el
+  // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
+  "evaluacion-economica": ["mga", "presupuesto"],
 };
 
 /**

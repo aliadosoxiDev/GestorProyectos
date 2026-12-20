@@ -75,6 +75,12 @@ opciones de vinculación, fases, líneas de inversión, tipologías, tipos de in
 DIVIPOLA y los municipios ZOMAC. No depende de ninguna otra feature, así que cualquiera puede usarla.
 Los datos de la DIVIPOLA están en `contenido/divipola.json` porque `src/lib/territorio.ts` también los usa.
 
+`src/features/evaluacion-economica/` calcula con el modelo MGA y el presupuesto el flujo
+económico, los indicadores de decisión, la sensibilidad, el cuadre de las fuentes de financiación
+y la regionalización (ver [Modelo MGA](docs/producto/modelo-mga.md#evaluación-económica-y-programación)).
+Va aparte de `mga/` porque `mga/` no puede depender de `presupuesto/`. Los parámetros del DNP se
+cargan desde `contenido/parametros-evaluacion.json` con `pnpm db:seed`.
+
 `src/features/biblioteca/` gestiona la pantalla `/biblioteca` y la carga, extracción,
 clasificación y edición de los documentos que sube el equipo. Sus operaciones de gestión
 usan la tabla `documentos_biblioteca`.

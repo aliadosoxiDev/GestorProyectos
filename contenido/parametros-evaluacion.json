@@ -1,0 +1,4 @@
+{
+  "_formato": "Cada parámetro: codigo (único, no se cambia después de cargado), nombre, tasaDescuento y rpcEstandar en fracción (0.09 es 9 %), fuente (la norma o el documento del DNP de donde salen) y vigenteDesde en AAAA-MM-DD, con vigenteHasta opcional. Se cargan con pnpm db:seed. No se cargan de memoria: cada valor con su fuente.",
+  "parametros": []
+}

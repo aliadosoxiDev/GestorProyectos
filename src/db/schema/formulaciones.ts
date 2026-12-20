@@ -4,6 +4,7 @@ import { timestamps, usuario } from "./columnas";
 import { ESTADOS_FORMULACION_EN_PROCESO, estadoFormulacion } from "./enums";
 import type { SeveridadObservacion } from "./ideaciones";
 import type { ModeloMga } from "./modelos-mga";
+import type { ParametrosEvaluacion } from "./parametros-evaluacion";
 import type { Cronograma, Presupuesto } from "./presupuestos";
 import { proyectos } from "./proyectos";
 
@@ -24,7 +25,9 @@ export type VistaDocumento =
   | "riesgos"
   | "operacion"
   | "productos"
-  | "cronograma";
+  | "cronograma"
+  | "evaluacion"
+  | "financiacion";
 
 /**
  * Un bloque del cuerpo del documento técnico. El agente entrega datos, no
@@ -72,7 +75,13 @@ export type DocumentoTecnico = {
  * Los datos con que se resuelven las vistas, las cifras marcadas y los árboles
  * del documento: el modelo MGA, el presupuesto y el cronograma vigentes.
  */
-export type DatosDocumento = { modelo: ModeloMga | null; presupuesto: Presupuesto | null; cronograma: Cronograma | null };
+export type DatosDocumento = {
+  modelo: ModeloMga | null;
+  presupuesto: Presupuesto | null;
+  cronograma: Cronograma | null;
+  /** Los parámetros del DNP que eligió el modelo, para la evaluación económica. Sin el campo, ninguno. */
+  parametros?: Pick<ParametrosEvaluacion, "codigo" | "nombre" | "tasaDescuento" | "rpcEstandar" | "fuente"> | null;
+};
 
 /** Una observación del validador sobre un capítulo del documento. */
 export type ObservacionFormulacion = {

@@ -25,7 +25,7 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
      Al terminar la redacción, `conVistas` quita las tablas que el formulador haya escrito en los
      capítulos que tienen vista y deja en su lugar un bloque `vista` (alineación, oferta y demanda,
      población, alternativas, involucrados, cadena de valor, riesgos, operación y mantenimiento,
-     productos, presupuesto y cronograma). El árbol de problemas sale
+     productos, presupuesto, cronograma, fuentes de financiación y evaluación económica). El árbol de problemas sale
      del modelo, y el de objetivos toma del modelo el centro y los medios directos y del formulador
      los fines y los medios indirectos si cuadran. También fija la duración con la del cronograma y
      declara como vacío los ítems sin precio o sin cantidad. Las cifras de la prosa van como
@@ -129,6 +129,7 @@ Debajo del documento, la página muestra los **controles de radicación**
 | Modelo MGA coherente | No hay modelo o tiene observaciones graves de [coherencia](modelo-mga.md#coherencia) |
 | Cifras clave del modelo con respaldo | Falta la magnitud del problema, la población afectada u objetivo, los beneficiarios de un sitio o la meta de un indicador, alguna no tiene fuente ni la confirmó el equipo o hay citas vencidas |
 | Afectaciones OXI-R | En Reconstrucción falta acreditar un sitio intervenido o completar el reparto de una partida (ver [Afectaciones OXI-R](modelo-mga.md#afectaciones-oxi-r)) |
+| Evaluación económica y fuentes de financiación | Las fuentes no suman el valor total del proyecto o alguna no dice cuánto aporta. Con parámetros del DNP cargados, también si la evaluación no se calcula o algún supuesto del flujo no tiene respaldo. Sin parámetros cargados la evaluación se muestra como aviso y no se exige (ver [Evaluación económica](modelo-mga.md#evaluación-económica-y-programación)) |
 | Observaciones de la radicación respondidas | Solo si la ART o el ministerio dejaron observaciones: alguna sigue sin respuesta (ver [Observaciones](requisitos.md#observaciones-de-la-radicación)) |
 
 Cada control que no pasa dice qué falta y, si Hugo puede resolverlo, lleva **Pedirle a Hugo**, que
