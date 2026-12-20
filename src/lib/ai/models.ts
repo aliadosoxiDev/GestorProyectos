@@ -2,6 +2,7 @@ import "server-only";
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { ToolSet } from "ai";
+import { Agent, fetch as undiciFetch } from "undici";
 import { z } from "zod";
 import { env } from "@/env";
 import { herramientasBusqueda, type RegistroBusquedaLocal } from "./herramientas/busqueda-local";
@@ -53,6 +54,17 @@ const deepinfra =
     : null;
 
 /**
+ * Cuánto se espera al worker local. El `fetch` de Node corta a los 300 s sin
+ * cabeceras o sin datos, y el worker puede tardar más que eso solo en leer un
+ * expediente grande antes del primer token: con ese corte, el AI SDK reintentaba
+ * y la ideación se perdía entera.
+ */
+const ESPERA_WORKER_MS = 30 * 60_000;
+const despachadorWorker = new Agent({ headersTimeout: ESPERA_WORKER_MS, bodyTimeout: ESPERA_WORKER_MS });
+const fetchWorker = ((input: Parameters<typeof undiciFetch>[0], init?: Parameters<typeof undiciFetch>[1]) =>
+  undiciFetch(input, { ...init, dispatcher: despachadorWorker })) as unknown as typeof globalThis.fetch;
+
+/**
  * Worker de inferencia local (compatible con OpenAI) para pruebas sin gastar
  * API. Se activa con `IA_PROVEEDOR=local` en `.env.local`.
  */
@@ -63,6 +75,7 @@ const local =
         // superRefine en env.ts garantiza IA_LOCAL_URL con proveedor local.
         baseURL: env.IA_LOCAL_URL!,
         apiKey: env.IA_LOCAL_API_KEY,
+        fetch: fetchWorker,
         includeUsage: true,
         supportsStructuredOutputs: true,
       })

@@ -1,6 +1,6 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output, type TextPart } from "ai";
+import { Output, streamText, type TextPart } from "ai";
 import type { z } from "zod";
 import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -235,7 +235,10 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   return propagateAttributes(
     { traceName: "idear-perfil", sessionId: proyecto.id, tags: ["ideador", `ronda-${ronda}`] },
     async () => {
-      const resultado = await generateText({
+      // En streaming para que la conexión no quede muda mientras el modelo piensa:
+      // sin cabeceras ni datos por minutos, el fetch corta y la ideación se pierde.
+      let fallo: unknown = null;
+      const respuesta = streamText({
         model: elegido.modelo,
         instructions: INSTRUCCIONES,
         messages: [
@@ -256,15 +259,27 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         reasoning: elegido.esfuerzo,
         providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
         telemetry: { functionId: "agente-ideador" },
-      }).catch((err: unknown) => {
+        onError: ({ error }) => {
+          fallo = error;
+        },
+      });
+      const fallar = (err: unknown): never => {
         if (esRespuestaCortada(err)) throw new IdeaCortadaError();
         throw errorDeContexto(err, "una ideación") ?? err;
-      });
+      };
 
-      if (resultado.finishReason === "length") throw new IdeaCortadaError();
-      if (resultado.finishReason !== "stop") {
-        throw new Error(`El ideador terminó con finishReason=${resultado.finishReason}`);
+      await respuesta.consumeStream();
+      if (fallo) fallar(fallo);
+      const finishReason = await respuesta.finishReason;
+      if (finishReason === "length") throw new IdeaCortadaError();
+      if (finishReason !== "stop") throw new Error(`El ideador terminó con finishReason=${finishReason}`);
+      let output: Awaited<typeof respuesta.output>;
+      try {
+        output = await respuesta.output;
+      } catch (err) {
+        return fallar(err);
       }
+      const resultado = { output, totalUsage: await respuesta.usage };
 
       // Con preguntas, el perfil se arma después con las respuestas. Sin preguntas válidas, tiene que venir el perfil.
       const salida = "preguntas" in resultado.output ? resultado.output : { preguntas: [], perfil: resultado.output };
