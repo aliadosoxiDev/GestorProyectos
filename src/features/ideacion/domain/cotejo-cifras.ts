@@ -165,3 +165,79 @@ export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null 
   });
   return `=== COTEJO AUTOMÁTICO DE CIFRAS CON LOS DOCUMENTOS ===\n${lineas.join("\n")}`;
 }
+
+/** Una cita que se cambió porque sus cifras no estaban en el documento citado. */
+export type CorreccionCita = { campo: string; antes: number[]; despues: number[]; cifras: string[] };
+
+/** Aplica `cambiar` a cada texto del perfil con su ruta, sin tocar los campos que no llevan citas. */
+function mapearConRuta(valor: unknown, cambiar: (texto: string, campo: string) => string, ruta: string[] = []): unknown {
+  if (typeof valor === "string") return cambiar(valor, ruta.join("."));
+  if (Array.isArray(valor)) return valor.map((v, i) => mapearConRuta(v, cambiar, [...ruta, String(i)]));
+  if (valor && typeof valor === "object") {
+    return Object.fromEntries(
+      Object.entries(valor).map(([k, v]) => [k, ruta.length === 0 && SIN_CITAS.has(k) ? v : mapearConRuta(v, cambiar, [...ruta, k])]),
+    );
+  }
+  return valor;
+}
+
+/**
+ * Corrige las citas cuyas cifras no están en el documento citado pero sí en
+ * otro documento de la lista de fuentes: «114 docentes [6]» pasa a «[1]» si
+ * la cifra está en la fuente 1 y no en la 6. El modelo suele citar el
+ * documento que trata el tema y no el que trae la cifra. Es literal, como el
+ * cotejo: solo cambia una cita si cada cifra de su cláusula queda respaldada,
+ * y deja la fuente original si respalda alguna. Una cita con una fuente web o
+ * sin texto extraído no se toca: no se puede saber qué dice.
+ */
+export function corregirCitas(
+  perfil: PerfilIdea,
+  textoDe: (documento: string) => string | null,
+): { perfil: PerfilIdea; correcciones: CorreccionCita[] } {
+  const cifrasDe = perfil.fuentes.map((f) => {
+    const documento = !f.url && f.documento?.trim() ? f.documento.trim() : null;
+    const texto = documento ? textoDe(documento) : null;
+    return texto ? new Set([...texto.matchAll(NUMERO)].map((m) => canonica(m[0]))) : null;
+  });
+  const correcciones: CorreccionCita[] = [];
+
+  const corregido = mapearConRuta(perfil, (texto, campo) => {
+    let desde = 0;
+    return texto.replace(CITA, (cita: string, numeros: string, posicion: number) => {
+      const tramo = texto.slice(desde, posicion);
+      const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
+      const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
+      desde = posicion + cita.length;
+      const citadas = numeros.split(",").map((n) => Number(n.trim()));
+      const cifras = [...new Set([...clausula.matchAll(NUMERO)].map((m) => canonica(m[0])).filter((c) => c.length > 1))];
+      if (!cifras.length || citadas.some((n) => !cifrasDe[n - 1])) return cita;
+
+      const respalda = (n: number, c: string) => cifrasDe[n - 1]!.has(c);
+      let sueltas = cifras.filter((c) => !citadas.some((n) => respalda(n, c)));
+      if (!sueltas.length) return cita;
+
+      // Agrega primero la fuente que respalda más cifras sueltas, hasta cubrirlas todas.
+      const agregadas: number[] = [];
+      while (sueltas.length) {
+        let mejor: { n: number; cubre: number } | null = null;
+        cifrasDe.forEach((cifrasFuente, i) => {
+          const n = i + 1;
+          if (!cifrasFuente || citadas.includes(n) || agregadas.includes(n)) return;
+          const cubre = sueltas.filter((c) => cifrasFuente.has(c)).length;
+          if (cubre > 0 && (!mejor || cubre > mejor.cubre)) mejor = { n, cubre };
+        });
+        if (!mejor) return cita;
+        const { n } = mejor;
+        agregadas.push(n);
+        sueltas = sueltas.filter((c) => !respalda(n, c));
+      }
+
+      const quedan = citadas.filter((n) => cifras.some((c) => respalda(n, c)));
+      const despues = [...quedan, ...agregadas].sort((a, b) => a - b);
+      correcciones.push({ campo, antes: citadas, despues, cifras: cifras.filter((c) => !citadas.some((n) => respalda(n, c))) });
+      return `[${despues.join(", ")}]`;
+    });
+  }) as PerfilIdea;
+
+  return { perfil: correcciones.length ? corregido : perfil, correcciones };
+}

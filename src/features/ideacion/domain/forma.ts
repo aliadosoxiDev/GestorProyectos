@@ -18,17 +18,26 @@ export function pareceMarcador(texto: string | null | undefined): boolean {
 /** Un rango de costo que no es un orden de magnitud: "$0", "0", "COP 0". */
 export const costoSinValor = (rango: string) => pareceMarcador(rango) || /^(?:cop|\$)?\s*0+(?:[.,]0+)*\s*(?:cop|pesos)?$/i.test(rango.trim());
 
-/** Campos del perfil que la revisión de forma puede señalar y que se reescriben enteros al repararlos. */
-export type CampoReparable =
-  | "nombre"
-  | "resumen"
-  | "problema"
-  | "objetivoGeneral"
-  | "alternativa"
-  | "causas"
-  | "efectos"
-  | "objetivosEspecificos"
-  | "fuentes";
+/** Campo del perfil que la revisión de forma puede señalar. Al repararlo se reescribe entero. */
+export type CampoReparable = keyof PerfilIdea;
+
+/**
+ * Letras de alfabetos que no se usan en español. Un modelo multilingüe a veces
+ * deja una palabra en chino o en ruso a mitad de frase («condición que满足 este
+ * proyecto»). Las palabras sueltas en inglés no se detectan: comparten alfabeto.
+ */
+const OTRO_ALFABETO =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}]+/gu;
+
+/** Los textos de un valor del perfil, en profundidad. */
+const textosDe = (valor: unknown): string[] =>
+  typeof valor === "string"
+    ? [valor]
+    : Array.isArray(valor)
+      ? valor.flatMap(textosDe)
+      : valor && typeof valor === "object"
+        ? Object.values(valor).flatMap(textosDe)
+        : [];
 
 /** Una falla de forma: el campo que hay que reescribir y la observación para el ideador. */
 export type FallaForma = { campo: CampoReparable; observacion: ObservacionIdea };
@@ -80,6 +89,20 @@ export function fallasDeForma(perfil: PerfilIdea): FallaForma[] {
     }
   }
 
+  // Los títulos de las fuentes son de las páginas citadas: pueden venir en otro idioma.
+  for (const [campo, valor] of Object.entries(perfil) as [CampoReparable, unknown][]) {
+    if (campo === "fuentes") continue;
+    const ajenas = [...new Set(textosDe(valor).flatMap((t) => t.match(OTRO_ALFABETO) ?? []))];
+    if (ajenas.length > 0) {
+      agregar(campo, {
+        aspecto: "coherencia",
+        severidad: "alta",
+        detalle: `El campo ${campo} tiene texto en otro idioma: «${ajenas.join("», «")}».`,
+        sugerencia: "Reemplaza ese texto por su equivalente en español y deja el resto del campo igual.",
+      });
+    }
+  }
+
   const fuera = [...new Set(textosCitables(perfil).flatMap((t) => citasFueraDeRango(t.texto, perfil.fuentes.length)))];
   if (fuera.length > 0) {
     agregar("fuentes", {
@@ -110,14 +133,19 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
  * El modelo a veces escribe en la URL de una fuente del expediente "expediente
  * del proyecto" y deja el documento en null. Una URL que no es http(s) no es
  * una URL: si el texto trae una, queda esa, y si no, la fuente sale del
- * documento que nombra su título. Así el validador y el cotejo de cifras la
- * tratan como un documento del expediente.
+ * documento que nombra su título. Lo mismo si deja la URL y el documento en
+ * null y escribe el nombre del archivo solo en el título, a veces con
+ * «(documento del expediente)» al final. Así el validador y el cotejo de
+ * cifras la tratan como un documento del expediente: antes el cotejo la
+ * saltaba y daba por no respaldadas cifras que sí estaban en ese documento.
  */
 function fuenteNormalizada(nulo: (texto: string | null) => string | null) {
   return (f: PerfilIdea["fuentes"][number]): PerfilIdea["fuentes"][number] => {
     const url = nulo(f.url);
     const web = url?.match(/https?:\/\/[^\s)\]]+/)?.[0] ?? null;
-    const documento = nulo(f.documento) ?? (url && !web ? f.titulo : null);
+    const titulo = f.titulo.replace(/\s*\([^)]*expediente[^)]*\)\s*$/i, "").trim();
+    // Sin `nulo`: un nombre de archivo como «Documento_Tecnico.docx» parece un marcador.
+    const documento = nulo(f.documento) ?? (!web && titulo ? titulo : null);
     return { ...f, url: web, documento };
   };
 }

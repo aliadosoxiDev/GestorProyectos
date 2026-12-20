@@ -56,6 +56,9 @@ describe("normalizarPerfil", () => {
         { titulo: "Lineamiento 2026", url: "expediente (Lineamiento.pdf) y https://mineducacion.gov.co/x.pdf", documento: null, aporta: "Criterios" },
         { titulo: "JUSTIFICACIÓN", url: "expediente del proyecto", documento: "JUSTIFICACIÓN DE PROYECTO_.docx", aporta: "Sustento" },
         { titulo: "DANE", url: "https://dane.gov.co/a.pdf", documento: null, aporta: "Contexto" },
+        // Las dos formas de la ideación de Risaralda: el archivo solo en el título.
+        { titulo: "Anexo_1_SedesEducativas.xlsx", url: null, documento: null, aporta: "Sedes" },
+        { titulo: "ANEXO_2_Conectividad.docx (documento del expediente)", url: null, documento: null, aporta: "Perfiles" },
       ],
     }).fuentes;
     expect(fuentes.map((f) => [f.url, f.documento])).toEqual([
@@ -63,6 +66,8 @@ describe("normalizarPerfil", () => {
       ["https://mineducacion.gov.co/x.pdf", null],
       [null, "JUSTIFICACIÓN DE PROYECTO_.docx"],
       ["https://dane.gov.co/a.pdf", null],
+      [null, "Anexo_1_SedesEducativas.xlsx"],
+      [null, "ANEXO_2_Conectividad.docx"],
     ]);
   });
 
@@ -101,5 +106,20 @@ describe("fallasDeForma", () => {
 
   it("no encuentra fallas en un perfil bien llenado", () => {
     expect(fallasDeForma(perfilBase)).toEqual([]);
+  });
+});
+
+describe("texto en otro alfabeto", () => {
+  it("marca el campo con una palabra en chino a mitad de frase", () => {
+    // Lo que escribió Qwen en el vínculo con la emergencia de Risaralda.
+    const fallas = fallasDeForma({ ...perfilBase, vinculoEmergencia: "Es elegible, condición que满足 este proyecto." });
+    expect(fallas).toHaveLength(1);
+    expect(fallas[0].campo).toBe("vinculoEmergencia");
+    expect(fallas[0].observacion.detalle).toContain("满足");
+  });
+
+  it("no marca los títulos de las fuentes ni el español con tildes", () => {
+    const fuentes = perfilBase.fuentes.map((f, i) => (i === 0 ? { ...f, titulo: "Отчёт 2026" } : f));
+    expect(fallasDeForma({ ...perfilBase, fuentes, resumen: `${perfilBase.resumen} Año, niñez y educación.` })).toEqual([]);
   });
 });

@@ -105,7 +105,13 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
    modalidad: 16 minutos y 1,70 millones de tokens, frente a 21 minutos y 2,4 millones. La propuesta
    después de la respuesta bajó de 7,3 a 2,7 minutos y la ronda con las observaciones del validador
    tomó 3,5. Esta vez el perfil salió bien de forma y el validador revisó las dos rondas. Una cifra
-   quedó citada a un documento que no la trae (114 docentes a la ficha de evaluación, que dice 116).
+   quedó citada a un documento que no la trae (114 docentes a la ficha de evaluación, que dice 116). Después,
+   con la modalidad que eligió el equipo sostenida en vez de discutida, la idea pasó en una ronda
+   (11 minutos, 907.000 tokens). Esa corrida destapó que el modelo deja el nombre del archivo solo
+   en el título de la fuente: el cotejo la saltaba y 5 de sus 9 cifras «sin respaldo» sí estaban en
+   el documento. `normalizarPerfil` toma ahora el documento del título, `corregirCitas` cambia la
+   cita de una cifra al documento de las fuentes que sí la trae, y la revisión de forma detecta texto
+   en otro alfabeto (una palabra en chino a mitad de frase) para repararlo.
 2. **Validador con herramientas.** Con el cotejo como punto de partida, que pueda abrir el pasaje
    de una cifra que no apareció antes de dictaminar.
 3. **Memoria de hechos del expediente.** Al indexar cada versión, un lector barato extrae hechos

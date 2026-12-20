@@ -2,7 +2,7 @@ import "server-only";
 import type { PerfilIdea } from "@/db/schema";
 import { textosDeVersiones } from "@/features/proyectos/data/textos-de-versiones";
 import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
-import { cifrasCitadas, cotejarCifras, textoCotejo } from "../domain/cotejo-cifras";
+import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "../domain/cotejo-cifras";
 
 const clave = (nombre: string) => normalizarNombre(nombre.replace(/\.[a-z0-9]{1,5}$/i, ""));
 
@@ -25,4 +25,25 @@ export async function cotejoConExpediente(
   const ids = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => porNombre.get(clave(f.documento))!)))];
   const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
   return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null));
+}
+
+/**
+ * Corrige las citas de cifras que apuntan a un documento que no las trae
+ * cuando otro documento de las fuentes sí las trae. Lee de Postgres solo los
+ * documentos de la lista de fuentes que están en el expediente.
+ */
+export async function corregirCitasConExpediente(
+  perfil: PerfilIdea,
+  expediente: readonly { nombre: string; versionId: string }[],
+) {
+  const porNombre = new Map(expediente.map((d) => [clave(d.nombre), d.versionId]));
+  const ids = [
+    ...new Set(perfil.fuentes.flatMap((f) => (!f.url && f.documento ? [porNombre.get(clave(f.documento))] : []))),
+  ].filter((id): id is string => Boolean(id));
+  if (!ids.length) return { perfil, correcciones: [] };
+  const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
+  return corregirCitas(perfil, (documento) => {
+    const id = porNombre.get(clave(documento));
+    return id ? (textos.get(id) ?? null) : null;
+  });
 }

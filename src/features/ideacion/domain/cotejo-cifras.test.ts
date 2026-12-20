@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "../../../../test/fixtures/perfil-idea";
-import { cifrasCitadas, cotejarCifras, textoCotejo } from "./cotejo-cifras";
+import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "./cotejo-cifras";
 
 const perfil: PerfilIdea = {
   ...perfilBase,
@@ -65,5 +65,44 @@ describe("cotejarCifras", () => {
 
   it("no arma texto sin cifras citadas a documentos", () => {
     expect(textoCotejo([])).toBeNull();
+  });
+});
+
+describe("corregirCitas", () => {
+  const fuentes: PerfilIdea["fuentes"] = [
+    { titulo: "Documento técnico", url: null, documento: "Documento técnico.docx", aporta: "Metas" },
+    { titulo: "Ficha", url: null, documento: "Ficha de evaluación.docx", aporta: "Productos" },
+    { titulo: "UNGRD", url: "https://ungrd.gov.co", documento: null, aporta: "Afectación" },
+  ];
+  const textos: Record<string, string> = {
+    "Documento técnico.docx": "Se formarán mínimo 114 docentes y se instalarán 308 puntos.",
+    "Ficha de evaluación.docx": "Diplomado para 116 docentes en 306 sedes.",
+  };
+  const textoDe = (documento: string) => textos[documento] ?? null;
+
+  it("cita la cifra al documento de la lista que sí la trae", () => {
+    // El caso de Risaralda: 114 docentes citados a la ficha, que dice 116.
+    const { perfil: corregido, correcciones } = corregirCitas(
+      { ...perfilBase, fuentes, alternativa: { ...perfilBase.alternativa, productos: ["Diplomado para 114 docentes [2]"] } },
+      textoDe,
+    );
+    expect(corregido.alternativa.productos).toEqual(["Diplomado para 114 docentes [1]"]);
+    expect(correcciones).toEqual([{ campo: "alternativa.productos.0", antes: [2], despues: [1], cifras: ["114"] }]);
+  });
+
+  it("conserva la fuente original si respalda otra cifra de la cláusula", () => {
+    const { perfil: corregido } = corregirCitas({ ...perfilBase, fuentes, problema: "Hay 306 sedes y 308 puntos [2]." }, textoDe);
+    expect(corregido.problema).toBe("Hay 306 sedes y 308 puntos [1, 2].");
+  });
+
+  it("no toca una cita respaldada, una cifra que ningún documento trae ni una fuente web", () => {
+    const entrada = {
+      ...perfilBase,
+      fuentes,
+      problema: "Hay 306 sedes [2]. Se afectaron 4.313 centros [2]. El sismo afectó 497 municipios [3].",
+    };
+    const { perfil: corregido, correcciones } = corregirCitas(entrada, textoDe);
+    expect(corregido).toBe(entrada);
+    expect(correcciones).toEqual([]);
   });
 });

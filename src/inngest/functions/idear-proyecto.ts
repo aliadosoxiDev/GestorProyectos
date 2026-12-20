@@ -14,6 +14,7 @@ import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
 import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
 import { repararForma } from "@/features/ideacion/server/reparar-forma";
+import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-expediente";
 import { sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { fallasDeForma, normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
@@ -281,6 +282,15 @@ export const idearProyectoFn = inngest.createFunction(
           idea = { ...idea, perfil: reparada.perfil };
         }
       }
+
+      // Una cifra citada a un documento que no la trae, cuando otro de las
+      // fuentes sí la trae, se corrige por código antes de que la vea el validador.
+      const conCitas = idea;
+      const citas = await step.run(`corregir-citas-${numero}`, async () => {
+        const { documentos } = await insumos();
+        return corregirCitasConExpediente(conCitas.perfil!, documentos);
+      });
+      if (citas.correcciones.length > 0) idea = { ...idea, perfil: citas.perfil };
       const propuesta = idea;
 
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
