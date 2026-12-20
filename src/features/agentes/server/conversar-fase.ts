@@ -159,7 +159,7 @@ export async function responderEnFase({
   // Las páginas que trajo la búsqueda: la de Claude llega como fuentes en el stream, la local la anotan sus herramientas.
   const paginas = new Map<string, string | null>();
   const anotarPaginas = () => {
-    for (const [url, titulo] of web?.registro.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
+    for (const [url, titulo] of web.registro.fuentes) if (!paginas.has(url)) paginas.set(url, titulo);
   };
 
   let opciones: OpcionHilo[] = [];
@@ -178,7 +178,7 @@ export async function responderEnFase({
   const todas: ToolSet = {
     generarDocumento: descargas.generarDocumento,
     buscarHilos: memoria.buscarHilos,
-    ...web?.herramientas,
+    ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
@@ -190,7 +190,7 @@ export async function responderEnFase({
   const mensajes: ModelMessage[] = [
     {
       role: "user",
-      content: `${contexto}${web ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre el proyecto.`,
+      content: `${contexto}${web.conBusquedaWeb ? "" : "\n\nCon el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo."}\n\nEl equipo te va a escribir sobre el proyecto.`,
       providerOptions: CACHE,
     },
     { role: "assistant", content: "Listo, tengo el proyecto a la mano." },

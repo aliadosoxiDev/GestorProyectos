@@ -82,7 +82,7 @@ export async function investigarTerritorio(
   { indicaciones, documentos }: { indicaciones: string | null; documentos: string[] },
 ): Promise<Investigacion | null> {
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
-  if (!web) return null;
+  if (!web.conBusquedaWeb) return null;
 
   const mensajes: ModelMessage[] = [
     {

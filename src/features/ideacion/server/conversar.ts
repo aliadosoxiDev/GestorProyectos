@@ -201,7 +201,7 @@ export async function responderEnHilo({
   // como fuentes en el stream) o las que anotaron las herramientas locales.
   const paginas = new Map<string, string | null>();
   const anotarPaginas = () => {
-    for (const [url, titulo] of web?.registro.fuentes ?? []) if (!paginas.has(url)) paginas.set(url, titulo);
+    for (const [url, titulo] of web.registro.fuentes) if (!paginas.has(url)) paginas.set(url, titulo);
   };
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];
@@ -232,7 +232,7 @@ export async function responderEnHilo({
   const herramientas: ToolSet = {
     generarDocumento: descargas.generarDocumento,
     buscarHilos: memoria.buscarHilos,
-    ...web?.herramientas,
+    ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
@@ -256,7 +256,7 @@ export async function responderEnHilo({
       catalogo: catalogoDe(proyecto),
       linea: proyecto.lineaInversion,
     }),
-    web ? "" : "Con el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo.",
+    web.conBusquedaWeb ? "" : "Con el proveedor actual no puedes buscar en internet: si hace falta un dato de internet, dilo.",
   ]
     .filter(Boolean)
     .join("\n\n");

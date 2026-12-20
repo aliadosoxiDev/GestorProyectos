@@ -105,7 +105,7 @@ function herramientasDe(insumos: InsumosCertificados, leerLibro: Lector) {
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
     ...tablas.herramientas,
-    ...(web?.herramientas ?? {}),
+    ...web.herramientas,
   };
   return { herramientas, tablas: tablas.tablas };
 }

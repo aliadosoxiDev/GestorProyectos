@@ -74,7 +74,7 @@ export type PreciosBuscados = {
  */
 export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendiente[]): Promise<PreciosBuscados | null> {
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
-  if (!web) return null;
+  if (!web.conBusquedaWeb) return null;
 
   const lista = pendientes
     .map((p) =>

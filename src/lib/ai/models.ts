@@ -161,18 +161,25 @@ export function modeloPorId(id: string) {
 }
 
 /**
- * Búsqueda en internet para un agente, o null si el proveedor activo no puede
- * buscar. Con Claude es la búsqueda del servidor de Anthropic (cada búsqueda se
- * cobra aparte de los tokens, por eso va con tope). Con DeepSeek o el worker
- * local son las herramientas `buscar_web` y `leer_pagina` que ejecuta la app
- * (Tavily o SearXNG), y `local` guarda lo que el modelo buscó y leyó, porque
- * esas fuentes no salen en `result.sources`.
+ * Búsqueda en internet y herramientas de lectura para un agente. Con Claude es
+ * la búsqueda del servidor de Anthropic (cada búsqueda se cobra aparte de los
+ * tokens, por eso va con tope). Con DeepSeek o el worker local son las
+ * herramientas `buscar_web` y `leer_pagina` que ejecuta la app (Tavily o
+ * SearXNG), y `local` guarda lo que el modelo buscó y leyó, porque esas fuentes
+ * no salen en `result.sources`. Sin buscador web configurado (`TAVILY_API_KEY`
+ * ni `SEARXNG_URL`), `conBusquedaWeb` es `false` pero se conservan `leer_pagina`
+ * y las consultas estructuradas locales.
  */
 export function busquedaWeb({ maxUses }: { maxUses: number }) {
   const registro: RegistroBusquedaLocal = { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 };
   const { lectura, busqueda } = herramientasBusqueda({ maxBusquedas: maxUses, registro });
   if (env.IA_PROVEEDOR !== "anthropic") {
-    return busqueda ? { herramientas: { ...busqueda, ...lectura }, local: registro, registro } : null;
+    return {
+      herramientas: { ...busqueda, ...lectura },
+      local: registro,
+      registro,
+      conBusquedaWeb: Boolean(busqueda),
+    };
   }
   const herramientas: ToolSet = {
     ...lectura,
@@ -184,7 +191,7 @@ export function busquedaWeb({ maxUses }: { maxUses: number }) {
       userLocation: { type: "approximate", timezone: "America/Bogota" },
     }),
   };
-  return { herramientas, local: null, registro };
+  return { herramientas, local: null, registro, conBusquedaWeb: true };
 }
 
 /**
