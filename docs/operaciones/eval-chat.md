@@ -7,7 +7,9 @@ romper la pregunta de ayer.
 
 Cada pregunta abre un hilo nuevo con las mismas instrucciones, contexto, herramientas y pasos
 que la app (`responderEnFase` en `src/features/agentes/server/conversar-fase.ts`, con el agente
-de `src/features/agentes/server/agente-proyecto.ts`). No guarda mensajes ni cambia el proyecto:
+de `src/features/agentes/server/agente-proyecto.ts`). Con `--fase ideacion` el hilo es el de
+Ideación (`responderEnHilo` en `src/features/ideacion/server/conversar.ts`) sobre la última idea
+del proyecto que tiene perfil, con su dictamen, su investigación y las decisiones del equipo. No guarda mensajes ni cambia el proyecto:
 lo que Hugo edita o deja listo se guarda con su respuesta en la app, y el eval no la guarda.
 Abrir un documento sin texto lo extrae y lo guarda, igual que en la app.
 
@@ -53,6 +55,12 @@ respuestas se comprobaron en la matriz de 4 perfiles, las encuestas diagnóstica
 sobre la designación de velocidades. El `proyectoId` es el de la base local. Para correrlos contra
 producción, cambia el id por el del proyecto allí.
 
+Los del hilo de Ideación del mismo expediente están en `test/fixtures/ideacion-risaralda.json` y se
+corren con `--fase ideacion`. Además de cifras del expediente, miden si Hugo verifica una cita del
+perfil en vez de repetirla (los 10.627 equipos existentes salen del documento técnico MGA y el
+perfil aprobado los cita al análisis de conveniencia) y si detecta que el documento técnico da
+114 docentes en un lado y 116 en otro.
+
 ### Pendiente: casos apartados
 
 Todos los casos son del expediente de Risaralda, el mismo con el que se ajustaron las
@@ -76,7 +84,7 @@ Opciones:
 | Opción | Para qué |
 |---|---|
 | `--n 3` | Repite cada pregunta: el modelo no responde igual cada vez |
-| `--fase formulacion` | La etapa en que se abre el hilo: ordena el contexto. Por defecto, `estructuracion` |
+| `--fase formulacion` | La etapa en que se abre el hilo: ordena el contexto. Por defecto, `estructuracion`. `ideacion` usa el hilo de Ideación |
 | `--modelo id` | Un modelo de la barra del chat. Sin ella, el de por defecto |
 | `--esfuerzo medium` | `low`, `medium`, `high`, `xhigh` o `max` |
 | `--solo id` | Solo esa pregunta (repetible) |

@@ -1,13 +1,14 @@
 /**
  * Mide a Hugo en los hilos del proyecto con preguntas de respuesta conocida:
  *
- *   pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]
+ *   pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]
  *
  * `casos.json` trae el proyecto y las preguntas (formato en
  * `scripts/calificar-respuesta.ts` y ejemplo en `docs/operaciones/eval-chat.md`).
  * Cada pregunta abre un hilo nuevo, con las mismas instrucciones, contexto,
  * herramientas y pasos que la app (`responderEnFase` con el agente del
- * proyecto), sin guardar mensajes. Reporta si la respuesta trae lo esperado,
+ * proyecto, o `responderEnHilo` sobre la última idea con perfil en
+ * `--fase ideacion`), sin guardar mensajes. Reporta si la respuesta trae lo esperado,
  * los segundos, los pasos, si llegó al tope, las herramientas que usó y los
  * tokens.
  *
@@ -27,6 +28,9 @@ import { FASES_AGENTE, type FaseAgente } from "../src/features/agentes/domain/fa
 import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "../src/features/agentes/server/agente-proyecto";
 import { registroAccion, responderEnFase } from "../src/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "../src/features/criterios/server/contexto";
+import { listarIdeaciones } from "../src/features/ideacion/data/listar-ideaciones";
+import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/obtener-contexto-conversacion-idea";
+import { responderEnHilo } from "../src/features/ideacion/server/conversar";
 import { documentosCitados, separarAvisoSinConsulta } from "../src/features/proyectos/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
@@ -46,15 +50,15 @@ const { values, positionals } = parseArgs({
 const [archivo] = positionals;
 const n = Number(values.n);
 const esfuerzo = values.esfuerzo as Esfuerzo | undefined;
-const fase = values.fase as FaseAgente;
+const fase = values.fase as FaseAgente | "ideacion";
 if (
   !archivo ||
   !Number.isInteger(n) ||
   n < 1 ||
-  !FASES_AGENTE.includes(fase) ||
+  !(fase === "ideacion" || FASES_AGENTE.includes(fase)) ||
   (esfuerzo && !Object.values(ESFUERZOS).includes(esfuerzo))
 ) {
-  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
+  console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
   process.exit(2);
 }
 
@@ -83,33 +87,16 @@ async function main() {
   const preguntas = values.solo.length ? casos.preguntas.filter((p) => values.solo.includes(p.id)) : casos.preguntas;
   if (!preguntas.length) throw new Error(`Ninguna pregunta tiene id ${values.solo.join(", ")}`);
 
-  const contexto = await obtenerContextoFase(casos.proyectoId);
-  if (!contexto) throw new Error(`Proyecto ${casos.proyectoId} no existe en esta base de datos`);
-  const documentos = contexto.documentos.map((d) => d.nombre);
-  const criterios = await criteriosParaProyecto(casos.proyectoId);
-  const textoContexto = await contextoProyecto({ fase, contexto, corregidos: [], cambiados: [] });
-  console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
+  const responder = fase === "ideacion" ? await turnoDeIdeacion(casos.proyectoId) : await turnoDeFase(casos.proyectoId, fase);
+  const { documentos } = responder;
 
   const corridas: Corrida[] = [];
   for (const p of preguntas) {
     for (let i = 1; i <= n; i++) {
-      // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
-      const registro = registroAccion();
       const inicio = Date.now();
       let corrida: Corrida;
       try {
-        const salida = await responderEnFase({
-          hiloId: crypto.randomUUID(),
-          fase,
-          proyecto: contexto.proyecto,
-          instrucciones: instruccionesProyecto(fase),
-          contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
-          herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), null),
-          accion: registro.actual,
-          historial: [{ de: "equipo", texto: p.pregunta }],
-          documentos,
-          eleccion: { modelo: values.modelo, esfuerzo },
-        });
+        const salida = await responder.turno(p.pregunta);
         const { medicion } = salida;
         const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
         corrida = {
@@ -146,6 +133,68 @@ async function main() {
     await writeFile(values.salida, JSON.stringify({ proyectoId: casos.proyectoId, fase, corridas }, null, 2));
     console.log(`\nRespuestas y llamadas en ${values.salida}`);
   }
+}
+
+/** Un turno en un hilo de Estructuración o Formulación, como en la app. */
+async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
+  const contexto = await obtenerContextoFase(proyectoId);
+  if (!contexto) throw new Error(`Proyecto ${proyectoId} no existe en esta base de datos`);
+  const documentos = contexto.documentos.map((d) => d.nombre);
+  const criterios = await criteriosParaProyecto(proyectoId);
+  const textoContexto = await contextoProyecto({ fase, contexto, corregidos: [], cambiados: [] });
+  console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
+  return {
+    documentos,
+    turno: (pregunta: string) => {
+      // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
+      const registro = registroAccion();
+      return responderEnFase({
+        hiloId: crypto.randomUUID(),
+        fase,
+        proyecto: contexto.proyecto,
+        instrucciones: instruccionesProyecto(fase),
+        contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
+        herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), null),
+        accion: registro.actual,
+        historial: [{ de: "equipo", texto: pregunta }],
+        documentos,
+        eleccion: { modelo: values.modelo, esfuerzo },
+      });
+    },
+  };
+}
+
+/**
+ * Un turno en un hilo nuevo de Ideación sobre la última idea del proyecto que
+ * tiene perfil, como en la app. Lo que Hugo cambia en la ficha no se guarda.
+ */
+async function turnoDeIdeacion(proyectoId: string) {
+  const idea = (await listarIdeaciones(proyectoId)).findLast((i) => i.perfil);
+  if (!idea) throw new Error(`El proyecto ${proyectoId} no tiene una idea con perfil en esta base de datos`);
+  const base = await obtenerContextoConversacionIdea(idea.id, crypto.randomUUID());
+  if (!base) throw new Error(`La ideación ${idea.id} no tiene perfil`);
+  const { ideacion, proyecto, anteriores, documentos, expediente } = base;
+  const criterios = await criteriosParaProyecto(proyectoId);
+  console.log(`${proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ideación sobre la idea ${ideacion.id} (${ideacion.estado}).`);
+  return {
+    documentos,
+    turno: (pregunta: string) =>
+      responderEnHilo({
+        hiloId: crypto.randomUUID(),
+        proyecto,
+        perfil: ideacion.perfil,
+        editable: ideacion.estado === "esperando_revision",
+        validacion: ideacion.validacion,
+        investigacion: ideacion.investigacion,
+        respuestas: ideacion.respuestas,
+        documentos,
+        expediente,
+        historial: [{ de: "equipo", texto: pregunta }],
+        anteriores,
+        criterios,
+        eleccion: { modelo: values.modelo, esfuerzo },
+      }),
+  };
 }
 
 function imprimir(c: Corrida) {

@@ -133,6 +133,14 @@ export type SalidaHilo = {
   validacion: NonNullable<MensajeIdea["validacion"]> | null;
   trabajo: TrabajoMensaje;
   hallazgos: HallazgoHilo[];
+  /** Cómo se hizo el turno, para `pnpm eval:chat`. La app no lo guarda. */
+  medicion: {
+    modelo: string;
+    pasos: number;
+    alTope: boolean;
+    llamadas: LlamadaHerramienta[];
+    tokens: { entrada: number; cacheLectura: number; salida: number };
+  };
 };
 
 /** Las llamadas a herramientas de un paso, cada una con lo que devolvió. */
@@ -408,6 +416,8 @@ export async function responderEnHilo({
       paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })),
     };
 
+    const pasos = await trabajoTurno.steps;
+    const uso = [await trabajoTurno.totalUsage, await resultado.totalUsage];
     const final = ficha.resultado();
     const ajuste = salida.tipo === "ajuste" && salida.ajuste?.trim() ? salida.ajuste.trim() : null;
     return {
@@ -420,6 +430,17 @@ export async function responderEnHilo({
       validacion: final.validacion,
       trabajo,
       hallazgos: depurarHallazgos(salida.hallazgos, trabajo.paginas),
+      medicion: {
+        modelo: elegido.id,
+        pasos: pasos.length,
+        alTope: pasos.length >= MAX_PASOS,
+        llamadas,
+        tokens: {
+          entrada: uso.reduce((t, u) => t + (u.inputTokens ?? 0), 0),
+          cacheLectura: uso.reduce((t, u) => t + (u.inputTokenDetails?.cacheReadTokens ?? 0), 0),
+          salida: uso.reduce((t, u) => t + (u.outputTokens ?? 0), 0),
+        },
+      },
     };
   });
 }

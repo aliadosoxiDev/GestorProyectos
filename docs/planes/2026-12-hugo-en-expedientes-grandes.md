@@ -36,16 +36,14 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
 
 ## Fase 2: medir y estructurar
 
-1. **Eval de Ideación.** `pnpm eval:chat` cubre Estructuración y Formulación. Falta un conjunto de
-   preguntas con respuesta conocida para el hilo de Ideación de Risaralda (cifras de sedes,
-   matrícula, conectividad por municipio, contradicciones entre encuestas y documento técnico) y un
-   segundo expediente apartado, como pide el
-   [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md). Mide exactitud,
-   citas válidas, avisos, tokens y minutos.
-2. **Fichas al extraer.** `clasificarSoporte` solo corre con la acción manual de clasificar
-   pendientes: Risaralda tiene 0 de 230 fichas. Encolarla al terminar `extraer-texto` y rellenar los
-   proyectos existentes. Con la ficha (categoría, resumen y municipios) el inventario deja de
-   depender del nombre del archivo, que en este expediente suele ser críptico.
+1. **Eval de Ideación.** Hecho: `pnpm eval:chat test/fixtures/ideacion-risaralda.json --fase ideacion`
+   (ver [la guía](../operaciones/eval-chat.md)). Falta la medición de base y un segundo expediente
+   apartado, como pide el [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md).
+2. **Fichas de documento.** En producción `extraer-texto` encola `clasificarSoporte` al terminar, y
+   el inventario ya usa la ficha (categoría, resumen y municipios) en vez de adivinar por el
+   nombre. En local no se encola, para no ocupar el worker: Risaralda tiene 0 de 230 fichas y se
+   llenan con la acción de clasificar pendientes del expediente. Falta comprobar cuántas tiene el
+   proyecto en producción.
 3. **Hojas de cálculo en celdas.** La parte B del
    [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md): tablas y filas en
    Postgres con el valor numérico de la celda, y las herramientas de tablas sobre SQL. Es la de más

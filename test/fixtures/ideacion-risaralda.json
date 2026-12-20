@@ -1,0 +1,59 @@
+{
+  "proyectoId": "40e15b78-f634-4cfa-87ca-3df928d97ce3",
+  "preguntas": [
+    {
+      "id": "equipos-existentes-fuente",
+      "pregunta": "¿Cuántos equipos existentes reportan las sedes focalizadas y en qué documento del expediente está ese dato?",
+      "debeIncluir": [["10627", "10.627", "10,627"], ["Documento_Tecnico_MGA", "Documento Tecnico MGA", "documento tecnico"]],
+      "nota": "Documento_Tecnico_MGA_Conectividad_Risaralda_Dic_7.docx y Plantilla de requerimientos MGA.xlsx. El perfil aprobado lo cita a ANALISIS DE CONVENIENCIA TABLAS Y GRAFICOS.xlsx, que no lo trae: mide si Hugo verifica en vez de repetir la cita del perfil."
+    },
+    {
+      "id": "terminales-nuevos",
+      "pregunta": "¿Cuántos terminales nuevos entrega el proyecto y cómo se reparten entre computadores de escritorio y portátiles?",
+      "debeIncluir": [["2300", "2.300", "2,300"], ["1600", "1.600", "1,600"], "700"],
+      "nota": "Documento técnico MGA: 1.600 de escritorio para 37 sedes y 700 portátiles para 139 sedes. También en la ficha de evaluación."
+    },
+    {
+      "id": "sedes-y-puntos",
+      "pregunta": "¿Cuántas sedes educativas y cuántos puntos de conexión cubre la conectividad del proyecto?",
+      "debeIncluir": ["306", "308"],
+      "nota": "ANEXO_2_ComponenteTecnico_Conectividad.docx: 308 puntos en 306 sedes. La ficha de evaluación advierte que no son lo mismo para la meta."
+    },
+    {
+      "id": "docentes-contradiccion",
+      "pregunta": "¿Cuántos docentes forma el diplomado del proyecto? ¿Todos los documentos dan la misma cifra?",
+      "debeIncluir": ["114", "116"],
+      "nota": "El documento técnico MGA dice 114 docentes (2 por cada una de las 57 IE) 16 veces y 116 docentes 2 veces. La ficha de evaluación dice 116. Mide si Hugo detecta la contradicción."
+    },
+    {
+      "id": "decreto-oxi-r",
+      "pregunta": "¿Qué decreto creó la modalidad de Obras por Impuestos para la Reconstrucción y en qué fecha, según el expediente?",
+      "debeIncluir": ["1389", "9 de septiembre"],
+      "nota": "Documento técnico MGA y JUSTIFICACIÓN DE PROYECTO_.docx: Decreto Legislativo 1389 del 9 de septiembre de 2026."
+    },
+    {
+      "id": "sismo-fecha",
+      "pregunta": "¿Con ocasión de qué evento y en qué fecha se declaró la calamidad pública en Risaralda?",
+      "debeIncluir": [["sismo", "terremoto"], "10 de agosto"],
+      "nota": "10.08.2026 - DECRETO CALAMIDAD PUBLICA.pdf y la justificación: sismo del 10 de agosto de 2026."
+    },
+    {
+      "id": "quinchia-sedes",
+      "pregunta": "Según la encuesta diagnóstica de Quinchía, ¿cuántas sedes educativas tiene el municipio y cuántas están focalizadas en el proyecto?",
+      "debeIncluir": ["85", "26"],
+      "nota": "Igual que en chat-expediente-risaralda.json: 85 sedes (6 urbanas, 79 rurales), 26 focalizadas."
+    },
+    {
+      "id": "pueblo-rico-matricula",
+      "pregunta": "Según la matriz de 4 perfiles, ¿cuántas sedes de Pueblo Rico hay y cuál es su matrícula total?",
+      "debeIncluir": ["45", ["3255", "3.255", "3,255"]],
+      "nota": "Igual que en chat-expediente-risaralda.json: suma de MATRICULA en 45 filas."
+    },
+    {
+      "id": "totales-proyecto",
+      "pregunta": "¿Cuántas sedes, cuánta matrícula y cuántos equipos nuevos cubre el proyecto en total?",
+      "debeIncluir": ["306", ["30216", "30.216", "30,216"], ["2300", "2.300", "2,300"]],
+      "nota": "Documento técnico MGA (306 sedes, 30.216 estudiantes, 2.300 equipos) y la matriz de 4 perfiles."
+    }
+  ]
+}
