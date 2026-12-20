@@ -255,7 +255,7 @@ cambia una cifra y el resultado cambia con ella.
 | Inversión | El total del presupuesto, repartido por partes iguales en los meses del cronograma. El año 0 son los doce primeros meses desde la primera actividad. Sin cronograma, toda va en el año 0 |
 | Operación y mantenimiento | El costo anual de la operación, cada año después del último año de inversión hasta el horizonte |
 | Beneficios | Cantidad por valor unitario de cada beneficio, costo evitado o ingreso, en el año que dice su serie. Lo que cae fuera del horizonte no entra y se avisa |
-| Precios cuenta | Todo el flujo por la razón precio cuenta estándar de los parámetros elegidos |
+| Precios cuenta | Cada costo y beneficio por la RPC de su hoja. El saldo de activos se recupera al cierre y reduce el valor presente de los costos |
 
 Con el flujo calcula el valor presente de los costos, el costo anual equivalente y el costo por
 persona de la población objetivo. En costo-beneficio suma el valor presente de los beneficios, el
@@ -270,9 +270,20 @@ dice qué falta.
 `parametros_evaluacion` (`db/schema/parametros-evaluacion.ts`), cada fila con su fuente y su
 vigencia, y el modelo nombra la que usa por su código. Se cargan desde
 `contenido/parametros-evaluacion.json` con `pnpm db:seed` (y `pnpm db:seed:prod`), y una fila
-cargada no cambia: para otros valores se carga un código nuevo. El archivo está vacío hasta que el
-equipo confirme cuáles rigen. Mientras no haya ninguno la evaluación se muestra como pendiente y no
-se exige para radicar.
+cargada no cambia: para otros valores se carga un código nuevo. El piloto general usa el 9 % efectivo anual de la
+[Resolución 1092 de 2022](https://colaboracion.dnp.gov.co/CDT/Normatividad/Revista%20OAJ/Segunda%20edici%C3%B3n/Resoluci%C3%B3n%201092%20de%202022.pdf).
+Los proyectos ambientales requieren una tasa específica. La fecha de inicio es la del piloto interno.
+El archivo `contenido/catalogos-rpc-mga.json` conserva el SHA-256 y las filas del Excel de
+[catálogos complementarios del DNP](https://www.dnp.gov.co/LaEntidad_/subdireccion-general-inversiones-seguimiento-evaluacion/direccion-proyectos-informacion-para-inversion-publica/Paginas/catalagos.aspx).
+Hay 21 insumos, 363 ingresos y beneficios y 17 activos con su vida útil.
+
+En **Evaluación económica y programación** elige **Piloto MGA general**. Clasifica las partidas,
+los costos transversales, la operación y los beneficios desde los selectores o pídeselo a Hugo.
+Hugo busca en la hoja con `leerModeloMga` y guarda la fila mediante `clasificarRpc`. Al cambiar
+de parámetros se borran las selecciones. El código separa fletes (transporte), IVA y GMF
+(impuestos) y contingente (imprevistos). Transporte tiene RPC 0,80 como insumo y 0,75 como
+beneficio. Una RPC de cero es válida. Si falta clasificar un costo o beneficio del flujo,
+el panel indica cuál falta.
 
 **Financiación y regionalización** (`features/evaluacion-economica/domain/programacion.ts`). Las
 fuentes cuadran cuando todas dicen cuánto aportan y suman el total del presupuesto, con un peso de
@@ -290,15 +301,18 @@ calcula el código y la cambia con `cambiarModeloMga` y `fijarDatoModelo`. No ca
 indicadores, y no inventa parámetros.
 
 **Control de radicación.** **Evaluación económica y fuentes de financiación** bloquea si las
-fuentes no suman el total o alguna no dice cuánto aporta. Con parámetros cargados también bloquea si
+fuentes no suman el total o alguna no dice cuánto aporta. Con parámetros validados fuera del piloto también bloquea si
 la evaluación no se calcula o si un supuesto del flujo no tiene respaldo (el costo anual de operación
 y, en costo-beneficio, las cifras de los beneficios del horizonte). Lleva **Pedirle a Hugo** y entra
 en `queFalta`.
 
-**Límites.** Una sola razón precio cuenta para todo el flujo: el presupuesto no clasifica las
-partidas por tipo de insumo (mano de obra calificada, bienes importados) y aplicar razones por
-insumo exige esa clasificación. La inversión se reparte por partes iguales en los meses del
-cronograma y no por el costo de cada actividad. No hay valor de salvamento.
+**Supuestos del piloto.** Gerencia, interventoría y operación se clasifican cada una como un
+solo concepto. La inversión se reparte por igual entre meses del cronograma. Marcar una partida
+como activo es opcional. Se toma su base sin IVA ni flete, se aplica la RPC del activo y se
+calcula el saldo por depreciación lineal desde el fin de la inversión. Solo se recupera el saldo
+al cierre, sin duplicar la depreciación como gasto. Contrastar estas decisiones y los indicadores
+con un proyecto real de MGA Web antes de habilitar el bloqueo. Mientras solo haya parámetros
+de piloto el control de evaluación avisa y las fuentes siguen siendo obligatorias.
 
 ## Dónde se ve
 

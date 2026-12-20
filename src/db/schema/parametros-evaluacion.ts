@@ -1,5 +1,15 @@
-import { date, doublePrecision, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, date, doublePrecision, jsonb, pgTable, text } from "drizzle-orm/pg-core";
 import { timestamps } from "./columnas";
+
+export type EntradaRpc = { fila: number; nombre: string; rpc: number };
+type HojaRpc<T = EntradaRpc> = { hoja: string; registros: T[] };
+export type CatalogosRpc = {
+  archivo: string;
+  sha256: string;
+  insumos: HojaRpc;
+  ingresosYBeneficios: HojaRpc;
+  depreciacion: HojaRpc<EntradaRpc & { vidaUtilAnios: number }>;
+};
 
 /**
  * Los parámetros del DNP con que se calcula la evaluación económica de la MGA:
@@ -17,12 +27,10 @@ export const parametrosEvaluacion = pgTable("parametros_evaluacion", {
   nombre: text("nombre").notNull(),
   /** Tasa social de descuento, en fracción (0,09 es 9 %). */
   tasaDescuento: doublePrecision("tasa_descuento").notNull(),
-  /**
-   * Razón precio cuenta estándar: convierte precios de mercado en precios
-   * cuenta. Se aplica a todo el flujo, porque el presupuesto no clasifica las
-   * partidas por tipo de insumo (mano de obra, bienes importados...).
-   */
-  rpcEstandar: doublePrecision("rpc_estandar").notNull(),
+  /** Solo para reproducir evaluaciones anteriores de factor único. */
+  rpcEstandar: doublePrecision("rpc_estandar"),
+  catalogos: jsonb("catalogos").$type<CatalogosRpc>(),
+  piloto: boolean("piloto").notNull().default(false),
   /** La norma, la circular o el documento del DNP de donde salen. */
   fuente: text("fuente").notNull(),
   vigenteDesde: date("vigente_desde").notNull(),

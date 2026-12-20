@@ -80,7 +80,7 @@ export type DatosDocumento = {
   presupuesto: Presupuesto | null;
   cronograma: Cronograma | null;
   /** Los parámetros del DNP que eligió el modelo, para la evaluación económica. Sin el campo, ninguno. */
-  parametros?: Pick<ParametrosEvaluacion, "codigo" | "nombre" | "tasaDescuento" | "rpcEstandar" | "fuente"> | null;
+  parametros?: Pick<ParametrosEvaluacion, "codigo" | "nombre" | "tasaDescuento" | "rpcEstandar" | "fuente"> & Partial<Pick<ParametrosEvaluacion, "catalogos" | "piloto">> | null;
 };
 
 /** Una observación del validador sobre un capítulo del documento. */

@@ -1,3 +1,4 @@
+import catalogos from "../../../../contenido/catalogos-rpc-mga.json";
 import { describe, expect, it } from "vitest";
 import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Cronograma, Presupuesto } from "@/db/schema";
@@ -167,5 +168,49 @@ describe("evaluarProyecto", () => {
     const cronograma: Cronograma = { actividades: [{ id: "a1", etapa: "ejecucion", nombre: "Obra", responsable: "", inicio: 0, semanas: 4 * 30, componenteId: "c1", fuente: null }] };
     const resultado = evaluarProyecto({ modelo: modelo({ evaluacion: { horizonteAnios: 1 } }), presupuesto, cronograma, parametros });
     expect(resultado).toEqual({ estado: "incompleta", faltan: ["un horizonte de al menos 2 años: la inversión dura 3 años"] });
+  });
+});
+
+describe("catálogos complementarios MGA", () => {
+  const piloto = { ...parametros, tasaDescuento: 0.09, rpcEstandar: null, catalogos, piloto: true };
+  const calcular = (fila: number, activo?: number) => evaluarProyecto({
+    modelo: modelo({ evaluacion: { clasificaciones: [
+      { clave: "partida:p1", fila: 11 },
+      { clave: "operacion", fila: 4 },
+      { clave: "beneficio:b1", fila },
+      ...(activo ? [{ clave: "activo:p1", fila: activo }] : []),
+    ] } }),
+    presupuesto, cronograma: null, parametros: piloto,
+  });
+
+  it("conserva la referencia de las 401 filas y admite los dos beneficios con RPC cero", () => {
+    for (const [hoja, cantidad] of [[catalogos.insumos, 21], [catalogos.ingresosYBeneficios, 363], [catalogos.depreciacion, 17]] as const) {
+      expect(hoja.registros).toHaveLength(cantidad);
+      expect(hoja.registros.every((r, i) => r.fila === i + 3 && r.rpc >= 0)).toBe(true);
+    }
+    for (const fila of [262, 271]) {
+      const r = calcular(fila);
+      expect(r.estado === "calculada" && r.indicadores.vpb).toBe(0);
+    }
+  });
+
+  it("distingue transporte como insumo y beneficio, separa GMF y descuenta al 9 %", () => {
+    const r = calcular(355);
+    if (r.estado !== "calculada") throw new Error(r.faltan.join());
+    expect(r.flujo[0].inversion).toBe(804000);
+    expect(r.flujo[1]).toMatchObject({ beneficios: 450000, operacion: 60000, neto: 390000 });
+    expect(r.indicadores.vpn).toBeCloseTo(-804000 + 390000 / 1.09 + 390000 / 1.09 ** 2 + 390000 / 1.09 ** 3);
+  });
+
+  it("recupera el saldo del vehículo solo al cierre y descuenta el salvamento una vez", () => {
+    const r = calcular(355, 19);
+    if (r.estado !== "calculada") throw new Error(r.faltan.join());
+    expect(r.flujo.map((f) => f.salvamento)).toEqual([0, 0, 0, 284000]);
+    expect(r.indicadores.vpn).toBeCloseTo(valorPresente(r.flujo.map((f) => f.neto), 0.09));
+  });
+
+  it("no calcula con una fila ajena al catálogo o sin clasificar", () => {
+    expect(calcular(900)).toMatchObject({ estado: "incompleta", faltan: ["la clasificación RPC de Reposición evitada"] });
+    expect(evaluarProyecto({ modelo: modelo(), presupuesto, cronograma: null, parametros: piloto })).toMatchObject({ estado: "incompleta" });
   });
 });

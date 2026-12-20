@@ -1,3 +1,4 @@
+import { conceptosRpc, convertirConceptos } from "./clasificacion";
 import type { Cronograma, ParametrosEvaluacion, Presupuesto } from "@/db/schema";
 import type { Dato, EvaluacionMga, ModeloMga } from "@/db/schema/modelos-mga";
 import { nombreDato, type RutaDato } from "@/features/mga/domain/operaciones";
@@ -16,14 +17,14 @@ import { tramoDe } from "@/features/presupuesto/domain/cronograma";
  * - Los beneficios, los costos evitados y los ingresos de cada año son
  *   cantidad por valor unitario, en el año del calendario que dice su serie
  *   (el año 0 es `anioInicio`).
- * - Todo pasa a precios cuenta con la razón precio cuenta estándar, y se
+ * - Cada concepto pasa a precios cuenta con la RPC de su hoja y se
  *   descuenta con la tasa social de descuento de los parámetros elegidos.
  *
  * Nada se guarda: cambia una cifra y el resultado cambia con ella.
  */
 
 /** Lo que el cálculo usa de una fila de `parametros_evaluacion`. */
-export type Parametros = Pick<ParametrosEvaluacion, "codigo" | "nombre" | "tasaDescuento" | "rpcEstandar" | "fuente">;
+export type Parametros = Pick<ParametrosEvaluacion, "codigo" | "nombre" | "tasaDescuento" | "rpcEstandar" | "fuente"> & Partial<Pick<ParametrosEvaluacion, "catalogos" | "piloto">>;
 
 export type InsumosEvaluacion = {
   modelo: ModeloMga;
@@ -34,7 +35,7 @@ export type InsumosEvaluacion = {
 };
 
 /** Un año del flujo, a precios cuenta. `anio` es null cuando no se fijó el año 0. */
-export type FilaFlujo = { periodo: number; anio: number | null; inversion: number; operacion: number; beneficios: number; neto: number };
+export type FilaFlujo = { periodo: number; anio: number | null; inversion: number; operacion: number; beneficios: number; salvamento: number; neto: number };
 
 export type IndicadoresEvaluacion = {
   /** Valor presente de los costos: inversión más operación. */
@@ -163,9 +164,16 @@ export function evaluarProyecto({ modelo, presupuesto, cronograma, parametros }:
   if (metodo === "costo_eficiencia" && poblacion === null) faltan.push("la población objetivo, para el costo por beneficiario");
 
   const avisos: string[] = [];
+  const duracion = inversionPorAnio(0, cronograma).length;
+  const conversion = parametros?.catalogos && n !== null
+    ? convertirConceptos(conceptosRpc(modelo, presupuesto, parametros.catalogos), parametros.catalogos, Math.max(0, n + 1 - duracion))
+    : null;
+  if (conversion) faltan.push(...conversion.faltan);
+  if (parametros && !parametros.catalogos && parametros.rpcEstandar == null) faltan.push("el catálogo RPC");
+  if (parametros?.piloto) avisos.push("Piloto para proyectos generales. Contrastar con la MGA Web antes de radicar.");
   let beneficios: number[] | null = null;
   if (metodo === "costo_beneficio" && n !== null && anioInicio !== null) {
-    const delHorizonte = beneficiosPorAnio(modelo, anioInicio, n);
+    const delHorizonte = beneficiosPorAnio(modelo, anioInicio, n, conversion?.beneficios);
     beneficios = delHorizonte.serie;
     avisos.push(...delHorizonte.avisos);
     if (delHorizonte.faltan.length > 0) faltan.push(...delHorizonte.faltan);
@@ -174,22 +182,24 @@ export function evaluarProyecto({ modelo, presupuesto, cronograma, parametros }:
 
   if (!metodo || n === null || !parametros || !presupuesto || faltan.length > 0) return { estado: "incompleta", faltan };
 
-  const inversionMercado = inversionPorAnio(calcularPresupuesto(presupuesto).total, cronograma);
-  if (inversionMercado.length > n + 1) {
-    return { estado: "incompleta", faltan: [`un horizonte de al menos ${inversionMercado.length - 1} años: la inversión dura ${inversionMercado.length} años`] };
+  const rpc = parametros.rpcEstandar ?? 1;
+  const inversiones = inversionPorAnio(conversion?.inversion ?? calcularPresupuesto(presupuesto).total * rpc, cronograma);
+  if (duracion > n + 1) {
+    return { estado: "incompleta", faltan: [`un horizonte de al menos ${duracion - 1} años: la inversión dura ${duracion} años`] };
   }
 
-  const { tasaDescuento: r, rpcEstandar: rpc } = parametros;
+  const r = parametros.tasaDescuento;
   const costoAnual = prep.operacion!.costoAnual.valor!;
   const flujo: FilaFlujo[] = Array.from({ length: n + 1 }, (_, t) => {
-    const inversion = (inversionMercado[t] ?? 0) * rpc;
-    const operacion = t >= inversionMercado.length ? costoAnual * rpc : 0;
-    const beneficio = (beneficios?.[t] ?? 0) * rpc;
-    return { periodo: t, anio: anioInicio === null ? null : anioInicio + t, inversion, operacion, beneficios: beneficio, neto: beneficio - inversion - operacion };
+    const inversion = inversiones[t] ?? 0;
+    const operacion = t >= duracion ? (conversion?.operacion ?? costoAnual * rpc) : 0;
+    const beneficio = (beneficios?.[t] ?? 0) * (conversion ? 1 : rpc);
+    const salvamento = t === n ? conversion?.salvamento ?? 0 : 0;
+    return { periodo: t, anio: anioInicio === null ? null : anioInicio + t, inversion, operacion, beneficios: beneficio, salvamento, neto: beneficio + salvamento - inversion - operacion };
   });
 
   const calcular = (fc: number, fb: number) => {
-    const vpc = valorPresente(flujo.map((f) => (f.inversion + f.operacion) * fc), r);
+    const vpc = valorPresente(flujo.map((f) => (f.inversion + f.operacion - f.salvamento) * fc), r);
     const vpb = metodo === "costo_beneficio" ? valorPresente(flujo.map((f) => f.beneficios * fb), r) : null;
     return {
       vpc,
@@ -214,11 +224,11 @@ export function evaluarProyecto({ modelo, presupuesto, cronograma, parametros }:
 }
 
 /**
- * Los beneficios de cada año del flujo, a precios de mercado, con las cifras
+ * Los beneficios de cada año del flujo, con su RPC cuando hay catálogo, con las cifras
  * vacías dentro del horizonte (`faltan`) y los años que quedan fuera (`avisos`).
  * `alguno`: si alguna cifra del horizonte tiene valor.
  */
-function beneficiosPorAnio(modelo: ModeloMga, anioInicio: number, n: number) {
+function beneficiosPorAnio(modelo: ModeloMga, anioInicio: number, n: number, factores?: Map<string, number>) {
   const serie = Array.from({ length: n + 1 }, () => 0);
   const faltan: string[] = [];
   const avisos: string[] = [];
@@ -235,7 +245,7 @@ function beneficiosPorAnio(modelo: ModeloMga, anioInicio: number, n: number) {
         faltan.push(`la cantidad y el valor unitario de "${b.descripcion}" en ${s.anio}`);
         continue;
       }
-      serie[t] += s.cantidad.valor * s.valorUnitario.valor;
+      serie[t] += s.cantidad.valor * s.valorUnitario.valor * (factores?.get("beneficio:" + b.id) ?? 1);
       alguno = true;
     }
     if (fuera.length > 0) avisos.push(`"${b.descripcion}" en ${fuera.join(", ")} queda fuera del horizonte y no entra al flujo.`);

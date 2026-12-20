@@ -27,6 +27,7 @@ export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol 
 - Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador, costo de una alternativa descartada, costo anual de operación, oferta y demanda de un año, cantidad y valor unitario de un beneficio en un año) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el hilo ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
 - Lo que el equipo confirmó o tiene fuente no lo cambias por tu cuenta: si encuentras otra cifra, cuéntale la diferencia con los dos documentos y que decida.
 - Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.
+- Para clasificar costos y beneficios, elige los parámetros con el equipo. El piloto general excluye proyectos ambientales. Consulta leerModeloMga con hojaRpc y, si hace falta, buscarRpc por parte del nombre. Usa cambiarModeloMga con op clasificarRpc, clave del concepto y fila de su hoja (null para quitar). Clasifica las partidas inequívocas cuando te lo pidan, pregunta por las ambiguas y confirma antes de sustituir una elección o tratar una partida como activo depreciable. No inventes factores.
 - La evaluación económica y la programación también van con cambiarModeloMga: el método (costo-beneficio o costo-eficiencia), el año 0, el horizonte y los parámetros del DNP (op evaluacion), las fuentes de financiación por vigencia, las categorías de focalización y las metas de cada indicador por vigencia (op metaVigencia). Sus cifras (el aporte de una fuente, los beneficiarios de una focalización) van con fijarDatoModelo.
 - El flujo económico, el valor presente neto, la tasa interna de retorno, la relación beneficio costo, el costo anual equivalente, la sensibilidad, la regionalización y si las fuentes suman el total los calcula el código: los ves abajo en EVALUACIÓN ECONÓMICA. Nunca los calcules ni los estimes tú: explícalos y di qué falta para que el código los calcule. Los parámetros del DNP no los inventes: si no hay ninguno cargado, dilo y que el equipo los cargue con su fuente. El método lo elige el equipo: propón uno con su razón y espera que lo confirme.`;
 
@@ -52,7 +53,8 @@ async function evaluacionDe(modelo: ModeloMga | null, contexto: ContextoFase): P
     cronograma: contexto.presupuesto?.presupuesto ? (contexto.presupuesto.cronograma ?? null) : null,
     disponibles: await listarParametrosEvaluacion(),
   });
-  return `\n\n${textoEvaluacion(analisis)}`;
+  const conceptos = analisis.conceptos.filter((c) => !c.fijo).map((c) => `[${c.clave}] ${c.nombre}, hoja ${c.hoja}, fila ${c.fila ?? "sin elegir"}`);
+  return [ "", "", textoEvaluacion(analisis), ...conceptos ].join("\n");
 }
 
 /** El modelo como lo lee Hugo en el contexto, con su coherencia, su evaluación económica y su financiación. */
@@ -96,6 +98,15 @@ export function herramientasModelo({
   const aplicarYAnotar = async (modelo: ModeloMga, operaciones: OperacionModelo[]) => {
     const resultado = operarModelo(modelo, operaciones, { autor: null, ahora: new Date(), nuevoId: randomUUID });
     if ("error" in resultado) return resultado;
+    if (operaciones.some((o) => o.op === "clasificarRpc")) {
+      const disponibles = await listarParametrosEvaluacion();
+      const { conceptos } = analizarProyecto({ modelo: resultado.modelo, presupuesto: contexto.presupuesto?.presupuesto ?? null, cronograma: null, disponibles });
+      for (const op of operaciones) {
+        if (op.op !== "clasificarRpc") continue;
+        const concepto = conceptos.find((c) => c.clave === op.clave);
+        if (!concepto || concepto.fijo || concepto.fila !== op.fila) return { error: "Revisa la clave y la fila en la hoja RPC del concepto " + op.clave };
+      }
+    }
     const anotado = ediciones.anotar({ tipo: "modelo", proyectoId, antes: leido!, despues: resultado.modelo, cambios: resultado.cambios });
     if ("error" in anotado) return anotado;
     const observaciones = await coherenciaDe(resultado.modelo, contexto);
@@ -114,9 +125,17 @@ export function herramientasModelo({
   return {
     leerModeloMga: tool({
       description: "Trae el modelo MGA como va en este turno, con tus cambios, los ids de cada elemento y las observaciones de coherencia.",
-      inputSchema: z.object({}),
-      execute: async () => {
+      inputSchema: z.object({ hojaRpc: z.enum(["insumos", "ingresosYBeneficios", "depreciacion"]).optional(), buscarRpc: z.string().optional() }),
+      execute: async ({ hojaRpc, buscarRpc }) => {
         const modelo = ediciones.modelo(proyectoId) ?? leido;
+        if (hojaRpc) {
+          const parametros = (await listarParametrosEvaluacion()).find((p) => p.codigo === modelo?.evaluacion.parametros);
+          const hoja = parametros?.catalogos?.[hojaRpc];
+          if (!hoja) return { error: "Primero elige parámetros con catálogo RPC." };
+          const normalizar = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+          const filas = hoja.registros.filter((r) => normalizar(r.nombre).includes(normalizar(buscarRpc ?? "")));
+          return { hoja: hoja.hoja, filas: filas.slice(0, 40), hayMas: filas.length > 40 };
+        }
         return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) + (await evaluacionDe(modelo, contexto)) };
       },
     }),

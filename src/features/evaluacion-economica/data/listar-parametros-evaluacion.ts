@@ -7,6 +7,8 @@ import { parametrosEvaluacion } from "@/db/schema";
 export function listarParametrosEvaluacion() {
   return db
     .select({
+      catalogos: parametrosEvaluacion.catalogos,
+      piloto: parametrosEvaluacion.piloto,
       codigo: parametrosEvaluacion.codigo,
       nombre: parametrosEvaluacion.nombre,
       tasaDescuento: parametrosEvaluacion.tasaDescuento,

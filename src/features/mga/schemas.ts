@@ -164,6 +164,7 @@ export const modeloMgaSchema = z.object({
       anioInicio: z.number().int().min(1990).max(2100).nullable(),
       horizonteAnios: z.number().int().min(1).max(50).nullable(),
       parametros: z.string().nullable(),
+      clasificaciones: z.array(z.object({ clave: z.string(), fila: z.number().int().positive() })).optional(),
     })
     .default({ metodo: null, anioInicio: null, horizonteAnios: null, parametros: null }),
   programacion: z
@@ -263,6 +264,11 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("operacion"), responsable: textoCorto.optional(), descripcion: textoLargo.optional() }),
   z.object({ op: z.literal("agregarBeneficio"), tipo: tipoBeneficio, descripcion: textoCorto, unidad: z.string().max(80), anios }),
   z.object({ op: z.literal("cambiarBeneficio"), id, tipo: tipoBeneficio.optional(), descripcion: textoCorto.optional(), unidad: z.string().max(80).optional(), anios: anios.optional() }),
+  z.object({
+    op: z.literal("clasificarRpc"),
+    clave: z.string().min(1).max(240),
+    fila: z.number().int().positive().nullable(),
+  }),
   z.object({
     op: z.literal("evaluacion"),
     metodo: z.enum(["costo_beneficio", "costo_eficiencia"]).nullable().optional(),

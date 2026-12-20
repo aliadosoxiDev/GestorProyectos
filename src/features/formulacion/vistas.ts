@@ -367,10 +367,11 @@ function tablasEvaluacion(e: EvaluacionCalculada): BloqueDocumento[] {
   const cb = e.metodo === "costo_beneficio";
   const i = e.indicadores;
   const decimal = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+  const haySaldo = e.flujo.some((f) => f.salvamento > 0);
   const flujo = tabla(
     "Flujo económico a precios cuenta",
-    ["Año", "Inversión", "Operación y mantenimiento", ...(cb ? ["Beneficios"] : []), "Flujo neto"],
-    e.flujo.map((f) => [f.anio === null ? `Año ${f.periodo}` : String(f.anio), pesos(f.inversion), pesos(f.operacion), ...(cb ? [pesos(f.beneficios)] : []), pesos(f.neto)]),
+    ["Año", "Inversión", "Operación y mantenimiento", ...(cb ? ["Beneficios"] : []), ...(haySaldo ? ["Salvamento"] : []), "Flujo neto"],
+    e.flujo.map((f) => [f.anio === null ? `Año ${f.periodo}` : String(f.anio), pesos(f.inversion), pesos(f.operacion), ...(cb ? [pesos(f.beneficios)] : []), ...(haySaldo ? [pesos(f.salvamento)] : []), pesos(f.neto)]),
   );
   const indicadores = tabla("Indicadores de decisión", ["Indicador", "Valor"], [
     ["Valor presente de los costos", pesos(i.vpc)],
@@ -385,7 +386,7 @@ function tablasEvaluacion(e: EvaluacionCalculada): BloqueDocumento[] {
     ["Costo anual equivalente", pesos(i.cae)],
     ...(i.costoPorBeneficiario === null ? [] : [["Costo por beneficiario", pesos(i.costoPorBeneficiario)]]),
     ["Tasa social de descuento", porcentaje(e.parametros.tasaDescuento)],
-    ["Razón precio cuenta", decimal(e.parametros.rpcEstandar)],
+    ["Razón precio cuenta", e.parametros.rpcEstandar === null ? "Por concepto" : decimal(e.parametros.rpcEstandar)],
   ]);
   const sensibilidad = tabla(
     "Análisis de sensibilidad",

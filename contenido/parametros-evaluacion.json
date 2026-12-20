@@ -1,4 +1,14 @@
 {
-  "_formato": "Cada parámetro: codigo (único, no se cambia después de cargado), nombre, tasaDescuento y rpcEstandar en fracción (0.09 es 9 %), fuente (la norma o el documento del DNP de donde salen) y vigenteDesde en AAAA-MM-DD, con vigenteHasta opcional. Se cargan con pnpm db:seed. No se cargan de memoria: cada valor con su fuente.",
-  "parametros": []
+  "_formato": "VigenteDesde indica el inicio del piloto interno. Cada versión del catálogo necesita un código nuevo.",
+  "parametros": [
+    {
+      "codigo": "mga-general-803a20b8",
+      "nombre": "Piloto MGA general, excluye proyectos ambientales",
+      "tasaDescuento": 0.09,
+      "piloto": true,
+      "catalogos": "catalogos-rpc-mga.json",
+      "fuente": "DNP, Resolución 1092 de 2022 y Catálogos complementarios MGA Web, versión 803a20b8",
+      "vigenteDesde": "2026-12-19"
+    }
+  ]
 }

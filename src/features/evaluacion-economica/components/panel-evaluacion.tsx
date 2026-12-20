@@ -42,6 +42,7 @@ export function PanelEvaluacionEconomica({ vista, analisis, editable }: { vista:
           <p className={DETALLE}>El código calcula el flujo, los indicadores y la sensibilidad con el presupuesto, la operación y los beneficios del modelo. Nada se calcula a mano.</p>
         </div>
         <ComoSeEvalua modelo={modelo} analisis={analisis} />
+        <Clasificaciones modelo={modelo} analisis={analisis} />
         <Resultado analisis={analisis} />
         <Fuentes modelo={modelo} analisis={analisis} />
         <MetasPorVigencia modelo={modelo} />
@@ -49,6 +50,36 @@ export function PanelEvaluacionEconomica({ vista, analisis, editable }: { vista:
         <Regionalizacion analisis={analisis} />
       </div>
     </EdicionModelo>
+  );
+}
+
+function Clasificaciones({ modelo, analisis }: { modelo: ModeloMga; analisis: AnalisisEconomico }) {
+  const catalogos = analisis.disponibles.find((p) => p.codigo === modelo.evaluacion.parametros)?.catalogos;
+  if (!catalogos) return null;
+  return (
+    <section className="space-y-2">
+      <p className={SUBTITULO}>Razones precio cuenta por concepto</p>
+      <p className={DETALLE}>Clasifica cada costo y beneficio. Marca como activo solo lo que se deprecia. Se calcula el saldo por depreciación lineal desde el fin de la inversión hasta el cierre.</p>
+      {analisis.conceptos.map((c) => {
+        const opciones = catalogos[c.hoja].registros.map((r) => ({
+          valor: String(r.fila),
+          texto: r.nombre + " (RPC " + decimal(r.rpc) + ("vidaUtilAnios" in r ? ", " + r.vidaUtilAnios + " años" : "") + ")",
+        }));
+        return (
+          <div key={c.clave} className={`grid min-w-0 gap-1 sm:grid-cols-2 ${DETALLE}`}>
+            <span>{c.nombre}{c.hoja === "insumos" && " (" + pesos(c.mercado) + ")"}</span>
+            {c.fijo ? <span>{opciones.find((o) => o.valor === String(c.fila))?.texto}</span> : (
+              <SelectorSimple
+                etiqueta={"Clasificación de " + c.nombre}
+                valor={c.fila === null ? "" : String(c.fila)}
+                opciones={[{ valor: "", texto: c.hoja === "depreciacion" ? "Sin depreciación" : "Por clasificar" }, ...opciones]}
+                operacion={(valor) => ({ op: "clasificarRpc", clave: c.clave, fila: valor ? Number(valor) : null })}
+              />
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -104,7 +135,7 @@ function ComoSeEvalua({ modelo, analisis }: { modelo: ModeloMga; analisis: Anali
       ) : (
         elegidos && (
           <p className={DETALLE}>
-            Tasa social de descuento {porcentaje(elegidos.tasaDescuento)}, razón precio cuenta {decimal(elegidos.rpcEstandar)}. Fuente: {elegidos.fuente}.
+            Tasa social de descuento {porcentaje(elegidos.tasaDescuento)}, razón precio cuenta {elegidos.rpcEstandar === null ? "por concepto" : decimal(elegidos.rpcEstandar)}. Fuente: {elegidos.fuente}.
           </p>
         )
       )}
@@ -167,6 +198,7 @@ function Calculada({ evaluacion: e }: { evaluacion: EvaluacionCalculada }) {
               <th className="py-1 pr-3 text-right font-medium">Inversión</th>
               <th className="py-1 pr-3 text-right font-medium">Operación</th>
               {costoBeneficio && <th className="py-1 pr-3 text-right font-medium">Beneficios</th>}
+              <th className="py-1 pr-3 text-right font-medium">Salvamento</th>
               <th className="py-1 text-right font-medium">Flujo neto</th>
             </tr>
           </thead>
@@ -177,6 +209,7 @@ function Calculada({ evaluacion: e }: { evaluacion: EvaluacionCalculada }) {
                 <td className="py-1 pr-3 text-right">{pesos(f.inversion)}</td>
                 <td className="py-1 pr-3 text-right">{pesos(f.operacion)}</td>
                 {costoBeneficio && <td className="py-1 pr-3 text-right">{pesos(f.beneficios)}</td>}
+                <td className="py-1 pr-3 text-right">{pesos(f.salvamento)}</td>
                 <td className="py-1 text-right">{pesos(f.neto)}</td>
               </tr>
             ))}

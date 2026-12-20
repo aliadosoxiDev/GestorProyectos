@@ -115,6 +115,7 @@ export type OperacionModelo =
   | { op: "operacion"; responsable?: string; descripcion?: string }
   | { op: "agregarBeneficio"; tipo: BeneficioMga["tipo"]; descripcion: string; unidad: string; anios: number[] }
   | { op: "cambiarBeneficio"; id: string; tipo?: BeneficioMga["tipo"]; descripcion?: string; unidad?: string; anios?: number[] }
+  | { op: "clasificarRpc"; clave: string; fila: number | null }
   | { op: "evaluacion"; metodo?: EvaluacionMga["metodo"]; anioInicio?: number | null; horizonteAnios?: number | null; parametros?: string | null }
   /** La meta de un indicador en una vigencia. `meta` null la quita. */
   | { op: "metaVigencia"; indicadorId: string; vigencia: number; meta: number | null }
@@ -832,6 +833,20 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       return { cambio: `cambió el beneficio ${comillas(b.descripcion)}` };
     }
 
+    case "clasificarRpc": {
+      const ev = modelo.evaluacion;
+      if (!ev.parametros) return { error: "Elige primero los parámetros de la evaluación." };
+      const beneficio = op.clave.startsWith("beneficio:");
+      const activo = op.clave.startsWith("activo:");
+      if (beneficio && !modelo.preparacion.beneficios.some((b) => "beneficio:" + b.id === op.clave)) return { error: "El beneficio ya no existe." };
+      if (!beneficio && !/^(?:(?:partida|activo):.+|gerencia|interventoria|polizas|fiducia|operacion)$/.test(op.clave)) return { error: "El concepto RPC no se puede clasificar." };
+      const ultimaFila = beneficio ? 365 : activo ? 19 : 23;
+      if (op.fila !== null && (!Number.isInteger(op.fila) || op.fila < 3 || op.fila > ultimaFila)) return { error: "La fila no pertenece a la hoja de este concepto." };
+      const filas = ev.clasificaciones?.filter((c) => c.clave !== op.clave) ?? [];
+      if (op.fila !== null) filas.push({ clave: op.clave, fila: op.fila });
+      ev.clasificaciones = filas;
+      return { cambio: op.fila === null ? `quitó la clasificación de ${op.clave}` : `clasificó ${op.clave} con la fila ${op.fila}` };
+    }
     case "evaluacion": {
       const ev = modelo.evaluacion;
       const partes: string[] = [];
@@ -852,7 +867,9 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         partes.push(op.horizonteAnios === null ? "el horizonte sin fijar" : `el horizonte en ${op.horizonteAnios} años`);
       }
       if (op.parametros !== undefined) {
-        ev.parametros = opcional(op.parametros) ?? null;
+        const nuevo = opcional(op.parametros) ?? null;
+        if (nuevo !== ev.parametros) delete ev.clasificaciones;
+        ev.parametros = nuevo;
         partes.push(ev.parametros ? `los parámetros ${ev.parametros}` : "los parámetros sin elegir");
       }
       if (partes.length === 0) return { error: "Di qué cambia de la evaluación: método, año 0, horizonte o parámetros." };

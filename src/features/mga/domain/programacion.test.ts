@@ -26,6 +26,17 @@ function operar(m: ModeloMga, operaciones: OperacionModelo[]) {
 const codigos = (m: ModeloMga) => revisarCoherencia(m, { municipios: ["Mistrató"], presupuesto: null }).map((o) => o.codigo);
 
 describe("evaluación", () => {
+  it("reemplaza la RPC por clave, valida la hoja y limpia las filas al cambiar de catálogo", () => {
+    const inicial = operar(modeloCoherente(), [
+      { op: "evaluacion", parametros: "piloto" },
+      { op: "clasificarRpc", clave: "partida:p1", fila: 5 },
+      { op: "clasificarRpc", clave: "partida:p1", fila: 11 },
+    ]).modelo;
+    expect(inicial.evaluacion.clasificaciones).toEqual([{ clave: "partida:p1", fila: 11 }]);
+    expect(operarModelo(inicial, [{ op: "clasificarRpc", clave: "partida:p1", fila: 355 }], autoria())).toHaveProperty("error");
+    expect(operar(inicial, [{ op: "evaluacion", parametros: "otro" }]).modelo.evaluacion.clasificaciones).toBeUndefined();
+  });
+
   it("fija el método, el año 0, el horizonte y los parámetros, y valida los rangos", () => {
     const { modelo, cambios } = operar(modeloCoherente(), [{ op: "evaluacion", metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 10, parametros: " dnp-2025 " }]);
     expect(modelo.evaluacion).toEqual({ metodo: "costo_eficiencia", anioInicio: 2027, horizonteAnios: 10, parametros: "dnp-2025" });

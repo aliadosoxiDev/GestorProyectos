@@ -352,7 +352,7 @@ Cada fase deja algo usable y se puede detener ahí.
   - **La matriz del Anexo 8 no cambia.** Es de riesgo de desastres, no la matriz de riesgos de la
     MGA, y la sigue llenando Hugo.
 
-- **Fase 7, hecha el 19 de diciembre de 2026, sin parámetros cargados.** El modelo guarda la
+- **Fase 7, hecha el 19 de diciembre de 2026, con parámetros en piloto.** El modelo guarda la
   evaluación (método, año 0, horizonte y parámetros) y la programación (fuentes por vigencia,
   focalización y metas por vigencia), y una feature nueva, `evaluacion-economica`, calcula el flujo a
   precios cuenta, los indicadores de decisión, la sensibilidad, el cuadre de las fuentes y la
@@ -360,15 +360,11 @@ Cada fase deja algo usable y se puede detener ahí.
   de financiación** usan ese mismo cálculo (ver
   [Modelo MGA](../producto/modelo-mga.md#evaluación-económica-y-programación)). Diferencias con lo
   escrito arriba:
-  - **`parametros_evaluacion` está vacía.** La estructura y la carga por semilla
-    (`contenido/parametros-evaluacion.json`) existen, pero los valores no se cargan de memoria. Hasta
-    que el equipo confirme cuáles rigen, la evaluación se muestra como pendiente y el control solo
-    bloquea por las fuentes de financiación.
-  - **Una sola razón precio cuenta.** La tabla guarda la tasa social de descuento y la razón precio
-    cuenta estándar. Las razones por tipo de insumo piden clasificar las partidas del presupuesto, y
-    se retoman si el DNP o la ART las exigen.
-  - **La inversión se reparte por partes iguales** en los meses del cronograma, y no por el costo de
-    cada actividad. No hay valor de salvamento.
+  - **Piloto de evaluación general.** El seed carga la tasa del 9 % y las 401 filas de los
+    catálogos complementarios MGA. Hugo y el panel clasifican costos, beneficios y activos.
+    Falta contrastar contra una MGA real antes de exigir la evaluación para radicar.
+  - **La inversión se reparte por partes iguales** en los meses del cronograma. El piloto
+    calcula el salvamento por depreciación lineal de las partidas identificadas como activos.
   - **Las fuentes que no cuadran bloquean desde ya.** Un proyecto que se declare listo necesita sus
     fuentes por vigencia sumando el total, aunque no haya parámetros.
   - **La regionalización no reparte los costos transversales** entre municipios cuando el proyecto
@@ -425,10 +421,8 @@ piloto.
   abril de 2025 y el Excel dice que los cambios posteriores solo se ven en las plataformas.
 - ¿Se carga el listado de municipios de la UNGRD para Reconstrucción? Con él, la elegibilidad
   territorial de OXI-R deja de quedar siempre por sustentar.
-- ¿Qué parámetros de evaluación del DNP rigen hoy (tasa social de descuento y razón precio cuenta,
-  con la norma o el documento de donde salen) y qué método (costo-beneficio o costo-eficiencia) se
-  espera por línea? La fase 7 está hecha y espera esos valores para exigir la evaluación. Se cargan
-  en `contenido/parametros-evaluacion.json`, con su fuente, no de memoria.
+- ¿Qué método corresponde a cada línea y con qué proyecto de la MGA Web se contrastará
+  el piloto general? Queda pendiente el tratamiento de los proyectos ambientales.
 - ¿Quién es la persona responsable que declara un proyecto listo para radicar?
 - ¿En OXI-R el registro va solo por la PIIP o también por la MGA Web? Cambia la vista de la
   fase 4.

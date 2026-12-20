@@ -172,13 +172,24 @@ main().catch((e) => {
   process.exit(1);
 });
 
+const entradaRpc = z.object({ fila: z.number().int().positive(), nombre: z.string().min(1), rpc: z.number().nonnegative() });
+const catalogosSchema = z.object({
+  archivo: z.string(),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  insumos: z.object({ hoja: z.string(), registros: z.array(entradaRpc).length(21) }),
+  ingresosYBeneficios: z.object({ hoja: z.string(), registros: z.array(entradaRpc).length(363) }),
+  depreciacion: z.object({ hoja: z.string(), registros: z.array(entradaRpc.extend({ vidaUtilAnios: z.number().int().positive() })).length(17) }),
+});
+
 const parametrosSchema = z.object({
   parametros: z.array(
     z.object({
       codigo: z.string().min(1),
       nombre: z.string().min(1),
       tasaDescuento: z.number().gt(-1).lt(1),
-      rpcEstandar: z.number().positive(),
+      rpcEstandar: z.number().positive().optional(),
+      piloto: z.boolean().default(false),
+      catalogos: z.literal("catalogos-rpc-mga.json").optional(),
       fuente: z.string().min(1),
       vigenteDesde: z.iso.date(),
       vigenteHasta: z.iso.date().nullable().default(null),
@@ -197,6 +208,11 @@ async function cargarParametrosEvaluacion(db: ReturnType<typeof drizzle<typeof s
     console.log("✓ Parámetros de evaluación: ninguno en el archivo");
     return;
   }
-  const nuevos = await db.insert(schema.parametrosEvaluacion).values(parametros).onConflictDoNothing().returning({ codigo: schema.parametrosEvaluacion.codigo });
+  const filas = await Promise.all(parametros.map(async ({ catalogos, ...p }) => {
+    if (Boolean(catalogos) === Boolean(p.rpcEstandar)) throw new Error("Indique un catálogo RPC o un factor histórico.");
+    const datos = catalogos ? catalogosSchema.parse(JSON.parse(await readFile(path.join(process.cwd(), "contenido", catalogos), "utf8"))) : null;
+    return { ...p, catalogos: datos };
+  }));
+  const nuevos = await db.insert(schema.parametrosEvaluacion).values(filas).onConflictDoNothing().returning({ codigo: schema.parametrosEvaluacion.codigo });
   console.log(`✓ Parámetros de evaluación: ${nuevos.length} de ${parametros.length} nuevos`);
 }

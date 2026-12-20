@@ -280,6 +280,13 @@ describe("evaluación económica y fuentes de financiación", () => {
     expect(codigos(enOrden)).toEqual([]);
   });
 
+  it("el piloto avisa y sigue exigiendo el cuadre de financiación", () => {
+    const piloto = { ...enOrden, parametrosEvaluacion: [{ ...parametros, piloto: true }] };
+    expect(control(piloto)).toMatchObject({ aviso: true, cumple: false });
+    expect(codigos(piloto)).toEqual([]);
+    expect(codigos({ ...piloto, modelo: coherente() })).toEqual(["evaluacion"]);
+  });
+
   it("bloquea por las fuentes aunque no haya parámetros", () => {
     const sinFuentes = coherente();
     expect(codigos({ ...enOrden, modelo: sinFuentes })).toEqual(["evaluacion"]);

@@ -6,7 +6,7 @@ const decimal = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigits
 
 /** Los parámetros del DNP dichos en una línea: código, tasa, razón precio cuenta y fuente. */
 export function textoParametros(p: Parametros): string {
-  return `${p.codigo} (${p.nombre}): tasa social de descuento ${porcentaje(p.tasaDescuento)}, razón precio cuenta ${decimal(p.rpcEstandar)}. Fuente: ${p.fuente}`;
+  return `${p.codigo} (${p.nombre}): tasa social de descuento ${porcentaje(p.tasaDescuento)}, razón precio cuenta ${p.rpcEstandar === null ? "por concepto" : decimal(p.rpcEstandar)}. Fuente: ${p.fuente}`;
 }
 
 /**

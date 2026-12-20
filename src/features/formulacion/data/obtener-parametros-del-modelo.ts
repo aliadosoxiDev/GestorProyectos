@@ -10,7 +10,7 @@ export async function obtenerParametrosDelModelo(modelo: ModeloMga | null) {
   if (!codigo) return null;
   const fila = await db.query.parametrosEvaluacion.findFirst({
     where: eq(parametrosEvaluacion.codigo, codigo),
-    columns: { codigo: true, nombre: true, tasaDescuento: true, rpcEstandar: true, fuente: true },
+    columns: { catalogos: true, piloto: true, codigo: true, nombre: true, tasaDescuento: true, rpcEstandar: true, fuente: true },
   });
   return fila ?? null;
 }

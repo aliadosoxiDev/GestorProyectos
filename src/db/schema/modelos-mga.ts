@@ -190,6 +190,8 @@ export type EvaluacionMga = {
   horizonteAnios: number | null;
   /** El código de `parametros_evaluacion` con que se calcula. */
   parametros: string | null;
+  /** Filas del Excel elegido. Cada concepto pertenece a una sola hoja. */
+  clasificaciones?: { clave: string; fila: number }[];
 };
 
 /** Cuánto aporta una fuente en una vigencia. Todas juntas suman el valor total del proyecto. */

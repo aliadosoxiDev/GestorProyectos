@@ -399,7 +399,8 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
     else if (f.sinValor > 0) problemas.push(`${f.sinValor === 1 ? "Una fuente no dice" : `${f.sinValor} fuentes no dicen`} cuánto aporta.`);
     else if (!f.cuadra) problemas.push(`Las fuentes suman ${pesos(f.suma)} y el proyecto vale ${pesos(f.total)}.`);
   }
-  const exigida = disponibles.length > 0;
+  const exigida = disponibles.some((p) => !p.piloto);
+  if (exigida && disponibles.find((p) => p.codigo === modelo.evaluacion.parametros)?.piloto) problemas.push("Elige parámetros validados fuera del piloto.");
   if (exigida && resultado.estado === "incompleta") problemas.push(`La evaluación no se calcula: falta ${resultado.faltan.slice(0, 3).join(", ")}${resultado.faltan.length > 3 ? " y más" : ""}.`);
   if (exigida && resultado.estado === "calculada" && resultado.sinRespaldo.length > 0) {
     const n = resultado.sinRespaldo.length;
@@ -414,7 +415,7 @@ function controlEvaluacion({ modelo, presupuesto, parametrosEvaluacion }: Insumo
       titulo,
       cumple: false,
       aviso: true,
-      detalle: `${fuentes}La evaluación económica no se exige mientras no haya parámetros del DNP cargados con su fuente.`,
+      detalle: disponibles.length ? `${fuentes}Evaluación piloto pendiente de contraste con la MGA Web. No bloquea la radicación.` : `${fuentes}La evaluación económica no se exige mientras no haya parámetros del DNP cargados con su fuente.`,
     };
   }
   if (resultado.estado !== "calculada") return { codigo, titulo, cumple: false, detalle: "La evaluación no se calcula.", resuelve };

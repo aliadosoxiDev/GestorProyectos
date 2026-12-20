@@ -1,3 +1,4 @@
+import catalogos from "../../../../contenido/catalogos-rpc-mga.json";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
@@ -34,6 +35,15 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
       observaciones: [],
       parametrosEvaluacion: [],
     });
+  });
+
+  it("conserva el catálogo del piloto con las RPC de cero", async () => {
+    const proyecto = await crearProyecto({ estado: "en_formulacion" });
+    await db.insert(parametrosEvaluacion).values({
+      codigo: "piloto", nombre: "Piloto", tasaDescuento: 0.09, fuente: "Prueba", vigenteDesde: "2026-12-19", piloto: true, catalogos,
+    });
+    const insumos = await obtenerInsumosRadicacion(proyecto.id);
+    expect(insumos?.parametrosEvaluacion?.[0]).toMatchObject({ piloto: true, rpcEstandar: null, catalogos });
   });
 
   it("trae los parámetros de evaluación cargados, del más reciente al más antiguo", async () => {

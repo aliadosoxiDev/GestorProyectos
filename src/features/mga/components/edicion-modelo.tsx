@@ -477,7 +477,7 @@ export function SelectorSimple({
       value={valor}
       disabled={pendiente}
       onChange={(e) => operar([operacion(e.target.value)])}
-      className="cursor-pointer rounded border-none bg-transparent p-0 text-xs text-inherit hover:text-blue-700 focus:ring-1 dark:hover:text-blue-300"
+      className="min-w-0 max-w-full cursor-pointer rounded border-none bg-transparent p-0 text-xs text-inherit hover:text-blue-700 focus:ring-1 dark:hover:text-blue-300"
     >
       {opciones.map((o) => (
         <option key={o.valor} value={o.valor}>

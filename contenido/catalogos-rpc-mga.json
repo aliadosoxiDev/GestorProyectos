@@ -1,0 +1,2041 @@
+{
+  "archivo": "Catalogos_complementarios_MGA_Web.xlsx",
+  "sha256": "803a20b8d623105c36e28c3211e3bc8d72ef3918d189145f4481febb5f08ea29",
+  "insumos": {
+    "hoja": "Insumos cadena de valor",
+    "registros": [
+      {
+        "fila": 3,
+        "nombre": "Mano de obra calificada",
+        "rpc": 1.0
+      },
+      {
+        "fila": 4,
+        "nombre": "Mano de obra no calificada",
+        "rpc": 0.6
+      },
+      {
+        "fila": 5,
+        "nombre": "Materiales",
+        "rpc": 0.79
+      },
+      {
+        "fila": 6,
+        "nombre": "Servicios domiciliarios",
+        "rpc": 1.47
+      },
+      {
+        "fila": 7,
+        "nombre": "Terrenos",
+        "rpc": 1.0
+      },
+      {
+        "fila": 8,
+        "nombre": "Edificios",
+        "rpc": 0.8
+      },
+      {
+        "fila": 9,
+        "nombre": "Maquinaria y Equipo",
+        "rpc": 0.77
+      },
+      {
+        "fila": 10,
+        "nombre": "Mantenimiento maquinaria y equipo",
+        "rpc": 0.71
+      },
+      {
+        "fila": 11,
+        "nombre": "Transporte",
+        "rpc": 0.8
+      },
+      {
+        "fila": 12,
+        "nombre": "Servicios de venta y de distribución",
+        "rpc": 0.8
+      },
+      {
+        "fila": 13,
+        "nombre": "Servicios de alojamiento comidas y bebidas",
+        "rpc": 0.8
+      },
+      {
+        "fila": 14,
+        "nombre": "Servicios financieros y conexos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 15,
+        "nombre": "Servicios de leasing",
+        "rpc": 0.8
+      },
+      {
+        "fila": 16,
+        "nombre": "Servicios inmobiliarios",
+        "rpc": 0.8
+      },
+      {
+        "fila": 17,
+        "nombre": "Servicios prestados a las empresas y servicios de producción",
+        "rpc": 0.8
+      },
+      {
+        "fila": 18,
+        "nombre": "Servicios para la comunidad, sociales y personales",
+        "rpc": 0.8
+      },
+      {
+        "fila": 19,
+        "nombre": "Gastos imprevistos",
+        "rpc": 1.0
+      },
+      {
+        "fila": 20,
+        "nombre": "Adquisición de activos financieros",
+        "rpc": 1.0
+      },
+      {
+        "fila": 21,
+        "nombre": "Disminución de pasivos",
+        "rpc": 1.0
+      },
+      {
+        "fila": 22,
+        "nombre": "Impuestos, pagos de derechos, contribuciones, multas y sanciones",
+        "rpc": 1.0
+      },
+      {
+        "fila": 23,
+        "nombre": "Transferencias corrientes y de capital",
+        "rpc": 1.0
+      }
+    ]
+  },
+  "ingresosYBeneficios": {
+    "hoja": "Ingresos y beneficios",
+    "registros": [
+      {
+        "fila": 3,
+        "nombre": "Accesorios y repuestos",
+        "rpc": 0.77
+      },
+      {
+        "fila": 4,
+        "nombre": "Acepillado, incluye fabricación de listón y molduras en blanco",
+        "rpc": 0.82
+      },
+      {
+        "fila": 5,
+        "nombre": "Agua potable",
+        "rpc": 2.65
+      },
+      {
+        "fila": 6,
+        "nombre": "Ajonjolí",
+        "rpc": 0.91
+      },
+      {
+        "fila": 7,
+        "nombre": "Algodón",
+        "rpc": 0.9
+      },
+      {
+        "fila": 8,
+        "nombre": "Arenas industriales",
+        "rpc": 0.89
+      },
+      {
+        "fila": 9,
+        "nombre": "Arenas y gravillas",
+        "rpc": 0.91
+      },
+      {
+        "fila": 10,
+        "nombre": "Arroz",
+        "rpc": 0.9
+      },
+      {
+        "fila": 11,
+        "nombre": "Aserrado de madera",
+        "rpc": 0.84
+      },
+      {
+        "fila": 12,
+        "nombre": "Café",
+        "rpc": 0.94
+      },
+      {
+        "fila": 13,
+        "nombre": "Caña de azúcar",
+        "rpc": 0.88
+      },
+      {
+        "fila": 14,
+        "nombre": "Carbón mineral",
+        "rpc": 0.86
+      },
+      {
+        "fila": 15,
+        "nombre": "Cebolla",
+        "rpc": 0.92
+      },
+      {
+        "fila": 16,
+        "nombre": "Comercio",
+        "rpc": 0.75
+      },
+      {
+        "fila": 17,
+        "nombre": "Comunicaciones",
+        "rpc": 0.76
+      },
+      {
+        "fila": 18,
+        "nombre": "Confección de artículos de camisería",
+        "rpc": 0.76
+      },
+      {
+        "fila": 19,
+        "nombre": "Confección de cortinas y artículos de ornamentación con Materiales textiles, incluye los de material plástico",
+        "rpc": 0.79
+      },
+      {
+        "fila": 20,
+        "nombre": "Confección de prendas de vestir de cuero",
+        "rpc": 0.78
+      },
+      {
+        "fila": 21,
+        "nombre": "Confección de ropa exterior para mujer y niña",
+        "rpc": 0.78
+      },
+      {
+        "fila": 22,
+        "nombre": "Confección de ropa interior para mujer y niña",
+        "rpc": 0.78
+      },
+      {
+        "fila": 23,
+        "nombre": "Confección de ropa para bebe",
+        "rpc": 0.83
+      },
+      {
+        "fila": 24,
+        "nombre": "Confección de ropa para cama",
+        "rpc": 0.8
+      },
+      {
+        "fila": 25,
+        "nombre": "Confección de ropa para trabajo",
+        "rpc": 0.78
+      },
+      {
+        "fila": 26,
+        "nombre": "Confección de vestidos de baño",
+        "rpc": 0.79
+      },
+      {
+        "fila": 27,
+        "nombre": "Conservación y tratamiento de la madera",
+        "rpc": 0.82
+      },
+      {
+        "fila": 28,
+        "nombre": "Construcción industrial",
+        "rpc": 0.79
+      },
+      {
+        "fila": 29,
+        "nombre": "Construcción y reconstrucción de embarcaciones mayores",
+        "rpc": 0.78
+      },
+      {
+        "fila": 30,
+        "nombre": "Construcción y reconstrucción de embarcaciones menores",
+        "rpc": 0.76
+      },
+      {
+        "fila": 31,
+        "nombre": "Curtido y acabado de cuero",
+        "rpc": 0.76
+      },
+      {
+        "fila": 32,
+        "nombre": "Deshidratación de frutas, legumbres y otros vegetales",
+        "rpc": 0.88
+      },
+      {
+        "fila": 33,
+        "nombre": "Desmote y preparación del algodón para el hilado",
+        "rpc": 0.85
+      },
+      {
+        "fila": 34,
+        "nombre": "Destilación de alcohol etílico, para todos los usos",
+        "rpc": 0.84
+      },
+      {
+        "fila": 35,
+        "nombre": "Divisas",
+        "rpc": 1.18
+      },
+      {
+        "fila": 36,
+        "nombre": "Elaboración de aceites esenciales, resinas y mezclas, excepto los derivados de la destilación de maderas",
+        "rpc": 0.77
+      },
+      {
+        "fila": 37,
+        "nombre": "Elaboración de alimentos para aves, incluso los complementarios",
+        "rpc": 0.87
+      },
+      {
+        "fila": 38,
+        "nombre": "Elaboración de alimentos para ganado, incluso los complementarios",
+        "rpc": 0.86
+      },
+      {
+        "fila": 39,
+        "nombre": "Elaboración de alimentos para perros, gatos y otros animales",
+        "rpc": 0.78
+      },
+      {
+        "fila": 40,
+        "nombre": "Elaboración de combustibles derivados del petróleo",
+        "rpc": 0.77
+      },
+      {
+        "fila": 41,
+        "nombre": "Elaboración de malta",
+        "rpc": 0.78
+      },
+      {
+        "fila": 42,
+        "nombre": "Elaboración de mezclas de abonos orgánicos y naturales, estiércol, residuos vegetales y escorias",
+        "rpc": 0.77
+      },
+      {
+        "fila": 43,
+        "nombre": "Encuadernación",
+        "rpc": 0.78
+      },
+      {
+        "fila": 44,
+        "nombre": "Energía eléctrica industrial",
+        "rpc": 0.9
+      },
+      {
+        "fila": 45,
+        "nombre": "Energía eléctrica sector agropecuario",
+        "rpc": 1.4
+      },
+      {
+        "fila": 46,
+        "nombre": "Energía eléctrica servicios",
+        "rpc": 0.79
+      },
+      {
+        "fila": 47,
+        "nombre": "Envase de carnes en conserva en recipientes herméticos",
+        "rpc": 0.81
+      },
+      {
+        "fila": 48,
+        "nombre": "Equipos de oficina",
+        "rpc": 0.79
+      },
+      {
+        "fila": 49,
+        "nombre": "Equipos de transporte",
+        "rpc": 0.79
+      },
+      {
+        "fila": 50,
+        "nombre": "Excedente bruto de explotación (p.m.), industria manufacturera",
+        "rpc": 0.87
+      },
+      {
+        "fila": 51,
+        "nombre": "Excedente bruto de explotación (p.m.), sector agropecuario",
+        "rpc": 0.91
+      },
+      {
+        "fila": 52,
+        "nombre": "Excedente bruto de explotación (p.m.), sector servicios",
+        "rpc": 0.8
+      },
+      {
+        "fila": 53,
+        "nombre": "Excedente bruto de explotación (p.m.), sector transporte",
+        "rpc": 0.8
+      },
+      {
+        "fila": 54,
+        "nombre": "Extracción y refinación de manteca de cerdo y otras grasas Animales comestibles y subproductos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 55,
+        "nombre": "Fabricación  de artículos fundidos de aluminio y sus aleaciones",
+        "rpc": 0.79
+      },
+      {
+        "fila": 56,
+        "nombre": "Fabricación  de productos de alambre",
+        "rpc": 0.81
+      },
+      {
+        "fila": 57,
+        "nombre": "Fabricación de  calzado no incluido antes",
+        "rpc": 0.76
+      },
+      {
+        "fila": 58,
+        "nombre": "Fabricación de abonos nitrogenados, fosfáticos y potásicos puros, mixtos, compuestos y complejos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 59,
+        "nombre": "Fabricación de accesorios eléctricos para alumbrado deuso general",
+        "rpc": 0.79
+      },
+      {
+        "fila": 60,
+        "nombre": "Fabricación de acero",
+        "rpc": 0.79
+      },
+      {
+        "fila": 61,
+        "nombre": "Fabricación de agujas, alfileres, broches, cremalleras y artículos metálicos de mercería n.e.p.",
+        "rpc": 0.79
+      },
+      {
+        "fila": 62,
+        "nombre": "Fabricación de almidones, féculas y productos derivados, incluye gluten y harina de gluten",
+        "rpc": 0.84
+      },
+      {
+        "fila": 63,
+        "nombre": "Fabricación de aparatos de soldadura eléctricos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 64,
+        "nombre": "Fabricación de aparatos eléctricos de limpieza y de plantar eléctricos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 65,
+        "nombre": "Fabricación de aparatos eléctricos y utensilios de cocina para la preparación de alimentos, tales como licuadoras, batidoras etc.",
+        "rpc": 0.79
+      },
+      {
+        "fila": 66,
+        "nombre": "Fabricación de aparatos sanitarios y accesorios para fontanería elaborados en cerámica",
+        "rpc": 0.83
+      },
+      {
+        "fila": 67,
+        "nombre": "Fabricación de aparatos telefónicos y telegráficos para líneas eléctricas de comunicaciones",
+        "rpc": 0.81
+      },
+      {
+        "fila": 68,
+        "nombre": "Fabricación de aparatos transmisores y receptores de radiodifusión y televisión",
+        "rpc": 0.86
+      },
+      {
+        "fila": 69,
+        "nombre": "Fabricación de aparatos transmisores y receptores de radiotelefonía y radio – telegrafía",
+        "rpc": 0.82
+      },
+      {
+        "fila": 70,
+        "nombre": "Fabricación de aparatos y elementos para radio, televisión y comunicaciones , no incluidos antes",
+        "rpc": 0.79
+      },
+      {
+        "fila": 71,
+        "nombre": "Fabricación de aparatos y equipos similares no incluidos antes",
+        "rpc": 0.8
+      },
+      {
+        "fila": 72,
+        "nombre": "Fabricación de aparatos y máquinas para la avicultura",
+        "rpc": 0.79
+      },
+      {
+        "fila": 73,
+        "nombre": "Fabricación de artefactos sanitarios y accesorios metálicos de fontanería",
+        "rpc": 0.8
+      },
+      {
+        "fila": 74,
+        "nombre": "Fabricación de artículos de acería laminados en caliente",
+        "rpc": 0.77
+      },
+      {
+        "fila": 75,
+        "nombre": "Fabricación de artículos de acería laminados en frío",
+        "rpc": 0.82
+      },
+      {
+        "fila": 76,
+        "nombre": "Fabricación de artículos de caucho para usos higiénicos, farmacéuticos y de laboratorio",
+        "rpc": 0.79
+      },
+      {
+        "fila": 77,
+        "nombre": "Fabricación de artículos de caucho para usos industriales y mecánicos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 78,
+        "nombre": "Fabricación de artículos de cordelería – mallas, hamacas, Redes y similares",
+        "rpc": 0.82
+      },
+      {
+        "fila": 79,
+        "nombre": "Fabricación de artículos de ferretería y cerrajería n.e.p.",
+        "rpc": 0.79
+      },
+      {
+        "fila": 80,
+        "nombre": "Fabricación de artículos de fibra y lana de vidrio",
+        "rpc": 0.83
+      },
+      {
+        "fila": 81,
+        "nombre": "Fabricación de artículos de fibras artificiales y/o sintéticas",
+        "rpc": 0.77
+      },
+      {
+        "fila": 82,
+        "nombre": "Fabricación de artículos de hierro y acero",
+        "rpc": 0.78
+      },
+      {
+        "fila": 83,
+        "nombre": "Fabricación de artículos de lona",
+        "rpc": 0.8
+      },
+      {
+        "fila": 84,
+        "nombre": "Fabricación de artículos de pirotecnia",
+        "rpc": 0.78
+      },
+      {
+        "fila": 85,
+        "nombre": "Fabricación de artículos de plástico para el hogar",
+        "rpc": 0.82
+      },
+      {
+        "fila": 86,
+        "nombre": "Fabricación de artículos de tejido de punto n.e.p.",
+        "rpc": 0.8
+      },
+      {
+        "fila": 87,
+        "nombre": "Fabricación de artículos de vidrio para la construcción y usos técnico",
+        "rpc": 0.89
+      },
+      {
+        "fila": 88,
+        "nombre": "Fabricación de artículos fundidos y forjados de cobre y sus aleaciones",
+        "rpc": 0.76
+      },
+      {
+        "fila": 89,
+        "nombre": "Fabricación de artículos laminados, estirados",
+        "rpc": 0.83
+      },
+      {
+        "fila": 90,
+        "nombre": "Fabricación de artículos laminados, estirados y extruidos de Aluminio y su aleación",
+        "rpc": 0.82
+      },
+      {
+        "fila": 91,
+        "nombre": "Fabricación de artículos refractarios para la construcción y la industria",
+        "rpc": 0.87
+      },
+      {
+        "fila": 92,
+        "nombre": "Fabricación de asfalto y sus mezclas para pavimentación, techado y construcción",
+        "rpc": 0.82
+      },
+      {
+        "fila": 93,
+        "nombre": "Fabricación de ataúdes, urnas funerarias y artículos de madera no incluidos antes",
+        "rpc": 0.78
+      },
+      {
+        "fila": 94,
+        "nombre": "Fabricación de automóviles",
+        "rpc": 0.8
+      },
+      {
+        "fila": 95,
+        "nombre": "Fabricación de autopartes no incluidos antes",
+        "rpc": 0.79
+      },
+      {
+        "fila": 96,
+        "nombre": "Fabricación de azulejos y baldosas de loza o porcelana",
+        "rpc": 0.84
+      },
+      {
+        "fila": 97,
+        "nombre": "Fabricación de barrigas y tambores metálicos de gran capacidad para embalaje: almacenamiento y transporte",
+        "rpc": 0.82
+      },
+      {
+        "fila": 98,
+        "nombre": "Fabricación de básculas y balanzas, excepto instrumentos de laboratorio",
+        "rpc": 0.8
+      },
+      {
+        "fila": 99,
+        "nombre": "Fabricación de bebidas no alcohólicas gasificadas o sin gasificar",
+        "rpc": 0.79
+      },
+      {
+        "fila": 100,
+        "nombre": "Fabricación de cajas de cartón acanalado y envases de fibra",
+        "rpc": 0.8
+      },
+      {
+        "fila": 101,
+        "nombre": "Fabricación de cajas de cartón plegables y armadas",
+        "rpc": 0.79
+      },
+      {
+        "fila": 102,
+        "nombre": "Fabricación de cajas de madera",
+        "rpc": 0.8
+      },
+      {
+        "fila": 103,
+        "nombre": "Fabricación de cajas fuertes y compartimientos blindados",
+        "rpc": 0.78
+      },
+      {
+        "fila": 104,
+        "nombre": "Fabricación de cal y carbonatos",
+        "rpc": 0.77
+      },
+      {
+        "fila": 105,
+        "nombre": "Fabricación de calderas y motores marinos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 106,
+        "nombre": "Fabricación de calzado de caucho y sus partes, incluye el calzado de caucho y textiles",
+        "rpc": 0.77
+      },
+      {
+        "fila": 107,
+        "nombre": "Fabricación de calzado de cuero para hombres",
+        "rpc": 0.76
+      },
+      {
+        "fila": 108,
+        "nombre": "Fabricación de calzado de cuero para niño",
+        "rpc": 0.76
+      },
+      {
+        "fila": 109,
+        "nombre": "Fabricación de calzado de tela, sandalias, pantuflas y similares",
+        "rpc": 0.77
+      },
+      {
+        "fila": 110,
+        "nombre": "Fabricación de calzado deportivo de cuero",
+        "rpc": 0.78
+      },
+      {
+        "fila": 111,
+        "nombre": "Fabricación de calzado para mujer",
+        "rpc": 0.76
+      },
+      {
+        "fila": 112,
+        "nombre": "Fabricación de carrocerías y chasises para vehículos automotores",
+        "rpc": 0.82
+      },
+      {
+        "fila": 113,
+        "nombre": "Fabricación de carros, sillones de ruedas y vehículos similares para inválido",
+        "rpc": 0.77
+      },
+      {
+        "fila": 114,
+        "nombre": "Fabricación de carteras y artículos de marroquinería (niqueleros, billeteras)",
+        "rpc": 0.77
+      },
+      {
+        "fila": 115,
+        "nombre": "Fabricación de cartón",
+        "rpc": 0.83
+      },
+      {
+        "fila": 116,
+        "nombre": "Fabricación de celulosa regenerada, sus derivados químicos y fibra vulcanizada",
+        "rpc": 0.83
+      },
+      {
+        "fila": 117,
+        "nombre": "Fabricación de cemento",
+        "rpc": 0.79
+      },
+      {
+        "fila": 118,
+        "nombre": "Fabricación de chocolate y preparados de cacao",
+        "rpc": 0.86
+      },
+      {
+        "fila": 119,
+        "nombre": "Fabricación de cigarrillos",
+        "rpc": 0.84
+      },
+      {
+        "fila": 120,
+        "nombre": "Fabricación de cigarros",
+        "rpc": 0.83
+      },
+      {
+        "fila": 121,
+        "nombre": "Fabricación de cojinetes de bolas y rodillos, pistones, válvulas y piezas de maquinaria  para usos generales",
+        "rpc": 0.79
+      },
+      {
+        "fila": 122,
+        "nombre": "Fabricación de colas, adhesivos, cementos sintéticos y aprestos",
+        "rpc": 0.82
+      },
+      {
+        "fila": 123,
+        "nombre": "Fabricación de compresores y bombas de agua y otros líquidos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 124,
+        "nombre": "Fabricación de computadores, minicomputadores, máquinas electrónicas sus accesorios y sus partes",
+        "rpc": 0.86
+      },
+      {
+        "fila": 125,
+        "nombre": "Fabricación de dispositivos recorridos por una corriente, tales como enchufes interruptores, conectores de cables, etc.",
+        "rpc": 0.79
+      },
+      {
+        "fila": 126,
+        "nombre": "Fabricación de elementos estructurales metálicos, con los instalados que no pueden declararse por separado",
+        "rpc": 0.79
+      },
+      {
+        "fila": 127,
+        "nombre": "Fabricación de elementos metálicos para arquitectura y ornamentación",
+        "rpc": 0.81
+      },
+      {
+        "fila": 128,
+        "nombre": "Fabricación de elementos para billares, boleras y juegos similares",
+        "rpc": 0.82
+      },
+      {
+        "fila": 129,
+        "nombre": "Fabricación de elementos para taller de calderas, aun los instalados que no pueden declarse por separado",
+        "rpc": 0.8
+      },
+      {
+        "fila": 130,
+        "nombre": "Fabricación de envases y artículos de vidrio para uso industrial",
+        "rpc": 0.85
+      },
+      {
+        "fila": 131,
+        "nombre": "Fabricación de envases y recipientes metálicos diversos, excepto aquellos de gran capacidad destinados a embalaje, almacenamiento y transporte",
+        "rpc": 0.81
+      },
+      {
+        "fila": 132,
+        "nombre": "Fabricación de envases, cajas y vasijas de material plástico",
+        "rpc": 0.82
+      },
+      {
+        "fila": 133,
+        "nombre": "Fabricación de equipo eléctrico auxiliar para motores de combustión interna",
+        "rpc": 0.78
+      },
+      {
+        "fila": 134,
+        "nombre": "Fabricación de equipo para atomización de líquidos o polvos, incluye los atomizadores domésticos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 135,
+        "nombre": "Fabricación de equipos de aire acondicionado, excepto conductos y otros elementos análogos de chapa metálica",
+        "rpc": 0.81
+      },
+      {
+        "fila": 136,
+        "nombre": "Fabricación de estructuras obras y accesorios en madera para la construcción",
+        "rpc": 0.81
+      },
+      {
+        "fila": 137,
+        "nombre": "Fabricación de explosivos, municiones y detonantes",
+        "rpc": 0.8
+      },
+      {
+        "fila": 138,
+        "nombre": "Fabricación de fibra y lana de vidrio",
+        "rpc": 0.77
+      },
+      {
+        "fila": 139,
+        "nombre": "Fabricación de fibras celulósicas y otras artificiales, excepto el vidrio, en forma de monofilamentos, mechones o haces adecuados para trabajarlos después en máquinas textiles",
+        "rpc": 0.81
+      },
+      {
+        "fila": 140,
+        "nombre": "Fabricación de filamento eléctrico, lámparas de descarga y de arco voltaico y bombillas de flash",
+        "rpc": 0.8
+      },
+      {
+        "fila": 141,
+        "nombre": "Fabricación de formas básicas de caucho, planchas, laminas, tubos y productos análogos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 142,
+        "nombre": "Fabricación de formas básicas de plástico, laminas, películas varilla, tubos",
+        "rpc": 0.82
+      },
+      {
+        "fila": 143,
+        "nombre": "Fabricación de fósforos y cerillas",
+        "rpc": 0.79
+      },
+      {
+        "fila": 144,
+        "nombre": "Fabricación de frazadas, mantas, ruanas y similares",
+        "rpc": 0.79
+      },
+      {
+        "fila": 145,
+        "nombre": "Fabricación de gases industriales, excepto el cloro y otros halógenos, gas natural y otros hidrocarburos crudos",
+        "rpc": 0.82
+      },
+      {
+        "fila": 146,
+        "nombre": "Fabricación de géneros de algodón y encajes en tejido de punto",
+        "rpc": 0.81
+      },
+      {
+        "fila": 147,
+        "nombre": "Fabricación de géneros y encajes de fibras artificiales y/o Sintéticas en tejido de punto",
+        "rpc": 0.8
+      },
+      {
+        "fila": 148,
+        "nombre": "Fabricación de goma de mascar",
+        "rpc": 0.81
+      },
+      {
+        "fila": 149,
+        "nombre": "Fabricación de grupos electrógenos (plantas generadoras de electricidad)",
+        "rpc": 0.79
+      },
+      {
+        "fila": 150,
+        "nombre": "Fabricación de guantes, corbatas, pañuelos, pañoletas y otras prendas similares",
+        "rpc": 0.8
+      },
+      {
+        "fila": 151,
+        "nombre": "Fabricación de guatas y artículos de guata",
+        "rpc": 0.75
+      },
+      {
+        "fila": 152,
+        "nombre": "Fabricación de hamacas con tejidos planos de algodón",
+        "rpc": 0.84
+      },
+      {
+        "fila": 153,
+        "nombre": "Fabricación de helados, sorbetes y postres a base de leche",
+        "rpc": 0.81
+      },
+      {
+        "fila": 154,
+        "nombre": "Fabricación de herramientas manuales para uso agrícola Forestal y jardinería",
+        "rpc": 0.78
+      },
+      {
+        "fila": 155,
+        "nombre": "Fabricación de herramientas para mecánica carpintería y  construcción",
+        "rpc": 0.8
+      },
+      {
+        "fila": 156,
+        "nombre": "Fabricación de hilos y cables aislados",
+        "rpc": 0.81
+      },
+      {
+        "fila": 157,
+        "nombre": "Fabricación de hules y telas impregnadas e impermeabilizadas, Incluye el cuero artificial",
+        "rpc": 0.83
+      },
+      {
+        "fila": 158,
+        "nombre": "Fabricación de impermeables",
+        "rpc": 0.77
+      },
+      {
+        "fila": 159,
+        "nombre": "Fabricación de instrumentos de cuerda y arco e instrumentos de cuerda punteados, excepto los electrónicos",
+        "rpc": 0.78
+      },
+      {
+        "fila": 160,
+        "nombre": "Fabricación de instrumentos para la regulación y control de las operaciones industriales",
+        "rpc": 0.81
+      },
+      {
+        "fila": 161,
+        "nombre": "Fabricación de instrumentos, aparatos y accesorios de medicina, cirugía, odontología y veterinaria, excepto los instrumentos de óptica y los aparatos de rayos X y electroterapia",
+        "rpc": 0.8
+      },
+      {
+        "fila": 162,
+        "nombre": "Fabricación de joyas de oro, plata y platino",
+        "rpc": 0.78
+      },
+      {
+        "fila": 163,
+        "nombre": "Fabricación de lacas en general",
+        "rpc": 0.81
+      },
+      {
+        "fila": 164,
+        "nombre": "Fabricación de ladrillo, baldosas y  teja de arcilla",
+        "rpc": 0.82
+      },
+      {
+        "fila": 165,
+        "nombre": "Fabricación de levadoras y polvos para hornear",
+        "rpc": 0.81
+      },
+      {
+        "fila": 166,
+        "nombre": "Fabricación de llantas de caucho",
+        "rpc": 0.81
+      },
+      {
+        "fila": 167,
+        "nombre": "Fabricación de maderas aglomeradas",
+        "rpc": 0.82
+      },
+      {
+        "fila": 168,
+        "nombre": "Fabricación de maderas contrachapadas",
+        "rpc": 0.81
+      },
+      {
+        "fila": 169,
+        "nombre": "Fabricación de mantequilla y crema de leche",
+        "rpc": 0.85
+      },
+      {
+        "fila": 170,
+        "nombre": "Fabricación de maquinaria especial para trabajar madera",
+        "rpc": 0.74
+      },
+      {
+        "fila": 171,
+        "nombre": "Fabricación de maquinaria para aserraderos y de aplicaciones generales para trabajar madera",
+        "rpc": 0.77
+      },
+      {
+        "fila": 172,
+        "nombre": "Fabricación de maquinaria para elaborar alimentos y bebidas",
+        "rpc": 0.79
+      },
+      {
+        "fila": 173,
+        "nombre": "Fabricación de maquinaria para fabricar pulpa, papel y cartón",
+        "rpc": 0.8
+      },
+      {
+        "fila": 174,
+        "nombre": "Fabricación de maquinaria para ser remolcada",
+        "rpc": 0.79
+      },
+      {
+        "fila": 175,
+        "nombre": "Fabricación de maquinaria y equipo para elaborar caucho",
+        "rpc": 0.76
+      },
+      {
+        "fila": 176,
+        "nombre": "Fabricación de maquinaria y equipo para servicios n.e.p.",
+        "rpc": 0.79
+      },
+      {
+        "fila": 177,
+        "nombre": "Fabricación de maquinaria y equipos especiales para la construcción",
+        "rpc": 0.8
+      },
+      {
+        "fila": 178,
+        "nombre": "Fabricación de máquinas de escribir",
+        "rpc": 0.73
+      },
+      {
+        "fila": 179,
+        "nombre": "Fabricación de margarinas y grasas compuestas para cocinar",
+        "rpc": 0.83
+      },
+      {
+        "fila": 180,
+        "nombre": "Fabricación de materias colorantes orgánicas, extractos tintóreos y materias curtientes orgánicas, sintéticas, etc.",
+        "rpc": 0.81
+      },
+      {
+        "fila": 181,
+        "nombre": "Fabricación de materias sintéticas por polimerización y copolimerización, incluye caucho y látex sintéticos",
+        "rpc": 0.78
+      },
+      {
+        "fila": 182,
+        "nombre": "Fabricación de melazas",
+        "rpc": 0.83
+      },
+      {
+        "fila": 183,
+        "nombre": "Fabricación de menajes de cocina, piezas y otros productos catampados",
+        "rpc": 0.81
+      },
+      {
+        "fila": 184,
+        "nombre": "Fabricación de monedas metálicas emitidas por el estado",
+        "rpc": 0.8
+      },
+      {
+        "fila": 185,
+        "nombre": "Fabricación de motocicletas, motonetas y velocípedos con motor  auxiliar",
+        "rpc": 0.74
+      },
+      {
+        "fila": 186,
+        "nombre": "Fabricación de motores de combustión interna, excepto para automotores",
+        "rpc": 0.79
+      },
+      {
+        "fila": 187,
+        "nombre": "Fabricación de motores y cajas de velocidad para vehículos automotores, se excluyen los grupos electrógenos y los motores eléctricos de tracción",
+        "rpc": 0.79
+      },
+      {
+        "fila": 188,
+        "nombre": "Fabricación de motores y generadores energía",
+        "rpc": 0.8
+      },
+      {
+        "fila": 189,
+        "nombre": "Fabricación de muebles de mimbre, caña y similares",
+        "rpc": 0.79
+      },
+      {
+        "fila": 190,
+        "nombre": "Fabricación de muebles para aparatos eléctricos, maquinas de coser y otros",
+        "rpc": 0.79
+      },
+      {
+        "fila": 191,
+        "nombre": "Fabricación de muebles y accesorios metálicos para comercio y servicios",
+        "rpc": 0.79
+      },
+      {
+        "fila": 192,
+        "nombre": "Fabricación de muebles y accesorios metálicos para oficina",
+        "rpc": 0.78
+      },
+      {
+        "fila": 193,
+        "nombre": "Fabricación de muebles y productos de plástico no incluidos antes",
+        "rpc": 0.81
+      },
+      {
+        "fila": 194,
+        "nombre": "Fabricación de muñecas y accesorios para muñecas, marionetas, títeres y animales de juguete",
+        "rpc": 0.79
+      },
+      {
+        "fila": 195,
+        "nombre": "Fabricación de otras resinas y materias plásticas artificiales, incluso las obtenidas de materias vegetales y animales",
+        "rpc": 0.82
+      },
+      {
+        "fila": 196,
+        "nombre": "Fabricación de otras sustancias químicas y productos químicos Derivados del petróleo, carbón, caucho y plástico",
+        "rpc": 0.78
+      },
+      {
+        "fila": 197,
+        "nombre": "Fabricación de otros aparatos, accesorios y artículos electrónicos n.e.p., tales como timbres, alarmas, incubadoras y criadoras y otros n.e.p.",
+        "rpc": 0.81
+      },
+      {
+        "fila": 198,
+        "nombre": "Fabricación de otros artículos de metal",
+        "rpc": 0.79
+      },
+      {
+        "fila": 199,
+        "nombre": "Fabricación de otros preparados químicos n.e.p.",
+        "rpc": 0.83
+      },
+      {
+        "fila": 200,
+        "nombre": "Fabricación de otros productos minerales no metálicos excepto los derivados de petróleo y carbón",
+        "rpc": 0.8
+      },
+      {
+        "fila": 201,
+        "nombre": "Fabricación de otros productos químicos inorgánicos, excepto los radioactivos",
+        "rpc": 0.81
+      },
+      {
+        "fila": 202,
+        "nombre": "Fabricación de papel",
+        "rpc": 0.81
+      },
+      {
+        "fila": 203,
+        "nombre": "Fabricación de papel y cartón n.e.p.",
+        "rpc": 0.78
+      },
+      {
+        "fila": 204,
+        "nombre": "Fabricación de papeles especiales, satinados, encerados, Laminados y otros papeles acabados fuera de máquina",
+        "rpc": 0.8
+      },
+      {
+        "fila": 205,
+        "nombre": "Fabricación de paraguas, sombrillas, bastones y artículos similares",
+        "rpc": 0.85
+      },
+      {
+        "fila": 206,
+        "nombre": "Fabricación de partes y accesorios n.e.p. para motocicletas, bicicletas y similares",
+        "rpc": 0.8
+      },
+      {
+        "fila": 207,
+        "nombre": "Fabricación de partes y piezas para equipo ferroviario",
+        "rpc": 0.78
+      },
+      {
+        "fila": 208,
+        "nombre": "Fabricación de película tubular y tripas sintéticas",
+        "rpc": 0.88
+      },
+      {
+        "fila": 209,
+        "nombre": "Fabricación de piezas de hierro o acero forjados",
+        "rpc": 0.75
+      },
+      {
+        "fila": 210,
+        "nombre": "Fabricación de piezas y accesorios para máquinas – herramientas y herramientas de medición para maquinistas",
+        "rpc": 0.79
+      },
+      {
+        "fila": 211,
+        "nombre": "Fabricación de pinturas y barnices para uso general e industrial",
+        "rpc": 0.79
+      },
+      {
+        "fila": 212,
+        "nombre": "Fabricación de plantas y de maquinaria y equipos especiales para elaborar productos químicos y para refinar petróleo",
+        "rpc": 0.82
+      },
+      {
+        "fila": 213,
+        "nombre": "Fabricación de plástico espumado y artículos de plástico Espumado",
+        "rpc": 0.79
+      },
+      {
+        "fila": 214,
+        "nombre": "Fabricación de prendas de vestir especiales, togas Académicas, hábitos religiosos y otros disfraces",
+        "rpc": 0.78
+      },
+      {
+        "fila": 215,
+        "nombre": "Fabricación de productos de asbesto - cemento",
+        "rpc": 0.77
+      },
+      {
+        "fila": 216,
+        "nombre": "Fabricación de productos de asbesto, hilados, tejidos, fieltros etc",
+        "rpc": 0.8
+      },
+      {
+        "fila": 217,
+        "nombre": "Fabricación de productos de chapa metálica",
+        "rpc": 0.81
+      },
+      {
+        "fila": 218,
+        "nombre": "Fabricación de productos de corcho",
+        "rpc": 0.76
+      },
+      {
+        "fila": 219,
+        "nombre": "Fabricación de productos de hormigón, incluye prefabricados",
+        "rpc": 0.79
+      },
+      {
+        "fila": 220,
+        "nombre": "Fabricación de productos químicos industriales inorgánicos, excepto los gases que no sean del cloro y otros halógenos",
+        "rpc": 0.79
+      },
+      {
+        "fila": 221,
+        "nombre": "Fabricación de productos químicos orgánicos no incluidos antes, excepto los gases industriales",
+        "rpc": 0.8
+      },
+      {
+        "fila": 222,
+        "nombre": "Fabricación de productos químicos orgánicos, compuestos cíclicos y acíclicos excepto los gases industriales",
+        "rpc": 0.84
+      },
+      {
+        "fila": 223,
+        "nombre": "Fabricación de productos químicos para fotografía de películas, placas sensibilizadas y papeles fotográficos",
+        "rpc": 0.84
+      },
+      {
+        "fila": 224,
+        "nombre": "Fabricación de productos vegetales, excepto antibióticos, a base de materias naturales y producidos sintéticamente",
+        "rpc": 0.86
+      },
+      {
+        "fila": 225,
+        "nombre": "Fabricación de puertas y ventanas metálicas y sus partes",
+        "rpc": 0.81
+      },
+      {
+        "fila": 226,
+        "nombre": "Fabricación de puertas, ventanas y sus partes",
+        "rpc": 0.78
+      },
+      {
+        "fila": 227,
+        "nombre": "Fabricación de pulpa de madera, bagazo, trapos y fibras n.e.p",
+        "rpc": 0.84
+      },
+      {
+        "fila": 228,
+        "nombre": "Fabricación de repuestos y accesorios de plástico para uso  industrial, incluye muebles para aparatos electrónicos",
+        "rpc": 0.81
+      },
+      {
+        "fila": 229,
+        "nombre": "Fabricación de ropa de algodón en tejido de punto",
+        "rpc": 0.78
+      },
+      {
+        "fila": 230,
+        "nombre": "Fabricación de ropa de lana en tejido de punto",
+        "rpc": 0.79
+      },
+      {
+        "fila": 231,
+        "nombre": "Fabricación de sacos y bolsas de papel",
+        "rpc": 0.79
+      },
+      {
+        "fila": 232,
+        "nombre": "Fabricación de sistemas y conjuntos de elementos principales Para reproducción, transmisión y recepción de sonido e imagen; se excluyen los elementos para líneas de comunicación",
+        "rpc": 0.76
+      },
+      {
+        "fila": 233,
+        "nombre": "Fabricación de sombreros y partes para sombreros",
+        "rpc": 0.83
+      },
+      {
+        "fila": 234,
+        "nombre": "Fabricación de tapetes y alfombras hechos principalmente de algodón",
+        "rpc": 0.79
+      },
+      {
+        "fila": 235,
+        "nombre": "Fabricación de tejidos planos de algodón esponjosos o afelpados",
+        "rpc": 0.82
+      },
+      {
+        "fila": 236,
+        "nombre": "Fabricación de tejidos planos de algodón, telas, driles. Lonas y similares",
+        "rpc": 0.81
+      },
+      {
+        "fila": 237,
+        "nombre": "Fabricación de tejidos planos de fibras artificiales y sintéticas",
+        "rpc": 0.79
+      },
+      {
+        "fila": 238,
+        "nombre": "Fabricación de tejidos planos de lana, paños y telas de lana",
+        "rpc": 0.84
+      },
+      {
+        "fila": 239,
+        "nombre": "Fabricación de tintas para imprenta, escribir, dibujar y demás",
+        "rpc": 0.8
+      },
+      {
+        "fila": 240,
+        "nombre": "Fabricación de tornillería en general",
+        "rpc": 0.81
+      },
+      {
+        "fila": 241,
+        "nombre": "Fabricación de transformadores, convertidores y rectificadores excepto los especialmente concebidos para radio, TV comunicaciones",
+        "rpc": 0.8
+      },
+      {
+        "fila": 242,
+        "nombre": "Fabricación de tubos y accesorios de arcilla",
+        "rpc": 0.82
+      },
+      {
+        "fila": 243,
+        "nombre": "Fabricación de vajillas y utensilios análogos de vidrio",
+        "rpc": 0.83
+      },
+      {
+        "fila": 244,
+        "nombre": "Fabricación de válvulas y accesorios metálicos para tubería Excepto válvulas con dispositivos reguladores y artículos de fontanería de latón",
+        "rpc": 0.79
+      },
+      {
+        "fila": 245,
+        "nombre": "Fabricación de vehículos manuales, excepto los sillones de ruedas para inválidos",
+        "rpc": 0.78
+      },
+      {
+        "fila": 246,
+        "nombre": "Fabricación de vehículos pesados",
+        "rpc": 0.79
+      },
+      {
+        "fila": 247,
+        "nombre": "Fabricación de velocípedos – bicicletas, triciclos y vehículos análogos motonetas",
+        "rpc": 0.77
+      },
+      {
+        "fila": 248,
+        "nombre": "Fabricación de vidrio de seguridad y vidrio templado",
+        "rpc": 0.82
+      },
+      {
+        "fila": 249,
+        "nombre": "Fabricación de vidrio en formas primarias",
+        "rpc": 0.92
+      },
+      {
+        "fila": 250,
+        "nombre": "Fabricación de yeso y productos de yeso",
+        "rpc": 0.8
+      },
+      {
+        "fila": 251,
+        "nombre": "Fabricación y mezcla de insecticidas, plaguicidas y reguladores fisiológicos",
+        "rpc": 0.83
+      },
+      {
+        "fila": 252,
+        "nombre": "Fabricación y reconstrucción de motores para aeronaves",
+        "rpc": 0.88
+      },
+      {
+        "fila": 253,
+        "nombre": "Fabricación y refinación de azúcar",
+        "rpc": 0.85
+      },
+      {
+        "fila": 254,
+        "nombre": "FC consumo",
+        "rpc": 0.82
+      },
+      {
+        "fila": 255,
+        "nombre": "FC inversión agropecuaria",
+        "rpc": 0.91
+      },
+      {
+        "fila": 256,
+        "nombre": "FC inversión industrial",
+        "rpc": 0.87
+      },
+      {
+        "fila": 257,
+        "nombre": "FC inversión servicios",
+        "rpc": 0.8
+      },
+      {
+        "fila": 258,
+        "nombre": "FC inversión transporte",
+        "rpc": 0.8
+      },
+      {
+        "fila": 259,
+        "nombre": "Ferroaleaciones  y sus productos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 260,
+        "nombre": "Galletería",
+        "rpc": 0.85
+      },
+      {
+        "fila": 261,
+        "nombre": "Ganado de res",
+        "rpc": 0.9
+      },
+      {
+        "fila": 262,
+        "nombre": "Ganancias extraordinarias normativas",
+        "rpc": 0.0
+      },
+      {
+        "fila": 263,
+        "nombre": "Gas natural",
+        "rpc": 0.87
+      },
+      {
+        "fila": 264,
+        "nombre": "Gasoducto",
+        "rpc": 0.78
+      },
+      {
+        "fila": 265,
+        "nombre": "Grabado, fotograbado, electrotipía, estereotipía y fotomecánica",
+        "rpc": 0.8
+      },
+      {
+        "fila": 266,
+        "nombre": "Guarnecido y punteado de calzado",
+        "rpc": 0.75
+      },
+      {
+        "fila": 267,
+        "nombre": "Hidrogenación de aceites y grasas vegetales y animales Purificados o no",
+        "rpc": 0.85
+      },
+      {
+        "fila": 268,
+        "nombre": "Hilado de algodón",
+        "rpc": 0.84
+      },
+      {
+        "fila": 269,
+        "nombre": "Hilado y tejido de fibras duras vegetales, incluye sacos",
+        "rpc": 0.8
+      },
+      {
+        "fila": 270,
+        "nombre": "Hilados de fibras animales",
+        "rpc": 0.84
+      },
+      {
+        "fila": 271,
+        "nombre": "Impuestos indirectos",
+        "rpc": 0.0
+      },
+      {
+        "fila": 272,
+        "nombre": "Industrias manufactureras n.e.p.",
+        "rpc": 0.81
+      },
+      {
+        "fila": 273,
+        "nombre": "Insumos varios",
+        "rpc": 0.79
+      },
+      {
+        "fila": 274,
+        "nombre": "Lavado y preparación de tripas y aprovechamiento de otros subproductos de matadero",
+        "rpc": 0.72
+      },
+      {
+        "fila": 275,
+        "nombre": "Leche fresca",
+        "rpc": 0.91
+      },
+      {
+        "fila": 276,
+        "nombre": "Maíz",
+        "rpc": 0.9
+      },
+      {
+        "fila": 277,
+        "nombre": "Mano de obra administrativa",
+        "rpc": 0.49
+      },
+      {
+        "fila": 278,
+        "nombre": "Mano de obra administrativa, sectores de elevadas prestaciones",
+        "rpc": 0.41
+      },
+      {
+        "fila": 279,
+        "nombre": "Mano de obra extranjera",
+        "rpc": 1.0
+      },
+      {
+        "fila": 280,
+        "nombre": "Mano de obra no calificada",
+        "rpc": 0.6
+      },
+      {
+        "fila": 281,
+        "nombre": "Mano de obra no calificada rural",
+        "rpc": 1.0
+      },
+      {
+        "fila": 282,
+        "nombre": "Mano de obra no calificada, sectores de elevadas prestaciones",
+        "rpc": 0.46
+      },
+      {
+        "fila": 283,
+        "nombre": "Mano de obra profesional",
+        "rpc": 1.0
+      },
+      {
+        "fila": 284,
+        "nombre": "Mano de obra profesional, sectores de elevadas prestaciones",
+        "rpc": 0.87
+      },
+      {
+        "fila": 285,
+        "nombre": "Maquinarias agrícolas",
+        "rpc": 0.78
+      },
+      {
+        "fila": 286,
+        "nombre": "Maquinarias y equipos industriales",
+        "rpc": 0.77
+      },
+      {
+        "fila": 287,
+        "nombre": "Matanza de aves de corral y de animales de caza menor con o sin frigorífico",
+        "rpc": 0.84
+      },
+      {
+        "fila": 288,
+        "nombre": "Matanza de ganado mayor con o sin frigorífico",
+        "rpc": 0.85
+      },
+      {
+        "fila": 289,
+        "nombre": "Molienda y tostado de café, incluso café soluble y extractos de café",
+        "rpc": 0.83
+      },
+      {
+        "fila": 290,
+        "nombre": "Mondado, prensado y elaboración de harinas de cereales y leguminosas n.e.p.",
+        "rpc": 0.82
+      },
+      {
+        "fila": 291,
+        "nombre": "Obra Física",
+        "rpc": 0.8
+      },
+      {
+        "fila": 292,
+        "nombre": "Obreros calificados",
+        "rpc": 0.6
+      },
+      {
+        "fila": 293,
+        "nombre": "Obreros calificados, sectores de elevadas prestaciones",
+        "rpc": 0.46
+      },
+      {
+        "fila": 294,
+        "nombre": "Otras fabricaciones de productos metálicos, maquinaria y equipo",
+        "rpc": 0.77
+      },
+      {
+        "fila": 295,
+        "nombre": "Otras industrias de la madera y sus productos",
+        "rpc": 0.77
+      },
+      {
+        "fila": 296,
+        "nombre": "Otras industrias manufactureras",
+        "rpc": 0.78
+      },
+      {
+        "fila": 297,
+        "nombre": "Otras industrias metálicas básicas",
+        "rpc": 0.85
+      },
+      {
+        "fila": 298,
+        "nombre": "Otros",
+        "rpc": 0.8
+      },
+      {
+        "fila": 299,
+        "nombre": "Otros agrícolas",
+        "rpc": 0.91
+      },
+      {
+        "fila": 300,
+        "nombre": "Otros minerales",
+        "rpc": 0.9
+      },
+      {
+        "fila": 301,
+        "nombre": "Otros productos alimenticios, bebidas y tabaco",
+        "rpc": 0.76
+      },
+      {
+        "fila": 302,
+        "nombre": "Otros productos de papel, imprentas y editoriales",
+        "rpc": 0.77
+      },
+      {
+        "fila": 303,
+        "nombre": "Otros textiles, prendas de vestir e industrias de cuero",
+        "rpc": 0.76
+      },
+      {
+        "fila": 304,
+        "nombre": "Papa",
+        "rpc": 0.91
+      },
+      {
+        "fila": 305,
+        "nombre": "Pasteurización, homogeneización, vitaminación y embotellado De leche líquida",
+        "rpc": 0.89
+      },
+      {
+        "fila": 306,
+        "nombre": "Piedra caliza",
+        "rpc": 0.87
+      },
+      {
+        "fila": 307,
+        "nombre": "Porcinos, ovinos y otros pecuarios",
+        "rpc": 0.86
+      },
+      {
+        "fila": 308,
+        "nombre": "Preparación de  hormigón",
+        "rpc": 0.81
+      },
+      {
+        "fila": 309,
+        "nombre": "Preparación de carnes frías y otras carnes no envasadas, jamones, tocinetas, salchichas, embutidos, etc.",
+        "rpc": 0.81
+      },
+      {
+        "fila": 310,
+        "nombre": "Preparación de harinas mezcladas de cereales y leguminosas y productos similares",
+        "rpc": 0.83
+      },
+      {
+        "fila": 311,
+        "nombre": "Preparación de la hoja de tabaco",
+        "rpc": 0.85
+      },
+      {
+        "fila": 312,
+        "nombre": "Preparación de mezclas para alimentación infantil",
+        "rpc": 0.84
+      },
+      {
+        "fila": 313,
+        "nombre": "Preparación de otras bebidas alcohólicas similares",
+        "rpc": 0.82
+      },
+      {
+        "fila": 314,
+        "nombre": "Preparación de pescado y otros animales marinos y de agua Dulce comestibles, frescos, refrigerados o congelados rápidamente",
+        "rpc": 0.88
+      },
+      {
+        "fila": 315,
+        "nombre": "Preparación de productos para tratar metales, auxiliares para soldadura, recubrimientos para electrodos y similares",
+        "rpc": 0.84
+      },
+      {
+        "fila": 316,
+        "nombre": "Preparación e hilado de fibras artificiales y/o sintéticas",
+        "rpc": 0.82
+      },
+      {
+        "fila": 317,
+        "nombre": "Producción de aceites y grasas lubricantes que no se elaboran en las refinerías de petróleo",
+        "rpc": 0.89
+      },
+      {
+        "fila": 318,
+        "nombre": "Producción de aceites y grasas vegetales sin refinar y Residuos de la extracción",
+        "rpc": 0.87
+      },
+      {
+        "fila": 319,
+        "nombre": "Producción de casas prefabricadas y sus partes",
+        "rpc": 0.8
+      },
+      {
+        "fila": 320,
+        "nombre": "Producción de harina de maíz y pilado de maíz",
+        "rpc": 0.87
+      },
+      {
+        "fila": 321,
+        "nombre": "Producción de harina de trigo",
+        "rpc": 0.83
+      },
+      {
+        "fila": 322,
+        "nombre": "Producción de leches y productos lácteos conservados",
+        "rpc": 0.85
+      },
+      {
+        "fila": 323,
+        "nombre": "Producción de pigmentos y materias colorantes n.e.p. para la Fabricación de colores, barnices, lacas, esmaltes, etc.",
+        "rpc": 0.84
+      },
+      {
+        "fila": 324,
+        "nombre": "Producción de sustancias y aditamentos alimenticios para Animales, incluso harinas de ostras, hueso y pescado",
+        "rpc": 0.82
+      },
+      {
+        "fila": 325,
+        "nombre": "Producción de vitaminas y provitaminas de materias naturales y sintéticas",
+        "rpc": 0.78
+      },
+      {
+        "fila": 326,
+        "nombre": "Producción y fabricación de otros productos minerales no metálicos, no incluidos antes",
+        "rpc": 0.81
+      },
+      {
+        "fila": 327,
+        "nombre": "Productos avícolas",
+        "rpc": 0.86
+      },
+      {
+        "fila": 328,
+        "nombre": "Productos de extractos y jarabes de frutas, cereales y otros vegetales",
+        "rpc": 0.79
+      },
+      {
+        "fila": 329,
+        "nombre": "Productos medicinales y farmacéuticos n.e.p.",
+        "rpc": 0.82
+      },
+      {
+        "fila": 330,
+        "nombre": "Reconstrucción de motores y otras partes de vehículos excepto el equipo eléctrico",
+        "rpc": 0.79
+      },
+      {
+        "fila": 331,
+        "nombre": "Recuperación y elaboración de otros metales no ferrosos",
+        "rpc": 0.82
+      },
+      {
+        "fila": 332,
+        "nombre": "Recuperación y fundición de cobre, incluye coproalineaciones",
+        "rpc": 0.83
+      },
+      {
+        "fila": 333,
+        "nombre": "Recuperación y fundición de plomo",
+        "rpc": 0.84
+      },
+      {
+        "fila": 334,
+        "nombre": "Reducción de mineral de hierro",
+        "rpc": 0.73
+      },
+      {
+        "fila": 335,
+        "nombre": "Refinación de aceites y grasas vegetales, no incluye la hidrogenación",
+        "rpc": 0.85
+      },
+      {
+        "fila": 336,
+        "nombre": "Refinación, laminación y fundición de oro",
+        "rpc": 0.81
+      },
+      {
+        "fila": 337,
+        "nombre": "Reparación de embarcaciones mayores",
+        "rpc": 0.77
+      },
+      {
+        "fila": 338,
+        "nombre": "Reparación de embarcaciones menores",
+        "rpc": 0.81
+      },
+      {
+        "fila": 339,
+        "nombre": "Reparación de locomotoras y equipos ferroviarios",
+        "rpc": 0.72
+      },
+      {
+        "fila": 340,
+        "nombre": "Reparación y mantenimiento de aeronaves",
+        "rpc": 0.92
+      },
+      {
+        "fila": 341,
+        "nombre": "Reproducción de discos de gramófono, cintas magnetofónicas y vídeo – cintas",
+        "rpc": 0.8
+      },
+      {
+        "fila": 342,
+        "nombre": "Sal marina sin purificar",
+        "rpc": 0.86
+      },
+      {
+        "fila": 343,
+        "nombre": "Servicios agropecuarios – fumigación aérea",
+        "rpc": 0.78
+      },
+      {
+        "fila": 344,
+        "nombre": "Servicios agropecuarios – maquinaria",
+        "rpc": 0.79
+      },
+      {
+        "fila": 345,
+        "nombre": "Servicios agropecuarios – riego",
+        "rpc": 0.79
+      },
+      {
+        "fila": 346,
+        "nombre": "Servicios agropecuarios – yunta",
+        "rpc": 0.87
+      },
+      {
+        "fila": 347,
+        "nombre": "Servicios industriales de terceros",
+        "rpc": 0.77
+      },
+      {
+        "fila": 348,
+        "nombre": "Servicios y seguros",
+        "rpc": 0.71
+      },
+      {
+        "fila": 349,
+        "nombre": "Sorgo",
+        "rpc": 0.89
+      },
+      {
+        "fila": 350,
+        "nombre": "Soya",
+        "rpc": 0.9
+      },
+      {
+        "fila": 351,
+        "nombre": "Subproductos",
+        "rpc": 1.0
+      },
+      {
+        "fila": 352,
+        "nombre": "Terrenos",
+        "rpc": 1.0
+      },
+      {
+        "fila": 353,
+        "nombre": "Tipografías y litografías",
+        "rpc": 0.8
+      },
+      {
+        "fila": 354,
+        "nombre": "Tomate",
+        "rpc": 0.92
+      },
+      {
+        "fila": 355,
+        "nombre": "Transporte",
+        "rpc": 0.75
+      },
+      {
+        "fila": 356,
+        "nombre": "Transporte de larga distancia con dos ejes",
+        "rpc": 0.79
+      },
+      {
+        "fila": 357,
+        "nombre": "Transporte de larga distancia con tres ejes",
+        "rpc": 0.71
+      },
+      {
+        "fila": 358,
+        "nombre": "Transporte de larga distancia con tres ejes y con remolque de dos ejes",
+        "rpc": 0.71
+      },
+      {
+        "fila": 359,
+        "nombre": "Transporte de media distancia con dos ejes",
+        "rpc": 0.75
+      },
+      {
+        "fila": 360,
+        "nombre": "Trilla – pilado – de arroz",
+        "rpc": 0.88
+      },
+      {
+        "fila": 361,
+        "nombre": "Trilla de café",
+        "rpc": 0.9
+      },
+      {
+        "fila": 362,
+        "nombre": "Trituración aserrado y talla de mármol",
+        "rpc": 0.82
+      },
+      {
+        "fila": 363,
+        "nombre": "Trituración aserrado y talla de piedra",
+        "rpc": 0.8
+      },
+      {
+        "fila": 364,
+        "nombre": "Yuca",
+        "rpc": 0.9
+      },
+      {
+        "fila": 365,
+        "nombre": "Zanahoria",
+        "rpc": 0.9
+      }
+    ]
+  },
+  "depreciacion": {
+    "hoja": "Depreciación",
+    "registros": [
+      {
+        "fila": 3,
+        "nombre": "Barcos, trenes, aviones y maquinaria",
+        "rpc": 0.79,
+        "vidaUtilAnios": 15
+      },
+      {
+        "fila": 4,
+        "nombre": "Edificaciones",
+        "rpc": 0.81,
+        "vidaUtilAnios": 50
+      },
+      {
+        "fila": 5,
+        "nombre": "Embalses, represas y canales-Obras Civiles",
+        "rpc": 0.81,
+        "vidaUtilAnios": 50
+      },
+      {
+        "fila": 6,
+        "nombre": "Embalses, represas y canales-Obras Control",
+        "rpc": 0.81,
+        "vidaUtilAnios": 25
+      },
+      {
+        "fila": 7,
+        "nombre": "Equipo de comedor, cocina, despensa y hotelería",
+        "rpc": 0.79,
+        "vidaUtilAnios": 10
+      },
+      {
+        "fila": 8,
+        "nombre": "Equipo de Computación y Accesorios",
+        "rpc": 0.86,
+        "vidaUtilAnios": 5
+      },
+      {
+        "fila": 9,
+        "nombre": "Equipo de Comunicación y Accesorios",
+        "rpc": 0.79,
+        "vidaUtilAnios": 10
+      },
+      {
+        "fila": 10,
+        "nombre": "Equipo de transporte, tracción y elevación",
+        "rpc": 0.71,
+        "vidaUtilAnios": 10
+      },
+      {
+        "fila": 11,
+        "nombre": "Equipo médico y científico",
+        "rpc": 0.8,
+        "vidaUtilAnios": 10
+      },
+      {
+        "fila": 12,
+        "nombre": "Equipo y accesorios de generación, transmisión, distribución, producción, conducción, tratamiento, etc",
+        "rpc": 0.79,
+        "vidaUtilAnios": 25
+      },
+      {
+        "fila": 13,
+        "nombre": "Maquinaria y equipo",
+        "rpc": 0.79,
+        "vidaUtilAnios": 15
+      },
+      {
+        "fila": 14,
+        "nombre": "Muebles, enseres y equipo de Oficina",
+        "rpc": 0.78,
+        "vidaUtilAnios": 10
+      },
+      {
+        "fila": 15,
+        "nombre": "Plantas y ductos",
+        "rpc": 0.81,
+        "vidaUtilAnios": 15
+      },
+      {
+        "fila": 16,
+        "nombre": "Redes, líneas y cables aéreos y sus accesorios",
+        "rpc": 0.85,
+        "vidaUtilAnios": 25
+      },
+      {
+        "fila": 17,
+        "nombre": "Redes, líneas y cables subterraneos y sus accesorios",
+        "rpc": 0.85,
+        "vidaUtilAnios": 25
+      },
+      {
+        "fila": 18,
+        "nombre": "Torres, postes y accesorios",
+        "rpc": 0.81,
+        "vidaUtilAnios": 25
+      },
+      {
+        "fila": 19,
+        "nombre": "Vehículos",
+        "rpc": 0.71,
+        "vidaUtilAnios": 5
+      }
+    ]
+  }
+}
