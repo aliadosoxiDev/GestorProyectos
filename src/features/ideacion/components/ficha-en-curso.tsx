@@ -93,21 +93,21 @@ export function FichaEnCurso({
                   <span>{avance.texto}</span>
                   {avance.detalle && <span className="text-xs tabular-nums text-slate-400 dark:text-slate-500">{avance.detalle}</span>}
                 </p>
-                {avance.porcentaje !== null && (
-                  <div
-                    role="progressbar"
-                    aria-label="Lectura del expediente"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={avance.porcentaje}
-                    className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10"
-                  >
+                <div
+                  role="progressbar"
+                  aria-label={avance.porcentaje !== null ? "Lectura del contexto del turno actual" : "Hugo está procesando el siguiente paso"}
+                  {...(avance.porcentaje !== null ? { "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": avance.porcentaje } : {})}
+                  className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10"
+                >
+                  {avance.porcentaje !== null ? (
                     <div
                       className="h-full rounded-full bg-blue-500 transition-[width] duration-700 ease-out dark:bg-blue-400"
                       style={{ width: `${avance.porcentaje}%` }}
                     />
-                  </div>
-                )}
+                  ) : (
+                    <div className="h-full w-full animate-pulse rounded-full bg-blue-500/45 dark:bg-blue-400/45" />
+                  )}
+                </div>
               </div>
             )}
           </div>

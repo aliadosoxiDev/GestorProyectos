@@ -54,18 +54,18 @@ describe("recortarBorrador", () => {
 });
 
 describe("describirAvance", () => {
-  it("en la lectura da el porcentaje del prompt", () => {
+  it("en la lectura da el porcentaje del contexto del turno actual", () => {
     expect(describirAvance({ fase: "lectura", procesados: 112_640, total: 193_201, generados: 0 })).toEqual({
-      texto: "Hugo lee el expediente y la investigación: 58 %",
+      texto: "Hugo lee el contexto del turno actual: 58 %",
       detalle: "112.640 de 193.201 tokens",
       porcentaje: 58,
     });
   });
 
-  it("mientras razona cuenta los tokens, sin porcentaje", () => {
+  it("mientras genera cuenta los tokens, sin porcentaje", () => {
     expect(describirAvance({ fase: "generacion", procesados: 10, total: 10, generados: 5580 })).toEqual({
-      texto: "Hugo piensa el perfil antes de escribirlo",
-      detalle: "5.580 tokens de razonamiento",
+      texto: "Hugo piensa el siguiente paso",
+      detalle: "5.580 tokens generados",
       porcentaje: null,
     });
     expect(describirAvance({ fase: "generacion", procesados: 10, total: 10, generados: 0 }).detalle).toBeNull();

@@ -91,20 +91,20 @@ const miles = new Intl.NumberFormat("es-CO");
 
 /**
  * El avance en palabras para la tarjeta de Hugo. `porcentaje` es lo leído del
- * prompt (null mientras razona: no se sabe cuánto le falta).
+ * contexto del turno actual (null mientras genera: no se sabe cuánto le falta).
  */
 export function describirAvance(avance: AvanceIdea): { texto: string; detalle: string | null; porcentaje: number | null } {
   if (avance.fase === "lectura") {
     const porcentaje = avance.total > 0 ? Math.min(100, Math.floor((avance.procesados / avance.total) * 100)) : 0;
     return {
-      texto: `Hugo lee el expediente y la investigación: ${porcentaje} %`,
+      texto: `Hugo lee el contexto del turno actual: ${porcentaje} %`,
       detalle: `${miles.format(avance.procesados)} de ${miles.format(avance.total)} tokens`,
       porcentaje,
     };
   }
   return {
-    texto: "Hugo piensa el perfil antes de escribirlo",
-    detalle: avance.generados > 0 ? `${miles.format(avance.generados)} tokens de razonamiento` : null,
+    texto: "Hugo piensa el siguiente paso",
+    detalle: avance.generados > 0 ? `${miles.format(avance.generados)} tokens generados` : null,
     porcentaje: null,
   };
 }
