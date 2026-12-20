@@ -26,6 +26,7 @@ export function PanelFormatos({
   ideaAprobada,
   arrancando = false,
   mostrarAccion = true,
+  certificadosAparte = false,
 }: {
   proyectoId: string;
   formatos: FormatoConDocumento[];
@@ -33,14 +34,17 @@ export function PanelFormatos({
   ideaAprobada: boolean;
   arrancando?: boolean;
   mostrarAccion?: boolean;
+  /** Los certificados de la entidad van en la sección Certificados, no aquí. */
+  certificadosAparte?: boolean;
 }) {
   if (!ideaAprobada) {
     return (
       <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
         <OrbeHugo className="mt-0.5 size-4 shrink-0" />
         <p>
-          Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos,
-          carta y certificados) y los deja en el expediente.
+          Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos
+          {certificadosAparte ? " y carta" : ", carta y certificados"}) y los deja en el expediente.
+          {certificadosAparte && " Los certificados de la entidad se redactan en la sección Certificados."}
         </p>
       </div>
     );

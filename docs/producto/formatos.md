@@ -30,9 +30,10 @@ o, donde no eligió, con la clasificación que propuso la idea:
 - **Certificados de la entidad territorial** (Word): alcalde y planeación municipal, o gobernador y
   planeación departamental si la entidad es la gobernación o el proyecto cubre varios municipios.
   Secretaría de educación en la línea de educación. Plan de vida o de etnodesarrollo si la idea habla
-  de comunidades étnicas. En Reconstrucción no se llena ninguno aquí, tampoco el de la secretaría ni
-  el de plan de vida: los redacta Hugo con el expediente en la pestaña Certificados (ver
-  [Certificados](certificados.md)).
+  de comunidades étnicas. Si la modalidad tiene paquete en la pestaña Certificados (hoy
+  Reconstrucción), no se llena ninguno aquí: los redacta Hugo con el expediente allí (ver
+  [Certificados](certificados.md)). Lo decide `certificadosEnSeccionPropia` con el catálogo de
+  certificados, para que un certificado no tenga dos dueños.
 - **Diagnósticos de educación** (Word y Excel), en la línea de educación con dotación.
 
 No se llenan en Ideación los que necesitan costos o estudios: presupuesto, cronograma, estructura

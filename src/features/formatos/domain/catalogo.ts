@@ -1,4 +1,5 @@
 import type { DocumentoRequisito, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, PerfilIdea, Proyecto } from "@/db/schema";
+import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
 
 /** Hoja de un formato en Excel que Hugo ve y puede escribir. `hastaFila` recorta las filas de relleno. */
 export type HojaFormato = { nombre: string; hastaFila?: number };
@@ -224,6 +225,15 @@ export function datosFormatos(proyecto: Proyecto, perfil: PerfilIdea): DatosForm
   };
 }
 
+/**
+ * Si la modalidad tiene paquete en la sección Certificados, allí se redactan
+ * todos los certificados de la entidad y aquí ninguno. La regla vive en el
+ * catálogo de certificados para que un certificado nuevo no salga dos veces.
+ */
+export function certificadosEnSeccionPropia(modalidad: Modalidad | null) {
+  return certificadosDelProyecto({ modalidad }).tipos.length > 0;
+}
+
 const ETNICO = /ind[ií]gena|resguardo|afrocolombian|comunidad(es)? negra|palenquer|raizal|[eé]tnic|cabildo|consejo comunitario/i;
 
 /** Si la idea habla de comunidades étnicas, aplica el certificado del plan de vida o de etnodesarrollo. */
@@ -274,10 +284,9 @@ export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, su
 
   ids.push("plantilla-requerimientos-mga", "anexo-8-matriz-riesgos");
 
-  // En Reconstrucción todos los certificados de la entidad (también el de la secretaría del sector
-  // y el de plan de vida) los redacta Hugo con el expediente en la sección Certificados: los
-  // modelos de la ART son de ZOMAC.
-  if (datos.modalidad !== "oxi_reconstruccion") {
+  // Los modelos de la ART son de ZOMAC. Donde hay paquete propio (Reconstrucción) los
+  // certificados los redacta Hugo con el expediente en la sección Certificados.
+  if (!certificadosEnSeccionPropia(datos.modalidad)) {
     if (esDepartamental(datos)) ids.push("certificado-gobernador", "certificado-planeacion-departamental");
     else ids.push("certificado-alcalde", "certificado-planeacion-municipal");
     if (datos.lineaInversion === "educacion") ids.push("certificado-secretaria-educacion");

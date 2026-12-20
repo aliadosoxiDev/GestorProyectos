@@ -48,8 +48,9 @@ Hugo los propone si el expediente los sustenta (`propuesto: true`):
   `domain/logos.ts`). Si el proyecto no tiene, va solo el de Aliados.
 
 Por ahora solo hay paquete para Reconstrucción. En la modalidad ordinaria la página remite a
-*Formatos del expediente* en Ideación, que llena los modelos de la ART. En Reconstrucción esa
-sección ya no llena los certificados del gobernador, el alcalde ni planeación (`formatosDelProyecto`).
+*Formatos del expediente* en Ideación, que llena los modelos de la ART. Donde hay paquete aquí,
+esa sección no llena ningún certificado: `certificadosEnSeccionPropia` (en
+`features/formatos/domain/catalogo.ts`) le pregunta a `certificadosDelProyecto`.
 
 ## Flujo
 

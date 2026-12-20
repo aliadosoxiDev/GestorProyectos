@@ -65,8 +65,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   formulacion: ["catalogos", "elegibilidad", "evaluacion-economica", "mga", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
-  // Al aprobar la idea arma el modelo MGA.
-  formatos: ["ideacion", "mga", "referencia"],
+  // Al aprobar la idea arma el modelo MGA. No llena los certificados que ya
+  // redacta la sección Certificados (su catálogo decide cuáles).
+  formatos: ["certificados", "ideacion", "mga", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.

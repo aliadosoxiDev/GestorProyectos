@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { PasoEtapa } from "@/components/layout/paso-etapa";
-import { datosFormatos, formatosDelProyecto } from "@/features/formatos/domain/catalogo";
+import { certificadosEnSeccionPropia, datosFormatos, formatosDelProyecto } from "@/features/formatos/domain/catalogo";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
 import { originalesSubidos } from "@/features/formatos/server/originales";
@@ -46,7 +46,9 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
   const docs = documentosExpediente(proyecto);
   const biblioteca = indice.documentos.map((d) => ({ id: d.id, titulo: d.titulo, archivo: d.archivo }));
   const hayAprobada = Boolean(aprobada);
-  const diferidos = aprobada?.perfil ? formatosDelProyecto(datosFormatos(proyecto, aprobada.perfil), aprobada.perfil, new Set(subidos.keys())).diferidos : [];
+  const datos = aprobada?.perfil ? datosFormatos(proyecto, aprobada.perfil) : null;
+  const diferidos = datos && aprobada?.perfil ? formatosDelProyecto(datos, aprobada.perfil, new Set(subidos.keys())).diferidos : [];
+  const certificadosAparte = certificadosEnSeccionPropia(datos?.modalidad ?? proyecto.modalidad);
 
   const recienAprobada = ideacion?.estado === "aprobada" ? ideacion : null;
   const arrancandoFormatos = formatosArrancando(recienAprobada, formatos);
@@ -109,7 +111,9 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
           id="formatos"
           numero={3}
           titulo="Formatos del expediente"
-          descripcion="Plantilla MGA, matriz de riesgos, carta y certificados que Hugo prepara a partir de la idea aprobada."
+          descripcion={certificadosAparte
+            ? "Plantilla MGA, matriz de riesgos y carta que Hugo prepara a partir de la idea aprobada. Los certificados van en la sección Certificados."
+            : "Plantilla MGA, matriz de riesgos, carta y certificados que Hugo prepara a partir de la idea aprobada."}
           estado={pasoFormatos.estado}
           detalleEstado={pasoFormatos.detalle}
           trabajando={formatosTrabajando}
@@ -123,6 +127,7 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
             diferidos={diferidos}
             ideaAprobada={hayAprobada}
             arrancando={arrancandoFormatos}
+            certificadosAparte={certificadosAparte}
             mostrarAccion={false}
           />
         </PasoEtapa>
