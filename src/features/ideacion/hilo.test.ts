@@ -54,7 +54,16 @@ describe("armarHilo", () => {
     const items = armarHilo([ideacion({ id: "a", estado: "investigando", indicaciones: "Zona rural" })], YO, AHORA);
     expect(tipos(items)).toEqual(["pedido", "trabajo"]);
     expect(items[0]).toMatchObject({ propio: true, texto: "Zona rural", nueva: false });
-    expect(items[1]).toMatchObject({ activo: true, paso: "Hugo investiga el territorio en internet" });
+    expect(items[1]).toMatchObject({ activo: true, paso: "Hugo investiga el territorio en internet", borrador: null });
+  });
+
+  it("solo ofrece el borrador en vivo mientras Hugo escribe el perfil", () => {
+    const trabajo = (valores: Partial<IdeacionHilo>) =>
+      armarHilo([ideacion({ id: "a", estado: "ideando", updatedAt: hace(1), ...valores })], YO, AHORA).find((i) => i.tipo === "trabajo");
+    // En la ronda 0 todavía lee el expediente.
+    expect(trabajo({ rondas: 0 })).toMatchObject({ borrador: null });
+    expect(trabajo({ rondas: 2 })).toMatchObject({ borrador: { ideacionId: "a", ronda: 2 } });
+    expect(trabajo({ rondas: 1, estado: "validando" })).toMatchObject({ borrador: null });
   });
 
   it("no repite como pedido los ajustes que ya se ven en la revisión anterior", () => {

@@ -23,6 +23,8 @@ export type ItemHilo =
       paso: string | null;
       /** La tarea en curso, que cierra la traza mientras sigue. */
       enCurso: string | null;
+      /** Mientras Hugo escribe el perfil: la corrida y la ronda, para verlo crecer en vivo. */
+      borrador: { ideacionId: string; ronda: number } | null;
       eventos: EventoIdea[];
       /** Para corridas anteriores a la traza: lo que se sabe por los totales. */
       busquedasWeb: number;
@@ -154,6 +156,8 @@ export function armarHilo({
       activo,
       paso: activo ? PASOS_EN_PROCESO[i.estado as keyof typeof PASOS_EN_PROCESO] : null,
       enCurso: activo ? pasoEnCurso(i.estado, i.rondas, i.traza) : null,
+      // Las rondas empiezan en 1 al escribir el perfil: en 0 todavía lee el expediente.
+      borrador: activo && i.estado === "ideando" && i.rondas > 0 ? { ideacionId: i.id, ronda: i.rondas } : null,
       eventos: i.traza,
       busquedasWeb: i.busquedasWeb,
       rondas: i.rondas,

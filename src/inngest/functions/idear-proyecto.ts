@@ -22,6 +22,7 @@ import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
+import { canalCorridaIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
 import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
 
@@ -197,6 +198,11 @@ export const idearProyectoFn = inngest.createFunction(
             puedePreguntar: numero === 1 && !yaPregunto && !anterior,
             ronda: numero,
             eleccion,
+            // Verlo en vivo es un extra: si el canal falla, la ideación sigue.
+            alEscribir: (borrador) =>
+              inngest.realtime
+                .publish(canalCorridaIdea(ideacionId).borrador, { ronda: numero, borrador })
+                .catch((err: unknown) => console.warn("idear-proyecto: no se pudo publicar el borrador:", err)),
           });
           await anotar(
             { tipo: "lectura", ronda: numero, ...resultado.leidos, omitidos: resultado.omitidos },

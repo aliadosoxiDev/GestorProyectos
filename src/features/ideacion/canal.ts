@@ -24,3 +24,17 @@ export const canalHiloIdea = channel({
     listo: { schema: listoEnVivoSchema },
   },
 });
+
+/** El perfil a medio escribir de una ronda del ideador. `borrador` es el JSON parcial del modelo. */
+export const borradorEnVivoSchema = z.object({ ronda: z.number().int(), borrador: z.unknown() });
+
+/**
+ * Lo que Hugo va escribiendo mientras arma el perfil en una corrida de
+ * ideación, para ver la ficha crecer en vez de esperar sin señales. Va por ideación.
+ */
+export const canalCorridaIdea = channel({
+  name: (ideacionId: string) => `corrida-idea:${ideacionId}`,
+  topics: {
+    borrador: { schema: borradorEnVivoSchema },
+  },
+});

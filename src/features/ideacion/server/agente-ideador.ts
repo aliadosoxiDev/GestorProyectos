@@ -157,7 +157,12 @@ export type EntradaIdeador = {
   ronda: number;
   /** Modelo y esfuerzo que eligió el equipo. Sin elección, el modelo del rol con esfuerzo alto. */
   eleccion?: EleccionModelo;
+  /** Recibe el perfil (o el planteamiento) a medio escribir, para mostrarlo en vivo. */
+  alEscribir?: (borrador: unknown) => Promise<void>;
 };
+
+/** Cada cuánto se publica el borrador, para no saturar el canal. */
+const INTERVALO_BORRADOR_MS = 1500;
 
 export type ResultadoIdeador = {
   /** Null si Hugo preguntó en vez de proponer. */
@@ -179,7 +184,7 @@ export async function contextoIdeador(proyecto: Proyecto) {
 }
 
 export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion } = entrada;
+  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion, alEscribir } = entrada;
 
   const { referencia, presupuesto } = await contextoIdeador(proyecto);
   const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
@@ -268,7 +273,14 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         throw errorDeContexto(err, "una ideación") ?? err;
       };
 
-      await respuesta.consumeStream();
+      // El borrador se publica a lo sumo cada INTERVALO_BORRADOR_MS: el último
+      // parcial no hace falta, porque al terminar se guarda el perfil completo.
+      let ultimaVez = 0;
+      for await (const parcial of respuesta.partialOutputStream) {
+        if (!alEscribir || Date.now() - ultimaVez < INTERVALO_BORRADOR_MS) continue;
+        ultimaVez = Date.now();
+        await alEscribir(parcial);
+      }
       if (fallo) fallar(fallo);
       const finishReason = await respuesta.finishReason;
       if (finishReason === "length") throw new IdeaCortadaError();

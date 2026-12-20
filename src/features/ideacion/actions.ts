@@ -7,7 +7,7 @@ import { armarModeloMgaSinBloquear } from "@/features/mga/server/armar-modelo-mg
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
-import { canalHiloIdea } from "./canal";
+import { canalCorridaIdea, canalHiloIdea } from "./canal";
 import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
@@ -319,4 +319,11 @@ export async function tokenHiloIdea(canalId: string) {
   await requireUser();
   const id = z.uuid().parse(canalId);
   return getClientSubscriptionToken(inngest, { channel: canalHiloIdea(id), topics: ["texto", "trabajo", "edicion", "listo"] });
+}
+
+/** Token para ver en vivo el perfil que Hugo va escribiendo en una corrida de ideación. */
+export async function tokenCorridaIdea(ideacionId: string) {
+  await requireUser();
+  const id = z.uuid().parse(ideacionId);
+  return getClientSubscriptionToken(inngest, { channel: canalCorridaIdea(id), topics: ["borrador"] });
 }

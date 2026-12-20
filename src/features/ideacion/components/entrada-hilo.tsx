@@ -12,6 +12,7 @@ import { resumenTrabajo, type ItemHilo } from "../hilo";
 import { PREGUNTA_NOTA } from "../domain/preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "@/features/conversaciones/trabajo-hilo";
 import { BurbujaEquipo, CHIP, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { BorradorEnVivo } from "./borrador-en-vivo";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
 
 /** Destacado como el negrito de Markdown en las respuestas del chat. */
@@ -47,8 +48,8 @@ export function EntradaHilo({
         />
       );
 
-    case "trabajo":
-      return (
+    case "trabajo": {
+      const linea = (
         <ThoughtLine
           label={item.paso ? `${item.paso}…` : "Trabajando…"}
           doneLabel={resumenTrabajo(item)}
@@ -61,6 +62,14 @@ export function EntradaHilo({
           className="text-slate-500 dark:text-slate-400"
         />
       );
+      if (!item.borrador) return linea;
+      return (
+        <div className="space-y-3">
+          {linea}
+          <BorradorEnVivo ideacionId={item.borrador.ideacionId} ronda={item.borrador.ronda} />
+        </div>
+      );
+    }
 
     case "preguntas": {
       // Solo las preguntas abiertas toman lo que va en camino. Las ya respondidas traen lo suyo.
