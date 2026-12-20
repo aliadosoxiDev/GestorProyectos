@@ -22,7 +22,7 @@ import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
-import { ideacionEnProceso, limiteVencimiento, sinIdeaPropuesta } from "./domain/estados";
+import { ideacionEnProceso, ideacionReintentable, limiteVencimiento, sinIdeaPropuesta } from "./domain/estados";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { conNota, resolverRespuestas } from "./domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
@@ -96,6 +96,8 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
   if (estado !== "ideacion") throw new Error("Solo se idea un proyecto en ideación");
 
   const ultima = await obtenerUltimaIdeacion(proyectoId);
+  // Se decide antes de marcar la vencida: después de marcarla también es un reintento.
+  const reintento = ideacionReintentable(ultima);
   if (ultima?.estado === "esperando_respuestas") throw new Error("Hugo espera tus respuestas para seguir con la idea");
   if (ultima && ideacionEnProceso(ultima.estado)) {
     // Una corrida cancelada o perdida en Inngest deja la ideación en proceso: si no avanza hace rato, se da por vencida.
@@ -113,7 +115,7 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
     iniciadaPor: usuario.id,
     indicaciones: indicaciones || null,
     basadaEn: ultima?.perfil ? ultima : null,
-    reintentoDe: ultima?.estado === "fallida" && !ultima.perfil ? ultima.id : undefined,
+    reintentoDe: reintento ? ultima?.id : undefined,
     origen: "equipo",
     hiloId: hilo,
     eleccion: { modelo, esfuerzo },

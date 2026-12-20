@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EstadoIdeacion, PerfilIdea, ValidacionIdea } from "@/db/schema";
-import { estadoPasoIdea, pasoEnCurso, sinIdeaPropuesta } from "./estados";
+import { estadoPasoIdea, ideacionReintentable, pasoEnCurso, sinIdeaPropuesta } from "./estados";
 
 const AHORA = new Date("2026-12-10T17:00:00Z");
 const hace = (minutos: number) => new Date(AHORA.getTime() - minutos * 60_000);
@@ -79,5 +79,23 @@ describe("sinIdeaPropuesta", () => {
     expect(sinIdeaPropuesta(con("esperando_revision", {}), ahora)).toBe(false);
     expect(sinIdeaPropuesta(con("aprobada", {}), ahora)).toBe(false);
     expect(sinIdeaPropuesta(con("aprobada"), ahora)).toBe(true);
+  });
+});
+
+describe("ideacionReintentable", () => {
+  const ahora = new Date("2026-12-19T20:00:00Z");
+  const haceDosHoras = new Date("2026-12-19T18:00:00Z");
+  const haceUnMinuto = new Date("2026-12-19T19:59:00Z");
+
+  it("reintenta una fallida o vencida sin perfil", () => {
+    expect(ideacionReintentable({ estado: "fallida", perfil: null, updatedAt: haceUnMinuto }, ahora)).toBe(true);
+    expect(ideacionReintentable({ estado: "ideando", perfil: null, updatedAt: haceDosHoras }, ahora)).toBe(true);
+  });
+
+  it("no reintenta una que avanza, espera respuestas, ya tiene perfil o no existe", () => {
+    expect(ideacionReintentable({ estado: "ideando", perfil: null, updatedAt: haceUnMinuto }, ahora)).toBe(false);
+    expect(ideacionReintentable({ estado: "esperando_respuestas", perfil: null, updatedAt: haceDosHoras }, ahora)).toBe(false);
+    expect(ideacionReintentable({ estado: "fallida", perfil: {}, updatedAt: haceUnMinuto }, ahora)).toBe(false);
+    expect(ideacionReintentable(undefined, ahora)).toBe(false);
   });
 });

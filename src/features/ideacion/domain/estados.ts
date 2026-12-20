@@ -23,6 +23,15 @@ export const ideacionVencida = (i: { estado: EstadoIdeacion; updatedAt: Date }, 
   TRABAJANDO.has(i.estado) && i.updatedAt < limiteVencimiento(ahora);
 
 /**
+ * Si la última ideación terminó sin perfil porque falló o se venció: idear de
+ * nuevo es un reintento y recupera los avances que sigan vigentes.
+ */
+export const ideacionReintentable = (
+  ultima: { estado: EstadoIdeacion; perfil: unknown; updatedAt: Date } | undefined,
+  ahora = new Date(),
+) => Boolean(ultima && !ultima.perfil && (ultima.estado === "fallida" || ideacionVencida(ultima, ahora)));
+
+/**
  * Si el proyecto todavía no tiene una idea sobre la cual conversar: no hay
  * ideación, la última falló o se venció, o terminó sin perfil. Entonces lo que
  * el equipo le escribe a Hugo son preguntas de antes de idear, y Idear lanza

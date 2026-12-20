@@ -363,8 +363,9 @@ para consulta.
 
 ## Reintentos
 
-Si la última ideación falló sin perfil, abrir Hugo y pulsar **Reintentar con las
-mismas indicaciones**. Escribir otras indicaciones cambia la consulta. Se crea
+Si la última ideación falló sin perfil, o lleva más de una hora sin avanzar,
+abrir Hugo y pulsar **Reintentar con las mismas indicaciones**. Una ideación
+vencida se marca como fallida al reintentar. Escribir otras indicaciones cambia la consulta. Se crea
 una ejecución nueva y se recalcula el plan con el expediente vigente.
 
 El informe y sus fuentes se reutilizan si coinciden la ficha que recibe el
@@ -375,7 +376,9 @@ de cálculo también se comprueba el límite de selección. Los resultados
 recuperados no suman búsquedas ni tokens nuevos.
 
 La tabla `avances_ideacion` conserva las claves y posiciones de los lotes.
-El informe sigue en `ideaciones`. Solo se consulta el intento fallido anterior
-del mismo proyecto. Si falta un avance o su clave cambia, Hugo repite ese
-trabajo. Las preguntas, la propuesta y la validación no se recuperan de estos
+El informe sigue en `ideaciones`. Se busca en las ideaciones fallidas sin perfil
+del mismo proyecto y gana la más reciente con esa clave. Así, si un intento falla
+antes de llegar a un lote, el siguiente todavía recupera ese lote de uno anterior.
+Una ideación nueva que no es reintento no recupera nada. Si falta un avance o su
+clave cambia, Hugo repite ese trabajo. Las preguntas, la propuesta y la validación no se recuperan de estos
 avances.

@@ -88,7 +88,7 @@ export const idearProyectoFn = inngest.createFunction(
       const datos = await insumos();
       const { proyecto, documentos, indicaciones } = datos;
       const clave = claveInvestigacion(datos);
-      const previo = reintentoDe ? await recuperarAvance(proyectoId, reintentoDe, clave) : null;
+      const previo = reintentoDe ? await recuperarAvance(proyectoId, clave) : null;
       const investigacionAnterior = datos.investigacionAnterior ?? (previo?.investigacion ? {
         informe: previo.investigacion,
         paginas: previo.traza.flatMap((e) => e.tipo === "investigacion" ? e.paginas : []),
@@ -155,7 +155,7 @@ export const idearProyectoFn = inngest.createFunction(
               const datos = await insumos();
               const modelo = await modeloElegido("ideador", eleccion, "low");
               const clave = claveLote(plan, lote, datos, modelo.id);
-              const previo = reintentoDe ? await recuperarAvance(proyectoId, reintentoDe, clave) : null;
+              const previo = reintentoDe ? await recuperarAvance(proyectoId, clave) : null;
               const resultado = previo?.posiciones
                 ? { ...previo.posiciones, usage: null }
                 : await leerLoteIdea(plan, lote, datos, modelo.modelo);
