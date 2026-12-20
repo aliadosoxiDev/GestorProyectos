@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, CircleDashed, Pencil } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import { Button } from "@/components/ui/button";
 import type { VistaEdicion } from "@/lib/reproduccion-edicion";
@@ -47,16 +46,8 @@ function CampoFichaTexto({
   recorte?: number;
   children: ReactNode;
 }) {
-  const reducir = useReducedMotion();
-  const ref = useRef<HTMLSpanElement>(null);
   const actual = edicion?.campos.find((c) => c.campo === campo);
   const estado = actual?.estado;
-
-  useEffect(() => {
-    if (estado === "destino" && ref.current?.offsetParent !== null) {
-      ref.current?.scrollIntoView({ block: "nearest", behavior: reducir ? "auto" : "smooth" });
-    }
-  }, [estado, reducir]);
 
   if (!actual) return <>{children}</>;
   const conOrbe = estado === "destino" || estado === "seleccion" || estado === "escribiendo";
@@ -66,7 +57,6 @@ function CampoFichaTexto({
 
   return (
     <span
-      ref={ref}
       aria-busy={conOrbe}
       className={cn(
         "rounded-sm box-decoration-clone transition-colors duration-700 ease-out",

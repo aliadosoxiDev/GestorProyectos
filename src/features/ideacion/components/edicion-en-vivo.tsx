@@ -123,21 +123,13 @@ export const ProveedorEdicion = Contexto.Provider;
  */
 export function CampoVivo({ campo, indice = null, children }: { campo: CampoEditable; indice?: number | null; children: ReactNode }) {
   const vista = useContext(Contexto);
-  const reducir = useReducedMotion();
-  const ref = useRef<HTMLSpanElement>(null);
   const actual = vista?.campos.find((c) => c.campo === campo && c.indice === indice);
   const estado = actual?.estado;
-
-  // Cuando el orbe sale hacia este campo, la vista lo acompaña.
-  useEffect(() => {
-    if (estado === "destino") ref.current?.scrollIntoView({ block: "center", behavior: reducir ? "auto" : "smooth" });
-  }, [estado, reducir]);
 
   if (!actual) return <>{children}</>;
   const conOrbe = estado === "destino" || estado === "seleccion" || estado === "escribiendo";
   return (
     <span
-      ref={ref}
       aria-busy={conOrbe}
       className={cn("rounded-sm box-decoration-clone transition-colors duration-700 ease-out", ESTILO_CAMPO_VIVO[actual.estado])}
     >
