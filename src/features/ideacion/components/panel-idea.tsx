@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { AlertCircle, ChevronDown, Globe, Loader2, MessageCircleQuestion, ShieldCheck, Sparkles } from "lucide-react";
-import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Ideacion, MensajeHilo } from "@/db/schema";
@@ -12,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { solicitarIdea } from "../actions";
 import type { ReferenciaCitable } from "../domain/citas";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO } from "../domain/estados";
+import { FichaEnCurso } from "./ficha-en-curso";
 import { MesaIdeacion } from "./mesa-ideacion";
 
 const SUGERENCIAS_INICIO = [
@@ -95,23 +95,15 @@ export function PanelIdea({
       ideacion.estado === "pendiente"
         ? PASOS_EN_PROCESO.pendiente
         : (PASOS_EN_PROCESO[ideacion.estado as keyof typeof PASOS_EN_PROCESO] ?? "Hugo está trabajando");
+    // El borrador se ve mientras Hugo escribe y se queda quieto mientras el validador lo revisa.
+    const conBorrador = (ideacion.estado === "ideando" || ideacion.estado === "validando") && ideacion.rondas > 0;
     return (
-      <div className={cn(CLASE_TARJETA_HUGO, "space-y-2 p-5")}>
-        <AutoRefresco activo />
-        <HaloHugo className="opacity-35 dark:opacity-75" />
-        <div className="flex items-start gap-3">
-          <OrbeHugo className="mt-0.5 size-6 shrink-0" />
-          <div className="min-w-0 space-y-1">
-            <p className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-slate-100">
-              <Loader2 size={14} className="animate-spin text-blue-600 dark:text-blue-400" />
-              {etiqueta}
-            </p>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              Al terminar la investigación y la validación verás aquí el perfil MGA completo. También puedes seguir cada paso en el panel de Hugo.
-            </p>
-          </div>
-        </div>
-      </div>
+      <FichaEnCurso
+        ideacionId={ideacion.id}
+        ronda={conBorrador ? ideacion.rondas : null}
+        escribiendo={ideacion.estado === "ideando"}
+        etiqueta={etiqueta}
+      />
     );
   }
 
