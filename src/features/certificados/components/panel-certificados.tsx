@@ -6,7 +6,7 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import type { CertificadoListado, PaqueteCertificados, PlanListado } from "../data/listar-certificados";
-import { firmaCertificado, nombreCertificado, type TipoCertificado } from "../domain/catalogo";
+import { firmaCertificado, nombreCertificado, tipoCertificado, type TipoCertificado } from "../domain/catalogo";
 import { paqueteEnProceso, revisionReciente } from "../domain/estados";
 import { ConfirmarPropuesta } from "./confirmar-propuesta";
 import { AgregarCertificado, QuitarCertificado, RedactarCertificados, RehacerCertificado } from "./redactar-certificados";
@@ -45,7 +45,7 @@ export function PanelCertificados({
   municipios: readonly string[];
   tieneDocumentos: boolean;
 }) {
-  if (motivo) return <Aviso>{motivo}</Aviso>;
+  if (motivo) return <PaqueteSinModalidad proyectoId={proyectoId} motivo={motivo} paquete={paquete} />;
 
   const { plan, certificados } = paquete;
   const activos = certificados.filter((c) => !c.descartado);
@@ -176,6 +176,41 @@ function Aviso({ children }: { children: React.ReactNode }) {
     <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
       <OrbeHugo className="mt-0.5 size-4 shrink-0" />
       <p>{children}</p>
+    </div>
+  );
+}
+
+/**
+ * Si la modalidad cambió después de redactar (por ejemplo, otra sugerencia de
+ * Ideación), el paquete sigue en el expediente: se muestra para descargarlo,
+ * sin acciones, en vez de esconderlo detrás del aviso.
+ */
+function PaqueteSinModalidad({ proyectoId, motivo, paquete }: { proyectoId: string; motivo: string; paquete: PaqueteCertificados }) {
+  const anexo = paquete.plan?.anexo ?? null;
+  const documentos = paquete.certificados.flatMap((c) => {
+    const tipo = tipoCertificado(c.tipo);
+    return !c.descartado && c.documento ? [{ id: c.id, nombre: tipo ? nombreCertificado(tipo, c.ambito) : c.documento.nombre, documento: c.documento }] : [];
+  });
+  if (!anexo && documentos.length === 0) return <Aviso>{motivo}</Aviso>;
+  return (
+    <div className="space-y-3">
+      <Aviso>{motivo} Los documentos que Hugo ya redactó siguen en el expediente.</Aviso>
+      <ul className="space-y-1.5">
+        {anexo && (
+          <li className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2.5 dark:border-white/8 dark:bg-white/[0.03]">
+            <Table2 size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <p className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{anexo.nombre.replace(/\.xlsx$/i, "")}</p>
+            <Descarga proyectoId={proyectoId} documento={anexo} etiqueta="Excel" />
+          </li>
+        )}
+        {documentos.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2.5 dark:border-white/8 dark:bg-white/[0.03]">
+            <IconoDocumento nombre="x.docx" />
+            <p className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{d.nombre}</p>
+            <Descarga proyectoId={proyectoId} documento={d.documento} etiqueta="Word" />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
