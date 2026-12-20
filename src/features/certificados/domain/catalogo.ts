@@ -191,7 +191,7 @@ export function certificadosDelProyecto({ modalidad }: { modalidad: Modalidad | 
   | { tipos: readonly TipoCertificado[]; motivo: null }
   | { tipos: readonly []; motivo: string } {
   if (modalidad === "oxi_reconstruccion") return { tipos: CERTIFICADOS_OXI_R, motivo: null };
-  if (!modalidad) return { tipos: [], motivo: "Elige la modalidad del proyecto en la ficha para saber qué certificados pide la ART." };
+  if (!modalidad) return { tipos: [], motivo: "Elige y guarda la modalidad para ver qué certificados pide la ART." };
   return {
     tipos: [],
     motivo: "Por ahora Hugo redacta los certificados de Obras por Impuestos para la Reconstrucción. En la modalidad ordinaria los llena con los modelos de la ART en Ideación, en Formatos del expediente.",

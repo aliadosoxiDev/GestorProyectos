@@ -2,6 +2,8 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
+import { MODALIDADES } from "@/features/catalogos/modalidades";
+import { guardarModalidad } from "./data/guardar-modalidad";
 import { inngest } from "@/inngest/client";
 import { certificadosSolicitados, revisionCertificadosSolicitada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
@@ -16,6 +18,25 @@ import { prepararCertificados } from "./data/preparar-certificados";
 import { ambitoNormalizado, certificadosDelProyecto } from "./domain/catalogo";
 import { paqueteEnProceso } from "./domain/estados";
 import { aprobacionSchema, type Aprobacion, agregarCertificadoSchema, certificadoDelProyectoSchema, redactarCertificadosSchema } from "./schemas";
+
+const cambioModalidad = z.object({
+  proyectoId: z.uuid(),
+  modalidad: z.enum(MODALIDADES),
+  anterior: z.enum(MODALIDADES).nullable(),
+});
+
+export async function confirmarModalidad(input: z.infer<typeof cambioModalidad>) {
+  await requireUser();
+  const { proyectoId, modalidad, anterior } = cambioModalidad.parse(input);
+  if (paqueteEnProceso(await listarCertificados(proyectoId))) {
+    return "Espera a que Hugo termine de preparar los certificados.";
+  }
+  if (!await guardarModalidad(proyectoId, modalidad, anterior)) {
+    return "El proyecto cambió. Recarga la página para revisar la modalidad.";
+  }
+  refresh();
+  return null;
+}
 
 /** El proyecto con los tipos del paquete, si hay. Falla si no existe, no lleva certificados o Hugo ya está trabajando. */
 async function proyectoDisponible(proyectoId: string) {

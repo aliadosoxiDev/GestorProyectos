@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { aprobarPlan } from "./aprobar-plan";
-import { proyectos } from "@/db/schema";
+import { guardarModalidad } from "./guardar-modalidad";
+import { ideaciones, proyectos, type PerfilIdea } from "@/db/schema";
 import { codigosEnPdf } from "./codigos-en-pdf";
 import { certificados, documentos, textosDocumento, versionesDocumento, type CertificadoRedactado, type FuenteAnexo } from "@/db/schema";
 import { guardarRevision } from "./guardar-revision";
@@ -57,6 +58,28 @@ const plan = (proyectoId: string, sufijo: string) => ({
 });
 
 describe("paquete de certificados contra Postgres", () => {
+  it("usa la sugerencia en revisión sin aprobarla y respeta la decisión del equipo", async () => {
+    const { id: proyectoId } = await crearProyecto({ estado: "ideacion" });
+    await db.update(proyectos).set({ modalidad: null }).where(eq(proyectos.id, proyectoId));
+    const perfil = { clasificacion: { modalidad: "oxi_reconstruccion" } } as PerfilIdea;
+    await db.insert(ideaciones).values({ proyectoId, estado: "rechazada", perfil });
+    expect((await obtenerProyectoCertificados(proyectoId))?.modalidad).toBeNull();
+    await db.insert(ideaciones).values({ proyectoId, estado: "esperando_revision", perfil });
+    expect(await obtenerProyectoCertificados(proyectoId)).toMatchObject({
+      enIdeacion: true, registrada: null, modalidad: "oxi_reconstruccion",
+    });
+    const insumos = await obtenerInsumosCertificados({ proyectoId });
+    expect(insumos).toMatchObject({ proyecto: { modalidad: "oxi_reconstruccion" }, idea: null });
+    expect(await guardarModalidad(proyectoId, "oxi_reconstruccion", null)).toBe(true);
+    expect((await obtenerInsumosCertificados({ proyectoId }))?.huellaInterna).toBe(insumos?.huellaInterna);
+    expect(await guardarModalidad(proyectoId, "oxi_tradicional", null)).toBe(false);
+    expect(await guardarModalidad(proyectoId, "oxi_tradicional", "oxi_reconstruccion")).toBe(true);
+    expect(await obtenerProyectoCertificados(proyectoId)).toMatchObject({ registrada: "oxi_tradicional", modalidad: "oxi_tradicional" });
+    expect((await obtenerInsumosCertificados({ proyectoId }))?.proyecto.modalidad).toBe("oxi_tradicional");
+    await db.update(proyectos).set({ estado: "expediente" }).where(eq(proyectos.id, proyectoId));
+    expect(await guardarModalidad(proyectoId, "oxi_reconstruccion", "oxi_tradicional")).toBe(false);
+  });
+
   it("deja en cola los fijos y los propuestos, y lo que el equipo quitó no vuelve", async () => {
     const proyecto = await crearProyecto({ estado: "ideacion" });
     await prepararCertificados({ proyectoId: proyecto.id, fijos: FIJOS, indicaciones: "ID MGA 1897046" });
@@ -164,7 +187,7 @@ describe("paquete de certificados contra Postgres", () => {
       idea: null,
       presupuesto: null,
     });
-    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ modalidad: proyecto.modalidad, municipios: proyecto.municipios, documentos: 0 });
+    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ registrada: proyecto.modalidad, enIdeacion: proyecto.estado === "ideacion", modalidad: proyecto.modalidad, municipios: proyecto.municipios, documentos: 0 });
     expect(await obtenerProyectoCertificados(crypto.randomUUID())).toBeUndefined();
   });
 

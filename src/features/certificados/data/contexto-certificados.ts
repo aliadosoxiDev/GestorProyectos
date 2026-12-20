@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { ideaciones, presupuestos, proyectos } from "@/db/schema";
+import { modalidadCertificados } from "./modalidad-certificados";
 
 /** La huella solo incluye los datos que se entregan a Hugo, sin fechas de edición. */
 export async function contextoCertificados(proyectoId: string) {
@@ -16,6 +17,7 @@ export async function contextoCertificados(proyectoId: string) {
     db.query.presupuestos.findFirst({ where: eq(presupuestos.proyectoId, proyectoId) }),
   ]);
   if (!proyecto) return null;
+  proyecto.modalidad = await modalidadCertificados(proyecto);
   const perfil = idea?.perfil ?? null;
   const huellaInterna = createHash("sha256").update(JSON.stringify([
     { ...proyecto, updatedAt: undefined, color: undefined }, perfil, presupuesto?.presupuesto, presupuesto?.cronograma,
