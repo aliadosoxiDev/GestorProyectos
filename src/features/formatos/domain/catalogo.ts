@@ -274,14 +274,15 @@ export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, su
 
   ids.push("plantilla-requerimientos-mga", "anexo-8-matriz-riesgos");
 
-  // En Reconstrucción los certificados de la entidad (afectación, planeación, precios y único) los
-  // redacta Hugo con el expediente en la sección Certificados: los modelos de la ART son de ZOMAC.
+  // En Reconstrucción todos los certificados de la entidad (también el de la secretaría del sector
+  // y el de plan de vida) los redacta Hugo con el expediente en la sección Certificados: los
+  // modelos de la ART son de ZOMAC.
   if (datos.modalidad !== "oxi_reconstruccion") {
     if (esDepartamental(datos)) ids.push("certificado-gobernador", "certificado-planeacion-departamental");
     else ids.push("certificado-alcalde", "certificado-planeacion-municipal");
+    if (datos.lineaInversion === "educacion") ids.push("certificado-secretaria-educacion");
+    if (esEtnico(perfil)) ids.push("certificado-plan-etnodesarrollo");
   }
-  if (datos.lineaInversion === "educacion") ids.push("certificado-secretaria-educacion");
-  if (esEtnico(perfil)) ids.push("certificado-plan-etnodesarrollo");
 
   if (datos.lineaInversion === "educacion" && datos.tipoIntervencion !== "obra") {
     ids.push("encuesta-diagnostico-dotacion-ie", "cuadros-diagnostico-educacion");

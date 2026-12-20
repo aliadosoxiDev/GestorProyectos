@@ -64,6 +64,15 @@ describe("formatosDelProyecto", () => {
     expect(diferidos).toEqual([expect.objectContaining({ motivo: expect.stringContaining("Anexo 9") })]);
   });
 
+  it("en OXI-R no llena ningún certificado: los redacta Hugo en la sección Certificados", () => {
+    const certificados = (datos: Partial<DatosFormatos>) =>
+      ids({ modalidad: "oxi_reconstruccion", lineaInversion: "educacion", tipoIntervencion: "dotacion", ...datos }, perfil("Estudiantes del resguardo indígena"))
+        .filter((id) => FORMATOS[id as keyof typeof FORMATOS].entregable === "certificados");
+    expect(certificados({})).toEqual([]);
+    expect(certificados({ entidad: "Gobernación de Risaralda" })).toEqual([]);
+    expect(ids({ modalidad: "oxi_reconstruccion", lineaInversion: "educacion", tipoIntervencion: "dotacion" })).toContain("encuesta-diagnostico-dotacion-ie");
+  });
+
   it("reconoce el original subido por modalidad, fase, extensión y título", () => {
     const doc = {
       id: "anexo-9-formato-carta",
@@ -83,14 +92,6 @@ describe("formatosDelProyecto", () => {
     expect(ids({ entidad: "Gobernación de Risaralda" })).toContain("certificado-gobernador");
     expect(ids({ municipios: ["Pereira", "Dosquebradas"] })).toContain("certificado-planeacion-departamental");
     expect(ids({ entidad: "Alcaldía de Pereira" })).toContain("certificado-alcalde");
-  });
-
-  it("en OXI-R no llena los certificados de la entidad: los redacta Hugo en la sección Certificados", () => {
-    const oxiR = ids({ modalidad: "oxi_reconstruccion", entidad: "Gobernación de Risaralda", lineaInversion: "educacion" });
-    expect(oxiR).not.toContain("certificado-gobernador");
-    expect(oxiR).not.toContain("certificado-planeacion-departamental");
-    expect(ids({ modalidad: "oxi_reconstruccion" })).not.toContain("certificado-alcalde");
-    expect(oxiR).toContain("certificado-secretaria-educacion");
   });
 
   it("en educación suma la secretaría y, si hay dotación, los diagnósticos", () => {
