@@ -82,6 +82,22 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
  * que la pantalla no muestre "null" ni "$0" como costo, y quita corchetes [n]
  * si el modelo los puso en el nombre o la localización.
  */
+/**
+ * El modelo a veces escribe en la URL de una fuente del expediente "expediente
+ * del proyecto" y deja el documento en null. Una URL que no es http(s) no es
+ * una URL: si el texto trae una, queda esa, y si no, la fuente sale del
+ * documento que nombra su título. Así el validador y el cotejo de cifras la
+ * tratan como un documento del expediente.
+ */
+function fuenteNormalizada(nulo: (texto: string | null) => string | null) {
+  return (f: PerfilIdea["fuentes"][number]): PerfilIdea["fuentes"][number] => {
+    const url = nulo(f.url);
+    const web = url?.match(/https?:\/\/[^\s)\]]+/)?.[0] ?? null;
+    const documento = nulo(f.documento) ?? (url && !web ? f.titulo : null);
+    return { ...f, url: web, documento };
+  };
+}
+
 export function normalizarPerfil(perfil: PerfilIdea): PerfilIdea {
   const nulo = (texto: string | null) => (texto === null || pareceMarcador(texto) ? null : texto);
   return {
@@ -91,6 +107,6 @@ export function normalizarPerfil(perfil: PerfilIdea): PerfilIdea {
     poblacion: { ...perfil.poblacion, fuente: nulo(perfil.poblacion.fuente) },
     vinculoEmergencia: nulo(perfil.vinculoEmergencia),
     costoEstimado: perfil.costoEstimado && !costoSinValor(perfil.costoEstimado.rango) ? perfil.costoEstimado : null,
-    fuentes: perfil.fuentes.map((f) => ({ ...f, url: nulo(f.url), documento: nulo(f.documento) })),
+    fuentes: perfil.fuentes.map(fuenteNormalizada(nulo)),
   };
 }

@@ -48,6 +48,24 @@ describe("revisarForma", () => {
 });
 
 describe("normalizarPerfil", () => {
+  it("trata como documento una fuente cuya URL no es web", () => {
+    const fuentes = normalizarPerfil({
+      ...perfilBase,
+      fuentes: [
+        { titulo: "Documento_Tecnico_MGA.docx", url: "expediente del proyecto", documento: null, aporta: "Alcance" },
+        { titulo: "Lineamiento 2026", url: "expediente (Lineamiento.pdf) y https://mineducacion.gov.co/x.pdf", documento: null, aporta: "Criterios" },
+        { titulo: "JUSTIFICACIÓN", url: "expediente del proyecto", documento: "JUSTIFICACIÓN DE PROYECTO_.docx", aporta: "Sustento" },
+        { titulo: "DANE", url: "https://dane.gov.co/a.pdf", documento: null, aporta: "Contexto" },
+      ],
+    }).fuentes;
+    expect(fuentes.map((f) => [f.url, f.documento])).toEqual([
+      [null, "Documento_Tecnico_MGA.docx"],
+      ["https://mineducacion.gov.co/x.pdf", null],
+      [null, "JUSTIFICACIÓN DE PROYECTO_.docx"],
+      ["https://dane.gov.co/a.pdf", null],
+    ]);
+  });
+
   it.each(["null", "$0", "0", "COP 0"])("deja sin costo un rango «%s»", (rango) => {
     expect(normalizarPerfil({ ...perfilBase, costoEstimado: { rango, base: "No hay base" } }).costoEstimado).toBeNull();
   });

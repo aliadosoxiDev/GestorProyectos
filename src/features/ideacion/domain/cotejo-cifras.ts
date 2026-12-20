@@ -1,23 +1,30 @@
 import type { PerfilIdea } from "@/db/schema";
 
-/** Una cifra del perfil citada a un documento del expediente. */
+/** Una fuente de la cita: su posición desde 1, como en [n], y el documento del expediente. */
+export type FuenteCitada = { fuente: number; documento: string };
+
+/** Una cifra del perfil citada a uno o varios documentos del expediente. */
 export type CifraCitada = {
   /** Ruta del campo del perfil, como `poblacion.descripcion` o `causas.0`. */
   campo: string;
   /** La cifra como la escribió el perfil. */
   cifra: string;
-  /** Posición de la fuente desde 1, como la cita [n]. */
-  fuente: number;
-  documento: string;
+  /**
+   * Los documentos de la cita. Una cita [1, 4] respalda la cifra si aparece en
+   * cualquiera de los dos: cada uno aporta parte de la frase.
+   */
+  fuentes: FuenteCitada[];
   /** La cláusula del perfil que respalda la cita, para elegir dónde aparece la cifra en el documento. */
   frase: string;
 };
 
-/** Lo que encontró el cotejo de una cifra en el texto del documento. */
+/** Lo que encontró el cotejo de una cifra en el texto de sus documentos. */
 export type CifraCotejada = CifraCitada & {
-  /** null si el documento no tiene texto extraído: no se pudo cotejar. */
+  /** null si ninguno de los documentos tiene texto extraído: no se pudo cotejar. */
   encontrada: boolean | null;
-  /** Unas líneas alrededor de la primera aparición, para que el validador vea qué dice el documento. */
+  /** El documento donde apareció. */
+  en: FuenteCitada | null;
+  /** Unas líneas alrededor de la aparición, para que el validador vea qué dice el documento. */
   contexto: string | null;
 };
 
@@ -64,17 +71,18 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
       const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
       const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
       desde = cita.index + cita[0].length;
-      const fuentes = cita[1].split(",").map((n) => Number(n.trim()));
-      const cifras = [...clausula.matchAll(NUMERO)].map((m) => m[0]).filter((c) => canonica(c).length > 1);
-      for (const fuente of fuentes) {
+      const fuentes = cita[1].split(",").flatMap((n) => {
+        const fuente = Number(n.trim());
         const documento = documentos[fuente - 1];
-        if (!documento) continue;
-        for (const cifra of cifras) {
-          const clave = `${documento}\u0000${canonica(cifra)}`;
-          if (vistas.has(clave)) continue;
-          vistas.add(clave);
-          citadas.push({ campo, cifra: cifra.trim(), fuente, documento, frase: clausula.trim() });
-        }
+        return documento ? [{ fuente, documento }] : [];
+      });
+      if (!fuentes.length) continue;
+      const cifras = [...clausula.matchAll(NUMERO)].map((m) => m[0]).filter((c) => canonica(c).length > 1);
+      for (const cifra of cifras) {
+        const clave = `${fuentes.map((f) => f.documento).sort().join("\u0001")}\u0000${canonica(cifra)}`;
+        if (vistas.has(clave)) continue;
+        vistas.add(clave);
+        citadas.push({ campo, cifra: cifra.trim(), fuentes, frase: clausula.trim() });
       }
     }
   }
@@ -118,23 +126,29 @@ const ventana = (texto: string, posicion: number) =>
  */
 export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documento: string) => string | null): CifraCotejada[] {
   const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras> } | null>();
+  const leer = (documento: string) => {
+    if (!leidos.has(documento)) {
+      const texto = textoDe(documento);
+      leidos.set(documento, texto ? { texto, indice: indiceDeCifras(texto) } : null);
+    }
+    return leidos.get(documento) ?? null;
+  };
   return citadas.map((c) => {
-    if (!leidos.has(c.documento)) {
-      const texto = textoDe(c.documento);
-      leidos.set(c.documento, texto ? { texto, indice: indiceDeCifras(texto) } : null);
-    }
-    const leido = leidos.get(c.documento);
-    if (!leido) return { ...c, encontrada: null, contexto: null };
-    const posiciones = leido.indice.get(canonica(c.cifra));
-    if (!posiciones) return { ...c, encontrada: false, contexto: null };
     const buscadas = palabras(c.frase);
-    let mejor = { contexto: ventana(leido.texto, posiciones[0]), comunes: -1 };
-    for (const posicion of posiciones) {
-      const contexto = ventana(leido.texto, posicion);
-      const comunes = [...palabras(contexto)].filter((p) => buscadas.has(p)).length;
-      if (comunes > mejor.comunes) mejor = { contexto, comunes };
+    let conTexto = false;
+    let mejor: { en: FuenteCitada; contexto: string; comunes: number } | null = null;
+    for (const f of c.fuentes) {
+      const leido = leer(f.documento);
+      if (!leido) continue;
+      conTexto = true;
+      for (const posicion of leido.indice.get(canonica(c.cifra)) ?? []) {
+        const contexto = ventana(leido.texto, posicion);
+        const comunes = [...palabras(contexto)].filter((p) => buscadas.has(p)).length;
+        if (!mejor || comunes > mejor.comunes) mejor = { en: f, contexto, comunes };
+      }
     }
-    return { ...c, encontrada: true, contexto: mejor.contexto };
+    if (mejor) return { ...c, encontrada: true, en: mejor.en, contexto: mejor.contexto };
+    return { ...c, encontrada: conTexto ? false : null, en: null, contexto: null };
   });
 }
 
@@ -142,10 +156,12 @@ export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documen
 export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null {
   if (!cotejadas.length) return null;
   const lineas = cotejadas.map((c) => {
-    const base = `- Cifra "${c.cifra}" en ${c.campo}, citada a [${c.fuente}] ${c.documento}:`;
-    if (c.encontrada === null) return `${base} el documento no tiene texto extraído, no se pudo cotejar.`;
-    if (!c.encontrada) return `${base} NO aparece en el texto extraído del documento.`;
-    return `${base} aparece. Contexto: "${c.contexto}"`;
+    const citas = c.fuentes.map((f) => `[${f.fuente}] ${f.documento}`).join(" y ");
+    const base = `- Cifra "${c.cifra}" en ${c.campo}, citada a ${citas}:`;
+    const varios = c.fuentes.length > 1;
+    if (c.encontrada === null) return `${base} ${varios ? "ninguno tiene" : "el documento no tiene"} texto extraído, no se pudo cotejar.`;
+    if (!c.encontrada) return `${base} NO aparece en el texto extraído ${varios ? "de ninguno" : "del documento"}.`;
+    return `${base} aparece${varios ? ` en [${c.en!.fuente}]` : ""}. Contexto: "${c.contexto}"`;
   });
   return `=== COTEJO AUTOMÁTICO DE CIFRAS CON LOS DOCUMENTOS ===\n${lineas.join("\n")}`;
 }

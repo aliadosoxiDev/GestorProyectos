@@ -49,9 +49,9 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
    500.000 tokens por ronda y citó cifras a documentos que no las traen.
 2. **Fichas de documento.** En producción `extraer-texto` encola `clasificarSoporte` al terminar, y
    el inventario ya usa la ficha (categoría, resumen y municipios) en vez de adivinar por el
-   nombre. En local no se encola, para no ocupar el worker: Risaralda tiene 0 de 230 fichas y se
-   llenan con la acción de clasificar pendientes del expediente. Falta comprobar cuántas tiene el
-   proyecto en producción.
+   nombre. En local no se encola, para no ocupar el worker: se llenan con la acción de clasificar
+   pendientes del expediente. Risaralda pasó de 0 a 222 de 230 en unas dos horas de Splash. Falta
+   comprobar cuántas tiene el proyecto en producción.
 3. **Hojas de cálculo en celdas.** La parte B del
    [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md): tablas y filas en
    Postgres con el valor numérico de la celda, y las herramientas de tablas sobre SQL. Es la de más
@@ -64,13 +64,36 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
 
 ## Fase 3: ideador con herramientas y memoria del expediente
 
-1. **Ideador que puede ampliar.** Hoy recibe una sola vez lo que preseleccionaron los lotes, con
-   165 de 213 documentos recortados, y no puede abrir un documento ante una cifra ambigua. Pasa a
-   recibir las fichas, el texto completo de los documentos clave (documento técnico, presupuesto,
-   diagnóstico) y las herramientas del expediente, con un turno de trabajo y otro de salida
-   estructurada, como el hilo: con `response_format` estricto DeepSeek no llama herramientas (ver
-   [el incidente](../incidentes/2026-12-hugo-sin-herramientas-en-el-hilo-con-deepseek.md)). Debe bajar
-   la entrada de unos 500.000 tokens por ronda a menos de 120.000.
+1. **Ideador con herramientas.** Hecho. Recibía una sola vez lo que preseleccionaban los lotes, con
+   165 de 213 documentos recortados, y no podía abrir un documento ante una cifra ambigua. Ahora
+   recibe el inventario con las fichas, el texto completo de los documentos clave
+   (`documentosClave`, hasta 60.000 tokens) y las herramientas del expediente, con un turno de
+   trabajo y otro de salida estructurada, como el hilo: con `response_format` estricto DeepSeek no
+   llama herramientas (ver
+   [el incidente](../incidentes/2026-12-hugo-sin-herramientas-en-el-hilo-con-deepseek.md)).
+
+   Medición del 20 de diciembre de 2026 en Risaralda con Qwen4 35B en Splash, una corrida desde
+   cero con la misma investigación y las mismas respuestas que la ideación aprobada:
+
+   | | Lotes (aprobada) | Con herramientas |
+   |---|---|---|
+   | Tokens de entrada | 1.483.142 | 939.618 (84 % del caché) |
+   | Minutos (idear y validar) | 18,8 | 11,3 |
+   | Cifras citadas a un documento que no las trae | 8 de 22 | 2 de 26 |
+   | Dictamen | Pasa, 3 bajas | No pasa, 2 altas |
+
+   De las 2 cifras, una es una suma que la idea calculó para mostrar un error del documento
+   técnico, y la otra está en el documento técnico pero se citó al anexo. Las dos altas son la
+   modalidad sin decidir por el equipo y las cifras del expediente que no cuadran entre sí
+   (presupuesto, Mbps, 114 o 116 docentes), que la idea nueva declara y la aprobada callaba. Es
+   una sola corrida y el validador varía de una a otra: hay que repetirla antes de sacar
+   conclusiones del dictamen. Cada paso del turno de trabajo vuelve a mandar unos 135.000 tokens.
+   El tope de pasos (12) y el de los documentos clave son lo siguiente que se puede ajustar.
+
+   La medición destapó dos fallas del cotejo, ya corregidas. El modelo escribía «expediente del
+   proyecto» como URL de las fuentes del expediente, y el cotejo las saltaba: `normalizarPerfil`
+   deja la URL solo si es web y toma el documento del título. Y una cita a varias fuentes exigía
+   la cifra en todas: ahora basta con que aparezca en una.
 2. **Validador con herramientas.** Con el cotejo como punto de partida, que pueda abrir el pasaje
    de una cifra que no apareció antes de dictaminar.
 3. **Memoria de hechos del expediente.** Al indexar cada versión, un lector barato extrae hechos

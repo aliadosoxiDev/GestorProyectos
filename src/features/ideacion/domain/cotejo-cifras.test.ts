@@ -20,9 +20,9 @@ describe("cifrasCitadas", () => {
   it("toma las cifras de la cláusula de cada cita a un documento, sin el nombre ni las fuentes web", () => {
     // Las cifras largas primero.
     expect(cifrasCitadas(perfil)).toEqual([
-      { campo: "problema", cifra: "58.000", fuente: 2, documento: "Matriz 4 perfiles.xlsx", frase: "La matrícula es de 58.000 estudiantes" },
-      { campo: "problema", cifra: "306", fuente: 2, documento: "Matriz 4 perfiles.xlsx", frase: "Baja conectividad en 306 sedes rurales" },
-      { campo: "causas.0", cifra: "12", fuente: 3, documento: "Encuesta Quinchía.docx", frase: "Solo 12 sedes tienen fibra" },
+      { campo: "problema", cifra: "58.000", fuentes: [{ fuente: 2, documento: "Matriz 4 perfiles.xlsx" }], frase: "La matrícula es de 58.000 estudiantes" },
+      { campo: "problema", cifra: "306", fuentes: [{ fuente: 2, documento: "Matriz 4 perfiles.xlsx" }], frase: "Baja conectividad en 306 sedes rurales" },
+      { campo: "causas.0", cifra: "12", fuentes: [{ fuente: 3, documento: "Encuesta Quinchía.docx" }], frase: "Solo 12 sedes tienen fibra" },
     ]);
   });
 });
@@ -39,7 +39,7 @@ describe("cotejarCifras", () => {
   });
 
   it("marca la cifra que el documento no tiene", () => {
-    const [c] = cotejarCifras([{ campo: "problema", cifra: "310", fuente: 2, documento: "Matriz 4 perfiles.xlsx", frase: "310 sedes" }], (d) => textos[d] ?? null);
+    const [c] = cotejarCifras([{ campo: "problema", cifra: "310", fuentes: [{ fuente: 2, documento: "Matriz 4 perfiles.xlsx" }], frase: "310 sedes" }], (d) => textos[d] ?? null);
     expect(c.encontrada).toBe(false);
     expect(textoCotejo([c])).toContain('"310" en problema, citada a [2] Matriz 4 perfiles.xlsx: NO aparece');
   });
@@ -47,8 +47,20 @@ describe("cotejarCifras", () => {
   it("elige la aparición cuyo contexto se parece a la frase citada", () => {
     const relleno = " fila".repeat(80);
     const texto = `Grado | 39 | 41${relleno}\nDesertores en secundaria: 39 estudiantes${relleno}`;
-    const [c] = cotejarCifras([{ campo: "problema", cifra: "39", fuente: 2, documento: "d", frase: "39 desertores en secundaria" }], () => texto);
+    const [c] = cotejarCifras([{ campo: "problema", cifra: "39", fuentes: [{ fuente: 2, documento: "d" }], frase: "39 desertores en secundaria" }], () => texto);
     expect(c.contexto).toContain("Desertores en secundaria: 39");
+  });
+
+  it("con una cita a varios documentos, basta que la cifra aparezca en uno", () => {
+    const textosVarios: Record<string, string> = { "Técnico.docx": "Valor total $17.826.586.000", "Anexo.docx": "Total AMP $13.197.415.200,11" };
+    const fuentes = [{ fuente: 1, documento: "Técnico.docx" }, { fuente: 4, documento: "Anexo.docx" }];
+    const [a, b] = cotejarCifras([
+      { campo: "costoEstimado.base", cifra: "13.197.415.200,11", fuentes, frase: "el simulador AMP da 13.197.415.200,11" },
+      { campo: "costoEstimado.base", cifra: "9.999", fuentes, frase: "otra cifra 9.999" },
+    ], (d) => textosVarios[d] ?? null);
+    expect([a.encontrada, a.en?.fuente, b.encontrada]).toEqual([true, 4, false]);
+    expect(textoCotejo([a, b])).toContain("citada a [1] Técnico.docx y [4] Anexo.docx: aparece en [4]");
+    expect(textoCotejo([b])).toContain("NO aparece en el texto extraído de ninguno");
   });
 
   it("no arma texto sin cifras citadas a documentos", () => {

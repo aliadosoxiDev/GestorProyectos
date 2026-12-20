@@ -17,9 +17,12 @@ export async function cotejoConExpediente(
   expediente: readonly { nombre: string; versionId: string }[],
 ): Promise<string | null> {
   const porNombre = new Map(expediente.map((d) => [clave(d.nombre), d.versionId]));
-  const citadas = cifrasCitadas(perfil).filter((c) => porNombre.has(clave(c.documento)));
+  const citadas = cifrasCitadas(perfil).flatMap((c) => {
+    const fuentes = c.fuentes.filter((f) => porNombre.has(clave(f.documento)));
+    return fuentes.length ? [{ ...c, fuentes }] : [];
+  });
   if (!citadas.length) return null;
-  const ids = [...new Set(citadas.map((c) => porNombre.get(clave(c.documento))!))];
+  const ids = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => porNombre.get(clave(f.documento))!)))];
   const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
   return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null));
 }
