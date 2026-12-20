@@ -94,6 +94,14 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
    proyecto» como URL de las fuentes del expediente, y el cotejo las saltaba: `normalizarPerfil`
    deja la URL solo si es web y toma el documento del título. Y una cita a varias fuentes exigía
    la cifra en todas: ahora basta con que aparezca en una.
+   Una ideación real del mismo día (Risaralda, con 2 preguntas al equipo) tardó 21 minutos y leyó
+   2,4 millones de tokens. La mitad del tiempo se fue en trabajo repetido: tras las respuestas el
+   ideador volvió a recorrer el expediente entero (7 minutos), y un problema central escrito como
+   «central» lo rechazó la revisión de forma y gastó la segunda ronda completa (5 minutos), que era
+   la que le tocaba al validador. Ahora cada propuesta sigue desde las notas de la lectura anterior
+   y consulta solo lo que piden las respuestas o las observaciones, con un tope de 6 pasos. Un campo
+   mal llenado se reescribe con una llamada corta (`repararForma`) sin gastar ronda, y la traza dice
+   qué campo falló. Falta medirlo con otra corrida.
 2. **Validador con herramientas.** Con el cotejo como punto de partida, que pueda abrir el pasaje
    de una cifra que no apareció antes de dictaminar.
 3. **Memoria de hechos del expediente.** Al indexar cada versión, un lector barato extrae hechos

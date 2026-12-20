@@ -150,6 +150,9 @@ export async function referenciaIdeacion(
   return { partes, tokens: seleccion.tokens, titulos: seleccion.piezas.map((p) => p.titulo) };
 }
 
+/** Lo que deja una lectura del expediente para la siguiente propuesta de la misma ideación. */
+export type LecturaPrevia = { notas: string; documentos: string[] };
+
 export type EntradaIdeador = {
   proyecto: Proyecto;
   /** El expediente sin el texto: el ideador recibe completos los documentos clave y consulta el resto. */
@@ -164,6 +167,12 @@ export type EntradaIdeador = {
   /** Si Hugo puede devolver preguntas en vez del perfil. */
   puedePreguntar: boolean;
   ronda: number;
+  /**
+   * La lectura anterior de esta ideación: sus notas y lo que consultó. Con
+   * ella el ideador no vuelve a recorrer el expediente: consulta solo lo que
+   * piden las respuestas del equipo o las observaciones del validador.
+   */
+  previo?: LecturaPrevia | null;
   /** Modelo y esfuerzo que eligió el equipo. Sin elección, el modelo del rol con esfuerzo alto. */
   eleccion?: EleccionModelo;
   /** Recibe el perfil (o el planteamiento) a medio escribir, para mostrarlo en vivo. */
@@ -190,6 +199,9 @@ const MAX_TOKENS_CLAVE = 60_000;
  */
 const MAX_PASOS = 12;
 
+/** Pasos cuando sigue desde una lectura anterior: solo verifica lo que cambió. */
+const MAX_PASOS_CONTINUACION = 6;
+
 /**
  * Lo que se pide en el turno de trabajo, antes de la propuesta. Hugo recibe
  * completos solo los documentos clave: las cifras del resto las busca y las
@@ -203,6 +215,17 @@ Tienes completos los documentos clave y el inventario del resto del expediente. 
 - Lo que exige la norma lo consultas con buscarEnReferencia y leerReferencia si no está en la biblioteca que recibiste.
 Al terminar, escribe tus notas de trabajo: cada dato que vas a usar con su documento y página o su URL, y las contradicciones que encontraste. Todavía no escribas el perfil: se te pedirá después.`;
 
+/**
+ * Lo que se pide en el turno de trabajo cuando ya hubo una lectura en esta
+ * ideación. Releer el expediente entero tomaba de 5 a 7 minutos en el worker
+ * local y no cambiaba lo que ya estaba anotado.
+ */
+const PEDIDO_CONTINUACION = `=== CÓMO TRABAJAR ===
+Ya consultaste el expediente en esta ideación: tus notas de trabajo están arriba y siguen valiendo. No vuelvas a buscar lo que ya anotaste.
+- Consulta con las herramientas solo lo que piden las decisiones del equipo o las observaciones del validador y que tus notas no resuelven.
+- Cita cada cifra nueva al documento donde la leíste.
+Al terminar, escribe solo lo nuevo: los datos que agregas o corriges, con su documento y página o su URL, y qué cambia en el proyecto por las decisiones o las observaciones. No repitas tus notas anteriores. Si no hace falta consultar nada, dilo en una frase. Todavía no escribas el perfil: se te pedirá después.`;
+
 export type ResultadoIdeador = {
   /** Null si Hugo preguntó en vez de proponer. */
   perfil: PerfilIdea | null;
@@ -212,6 +235,8 @@ export type ResultadoIdeador = {
   /** Lo que leyó, para la traza: documentos del expediente y de la biblioteca. */
   leidos: { documentos: string[]; referencia: string[]; cobertura: CoberturaIdea };
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+  /** Notas del turno de trabajo, acumuladas con las de la lectura previa. Las retoma la siguiente propuesta. */
+  notas: string;
   /** Cómo se hizo la ronda, para medirla: pasos y llamadas por herramienta. Va en la salida del paso de Inngest, así que es chica. */
   medicion: { pasos: number; herramientas: Record<string, number> };
 };
@@ -241,7 +266,7 @@ async function contextoIdeador(proyecto: Proyecto, documentos: readonly Document
 }
 
 export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
-  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion, alEscribir } = entrada;
+  const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, previo, eleccion, alEscribir } = entrada;
 
   const { referencia, clave, expediente } = await contextoIdeador(proyecto, documentos);
 
@@ -255,6 +280,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
     );
   }
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
+  if (previo) cierre.push(`=== TUS NOTAS DE TRABAJO DE LA LECTURA ANTERIOR ===\n${previo.notas}`);
   const pedido = observaciones
     ? "Propón el perfil corregido."
     : anterior
@@ -275,7 +301,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
     },
     ...expediente.partes.filter((p): p is TextPart => p.type === "text"),
     { type: "text", text: textoInvestigacion(investigacion) },
-    { type: "text", text: [...cierre, PEDIDO_TRABAJO].join("\n\n") },
+    { type: "text", text: [...cierre, previo ? PEDIDO_CONTINUACION : PEDIDO_TRABAJO].join("\n\n") },
   ];
 
   const elegido = await modeloElegido("ideador", eleccion, "high");
@@ -303,12 +329,13 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       //    Sin salida estructurada: con `response_format` estricto DeepSeek no llama herramientas.
       const mensajes: ModelMessage[] = [{ role: "user", content: contenido }];
       let fallo: unknown = null;
+      const maxPasos = previo ? MAX_PASOS_CONTINUACION : MAX_PASOS;
       const trabajo = streamText({
         ...comunes,
         messages: mensajes,
         maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
-        stopWhen: isStepCount(MAX_PASOS),
-        prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
+        stopWhen: isStepCount(maxPasos),
+        prepareStep: ({ stepNumber }) => (stepNumber >= maxPasos - 1 ? { toolChoice: "none" as const } : {}),
         telemetry: { functionId: "agente-ideador-trabajo" },
         onError: ({ error }) => {
           fallo = error;
@@ -363,7 +390,12 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       const nombres = documentos.map((d) => d.nombre);
       const completos = clave.filter((_, i) => expediente.cobertura[i] === "texto").map((d) => d.nombre);
       const recortados = clave.filter((_, i) => expediente.cobertura[i] === "recortado").map((d) => d.nombre);
-      const consultados = documentosConsultados(llamadas, nombres).filter((n) => !completos.includes(n));
+      const consultados = [...new Set([...(previo?.documentos ?? []), ...documentosConsultados(llamadas, nombres)])].filter(
+        (n) => !completos.includes(n),
+      );
+      // Lo que escribió en el turno de trabajo: las notas van en el último paso.
+      const notasNuevas = pasos.map((p) => p.text.trim()).filter(Boolean).join("\n\n");
+      const notas = previo ? [previo.notas, notasNuevas].filter(Boolean).join("\n\n") : notasNuevas;
       const uso = [await trabajo.totalUsage, await respuesta.usage];
       const suma = (f: (u: (typeof uso)[number]) => number | undefined) => uso.reduce((t, u) => t + (f(u) ?? 0), 0);
 
@@ -383,6 +415,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
           documentos: [...new Set([...completos, ...recortados, ...consultados])],
           referencia: [...new Set(referencia.titulos)],
         },
+        notas,
         usage: {
           entrada: suma((u) => u.inputTokens),
           salida: suma((u) => u.outputTokens),

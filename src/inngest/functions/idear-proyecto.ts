@@ -12,10 +12,11 @@ import { guardarIdea, type ConsumoIdeacion } from "@/features/ideacion/data/guar
 import { marcarIdeacionFallida } from "@/features/ideacion/data/marcar-ideacion-fallida";
 import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos-ideacion";
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
-import { IdeaCortadaError, idearPerfil } from "@/features/ideacion/server/agente-ideador";
+import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
+import { repararForma } from "@/features/ideacion/server/reparar-forma";
 import { sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
-import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
+import { fallasDeForma, normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
@@ -60,8 +61,11 @@ type Revision = Awaited<ReturnType<typeof validarPerfil>>;
  * Agente de ideación con validador:
  *   investigación en internet (o la de la idea anterior, si es un ajuste) →
  *   ideador (consulta el expediente con herramientas, y puede preguntar al
- *   equipo y esperar sus respuestas) → revisión de forma por código → validador → (si no pasa, el ideador corrige con
- *   sus observaciones, una vez) → revisión humana.
+ *   equipo y esperar sus respuestas) → revisión de forma por código (un campo
+ *   mal llenado se reescribe con una llamada corta) → validador → (si no pasa,
+ *   el ideador corrige con sus observaciones, una vez) → revisión humana.
+ *   Después de la primera lectura, cada propuesta sigue desde las notas de la
+ *   anterior y consulta solo lo que piden las respuestas o las observaciones.
  *
  * Cada `step.run` es durable: si un paso falla, Inngest reintenta solo ese y
  * no vuelve a pagar las búsquedas ni las rondas ya hechas. La revisión humana
@@ -158,8 +162,17 @@ export const idearProyectoFn = inngest.createFunction(
 
     const usos: Uso[] = investigacion ? [investigacion.usage] : [];
 
-    /** Una propuesta del ideador. Solo la primera puede traer preguntas en vez del perfil. */
-    const idear = (id: string, numero: number, observaciones: string | null) =>
+    /** Lo que deja una propuesta para la siguiente: sus notas y lo que consultó. */
+    // Una corrida que empezó antes de guardar notas no trae `notas`: esa relee el expediente.
+    const lecturaDe = (idea: Idea): LecturaPrevia | null =>
+      idea.notas ? { notas: idea.notas, documentos: idea.leidos.documentos } : null;
+
+    /**
+     * Una propuesta del ideador. Solo la primera puede traer preguntas en vez
+     * del perfil. Con `previo` sigue desde esa lectura en vez de recorrer otra
+     * vez el expediente.
+     */
+    const idear = (id: string, numero: number, observaciones: string | null, previo: LecturaPrevia | null) =>
       step.run(id, async (): Promise<Idea> => {
         await avanzar({ estado: "ideando", rondas: numero });
         const { proyecto, documentos, indicaciones, anterior, respuestas, yaPregunto } = await insumos();
@@ -181,6 +194,7 @@ export const idearProyectoFn = inngest.createFunction(
             // Un ajuste no pregunta: el equipo ya dijo qué cambiar.
             puedePreguntar: numero === 1 && !yaPregunto && !anterior,
             ronda: numero,
+            previo,
             eleccion,
             alEscribir: (borrador) => enVivo(inngest.realtime.publish(canal.borrador, { ronda: numero, borrador })),
           });
@@ -203,7 +217,7 @@ export const idearProyectoFn = inngest.createFunction(
         }
       });
 
-    let idea: Idea = await idear("idear-1", 1, null);
+    let idea: Idea = await idear("idear-1", 1, null, null);
 
     // Hugo tiene dudas que cambian el perfil: la función se pausa (sin consumir
     // cómputo) hasta que el equipo responda. La Server Action guarda las
@@ -233,7 +247,8 @@ export const idearProyectoFn = inngest.createFunction(
       if (respondida.data.modelo || respondida.data.esfuerzo) {
         eleccion = { modelo: respondida.data.modelo, esfuerzo: respondida.data.esfuerzo };
       }
-      idea = await idear("idear-1-con-respuestas", 1, null);
+      // Las respuestas no cambian lo que ya se leyó: sigue desde esas notas.
+      idea = await idear("idear-1-con-respuestas", 1, null, lecturaDe(idea));
     }
 
     let validacion: ValidacionIdea | null = null;
@@ -241,8 +256,32 @@ export const idearProyectoFn = inngest.createFunction(
 
     for (;;) {
       const numero = ronda;
+      if (!idea.perfil) throw new Error("El ideador volvió a preguntar en vez de proponer el perfil");
+
+      // Un campo mal llenado (un problema que dice «central», una cita sin
+      // fuente) se reescribe con una llamada corta, sin gastar una ronda.
+      const fallas = fallasDeForma(idea.perfil);
+      if (fallas.length > 0) {
+        const conFallas = idea;
+        const reparada = await step.run(`reparar-forma-${numero}`, async () => {
+          const { proyecto } = await insumos();
+          try {
+            const resultado = await repararForma({ proyecto, perfil: conFallas.perfil!, fallas, notas: conFallas.notas, eleccion });
+            return { ...resultado, perfil: normalizarPerfil(resultado.perfil) };
+          } catch (err) {
+            // Si la reparación falla, la revisión de forma devuelve el perfil al ideador como antes.
+            console.warn("idear-proyecto: no se pudo reparar la forma del perfil:", err);
+            return null;
+          } finally {
+            await flushTelemetria();
+          }
+        });
+        if (reparada) {
+          usos.push(reparada.usage);
+          idea = { ...idea, perfil: reparada.perfil };
+        }
+      }
       const propuesta = idea;
-      if (!propuesta.perfil) throw new Error("El ideador volvió a preguntar en vez de proponer el perfil");
 
       const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
         await avanzar({ estado: "validando" });
@@ -250,7 +289,9 @@ export const idearProyectoFn = inngest.createFunction(
         // ideador sin gastar el validador: el código lo detecta solo.
         const forma = revisarForma(propuesta.perfil!);
         if (forma.length > 0) {
-          const validacion = dictamen({ resumen: "La propuesta tiene campos sin contenido real.", observaciones: forma });
+          // El detalle queda en la traza: sin él no se sabe qué campo falló.
+          const detalle = forma.map((o) => o.detalle).join(" ");
+          const validacion = dictamen({ resumen: `La propuesta tiene campos sin contenido real. ${detalle}`, observaciones: forma });
           await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
           return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
         }
@@ -288,7 +329,7 @@ export const idearProyectoFn = inngest.createFunction(
       if (validacion.pasa || ronda >= MAX_RONDAS) break;
 
       ronda++;
-      idea = await idear(`idear-${ronda}`, ronda, textoObservaciones(validacion));
+      idea = await idear(`idear-${ronda}`, ronda, textoObservaciones(validacion), lecturaDe(propuesta));
     }
 
     const perfil: PerfilIdea | null = idea.perfil;

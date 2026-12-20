@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { normalizarPerfil, pareceMarcador, revisarForma } from "./forma";
+import { fallasDeForma, normalizarPerfil, pareceMarcador, revisarForma } from "./forma";
 
 describe("pareceMarcador", () => {
   it.each(["", "  ", "problema_central", "null", "N/A", "objetivo.general"])("«%s» es un marcador", (texto) => {
@@ -84,5 +84,22 @@ describe("normalizarPerfil", () => {
     expect(perfil.poblacion.fuente).toBeNull();
     expect(perfil.fuentes[0]).toMatchObject({ url: "https://ungrd.gov.co", documento: null });
     expect(perfil.costoEstimado).toEqual(perfilBase.costoEstimado);
+  });
+});
+
+describe("fallasDeForma", () => {
+  it("indica el campo que hay que reescribir en cada falla", () => {
+    const fallas = fallasDeForma({
+      ...perfilBase,
+      // Lo que escribió Qwen en la ideación de Risaralda del 20 de diciembre de 2026.
+      problema: "central",
+      objetivosEspecificos: [],
+      resumen: "Daño en 165 colegios oficiales [9] del departamento.",
+    });
+    expect(fallas.map((f) => f.campo)).toEqual(["problema", "objetivosEspecificos", "fuentes"]);
+  });
+
+  it("no encuentra fallas en un perfil bien llenado", () => {
+    expect(fallasDeForma(perfilBase)).toEqual([]);
   });
 });

@@ -18,28 +18,44 @@ export function pareceMarcador(texto: string | null | undefined): boolean {
 /** Un rango de costo que no es un orden de magnitud: "$0", "0", "COP 0". */
 export const costoSinValor = (rango: string) => pareceMarcador(rango) || /^(?:cop|\$)?\s*0+(?:[.,]0+)*\s*(?:cop|pesos)?$/i.test(rango.trim());
 
+/** Campos del perfil que la revisión de forma puede señalar y que se reescriben enteros al repararlos. */
+export type CampoReparable =
+  | "nombre"
+  | "resumen"
+  | "problema"
+  | "objetivoGeneral"
+  | "alternativa"
+  | "causas"
+  | "efectos"
+  | "objetivosEspecificos"
+  | "fuentes";
+
+/** Una falla de forma: el campo que hay que reescribir y la observación para el ideador. */
+export type FallaForma = { campo: CampoReparable; observacion: ObservacionIdea };
+
 /** Campos de texto que cuentan el proyecto y necesitan una frase de verdad. */
-const CAMPOS_CON_FRASE: { etiqueta: string; valor: (p: PerfilIdea) => string }[] = [
-  { etiqueta: "nombre", valor: (p) => p.nombre },
-  { etiqueta: "resumen", valor: (p) => p.resumen },
-  { etiqueta: "problema central", valor: (p) => p.problema },
-  { etiqueta: "objetivo general", valor: (p) => p.objetivoGeneral },
-  { etiqueta: "descripción de la alternativa", valor: (p) => p.alternativa.descripcion },
+const CAMPOS_CON_FRASE: { campo: CampoReparable; etiqueta: string; valor: (p: PerfilIdea) => string }[] = [
+  { campo: "nombre", etiqueta: "nombre", valor: (p) => p.nombre },
+  { campo: "resumen", etiqueta: "resumen", valor: (p) => p.resumen },
+  { campo: "problema", etiqueta: "problema central", valor: (p) => p.problema },
+  { campo: "objetivoGeneral", etiqueta: "objetivo general", valor: (p) => p.objetivoGeneral },
+  { campo: "alternativa", etiqueta: "descripción de la alternativa", valor: (p) => p.alternativa.descripcion },
 ];
 
 /** Una frase de verdad tiene al menos tres palabras y no es un marcador. */
 export const fraseVacia = (texto: string) => pareceMarcador(texto) || texto.trim().split(/\s+/).length < 3;
 
 /**
- * Lo que el código detecta mal llenado en el perfil, como observaciones de
- * severidad alta para que el ideador lo corrija. Vacío si está bien.
+ * Lo que el código detecta mal llenado en el perfil, con el campo que hay que
+ * reescribir. Vacío si está bien.
  */
-export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
-  const observaciones: ObservacionIdea[] = [];
-  for (const { etiqueta, valor } of CAMPOS_CON_FRASE) {
+export function fallasDeForma(perfil: PerfilIdea): FallaForma[] {
+  const fallas: FallaForma[] = [];
+  const agregar = (campo: CampoReparable, observacion: ObservacionIdea) => fallas.push({ campo, observacion });
+  for (const { campo, etiqueta, valor } of CAMPOS_CON_FRASE) {
     const texto = valor(perfil);
     if (fraseVacia(texto)) {
-      observaciones.push({
+      agregar(campo, {
         aspecto: etiqueta === "problema central" ? "problema" : "coherencia",
         severidad: "alta",
         detalle: `El campo ${etiqueta} no tiene contenido real: dice «${texto.trim()}».`,
@@ -47,15 +63,15 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
       });
     }
   }
-  const listas: [string, string[]][] = [
-    ["causas", perfil.causas],
-    ["efectos", perfil.efectos],
-    ["objetivos específicos", perfil.objetivosEspecificos],
+  const listas: [CampoReparable, string, string[]][] = [
+    ["causas", "causas", perfil.causas],
+    ["efectos", "efectos", perfil.efectos],
+    ["objetivosEspecificos", "objetivos específicos", perfil.objetivosEspecificos],
   ];
-  for (const [etiqueta, items] of listas) {
+  for (const [campo, etiqueta, items] of listas) {
     const vacios = items.filter((i) => pareceMarcador(i));
     if (items.length === 0 || vacios.length > 0) {
-      observaciones.push({
+      agregar(campo, {
         aspecto: "coherencia",
         severidad: "alta",
         detalle: items.length === 0 ? `La lista de ${etiqueta} está vacía.` : `La lista de ${etiqueta} tiene elementos sin contenido real.`,
@@ -66,7 +82,7 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
 
   const fuera = [...new Set(textosCitables(perfil).flatMap((t) => citasFueraDeRango(t.texto, perfil.fuentes.length)))];
   if (fuera.length > 0) {
-    observaciones.push({
+    agregar("fuentes", {
       aspecto: "evidencia",
       severidad: "alta",
       detalle: `El perfil cita fuentes que no existen en la lista de fuentes: [${fuera.join(", ")}] (hay ${perfil.fuentes.length}).`,
@@ -74,7 +90,15 @@ export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
     });
   }
 
-  return observaciones;
+  return fallas;
+}
+
+/**
+ * Lo que el código detecta mal llenado en el perfil, como observaciones de
+ * severidad alta para que el ideador lo corrija. Vacío si está bien.
+ */
+export function revisarForma(perfil: PerfilIdea): ObservacionIdea[] {
+  return fallasDeForma(perfil).map((f) => f.observacion);
 }
 
 /**
