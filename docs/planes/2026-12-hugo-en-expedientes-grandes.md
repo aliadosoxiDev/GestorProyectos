@@ -37,8 +37,16 @@ queda en la arquitectura y en [producto/ideacion.md](../producto/ideacion.md).
 ## Fase 2: medir y estructurar
 
 1. **Eval de Ideación.** Hecho: `pnpm eval:chat test/fixtures/ideacion-risaralda.json --fase ideacion`
-   (ver [la guía](../operaciones/eval-chat.md)). Falta la medición de base y un segundo expediente
-   apartado, como pide el [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md).
+   (ver [la guía](../operaciones/eval-chat.md)). Falta un segundo expediente apartado, como pide el
+   [plan del expediente indexado](2026-12-expediente-indexado-en-postgres.md).
+
+   Base del 20 de diciembre de 2026, con Qwen4 35B en Splash sobre la idea en revisión: 9 de 9
+   correctas, 19 segundos y 1,9 pasos por pregunta, ninguna al tope. Cada llamada lleva unos 39.000
+   tokens (perfil 11.700, índice de la biblioteca 8.000, herramientas 8.100, dictamen 2.900,
+   inventario 2.300) y Splash lee del caché entre el 90 % y el 97 %. Dos respuestas citaron el
+   documento técnico sin abrirlo y llevaron el aviso. Varias respuestas están en el perfil que Hugo
+   ya tiene a la vista, así que el hilo no es el cuello de botella: lo es el ideador, que lee unos
+   500.000 tokens por ronda y citó cifras a documentos que no las traen.
 2. **Fichas de documento.** En producción `extraer-texto` encola `clasificarSoporte` al terminar, y
    el inventario ya usa la ficha (categoría, resumen y municipios) en vez de adivinar por el
    nombre. En local no se encola, para no ocupar el worker: Risaralda tiene 0 de 230 fichas y se
