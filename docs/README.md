@@ -106,6 +106,7 @@ se crea con su primer documento.
 - [2026-12 Una ideación falló con "invalid status code: 500" porque un deploy cambió sus pasos a mitad de la corrida](incidentes/2026-12-ideacion-cortada-por-deploy.md)
 - [2026-12 En Consultas, Hugo anunció un documento en PDF y Word y no lo generó: la llamada se cortó en el tope de salida](incidentes/2026-12-documento-cortado-en-consultas.md)
 - [2026-12 El egress de Supabase subió a 1,9 GB en un día: lecturas repetidas del texto del expediente y de los originales](incidentes/2026-12-egress-de-supabase.md)
+- [2026-12 En el hilo de la idea, Hugo perdió su respuesta por llamar a una herramienta después de escribirla](incidentes/2026-12-respuesta-descartada-por-herramienta-final.md)
 
 ### Archivo
 

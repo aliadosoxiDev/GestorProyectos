@@ -19,6 +19,7 @@ import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import { opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { vaConTarjeta } from "../domain/propuestas";
+import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
@@ -222,10 +223,10 @@ export async function responderEnFase({
 
     let fallo: unknown = null;
     const enCurso: LlamadaHerramienta[] = [];
-    // Lo escrito después de la última herramienta es la respuesta al equipo. Lo
-    // que escribe antes de una herramienta ("voy a buscar") se descarta, salvo
-    // antes de sugerir respuestas, que suele ir al final.
-    let respuesta = "";
+    // La respuesta al equipo: lo que escribe antes de una herramienta se
+    // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
+    // Sugerir respuestas no cuenta como herramienta: suele ir al final.
+    const respuesta = respuestaDelTurno();
     const turno = streamText({
       ...comunes,
       messages: mensajes,
@@ -233,8 +234,7 @@ export async function responderEnFase({
       prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
       onChunk: async ({ chunk }) => {
         if (chunk.type === "text-delta") {
-          respuesta += chunk.text;
-          await publicar(respuesta);
+          await publicar(respuesta.escribir(chunk.text));
           return;
         }
         if (chunk.type === "source" && chunk.sourceType === "url") {
@@ -242,8 +242,7 @@ export async function responderEnFase({
           return;
         }
         if (chunk.type !== "tool-call" || chunk.toolName === "sugerirRespuestas") return;
-        respuesta = "";
-        await publicar("", true);
+        await publicar(respuesta.herramienta(), true);
         if (!alTrabajar) return;
         enCurso.push({ toolName: chunk.toolName, input: chunk.input });
         const pasos = pasosDeLlamadasFase(enCurso);
@@ -267,7 +266,7 @@ export async function responderEnFase({
     anotarPaginas();
 
     const uso = [await turno.totalUsage];
-    let texto = respuesta.trim();
+    let texto = respuesta.texto();
     if (!texto) {
       // Terminó con una herramienta y sin texto: se le pide la respuesta, ya sin herramientas.
       const cierre = streamText({

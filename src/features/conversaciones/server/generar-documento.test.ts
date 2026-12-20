@@ -10,7 +10,7 @@ const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
 
 const contenido = {
   titulo: "Inversión & metas",
-  secciones: [{ encabezado: "Avance", texto: "75%\n\n\\input{otro}" }],
+  secciones: [{ encabezado: "Avance", texto: "75%\n\n\\input{otro}\n\nLa obra avanza según el cronograma." }],
 };
 
 describe("documentos del turno", () => {
@@ -38,6 +38,21 @@ describe("documentos del turno", () => {
       expect(turno.conDescargas("Listo")).toContain(`[Descargar inversion-metas.${formato}](/api/documentos-hugo/personal/${resultado.archivo})`);
       expect(rutaArchivo(resultado, "otro")).not.toBe(rutaArchivo(resultado, "ana"));
       expect(rutaArchivo({ ...resultado, carpeta: PROYECTO })).toBe(`${PROYECTO}/generados/${resultado.archivo}`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("no genera un documento sin contenido", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const datos = { formatos: ["pdf" as const], titulo: "Prueba", secciones: [{ encabezado: "", texto: "x" }] };
+      const salida = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
+      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("no tiene contenido") });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(turno.hayDescargas()).toBe(false);
     } finally {
       vi.unstubAllGlobals();
     }

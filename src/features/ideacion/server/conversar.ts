@@ -26,6 +26,7 @@ import { limpiarOpciones } from "@/features/conversaciones/conversacion";
 import { textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../domain/edicion";
 import { textoDecisiones } from "../domain/preguntas";
+import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type RespuestaHilo } from "../schemas";
 import { frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
@@ -308,9 +309,9 @@ export async function responderEnHilo({
     //    puede pedir herramientas: planeaba buscar y contestaba sin haberlo hecho.
     let fallo: unknown = null;
     const enCurso: LlamadaHerramienta[] = [];
-    // Lo escrito después de la última herramienta: la respuesta al equipo. Lo
-    // que escribe antes de una herramienta ("voy a buscar") se descarta.
-    let respuesta = "";
+    // La respuesta al equipo: lo que escribe antes de una herramienta se
+    // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
+    const respuesta = respuestaDelTurno();
     const trabajoTurno = streamText({
       ...comunes,
       messages: mensajes,
@@ -321,8 +322,7 @@ export async function responderEnHilo({
       // el mismo paso que la respuesta y al terminar el paso ya no sirve verla.
       onChunk: async ({ chunk }) => {
         if (chunk.type === "text-delta") {
-          respuesta += chunk.text;
-          await publicar(respuesta);
+          await publicar(respuesta.escribir(chunk.text));
           return;
         }
         if (chunk.type === "source" && chunk.sourceType === "url") {
@@ -330,8 +330,7 @@ export async function responderEnHilo({
           return;
         }
         if (chunk.type !== "tool-call") return;
-        respuesta = "";
-        await publicar("", true);
+        await publicar(respuesta.herramienta(), true);
         if (!alTrabajar) return;
         enCurso.push({ toolName: chunk.toolName, input: chunk.input });
         await alTrabajar(frasesDeTrabajo({ pasos: pasosDeLlamadas(enCurso), paginas: [] }));
@@ -353,7 +352,7 @@ export async function responderEnHilo({
     }
     for (const s of await trabajoTurno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
-    const textoTrabajo = respuesta.trim();
+    const textoTrabajo = respuesta.texto();
     await publicar(textoTrabajo, true);
 
     // 2. Cierre: tipo, ajuste, opciones y hallazgos a partir de lo que hizo y
