@@ -55,6 +55,13 @@ function nombresEnSalida(valor: unknown, clave = "", nombres = new Set<string>()
   return nombres;
 }
 
+/** Los documentos del expediente que alguna herramienta del expediente devolvió en el turno. */
+export function documentosConsultados(llamadas: readonly Llamada[], documentos: readonly string[]): string[] {
+  const vistos = new Set<string>();
+  for (const l of llamadas) if (HERRAMIENTAS_EXPEDIENTE.has(l.toolName)) nombresEnSalida(l.output, "", vistos);
+  return documentos.filter((d) => vistos.has(normalizarNombre(sinExtension(d))));
+}
+
 /**
  * Los documentos que la respuesta cita y que ninguna herramienta del
  * expediente devolvió en el turno, sin contar los `conocidos` (los que ya

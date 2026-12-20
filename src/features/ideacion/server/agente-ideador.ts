@@ -1,6 +1,6 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { Output, streamText, type TextPart } from "ai";
+import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type TextPart, type ToolSet } from "ai";
 import type { z } from "zod";
 import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { obtenerIndice } from "@/features/referencia/server/indice";
@@ -10,8 +10,18 @@ import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { TIPOLOGIAS, TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS, TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import { CACHE, CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
-import { errorDeContexto, partesDeExpediente, type DocumentoEntrada } from "@/lib/ai/partes-documento";
+import { CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
+import { CARACTERES_POR_TOKEN, errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
+import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
+import { descargarDocumento } from "@/lib/storage";
+import { documentosConsultados } from "@/features/proyectos/domain/citas-expediente";
+import { textoInventario } from "@/features/proyectos/domain/inventario";
+import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+import { conTextoGuardado, entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
+import { documentosClave } from "../domain/documentos-clave";
+import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
@@ -142,9 +152,8 @@ export async function referenciaIdeacion(
 
 export type EntradaIdeador = {
   proyecto: Proyecto;
-  documentos: DocumentoEntrada[];
-  parciales?: boolean[];
-  copias?: CoberturaIdea["copias"];
+  /** El expediente sin el texto: el ideador recibe completos los documentos clave y consulta el resto. */
+  documentos: readonly DocumentoConMetadatos[];
   investigacion: Pick<Investigacion, "informe" | "fuentes"> | null;
   indicaciones: string | null;
   anterior: { perfil: PerfilIdea; comentario: string | null } | null;
@@ -164,6 +173,36 @@ export type EntradaIdeador = {
 /** Cada cuánto se publica el borrador, para no saturar el canal. */
 const INTERVALO_BORRADOR_MS = 1500;
 
+/**
+ * Tope de la biblioteca de referencia. Antes era el 30 % del presupuesto (hasta
+ * 150.000 tokens): la normativa completa en cada ronda. Con este tope entra la
+ * sección de la modalidad, la MGA y el Anexo 1 de la línea, y el resto se
+ * consulta con buscarEnReferencia.
+ */
+const MAX_TOKENS_REFERENCIA = 40_000;
+
+/** Tope del texto de los documentos clave que el ideador recibe completos. */
+const MAX_TOKENS_CLAVE = 60_000;
+
+/**
+ * Pasos del turno de trabajo. Cada búsqueda, lectura o cuenta es uno, y el
+ * último ya no tiene herramientas: escribe sus notas.
+ */
+const MAX_PASOS = 12;
+
+/**
+ * Lo que se pide en el turno de trabajo, antes de la propuesta. Hugo recibe
+ * completos solo los documentos clave: las cifras del resto las busca y las
+ * lee donde están, para no citarlas a un documento que no las trae.
+ */
+const PEDIDO_TRABAJO = `=== CÓMO TRABAJAR ===
+Tienes completos los documentos clave y el inventario del resto del expediente. Antes de proponer, consulta el expediente con las herramientas:
+- Busca cada cifra que vayas a usar (población, sedes, matrícula, equipos, docentes, costos) y léela en su documento. Para totales o conteos de una tabla usa calcularTablasExpediente, no sumes tú.
+- Cita cada cifra al documento donde la leíste, no a otro que trate el mismo tema.
+- Si dos documentos dan cifras distintas para lo mismo, anota las dos con su documento.
+- Lo que exige la norma lo consultas con buscarEnReferencia y leerReferencia si no está en la biblioteca que recibiste.
+Al terminar, escribe tus notas de trabajo: cada dato que vas a usar con su documento y página o su URL, y las contradicciones que encontraste. Todavía no escribas el perfil: se te pedirá después.`;
+
 export type ResultadoIdeador = {
   /** Null si Hugo preguntó en vez de proponer. */
   perfil: PerfilIdea | null;
@@ -173,34 +212,38 @@ export type ResultadoIdeador = {
   /** Lo que leyó, para la traza: documentos del expediente y de la biblioteca. */
   leidos: { documentos: string[]; referencia: string[]; cobertura: CoberturaIdea };
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
+  /** Cómo se hizo la ronda, para medirla: pasos y llamadas por herramienta. Va en la salida del paso de Inngest, así que es chica. */
+  medicion: { pasos: number; herramientas: Record<string, number> };
 };
 
-export async function contextoIdeador(proyecto: Proyecto) {
-  // La referencia ocupa hasta el 30 % del presupuesto y lo subido el resto.
-  const presupuesto = await presupuestoExpediente();
-  const referencia = await referenciaIdeacion(proyecto, proyecto.lineaInversion, Math.floor(presupuesto.maxTokens * 0.3));
+/** Las llamadas a herramientas de un paso, cada una con lo que devolvió. */
+function llamadasDelPaso(paso: Pick<StepResult<ToolSet>, "content">): LlamadaHerramienta[] {
+  const salidas = new Map(paso.content.flatMap((p) => (p.type === "tool-result" ? [[p.toolCallId, p.output] as const] : [])));
+  return paso.content.flatMap((p) =>
+    p.type === "tool-call" ? [{ toolName: p.toolName, input: p.input, output: salidas.get(p.toolCallId) }] : [],
+  );
+}
 
-  return { referencia, presupuesto: { ...presupuesto, maxTokens: presupuesto.maxTokens - referencia.tokens } };
+/**
+ * Lo que el ideador recibe antes de consultar: la biblioteca acotada, el
+ * inventario del expediente y el texto completo de los documentos clave.
+ */
+async function contextoIdeador(proyecto: Proyecto, documentos: readonly DocumentoConMetadatos[]) {
+  const presupuesto = await presupuestoExpediente();
+  // El worker local tiene menos contexto: la referencia y los documentos clave se reparten la mitad.
+  const tope = Math.floor(presupuesto.maxTokens / 2);
+  const referencia = await referenciaIdeacion(proyecto, proyecto.lineaInversion, Math.min(MAX_TOKENS_REFERENCIA, tope));
+  const maxClave = Math.min(MAX_TOKENS_CLAVE, tope);
+  const clave = documentosClave(documentos, maxClave * CARACTERES_POR_TOKEN);
+  const entradas = await entradasExpediente(await conTextoGuardado(clave), descargarDocumento, true);
+  const expediente = await partesDeExpediente(entradas, { ...presupuesto, maxTokens: maxClave, pdfComoArchivo: false }, "una ideación");
+  return { referencia, clave, expediente };
 }
 
 export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIdeador> {
   const { proyecto, documentos, investigacion, indicaciones, anterior, observaciones, respuestas, puedePreguntar, ronda, eleccion, alEscribir } = entrada;
 
-  const { referencia, presupuesto } = await contextoIdeador(proyecto);
-  const { partes: partesDocumentos, omitidos, cobertura } = await partesDeExpediente(
-    documentos, presupuesto, "una ideación",
-  );
-  const detalle: CoberturaIdea = { completos: [], parciales: [], sinTexto: [], biblioteca: [], copias: entrada.copias ?? [] };
-  cobertura.forEach((modo, i) => {
-    const nombre = documentos[i].nombre;
-    if (modo === "referencia") detalle.biblioteca.push(nombre);
-    else if (modo === "sin_texto") detalle.sinTexto.push(nombre);
-    else if (modo === "recortado" || (modo === "texto" && entrada.parciales?.[i])) detalle.parciales.push(nombre);
-    else if (modo === "texto" || modo === "archivo") detalle.completos.push(nombre);
-  });
-  // La segunda ronda relee lo mismo desde el caché.
-  const ultima = partesDocumentos.at(-1);
-  if (ultima) ultima.providerOptions = CACHE;
+  const { referencia, clave, expediente } = await contextoIdeador(proyecto, documentos);
 
   const cierre: string[] = [textoFicha(proyecto)];
   const decisiones = textoDecisiones(respuestas);
@@ -212,66 +255,86 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
     );
   }
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
-  cierre.push(
-    observaciones
-      ? "Propón el perfil corregido."
-      : anterior
-        ? "Propón el perfil ajustado: cambia lo que pide el equipo y lo que ese cambio arrastra, y deja el resto de la idea anterior igual."
+  const pedido = observaciones
+    ? "Propón el perfil corregido."
+    : anterior
+      ? "Propón el perfil ajustado: cambia lo que pide el equipo y lo que ese cambio arrastra, y deja el resto de la idea anterior igual."
       : puedePreguntar
         ? PEDIDO_CON_PREGUNTAS
-        : "Propón el perfil de la idea.",
-  );
+        : "Propón el perfil de la idea.";
 
   const contenido: TextPart[] = [
     { type: "text", text: `${CATALOGO_CLASIFICACION}\n\n${TERRITORIOS_OXI}`, providerOptions: CACHE_1H },
     ...referencia.partes,
+    { type: "text", text: textoInventario(documentos) },
     {
       type: "text",
-      text:
-        documentos.length > 0
-          ? "=== DOCUMENTOS QUE SUBIÓ EL EQUIPO ==="
-          : "=== DOCUMENTOS QUE SUBIÓ EL EQUIPO ===\nTodavía no hay documentos.",
+      text: clave.length > 0
+        ? "=== DOCUMENTOS CLAVE, COMPLETOS ===\nEl resto del expediente está en el inventario: consúltalo con las herramientas."
+        : "=== DOCUMENTOS CLAVE ===\nNingún documento describe todavía el proyecto. Consulta el expediente con las herramientas.",
     },
+    ...expediente.partes.filter((p): p is TextPart => p.type === "text"),
+    { type: "text", text: textoInvestigacion(investigacion) },
+    { type: "text", text: [...cierre, PEDIDO_TRABAJO].join("\n\n") },
   ];
 
   const elegido = await modeloElegido("ideador", eleccion, "high");
-  const idModelo = elegido.id;
+  const herramientas: ToolSet = {
+    ...herramientasLecturaExpediente(documentos),
+    ...herramientasReferencia({ modalidad: proyecto.modalidad }),
+    calcular: herramientaCalcular,
+  };
+  const comunes = {
+    model: elegido.modelo,
+    instructions: INSTRUCCIONES,
+    tools: herramientas,
+    reasoning: elegido.esfuerzo,
+    providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
+  };
+  const fallar = (err: unknown): never => {
+    if (esRespuestaCortada(err)) throw new IdeaCortadaError();
+    throw errorDeContexto(err, "una ideación") ?? err;
+  };
 
   return propagateAttributes(
     { traceName: "idear-perfil", sessionId: proyecto.id, tags: ["ideador", `ronda-${ronda}`] },
     async () => {
-      // En streaming para que la conexión no quede muda mientras el modelo piensa:
-      // sin cabeceras ni datos por minutos, el fetch corta y la ideación se pierde.
+      // 1. Trabajo: consulta el expediente y la biblioteca y anota lo que va a usar.
+      //    Sin salida estructurada: con `response_format` estricto DeepSeek no llama herramientas.
+      const mensajes: ModelMessage[] = [{ role: "user", content: contenido }];
       let fallo: unknown = null;
+      const trabajo = streamText({
+        ...comunes,
+        messages: mensajes,
+        maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
+        stopWhen: isStepCount(MAX_PASOS),
+        prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
+        telemetry: { functionId: "agente-ideador-trabajo" },
+        onError: ({ error }) => {
+          fallo = error;
+        },
+      });
+      await trabajo.consumeStream();
+      if (fallo) fallar(fallo);
+      if ((await trabajo.finishReason) === "length") throw new IdeaCortadaError();
+      const pasos = await trabajo.steps;
+      const llamadas = pasos.flatMap(llamadasDelPaso);
+
+      // 2. Propuesta: el perfil (o las preguntas) con lo que consultó, ya sin herramientas.
+      // En streaming para que la conexión no quede muda mientras el modelo piensa.
       const respuesta = streamText({
-        model: elegido.modelo,
-        instructions: INSTRUCCIONES,
-        messages: [
-          {
-            role: "user",
-            content: [
-              ...contenido,
-              ...partesDocumentos,
-              { type: "text", text: textoInvestigacion(investigacion) },
-              { type: "text", text: cierre.join("\n\n") },
-            ],
-          },
-        ],
+        ...comunes,
+        messages: [...mensajes, ...(await trabajo.responseMessages), { role: "user", content: pedido }],
+        toolChoice: "none",
         output: Output.object<PerfilIdea | z.infer<typeof planteamientoIdeaSchema>>({
           schema: puedePreguntar ? planteamientoIdeaSchema : perfilIdeaSchema,
         }),
         maxOutputTokens: MAX_SALIDA[elegido.esfuerzo],
-        reasoning: elegido.esfuerzo,
-        providerOptions: opcionesAnthropic({ effort: elegido.esfuerzo }),
         telemetry: { functionId: "agente-ideador" },
         onError: ({ error }) => {
           fallo = error;
         },
       });
-      const fallar = (err: unknown): never => {
-        if (esRespuestaCortada(err)) throw new IdeaCortadaError();
-        throw errorDeContexto(err, "una ideación") ?? err;
-      };
 
       // El borrador se publica a lo sumo cada INTERVALO_BORRADOR_MS: el último
       // parcial no hace falta, porque al terminar se guarda el perfil completo.
@@ -291,28 +354,44 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
       } catch (err) {
         return fallar(err);
       }
-      const resultado = { output, totalUsage: await respuesta.usage };
 
       // Con preguntas, el perfil se arma después con las respuestas. Sin preguntas válidas, tiene que venir el perfil.
-      const salida = "preguntas" in resultado.output ? resultado.output : { preguntas: [], perfil: resultado.output };
+      const salida = "preguntas" in output ? output : { preguntas: [], perfil: output };
       const preguntas = normalizarPreguntas(salida.preguntas);
       if (preguntas.length === 0 && !salida.perfil) throw new Error("El ideador no propuso perfil ni preguntas válidas");
+
+      const nombres = documentos.map((d) => d.nombre);
+      const completos = clave.filter((_, i) => expediente.cobertura[i] === "texto").map((d) => d.nombre);
+      const recortados = clave.filter((_, i) => expediente.cobertura[i] === "recortado").map((d) => d.nombre);
+      const consultados = documentosConsultados(llamadas, nombres).filter((n) => !completos.includes(n));
+      const uso = [await trabajo.totalUsage, await respuesta.usage];
+      const suma = (f: (u: (typeof uso)[number]) => number | undefined) => uso.reduce((t, u) => t + (f(u) ?? 0), 0);
 
       return {
         perfil: preguntas.length > 0 ? null : salida.perfil,
         preguntas,
-        modelo: idModelo,
-        omitidos,
+        modelo: elegido.id,
+        omitidos: expediente.omitidos,
         leidos: {
-          cobertura: detalle,
-          documentos: documentos.filter((_, i) => ["texto", "archivo", "recortado"].includes(cobertura[i])).map((d) => d.nombre),
+          cobertura: {
+            completos,
+            parciales: [...new Set([...recortados, ...consultados])],
+            sinTexto: documentos.filter((d) => d.texto?.estado !== "texto" && !d.referencia).map((d) => d.nombre),
+            biblioteca: documentos.flatMap((d) => (d.referencia ? [d.nombre] : [])),
+            copias: [],
+          },
+          documentos: [...new Set([...completos, ...recortados, ...consultados])],
           referencia: [...new Set(referencia.titulos)],
         },
         usage: {
-          entrada: resultado.totalUsage.inputTokens ?? 0,
-          salida: resultado.totalUsage.outputTokens ?? 0,
-          cacheLectura: resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
-          cacheEscritura: resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0,
+          entrada: suma((u) => u.inputTokens),
+          salida: suma((u) => u.outputTokens),
+          cacheLectura: suma((u) => u.inputTokenDetails?.cacheReadTokens),
+          cacheEscritura: suma((u) => u.inputTokenDetails?.cacheWriteTokens),
+        },
+        medicion: {
+          pasos: pasos.length,
+          herramientas: Object.fromEntries(Map.groupBy(llamadas, (l) => l.toolName).entries().map(([n, ls]) => [n, ls.length])),
         },
       };
     },

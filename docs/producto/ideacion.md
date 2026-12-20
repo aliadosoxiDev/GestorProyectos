@@ -39,22 +39,22 @@ se pasa a Estructuración.
      municipio y el sector, y después los demás. La ejecución y los contratos de los cinco
      proyectos de una página se consultan en una sola búsqueda. El equipo revisa si los
      objetos son técnicamente comparables.
-   - **Lectura del expediente** (`src/features/ideacion/server/lotes.ts`). Hugo agrupa las
-     copias de un mismo SHA-256 y conserva los archivos sin huella por separado. Descuenta
-     la biblioteca del espacio disponible y reparte el resto entre los documentos únicos.
-     Cuando un libro no cabe, un paso local puntúa las filas del texto extraído según la
-     ficha, el territorio y las indicaciones. Prioriza cotizaciones, presupuestos y totales.
-     Conserva el nombre de la hoja y su encabezado. La selección está limitada a las filas
-     disponibles en la extracción. Los otros textos largos se leen por lotes de hasta
-     180.000 caracteres y 24 segmentos. El modelo indica posiciones para cinco aspectos
-     del perfil. Cada paso guarda posiciones y consumo. Antes de reconstruir los pasajes
-     literales se revisan las versiones y las huellas de los textos seleccionados.
-     Las preguntas y las dos propuestas reutilizan la lectura. En Evidencia se distinguen
-     archivos completos, parciales, duplicados, copias de biblioteca, archivos sin texto
-     y omisiones. Las versiones antiguas conservan el detalle disponible en su traza.
+   - **Lectura del expediente** (`src/features/ideacion/domain/documentos-clave.ts`). Hugo
+     recibe completos solo los documentos que ya describen el proyecto: primero el documento
+     técnico o MGA, después la justificación, el perfil, el análisis de conveniencia, la ficha
+     de evaluación y el anexo técnico, y los que la ficha del documento clasifica como técnicos
+     o de presupuesto, hasta 60.000 tokens. No entran las hojas de cálculo, las copias de la
+     biblioteca, un texto repetido ni otra versión casi igual de uno ya elegido. El resto del
+     expediente lo ve en el inventario, con la ficha de cada documento, y lo consulta con las
+     mismas herramientas del chat: busca, lee documentos y cuenta tablas. Así cita cada cifra al
+     documento donde la leyó. En Evidencia se distinguen los documentos leídos completos, los
+     consultados en parte, los que no tienen texto y las copias de la biblioteca.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
-     Anexo 1) propone el perfil de la idea. Si el proyecto no tiene modalidad elegida, recibe la
+     Anexo 1) propone el perfil de la idea en dos turnos. En el primero consulta el expediente y la
+     biblioteca con herramientas, hasta 12 pasos, y anota cada dato con el documento donde lo
+     leyó. En el segundo escribe el perfil con salida estructurada y sin herramientas: con un
+     formato de salida estricto DeepSeek no llama herramientas. Si el proyecto no tiene modalidad elegida, recibe la
      normativa de las dos: ninguna va por defecto. La modalidad sale de la necesidad, nunca al
      revés. El ideador no cambia el problema que escribió el equipo para que encaje en una
      modalidad o en una emergencia. Cuando la necesidad tiene causas que Obras por Impuestos no

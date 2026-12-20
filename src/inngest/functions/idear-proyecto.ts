@@ -1,11 +1,10 @@
 import { NonRetriableError } from "inngest";
 import type { EventoIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
-import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { preferenciasProyecto } from "@/features/conversaciones/server/preferencias";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { guardarAvance } from "@/features/ideacion/data/guardar-avance";
 import { recuperarAvance } from "@/features/ideacion/data/recuperar-avance";
-import { claveInvestigacion, claveLote } from "@/features/ideacion/server/avances";
+import { claveInvestigacion } from "@/features/ideacion/server/avances";
 import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
 import { avanzarIdeacion } from "@/features/ideacion/data/avanzar-ideacion";
 import { guardarPreguntasIdea } from "@/features/ideacion/data/guardar-preguntas-idea";
@@ -13,10 +12,8 @@ import { guardarIdea, type ConsumoIdeacion } from "@/features/ideacion/data/guar
 import { marcarIdeacionFallida } from "@/features/ideacion/data/marcar-ideacion-fallida";
 import { obtenerInsumosIdeacion } from "@/features/ideacion/data/obtener-insumos-ideacion";
 import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/server/agente-validador";
-import { IdeaCortadaError } from "@/features/ideacion/server/agente-ideador";
-import { CambioExpediente, leerLoteIdea, planearLectura, type LecturaIdea } from "@/features/ideacion/server/lotes";
+import { IdeaCortadaError, idearPerfil } from "@/features/ideacion/server/agente-ideador";
 import { sinCopias } from "@/features/ideacion/domain/lectura";
-import { idearConDocumentos } from "@/features/ideacion/server/idear";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
@@ -56,14 +53,14 @@ function vigilarAvance(publicar: (avance: AvanceWorker) => Promise<unknown>): ()
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type Uso = Omit<ConsumoIdeacion, "busquedasWeb">;
-type Idea = Awaited<ReturnType<typeof idearConDocumentos>>;
+type Idea = Awaited<ReturnType<typeof idearPerfil>>;
 type Revision = Awaited<ReturnType<typeof validarPerfil>>;
 
 /**
  * Agente de ideación con validador:
  *   investigación en internet (o la de la idea anterior, si es un ajuste) →
- *   ideador (que puede preguntar al equipo y
- *   esperar sus respuestas) → revisión de forma por código → validador → (si no pasa, el ideador corrige con
+ *   ideador (consulta el expediente con herramientas, y puede preguntar al
+ *   equipo y esperar sus respuestas) → revisión de forma por código → validador → (si no pasa, el ideador corrige con
  *   sus observaciones, una vez) → revisión humana.
  *
  * Cada `step.run` es durable: si un paso falla, Inngest reintenta solo ese y
@@ -161,49 +158,6 @@ export const idearProyectoFn = inngest.createFunction(
 
     const usos: Uso[] = investigacion ? [investigacion.usage] : [];
 
-    // Los lotes se comparten entre las preguntas y las propuestas. Limitar la
-    // concurrencia también acota las descargas de libros de gran tamaño.
-    const plan = await step.run("planear-lectura", async () => {
-      try {
-        return await planearLectura(await insumos());
-      } catch (err) {
-        if (err instanceof ExpedienteDemasiadoGrandeError) throw new NonRetriableError(err.message);
-        throw err;
-      }
-    });
-    const lectura: LecturaIdea | undefined = plan ? { plan, hallazgos: [], filas: [] } : undefined;
-    if (plan && lectura) {
-      const simultaneos = 3;
-      for (let i = 0; i < plan.lotes.length; i += simultaneos) {
-        const resultados = await Promise.all(plan.lotes.slice(i, i + simultaneos).map((lote, j) =>
-          step.run(`leer-lote-${i + j}`, async () => {
-            try {
-              const datos = await insumos();
-              const modelo = await modeloElegido("ideador", eleccion, "low");
-              const clave = claveLote(plan, lote, datos, modelo.id);
-              const previo = reintentoDe ? await recuperarAvance(proyectoId, clave) : null;
-              const resultado = previo?.posiciones
-                ? { ...previo.posiciones, usage: null }
-                : await leerLoteIdea(plan, lote, datos, { modelo: modelo.modelo, esfuerzo: modelo.esfuerzoMinimo });
-              const { filas, hallazgos } = resultado;
-              await guardarAvance(ideacionId, clave, { filas, hallazgos });
-              return resultado;
-            } catch (err) {
-              if (err instanceof CambioExpediente) throw new NonRetriableError(err.message);
-              throw err;
-            } finally {
-              await flushTelemetria();
-            }
-          }),
-        ));
-        for (const resultado of resultados) {
-          lectura.filas.push(...resultado.filas);
-          lectura.hallazgos.push(...resultado.hallazgos);
-          if (resultado.usage) usos.push(resultado.usage);
-        }
-      }
-    }
-
     /** Una propuesta del ideador. Solo la primera puede traer preguntas en vez del perfil. */
     const idear = (id: string, numero: number, observaciones: string | null) =>
       step.run(id, async (): Promise<Idea> => {
@@ -216,10 +170,9 @@ export const idearProyectoFn = inngest.createFunction(
         };
         const pararAvance = vigilarAvance((avance) => enVivo(inngest.realtime.publish(canal.avance, { ronda: numero, ...avance })));
         try {
-          const resultado = await idearConDocumentos({
+          const resultado = await idearPerfil({
             proyecto,
             documentos,
-            lectura,
             investigacion,
             indicaciones,
             anterior,
@@ -240,7 +193,7 @@ export const idearProyectoFn = inngest.createFunction(
           // Los nulos escritos como texto ("null", "$0") quedan como null de verdad.
           return { ...resultado, perfil: resultado.perfil && normalizarPerfil(resultado.perfil) };
         } catch (err) {
-          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof IdeaCortadaError || err instanceof CambioExpediente) {
+          if (err instanceof ExpedienteDemasiadoGrandeError || err instanceof IdeaCortadaError) {
             throw new NonRetriableError(err.message);
           }
           throw err;

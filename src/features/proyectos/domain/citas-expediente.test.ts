@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVISO_SIN_CONSULTA, avisoSinConsulta, documentosCitados, separarAvisoSinConsulta } from "./citas-expediente";
+import { AVISO_SIN_CONSULTA, avisoSinConsulta, documentosCitados, documentosConsultados, separarAvisoSinConsulta } from "./citas-expediente";
 
 const documentos = ["Matricula_y_Dotacion_4Perfiles-v3.xlsx", "ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx", "CDP.pdf", "Certificado CDP 2026.pdf"];
 const inventada = "El proyecto cubre 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx], pestaña Totales.";
@@ -38,6 +38,12 @@ describe("avisoSinConsulta", () => {
     // Los pendientes de una llamada de tablas no se leyeron.
     const pendiente = llamada("leerTablasExpediente", { documentos: [], pendientes: [documentos[0]] });
     expect(avisoSinConsulta(inventada, [pendiente], documentos)).toContain(documentos[0]);
+  });
+
+  it("lista los documentos que devolvieron las herramientas del expediente", () => {
+    const busqueda = llamada("buscarEnExpediente", { resultados: [{ documento: "id-1", titulo: documentos[2] }] });
+    const tablas = llamada("leerTablasExpediente", { documentos: [{ documento: documentos[0] }], pendientes: [documentos[1]] });
+    expect(documentosConsultados([busqueda, tablas, llamada("buscarEnReferencia", { titulo: documentos[3] })], documentos)).toEqual([documentos[0], documentos[2]]);
   });
 
   it("separa cualquiera de los dos avisos de la respuesta", () => {
