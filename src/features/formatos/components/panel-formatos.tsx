@@ -25,7 +25,6 @@ export function PanelFormatos({
   diferidos,
   ideaAprobada,
   arrancando = false,
-  mostrarAccion = true,
   certificadosAparte = false,
 }: {
   proyectoId: string;
@@ -33,7 +32,6 @@ export function PanelFormatos({
   diferidos: FormatoDiferido[];
   ideaAprobada: boolean;
   arrancando?: boolean;
-  mostrarAccion?: boolean;
   /** Los certificados de la entidad van en la sección Certificados, no aquí. */
   certificadosAparte?: boolean;
 }) {
@@ -71,7 +69,8 @@ export function PanelFormatos({
   const porcentaje =
     total > 0 ? Math.min(100, Math.max(8, Math.round(((terminados + Math.max(1, llenando.length) * 0.35) / total) * 100))) : 12;
 
-  const permitirReintento = !activo && (mostrarAccion || total === 0 || listos < total);
+  // El llenado general solo arranca la cola. Después, cada formato se reintenta por separado para no rehacer los que ya están listos.
+  const permitirLlenar = !activo && total === 0;
 
   return (
     <div className={cn(CLASE_TARJETA_HUGO, "space-y-4 p-5")}>
@@ -102,7 +101,7 @@ export function PanelFormatos({
                 </span>
               )
             )}
-            {permitirReintento && <LlenarFormatos proyectoId={proyectoId} primeraVez={total === 0} />}
+            {permitirLlenar && <LlenarFormatos proyectoId={proyectoId} />}
           </div>
         </div>
 
@@ -178,7 +177,9 @@ export function PanelFormatos({
 function FilaFormato({ proyectoId, formato, activo }: { proyectoId: string; formato: FormatoConDocumento; activo: boolean }) {
   const archivo = FORMATOS[formato.formato as IdFormato]?.archivo ?? "docx";
   const llenando = formato.estado === "llenando";
-  const puedeRehacer = !activo && (formato.estado === "fallido" || formato.estado === "listo");
+  // Sin llenado en curso, un formato que no quedó listo (fallido o colgado) se reintenta desde su fila.
+  const puedeRehacer = !activo;
+  const reintentar = formato.estado !== "listo";
 
   return (
     <li
@@ -197,7 +198,7 @@ function FilaFormato({ proyectoId, formato, activo }: { proyectoId: string; form
         </div>
         {(puedeRehacer || formato.documento) && (
           <div className="flex shrink-0 items-center gap-1.5">
-            {puedeRehacer && <RehacerFormato proyectoId={proyectoId} formato={formato.formato} fallido={formato.estado === "fallido"} />}
+            {puedeRehacer && <RehacerFormato proyectoId={proyectoId} formato={formato.formato} reintentar={reintentar} />}
             {formato.documento && (
               <a
                 href={`/api/proyectos/${proyectoId}/documentos/${formato.documento.id}`}

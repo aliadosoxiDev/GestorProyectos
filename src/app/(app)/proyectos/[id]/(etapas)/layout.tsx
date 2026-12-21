@@ -13,6 +13,7 @@ import { listarConversaciones } from "@/features/chat/data/listar-conversaciones
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { aprobarIdea } from "@/features/formatos/actions";
+import { AvisoFormatosFallidos } from "@/features/formatos/components/aviso-formatos-fallidos";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
 import { listarFormatos } from "@/features/formatos/data/listar-formatos";
@@ -109,9 +110,13 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
       formatosEnCurso ? (
         <EstadoFormatosHugo terminados={formatosTerminados} total={formatos.length} />
       ) : formatos.length === 0 ? (
-        <LlenarFormatos proyectoId={proyecto.id} primeraVez />
+        <LlenarFormatos proyectoId={proyecto.id} />
       ) : !formatosCompletados ? (
-        <LlenarFormatos proyectoId={proyecto.id} primeraVez={false} etiqueta="Reintentar formatos" />
+        // Solo avisa y lleva al paso de formatos: relanzar todo desde aquí rehacía también los que ya estaban listos.
+        <AvisoFormatosFallidos
+          fallidos={formatos.filter((f) => f.estado !== "listo").length}
+          href={`${rutaEtapa(proyecto.id, "ideacion")}#formatos`}
+        />
       ) : undefined
     ) : undefined;
 

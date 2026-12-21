@@ -128,7 +128,6 @@ async function Ideacion({ params }: { params: PageProps<"/proyectos/[id]/ideacio
             ideaAprobada={hayAprobada}
             arrancando={arrancandoFormatos}
             certificadosAparte={certificadosAparte}
-            mostrarAccion={false}
           />
         </PasoEtapa>
       </div>
