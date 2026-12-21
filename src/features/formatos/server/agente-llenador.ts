@@ -48,7 +48,8 @@ const salidaDocx = z.object({
 /**
  * Tope de salida por tipo de archivo. Un Excel como la plantilla MGA lleva
  * cientos de celdas en once hojas y no cabe en 16 000 tokens: con ese tope la
- * respuesta se cortaba en la hoja Riesgos.
+ * respuesta se cortaba en la hoja Riesgos. Con DeepSeek el razonamiento cuenta
+ * dentro del tope. El ideador ya corre con 64 000 en producción.
  */
 const MAX_SALIDA = { xlsx: 32_000, docx: 16_000 } as const;
 
@@ -101,6 +102,10 @@ export async function llenarConIdea({
         ],
         maxOutputTokens: MAX_SALIDA[formato.archivo],
         ...muestreoDeterminista(),
+        // `reasoning` llega a DeepInfra y al worker local como `reasoning_effort`, y en
+        // DeepSeek el razonamiento cuenta dentro de `maxOutputTokens`. En Claude manda el
+        // `effort` de providerOptions, que tiene el mismo valor.
+        reasoning: "medium" as const,
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-llenador-formato" },
       };
