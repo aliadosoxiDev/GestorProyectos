@@ -4,7 +4,7 @@ import { dimensionesImagen, logosDelExpediente } from "./logos";
 
 describe("dimensionesImagen", () => {
   it("lee el ancho y el alto de un PNG", () => {
-    const aliados = new Uint8Array(readFileSync("src/features/certificados/server/logos/aliados.png"));
+    const aliados = new Uint8Array(readFileSync("src/lib/documentos/aliados.png"));
     expect(dimensionesImagen(aliados)).toEqual({ extension: "png", ancho: 240, alto: 240 });
   });
 

@@ -1,15 +1,9 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { DocumentoExpediente } from "@/db/expediente";
+import { RUTA_LOGO_ALIADOS } from "@/lib/documentos/logo-aliados";
 import { descargarDocumento } from "@/lib/storage";
 import { dimensionesImagen, logosDelExpediente, type LogoDocx } from "../domain/logos";
-
-/**
- * El logo de Aliados viene con la app. Se lee del disco: `next.config.ts` lo
- * incluye en la función de Inngest con `outputFileTracingIncludes`.
- */
-const RUTA_ALIADOS = path.join(process.cwd(), "src/features/certificados/server/logos/aliados.png");
 
 function logo(nombre: string, bytes: Uint8Array): LogoDocx | null {
   const dimensiones = dimensionesImagen(bytes);
@@ -23,7 +17,7 @@ function logo(nombre: string, bytes: Uint8Array): LogoDocx | null {
  */
 export async function logosDelEstructurador(documentos: readonly DocumentoExpediente[], pendientes: string[]): Promise<LogoDocx[]> {
   const logos: LogoDocx[] = [];
-  const aliados = await readFile(RUTA_ALIADOS)
+  const aliados = await readFile(RUTA_LOGO_ALIADOS)
     .then((b) => logo("Aliados", new Uint8Array(b)))
     .catch(() => null);
   if (aliados) logos.push(aliados);

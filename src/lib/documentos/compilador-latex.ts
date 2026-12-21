@@ -28,8 +28,8 @@ const ESPERA_MS = 180_000;
  * Compila con el servicio LaTeX y devuelve el PDF. Un 503 (servicio ocupado)
  * o una caída de red lanzan un error común para que Inngest reintente.
  */
-export function compilarPdf(archivos: Record<string, string>, principal = "documento.tex") {
-  return compilar(archivos, principal, "pdf");
+export function compilarPdf(archivos: Record<string, string>, principal = "documento.tex", cancelar?: AbortSignal) {
+  return compilar(archivos, principal, "pdf", cancelar);
 }
 
 export const MIME_DOCUMENTO = {

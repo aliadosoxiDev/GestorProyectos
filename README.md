@@ -353,9 +353,10 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
 ## Documentos del chat y de los agentes
 
 En el chat de cartera, el de proyecto y los hilos de Ideación, Estructuración y Formulación,
-Hugo puede generar documentos independientes con título, secciones y párrafos. Usa LaTeX
-para ambos formatos. XeLaTeX produce el PDF por defecto y Pandoc convierte la fuente a DOCX
-cuando se pide Word. Actualiza el servicio con `pnpm latex:start` al cambiar la imagen.
+Hugo puede generar documentos independientes con membrete de Aliados Oxi, ficha resumen,
+notas de revisión, tablas, viñetas y firmas. XeLaTeX produce el PDF por defecto y Word
+(`.docx`) se arma directo en OOXML con el mismo estilo de Certificados. Actualiza el servicio
+con `pnpm latex:start` al cambiar la imagen.
 El chat guarda archivos personales en `generados/<usuarioId>/` y los hilos los guardan con el proyecto en `<proyectoId>/generados/`.
 Cada descarga requiere sesión y obtiene una URL firmada nueva.
 
