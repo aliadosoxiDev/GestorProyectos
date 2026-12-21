@@ -27,6 +27,7 @@ const LOGOS: [RegExp, string][] = [
   [/qwen/i, "/logos-ia/qwen.svg"],
   [/deepseek/i, "/logos-ia/deepseek.svg"],
   [/inkling/i, "/logos-ia/thinking-machines.png"],
+  [/\b(meta|llama)\b|muse[- ]?glimmer/i, "/logos-ia/meta.svg"],
 ];
 
 function logoProveedor(id: string): string | null {
