@@ -18,9 +18,10 @@ const COLOR_PIE = "808080";
 const COLOR_NOTA = "FFF2CC";
 const COLOR_BORDE = "A6A6A6";
 
-/** Colores de Aliados Oxi: el azul noche y su tinte claro para encabezados de tabla. */
+/** Colores de Aliados Oxi: el azul noche, su tinte claro para líneas y gris neutro para encabezados de tabla. */
 export const COLOR_PRINCIPAL = "072A40";
 export const COLOR_SUAVE = "D9E2F3";
+export const COLOR_TABLA = "E5E7EB";
 
 /** Lo que dice el membrete a la derecha si Hugo no lo cambia. */
 export const MEMBRETE_POR_DEFECTO = { entidad: "ALIADOS OXI", lema: "Obras por Impuestos" };
@@ -79,6 +80,8 @@ export type DocumentoHugo = {
   orientacion?: "vertical" | "horizontal";
   /** Color principal en hexadecimal sin #. */
   color?: string;
+  /** Color de fondo de las cabeceras de tabla en hexadecimal sin #. Por defecto, gris claro. */
+  colorTabla?: string;
   /** Texto del pie a la izquierda. Por defecto, el título. */
   piePagina?: string;
 };
@@ -104,15 +107,30 @@ function tinte(hex: string, cuanto: number): string {
     .toUpperCase();
 }
 
-/** Color principal, su tinte, orientación y ancho útil de un documento, compartidos por Word y PDF. */
-export function estiloDocumento(doc: Pick<DocumentoHugo, "color" | "orientacion" | "membrete" | "piePagina" | "titulo">) {
-  const color = doc.color?.replace(/^#/, "").toUpperCase();
-  const propio = color && /^[0-9A-F]{6}$/.test(color) && color !== COLOR_PRINCIPAL ? color : null;
+/** True si el color hexadecimal es oscuro y necesita texto blanco encima para mantenerse legible. */
+function esColorOscuro(hex: string): boolean {
+  const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
+}
+
+const normalizarHex = (valor?: string) => {
+  const limpio = valor?.replace(/^#/, "").toUpperCase();
+  return limpio && /^[0-9A-F]{6}$/.test(limpio) ? limpio : null;
+};
+
+/** Color principal, color de tablas, orientación y ancho útil de un documento, compartidos por Word y PDF. */
+export function estiloDocumento(doc: Pick<DocumentoHugo, "color" | "colorTabla" | "orientacion" | "membrete" | "piePagina" | "titulo">) {
+  const color = normalizarHex(doc.color);
+  const propio = color && color !== COLOR_PRINCIPAL ? color : null;
+  const principal = propio ?? COLOR_PRINCIPAL;
+  const tabla = normalizarHex(doc.colorTabla) ?? COLOR_TABLA;
   const horizontal = doc.orientacion === "horizontal";
-  const pie = (doc.piePagina?.trim() || doc.titulo.trim());
+  const pie = doc.piePagina?.trim() || doc.titulo.trim();
   return {
-    principal: propio ?? COLOR_PRINCIPAL,
+    principal,
     suave: propio ? tinte(propio, 0.84) : COLOR_SUAVE,
+    tabla,
+    textoTabla: esColorOscuro(tabla) ? "FFFFFF" : principal,
     horizontal,
     /** Ancho útil en veinteavos de punto. */
     ancho: (horizontal ? CARTA.largo : CARTA.corto) - 2 * MARGEN,
@@ -237,7 +255,7 @@ function tabla(
   const anchos = anchosColumnas(t, e.ancho);
   const encabezado =
     `<w:tr><w:trPr><w:tblHeader/></w:trPr>` +
-    t.columnas.map((c, i) => celda(runs(c, { negrita: true, tam, color: e.principal }), anchos[i], { fondo: e.suave })).join("") +
+    t.columnas.map((c, i) => celda(runs(c, { negrita: true, tam, color: e.textoTabla }), anchos[i], { fondo: e.tabla })).join("") +
     "</w:tr>";
   const filas = t.filas.map((f, k) => {
     const total = ultimaEsTotal && k === t.filas.length - 1;
@@ -548,8 +566,12 @@ function encabezado(logos: readonly ImagenDocumento[], e: EstiloHugo) {
   );
 }
 
-/** Archivo de cada logo dentro del Word. El de Aliados conserva su nombre de siempre. */
-export const archivoDeLogo = (logo: ImagenDocumento, i: number) => (i === 0 && logo.nombre === "Aliados Oxi" ? "aliados.png" : `logo${i + 1}.${logo.extension}`);
+/** Archivo de cada logo dentro del Word. Los institucionales conservan su nombre propio. */
+export const archivoDeLogo = (logo: ImagenDocumento, i: number) => {
+  if (i === 0 && logo.nombre === "Aliados Oxi") return "aliados.png";
+  if (logo.nombre === "Sociedad de Mejoras de Pereira") return "smp.png";
+  return `logo${i + 1}.${logo.extension}`;
+};
 
 function relsEncabezado(logos: readonly ImagenDocumento[]) {
   return (

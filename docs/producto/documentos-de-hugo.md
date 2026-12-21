@@ -20,14 +20,19 @@ guardado no se pueden editar: Hugo los vuelve a generar.
 
 ## Membrete, logos y diseño
 
-- El membrete lleva el logo de Aliados y, en los hilos de un proyecto, los logos del expediente
-  cuyo nombre empieza por «Logo» (los mismos que usan las solicitudes de cotización, con
+- El membrete lleva siempre los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira
+  (ProRisaralda), que vienen con la app (`src/lib/documentos/aliados.png` y
+  `src/lib/documentos/smp.png`), y en los hilos de un proyecto, los demás logos del expediente cuyo
+  nombre empieza por «Logo» (los mismos que usan las solicitudes de cotización, con
   `logosDelExpediente` en `src/lib/documentos/imagenes.ts`). Hugo puede elegir otros por nombre
-  (`membrete.logos`, hasta tres además del de Aliados) o quitar el de Aliados si se le pide.
+  (`membrete.logos`, hasta tres además de los institucionales) o quitar los institucionales si se le
+  pide.
 - El nombre y el lema de la derecha se cambian con `membrete.entidad` y `membrete.lema`, por
   ejemplo para firmar como la unión temporal.
-- `orientacion` (horizontal para tablas anchas), `color` (color principal en hexadecimal, con su
-  tinte claro para los encabezados de tabla) y `piePagina` ajustan el resto.
+- `orientacion` (horizontal para tablas anchas), `color` (color principal en hexadecimal para
+  títulos, membrete y viñetas), `colorTabla` (color de fondo de las cabeceras de tabla en
+  hexadecimal, gris claro `#E5E7EB` por defecto, con texto blanco automático si es oscuro) y
+  `piePagina` ajustan el resto.
 - Una sección puede llevar una imagen PNG o JPEG del expediente (`imagen`, con ancho y pie).
 - Los nombres se buscan sin tildes, mayúsculas ni extensión, o por un trozo que solo tenga una
   imagen (`buscarImagen`). Si una no está, no se genera nada y Hugo recibe la lista de imágenes

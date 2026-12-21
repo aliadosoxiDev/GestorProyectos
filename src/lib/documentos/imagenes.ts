@@ -41,15 +41,20 @@ const IMAGEN = /^image\/(png|jpeg)$/;
 /** Si el documento es una imagen que cabe en un Word o un PDF (PNG o JPEG). */
 export const esImagenDocumento = (d: { mimeType: string }) => IMAGEN.test(d.mimeType);
 
+const ES_LOGO_INSTITUCIONAL = (nombre: string) => {
+  const clave = claveNombre(nombre);
+  return clave.includes("aliados") || /\bsmp\b/.test(clave) || clave.includes("prorisaralda") || clave.includes("sociedad de mejoras");
+};
+
 /**
- * Los logos de los socios del estructurador que el equipo subió al
- * expediente: imágenes PNG o JPEG cuyo nombre empieza por «Logo». El de
- * Aliados va siempre y viene con la app, así que se salta si también lo
- * subieron. A lo sumo dos, por nombre.
+ * Los logos de otros socios o contribuyentes que el equipo subió al
+ * expediente: imágenes PNG o JPEG cuyo nombre empieza por «Logo». Los de
+ * Aliados Oxi y la Sociedad de Mejoras de Pereira van siempre con la app, así
+ * que se saltan si también los subieron. A lo sumo dos, por nombre.
  */
 export function logosDelExpediente<D extends { nombre: string; mimeType: string }>(documentos: readonly D[]): D[] {
   return documentos
-    .filter((d) => esImagenDocumento(d) && claveNombre(d.nombre).startsWith("logo") && !claveNombre(d.nombre).includes("aliados"))
+    .filter((d) => esImagenDocumento(d) && claveNombre(d.nombre).startsWith("logo") && !ES_LOGO_INSTITUCIONAL(d.nombre))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
     .slice(0, 2);
 }

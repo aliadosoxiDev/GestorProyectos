@@ -20,17 +20,18 @@ describe("dimensionesImagen", () => {
 });
 
 describe("logosDelExpediente", () => {
-  it("toma las imágenes cuyo nombre empieza por Logo, sin el de Aliados, a lo sumo dos", () => {
+  it("toma las imágenes cuyo nombre empieza por Logo, sin los institucionales, a lo sumo dos", () => {
     const d = (nombre: string, mimeType = "image/png") => ({ nombre, mimeType });
     const docs = [
       d("LOGO SMP PRORISARALDA_VERTICAL (2).png"),
       d("LOGO aliados-logo-full.png"),
       d("Logo contribuyente.jpg", "image/jpeg"),
       d("Logo socio extra.png"),
+      d("Logo tercero.png"),
       d("Logos del proyecto.pdf", "application/pdf"),
       d("Foto sede logo.png"),
     ];
-    expect(logosDelExpediente(docs).map((x) => x.nombre)).toEqual(["Logo contribuyente.jpg", "LOGO SMP PRORISARALDA_VERTICAL (2).png"]);
+    expect(logosDelExpediente(docs).map((x) => x.nombre)).toEqual(["Logo contribuyente.jpg", "Logo socio extra.png"]);
   });
 });
 

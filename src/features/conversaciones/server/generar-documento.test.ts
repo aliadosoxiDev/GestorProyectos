@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parrafosDocx } from "@/lib/documentos/docx";
-import { leerLogoAliados } from "@/lib/documentos/logo-aliados";
+import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, enlaceDocumento, rutaArchivo } from "../documentos";
@@ -40,13 +40,16 @@ const contenido = {
   firmas: [{ nombre: "[NOMBRE COMPLETO]", cargo: "Director Técnico", entidad: "Aliados Oxi" }],
 };
 
-const conAliados = async () => ({ logos: [(await leerLogoAliados())!], imagenes: new Map() });
+const conInstitucionales = async () => ({ logos: await leerLogosInstitucionales(), imagenes: new Map() });
 
 describe("documentos del turno", () => {
   it("escapa el contenido en LaTeX, conserva los párrafos e incluye membrete, ficha, nota y tablas", async () => {
-    const fuente = fuenteDocumento(contenido, await conAliados());
+    const fuente = fuenteDocumento(contenido, await conInstitucionales());
     expect(fuente).toContain("Inversión \\& metas");
-    expect(fuente).toContain("\\includegraphics[height=1.35cm,width=5cm,keepaspectratio]{aliados.png}");
+    expect(fuente).toContain("\\includegraphics[height=1.35cm,width=4cm,keepaspectratio]{aliados.png}");
+    expect(fuente).toContain("\\includegraphics[height=1.35cm,width=4cm,keepaspectratio]{smp.png}");
+    expect(fuente).toContain("\\definecolor{hugotabla}{HTML}{E5E7EB}");
+    expect(fuente).toContain("\\definecolor{hugotablatext}{HTML}{072A40}");
     expect(fuente).toContain("ALIADOS OXI");
     expect(fuente).toContain("\\textbf{Estado actual:} 75\\% ejecutado.");
     expect(fuente).toContain("\\textbackslash{}input\\{otro\\}");
@@ -55,8 +58,8 @@ describe("documentos del turno", () => {
     expect(fuente).toContain("xltabular");
   });
 
-  it("arma un Word estilo certificados con membrete y logo de Aliados Oxi, tablas y marcadores resaltados", async () => {
-    const bytes = await docxHugo(contenido, await conAliados());
+  it("arma un Word estilo certificados con membrete, logos institucionales, tablas grises y marcadores resaltados", async () => {
+    const bytes = await docxHugo(contenido, await conInstitucionales());
     const textos = (await parrafosDocx(bytes)).map((p) => p.texto);
     expect(textos).toEqual(
       expect.arrayContaining([
@@ -76,8 +79,12 @@ describe("documentos del turno", () => {
     expect(encabezado).toContain("ALIADOS OXI");
     expect(encabezado).toContain("Obras por Impuestos");
     expect(encabezado).toContain('r:embed="rIdLogo1"');
-    expect(await zip.file("word/_rels/header1.xml.rels")!.async("string")).toContain('Target="media/aliados.png"');
+    expect(encabezado).toContain('r:embed="rIdLogo2"');
+    const rels = await zip.file("word/_rels/header1.xml.rels")!.async("string");
+    expect(rels).toContain('Target="media/aliados.png"');
+    expect(rels).toContain('Target="media/smp.png"');
     expect(zip.file("word/media/aliados.png")).not.toBeNull();
+    expect(zip.file("word/media/smp.png")).not.toBeNull();
 
     const pie = await zip.file("word/footer1.xml")!.async("string");
     expect(pie).toContain("Inversión &amp; metas");
@@ -85,7 +92,7 @@ describe("documentos del turno", () => {
 
     const docXml = await zip.file("word/document.xml")!.async("string");
     expect(docXml).toContain('w:fill="FFF2CC"');
-    expect(docXml).toContain('w:fill="D9E2F3"');
+    expect(docXml).toContain('w:fill="E5E7EB"');
     expect(docXml).toContain('<w:highlight w:val="yellow"/></w:rPr><w:t xml:space="preserve">[acta de inicio]</w:t>');
   });
 
@@ -107,9 +114,11 @@ describe("documentos del turno", () => {
       const cuerpo = JSON.parse(fetchMock.mock.calls[0][1].body);
       expect(cuerpo.principal).toBe("documento.tex");
       expect(cuerpo.formato).toBe("pdf");
-      expect(cuerpo.archivos["documento.tex"]).toBe(fuenteDocumento(contenido, await conAliados()));
+      expect(cuerpo.archivos["documento.tex"]).toBe(fuenteDocumento(contenido, await conInstitucionales()));
       expect(typeof cuerpo.archivos["aliados.png"]).toBe("string");
       expect(cuerpo.archivos["aliados.png"].length).toBeGreaterThan(100);
+      expect(typeof cuerpo.archivos["smp.png"]).toBe("string");
+      expect(cuerpo.archivos["smp.png"].length).toBeGreaterThan(100);
       expect(subirArchivo).toHaveBeenCalledWith(`generados/ana/${resultado.archivo}`, expect.any(Uint8Array), "application/pdf");
       expect(turno.conDescargas("Listo")).toContain(`[Descargar inversion-metas.pdf](/api/documentos-hugo/personal/${resultado.archivo})`);
       expect(rutaArchivo(resultado, "otro")).not.toBe(rutaArchivo(resultado, "ana"));
@@ -211,7 +220,7 @@ describe("documentos del turno", () => {
 
     beforeEach(() => {
       guardado.clear();
-      vi.mocked(listarImagenesExpediente).mockResolvedValue([imagen("LOGO SMP vertical.png"), imagen("Foto sede Guática.png")]);
+      vi.mocked(listarImagenesExpediente).mockResolvedValue([imagen("Logo Hitachi.png"), imagen("Foto sede Guática.png")]);
       vi.mocked(subirArchivo).mockImplementation(async (ruta, bytes) => {
         guardado.set(ruta, bytes);
       });
@@ -229,7 +238,7 @@ describe("documentos del turno", () => {
       vi.mocked(descargarDocumento).mockReset();
     });
 
-    it("pone los logos del expediente junto al de Aliados y el nombre de la unión temporal en el Word", async () => {
+    it("pone los logos del expediente junto a los institucionales y el nombre de la unión temporal en el Word", async () => {
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
       const salida = await turno.generarDocumento.execute!(
         { ...contenido, formatos: ["docx"], membrete: { entidad: "UNIÓN TEMPORAL ALIADOS OXI SMP" } },
@@ -240,25 +249,29 @@ describe("documentos del turno", () => {
       const encabezado = await zip.file("word/header1.xml")!.async("string");
       expect(encabezado).toContain("UNIÓN TEMPORAL ALIADOS OXI SMP");
       expect(encabezado).toContain('r:embed="rIdLogo2"');
-      expect(zip.file("word/media/logo2.png")).not.toBeNull();
+      expect(encabezado).toContain('r:embed="rIdLogo3"');
+      expect(zip.file("word/media/smp.png")).not.toBeNull();
+      expect(zip.file("word/media/logo3.png")).not.toBeNull();
       expect(guardado.has(`${PROYECTO}/generados/${archivo.replace(/\.docx$/, ".json")}`)).toBe(true);
     });
 
-    it("compila el PDF horizontal, con otro color, el logo elegido y una imagen en la sección", async () => {
+    it("compila el PDF horizontal, con otros colores, el logo elegido y una imagen en la sección", async () => {
       const fetchMock = vi.fn().mockResolvedValue(new Response("pdf", { headers: { "Content-Type": "application/pdf" } }));
       vi.stubGlobal("fetch", fetchMock);
       try {
         const turno = documentosDelTurno({ proyectoId: PROYECTO });
         const secciones = [{ ...contenido.secciones[0], imagen: { nombre: "foto sede guatica", pie: "Sede rural" } }];
         await turno.generarDocumento.execute!(
-          { ...contenido, secciones, formatos: ["pdf"], orientacion: "horizontal", color: "#1F6F43", membrete: { logos: ["SMP"] } },
+          { ...contenido, secciones, formatos: ["pdf"], orientacion: "horizontal", color: "#1F6F43", colorTabla: "#4B5563", membrete: { logos: ["Hitachi"] } },
           { toolCallId: "1", messages: [], context: {} },
         );
         const { archivos } = JSON.parse(fetchMock.mock.calls[0][1].body);
-        expect(Object.keys(archivos).sort()).toEqual(["aliados.png", "documento.tex", "imagen1.png", "logo2.png"]);
+        expect(Object.keys(archivos).sort()).toEqual(["aliados.png", "documento.tex", "imagen1.png", "logo3.png", "smp.png"]);
         const fuente: string = archivos["documento.tex"];
         expect(fuente).toContain("letterpaper,landscape,");
         expect(fuente).toContain("\\definecolor{hugonoche}{HTML}{1F6F43}");
+        expect(fuente).toContain("\\definecolor{hugotabla}{HTML}{4B5563}");
+        expect(fuente).toContain("\\definecolor{hugotablatext}{HTML}{FFFFFF}");
         expect(fuente).toContain("{imagen1.png}");
         expect(fuente).toContain("Sede rural");
       } finally {
@@ -269,10 +282,10 @@ describe("documentos del turno", () => {
     it("no genera nada si falta un logo y dice cuáles imágenes hay", async () => {
       const turno = documentosDelTurno({ proyectoId: PROYECTO });
       const salida = await turno.generarDocumento.execute!(
-        { ...contenido, formatos: ["docx"], membrete: { logos: ["Logo Hitachi"] } },
+        { ...contenido, formatos: ["docx"], membrete: { logos: ["Logo Inexistente"] } },
         { toolCallId: "1", messages: [], context: {} },
       );
-      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("LOGO SMP vertical.png") });
+      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("Logo Hitachi.png") });
       expect(subirArchivo).not.toHaveBeenCalled();
     });
 
@@ -285,6 +298,7 @@ describe("documentos del turno", () => {
         {
           archivo: `/api/documentos-hugo/${PROYECTO}/${archivo}`,
           membrete: { entidad: "UT ALIADOS OXI SMP" },
+          colorTabla: "#D9E2F3",
           nota: "",
           secciones: [{ accion: "insertar", posicion: 2, seccion: { encabezado: "2. Contacto", texto: "Equipo de la unión temporal." } }],
         },
@@ -298,6 +312,7 @@ describe("documentos del turno", () => {
       expect(leido).toMatchObject({
         titulo: contenido.titulo,
         membrete: { entidad: "UT ALIADOS OXI SMP" },
+        colorTabla: "#D9E2F3",
         secciones: [{ posicion: 1, encabezado: "1. Avance general" }, { posicion: 2, encabezado: "2. Contacto" }],
       });
       expect(leido).not.toHaveProperty("nota");

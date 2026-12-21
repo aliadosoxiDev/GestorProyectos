@@ -3,7 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { compilarPdf, MIME_DOCUMENTO } from "@/lib/documentos/compilador-latex";
 import { buscarImagen, dimensionesImagen, logosDelExpediente, type ImagenDocumento } from "@/lib/documentos/imagenes";
-import { leerLogoAliados } from "@/lib/documentos/logo-aliados";
+import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
 import { escaparLatex } from "@/lib/latex";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
@@ -21,8 +21,8 @@ import {
   type TablaHugo,
 } from "./docx-hugo";
 
-export const REGLAS_DOCUMENTOS = `Si el equipo pide crear un documento descargable, carta, ficha técnica, informe o similar, usa generarDocumento. Usa PDF por defecto y DOCX para Word o un documento editable. Si pide ambos, pon los dos en "formatos" en una sola llamada: el contenido se escribe una vez. El membrete lleva el logo de Aliados Oxi y, en los hilos de un proyecto, los logos del expediente cuyo nombre empieza por Logo (socios de la unión temporal, entidad o contribuyente). No repitas un encabezado de papelería en el texto.
-Ajusta el diseño a lo que pida el equipo: "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos del expediente que van junto al de Aliados, "orientacion" pone la página horizontal para tablas anchas, "color" cambia el color principal, "piePagina" cambia el texto del pie y "imagen" pone en una sección una foto, mapa o plano del expediente. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos los documentos, sostenlo en los siguientes.
+export const REGLAS_DOCUMENTOS = `Si el equipo pide crear un documento descargable, carta, ficha técnica, informe o similar, usa generarDocumento. Usa PDF por defecto y DOCX para Word o un documento editable. Si pide ambos, pon los dos en "formatos" en una sola llamada: el contenido se escribe una vez. El membrete lleva siempre los logos de Aliados Oxi y la Sociedad de Mejoras de Pereira (ProRisaralda) y, en los hilos de un proyecto, los demás logos del expediente cuyo nombre empieza por Logo (socios adicionales, entidad o contribuyente). No repitas un encabezado de papelería en el texto.
+Ajusta el diseño a lo que pida el equipo: "membrete" cambia el nombre y el lema de la derecha (p. ej. la unión temporal) y elige los logos del expediente que van junto a los institucionales, "orientacion" pone la página horizontal para tablas anchas, "color" cambia el color principal (títulos y membrete), "colorTabla" cambia el color de las cabeceras de las tablas (gris claro por defecto), "piePagina" cambia el texto del pie y "imagen" pone en una sección una foto, mapa o plano del expediente. Si el equipo te dio antes el nombre de la unión temporal o pidió un logo en todos los documentos, sostenlo en los siguientes.
 Si piden un logo o una imagen que no está en el expediente, pide que la suban con el botón + del cuadro de mensaje (Adjuntar al expediente) y, si es un logo, que su nombre empiece por Logo. Las imágenes que el equipo adjunta llegan anotadas en su mensaje.
 Genera cada documento una sola vez por turno: si quieres mejorarlo después, usa editarDocumento. Si generas otra versión con el mismo título, el equipo solo ve la última.
 Para cambiar un documento que ya generaste (otro logo, otro membrete, corregir una cifra, agregar o quitar una sección, cambiar el formato) usa editarDocumento con el archivo de su enlace: solo escribes lo que cambia. Si necesitas ver cómo quedó antes de cambiarlo, léelo con leerDocumentoGenerado.
@@ -118,7 +118,8 @@ const COLOR = /^#?[0-9A-Fa-f]{6}$/;
 const disenoEntrada = {
   membrete: membreteEntrada.optional().describe("Membrete opcional: nombre, lema y logos de la derecha y la izquierda."),
   orientacion: z.enum(["vertical", "horizontal"]).optional().describe("Horizontal para tablas anchas o cronogramas. Vertical si no se indica."),
-  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y encabezados de tabla). El azul noche de Aliados si no se indica."),
+  color: z.string().regex(COLOR).optional().describe("Color principal en hexadecimal (títulos, membrete y viñetas). El azul noche de Aliados si no se indica."),
+  colorTabla: z.string().regex(COLOR).optional().describe("Color de fondo de las cabeceras de las tablas en hexadecimal. Gris claro si no se indica."),
   piePagina: z.string().trim().max(120).optional().describe("Texto del pie de página a la izquierda. El título si no se indica."),
 };
 
@@ -160,6 +161,7 @@ const edicion = z.object({
   membrete: membreteEntrada.optional().describe("Solo los campos que cambian: los demás se conservan."),
   orientacion: disenoEntrada.orientacion,
   color: disenoEntrada.color,
+  colorTabla: disenoEntrada.colorTabla,
   piePagina: z.string().trim().max(120).optional().describe("Vacío para volver al título."),
 });
 
@@ -197,6 +199,7 @@ export function aplicarEdicion(fuente: FuenteGuardada, cambios: Omit<Edicion, "a
     membrete,
     orientacion: cambios.orientacion ?? fuente.orientacion,
     color: cambios.color ?? fuente.color,
+    colorTabla: cambios.colorTabla ?? fuente.colorTabla,
   };
 }
 
@@ -240,7 +243,7 @@ function latexTabla(t: TablaHugo, { primeraColumnaNegrita = false, ultimaEsTotal
       return numerica ? "R" : "L";
     })
     .join("|");
-  const enc = t.columnas.map((c) => `\\textbf{\\color{hugonoche}${latexEnLinea(c)}}`).join(" & ");
+  const enc = t.columnas.map((c) => `\\textbf{\\color{hugotablatext}${latexEnLinea(c)}}`).join(" & ");
   const filas = t.filas
     .map((f, k) => {
       const total = ultimaEsTotal && k === t.filas.length - 1;
@@ -357,7 +360,9 @@ export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento 
 \definecolor{hugonoche}{HTML}{${e.principal}}
 \definecolor{hugogris}{HTML}{64748B}
 \definecolor{hugopie}{HTML}{808080}
-\definecolor{hugotabla}{HTML}{${e.suave}}
+\definecolor{hugolinea}{HTML}{${e.suave}}
+\definecolor{hugotabla}{HTML}{${e.tabla}}
+\definecolor{hugotablatext}{HTML}{${e.textoTabla}}
 \definecolor{hugonota}{HTML}{FFF2CC}
 \definecolor{hugoborde}{HTML}{A6A6A6}
 \usepackage{fancyhdr}
@@ -369,7 +374,7 @@ export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento 
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 \setlist[itemize]{itemsep=2pt,topsep=4pt,leftmargin=1.5em}
-\titleformat{\section}{\color{hugonoche}\large\bfseries}{}{0pt}{}[\vspace{2pt}{\color{hugotabla}\titlerule[0.6pt]}]
+\titleformat{\section}{\color{hugonoche}\large\bfseries}{}{0pt}{}[\vspace{2pt}{\color{hugolinea}\titlerule[0.6pt]}]
 \titlespacing*{\section}{0pt}{14pt}{6pt}
 \pagestyle{fancy}
 \fancyhf{}
@@ -380,7 +385,7 @@ export function fuenteDocumento(doc: DocumentoHugo, recursos: RecursosDocumento 
 \fancyfoot[L]{\footnotesize\color{hugopie}${escaparLatex(e.pie)}}
 \fancyfoot[R]{\footnotesize\color{hugopie}Página \thepage\ de \pageref*{LastPage}}
 \renewcommand{\footrulewidth}{0.4pt}
-\renewcommand{\footrule}{{\color{hugotabla}\hrule height\footrulewidth width\headwidth\vskip 4pt}}
+\renewcommand{\footrule}{{\color{hugolinea}\hrule height\footrulewidth width\headwidth\vskip 4pt}}
 \setlength{\fboxsep}{1.5pt}
 \setlength{\emergencystretch}{3em}
 \begin{document}
@@ -411,16 +416,16 @@ async function leerImagen(d: { nombre: string; storagePath: string; tamanoBytes:
 }
 
 /**
- * Los logos del membrete y las imágenes de las secciones. El de Aliados va
- * primero salvo que Hugo lo quite. Los demás salen del expediente: los que
- * Hugo nombró o, si no nombró ninguno, los que se llaman «Logo …». Un nombre
- * que no está devuelve un error con las imágenes que sí hay.
+ * Los logos del membrete y las imágenes de las secciones. Los institucionales
+ * (Aliados Oxi y Sociedad de Mejoras de Pereira) van primero salvo que Hugo los
+ * quite. Los demás salen del expediente: los que Hugo nombró o, si no nombró
+ * ninguno, los que se llaman «Logo …». Un nombre que no está devuelve un error
+ * con las imágenes que sí hay.
  */
 async function prepararRecursos(doc: FuenteGuardada, destino: Destino): Promise<RecursosDocumento | { error: string }> {
   const logos: ImagenDocumento[] = [];
   if (doc.membrete?.logoAliados !== false) {
-    const aliados = await leerLogoAliados();
-    if (aliados) logos.push(aliados);
+    logos.push(...(await leerLogosInstitucionales()));
   }
 
   const pedidos = doc.membrete?.logos;
