@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { Button } from "@/components/ui/button";
 import { CargaDocumento } from "@/components/ui/skeleton";
+import { conVersionVista } from "@/lib/version-vista";
 import { CARPETA_ARCHIVO_HUGO, NOMBRE_ARCHIVO_HUGO } from "@/lib/nombre-archivo-hugo";
 
 /** Documento generado por Hugo listo para previsualizar o descargar. */
@@ -189,7 +190,7 @@ export function ProveedorVistaPreviaHugo({
 }
 
 function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; onCerrar: () => void }) {
-  const urlVistaActual = archivo.formato === "docx" ? `${archivo.urlVista}&v=2` : archivo.urlVista;
+  const urlVistaActual = archivo.formato === "docx" ? conVersionVista(archivo.urlVista) : archivo.urlVista;
   return (
     <aside
       data-vista-previa-hugo=""

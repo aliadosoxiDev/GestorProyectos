@@ -1,5 +1,6 @@
 import "server-only";
 import { env } from "@/env";
+import { VERSION_VISTA_DOCUMENTOS } from "@/lib/version-vista";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -51,11 +52,6 @@ export function rutaExternaBiblioteca(slug: string) {
   return `${PREFIJO_EXTERNO}${slug}`;
 }
 
-/**
- * Sube cuando cambie cómo se dibujan las miniaturas: las guardadas con la
- * versión anterior dejan de usarse y se vuelven a generar.
- */
-const VERSION_MINIATURA = 2;
 
 /**
  * Dónde se guarda la miniatura ya dibujada de un archivo de la biblioteca,
@@ -64,7 +60,7 @@ const VERSION_MINIATURA = 2;
  * que la miniatura sirve mientras exista el original.
  */
 export function rutaMiniatura(storagePath: string) {
-  return `miniaturas/v${VERSION_MINIATURA}/${storagePath}.html`;
+  return `miniaturas/v${VERSION_VISTA_DOCUMENTOS}/${storagePath}.html`;
 }
 
 /**

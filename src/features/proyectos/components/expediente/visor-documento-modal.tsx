@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RubberSegment } from "@/components/ui/rubber-segment";
+import { conVersionVista } from "@/lib/version-vista";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
@@ -170,8 +171,9 @@ export function VisorDocumentoModal({
     }
   }
 
-  const baseVistaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}/vista`, versionId) : "";
-  const vistaUrl = baseVistaUrl ? `${baseVistaUrl}${versionId ? "&" : "?"}v=${numero ?? 1}-2` : "";
+  const vistaUrl = doc
+    ? conVersionVista(conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}/vista`, versionId), numero ?? 1)
+    : "";
   const descargaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}`, versionId) : "";
   const puedePrevisualizar = doc ? esPrevisualizable(doc) : false;
 
