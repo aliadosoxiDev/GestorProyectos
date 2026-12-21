@@ -9,7 +9,7 @@ import { sinRayas } from "@/lib/texto";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoMencionado, enlaceDocumento, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { archivoMencionado, descargasDelTurno, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import {
   archivoDeLogo,
   docxHugo,
@@ -470,8 +470,7 @@ const nombreArchivo = (titulo: string) =>
 
 /** Los archivos del chat son de quien pregunta. Los de los hilos van con el proyecto. */
 export function documentosDelTurno(destino: Destino) {
-  // Una descarga por nombre de archivo: si Hugo rehace el documento en el mismo turno, queda la última versión.
-  const enlaces = new Map<string, string>();
+  const descargas = descargasDelTurno();
   const carpeta = "proyectoId" in destino ? destino.proyectoId : ("personal" as const);
   const usuarioId = "usuarioId" in destino ? destino.usuarioId : undefined;
 
@@ -547,11 +546,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
         console.error("No se guardó la fuente del documento", err);
       }
     }
-    for (const a of archivos) {
-      const nombre = nombreVisible(a.archivo);
-      enlaces.delete(nombre);
-      enlaces.set(nombre, enlaceDocumento(a));
-    }
+    descargas.agregar(archivos);
     const fallidos = formatos.filter((_, i) => !generados[i]).map((f) => f.toUpperCase());
     return fallidos.length
       ? { archivos, error: `No se pudo preparar la descarga en ${fallidos.join(" ni en ")}. Intenta de nuevo más tarde.` }
@@ -609,7 +604,7 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     leerDocumentoGenerado,
     /** Las tres herramientas de documentos, para sumarlas al turno. */
     herramientas: { generarDocumento, editarDocumento, leerDocumentoGenerado },
-    hayDescargas: () => enlaces.size > 0,
-    conDescargas: (texto: string) => [texto, ...enlaces.values()].filter(Boolean).join("\n\n"),
+    hayDescargas: descargas.hay,
+    conDescargas: (texto: string) => descargas.junto([texto]),
   };
 }

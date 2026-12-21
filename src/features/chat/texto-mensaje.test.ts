@@ -1,0 +1,75 @@
+import type { UIMessage } from "ai";
+import { describe, expect, it } from "vitest";
+import { textoDe } from "./texto-mensaje";
+
+const UUID_1 = "11111111-1111-4111-8111-111111111111";
+const UUID_2 = "22222222-2222-4222-8222-222222222222";
+
+const mensaje = (parts: UIMessage["parts"]): UIMessage => ({ id: "m1", role: "assistant", parts });
+
+describe("textoDe", () => {
+  it("evita duplicar enlaces que Hugo escribió en el texto cuando generó documentos", () => {
+    const pdf = `${UUID_1}-ficha.pdf`;
+    const docx = `${UUID_1}-ficha.docx`;
+    const resultado = textoDe(
+      mensaje([
+        {
+          type: "tool-editarDocumento",
+          toolCallId: "t1",
+          state: "output-available",
+          input: {},
+          output: {
+            archivos: [
+              { carpeta: "personal", archivo: pdf },
+              { carpeta: "personal", archivo: docx },
+            ],
+          },
+        } as UIMessage["parts"][number],
+        {
+          type: "text",
+          text: [
+            "Ficha actualizada en PDF y Word.",
+            "",
+            `[Descargar ficha.pdf](/api/documentos-hugo/personal/${pdf})`,
+            "",
+            `[Descargar ficha.docx](/api/documentos-hugo/personal/${docx})`,
+          ].join("\n"),
+        },
+      ]),
+    );
+
+    expect(resultado).toBe(
+      [
+        "Ficha actualizada en PDF y Word.",
+        `[Descargar ficha.pdf](/api/documentos-hugo/personal/${pdf})`,
+        `[Descargar ficha.docx](/api/documentos-hugo/personal/${docx})`,
+      ].join("\n\n"),
+    );
+  });
+
+  it("deja solo la última versión si Hugo rehízo el mismo documento en el turno", () => {
+    const viejo = `${UUID_1}-ficha.pdf`;
+    const nuevo = `${UUID_2}-ficha.pdf`;
+    const resultado = textoDe(
+      mensaje([
+        {
+          type: "tool-generarDocumento",
+          toolCallId: "t1",
+          state: "output-available",
+          input: {},
+          output: { archivos: [{ carpeta: "personal", archivo: viejo }] },
+        } as UIMessage["parts"][number],
+        {
+          type: "tool-editarDocumento",
+          toolCallId: "t2",
+          state: "output-available",
+          input: {},
+          output: { archivos: [{ carpeta: "personal", archivo: nuevo }] },
+        } as UIMessage["parts"][number],
+        { type: "text", text: "Listo." },
+      ]),
+    );
+
+    expect(resultado).toBe(`Listo.\n\n[Descargar ficha.pdf](/api/documentos-hugo/personal/${nuevo})`);
+  });
+});

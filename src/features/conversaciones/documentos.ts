@@ -36,16 +36,60 @@ export const nombreVisible = (archivo: string) => archivo.slice(37);
 
 const resultadoHerramienta = z.union([archivoHugo, z.object({ archivos: z.array(archivoHugo) })]);
 
+/** Archivos de un resultado de generarDocumento o editarDocumento (acepta el formato viejo de un archivo suelto). */
+export function archivosDeSalida(salida: unknown): ArchivoHugo[] {
+  const resultado = resultadoHerramienta.safeParse(salida);
+  if (!resultado.success) return [];
+  return "archivos" in resultado.data ? resultado.data.archivos : [resultado.data];
+}
+
 /**
  * Las descargas de un resultado de generarDocumento, aunque Hugo omita el
  * enlace. Acepta un archivo suelto (los mensajes guardados antes de que la
  * herramienta recibiera varios formatos) o la lista de archivos.
  */
 export function enlaceDocumento(salida: unknown) {
-  const resultado = resultadoHerramienta.safeParse(salida);
-  if (!resultado.success) return "";
-  const archivos = "archivos" in resultado.data ? resultado.data.archivos : [resultado.data];
-  return archivos
+  return archivosDeSalida(salida)
     .map(({ carpeta, archivo }) => `[Descargar ${nombreVisible(archivo)}](/api/documentos-hugo/${carpeta}/${archivo})`)
     .join("\n\n");
+}
+
+const LINEA_ENLACE_HUGO = /^[ \t]*(?:[-*][ \t]+)?\[[^\]]*\]\([^)\s]*\/api\/documentos-hugo\/[^)\s]+\)[.,;]?[ \t]*$/gm;
+const ENLACE_HUGO_EN_LINEA = /\[([^\]]*)\]\([^)\s]*\/api\/documentos-hugo\/[^)\s]+\)/g;
+
+/**
+ * Quita enlaces de descarga a `/api/documentos-hugo/...` que Hugo haya escrito
+ * por su cuenta en el texto (a veces imita mensajes anteriores aunque se le
+ * pida no escribirlos) para no duplicarlos ni dejar versiones viejas. Una línea
+ * que solo tiene el enlace desaparece. Dentro de una frase queda su texto.
+ */
+export function sinEnlacesDocumento(texto: string): string {
+  return texto
+    .replace(LINEA_ENLACE_HUGO, "")
+    .replace(ENLACE_HUGO_EN_LINEA, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Las descargas de un turno, una por nombre de archivo: si Hugo rehace el
+ * documento en el mismo turno, queda la última versión.
+ */
+export function descargasDelTurno() {
+  const enlaces = new Map<string, string>();
+  return {
+    agregar(archivos: readonly ArchivoHugo[]) {
+      for (const a of archivos) {
+        const nombre = nombreVisible(a.archivo);
+        enlaces.delete(nombre);
+        enlaces.set(nombre, enlaceDocumento(a));
+      }
+    },
+    hay: () => enlaces.size > 0,
+    /** Los textos en párrafos, con las descargas al final. Si hay descargas, quita los enlaces que Hugo escribió. */
+    junto: (textos: readonly string[]) => {
+      if (enlaces.size === 0) return textos.join("\n\n");
+      return [...textos.map(sinEnlacesDocumento), ...enlaces.values()].filter(Boolean).join("\n\n");
+    },
+  };
 }

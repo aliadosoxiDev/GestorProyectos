@@ -227,6 +227,28 @@ describe("documentos del turno", () => {
     expect(turno.conDescargas("")).toBe(`[Descargar inversion-metas.docx](/api/documentos-hugo/personal/${archivo})`);
   });
 
+  it("no duplica los enlaces si Hugo los escribió en su respuesta", async () => {
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const salida = await turno.generarDocumento.execute!({ ...contenido, formatos: ["docx"] }, { toolCallId: "1", messages: [], context: {} });
+    const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
+    const textoDelModelo = [
+      "Ficha actualizada en Word.",
+      "",
+      `[Descargar inversion-metas.docx](/api/documentos-hugo/${PROYECTO}/${archivo})`,
+      `- [Descargar inversion-metas.docx](/api/documentos-hugo/${PROYECTO}/${PROYECTO}-inversion-metas.docx)`,
+    ].join("\n");
+
+    expect(turno.conDescargas(textoDelModelo)).toBe(
+      `Ficha actualizada en Word.\n\n[Descargar inversion-metas.docx](/api/documentos-hugo/${PROYECTO}/${archivo})`,
+    );
+  });
+
+  it("conserva los enlaces del texto cuando en el turno no se generaron documentos", () => {
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    const texto = `Aquí está de nuevo:\n\n[Descargar informe.pdf](/api/documentos-hugo/${PROYECTO}/${PROYECTO}-informe.pdf)`;
+    expect(turno.conDescargas(texto)).toBe(texto);
+  });
+
   it("muestra la descarga de los mensajes guardados con un solo archivo", () => {
     const archivo = `${PROYECTO}-informe.pdf`;
     expect(enlaceDocumento({ carpeta: "personal", archivo })).toBe(`[Descargar informe.pdf](/api/documentos-hugo/personal/${archivo})`);
