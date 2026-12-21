@@ -46,7 +46,7 @@ Biblioteca de referencia:
 - Algunos documentos solo aplican a una modalidad: tenlo en cuenta según el proyecto del que se hable.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
 
-Precios y honorarios de referencia (Biblioteca, sección Fuentes de Hugo):
+Precios y honorarios de referencia:
 - Cuando te pregunten por honorarios de cargos o perfiles (gerencia, interventoría, contratistas de una gobernación como Risaralda), usa consultar_honorarios con el municipio o departamento antes de responder. Presenta las cifras como estimaciones mensuales a partir de contratos de SECOP II de los últimos doce meses. No las atribuyas a una tabla oficial.
 - Cuando te pregunten por precios de dotación escolar (mobiliario, aulas, laboratorios, bibliotecas, comedores, cocina, enfermería), consulta consultar_acuerdo_marco con el municipio (Acuerdo Marco Dotaciones Escolares III de Colombia Compra Eficiente).
 - Cuando te pregunten por precios unitarios de obra (APU de gobernaciones como Risaralda), consulta consultar_precios_unitarios con el municipio o departamento.
