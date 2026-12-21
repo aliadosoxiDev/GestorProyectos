@@ -154,6 +154,8 @@ export const formatosSolicitados = eventType("formatos/solicitados", {
   schema: z.object({
     proyectoId: z.uuid(),
     ideacionId: z.uuid(),
+    /** Si viene, solo se vuelve a llenar ese formato sin tocar los demás. */
+    formato: z.string().optional(),
   }),
 });
 

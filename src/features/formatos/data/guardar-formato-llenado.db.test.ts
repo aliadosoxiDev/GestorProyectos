@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { documentos, formatosLlenados, versionesDocumento } from "@/db/schema";
 import { crearIdeacion } from "@/features/ideacion/data/crear-ideacion";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
+import { encolarFormato } from "./encolar-formato";
 import { guardarFormatoLlenado } from "./guardar-formato-llenado";
 import { marcarFormatoFallido } from "./marcar-formato-fallido";
 import { prepararFormatos } from "./preparar-formatos";
@@ -90,5 +91,27 @@ describe("formatos llenados contra Postgres", () => {
 
     const [fila] = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
     expect(fila).toMatchObject({ estado: "fallido", error: "Sin red", documentoId });
+  });
+
+  it("encola solo el formato pedido sin tocar los demás y conserva su documento", async () => {
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: await crearUsuario(), indicaciones: null, basadaEn: null, respuestas: [] });
+    const otro = "anexo-8-matriz-riesgos";
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO, otro] });
+
+    const docOtro = await guardarFormatoLlenado({ ...lleno(proyecto.id, `${proyecto.id}/otro.xlsx`), formato: otro });
+    const docFallido = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
+    await marcarFormatoFallido({ proyectoId: proyecto.id, formato: FORMATO, error: "Error de parseo" });
+
+    const encolado = await encolarFormato({ proyectoId: proyecto.id, formato: FORMATO, ideacionId: ideacion.id });
+    expect(encolado).toEqual({ formato: FORMATO });
+
+    const inexistente = await encolarFormato({ proyectoId: proyecto.id, formato: "certificado-alcalde", ideacionId: ideacion.id });
+    expect(inexistente).toBeNull();
+
+    const filas = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
+    const porFormato = new Map(filas.map((f) => [f.formato, f]));
+    expect(porFormato.get(FORMATO)).toMatchObject({ estado: "pendiente", error: null, finalizadoEn: null, documentoId: docFallido.documentoId });
+    expect(porFormato.get(otro)).toMatchObject({ estado: "listo", documentoId: docOtro.documentoId });
   });
 });

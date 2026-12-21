@@ -10,7 +10,9 @@ import { revisionIdeaSchema } from "@/features/ideacion/schemas";
 import { inngest } from "@/inngest/client";
 import { formatosSolicitados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
+import { encolarFormato } from "./data/encolar-formato";
 import { listarFormatos } from "./data/listar-formatos";
+import { FORMATOS, type IdFormato } from "./domain/catalogo";
 import { formatosEnProceso } from "./domain/estados";
 import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
 
@@ -55,5 +57,28 @@ export async function llenarFormatos(proyectoId: string) {
 
   await prepararFormatosIdea({ proyectoId: id, ideacionId: idea.id });
   await inngest.send(formatosSolicitados.create({ proyectoId: id, ideacionId: idea.id }));
+  refresh();
+}
+
+const formatoIndividualSchema = z.object({
+  proyectoId: z.uuid(),
+  formato: z.string().refine((id): id is IdFormato => id in FORMATOS, "Formato no válido"),
+});
+
+/**
+ * Vuelve a llenar un solo formato del expediente sin volver a correr los demás.
+ */
+export async function rehacerFormato(input: { proyectoId: string; formato: string }) {
+  await requireUser();
+  const { proyectoId, formato } = formatoIndividualSchema.parse(input);
+
+  const idea = await obtenerIdeaAprobada(proyectoId);
+  if (!idea) throw new Error("Primero aprueba la idea del proyecto");
+  if (formatosEnProceso(await listarFormatos(proyectoId))) throw new Error("Hugo ya está llenando los formatos de este proyecto");
+
+  const fila = await encolarFormato({ proyectoId, formato, ideacionId: idea.id });
+  if (!fila) throw new Error("Ese formato no está en el expediente");
+
+  await inngest.send(formatosSolicitados.create({ proyectoId, ideacionId: idea.id, formato }));
   refresh();
 }

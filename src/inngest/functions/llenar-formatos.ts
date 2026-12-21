@@ -1,5 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { datosFormatos, FORMATOS, formatosDelProyecto, type IdFormato } from "@/features/formatos/domain/catalogo";
+import { encolarFormato } from "@/features/formatos/data/encolar-formato";
 import { marcarFormatoFallido } from "@/features/formatos/data/marcar-formato-fallido";
 import { marcarFormatoLlenando } from "@/features/formatos/data/marcar-formato-llenando";
 import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos-formatos";
@@ -27,7 +28,7 @@ export const llenarFormatosFn = inngest.createFunction(
     concurrency: { key: "event.data.proyectoId", limit: 1 },
   },
   async ({ event, step }) => {
-    const { proyectoId, ideacionId } = event.data;
+    const { proyectoId, ideacionId, formato } = event.data;
 
     const insumos = async () => {
       const datos = await obtenerInsumosFormatos({ proyectoId, ideacionId });
@@ -36,6 +37,12 @@ export const llenarFormatosFn = inngest.createFunction(
     };
 
     const ids = await step.run("preparar", async () => {
+      if (formato) {
+        if (!(formato in FORMATOS)) throw new NonRetriableError(`Formato no reconocido: ${formato}`);
+        const fila = await encolarFormato({ proyectoId, formato, ideacionId });
+        if (!fila) throw new NonRetriableError(`El formato ${formato} no está en el expediente del proyecto ${proyectoId}`);
+        return [formato];
+      }
       const { proyecto, perfil } = await insumos();
       const { formatos } = formatosDelProyecto(datosFormatos(proyecto, perfil), perfil, new Set((await originalesSubidos()).keys()));
       const lista = formatos.map((f) => f.id);

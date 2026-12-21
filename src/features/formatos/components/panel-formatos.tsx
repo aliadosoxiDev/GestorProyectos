@@ -8,7 +8,7 @@ import type { FormatoLlenado } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { FORMATOS, ordenarFormatos, type FormatoDiferido, type IdFormato } from "../domain/catalogo";
 import { formatosEnProceso } from "../domain/estados";
-import { LlenarFormatos } from "./llenar-formatos";
+import { LlenarFormatos, RehacerFormato } from "./llenar-formatos";
 
 type FormatoConDocumento = FormatoLlenado & { documento: { id: string; nombre: string } | null };
 
@@ -143,7 +143,7 @@ export function PanelFormatos({
               ? "Hugo todavía no ha llenado los formatos con la idea aprobada."
               : listos === total
                 ? `${completos} ${completos === 1 ? "completo" : "completos"} y ${borradores} ${borradores === 1 ? "borrador" : "borradores"} con datos por conseguir. Están en el expediente.`
-                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes volver a llenar para reintentar los pendientes.`}
+                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes reintentar los que fallaron o volver a llenar todo.`}
           </p>
         )}
       </div>
@@ -151,7 +151,7 @@ export function PanelFormatos({
       {ordenados.length > 0 && (
         <ul className="space-y-1.5 pt-1">
           {ordenados.map((f) => (
-            <FilaFormato key={f.id} proyectoId={proyectoId} formato={f} />
+            <FilaFormato key={f.id} proyectoId={proyectoId} formato={f} activo={activo} />
           ))}
         </ul>
       )}
@@ -175,9 +175,10 @@ export function PanelFormatos({
   );
 }
 
-function FilaFormato({ proyectoId, formato }: { proyectoId: string; formato: FormatoConDocumento }) {
+function FilaFormato({ proyectoId, formato, activo }: { proyectoId: string; formato: FormatoConDocumento; activo: boolean }) {
   const archivo = FORMATOS[formato.formato as IdFormato]?.archivo ?? "docx";
   const llenando = formato.estado === "llenando";
+  const puedeRehacer = !activo && (formato.estado === "fallido" || formato.estado === "listo");
 
   return (
     <li
@@ -194,15 +195,20 @@ function FilaFormato({ proyectoId, formato }: { proyectoId: string; formato: For
           <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{nombreDe(formato.formato)}</p>
           <Estado formato={formato} />
         </div>
-        {formato.documento && (
-          <a
-            href={`/api/proyectos/${proyectoId}/documentos/${formato.documento.id}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-            title={`Descargar ${formato.documento.nombre}`}
-          >
-            <Download size={13} />
-            Descargar
-          </a>
+        {(puedeRehacer || formato.documento) && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {puedeRehacer && <RehacerFormato proyectoId={proyectoId} formato={formato.formato} fallido={formato.estado === "fallido"} />}
+            {formato.documento && (
+              <a
+                href={`/api/proyectos/${proyectoId}/documentos/${formato.documento.id}`}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                title={`Descargar ${formato.documento.nombre}`}
+              >
+                <Download size={13} />
+                Descargar
+              </a>
+            )}
+          </div>
         )}
       </div>
       {formato.estado === "listo" && formato.pendientes.length > 0 && (
