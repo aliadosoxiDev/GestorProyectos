@@ -36,10 +36,16 @@ Error: Failed to find Server Action "404e080f…". This request might be from an
 
 ## Causa
 
-Dos cosas juntas:
+Tres cosas juntas:
 
-- El proyecto de Vercel no tiene Skew Protection. Sin ella, una pestaña de un deploy anterior manda
-  sus Server Actions al deploy nuevo, que no las tiene.
+- Cada build calcula los IDs de las Server Actions con una sal distinta. La sal es la clave de
+  cifrado de las acciones: si no se fija `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`, `next build` genera
+  una al azar (`generateEncryptionKeyBase64` en
+  `node_modules/next/dist/server/app-render/encryption-utils-server.js`) y la guarda en la caché
+  del build hasta 14 días. Cuando la clave cambia, todas las acciones cambian de ID aunque su código
+  no haya cambiado.
+- El plan Hobby de Vercel no incluye Skew Protection, que enviaría la pestaña vieja a su propio
+  deploy.
 - Las subidas por lotes (`lector-expediente.tsx` en el asistente y `subir-documentos.tsx` en el
   expediente del proyecto) trataban ese error como un fallo del archivo. Seguían con el resto de la
   tanda, aunque todas las llamadas iban a fallar igual, y mostraban el mensaje en inglés de Next.js.
@@ -51,9 +57,13 @@ Dos cosas juntas:
   Recarga la página y vuelve a subir los archivos."
 - Las dos subidas por lotes cortan la tanda al primer error de ese tipo y muestran solo ese aviso en
   vez de un error por archivo.
-- Pendiente en Vercel: activar Skew Protection (Project Settings, Advanced). Next.js ya envía
-  `x-deployment-id` en cada Server Action, así que con eso la pestaña vieja sigue funcionando contra
-  su propio deploy durante la ventana configurada.
+- Pendiente en Vercel: fijar `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` en Production y Preview con una
+  clave de 32 bytes en base64 (`openssl rand -base64 32`) y no cambiarla. Con la sal fija, una
+  acción conserva su ID entre deploys mientras no cambien su archivo ni su nombre, y la pestaña vieja
+  sigue funcionando. Una acción renombrada, movida o borrada sigue fallando, y para eso queda el
+  aviso de arriba. Cambiar la clave invalida de una vez los IDs de todas las pestañas abiertas.
+- Con plan Pro, Skew Protection (Project Settings, Advanced) cubre también los casos que la clave
+  fija no cubre.
 
 ## Cómo detectarlo otra vez
 
