@@ -102,13 +102,17 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     cambiados: formulacion ? cambiosVigentes(mensajesProyecto, { formulacionId: formulacion.id }).length : 0,
   });
 
+  const formatosCompletados = formatos.length > 0 && formatos.every((f) => f.estado === "listo");
+
   const accionFormatos =
     enIdeacion && ideacion?.estado === "aprobada" ? (
       formatosEnCurso ? (
         <EstadoFormatosHugo terminados={formatosTerminados} total={formatos.length} />
-      ) : (
-        <LlenarFormatos proyectoId={proyecto.id} primeraVez={formatos.length === 0} />
-      )
+      ) : formatos.length === 0 ? (
+        <LlenarFormatos proyectoId={proyecto.id} primeraVez />
+      ) : !formatosCompletados ? (
+        <LlenarFormatos proyectoId={proyecto.id} primeraVez={false} etiqueta="Reintentar formatos" />
+      ) : undefined
     ) : undefined;
 
   return (

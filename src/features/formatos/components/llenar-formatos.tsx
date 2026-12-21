@@ -5,7 +5,15 @@ import { FileSpreadsheet, RotateCcw } from "lucide-react";
 import { llenarFormatos, rehacerFormato } from "../actions";
 
 /** Lanza (o repite) el llenado de los formatos con la idea aprobada. */
-export function LlenarFormatos({ proyectoId, primeraVez }: { proyectoId: string; primeraVez: boolean }) {
+export function LlenarFormatos({
+  proyectoId,
+  primeraVez,
+  etiqueta,
+}: {
+  proyectoId: string;
+  primeraVez: boolean;
+  etiqueta?: string;
+}) {
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -29,7 +37,7 @@ export function LlenarFormatos({ proyectoId, primeraVez }: { proyectoId: string;
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
       >
         {primeraVez ? <FileSpreadsheet size={14} /> : <RotateCcw size={14} />}
-        {pendiente ? "Enviando…" : primeraVez ? "Llenar formatos" : "Volver a llenar"}
+        {pendiente ? "Enviando…" : primeraVez ? "Llenar formatos" : (etiqueta ?? "Volver a llenar formatos")}
       </button>
       {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
     </div>
