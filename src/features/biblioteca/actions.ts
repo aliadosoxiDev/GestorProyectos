@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
-import { bibliotecaArtSincronizacion, documentoBibliotecaRegistrado } from "@/inngest/events";
+import { bibliotecaSincronizacion, documentoBibliotecaRegistrado } from "@/inngest/events";
 import { estadoVisible } from "@/features/referencia/server/indice";
 import { requireUser, type Usuario } from "@/lib/auth";
 import { crearUrlDeSubida, eliminarArchivos, esRutaExterna, PREFIJO_BIBLIOTECA, rutaBiblioteca, rutaMiniatura } from "@/lib/storage";
@@ -15,7 +15,7 @@ import { crearDocumentoBiblioteca } from "./data/crear-documento-biblioteca";
 import { eliminarDocumentoBiblioteca as borrarDocumento } from "./data/eliminar-documento-biblioteca";
 import { marcarExtraccionFallida } from "./data/marcar-extraccion-fallida";
 import { slugsOcupados } from "./data/slugs-ocupados";
-import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "./domain/anexos-art";
+import { CONFIG_FUENTES, FUENTES, type Fuente } from "./domain/fuentes";
 import {
   carpetaProyectoSchema,
   destinoSubidaSchema,
@@ -179,39 +179,39 @@ export async function crearCarpetaBiblioteca(datos: z.input<typeof carpetaProyec
   return { nombre: parsed.data.nombre };
 }
 
-const fuenteArtSchema = z.enum(FUENTES_ART).optional();
+const fuenteSchema = z.enum(FUENTES).optional();
 
-/** Dispara manualmente la validación y sincronización de los anexos de la ART (todas las modalidades o una). */
-export async function sincronizarBibliotecaArt(fuente?: FuenteArt): Promise<{ ok: true } | { error: string }> {
+/** Solicita la sincronización de una fuente oficial o de todas las configuradas. */
+export async function sincronizarBiblioteca(fuente?: Fuente): Promise<{ ok: true } | { error: string }> {
   exigirAdmin(await requireUser());
-  const elegida = fuenteArtSchema.parse(fuente);
-  const fuentes: readonly FuenteArt[] = elegida ? [elegida] : FUENTES_ART;
+  const elegida = fuenteSchema.parse(fuente);
+  const fuentes: readonly Fuente[] = elegida ? [elegida] : FUENTES;
 
   await Promise.all(
     fuentes.map((f) =>
       actualizarSincronizacionBiblioteca({
         fuente: f,
-        urlPagina: CONFIG_FUENTES_ART[f].urlPagina,
+        urlPagina: CONFIG_FUENTES[f].urlPagina,
         estado: "en_curso",
         error: null,
       }),
     ),
   );
   try {
-    await inngest.send(fuentes.map((f) => bibliotecaArtSincronizacion.create({ fuente: f })));
+    await inngest.send(fuentes.map((f) => bibliotecaSincronizacion.create({ fuente: f })));
   } catch (err: unknown) {
     const mensaje = err instanceof Error ? err.message : "No se pudo iniciar la sincronización";
     await Promise.all(
       fuentes.map((f) =>
         actualizarSincronizacionBiblioteca({
           fuente: f,
-          urlPagina: CONFIG_FUENTES_ART[f].urlPagina,
+          urlPagina: CONFIG_FUENTES[f].urlPagina,
           estado: "error",
           error: mensaje,
         }),
       ),
     );
-    return { error: "No se pudo iniciar la sincronización con la ART. Inténtalo de nuevo." };
+    return { error: "No se pudo iniciar la sincronización con las fuentes oficiales. Inténtalo de nuevo." };
   }
   refresh();
   return { ok: true };

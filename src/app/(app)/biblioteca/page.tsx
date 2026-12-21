@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { FoldText } from "@/components/ui/fold-text";
 import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
-import { BarraSincronizacionArt, RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
+import { BarraSincronizacion, RefrescarMientrasProcesa, SubirDocumentoBiblioteca } from "@/features/biblioteca/components/acciones-biblioteca";
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { filtroBibliotecaSchema, hrefDocumentoBiblioteca } from "@/features/biblioteca/schemas";
 import { prepararBiblioteca } from "@/features/biblioteca/server/biblioteca";
@@ -21,14 +21,14 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
   if (typeof crudos.doc === "string" && crudos.doc) {
     redirect(hrefDocumentoBiblioteca(crudos.doc, filtro));
   }
-  const { grupos, sincronizacionesArt } = await prepararBiblioteca(filtro);
+  const { grupos, sincronizaciones } = await prepararBiblioteca(filtro);
   const pendientes = grupos.flatMap((g) => g.archivos).filter((a) => a.subido && a.subido.estado === null).length;
-  const sincronizando = sincronizacionesArt.some((s) => s.estado === "en_curso");
+  const sincronizando = sincronizaciones.some((s) => s.estado === "en_curso");
 
   return (
     <>
       <RefrescarMientrasProcesa pendientes={pendientes} sincronizando={sincronizando} />
-      <BarraSincronizacionArt sincronizaciones={sincronizacionesArt} admin={usuario.admin} />
+      <BarraSincronizacion sincronizaciones={sincronizaciones} admin={usuario.admin} />
       <ListaBiblioteca grupos={grupos} filtro={filtro} admin={usuario.admin} />
     </>
   );
@@ -91,7 +91,7 @@ export default function BibliotecaPage({ searchParams }: PageProps<"/biblioteca"
             <FoldText text="Biblioteca" hoverRefold refoldRadius={60} />
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Normativa de la ART, formatos habilitantes y guías propias de Aliados Oxi.
+            Normativa de la ART, catálogos del DNP, formatos habilitantes y guías propias de Aliados Oxi.
           </p>
         </div>
         <Suspense fallback={null}>

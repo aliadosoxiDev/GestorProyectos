@@ -16,7 +16,7 @@
  * Se ejecuta a través de `scripts/con-entorno.ts`, que valida DB_ENVIRONMENT.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { and, ne, sql } from "drizzle-orm";
+import { cargarProductosDnp } from "../src/db/cargar-productos-dnp";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
@@ -132,39 +132,11 @@ async function cargarCatalogoDnp(db: ReturnType<typeof drizzle<typeof schema>>) 
   const { version, productos, indicadores } = catalogoDnpSchema.parse(
     JSON.parse(await readFile(path.join(process.cwd(), "contenido/catalogo-dnp.json"), "utf8")),
   );
-  const LOTE = 1000;
-  const actualizar = (columnas: string[]) =>
-    Object.fromEntries(columnas.map((c) => [c, sql.raw(`excluded.${c.replace(/[A-Z]/g, (l) => `_${l.toLowerCase()}`)}`)]));
-
   await db.transaction(async (tx) => {
-    for (let i = 0; i < productos.length; i += LOTE) {
-      await tx
-        .insert(schema.catalogoProductosDnp)
-        .values(productos.slice(i, i + LOTE).map((p) => ({ ...p, version, vigente: true })))
-        .onConflictDoUpdate({
-          target: schema.catalogoProductosDnp.codigo,
-          set: { ...actualizar(["sector", "sectorNombre", "programa", "programaNombre", "nombre", "descripcion", "medidoA", "nacional", "territorial", "tipologias", "version", "vigente"]), updatedAt: new Date() },
-        });
-    }
-    for (let i = 0; i < indicadores.length; i += LOTE) {
-      await tx
-        .insert(schema.catalogoIndicadoresDnp)
-        .values(indicadores.slice(i, i + LOTE).map((ind) => ({ ...ind, version, vigente: true })))
-        .onConflictDoUpdate({
-          target: schema.catalogoIndicadoresDnp.codigo,
-          set: { ...actualizar(["productoCodigo", "nombre", "unidad", "principal", "version", "vigente"]), updatedAt: new Date() },
-        });
-    }
-    await tx
-      .update(schema.catalogoProductosDnp)
-      .set({ vigente: false })
-      .where(and(ne(schema.catalogoProductosDnp.version, version), sql`${schema.catalogoProductosDnp.vigente}`));
-    await tx
-      .update(schema.catalogoIndicadoresDnp)
-      .set({ vigente: false })
-      .where(and(ne(schema.catalogoIndicadoresDnp.version, version), sql`${schema.catalogoIndicadoresDnp.vigente}`));
+    if (await tx.query.catalogoProductosDnp.findFirst({ columns: { codigo: true } })) return;
+    await cargarProductosDnp(tx, { version, productos, indicadores });
   });
-  console.log(`✓ Catálogo del DNP ${version}: ${productos.length} productos y ${indicadores.length} indicadores vigentes`);
+  console.log("✓ Catálogo de productos del DNP inicializado");
 }
 
 main().catch((e) => {

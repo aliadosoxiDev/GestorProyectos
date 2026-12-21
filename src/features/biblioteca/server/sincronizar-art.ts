@@ -9,15 +9,15 @@ import { listarDocumentosFuente, type DocumentoFuente } from "../data/listar-doc
 import { marcarDocumentosVerificados, type MetadatosVerificados } from "../data/marcar-documentos-verificados";
 import {
   clasificarAnexoArt,
-  CONFIG_FUENTES_ART,
   extraerEnlacesArt,
   FUENTE_ART_OXI_R,
   type ClasificacionAnexoArt,
   type EnlaceArt,
-  type FuenteArt,
 } from "../domain/anexos-art";
 import { esAnexo1 } from "@/features/referencia/domain/anexo-1";
 import { seccionesDe } from "./secciones";
+import { CONFIG_FUENTES, DNP, enlacesDnp, type Fuente } from "../domain/fuentes";
+import { prepararCatalogo } from "./catalogos-dnp";
 
 const USER_AGENT = "AliadosOxi-GestorProyectos/1.0 (+https://www.renovacionterritorio.gov.co)";
 const TIMEOUT_PAGINA_MS = 20_000;
@@ -95,8 +95,8 @@ export type AnexoPorDescargar = {
   estadoAnterior: EstadoTexto | null;
 };
 
-export type PlanSincronizacionArt = {
-  fuente: FuenteArt;
+export type PlanSincronizacion = {
+  fuente: Fuente;
   totalEnPagina: number;
   porDescargar: AnexoPorDescargar[];
   vigentes: MetadatosVerificados[];
@@ -104,19 +104,37 @@ export type PlanSincronizacionArt = {
 };
 
 /**
- * Lee la página oficial de la ART para la fuente indicada, compara los enlaces
+ * Lee la página oficial para la fuente indicada, compara los enlaces
  * contra lo guardado en `documentos_biblioteca` y determina qué archivos descargar.
  */
-export async function planearSincronizacionArt(fuente: FuenteArt = FUENTE_ART_OXI_R): Promise<PlanSincronizacionArt> {
-  const { urlPagina, nombre } = CONFIG_FUENTES_ART[fuente];
+export async function planearSincronizacion(fuente: Fuente = FUENTE_ART_OXI_R): Promise<PlanSincronizacion> {
+  const { urlPagina, nombre } = CONFIG_FUENTES[fuente];
   const res = await fetch(urlPagina, {
     headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
     signal: AbortSignal.timeout(TIMEOUT_PAGINA_MS),
   });
   if (!res.ok) {
-    throw new Error(`La página de la ART (${nombre}) respondió con estado ${res.status}`);
+    throw new Error(`La página oficial (${nombre}) respondió con estado ${res.status}`);
   }
   const html = await res.text();
+  if (fuente === DNP) {
+    const enlaces = enlacesDnp(html);
+    const existentes = await listarDocumentosFuente(fuente);
+    // Se comprueba la huella de ambos Excel aunque SharePoint repita las cabeceras.
+    const porDescargar = enlaces.map(({ url, slug, archivo, titulo, descripcion }): AnexoPorDescargar => {
+      const previo = existentes.find((d) => d.slug === slug);
+      return {
+        enlace: { url, archivo, titulo, entidadId: null, esAnexo: false },
+        clasificacion: {
+          slug, titulo, descripcion, categoria: "normativa", version: null,
+          modalidades: ["oxi_reconstruccion", "oxi_tradicional"], opciones: null, fases: null, usos: ["chat"],
+        },
+        etag: null, lastModified: null, existenteId: previo?.id ?? null,
+        sha256Anterior: previo?.sha256 ?? null, estadoAnterior: previo?.estado ?? null,
+      };
+    });
+    return { fuente, totalEnPagina: enlaces.length, porDescargar, vigentes: [], retirados: [] };
+  }
   const enlaces = extraerEnlacesArt(fuente, html);
   if (enlaces.length < MIN_ENLACES_ESPERADOS) {
     throw new Error(`Solo se encontraron ${enlaces.length} documentos en la página de la ART (${nombre}). Se cancela para proteger la biblioteca.`);
@@ -201,9 +219,9 @@ export type ResultadoDescargaAnexo =
  * línea de inversión, falla sin tocar nada: la anterior sigue en uso y la
  * pantalla muestra el error de la sincronización.
  */
-export async function descargarYGuardarAnexoArt(
+export async function descargarYGuardarDocumento(
   item: AnexoPorDescargar,
-  fuente: FuenteArt = FUENTE_ART_OXI_R,
+  fuente: Fuente = FUENTE_ART_OXI_R,
 ): Promise<ResultadoDescargaAnexo> {
   const res = await fetch(item.enlace.url, {
     headers: { "User-Agent": USER_AGENT },
@@ -212,7 +230,7 @@ export async function descargarYGuardarAnexoArt(
   if (!res.ok) {
     throw new Error(`Error ${res.status} al descargar ${item.enlace.archivo}`);
   }
-  const contenido = await leerConTope(res, item.enlace.archivo, MAX_BYTES_ANEXO);
+  const contenido = await leerConTope(res, item.enlace.archivo, fuente === DNP ? MAX_BYTES_STORAGE : MAX_BYTES_ANEXO);
   if (contenido.byteLength === 0) {
     throw new Error(`El archivo ${item.enlace.archivo} llegó vacío`);
   }
@@ -246,10 +264,11 @@ export async function descargarYGuardarAnexoArt(
 
   const mimeType = inferirMimeType(item.enlace.archivo, res.headers.get("content-type"));
   const { slug } = item.clasificacion;
+  const dnp = fuente === DNP ? prepararCatalogo(slug, item.enlace.archivo, contenido, sha256, ahora) : null;
   const { estado, paginas, texto } = await extraerTexto({ nombre: item.enlace.archivo, mimeType, contenido });
   const secciones = seccionesDe(slug, texto);
   const reemplazaTexto = item.existenteId !== null && item.estadoAnterior === "texto";
-  if (reemplazaTexto && estado !== "texto") {
+  if ((dnp || reemplazaTexto) && estado !== "texto") {
     throw new Error(`La versión nueva de ${item.enlace.archivo} no se pudo leer (${estado}): se mantiene la anterior.`);
   }
   if (reemplazaTexto && esAnexo1(slug) && secciones.length === 0) {
@@ -269,7 +288,8 @@ export async function descargarYGuardarAnexoArt(
     titulo: item.clasificacion.titulo,
     descripcion: item.clasificacion.descripcion,
     categoria: item.clasificacion.categoria,
-    version: item.clasificacion.version,
+    version: dnp?.version ?? item.clasificacion.version,
+    catalogo: dnp?.catalogo,
     modalidades: item.clasificacion.modalidades,
     opciones: item.clasificacion.opciones,
     fases: item.clasificacion.fases,
@@ -298,17 +318,17 @@ export async function descargarYGuardarAnexoArt(
   if (guardado.conflicto) {
     if (!guardarEnExterno) {
       await eliminarArchivos([storagePath]).catch((err: unknown) =>
-        console.error("descargarYGuardarAnexoArt: no se pudo borrar la copia que no se usó:", err),
+        console.error("descargarYGuardarDocumento: no se pudo borrar la copia que no se usó:", err),
       );
     }
     throw new Error(
-      `Ya hay en la biblioteca un archivo con el id ${guardado.slug} que no es de la ART. No se reemplazó: cámbiale el id o retíralo si sobra.`,
+      `Ya hay en la biblioteca un archivo con el id ${guardado.slug} de otra fuente. No se reemplazó: cámbiale el id o retíralo si sobra.`,
     );
   }
 
   if (guardado.storagePathAnterior && guardado.storagePathAnterior !== storagePath && !esRutaExterna(guardado.storagePathAnterior)) {
     await eliminarArchivos([guardado.storagePathAnterior, rutaMiniatura(guardado.storagePathAnterior)]).catch((err: unknown) =>
-      console.error("descargarYGuardarAnexoArt: no se pudo borrar versión anterior en Storage:", err),
+      console.error("descargarYGuardarDocumento: no se pudo borrar versión anterior en Storage:", err),
     );
   }
 

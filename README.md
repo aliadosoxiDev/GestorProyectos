@@ -86,7 +86,7 @@ clasificación y edición de los documentos que sube el equipo. Sus operaciones 
 usan la tabla `documentos_biblioteca`.
 
 `src/features/referencia/` ofrece el índice, los textos y el acceso a los originales, todo
-desde `documentos_biblioteca`: los anexos que sincroniza la ART y lo que sube el equipo. Los
+desde `documentos_biblioteca`: los anexos de la ART, los catálogos MGA del DNP y lo que sube el equipo. Los
 agentes reciben los documentos según su columna `usos` (ver
 [Biblioteca de referencia](docs/arquitectura/biblioteca-de-referencia.md)).
 

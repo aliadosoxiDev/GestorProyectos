@@ -20,6 +20,12 @@ de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
   los reciben con el mismo aviso. El retiro cambia la huella de la evaluación. Las reglas que reconocen cada anexo
   (slug, categoría, modalidades, opciones, fases y usos) están en
   `src/features/biblioteca/domain/anexos-art.ts`.
+- **El DNP.** La misma función revisa los dos Excel de la [MGA](../producto/modelo-mga.md)
+  a las 6 a. m. de Colombia y cuando un administrador pulsa «Sincronizar ahora». Descarga los
+  dos enlaces oficiales sin abrir el visor de SharePoint y compara el SHA-256 de cada archivo.
+  Si falta un enlace, se conserva la última carga. Cada Excel modificado se valida por separado
+  y sus datos se publican en la misma transacción que la ficha de la biblioteca. Un error de
+  formato deja disponible la versión anterior de ese archivo y se muestra en la barra de fuentes.
 - **El equipo.** Lo que se sube en `/biblioteca` entra con la categoría elegida y sin `usos`, así
   que solo lo consulta Hugo en el chat hasta que alguien marque, al editarlo, qué agentes lo leen.
 - **La carga inicial.** La migración `drizzle/0067_biblioteca_sin_estaticos.sql` pasó a la base

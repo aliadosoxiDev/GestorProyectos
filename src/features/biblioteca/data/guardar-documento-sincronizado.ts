@@ -1,8 +1,10 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { cargarProductosDnp } from "@/db/cargar-productos-dnp";
 import { db } from "@/db";
 import {
   documentosBiblioteca,
+  parametrosEvaluacion,
   type CategoriaBiblioteca,
   type EstadoTexto,
   type FaseProyecto,
@@ -23,6 +25,7 @@ export type ExtraccionSincronizada = {
 };
 
 export type NuevoDocumentoSincronizado = {
+  catalogo?: { productos: Parameters<typeof cargarProductosDnp>[1] } | { parametros: typeof parametrosEvaluacion.$inferInsert };
   slug: string;
   titulo: string;
   descripcion: string;
@@ -57,14 +60,19 @@ export type NuevoDocumentoSincronizado = {
  * (lo subió el equipo o es un modelo de la firma), no lo toca y devuelve
  * `conflicto`.
  */
-export async function guardarDocumentoSincronizado({ usos, extraccion: { secciones, ...texto }, ...datos }: NuevoDocumentoSincronizado) {
+export async function guardarDocumentoSincronizado({ catalogo, usos, extraccion: { secciones, ...texto }, ...datos }: NuevoDocumentoSincronizado) {
   return db.transaction(async (tx) => {
     const existente = await tx.query.documentosBiblioteca.findFirst({
       where: eq(documentosBiblioteca.slug, datos.slug),
       columns: { id: true, storagePath: true, fuenteExterna: true },
     });
 
-    if (existente && !existente.fuenteExterna) return { conflicto: true as const, slug: datos.slug };
+    if (existente && existente.fuenteExterna !== datos.fuenteExterna) return { conflicto: true as const, slug: datos.slug };
+
+    if (catalogo && "productos" in catalogo) await cargarProductosDnp(tx, catalogo.productos);
+    if (catalogo && "parametros" in catalogo) {
+      await tx.insert(parametrosEvaluacion).values(catalogo.parametros).onConflictDoNothing();
+    }
 
     const comunes = {
       titulo: datos.titulo,

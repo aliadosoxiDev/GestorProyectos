@@ -50,7 +50,7 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
           <div>
             <h2 className="text-sm font-medium text-slate-900 dark:text-slate-100">Vista previa del documento</h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              {modo === "original" ? "Archivo original publicado por la ART" : "Texto extraído, el que leen los agentes"}
+              {modo === "original" ? "Archivo original de la fuente oficial" : "Texto extraído, el que leen los agentes"}
             </p>
           </div>
         </div>

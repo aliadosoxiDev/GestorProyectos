@@ -8,7 +8,7 @@ import { versionVista } from "@/features/referencia/server/version-vista";
 import type { DocumentoReferencia } from "@/features/referencia/server/referencia";
 import { DOCUMENTOS_REQUISITO } from "@/features/requisitos/domain/documentos";
 import { bloquesDeTexto, type Bloque } from "@/lib/bloques-de-texto";
-import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "../domain/anexos-art";
+import { CONFIG_FUENTES, FUENTES, type Fuente } from "../domain/fuentes";
 import {
   CATEGORIAS,
   ENTREGABLES_DE,
@@ -78,7 +78,7 @@ export type ArchivoBiblioteca = {
     fases: FaseProyecto[];
     usos: UsoReferencia[];
   } | null;
-  /** Presente en los documentos sincronizados automáticamente desde la ART. */
+  /** Presente en los documentos sincronizados automáticamente desde la ART o el DNP. */
   sincronizacion: {
     fuente: string;
     origenUrl: string | null;
@@ -88,8 +88,8 @@ export type ArchivoBiblioteca = {
   } | null;
 };
 
-export type ResumenSincronizacionArt = {
-  fuente: FuenteArt;
+export type ResumenSincronizacion = {
+  fuente: Fuente;
   nombre: string;
   estado: string;
   urlPagina: string;
@@ -114,7 +114,7 @@ export type GrupoBiblioteca = {
 export type Biblioteca = {
   grupos: GrupoBiblioteca[];
   total: number;
-  sincronizacionesArt: ResumenSincronizacionArt[];
+  sincronizaciones: ResumenSincronizacion[];
 };
 
 export type DetalleDocumentoBiblioteca = {
@@ -193,7 +193,6 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
     listarCarpetasBiblioteca(),
     listarSincronizacionesBiblioteca(),
   ]);
-  const syncPorFuente = new Map(syncs.map((s) => [s.fuente, s]));
   const visibles = documentos.filter((d) => aplica(d, filtro));
   const grupos = ORDEN_CATEGORIAS.map((categoria) => ({
     categoria,
@@ -210,23 +209,28 @@ export async function prepararBiblioteca(filtro: FiltroBiblioteca): Promise<Bibl
         : [],
     })),
     total: visibles.length,
-    sincronizacionesArt: FUENTES_ART.map((fuente) => {
-      const config = CONFIG_FUENTES_ART[fuente];
-      const sync = syncPorFuente.get(fuente);
-      return {
-        fuente,
-        nombre: config.nombre,
-        estado: sync?.estado ?? "inactiva",
-        urlPagina: sync?.urlPagina ?? config.urlPagina,
-        ultimaVerificacionEn: sync?.ultimaVerificacionEn?.toISOString() ?? null,
-        ultimoCambioEn: sync?.ultimoCambioEn?.toISOString() ?? null,
-        totalDocumentos: sync?.totalDocumentos ?? 0,
-        nuevosUltimoCiclo: sync?.nuevosUltimoCiclo ?? 0,
-        actualizadosUltimoCiclo: sync?.actualizadosUltimoCiclo ?? 0,
-        error: sync?.error ?? null,
-      };
-    }),
+    sincronizaciones: resumirSincronizaciones(syncs),
   };
+}
+
+function resumirSincronizaciones(syncs: Awaited<ReturnType<typeof listarSincronizacionesBiblioteca>>): ResumenSincronizacion[] {
+  const syncPorFuente = new Map(syncs.map((s) => [s.fuente, s]));
+  return FUENTES.map((fuente) => {
+    const config = CONFIG_FUENTES[fuente];
+    const sync = syncPorFuente.get(fuente);
+    return {
+      fuente,
+      nombre: config.nombre,
+      estado: sync?.estado ?? "inactiva",
+      urlPagina: sync?.urlPagina ?? config.urlPagina,
+      ultimaVerificacionEn: sync?.ultimaVerificacionEn?.toISOString() ?? null,
+      ultimoCambioEn: sync?.ultimoCambioEn?.toISOString() ?? null,
+      totalDocumentos: sync?.totalDocumentos ?? 0,
+      nuevosUltimoCiclo: sync?.nuevosUltimoCiclo ?? 0,
+      actualizadosUltimoCiclo: sync?.actualizadosUltimoCiclo ?? 0,
+      error: sync?.error ?? null,
+    };
+  });
 }
 
 /** Detalle completo y texto extraído de un documento de la biblioteca. */

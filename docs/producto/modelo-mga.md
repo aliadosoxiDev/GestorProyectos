@@ -191,16 +191,13 @@ alrededor de él, con el documento, la versión y la página. Nada de esto llama
 El catálogo de productos de la MGA vive en `catalogo_productos_dnp` y `catalogo_indicadores_dnp`
 (`db/schema/catalogo-dnp.ts`): sector, programa, producto con su descripción y cómo se mide, si es
 nacional o territorial, las tipologías de la MGA donde está activo y sus indicadores, con el
-principal marcado. La versión es la fecha de descarga que trae el Excel. Hoy está cargada la del 14
-de abril de 2025: 4.927 productos y 11.087 indicadores.
+principal marcado. La versión es la fecha de descarga que trae el Excel. La biblioteca revisa el catálogo
+diariamente y permite sincronizarlo a pedido. Los códigos que desaparecen quedan como no vigentes
+para conservar las referencias de proyectos anteriores, incluso si el DNP corrige la misma edición.
 
-Para actualizarlo:
-
-1. Descargar el Excel del catálogo de productos desde la página de catálogos del DNP.
-2. `pnpm catalogo-dnp:actualizar <ruta del Excel>` lo convierte en `contenido/catalogo-dnp.json`.
-   Falla si cambió el formato de las columnas o un código no tiene la forma esperada.
-3. `pnpm db:seed` (y `pnpm db:seed:prod`) pone al día los códigos. Lo que ya no viene queda como no
-   vigente y no se borra, porque un modelo pudo haberlo usado.
+La copia inicial de abril de 2025 contiene 4.927 productos y 11.087 indicadores.
+`pnpm db:seed` la carga solo si la tabla de productos está vacía. Para renovar esa copia de
+arranque se usa `pnpm catalogo-dnp:actualizar <ruta del Excel>`.
 
 ## Elegibilidad
 
@@ -275,7 +272,9 @@ cargada no cambia: para otros valores se carga un código nuevo. El piloto gener
 Los proyectos ambientales requieren una tasa específica. La fecha de inicio es la del piloto interno.
 El archivo `contenido/catalogos-rpc-mga.json` conserva el SHA-256 y las filas del Excel de
 [catálogos complementarios del DNP](https://www.dnp.gov.co/LaEntidad_/subdireccion-general-inversiones-seguimiento-evaluacion/direccion-proyectos-informacion-para-inversion-publica/Paginas/catalagos.aspx).
-Hay 21 insumos, 363 ingresos y beneficios y 17 activos con su vida útil.
+La copia inicial tiene 21 insumos, 363 ingresos y beneficios y 17 activos con su vida útil.
+Cuando cambia la huella del Excel, la biblioteca registra otra versión del piloto con la misma
+tasa y la fecha de detección en Colombia. Cada proyecto mantiene la versión que eligió.
 
 En **Evaluación económica y programación** elige **Piloto MGA general**. Clasifica las partidas,
 los costos transversales, la operación y los beneficios desde los selectores o pídeselo a Hugo.

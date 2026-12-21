@@ -1,7 +1,7 @@
 import { turnoSchema } from "@/features/proyectos/entrevista";
 import { eventType } from "inngest";
 import { z } from "zod";
-import { FUENTES_ART } from "@/features/biblioteca/domain/anexos-art";
+import { FUENTES } from "@/features/biblioteca/domain/fuentes";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { eleccionModeloSchema } from "@/features/conversaciones/schemas";
 
@@ -55,10 +55,10 @@ export const documentoBibliotecaRegistrado = eventType("biblioteca/documento-reg
   }),
 });
 
-/** Hay que validar y sincronizar los anexos publicados por la ART para una modalidad. */
-export const bibliotecaArtSincronizacion = eventType("biblioteca/art-sincronizacion-solicitada", {
+/** Conservamos el nombre del evento para las sincronizaciones en cola de la ART. */
+export const bibliotecaSincronizacion = eventType("biblioteca/art-sincronizacion-solicitada", {
   schema: z.object({
-    fuente: z.enum(FUENTES_ART),
+    fuente: z.enum(FUENTES),
   }),
 });
 

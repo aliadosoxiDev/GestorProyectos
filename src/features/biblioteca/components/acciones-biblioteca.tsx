@@ -7,10 +7,10 @@ import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { formatoFechaHoraCorta } from "@/lib/formato";
-import { eliminarDocumentoBiblioteca, sincronizarBibliotecaArt } from "../actions";
+import { eliminarDocumentoBiblioteca, sincronizarBiblioteca } from "../actions";
 import { esCategoriaDeProyecto } from "../domain/categorias";
 import { filtroBibliotecaSchema, hrefBiblioteca, type DestinoSubida, type FiltroBiblioteca } from "../schemas";
-import type { ArchivoBiblioteca, ResumenSincronizacionArt } from "../server/biblioteca";
+import type { ArchivoBiblioteca, ResumenSincronizacion } from "../server/biblioteca";
 import { FormularioDocumento } from "./formulario-documento";
 import { SubirDocumento } from "./subir-documento";
 
@@ -106,12 +106,12 @@ export function RefrescarMientrasProcesa({ pendientes, sincronizando = false }: 
   return null;
 }
 
-/** Estado de sincronización con los anexos de la ART (OXI-R y OXI tradicional) y botón manual para admins. */
-export function BarraSincronizacionArt({
+/** Muestra la última verificación de la ART y el DNP. Los administradores pueden repetirla. */
+export function BarraSincronizacion({
   sincronizaciones,
   admin,
 }: {
-  sincronizaciones: ResumenSincronizacionArt[];
+  sincronizaciones: ResumenSincronizacion[];
   admin: boolean;
 }) {
   const router = useRouter();
@@ -122,7 +122,7 @@ export function BarraSincronizacionArt({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-medium text-slate-800 dark:text-slate-100">Anexos oficiales de la ART</span>
+        <span className="font-medium text-slate-800 dark:text-slate-100">Fuentes oficiales</span>
         {sincronizaciones.map((sync) => {
           const ultima = sync.ultimaVerificacionEn ? formatoFechaHoraCorta(sync.ultimaVerificacionEn) : null;
           const cambios = sync.nuevosUltimoCiclo + sync.actualizadosUltimoCiclo;
@@ -155,7 +155,7 @@ export function BarraSincronizacionArt({
           onClick={() => {
             setErrorLocal(null);
             iniciar(async () => {
-              const res = await sincronizarBibliotecaArt();
+              const res = await sincronizarBiblioteca();
               if ("error" in res) setErrorLocal(res.error);
               else router.refresh();
             });

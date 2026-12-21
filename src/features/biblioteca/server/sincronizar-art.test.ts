@@ -3,7 +3,7 @@ import { extraerTexto } from "@/lib/documentos/extraer-texto";
 import { subirArchivo } from "@/lib/storage";
 import { guardarDocumentoSincronizado } from "../data/guardar-documento-sincronizado";
 import { seccionesDe } from "./secciones";
-import { descargarYGuardarAnexoArt, type AnexoPorDescargar } from "./sincronizar-art";
+import { descargarYGuardarDocumento, type AnexoPorDescargar } from "./sincronizar-art";
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/ai/partes-documento", () => ({ estimarTokens: (t: string) => Math.ceil(t.length / 3) }));
@@ -63,7 +63,7 @@ describe("descargar y guardar un anexo de la ART", () => {
     vi.mocked(extraerTexto).mockResolvedValue({ estado: "texto", paginas: 271, texto: "Requisitos" });
     vi.mocked(seccionesDe).mockReturnValue([SECCION]);
 
-    await descargarYGuardarAnexoArt(anexo("anexo-1-requisitos-viabilidad", true), "art-oxi-tradicional");
+    await descargarYGuardarDocumento(anexo("anexo-1-requisitos-viabilidad", true), "art-oxi-tradicional");
 
     expect(guardarDocumentoSincronizado).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,7 +77,7 @@ describe("descargar y guardar un anexo de la ART", () => {
   it("si la versión nueva no se puede leer, falla sin subir ni guardar nada y la anterior sigue en uso", async () => {
     vi.mocked(extraerTexto).mockResolvedValue({ estado: "sin_texto", paginas: 12, texto: null });
 
-    await expect(descargarYGuardarAnexoArt(anexo("anexo-8-matriz-riesgos", true), "art-oxi-tradicional")).rejects.toThrow(
+    await expect(descargarYGuardarDocumento(anexo("anexo-8-matriz-riesgos", true), "art-oxi-tradicional")).rejects.toThrow(
       "no se pudo leer (sin_texto): se mantiene la anterior",
     );
     expect(subirArchivo).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe("descargar y guardar un anexo de la ART", () => {
   it("si el Anexo 1 nuevo no se puede partir por línea de inversión, se mantiene el anterior", async () => {
     vi.mocked(extraerTexto).mockResolvedValue({ estado: "texto", paginas: 271, texto: "Otro formato" });
 
-    await expect(descargarYGuardarAnexoArt(anexo("anexo-1-requisitos-viabilidad", true), "art-oxi-tradicional")).rejects.toThrow(
+    await expect(descargarYGuardarDocumento(anexo("anexo-1-requisitos-viabilidad", true), "art-oxi-tradicional")).rejects.toThrow(
       "no se pudo partir por línea de inversión",
     );
     expect(guardarDocumentoSincronizado).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe("descargar y guardar un anexo de la ART", () => {
     vi.mocked(extraerTexto).mockResolvedValue({ estado: "sin_texto", paginas: 1, texto: null });
     vi.mocked(guardarDocumentoSincronizado).mockResolvedValue({ conflicto: false, id: "doc-2", slug: "x", nuevo: true, storagePathAnterior: null });
 
-    await expect(descargarYGuardarAnexoArt(anexo("anexo-24-oxi-guia-manifestacion-interes", false), "art-oxi-tradicional")).resolves.toMatchObject({
+    await expect(descargarYGuardarDocumento(anexo("anexo-24-oxi-guia-manifestacion-interes", false), "art-oxi-tradicional")).resolves.toMatchObject({
       resultado: "nuevo",
     });
     expect(guardarDocumentoSincronizado).toHaveBeenCalledWith(expect.objectContaining({ extraccion: expect.objectContaining({ estado: "sin_texto" }) }));

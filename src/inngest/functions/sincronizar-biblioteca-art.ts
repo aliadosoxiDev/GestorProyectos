@@ -1,15 +1,15 @@
 import { actualizarSincronizacionBiblioteca } from "@/features/biblioteca/data/actualizar-sincronizacion-biblioteca";
 import { marcarDocumentosVerificados } from "@/features/biblioteca/data/marcar-documentos-verificados";
-import { CONFIG_FUENTES_ART, FUENTES_ART, type FuenteArt } from "@/features/biblioteca/domain/anexos-art";
+import { DNP, CONFIG_FUENTES, FUENTES, type Fuente } from "@/features/biblioteca/domain/fuentes";
 import { completarSecciones } from "@/features/biblioteca/server/secciones";
-import { descargarYGuardarAnexoArt, planearSincronizacionArt } from "@/features/biblioteca/server/sincronizar-art";
+import { descargarYGuardarDocumento, planearSincronizacion } from "@/features/biblioteca/server/sincronizar-art";
 import { inngest } from "../client";
-import { bibliotecaArtSincronizacion } from "../events";
+import { bibliotecaSincronizacion } from "../events";
 
 const DESCARGAS_SIMULTANEAS = 4;
 
 /**
- * Revisa una página oficial de la ART (OXI Reconstrucción u OXI Tradicional) y
+ * Revisa una página oficial de la ART o del DNP y
  * descarga los anexos nuevos o actualizados. Cada uno se guarda en un paso,
  * con su binario, su texto y, el Anexo 1, sus secciones por línea de
  * inversión, sin reclasificar con IA.
@@ -17,12 +17,12 @@ const DESCARGAS_SIMULTANEAS = 4;
 export const sincronizarBibliotecaArtFn = inngest.createFunction(
   {
     id: "sincronizar-biblioteca-art",
-    triggers: [bibliotecaArtSincronizacion],
+    triggers: [bibliotecaSincronizacion],
     retries: 2,
     concurrency: { key: "event.data.fuente", limit: 1 },
     onFailure: async ({ event, error }) => {
-      const { fuente } = event.data.event.data as { fuente: FuenteArt };
-      const { urlPagina } = CONFIG_FUENTES_ART[fuente];
+      const { fuente } = event.data.event.data as { fuente: Fuente };
+      const { urlPagina } = CONFIG_FUENTES[fuente];
       await actualizarSincronizacionBiblioteca({
         fuente,
         urlPagina,
@@ -34,7 +34,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { fuente } = event.data;
-    const { urlPagina } = CONFIG_FUENTES_ART[fuente];
+    const { urlPagina } = CONFIG_FUENTES[fuente];
 
     await step.run("marcar-en-curso", () =>
       actualizarSincronizacionBiblioteca({
@@ -45,7 +45,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
       }),
     );
 
-    const plan = await step.run("planear", () => planearSincronizacionArt(fuente));
+    const plan = await step.run("planear", () => planearSincronizacion(fuente));
 
     const nuevos: string[] = [];
     const actualizados: string[] = [];
@@ -56,7 +56,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
       const resultados = await Promise.all(
         lote.map((item) =>
           step
-            .run(`descargar-${item.clasificacion.slug}`, () => descargarYGuardarAnexoArt(item, fuente))
+            .run(`descargar-${item.clasificacion.slug}`, () => descargarYGuardarDocumento(item, fuente))
             .catch((err: unknown) => ({
               slug: item.clasificacion.slug,
               error: err instanceof Error ? err.message : String(err),
@@ -86,7 +86,7 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
     }
 
     // El Anexo 1 que quedó entero (se guardó antes de partirlo) se parte por línea de inversión.
-    await step.run("completar-secciones", () => completarSecciones());
+    if (fuente !== DNP) await step.run("completar-secciones", () => completarSecciones());
 
     const totalCambios = nuevos.length + actualizados.length;
     const ahora = new Date();
@@ -121,14 +121,14 @@ export const sincronizarBibliotecaArtFn = inngest.createFunction(
   },
 );
 
-/** Valida una vez al día (6:00 a. m. hora Colombia) si la ART publicó cambios en OXI-R u OXI tradicional. */
+/** Valida una vez al día (6:00 a. m. hora Colombia) si hay cambios en la ART o el DNP. */
 export const programarSincronizacionArtFn = inngest.createFunction(
   { id: "programar-sincronizacion-art", triggers: [{ cron: "TZ=America/Bogota 0 6 * * *" }] },
   async ({ step }) => {
     await step.sendEvent(
       "disparar-sincronizacion-art",
-      FUENTES_ART.map((fuente) => bibliotecaArtSincronizacion.create({ fuente })),
+      FUENTES.map((fuente) => bibliotecaSincronizacion.create({ fuente })),
     );
-    return { fuentes: FUENTES_ART };
+    return { fuentes: FUENTES };
   },
 );

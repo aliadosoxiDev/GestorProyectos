@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { db } from "@/db";
 import { crearUsuario } from "@test/db/fixtures";
 import { listarDocumentosBiblioteca } from "@/features/referencia/data/listar-documentos-biblioteca";
 import { obtenerDocumentoSubidoPorSlug } from "@/features/referencia/data/obtener-documento-subido-por-slug";
@@ -450,6 +451,27 @@ describe("documentos de la biblioteca contra Postgres", () => {
       actualizadosUltimoCiclo: 1,
       error: null,
     });
+  });
+
+  it("publica los productos con el Excel y conserva los retirados aunque se repita la fecha", async () => {
+    const doc = { ...ANEXO_9, fuenteExterna: "dnp-mga", slug: "dnp-productos", version: "2025-04-14" };
+    const producto = {
+      codigo: "9901001", sector: "99", sectorNombre: "Sector", programa: "9901", programaNombre: "Programa",
+      nombre: "Nombre", descripcion: "", medidoA: "Número", nacional: true, territorial: true, tipologias: ["A"],
+    };
+    const indicador = { codigo: "990100100", productoCodigo: producto.codigo, nombre: "Indicador", unidad: "Número", principal: true };
+    const productos = { version: doc.version, productos: [producto, { ...producto, codigo: "9901002" }], indicadores: [indicador] };
+    await guardarDocumentoSincronizado({ ...doc, catalogo: { productos } });
+    await guardarDocumentoSincronizado({
+      ...doc, sha256: "b".repeat(64),
+      catalogo: { productos: { ...productos, productos: [{ ...producto, nombre: "Corregido" }] } },
+    });
+    expect(await db.query.catalogoProductosDnp.findMany()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ codigo: "9901001", vigente: true, nombre: "Corregido" }),
+      expect.objectContaining({ codigo: "9901002", vigente: false }),
+    ]));
+    expect(await guardarDocumentoSincronizado({ ...doc, fuenteExterna: "art-oxi-r" })).toMatchObject({ conflicto: true });
+    expect(await listarDocumentosFuente("dnp-mga")).toMatchObject([{ sha256: "b".repeat(64) }]);
   });
 
   it("una actualización de la ART respeta quién lee el documento", async () => {
