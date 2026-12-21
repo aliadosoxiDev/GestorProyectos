@@ -110,6 +110,7 @@ se crea con su primer documento.
 - [2026-12 El egress de Supabase subió a 1,9 GB en un día: lecturas repetidas del texto del expediente y de los originales](incidentes/2026-12-egress-de-supabase.md)
 - [2026-12 En el hilo de la idea, Hugo perdió su respuesta por llamar a una herramienta después de escribirla](incidentes/2026-12-respuesta-descartada-por-herramienta-final.md)
 - [2026-12 La plantilla MGA no se llenó: "could not parse the response" porque la respuesta se cortó en el tope de salida](incidentes/2026-12-plantilla-mga-cortada-en-el-tope-de-salida.md)
+- [2026-12 Al crear un proyecto, todos los archivos fallaron con "Server Action was not found": la pestaña era de un deploy anterior](incidentes/2026-12-subida-con-pestana-de-deploy-anterior.md)
 
 ### Archivo
 

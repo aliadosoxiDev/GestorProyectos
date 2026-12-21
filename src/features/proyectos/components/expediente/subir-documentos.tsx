@@ -8,6 +8,7 @@ import { esDeSistema } from "../../domain/archivos-ignorados";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";
+import { AVISO_VERSION_NUEVA, esVersionObsoleta } from "@/lib/version-obsoleta";
 import { huellaArchivo, subirDatosAlExpediente, validarArchivo } from "./subir-al-expediente";
 
 /** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
@@ -95,9 +96,12 @@ export function SubirDocumentos({
       /** Huella y nombre de cada archivo nuevo de esta tanda: una carpeta repite archivos en sus subcarpetas. */
       const enEstaTanda = new Map<string, string>();
 
+      // Una pestaña de un deploy anterior falla con todos los archivos: se corta al primero.
+      let versionObsoleta = false;
       let terminados = 0;
       setProgreso(`Subiendo 0 de ${lista.length}`);
       await enParalelo(lista, SUBIDAS_SIMULTANEAS, async (archivo) => {
+        if (versionObsoleta) return;
         try {
           // Misma validación que el servidor, para fallar antes de subir.
           const validacion = validarArchivo(proyectoId, archivo);
@@ -122,14 +126,15 @@ export function SubirDocumentos({
           if (subida.estado === "sinCambios") sinCambios.push(datos.nombre);
           else if (!reemplazaA) onSubido?.({ id: subida.id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
-          fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
+          if (esVersionObsoleta(e)) versionObsoleta = true;
+          else fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         } finally {
           terminados++;
           setProgreso(`Subiendo ${terminados} de ${lista.length}: ${archivo.name}`);
         }
       });
 
-      setErrores(fallos);
+      setErrores(versionObsoleta ? [AVISO_VERSION_NUEVA, ...fallos] : fallos);
       setAvisos([...sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`), ...copias]);
       setProgreso(null);
     });

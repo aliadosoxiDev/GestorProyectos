@@ -15,6 +15,7 @@ import { inspeccionarCarpetaDrive, prepararSubidaBorrador, quitarArchivoBorrador
 import { enlaceCarpeta } from "../../domain/drive";
 import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
+import { AVISO_VERSION_NUEVA, esVersionObsoleta } from "@/lib/version-obsoleta";
 import { enParalelo } from "@/lib/en-paralelo";
 import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "../../domain/archivos-admitidos";
 import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrador } from "@/features/proyectos/schemas";
@@ -143,9 +144,12 @@ export function LectorExpediente({
 
     const supabase = createClient();
     const fallos: string[] = [];
+    // Una pestaña de un deploy anterior falla con todos los archivos: se corta al primero.
+    let versionObsoleta = false;
     let terminados = 0;
     setEstado({ fase: "subiendo", texto: `Subiendo 0 de ${lista.length}` });
     const resultados = await enParalelo(lista, SUBIDAS_SIMULTANEAS, async (archivo): Promise<ArchivoLeido | null> => {
+      if (versionObsoleta) return null;
       try {
         const validacion = archivoBorradorSchema.safeParse({
           borradorId,
@@ -160,13 +164,21 @@ export function LectorExpediente({
         if (error) throw error;
         return { nombre, mimeType, tamanoBytes, storagePath };
       } catch (e) {
-        fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
+        if (esVersionObsoleta(e)) versionObsoleta = true;
+        else fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         return null;
       } finally {
         terminados++;
         setEstado({ fase: "subiendo", texto: `Subiendo ${terminados} de ${lista.length}: ${archivo.name}` });
       }
     });
+    if (versionObsoleta) {
+      // Sin las Server Actions de esta versión no se puede seguir. Recargar trae la nueva y el borrador se conserva.
+      setErroresSubida([AVISO_VERSION_NUEVA]);
+      setEstado({ fase: "inactivo" });
+      onLeyendo(false);
+      return;
+    }
     const subidos = resultados.filter((a) => a !== null);
     setErroresSubida(fallos);
 
