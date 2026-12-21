@@ -8,6 +8,7 @@ import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
+import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
@@ -87,6 +88,7 @@ export function AgenteFase({
     const f = hilos.find((h) => h.id === hiloId)?.fase;
     return f === "estructuracion" || f === "formulacion" ? f : fase;
   };
+  const vistaPrevia = useVistaPreviaHugo();
   const [elegido, setElegido] = useState<string | null>(null);
   const activoId = elegido ?? principal?.id ?? null;
   const existente = hilos.find((h) => h.id === activoId);
@@ -94,9 +96,12 @@ export function AgenteFase({
   const abrirHilo = (id: string | null) => {
     setElegido(id);
     setError(null);
+    vistaPrevia?.cerrar();
   };
 
   const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
+  const ultimoTextoHugo = delHilo.findLast((m) => m.de === "hugo" && !m.error)?.texto ?? null;
+  useAutoVistaPreviaHugo(activoId ?? "principal", ultimoTextoHugo);
   const items = useMemo(() => armarHiloFase({ mensajes: delHilo, usuarioId }), [delHilo, usuarioId]);
   const modo = modoFase({ mensajes: delHilo });
   const pendientes = pendientesFase(mensajes);

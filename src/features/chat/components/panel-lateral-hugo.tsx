@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { HistoryIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
 import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
+import { ProveedorVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
@@ -67,8 +68,14 @@ export function PanelLateralHugo({
     if (!pantallaCompleta) return;
     const alTecla = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // Si hay un menú de PromptBar o una tabla o un diagrama en pantalla completa, Escape cierra eso primero.
-      if (document.querySelector('.prompt-bar__menu, [data-streamdown="table-fullscreen"], [data-streamdown="mermaid-fullscreen"]')) return;
+      // Si hay un menú de PromptBar, la vista previa lateral o una tabla o un diagrama en pantalla completa, Escape cierra eso primero.
+      if (
+        document.querySelector(
+          '.prompt-bar__menu, [data-vista-previa-hugo], [data-streamdown="table-fullscreen"], [data-streamdown="mermaid-fullscreen"]',
+        )
+      ) {
+        return;
+      }
       setPantallaCompleta(false);
     };
     window.addEventListener("keydown", alTecla);
@@ -193,12 +200,14 @@ export function PanelLateralHugo({
         </div>
 
         {/* Los hilos no se desmontan al mirar las consultas: una respuesta en curso sigue llegando. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col", consultas && "hidden")}>
-          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
-            {slot}
-          </ProveedorCabeceraHugo>
-        </div>
-        {consultas && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
+        <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} claveContexto={`${etapa}:${consultas ? "consultas" : "hilos"}`}>
+          <div className={cn("flex min-h-0 flex-1 flex-col", consultas && "hidden")}>
+            <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
+              {slot}
+            </ProveedorCabeceraHugo>
+          </div>
+          {consultas && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
+        </ProveedorVistaPreviaHugo>
       </section>
     </aside>
   );

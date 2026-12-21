@@ -8,6 +8,7 @@ import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
+import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
@@ -83,11 +84,13 @@ export function AgenteIdeacion({
   // El hilo abierto: null es el principal, que existe desde el primer envío. Un
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
   const principal = hilos.find((h) => h.principal);
+  const vistaPrevia = useVistaPreviaHugo();
   const [elegido, setElegido] = useState<string | null>(null);
   const abrirHilo = (id: string | null) => {
     setElegido(id);
     setElecciones({});
     setError(null);
+    vistaPrevia?.cerrar();
   };
   const activoId = elegido ?? principal?.id ?? null;
   const existente = hilos.find((h) => h.id === activoId);
@@ -102,6 +105,8 @@ export function AgenteIdeacion({
   const ultima = ideaciones.at(-1);
   const reintentar = ideacionReintentable(ultima);
   const delHilo = useMemo(() => mensajesDelHilo(mensajes, hilo), [mensajes, hilo]);
+  const ultimoTextoHugo = delHilo.findLast((m) => m.de === "hugo" && !m.error)?.texto ?? null;
+  useAutoVistaPreviaHugo(activoId ?? "principal", ultimoTextoHugo);
   const modo = modoCompositor({ ultima, mensajes: delHilo, hilo, editable });
   const pendientes = mensajesPendientes(mensajes);
   // Hugo ya anunció otra versión y la ideación todavía no existe: se sigue refrescando hasta verla.

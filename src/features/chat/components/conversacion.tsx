@@ -2,6 +2,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
+import { useAutoVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
 import { MENSAJE_FALLIDO, pasosDe, sinLlamadasEscritas, soloConsultoBiblioteca } from "../pasos";
@@ -77,6 +78,8 @@ export function Conversacion({
 
   const ocupado = status === "submitted" || status === "streaming";
   const ultimo = messages.at(-1);
+  const ultimoAsistente = messages.findLast((m) => m.role === "assistant");
+  useAutoVistaPreviaHugo(conversacionId, ultimoAsistente ? textoDe(ultimoAsistente) : null, activa);
   // Pensando hasta que llega texto después de la última consulta: un "Voy a
   // revisar el decreto" seguido de búsquedas no es todavía la respuesta.
   const pensando =

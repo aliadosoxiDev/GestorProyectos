@@ -3,6 +3,7 @@
 import { ArrowLeftIcon, HistoryIcon, Maximize2Icon, MessageSquarePlus, Minimize2Icon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
+import { ProveedorVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
@@ -42,10 +43,10 @@ export function ChatHugo({
     if (!pantallaCompleta && !onCerrar) return;
     const alTecla = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // Si hay un menú de PromptBar o una tabla/diagrama en pantalla completa, Escape cierra eso primero.
+      // Si hay un menú de PromptBar, la vista previa lateral o una tabla/diagrama en pantalla completa, Escape cierra eso primero.
       if (
         document.querySelector(
-          '.prompt-bar__menu, [data-streamdown="table-fullscreen"], [data-streamdown="mermaid-fullscreen"]',
+          '.prompt-bar__menu, [data-vista-previa-hugo], [data-streamdown="table-fullscreen"], [data-streamdown="mermaid-fullscreen"]',
         )
       ) {
         return;
@@ -179,7 +180,7 @@ export function ChatHugo({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} claveContexto={`${vista}:${activaId}`}>
         {vista === "historial" && (
           <HistorialChat
             proyectoId={null}
@@ -214,7 +215,7 @@ export function ChatHugo({
             </div>
           );
         })}
-      </div>
+      </ProveedorVistaPreviaHugo>
     </section>
   );
 }
