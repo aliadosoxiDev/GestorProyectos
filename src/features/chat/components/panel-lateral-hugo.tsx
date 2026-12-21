@@ -6,7 +6,9 @@ import { HistoryIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, PanelRi
 import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
+import { MemoriaProyecto } from "@/features/conversaciones/components/memoria-proyecto";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
@@ -58,8 +60,6 @@ export function PanelLateralHugo({
   const llamado = espacio?.llamado ?? 0;
   const [consultasEn, setConsultasEn] = useState<number | null>(null);
   const consultas = consultasEn === llamado;
-  // Hueco de la cabecera donde el hilo pone su selector.
-  const [ranura, setRanura] = useState<HTMLDivElement | null>(null);
 
   const slot = etapa === "ideacion" ? slotIdeacion : etapa === "estructuracion" ? slotEstructuracion : slotFormulacion;
 
@@ -126,49 +126,75 @@ export function PanelLateralHugo({
             <MarcaHugo subtitulo={ETIQUETA_ETAPA[etapa]} />
           </h2>
           <div className="flex min-w-0 items-center gap-1">
-            <div ref={setRanura} className={cn("min-w-0 max-w-60 items-center gap-1", consultas ? "hidden" : "flex")} />
+            <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
             {tieneConsultas && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className={BOTON_CABECERA}
-                onClick={() => setConsultasEn(consultas ? null : llamado)}
-                aria-label={consultas ? "Volver a los hilos" : "Ver tus consultas anteriores"}
-                title={consultas ? "Volver a los hilos" : "Tus consultas anteriores"}
-                aria-pressed={consultas}
-              >
-                <HistoryIcon />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className={cn(
+                        BOTON_CABECERA,
+                        consultas && "bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white",
+                      )}
+                      onClick={() => setConsultasEn(consultas ? null : llamado)}
+                      aria-label={consultas ? "Volver a los hilos" : "Ver tus consultas anteriores"}
+                      aria-pressed={consultas}
+                    />
+                  }
+                >
+                  <HistoryIcon aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {consultas ? "Volver a los hilos" : "Tus consultas anteriores"}
+                </TooltipContent>
+              </Tooltip>
             )}
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className={BOTON_CABECERA}
-              onClick={() => setPantallaCompleta((v) => !v)}
-              aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-              title={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
-              aria-pressed={pantallaCompleta}
-            >
-              {pantallaCompleta ? <Minimize2Icon /> : <Maximize2Icon />}
-            </Button>
-            {!pantallaCompleta && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className={cn("hidden lg:inline-flex", BOTON_CABECERA)}
-                onClick={() => setColapsado?.(true)}
-                aria-label="Ocultar panel de Hugo"
-                title="Ocultar panel de Hugo"
+            <span aria-hidden className="mx-1 h-4 w-px bg-slate-200 dark:bg-white/15" />
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className={BOTON_CABECERA}
+                    onClick={() => setPantallaCompleta((v) => !v)}
+                    aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+                    aria-pressed={pantallaCompleta}
+                  />
+                }
               >
-                <PanelRightCloseIcon />
-              </Button>
+                {pantallaCompleta ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+              </TooltipContent>
+            </Tooltip>
+            {!pantallaCompleta && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className={cn("hidden lg:inline-flex", BOTON_CABECERA)}
+                      onClick={() => setColapsado?.(true)}
+                      aria-label="Ocultar panel de Hugo"
+                    />
+                  }
+                >
+                  <PanelRightCloseIcon aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Ocultar panel</TooltipContent>
+              </Tooltip>
             )}
           </div>
         </div>
 
         {/* Los hilos no se desmontan al mirar las consultas: una respuesta en curso sigue llegando. */}
         <div className={cn("flex min-h-0 flex-1 flex-col", consultas && "hidden")}>
-          <ProveedorCabeceraHugo ranura={ranura} pantallaCompleta={pantallaCompleta}>
+          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
             {slot}
           </ProveedorCabeceraHugo>
         </div>

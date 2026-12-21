@@ -306,7 +306,6 @@ export function AgenteIdeacion({
         cadaMs={modo === "trabajando" || lanzandoVersion ? 3000 : 5000}
       />
       <SelectorHilos
-        proyectoId={proyectoId}
         hilos={hilos}
         activoId={activoId}
         hiloNuevo={hiloNuevo}

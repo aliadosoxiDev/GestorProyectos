@@ -243,7 +243,6 @@ export function AgenteFase({
       {sinMensajes && <HaloHugo completo={completo} className={completo ? undefined : "opacity-55 dark:opacity-90"} />}
       <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
       <SelectorHilos
-        proyectoId={proyectoId}
         hilos={ordenados}
         etiqueta={(h) => (h.fase === fase ? null : NOMBRE_ETAPA[faseDe(h.id)])}
         activoId={activoId}

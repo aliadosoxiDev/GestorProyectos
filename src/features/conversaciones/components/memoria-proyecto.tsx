@@ -5,10 +5,12 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { consultarMemoria, editarMemoria } from "../actions";
 import type { Memoria } from "../schemas";
 
-export function MemoriaProyecto({ proyectoId }: { proyectoId: string }) {
+export function MemoriaProyecto({ proyectoId, className }: { proyectoId: string; className?: string }) {
   const [abierto, abrir] = useState(false);
   const [datos, cambiar] = useState<Memoria | null>(null);
   const [error, avisar] = useState("");
@@ -45,9 +47,29 @@ export function MemoriaProyecto({ proyectoId }: { proyectoId: string }) {
       abrir(valor);
       if (valor) cargar();
     }}>
-      <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Memoria e instrucciones" title="Memoria e instrucciones" />}>
-        <BookOpenText aria-hidden />
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Memoria e instrucciones del proyecto"
+                  className={cn(
+                    "h-7 gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white",
+                    className,
+                  )}
+                />
+              }
+            />
+          }
+        >
+          <BookOpenText className="size-3.5" aria-hidden />
+          <span>Memoria</span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Memoria e instrucciones compartidas</TooltipContent>
+      </Tooltip>
       <DialogContent className="max-h-[90dvh]">
         <DialogHeader>
           <DialogTitle>Memoria del proyecto</DialogTitle>

@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, MessagesSquare, Plus } from "lucide-react";
+import { Check, ChevronDown, MessageSquarePlus, MessagesSquare, Plus } from "lucide-react";
 import type { Hilo } from "@/db/schema";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,8 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MemoriaProyecto } from "./memoria-proyecto";
-import { EnCabeceraHugo } from "./cabecera-hugo";
 import { cn } from "@/lib/utils";
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 
@@ -23,12 +22,11 @@ function cuando(fecha: Date) {
 }
 
 /**
- * Los hilos del proyecto, como los chats de un proyecto de Claude:
- * el que está abierto, la lista para cambiar a otro y el botón para abrir uno
- * nuevo. Los hilos son del equipo: todos ven los mismos.
+ * Barra de hilos del proyecto: muestra el hilo abierto con espacio para su
+ * título completo, el desplegable para cambiar a otro hilo del equipo y la
+ * acción para abrir uno nuevo.
  */
 export function SelectorHilos({
-  proyectoId,
   hilos,
   activoId,
   hiloNuevo,
@@ -38,7 +36,6 @@ export function SelectorHilos({
   onAbrir,
   onNuevo,
 }: {
-  proyectoId: string;
   hilos: Hilo[];
   activoId: string | null;
   /** El abierto todavía no tiene mensajes: se crea al escribir. */
@@ -52,28 +49,31 @@ export function SelectorHilos({
   onAbrir: (id: string) => void;
   onNuevo: () => void;
 }) {
+  if (hilos.length === 0 && !hiloNuevo) return null;
+
   const activo = hilos.find((h) => h.id === activoId);
   const titulo = hiloNuevo ? "Hilo nuevo" : (activo?.titulo ?? TITULO_HILO_PRINCIPAL);
   const otroOcupado = hilos.some((h) => h.id !== activoId && ocupados.has(h.id));
 
-  const controles = (
-    <>
-      {(hilos.length > 0 || hiloNuevo) && (
+  return (
+    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/70 px-2.5 dark:border-white/10 dark:bg-white/[0.02]">
+      <div className="flex min-w-0 flex-1 items-center">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <button
                 type="button"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5"
+                aria-label="Cambiar de hilo"
+                className="flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
               />
             }
           >
-            <MessagesSquare size={13} className="shrink-0 text-slate-400" aria-hidden />
+            <MessagesSquare size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
             <span className="truncate">{titulo}</span>
             {otroOcupado && (
               <span aria-label="Hugo contesta en otro hilo" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
             )}
-            <ChevronDown size={13} className="shrink-0 text-slate-400" aria-hidden />
+            <ChevronDown size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuGroup>
@@ -107,29 +107,19 @@ export function SelectorHilos({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
-      <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
-      {puedeAbrir && hilos.length > 0 && (
-        <button
+      </div>
+      {puedeAbrir && hilos.length > 0 && !hiloNuevo && (
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onNuevo}
-          disabled={hiloNuevo}
-          aria-label="Nuevo hilo"
-          title="Nuevo hilo"
-          className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-default disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100"
+          className="h-7 shrink-0 gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
         >
-          <Plus size={14} />
-        </button>
+          <MessageSquarePlus className="size-3.5" aria-hidden />
+          <span>Nuevo hilo</span>
+        </Button>
       )}
-    </>
-  );
-
-  // En el panel de Hugo va en la cabecera y no gasta una fila.
-  return (
-    <EnCabeceraHugo
-      enLinea={<div className="flex items-center gap-1 border-b border-slate-200/80 px-3 py-1.5 dark:border-white/10">{controles}</div>}
-    >
-      {controles}
-    </EnCabeceraHugo>
+    </div>
   );
 }
