@@ -1,4 +1,5 @@
 import { getToolName, isToolUIPart, type UIMessage, type UIMessageChunk } from "ai";
+import { descripcionBusqueda } from "@/lib/descripcion-busqueda";
 
 /** Lo que se guarda y se muestra cuando la respuesta termina sin haber escrito nada. */
 export const MENSAJE_FALLIDO = "No pude terminar esta respuesta. Vuelve a enviar la pregunta.";
@@ -82,6 +83,13 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
       }
       case "consultarProyecto":
         return "Consultando el detalle de un proyecto";
+      case "consultar_acuerdo_marco":
+      case "consultar_precios_unitarios":
+      case "consultar_honorarios": {
+        const nombre = getToolName(parte);
+        const detalle = descripcionBusqueda(nombre, entrada);
+        return detalle ? `Consultando ${detalle}` : "Consultando precios de referencia";
+      }
       default:
         return "Consultando una herramienta";
     }

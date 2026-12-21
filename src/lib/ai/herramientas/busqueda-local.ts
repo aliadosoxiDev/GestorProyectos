@@ -469,11 +469,12 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
     }),
     consultar_honorarios: tool({
       description:
-        "Consulta los honorarios mensuales que paga la gobernación del departamento en sus contratos de prestación de servicios con personas naturales, " +
+        "Estima honorarios mensuales de la gobernación a partir de contratos de prestación de servicios con personas naturales, " +
         "según SECOP II, en los últimos doce meses. Devuelve por nivel (profesional especializado, profesional, técnico, apoyo a la gestión) " +
-        "los percentiles y los honorarios que más se repiten, que son los escalones de su tabla. Con cargo suma los contratos cuyo objeto lo menciona " +
+        "percentiles y valores frecuentes. Aclara que son estimaciones, no tarifas oficiales. Con cargo incluye los contratos cuyo objeto lo menciona " +
         "y los más recientes con su enlace a SECOP. Escribe el cargo como lo pondría un contrato, por ejemplo ingeniero civil, abogado o contador. " +
-        "Cita la URL y el identificador E- del resultado.",
+        "Si no hay coincidencias válidas, dilo, muestra los niveles disponibles como referencia general y sugiere comparar con gobernaciones cercanas. " +
+        "Identifica siempre la gobernación de cada cifra. Cita la URL, el periodo y el identificador E- del resultado.",
       inputSchema: z.object({
         cargo: z.string().trim().min(3).max(80).optional().describe("Profesión u oficio, por ejemplo ingeniero civil, arquitecto o trabajador social"),
         municipio: z.string().trim().min(2).max(80).optional().describe("Municipio del proyecto"),
@@ -482,7 +483,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
       execute: async (filtros) => {
         try {
           const { documento, ...detalle } = await consultarHonorarios(filtros);
-          return { ...detalle, honorarios: entregar(documento, {}).texto };
+          return { ...detalle, url: documento.url, honorarios: entregar(documento, {}).texto };
         } catch (err) {
           return { error: err instanceof Error ? err.message : "No se pudo consultar los honorarios" };
         }
@@ -589,4 +590,17 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
     }),
   } : null;
   return { lectura, busqueda };
+}
+
+/** Consultas de precios y honorarios de referencia para agentes sin búsqueda web. */
+export function herramientasPreciosReferencia() {
+  const { lectura } = herramientasBusqueda({
+    maxBusquedas: 0,
+    registro: { fuentes: new Map(), lecturas: new Map(), busquedas: 0, creditosTavily: 0 },
+  });
+  return {
+    consultar_acuerdo_marco: lectura.consultar_acuerdo_marco,
+    consultar_precios_unitarios: lectura.consultar_precios_unitarios,
+    consultar_honorarios: lectura.consultar_honorarios,
+  };
 }

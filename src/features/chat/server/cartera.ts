@@ -17,6 +17,7 @@ import { MAX_PROYECTOS_CARTERA, type ProyectoCartera } from "../data/obtener-car
 import { buscarProyectosPorReferencia } from "../data/buscar-proyectos-por-referencia";
 import { obtenerDetalleCartera } from "../data/obtener-detalle-cartera";
 import { herramientasReferencia, REGLAS_FUERA_DE_LA_BIBLIOTECA } from "@/features/referencia/server/herramientas-referencia";
+import { herramientasPreciosReferencia } from "@/lib/ai/herramientas/busqueda-local";
 
 /**
  * Nombres de documentos por proyecto en el resumen, los más recientes (así los
@@ -44,6 +45,12 @@ Biblioteca de referencia:
 - Cuando la pregunta sea qué exige la norma, qué debe traer un soporte o cómo se diligencia un formato, consulta la biblioteca antes de responder. Usa buscarEnReferencia si no sabes dónde está y leerReferencia para leer el numeral completo.
 - Algunos documentos solo aplican a una modalidad: tenlo en cuenta según el proyecto del que se hable.
 - Cita la norma con su documento y página, por ejemplo (Anexo 1, línea de educación pública, pág. 52).
+
+Precios y honorarios de referencia:
+- Cuando te pregunten por honorarios de cargos o perfiles (gerencia, interventoría, contratistas de una gobernación como Risaralda), usa consultar_honorarios con el municipio o departamento antes de responder. Presenta las cifras como estimaciones mensuales a partir de contratos de SECOP II de los últimos doce meses. No las atribuyas a una tabla oficial.
+- Cuando te pregunten por precios de dotación escolar (mobiliario, aulas, laboratorios, bibliotecas, comedores, cocina, enfermería), consulta consultar_acuerdo_marco con el municipio (Acuerdo Marco Dotaciones Escolares III de Colombia Compra Eficiente).
+- Cuando te pregunten por precios unitarios de obra (APU de gobernaciones como Risaralda), consulta consultar_precios_unitarios con el municipio o departamento.
+- Cita la URL y la vigencia o fecha del resultado. Si faltan datos de precios u honorarios, explica el alcance de la consulta sin atribuirlo a la biblioteca. Las reglas siguientes solo aplican a consultas bibliográficas.
 
 ${REGLAS_FUERA_DE_LA_BIBLIOTECA}
 
@@ -129,10 +136,11 @@ export function prepararCartera(proyectos: ProyectoCartera[], indice: IndiceRefe
   };
 }
 
-/** Biblioteca de todas las modalidades y el detalle de un proyecto bajo demanda. */
+/** Biblioteca de todas las modalidades, precios de referencia y el detalle de un proyecto bajo demanda. */
 export function herramientasCartera() {
   return {
     ...herramientasReferencia({ modalidad: null }),
+    ...herramientasPreciosReferencia(),
 
     consultarProyecto: tool({
       description:

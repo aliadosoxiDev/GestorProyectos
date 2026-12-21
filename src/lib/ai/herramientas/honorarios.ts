@@ -5,10 +5,8 @@ import { departamentoDe } from "./precios-unitarios";
 import type { DocumentoWeb } from "./lectura-web";
 
 /**
- * Honorarios mensuales que pagan las gobernaciones en sus contratos de
- * prestación de servicios, según SECOP II. Ninguna publica su tabla de
- * honorarios, pero sus contratos la dejan ver: el valor dividido por la
- * duración cae en pocos escalones. Se consulta en vivo y sin datos personales
+ * Estimaciones mensuales a partir del valor y la duración de contratos de
+ * prestación de servicios de gobernaciones. Se consulta SECOP II sin datos personales
  * del contratista.
  */
 
@@ -115,7 +113,7 @@ type FilaCargo = z.infer<typeof filaCargo>;
 
 type Honorario = { nivel: Nivel; mensual: number; enMeses: boolean };
 
-/** Honorario mensual del contrato. Se descartan los de menos de un mes, que no reflejan la tabla. */
+/** Honorario mensual del contrato. Se descartan los de menos de un mes, que no permiten comparar meses completos. */
 function honorario(fila: FilaGeneral): Honorario | null {
   const meses = mesesDe(fila.d);
   const valor = Number(fila.v);
@@ -133,7 +131,7 @@ function percentil(ordenados: number[], p: number) {
 
 /**
  * Por nivel: percentiles 10, 50 y 90, y los honorarios que más se repiten en
- * contratos pactados por meses, que son los escalones de la tabla de la entidad.
+ * contratos pactados por meses. La frecuencia no acredita una tarifa oficial.
  */
 export function resumirHonorarios(honorarios: Honorario[]) {
   return NIVELES.flatMap((nivel) => {
@@ -158,25 +156,31 @@ function tabla(resumen: ReturnType<typeof resumirHonorarios>) {
 const MAX_EJEMPLOS = 8;
 const POCOS = 30;
 
-export function textoHonorarios({ departamento, desde, hasta, general, cargo, conCargo }: {
+export function informeHonorarios({ departamento, desde, hasta, general, cargo, conCargo }: {
   departamento: string; desde: string; hasta: string; general: FilaGeneral[]; cargo?: string; conCargo?: FilaCargo[];
 }) {
   const honorarios = general.flatMap((f) => honorario(f) ?? []);
   const lineas = [
-    `Honorarios mensuales en los contratos de prestación de servicios con personas naturales de la Gobernación de ${departamento} publicados en SECOP II (Datos Abiertos, conjunto ${CONJUNTO}), firmados entre ${desde} y ${hasta}.`,
-    "El honorario mensual es el valor del contrato dividido por su duración en meses, con los días a 30 por mes. Se excluyen los contratos de menos de un mes.",
+    `Honorarios mensuales estimados a partir de los contratos de prestación de servicios con personas naturales de la Gobernación de ${departamento} publicados en SECOP II (Datos Abiertos, conjunto ${CONJUNTO}), firmados entre ${desde} y ${hasta}.`,
+    "Estas estimaciones no constituyen una tabla oficial de honorarios. Se divide el valor del contrato por su duración en meses de 30 días. Se excluyen los contratos de menos de un mes.",
     "El nivel sale del objeto del contrato: especializado si dice especializado, profesional si dice profesional, técnico si dice técnico o tecnólogo, y apoyo a la gestión el resto.",
-    ...(honorarios.length < POCOS ? [`Ojo: solo hay ${honorarios.length} contratos en el periodo, la muestra es pequeña.`] : []),
-    `Todos los contratos de la gobernación (${honorarios.length}):`,
-    ...tabla(resumirHonorarios(honorarios)),
+    ...(honorarios.length > 0 && honorarios.length < POCOS ? [`Ojo: solo hay ${honorarios.length} contratos en el periodo, la muestra es pequeña.`] : []),
+    ...(honorarios.length
+      ? [`Referencia general por nivel de la gobernación (${honorarios.length} contratos):`, ...tabla(resumirHonorarios(honorarios))]
+      : ["Sin contratos válidos para estimar honorarios por nivel en este periodo."]),
   ];
+  let contratosConCargo: number | null = null;
   if (cargo && conCargo) {
     const conHonorario = conCargo.flatMap((f) => {
       const h = honorario(f);
       return h ? [{ fila: f, h }] : [];
     });
-    lineas.push(`Contratos cuyo objeto menciona ${cargo} (${conHonorario.length}):`);
-    if (conHonorario.length) {
+    contratosConCargo = conHonorario.length;
+    if (!contratosConCargo) {
+      lineas.push(`Sin contratos válidos para el cargo ${cargo} en ${departamento} durante este periodo.`);
+      if (honorarios.length) lineas.push("Las cifras por nivel corresponden a la gobernación en general, sin filtro por cargo.");
+    } else {
+      lineas.push(`Contratos cuyo objeto menciona ${cargo} (${contratosConCargo}):`);
       lineas.push(...tabla(resumirHonorarios(conHonorario.map((c) => c.h))));
       lineas.push("Contratos más recientes:", "| Contrato | Firma | Duración | Valor | Honorario mensual | Objeto | Proceso |");
       for (const { fila, h } of conHonorario.slice(0, MAX_EJEMPLOS)) {
@@ -185,7 +189,7 @@ export function textoHonorarios({ departamento, desde, hasta, general, cargo, co
       }
     }
   }
-  return lineas.join("\n");
+  return { texto: lineas.join("\n"), contratosConCargo };
 }
 
 function consulta(nit: number, desde: string, columnas: string, extra: string[], limite: number) {
@@ -214,8 +218,8 @@ export async function consultarHonorarios(filtros: { cargo?: string; municipio?:
   const { departamento } = departamentoDe(filtros);
   const nit = GOBERNACIONES[departamento];
   if (!nit) {
-    throw new Error(`La Gobernación de ${departamento} casi no publica contratos en SECOP II. ` +
-      `Usa un departamento vecino como referencia: ${Object.keys(GOBERNACIONES).join(", ")}`);
+    throw new Error(`Esta consulta no cubre la Gobernación de ${departamento}. ` +
+      `Sugiere comparar con una gobernación cercana e identifica su procedencia. Disponibles: ${Object.keys(GOBERNACIONES).join(", ")}`);
   }
   const hasta = hoy.toISOString().slice(0, 10);
   const inicio = new Date(hoy);
@@ -235,11 +239,14 @@ export async function consultarHonorarios(filtros: { cargo?: string; municipio?:
     ? z.array(filaCargo).parse(await consultarSocrata(
         consulta(nit, desde, "id_contrato,objeto_del_contrato,fecha_de_firma,urlproceso,", condiciones, 2000)))
     : undefined;
+  const { texto, contratosConCargo } = informeHonorarios({
+    departamento, desde, hasta, general: general.filas, cargo: filtros.cargo, conCargo,
+  });
   const documento: DocumentoWeb = {
     url: PAGINA_SECOP_II,
     titulo: `SECOP II, honorarios de la Gobernación de ${departamento}`,
-    paginas: [textoHonorarios({ departamento, desde, hasta, general: general.filas, cargo: filtros.cargo, conCargo })],
+    paginas: [texto],
     pdf: false,
   };
-  return { departamento, desde, hasta, contratosConCargo: conCargo?.length ?? null, documento };
+  return { departamento, desde, hasta, contratosConCargo, documento };
 }

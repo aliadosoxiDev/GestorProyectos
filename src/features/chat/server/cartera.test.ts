@@ -1,14 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ProyectoCartera } from "../data/obtener-cartera";
 
-// Sin entorno ni base: solo se prueba cómo se arma el resumen.
+// Sin entorno, base ni consultas a la red.
 vi.mock("@/lib/ai/models", () => ({ CACHE: { anthropic: { cacheControl: { type: "ephemeral" } } } }));
+vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/lib/ai/herramientas/datos-abiertos", () => ({
+  consultarSocrata: async (url: URL) => {
+    const contrato = { v: "24000000", d: "6 Mes(es)", n: "profesional" };
+    if (!url.searchParams.get("$select")?.includes("id_contrato")) return [contrato];
+    return [{
+      ...contrato, d: "10 Dia(s)", id_contrato: "CO1.PCCNTR.1",
+      fecha_de_firma: "2026-02-01", objeto_del_contrato: "INGENIERO CIVIL",
+    }];
+  },
+}));
 vi.mock("../data/obtener-detalle-cartera", () => ({ obtenerDetalleCartera: vi.fn() }));
 vi.mock("../data/buscar-proyectos-por-referencia", () => ({ buscarProyectosPorReferencia: vi.fn() }));
 vi.mock("../data/obtener-cartera", () => ({ MAX_PROYECTOS_CARTERA: 150 }));
 vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice: vi.fn(), leerTexto: vi.fn() }));
 
-const { MAX_DOCUMENTOS_RESUMEN, prepararCartera } = await import("./cartera");
+const { PAGINA_SECOP_II } = await import("@/lib/ai/herramientas/honorarios");
+const { MAX_DOCUMENTOS_RESUMEN, prepararCartera, herramientasCartera } = await import("./cartera");
 const { INDICE_PRUEBA: INDICE } = await import("@test/fixtures/indice-referencia");
 
 const HOY = new Date("2026-12-03T12:00:00Z");
@@ -94,4 +106,17 @@ describe("prepararCartera", () => {
     ]);
     expect(texto).toContain("Radicado 2026-12-01. Plazo máximo de revisión (15 días hábiles según el manual)");
   });
+});
+
+it("cita SECOP y separa la referencia general cuando el único contrato del cargo dura menos de un mes", async () => {
+  const herramientas = herramientasCartera();
+  const resultado = await herramientas.consultar_honorarios.execute!(
+    { municipio: "Pereira", cargo: "ingeniero civil" },
+    { toolCallId: "h", messages: [], context: {} },
+  );
+  expect(resultado).toMatchObject({
+    departamento: "Risaralda", url: PAGINA_SECOP_II, contratosConCargo: 0,
+    honorarios: expect.stringContaining("Sin contratos válidos para el cargo ingeniero civil en Risaralda"),
+  });
+  expect(resultado).toMatchObject({ honorarios: expect.stringContaining("| Profesional | 1 | 4.000.000") });
 });

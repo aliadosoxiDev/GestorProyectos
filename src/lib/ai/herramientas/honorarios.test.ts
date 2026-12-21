@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { departamentoConsultable } from "@/lib/territorio";
-import { GOBERNACIONES, condicionesCargo, digitoVerificacion, mesesDe, resumirHonorarios, textoHonorarios } from "./honorarios";
+import { GOBERNACIONES, condicionesCargo, digitoVerificacion, mesesDe, resumirHonorarios, informeHonorarios } from "./honorarios";
 
 it("nombra las gobernaciones como la DIVIPOLA", () => {
   for (const departamento of Object.keys(GOBERNACIONES)) expect(departamentoConsultable(departamento).nombre).toBe(departamento);
@@ -50,9 +50,18 @@ it("entrega la tabla de la gobernación y los contratos del cargo sin datos del 
     ...general[0], id_contrato: "CO1.PCCNTR.1", fecha_de_firma: "2026-02-01T10:00:00.000",
     objeto_del_contrato: "PRESTACIÓN DE SERVICIOS PROFESIONALES COMO INGENIERO CIVIL", urlproceso: { url: "https://community.secop.gov.co/x" },
   }];
-  const texto = textoHonorarios({ departamento: "Risaralda", desde: "2025-12-15", hasta: "2026-12-15", general, cargo: "ingeniero civil", conCargo });
+  const { texto } = informeHonorarios({ departamento: "Risaralda", desde: "2025-12-15", hasta: "2026-12-15", general, cargo: "ingeniero civil", conCargo });
   expect(texto).toContain("| Profesional | 40 | 4.132.000 | 4.132.000 | 4.132.000 | 4.132.000 (40) |");
   expect(texto).not.toContain("Apoyo a la gestión");
   expect(texto).toContain("Contratos cuyo objeto menciona ingeniero civil (1):");
   expect(texto).toContain("| CO1.PCCNTR.1 | 2026-02-01 | 6 Mes(es) | 24.792.000 | 4.132.000 |");
+});
+
+it("distingue una consulta general sin datos de una búsqueda por cargo", () => {
+  const { texto, contratosConCargo } = informeHonorarios({
+    departamento: "Risaralda", desde: "2025-12-15", hasta: "2026-12-15", general: [],
+  });
+  expect(contratosConCargo).toBeNull();
+  expect(texto).toContain("Sin contratos válidos para estimar honorarios por nivel");
+  expect(texto).not.toContain("| Nivel |");
 });

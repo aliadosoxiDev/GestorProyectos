@@ -37,6 +37,20 @@ describe("pasosDe", () => {
   it("no mira mensajes del usuario", () => {
     expect(pasosDe({ id: "1", role: "user", parts: [{ type: "text", text: "hola" }] })).toEqual([]);
   });
+
+  it("describe consultas de honorarios y precios de referencia", () => {
+    expect(
+      pasosDe(
+        mensaje([
+          { type: "tool-consultar_honorarios", toolCallId: "h", state: "output-available", input: { departamento: "Risaralda", cargo: "ingeniero civil" }, output: {} },
+          { type: "tool-consultar_acuerdo_marco", toolCallId: "a", state: "input-available", input: { consulta: "aula primaria", municipio: "Pereira" } },
+        ]),
+      ),
+    ).toEqual([
+      "Consultando Honorarios de la gobernación en SECOP II, ingeniero civil, Risaralda",
+      "Consultando Acuerdo marco de dotaciones escolares, aula primaria, Pereira",
+    ]);
+  });
 });
 
 describe("soloConsultoBiblioteca", () => {
