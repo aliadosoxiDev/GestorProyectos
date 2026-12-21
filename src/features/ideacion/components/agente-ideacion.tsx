@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { Check, MessagesSquare, Sparkles } from "lucide-react";
+import { Check, Loader2, MessagesSquare, Sparkles } from "lucide-react";
 import type { Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
 import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
@@ -11,6 +11,7 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloActual, type IdeacionHilo, type ModoCompositor } from "../hilo";
@@ -116,6 +117,8 @@ export function AgenteIdeacion({
   const [respuestasEnVuelo, setRespuestasEnVuelo] = useState<RespuestaIdea[] | null>(null);
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Logos, fotos o soportes que el equipo adjunta desde el + del compositor: van al expediente.
+  const adjuntos = useAdjuntarAlExpediente(proyectoId, setError);
   const [pulso, setPulso] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const [modelo, setModelo] = useState(modelos[0]?.id);
@@ -445,6 +448,13 @@ export function AgenteIdeacion({
             {error && <ErrorAgente>{error}</ErrorAgente>}
 
             <div className={cn(hero && "order-2")}>
+              {adjuntos.entrada}
+              {adjuntos.subiendo && (
+                <p className="mb-2 flex items-center gap-2 px-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Loader2 size={12} className="animate-spin" />
+                  {adjuntos.subiendo}
+                </p>
+              )}
               <PromptBar
                 width="100%"
                 dictation
@@ -463,7 +473,9 @@ export function AgenteIdeacion({
                   if (error) setError(null);
                 }}
                 inputRef={areaRef}
-                onSend={(escrito) => enviar(escrito)}
+                onSend={(escrito, { attachments }) => enviar(conAdjuntos(escrito, attachments))}
+                sources={[FUENTE_ADJUNTAR]}
+                onAttach={adjuntos.adjuntar}
                 // Visible aunque haya un solo modelo: así se sabe cuál va a trabajar.
                 models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
                 defaultModel={modelo}

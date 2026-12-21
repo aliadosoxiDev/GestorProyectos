@@ -53,6 +53,7 @@ se crea con su primer documento.
 - [Ideación: agente de ideación y validador](producto/ideacion.md)
 - [Formatos del expediente: Hugo llena las plantillas de la ART](producto/formatos.md)
 - [Certificados de la entidad territorial: Hugo los redacta con el expediente](producto/certificados.md)
+- [Documentos de Hugo: fichas, cartas e informes descargables](producto/documentos-de-hugo.md)
 - [Formulación: agente formulador, validador y documento técnico](producto/formulacion.md)
 - [Modelo MGA: el proyecto como datos](producto/modelo-mga.md)
 - [Requisitos a lo largo del ciclo: etapas, excepciones y observaciones de la radicación](producto/requisitos.md)

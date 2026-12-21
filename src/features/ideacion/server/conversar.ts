@@ -242,7 +242,7 @@ export async function responderEnHilo({
   });
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   const herramientas: ToolSet = {
-    generarDocumento: descargas.generarDocumento,
+    ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
     ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),

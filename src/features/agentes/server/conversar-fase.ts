@@ -179,7 +179,7 @@ export async function responderEnFase({
 
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   const todas: ToolSet = {
-    generarDocumento: descargas.generarDocumento,
+    ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
     ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),

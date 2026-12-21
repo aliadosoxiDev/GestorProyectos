@@ -1,13 +1,16 @@
 import JSZip from "jszip";
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parrafosDocx } from "@/lib/documentos/docx";
 import { leerLogoAliados } from "@/lib/documentos/logo-aliados";
-import { subirArchivo } from "@/lib/storage";
+import { descargarDocumento, subirArchivo } from "@/lib/storage";
+import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, enlaceDocumento, rutaArchivo } from "../documentos";
 import { docxHugo, trozosTexto } from "./docx-hugo";
-import { documentosDelTurno, fuenteDocumento } from "./generar-documento";
+import { aplicarEdicion, documentosDelTurno, fuenteDocumento } from "./generar-documento";
 
-vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn() }));
+vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn() }));
+vi.mock("../data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
 
 const PROYECTO = "6f1c2a4e-8b3d-4c5e-9f7a-1b2c3d4e5f60";
@@ -37,11 +40,13 @@ const contenido = {
   firmas: [{ nombre: "[NOMBRE COMPLETO]", cargo: "Director Técnico", entidad: "Aliados Oxi" }],
 };
 
+const conAliados = async () => ({ logos: [(await leerLogoAliados())!], imagenes: new Map() });
+
 describe("documentos del turno", () => {
-  it("escapa el contenido en LaTeX, conserva los párrafos e incluye membrete, ficha, nota y tablas", () => {
-    const fuente = fuenteDocumento(contenido);
+  it("escapa el contenido en LaTeX, conserva los párrafos e incluye membrete, ficha, nota y tablas", async () => {
+    const fuente = fuenteDocumento(contenido, await conAliados());
     expect(fuente).toContain("Inversión \\& metas");
-    expect(fuente).toContain("\\includegraphics[height=1.35cm]{aliados.png}");
+    expect(fuente).toContain("\\includegraphics[height=1.35cm,width=5cm,keepaspectratio]{aliados.png}");
     expect(fuente).toContain("ALIADOS OXI");
     expect(fuente).toContain("\\textbf{Estado actual:} 75\\% ejecutado.");
     expect(fuente).toContain("\\textbackslash{}input\\{otro\\}");
@@ -51,9 +56,7 @@ describe("documentos del turno", () => {
   });
 
   it("arma un Word estilo certificados con membrete y logo de Aliados Oxi, tablas y marcadores resaltados", async () => {
-    const logo = await leerLogoAliados();
-    expect(logo).not.toBeNull();
-    const bytes = await docxHugo(contenido, logo);
+    const bytes = await docxHugo(contenido, await conAliados());
     const textos = (await parrafosDocx(bytes)).map((p) => p.texto);
     expect(textos).toEqual(
       expect.arrayContaining([
@@ -104,7 +107,7 @@ describe("documentos del turno", () => {
       const cuerpo = JSON.parse(fetchMock.mock.calls[0][1].body);
       expect(cuerpo.principal).toBe("documento.tex");
       expect(cuerpo.formato).toBe("pdf");
-      expect(cuerpo.archivos["documento.tex"]).toBe(fuenteDocumento(contenido));
+      expect(cuerpo.archivos["documento.tex"]).toBe(fuenteDocumento(contenido, await conAliados()));
       expect(typeof cuerpo.archivos["aliados.png"]).toBe("string");
       expect(cuerpo.archivos["aliados.png"].length).toBeGreaterThan(100);
       expect(subirArchivo).toHaveBeenCalledWith(`generados/ana/${resultado.archivo}`, expect.any(Uint8Array), "application/pdf");
@@ -189,5 +192,126 @@ describe("documentos del turno", () => {
   it("rechaza rutas ajenas a las descargas de Hugo", () => {
     expect(archivoHugo.safeParse({ carpeta: "personal", archivo: "../privado.pdf" }).success).toBe(false);
     expect(archivoHugo.safeParse({ carpeta: "..", archivo: `${PROYECTO}-x.pdf` }).success).toBe(false);
+  });
+
+  describe("logos, diseño y edición", () => {
+    const PNG = new Uint8Array(readFileSync("src/lib/documentos/aliados.png"));
+    const imagen = (nombre: string) => ({ nombre, mimeType: "image/png", storagePath: `${PROYECTO}/${nombre}`, tamanoBytes: PNG.length });
+    /** Storage en memoria: lo que se sube se puede volver a descargar. */
+    const guardado = new Map<string, Uint8Array>();
+
+    beforeEach(() => {
+      guardado.clear();
+      vi.mocked(listarImagenesExpediente).mockResolvedValue([imagen("LOGO SMP vertical.png"), imagen("Foto sede Guática.png")]);
+      vi.mocked(subirArchivo).mockImplementation(async (ruta, bytes) => {
+        guardado.set(ruta, bytes);
+      });
+      vi.mocked(descargarDocumento).mockImplementation(async (ruta) => {
+        if (ruta.startsWith(`${PROYECTO}/`) && !ruta.includes("/generados/")) return PNG;
+        const bytes = guardado.get(ruta);
+        if (!bytes) throw new Error("no existe");
+        return new Uint8Array(bytes);
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(listarImagenesExpediente).mockResolvedValue([]);
+      vi.mocked(subirArchivo).mockReset();
+      vi.mocked(descargarDocumento).mockReset();
+    });
+
+    it("pone los logos del expediente junto al de Aliados y el nombre de la unión temporal en el Word", async () => {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const salida = await turno.generarDocumento.execute!(
+        { ...contenido, formatos: ["docx"], membrete: { entidad: "UNIÓN TEMPORAL ALIADOS OXI SMP" } },
+        { toolCallId: "1", messages: [], context: {} },
+      );
+      const { archivo } = archivoHugo.parse((salida as { archivos: unknown[] }).archivos[0]);
+      const zip = await JSZip.loadAsync(guardado.get(`${PROYECTO}/generados/${archivo}`)!);
+      const encabezado = await zip.file("word/header1.xml")!.async("string");
+      expect(encabezado).toContain("UNIÓN TEMPORAL ALIADOS OXI SMP");
+      expect(encabezado).toContain('r:embed="rIdLogo2"');
+      expect(zip.file("word/media/logo2.png")).not.toBeNull();
+      expect(guardado.has(`${PROYECTO}/generados/${archivo.replace(/\.docx$/, ".json")}`)).toBe(true);
+    });
+
+    it("compila el PDF horizontal, con otro color, el logo elegido y una imagen en la sección", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response("pdf", { headers: { "Content-Type": "application/pdf" } }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        const turno = documentosDelTurno({ proyectoId: PROYECTO });
+        const secciones = [{ ...contenido.secciones[0], imagen: { nombre: "foto sede guatica", pie: "Sede rural" } }];
+        await turno.generarDocumento.execute!(
+          { ...contenido, secciones, formatos: ["pdf"], orientacion: "horizontal", color: "#1F6F43", membrete: { logos: ["SMP"] } },
+          { toolCallId: "1", messages: [], context: {} },
+        );
+        const { archivos } = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(Object.keys(archivos).sort()).toEqual(["aliados.png", "documento.tex", "imagen1.png", "logo2.png"]);
+        const fuente: string = archivos["documento.tex"];
+        expect(fuente).toContain("letterpaper,landscape,");
+        expect(fuente).toContain("\\definecolor{hugonoche}{HTML}{1F6F43}");
+        expect(fuente).toContain("{imagen1.png}");
+        expect(fuente).toContain("Sede rural");
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("no genera nada si falta un logo y dice cuáles imágenes hay", async () => {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const salida = await turno.generarDocumento.execute!(
+        { ...contenido, formatos: ["docx"], membrete: { logos: ["Logo Hitachi"] } },
+        { toolCallId: "1", messages: [], context: {} },
+      );
+      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("LOGO SMP vertical.png") });
+      expect(subirArchivo).not.toHaveBeenCalled();
+    });
+
+    it("cambia un documento generado sin reescribirlo y conserva lo demás", async () => {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const primera = await turno.generarDocumento.execute!({ ...contenido, formatos: ["docx"] }, { toolCallId: "1", messages: [], context: {} });
+      const { archivo } = archivoHugo.parse((primera as { archivos: unknown[] }).archivos[0]);
+
+      const salida = await turno.editarDocumento.execute!(
+        {
+          archivo: `/api/documentos-hugo/${PROYECTO}/${archivo}`,
+          membrete: { entidad: "UT ALIADOS OXI SMP" },
+          nota: "",
+          secciones: [{ accion: "insertar", posicion: 2, seccion: { encabezado: "2. Contacto", texto: "Equipo de la unión temporal." } }],
+        },
+        { toolCallId: "2", messages: [], context: {} },
+      );
+      const [nuevo] = (salida as { archivos: unknown[] }).archivos.map((a) => archivoHugo.parse(a));
+      expect(nuevo.archivo).not.toBe(archivo);
+      expect(nuevo.archivo.endsWith(".docx")).toBe(true);
+
+      const leido = await turno.leerDocumentoGenerado.execute!({ archivo: nuevo.archivo }, { toolCallId: "3", messages: [], context: {} });
+      expect(leido).toMatchObject({
+        titulo: contenido.titulo,
+        membrete: { entidad: "UT ALIADOS OXI SMP" },
+        secciones: [{ posicion: 1, encabezado: "1. Avance general" }, { posicion: 2, encabezado: "2. Contacto" }],
+      });
+      expect(leido).not.toHaveProperty("nota");
+    });
+
+    it("avisa si el documento no tiene contenido guardado", async () => {
+      const turno = documentosDelTurno({ proyectoId: PROYECTO });
+      const salida = await turno.editarDocumento.execute!({ archivo: `${PROYECTO}-viejo.pdf`, titulo: "Otro" }, { toolCallId: "1", messages: [], context: {} });
+      expect(salida).toMatchObject({ archivos: [], error: expect.stringContaining("Genéralo de nuevo") });
+    });
+  });
+
+  it("aplica los cambios de secciones en orden y rechaza posiciones que no existen", () => {
+    const base = { titulo: "T", secciones: [{ encabezado: "A", texto: "a" }, { encabezado: "B", texto: "b" }] };
+    const nueva = { encabezado: "C", texto: "c" };
+    const r = aplicarEdicion(base, {
+      secciones: [
+        { accion: "eliminar", posicion: 1 },
+        { accion: "insertar", posicion: 2, seccion: nueva },
+      ],
+    });
+    expect("error" in r ? r.error : r.secciones.map((x) => x.encabezado)).toEqual(["B", "C"]);
+    expect(aplicarEdicion(base, { secciones: [{ accion: "reemplazar", posicion: 5, seccion: nueva }] })).toMatchObject({ error: expect.stringContaining("No hay sección 5") });
+    expect(aplicarEdicion(base, { secciones: [{ accion: "eliminar", posicion: 1 }, { accion: "eliminar", posicion: 1 }] })).toMatchObject({ error: expect.stringContaining("sin secciones") });
   });
 });

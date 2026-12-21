@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { dimensionesImagen, logosDelExpediente } from "./logos";
+import { buscarImagen, dimensionesImagen, logosDelExpediente } from "./imagenes";
 
 describe("dimensionesImagen", () => {
   it("lee el ancho y el alto de un PNG", () => {
@@ -31,5 +31,22 @@ describe("logosDelExpediente", () => {
       d("Foto sede logo.png"),
     ];
     expect(logosDelExpediente(docs).map((x) => x.nombre)).toEqual(["Logo contribuyente.jpg", "LOGO SMP PRORISARALDA_VERTICAL (2).png"]);
+  });
+});
+
+describe("buscarImagen", () => {
+  const d = (nombre: string, mimeType = "image/png") => ({ nombre, mimeType });
+  const docs = [d("LOGO SMP PRORISARALDA_VERTICAL (2).png"), d("Logo contribuyente.jpg", "image/jpeg"), d("Foto sede Guática.jpeg", "image/jpeg"), d("Logo SMP.pdf", "application/pdf")];
+
+  it("encuentra por nombre exacto, sin extensión o sin tildes", () => {
+    expect(buscarImagen(docs, "Logo contribuyente.jpg")?.nombre).toBe("Logo contribuyente.jpg");
+    expect(buscarImagen(docs, "logo contribuyente")?.nombre).toBe("Logo contribuyente.jpg");
+    expect(buscarImagen(docs, "foto sede guatica")?.nombre).toBe("Foto sede Guática.jpeg");
+  });
+
+  it("acepta un trozo del nombre si solo una imagen lo tiene", () => {
+    expect(buscarImagen(docs, "SMP")?.nombre).toBe("LOGO SMP PRORISARALDA_VERTICAL (2).png");
+    expect(buscarImagen(docs, "logo")).toBeNull();
+    expect(buscarImagen(docs, "Hitachi")).toBeNull();
   });
 });

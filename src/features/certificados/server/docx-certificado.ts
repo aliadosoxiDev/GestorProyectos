@@ -2,7 +2,7 @@ import "server-only";
 import JSZip from "jszip";
 import type { CertificadoRedactado, FirmaCertificado, NumeralCertificado, TablaCertificado } from "@/db/schema";
 import { escaparXml } from "@/lib/documentos/xml";
-import type { LogoDocx } from "../domain/logos";
+import type { LogoDocx } from "@/lib/documentos/imagenes";
 
 /**
  * Convierte lo que Hugo redactó en un Word de tamaño carta, listo para que la

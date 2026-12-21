@@ -100,7 +100,7 @@ export async function responder({
 
   const result = propagateAttributes(
     { traceName: FUNCION, sessionId: conversacionId, userId: usuarioId, tags: ["chat"] },
-    () => streamText({ ...opciones, tools: { ...herramientas, generarDocumento: documentos.generarDocumento } }),
+    () => streamText({ ...opciones, tools: { ...herramientas, ...documentos.herramientas } }),
   );
 
   // Si el contexto no cabe en la ventana del modelo, el proveedor lo dice ya

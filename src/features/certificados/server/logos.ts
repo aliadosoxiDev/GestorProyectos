@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import type { DocumentoExpediente } from "@/db/expediente";
 import { RUTA_LOGO_ALIADOS } from "@/lib/documentos/logo-aliados";
 import { descargarDocumento } from "@/lib/storage";
-import { dimensionesImagen, logosDelExpediente, type LogoDocx } from "../domain/logos";
+import { dimensionesImagen, logosDelExpediente, type LogoDocx } from "@/lib/documentos/imagenes";
 
 function logo(nombre: string, bytes: Uint8Array): LogoDocx | null {
   const dimensiones = dimensionesImagen(bytes);

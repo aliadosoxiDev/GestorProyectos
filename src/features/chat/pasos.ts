@@ -73,6 +73,10 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
     switch (getToolName(parte)) {
       case "generarDocumento":
         return "Preparando el documento";
+      case "editarDocumento":
+        return "Cambiando el documento";
+      case "leerDocumentoGenerado":
+        return "Revisando el documento";
       case "buscarEnReferencia": {
         const consulta = texto(campo(entrada, "consulta"));
         return consulta ? `Buscando "${consulta}" en la biblioteca` : "Buscando en la biblioteca";

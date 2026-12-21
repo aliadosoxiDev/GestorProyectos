@@ -6,7 +6,7 @@ import { sinLlamadasEscritas } from "./pasos";
 export const textoDe = (m: UIMessage) =>
   m.parts
     .flatMap((p) => {
-      if (isToolUIPart(p) && getToolName(p) === "generarDocumento" && p.state === "output-available") {
+      if (isToolUIPart(p) && (getToolName(p) === "generarDocumento" || getToolName(p) === "editarDocumento") && p.state === "output-available") {
         const enlace = enlaceDocumento(p.output);
         return enlace ? [enlace] : [];
       }

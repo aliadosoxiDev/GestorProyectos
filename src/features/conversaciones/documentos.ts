@@ -17,6 +17,20 @@ export function rutaArchivo({ carpeta, archivo }: ArchivoHugo, usuarioId?: strin
   return `generados/${usuarioId}/${archivo}`;
 }
 
+/**
+ * Dónde se guarda lo que Hugo escribió para un documento, junto al archivo:
+ * con eso puede cambiarlo después sin reescribirlo entero. Los formatos de una
+ * misma llamada comparten el nombre y por eso la misma fuente.
+ */
+export function rutaFuente(archivo: ArchivoHugo, usuarioId?: string) {
+  return rutaArchivo(archivo, usuarioId).replace(/\.(pdf|docx)$/, ".json");
+}
+
+/** El archivo de Hugo que nombra un texto: su nombre suelto o su enlace de descarga. */
+export function archivoMencionado(texto: string): string | null {
+  return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.(pdf|docx)/)?.[0] ?? null;
+}
+
 /** El nombre sin el UUID que lo hace único. */
 export const nombreVisible = (archivo: string) => archivo.slice(37);
 

@@ -17,6 +17,7 @@ import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
@@ -113,6 +114,8 @@ export function AgenteFase({
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoPorDefecto(esfuerzos);
+  // Logos, fotos o soportes que el equipo adjunta desde el + del compositor: van al expediente.
+  const adjuntos = useAdjuntarAlExpediente(proyectoId, setError);
 
   /** Deja un pedido en el compositor, sin mandarlo, y lo enfoca: la persona lo revisa y lo envía. */
   const escribirPedido = (entrante?: string) => {
@@ -335,6 +338,13 @@ export function AgenteFase({
             {error && <ErrorAgente>{error}</ErrorAgente>}
 
             <div className={cn(hero && "order-2")}>
+              {adjuntos.entrada}
+              {adjuntos.subiendo && (
+                <p className="mb-2 flex items-center gap-2 px-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Loader2 size={12} className="animate-spin" />
+                  {adjuntos.subiendo}
+                </p>
+              )}
               <PromptBar
                 width="100%"
                 dictation
@@ -353,7 +363,9 @@ export function AgenteFase({
                   if (error) setError(null);
                 }}
                 inputRef={areaRef}
-                onSend={(escrito) => mandar(escrito)}
+                onSend={(escrito, { attachments }) => mandar(conAdjuntos(escrito, attachments))}
+                sources={[FUENTE_ADJUNTAR]}
+                onAttach={adjuntos.adjuntar}
                 models={modelos.map((m) => ({ key: m.id, name: m.nombre, logo: m.logo ?? undefined }))}
                 defaultModel={modelo}
                 onModelChange={(m) => setModelo(m.key)}

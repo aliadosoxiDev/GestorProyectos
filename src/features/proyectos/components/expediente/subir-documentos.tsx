@@ -2,15 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { FolderUp, Loader2, Upload } from "lucide-react";
-import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
-import { ACEPTA_DOCUMENTOS, tipoDeArchivo } from "../../domain/archivos-admitidos";
-import { archivoSchema } from "@/features/proyectos/schemas";
-import { createClient } from "@/lib/supabase/client";
+import { ACEPTA_DOCUMENTOS } from "../../domain/archivos-admitidos";
 import { cn } from "@/lib/utils";
 import { esDeSistema } from "../../domain/archivos-ignorados";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";
+import { huellaArchivo, subirDatosAlExpediente, validarArchivo } from "./subir-al-expediente";
 
 /** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
 export const SUBIDAS_SIMULTANEAS = 6;
@@ -19,15 +17,6 @@ type DocumentoSubido = { id: string; nombre: string; mimeType: string; tamanoByt
 
 /** Qué hacer con un archivo que se llama igual que un documento del expediente. */
 type ModoRepetidos = "reemplazar" | "ambos";
-
-/**
- * SHA-256 del archivo en hexadecimal. Con él no se sube una copia de otro
- * documento del expediente ni se crea una versión idéntica a la actual.
- */
-async function huellaArchivo(archivo: File): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await archivo.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /**
  * Los archivos soltados, entrando en las carpetas y sus subcarpetas. Las
@@ -100,7 +89,6 @@ export function SubirDocumentos({
     setRepetidos(null);
 
     iniciar(async () => {
-      const supabase = createClient();
       const fallos: string[] = [];
       const sinCambios: string[] = [];
       const copias: string[] = [];
@@ -112,12 +100,7 @@ export function SubirDocumentos({
       await enParalelo(lista, SUBIDAS_SIMULTANEAS, async (archivo) => {
         try {
           // Misma validación que el servidor, para fallar antes de subir.
-          const validacion = archivoSchema.safeParse({
-            proyectoId,
-            nombre: archivo.name,
-            mimeType: tipoDeArchivo(archivo.name, archivo.type),
-            tamanoBytes: archivo.size,
-          });
+          const validacion = validarArchivo(proyectoId, archivo);
           if (!validacion.success) throw new Error(validacion.error.issues[0].message);
           const datos = validacion.data;
           const reemplazaA = modo === "reemplazar" ? (reemplazables.get(datos.nombre) ?? null) : null;
@@ -131,19 +114,13 @@ export function SubirDocumentos({
             }
             enEstaTanda.set(sha256, datos.nombre);
           }
-          const preparada = await prepararSubida({ ...datos, sha256: reemplazaA ? null : sha256 });
-          if ("duplicado" in preparada) {
-            copias.push(`${datos.nombre} es idéntico a ${preparada.duplicado}, que ya está en el expediente. No se subió.`);
+          const subida = await subirDatosAlExpediente(archivo, datos, { sha256, reemplazaA });
+          if (subida.estado === "duplicado") {
+            copias.push(`${datos.nombre} es idéntico a ${subida.de}, que ya está en el expediente. No se subió.`);
             return;
           }
-          const { bucket, storagePath, token } = preparada;
-          const { error } = await supabase.storage
-            .from(bucket)
-            .uploadToSignedUrl(storagePath, token, archivo, { contentType: datos.mimeType });
-          if (error) throw error;
-          const registrado = await registrarDocumento({ ...datos, storagePath, sha256, reemplazaA });
-          if (registrado.sinCambios) sinCambios.push(datos.nombre);
-          else if (!reemplazaA) onSubido?.({ id: registrado.id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
+          if (subida.estado === "sinCambios") sinCambios.push(datos.nombre);
+          else if (!reemplazaA) onSubido?.({ id: subida.id, nombre: datos.nombre, mimeType: datos.mimeType, tamanoBytes: datos.tamanoBytes });
         } catch (e) {
           fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);
         } finally {
