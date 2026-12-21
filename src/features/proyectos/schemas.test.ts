@@ -159,6 +159,13 @@ describe("crearProyectoSchema", () => {
     expect(r.success).toBe(false);
   });
 
+  it("acepta nombres largos de proyecto sin tope de 300 caracteres", () => {
+    const nombreLargo = `Dotación de infraestructura y equipamiento tecnológico para sedes educativas rurales de ${"Apía, Balboa, Belén de Umbría, Dosquebradas, Guática, La Celia, La Virginia, Marsella, Mistrató, Pueblo Rico, Quinchía, Santa Rosa de Cabal, Santuario, ".repeat(3)}en Risaralda`;
+    expect(nombreLargo.length).toBeGreaterThan(300);
+    expect(crearProyectoSchema.parse({ ...BASE, nombre: nombreLargo }).nombre).toBe(nombreLargo);
+    expect(datosRegistroSchema.parse({ nombre: nombreLargo }).nombre).toBe(nombreLargo);
+  });
+
   it("acepta departamento y municipios del catálogo", () => {
     expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipios: ["Pereira"] }).success).toBe(true);
     expect(crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", municipios: ["Apía", "Quinchía"] }).success).toBe(true);

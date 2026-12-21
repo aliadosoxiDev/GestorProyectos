@@ -102,7 +102,6 @@ export function EditarDatosRegistro({
               <Input
                 id="registro-nombre"
                 value={valores.nombre}
-                maxLength={300}
                 aria-invalid={errores.nombre ? true : undefined}
                 onChange={(e) => cambiar("nombre")(e.target.value)}
               />

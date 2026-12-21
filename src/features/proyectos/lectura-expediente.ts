@@ -71,15 +71,14 @@ export function buscarOpcion(opciones: readonly string[], texto: string): string
 }
 
 /** Quita lo que la pantalla no muestra (rayas, punto y coma, interpunto) y los espacios de sobra. */
-function textoLimpio(valor: unknown, max: number): string | null {
+function textoLimpio(valor: unknown, max?: number): string | null {
   if (typeof valor !== "string") return null;
-  const limpio = valor
+  const normalizado = valor
     .replace(/\s*[—–;·]\s*/g, ", ")
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, max)
     .trim();
+  const limpio = max === undefined ? normalizado : normalizado.slice(0, max).trim();
   return limpio || null;
 }
 
@@ -111,7 +110,7 @@ export function normalizarCampo(
     case "tipologia":
       return deCatalogo(TIPOLOGIAS_IDS, valor);
     case "nombre": {
-      const nombre = textoLimpio(valor, 300);
+      const nombre = textoLimpio(valor);
       return nombre && nombre.length >= 3 ? nombre : null;
     }
     case "bpin": {

@@ -82,7 +82,7 @@ export function salidaCortada(parcial: unknown): SalidaHugo | null {
 export function nombreEnConversacion(mensajes: Mensaje[]) {
   for (const mensaje of mensajes.slice(-20).reverse()) {
     if (mensaje.autor !== "hugo") continue;
-    const citado = mensaje.texto.match(/\bnombre\b[^"“«.!?\n]{0,55}["“«]([^"”»\n]{3,300})["”»]/iu);
+    const citado = mensaje.texto.match(/\bnombre\b[^"“«.!?\n]{0,55}["“«]([^"”»\n]{3,})["”»]/iu);
     const nombre = citado?.[1].trim();
     if (nombre && nombre.length >= 3) return nombre;
   }

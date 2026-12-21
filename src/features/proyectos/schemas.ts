@@ -26,7 +26,7 @@ const enumOpcional = <const T extends readonly [string, ...string[]]>(valores: T
  * exigen depende de la etapa (ver `exigirPorEtapa`).
  */
 export const camposProyectoSchema = z.object({
-  nombre: z.string().trim().min(3, "Mínimo 3 caracteres").max(300),
+  nombre: z.string().trim().min(3, "Mínimo 3 caracteres"),
   /** Ideación al crearlo. Estructuración cuando el asistente lo pasa de etapa con la idea aprobada. */
   estado: z.enum(ESTADOS_ASISTENTE, { error: "Etapa inválida" }),
   /** Si lo idea Aliados Oxi o llega formulado por un tercero. Le da contexto a Hugo. */
