@@ -80,9 +80,11 @@ export function CabeceraPlegable({
     let ultimoTiempo = 0;
     let cuadro = 0;
     let temporizadorAsentar = 0;
+    let cuadroSubir = 0;
     let toqueX = 0;
     let toqueY = 0;
     let ultimaPlegada = avance >= RECORRIDO * 0.85;
+    let abriendoHaciaArriba = false;
 
     // Medidas cacheadas fuera del loop de animación para evitar reflow en cada cuadro.
     let altoDetalleMedido = detalleContenido.offsetHeight;
@@ -188,12 +190,62 @@ export function CabeceraPlegable({
       }, ESPERA_ASENTAR_MS);
     };
 
+    const detenerVigiliaSubida = () => {
+      abriendoHaciaArriba = false;
+      if (cuadroSubir) {
+        cancelAnimationFrame(cuadroSubir);
+        cuadroSubir = 0;
+      }
+    };
+
+    const abrirDesdeArriba = () => {
+      detenerVigiliaSubida();
+      window.clearTimeout(temporizadorAsentar);
+      if (scroller && scroller.scrollTop !== 0) scroller.scrollTop = 0;
+      destino = 0;
+      programar();
+    };
+
+    const vigilarSubida = () => {
+      let ultimoTop = scroller?.scrollTop ?? 0;
+      let cuadrosQuieto = 0;
+      const revisar = () => {
+        cuadroSubir = 0;
+        if (!abriendoHaciaArriba || !scroller) return;
+        const topActual = scroller.scrollTop;
+        if (topActual <= 1) {
+          abrirDesdeArriba();
+          return;
+        }
+        cuadrosQuieto = Math.abs(topActual - ultimoTop) < 0.5 ? cuadrosQuieto + 1 : 0;
+        ultimoTop = topActual;
+        // Safari no siempre emite `scroll` en 0 ni `scrollend` al terminar un smooth scroll.
+        if (cuadrosQuieto >= 20) {
+          detenerVigiliaSubida();
+          return;
+        }
+        cuadroSubir = requestAnimationFrame(revisar);
+      };
+      if (cuadroSubir) cancelAnimationFrame(cuadroSubir);
+      cuadroSubir = requestAnimationFrame(revisar);
+    };
+
     alternarRef.current = () => {
       window.clearTimeout(temporizadorAsentar);
+      scroller ??= contenedorConScroll(cabecera);
       const abrir = destino > RECORRIDO * 0.5;
-      if (abrir && scroller && scroller.scrollTop > 0) {
+      if (abrir && scroller && scroller.scrollTop > 1) {
+        abriendoHaciaArriba = true;
+        destino = RECORRIDO;
         scroller.scrollTo({ top: 0, behavior: movimientoReducido.matches ? "auto" : "smooth" });
+        if (scroller.scrollTop <= 1) {
+          abrirDesdeArriba();
+        } else {
+          vigilarSubida();
+        }
+        return;
       }
+      detenerVigiliaSubida();
       destino = abrir ? 0 : RECORRIDO;
       programar();
     };
@@ -201,6 +253,7 @@ export function CabeceraPlegable({
     const consumir = (delta: number, evento: Event) => {
       scroller ??= contenedorConScroll(cabecera);
       if (!scroller || !delta || !evento.cancelable || document.body.hasAttribute("data-scroll-locked")) return;
+      detenerVigiliaSubida();
       const objetivo = evento.target instanceof Element ? evento.target : null;
       if (!objetivo || !scroller.contains(objetivo) || scroller.scrollTop > 0) return;
       if (objetivo.closest('[role="dialog"], [role="listbox"], [role="menu"], textarea, select')) return;
@@ -252,10 +305,24 @@ export function CabeceraPlegable({
       consumir(delta, evento);
     };
     const alDesplazar = (evento: Event) => {
-      if (!scroller || evento.target !== scroller || scroller.scrollTop === 0 || destino === RECORRIDO) return;
+      if (!scroller || evento.target !== scroller) return;
+      if (abriendoHaciaArriba) {
+        if (scroller.scrollTop <= 1) abrirDesdeArriba();
+        return;
+      }
+      // Ignora <= 1 (rebote elástico negativo en Safari y residuos subpíxel en pantallas Retina).
+      if (scroller.scrollTop <= 1 || destino === RECORRIDO) return;
       window.clearTimeout(temporizadorAsentar);
       destino = RECORRIDO;
       programar();
+    };
+    const alFinDesplazar = (evento: Event) => {
+      if (!abriendoHaciaArriba || !scroller || evento.target !== scroller) return;
+      if (scroller.scrollTop <= 2) {
+        abrirDesdeArriba();
+      } else {
+        detenerVigiliaSubida();
+      }
     };
 
     // Remide cuando cambia el ancho o el contenido del detalle (p. ej. "Ver más").
@@ -279,13 +346,16 @@ export function CabeceraPlegable({
     window.addEventListener("touchmove", alMoverToque, { passive: false });
     window.addEventListener("keydown", alTeclado);
     document.addEventListener("scroll", alDesplazar, { capture: true, passive: true });
+    document.addEventListener("scrollend", alFinDesplazar, { capture: true, passive: true });
     return () => {
       window.removeEventListener("wheel", alRueda);
       window.removeEventListener("touchstart", alInicioToque);
       window.removeEventListener("touchmove", alMoverToque);
       window.removeEventListener("keydown", alTeclado);
       document.removeEventListener("scroll", alDesplazar, { capture: true });
+      document.removeEventListener("scrollend", alFinDesplazar, { capture: true });
       window.clearTimeout(temporizadorAsentar);
+      detenerVigiliaSubida();
       cancelAnimationFrame(cuadro);
       observador.disconnect();
       limpiarCanal();
