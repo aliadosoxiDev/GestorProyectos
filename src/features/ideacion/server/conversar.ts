@@ -31,6 +31,7 @@ import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { cierreHiloSchema, respuestaHiloSchema, type CierreHilo, type RespuestaHilo } from "../schemas";
 import { frasesDeTrabajo, pasosDeLlamadas, type LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
 import { depurarHallazgos } from "../domain/hallazgos-hilo";
+import { sinCierreEscrito } from "../cierre-escrito";
 import { validarPerfil } from "./agente-validador";
 import { herramientasFicha } from "./herramientas-ficha";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
@@ -75,7 +76,7 @@ Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un cam
 
 Escribe en español de Colombia, ágil, propositivo, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas y listas). "ajuste" solo va en un ajuste: en los demás casos va en null. "hallazgos" puede ir en cualquiera.
 
-El turno va en dos partes. Primero haces el trabajo: buscas, consultas, cuentas, cambias la ficha y validas lo que haga falta, y al terminar le escribes al equipo tu respuesta en texto normal. Ese último mensaje es el que el equipo lee, tal cual. No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste. Después se te piden aparte "tipo", "ajuste", "opciones" y "hallazgos".`;
+El turno va en dos partes. Primero haces el trabajo: buscas, consultas, cuentas, cambias la ficha y validas lo que haga falta, y al terminar le escribes al equipo tu respuesta en texto normal. Ese último mensaje es el que el equipo lee, tal cual. No anuncies que vas a revisar algo ("lo reviso y te cuento"): revísalo con las herramientas y contesta con lo que encontraste. Después se te piden aparte "tipo", "ajuste", "opciones" y "hallazgos": no los escribas en tu respuesta.`;
 
 const PEDIDO_HALLAZGOS = 'En "hallazgos", solo datos de las páginas que consultaste en este turno, con su URL exacta. No agregues datos de memoria.';
 
@@ -363,7 +364,8 @@ export async function responderEnHilo({
     }
     for (const s of await trabajoTurno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
-    const textoTrabajo = respuesta.texto();
+    // Sin los campos del cierre que el modelo haya copiado en el texto: van aparte.
+    const textoTrabajo = sinCierreEscrito(respuesta.texto());
     await publicar(textoTrabajo, true);
 
     // 2. Cierre: tipo, ajuste, opciones y hallazgos a partir de lo que hizo y

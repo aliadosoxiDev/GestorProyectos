@@ -183,6 +183,15 @@ describe("documentos del turno", () => {
     }
   });
 
+  it("deja solo la última versión de un documento que Hugo rehízo en el mismo turno", async () => {
+    const turno = documentosDelTurno({ usuarioId: "ana" });
+    const llamar = () => turno.generarDocumento.execute!({ ...contenido, formatos: ["docx"] }, { toolCallId: "1", messages: [], context: {} });
+    await llamar();
+    const segunda = await llamar();
+    const { archivo } = archivoHugo.parse((segunda as { archivos: unknown[] }).archivos[0]);
+    expect(turno.conDescargas("")).toBe(`[Descargar inversion-metas.docx](/api/documentos-hugo/personal/${archivo})`);
+  });
+
   it("muestra la descarga de los mensajes guardados con un solo archivo", () => {
     const archivo = `${PROYECTO}-informe.pdf`;
     expect(enlaceDocumento({ carpeta: "personal", archivo })).toBe(`[Descargar informe.pdf](/api/documentos-hugo/personal/${archivo})`);
