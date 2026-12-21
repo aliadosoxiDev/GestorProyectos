@@ -25,6 +25,10 @@ describe("escaparLatex", () => {
   it("junta espacios y saltos de línea y quita los caracteres de control", () => {
     expect(escaparLatex("  Primera línea\r\n\r\nSegunda\tlínea\u0007  ")).toBe("Primera línea Segunda línea");
   });
+
+  it("rompe ligaduras de guiones repetidos para que XeLaTeX no dibuje rayas", () => {
+    expect(escaparLatex("OXI-R -- prueba --- fin")).toBe("OXI-R -{}- prueba -{}-{}- fin");
+  });
 });
 
 describe("escaparLatexParrafos", () => {

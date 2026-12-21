@@ -1,4 +1,5 @@
 import type { CertificadoRedactado, NumeralCertificado, TablaCertificado } from "@/db/schema";
+import { sinRayas as quitarRayas } from "@/lib/texto";
 import { claveEncabezado } from "./anexo";
 import { columnaDane } from "./consolidar";
 
@@ -110,15 +111,8 @@ export function erroresDeForma(c: CertificadoRedactado): string[] {
   return errores.map((e) => `${e[0].toUpperCase()}${e.slice(1)}`);
 }
 
-/** Raya o semirraya entre palabras: va una coma. Entre cifras (20–40) va un guion. */
-function sinRayas(t: string) {
-  return t
-    .replace(/(\d)\s*[–—]\s*(\d)/g, "$1-$2")
-    .replace(/^\s*[–—]\s*/gm, "")
-    .replace(/\s*[–—]\s*$/gm, "")
-    .replace(/\s*[–—]\s*/g, ", ")
-    .replace(/\s*·\s*/g, ", ");
-}
+/** Raya o semirraya por puntuación natural, e interpunto por coma. */
+const sinRayas = (t: string) => quitarRayas(t).replace(/\s*·\s*/g, ", ");
 
 /** El municipio como está en la ficha del proyecto: "APIA" es Apía. */
 export function municipioDeLaFicha(municipios: readonly string[]) {

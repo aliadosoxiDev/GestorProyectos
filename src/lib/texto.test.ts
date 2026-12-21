@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodificarTexto } from "./texto";
+import { decodificarTexto, sinRayas } from "./texto";
 
 describe("decodificarTexto", () => {
   it("decodifica UTF-8 estándar con tildes y eñes", () => {
@@ -14,5 +14,26 @@ describe("decodificarTexto", () => {
       0x80,
     ]);
     expect(decodificarTexto(bytes)).toBe("Año 2026: dotación €");
+  });
+});
+
+describe("sinRayas", () => {
+  it("convierte incisos entre rayas en paréntesis y códigos en dos puntos", () => {
+    expect(
+      sinRayas("terminales funcionales y actualizados —10.627 equipos existentes con obsolescencia—; y (iii)"),
+    ).toBe("terminales funcionales y actualizados (10.627 equipos existentes con obsolescencia); y (iii)");
+    expect(sinRayas("2201050 — Servicio de accesibilidad a contenidos web")).toBe(
+      "2201050: Servicio de accesibilidad a contenidos web",
+    );
+    expect(sinRayas("**2201069** — Infraestructura educativa dotada")).toBe(
+      "**2201069**: Infraestructura educativa dotada",
+    );
+  });
+
+  it("conserva rangos numéricos con guion, celdas vacías y comas sin duplicar puntuación", () => {
+    expect(sinRayas("—")).toBe("-");
+    expect(sinRayas("Perfiles de 20–40 Mbps (2025 — 2026)")).toBe("Perfiles de 20-40 Mbps (2025-2026)");
+    expect(sinRayas("El proyecto —según el Anexo 1 (OXI-R)—.")).toBe("El proyecto, según el Anexo 1 (OXI-R).");
+    expect(sinRayas("DEPARTAMENTO DE RISARALDA — DESPACHO")).toBe("DEPARTAMENTO DE RISARALDA, DESPACHO");
   });
 });

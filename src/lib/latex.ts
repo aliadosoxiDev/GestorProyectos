@@ -39,7 +39,8 @@ export function escaparLatex(texto: string): string {
     .replace(CONTROL, "")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(ESPECIALES, (c) => REEMPLAZOS[c]!);
+    .replace(ESPECIALES, (c) => REEMPLAZOS[c]!)
+    .replace(/-{2,}/g, (m) => m.split("").join("{}"));
 }
 
 /**

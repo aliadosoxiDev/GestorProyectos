@@ -104,6 +104,32 @@ describe("documentos del turno", () => {
     ]);
   });
 
+  it("quita rayas largas y semirrayas en PDF y Word", async () => {
+    const conRayas = {
+      ...contenido,
+      secciones: [
+        {
+          encabezado: "1. Componentes — resumen",
+          texto: "Equipos actualizados —10.627 con obsolescencia—; perfiles 20–40 Mbps.",
+          tabla: {
+            columnas: ["Componente", "Producto MGA"],
+            filas: [["Conectividad", "2201050 — Servicio de accesibilidad"]],
+          },
+        },
+      ],
+    };
+    const fuente = fuenteDocumento(conRayas);
+    expect(fuente).toContain("1. Componentes, resumen");
+    expect(fuente).toContain("Equipos actualizados (10.627 con obsolescencia); perfiles 20-40 Mbps.");
+    expect(fuente).toContain("2201050: Servicio de accesibilidad");
+    expect(fuente).not.toMatch(/[—–]/);
+
+    const textos = (await parrafosDocx(await docxHugo(conRayas))).map((p) => p.texto);
+    expect(textos).toContain("1. Componentes, resumen");
+    expect(textos).toContain("Equipos actualizados (10.627 con obsolescencia); perfiles 20-40 Mbps.");
+    expect(textos).toContain("2201050: Servicio de accesibilidad");
+  });
+
   it("compila PDF con el logo de Aliados Oxi en el servicio LaTeX", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("pdf-bytes", { headers: { "Content-Type": "application/pdf" } }));
     vi.stubGlobal("fetch", fetchMock);

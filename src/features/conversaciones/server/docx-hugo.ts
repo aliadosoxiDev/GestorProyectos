@@ -2,6 +2,7 @@ import "server-only";
 import JSZip from "jszip";
 import type { ImagenDocumento } from "@/lib/documentos/imagenes";
 import { escaparXml } from "@/lib/documentos/xml";
+import { sinRayas } from "@/lib/texto";
 
 /**
  * Arma un Word (.docx) de tamaño carta con el mismo estilo limpio de los
@@ -125,7 +126,7 @@ export function estiloDocumento(doc: Pick<DocumentoHugo, "color" | "colorTabla" 
   const principal = propio ?? COLOR_PRINCIPAL;
   const tabla = normalizarHex(doc.colorTabla) ?? COLOR_TABLA;
   const horizontal = doc.orientacion === "horizontal";
-  const pie = doc.piePagina?.trim() || doc.titulo.trim();
+  const pie = sinRayas(doc.piePagina?.trim() || doc.titulo.trim());
   return {
     principal,
     suave: propio ? tinte(propio, 0.84) : COLOR_SUAVE,
@@ -134,8 +135,8 @@ export function estiloDocumento(doc: Pick<DocumentoHugo, "color" | "colorTabla" 
     horizontal,
     /** Ancho útil en veinteavos de punto. */
     ancho: (horizontal ? CARTA.largo : CARTA.corto) - 2 * MARGEN,
-    entidad: doc.membrete?.entidad?.trim() || MEMBRETE_POR_DEFECTO.entidad,
-    lema: doc.membrete?.lema?.trim() ?? MEMBRETE_POR_DEFECTO.lema,
+    entidad: sinRayas(doc.membrete?.entidad?.trim() || MEMBRETE_POR_DEFECTO.entidad),
+    lema: sinRayas(doc.membrete?.lema?.trim() ?? MEMBRETE_POR_DEFECTO.lema),
     pie: pie.length > 75 ? `${pie.slice(0, 72)}...` : pie,
   };
 }
@@ -173,7 +174,7 @@ function run(texto: string, { negrita, cursiva, tam, color }: OpcionesTexto = {}
 }
 
 const runs = (texto: string, opciones: OpcionesTexto = {}) =>
-  trozosTexto(texto)
+  trozosTexto(sinRayas(texto))
     .map((t) => run(t.texto, t.negrita ? { ...opciones, negrita: true } : opciones, t.marcador))
     .join("");
 

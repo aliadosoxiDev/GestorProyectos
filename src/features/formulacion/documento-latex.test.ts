@@ -119,6 +119,22 @@ describe("documentoLatex", () => {
     expect(fuente).toContain("\\correo{Por definir}");
     expect(fuente).toContain("\\duracion{10}");
   });
+
+  it("limpia rayas largas y semirrayas en el documento técnico", () => {
+    const conRayas: DocumentoTecnico = {
+      ...DOCUMENTO,
+      capitulos: [
+        {
+          id: "problema",
+          bloques: [{ tipo: "parrafo", texto: "Equipos actualizados —10.627 obsoletos—; perfiles 20–40 Mbps." }],
+          apartados: [],
+        },
+      ],
+    };
+    const salida = documentoLatex(DATOS, conRayas);
+    expect(salida).toContain("Equipos actualizados (10.627 obsoletos); perfiles 20-40 Mbps.");
+    expect(salida).not.toMatch(/[—–]/);
+  });
 });
 
 describe("rondas del validador", () => {

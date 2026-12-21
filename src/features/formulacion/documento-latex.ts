@@ -1,6 +1,7 @@
 import type { ArbolDocumento, BloqueDocumento, CapituloDocumento, DocumentoTecnico, RamaArbol } from "@/db/schema";
 import { CAPITULOS, type Capitulo } from "./domain/capitulos";
 import { escaparLatex, escaparLatexParrafos } from "@/lib/latex";
+import { sinRayas } from "@/lib/texto";
 
 /**
  * Convierte el documento técnico que redactó el agente, ya resuelto con los
@@ -30,8 +31,8 @@ const negritas = (t: string) => t.replace(/\*\*([^*\n]+?)\*\*/g, "\\textbf{$1}")
 /** Emojis y pictogramas: la fuente del documento no los tiene y saldrían como cajas vacías. */
 const PICTOGRAMAS = /\p{Extended_Pictographic}\uFE0F?/gu;
 
-const enLinea = (t: string) => negritas(escaparLatex(t.replace(PICTOGRAMAS, "")));
-const parrafos = (t: string) => negritas(escaparLatexParrafos(t.replace(PICTOGRAMAS, "")));
+const enLinea = (t: string) => negritas(escaparLatex(sinRayas(t.replace(PICTOGRAMAS, ""))));
+const parrafos = (t: string) => negritas(escaparLatexParrafos(sinRayas(t.replace(PICTOGRAMAS, ""))));
 
 /** Una celda es numérica si solo trae cifras, signos y separadores: se alinea a la derecha. */
 const NUMERICA = /^[\s$\d.,%()+\-]+$/;
