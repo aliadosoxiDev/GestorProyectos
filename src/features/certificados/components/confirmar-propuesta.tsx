@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { GlideSelect } from "@/components/ui/glide-select";
 import type { FichaMaestra } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { confirmarCertificados } from "../actions";
@@ -512,21 +513,19 @@ function SelectorGrupo({
         {opcionesMunicipios ? (
           opcionesMunicipios.length > 0 && (
             <div className="shrink-0">
-              <select
-                aria-label="Agregar municipio del proyecto"
+              <GlideSelect
+                ariaLabel="Agregar municipio del proyecto"
+                size="sm"
+                align="right"
+                menuWidth={220}
+                searchable
+                placeholder="Agregar municipio"
+                options={opcionesMunicipios}
                 value=""
-                onChange={(e) => {
-                  if (e.target.value) onAgregar(e.target.value);
+                onChange={(value) => {
+                  if (value) onAgregar(value);
                 }}
-                className="cursor-pointer rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs outline-none transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus:border-blue-500 dark:border-white/15 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="">+ Agregar municipio</option>
-                {opcionesMunicipios.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )
         ) : (

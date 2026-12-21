@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { FileSignature, MessageSquareText, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import { GlideSelect } from "@/components/ui/glide-select";
 import { cn } from "@/lib/utils";
 import { agregarCertificado, quitarCertificado, redactarCertificados, rehacerCertificado } from "../actions";
 import type { Alcance } from "../domain/catalogo";
@@ -222,14 +223,17 @@ export function AgregarCertificado({
       }}
     >
       {opciones ? (
-        <select value={ambito} onChange={(e) => setAmbito(e.target.value)} className={campo} required>
-          <option value="">Elige el municipio</option>
-          {opciones.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+        <GlideSelect
+          ariaLabel="Elige el municipio"
+          size="sm"
+          align="right"
+          menuWidth={220}
+          searchable
+          placeholder="Elige el municipio"
+          options={opciones}
+          value={ambito}
+          onChange={setAmbito}
+        />
       ) : (
         <input
           value={ambito}
