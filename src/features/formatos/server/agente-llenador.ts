@@ -6,6 +6,7 @@ import type { PerfilIdea, Proyecto } from "@/db/schema";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { modelo, muestreoDeterminista, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";
+import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import type { Formato } from "../domain/catalogo";
 import { GUIAS } from "./guias";
 
@@ -43,6 +44,13 @@ const salidaDocx = z.object({
     .describe("Solo los párrafos que cambian. El resto se queda como está."),
   pendientes,
 });
+
+/**
+ * Tope de salida por tipo de archivo. Un Excel como la plantilla MGA lleva
+ * cientos de celdas en once hojas y no cabe en 16 000 tokens: con ese tope la
+ * respuesta se cortaba en la hoja Riesgos.
+ */
+const MAX_SALIDA = { xlsx: 32_000, docx: 16_000 } as const;
 
 export type ResultadoLlenador =
   | { archivo: "xlsx"; salida: z.infer<typeof salidaXlsx> }
@@ -91,17 +99,23 @@ export async function llenarConIdea({
             ],
           },
         ],
-        maxOutputTokens: 16_000,
+        maxOutputTokens: MAX_SALIDA[formato.archivo],
         ...muestreoDeterminista(),
         providerOptions: opcionesAnthropic({ effort: "medium" }),
         telemetry: { functionId: "agente-llenador-formato" },
       };
 
-      const resultado =
-        formato.archivo === "xlsx"
-          ? await generateText({ ...comun, output: Output.object({ schema: salidaXlsx }) })
-          : await generateText({ ...comun, output: Output.object({ schema: salidaDocx }) });
+      const cortado = new Error(
+        `La respuesta de Hugo superó el máximo de ${MAX_SALIDA[formato.archivo].toLocaleString("es-CO")} tokens y quedó incompleta.`,
+      );
+      const resultado = await (formato.archivo === "xlsx"
+        ? generateText({ ...comun, output: Output.object({ schema: salidaXlsx }) })
+        : generateText({ ...comun, output: Output.object({ schema: salidaDocx }) })
+      ).catch((err: unknown) => {
+        throw esRespuestaCortada(err) ? cortado : err;
+      });
 
+      if (resultado.finishReason === "length") throw cortado;
       if (resultado.finishReason !== "stop") {
         throw new Error(`El llenador terminó con finishReason=${resultado.finishReason}`);
       }
