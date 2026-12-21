@@ -372,3 +372,6 @@ export async function revisarFuentesInversion() {
   }
   return informe;
 }
+
+/** La Biblioteca publica el mismo inventario que consulta Hugo. */
+export const fuentesInversion = Object.values(fuentes).map(({ id, nombre }) => ({ id, nombre }));

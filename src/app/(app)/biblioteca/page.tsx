@@ -6,6 +6,7 @@ import { BarraSincronizacion, RefrescarMientrasProcesa, SubirDocumentoBiblioteca
 import { ListaBiblioteca } from "@/features/biblioteca/components/lista-biblioteca";
 import { filtroBibliotecaSchema, hrefDocumentoBiblioteca } from "@/features/biblioteca/schemas";
 import { prepararBiblioteca } from "@/features/biblioteca/server/biblioteca";
+import { fuentesHugo } from "@/features/biblioteca/server/fuentes-hugo";
 import { requireUser } from "@/lib/auth";
 
 async function AccionSubir() {
@@ -29,7 +30,7 @@ async function Contenido({ searchParams }: { searchParams: PageProps<"/bibliotec
     <>
       <RefrescarMientrasProcesa pendientes={pendientes} sincronizando={sincronizando} />
       <BarraSincronizacion sincronizaciones={sincronizaciones} admin={usuario.admin} />
-      <ListaBiblioteca grupos={grupos} filtro={filtro} admin={usuario.admin} />
+      <ListaBiblioteca fuentes={fuentesHugo} grupos={grupos} filtro={filtro} admin={usuario.admin} />
     </>
   );
 }
@@ -91,7 +92,7 @@ export default function BibliotecaPage({ searchParams }: PageProps<"/biblioteca"
             <FoldText text="Biblioteca" hoverRefold refoldRadius={60} />
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Normativa de la ART, catálogos del DNP, formatos habilitantes y guías propias de Aliados Oxi.
+            Documentos de Aliados Oxi, normativa, catálogos y fuentes de precios y honorarios que consulta Hugo.
           </p>
         </div>
         <Suspense fallback={null}>

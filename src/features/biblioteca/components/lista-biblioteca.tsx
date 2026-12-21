@@ -33,6 +33,8 @@ import {
   type VistaBiblioteca,
 } from "../schemas";
 import type { ArchivoBiblioteca, GrupoBiblioteca } from "../server/biblioteca";
+import type { FuenteHugo } from "../server/fuentes-hugo";
+import { FuentesHugo } from "./fuentes-hugo";
 import { FormularioDocumento } from "./formulario-documento";
 import { NuevaCarpetaProyecto } from "./nueva-carpeta-proyecto";
 import { ORIGEN_CORTO, SelectorBiblioteca } from "./selector-biblioteca";
@@ -85,11 +87,13 @@ const comparar = (a: string, b: string) => a.localeCompare(b, "es", { sensitivit
  * cuadrícula y lista, carpetas compactas arriba y tarjetas de archivo abajo.
  */
 export function ListaBiblioteca({
+  fuentes,
   grupos,
   filtro: filtroInicial,
   admin = false,
 }: {
   grupos: GrupoBiblioteca[];
+  fuentes: FuenteHugo[];
   filtro: FiltroBiblioteca;
   admin?: boolean;
 }) {
@@ -267,6 +271,18 @@ export function ListaBiblioteca({
   );
 
   const hayFiltroServidor = Boolean(servidor.modalidad || servidor.opcion || servidor.fase);
+  const fuentesVisibles = fuentes.filter((f) => {
+    if (formato !== "todos" || hayFiltroServidor) return false;
+    const precios = ["honorarios", "apu", "dotacion", "indices"].includes(f.id);
+    if (categoria && !(categoria === "precios" && precios)) return false;
+    if (origenActivo !== "todos" && origenActivo !== (f.id === "reglas" ? "propia" : "externa")) return false;
+    const texto = normalizar([
+      f.nombre, f.estado, f.detalle, precios ? CATEGORIAS.precios.nombre : "",
+      ...f.enlaces.map((e) => e.nombre), ...(f.departamentos ?? []),
+    ].join(" "));
+    return termino.split(/\s+/).every((palabra) => texto.includes(palabra));
+  });
+  const soloFuentes = fuentesVisibles.length > 0 && !archivosVisibles.length && !carpetasVisibles.length;
   const sinArchivosEnFiltro = hayFiltroServidor && grupos.every((g) => g.archivos.length === 0);
   const enCarpetaVacia =
     Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0 && carpetasVisibles.length === 0;
@@ -461,7 +477,8 @@ export function ListaBiblioteca({
         )}
       </div>
 
-      {sinArchivosEnFiltro ? (
+      {fuentesVisibles.length > 0 && <FuentesHugo fuentes={fuentesVisibles} />}
+      {soloFuentes ? null : sinArchivosEnFiltro ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
           <p className="text-sm text-slate-500 dark:text-slate-400">Ningún archivo aplica a este filtro.</p>
           <Button type="button" variant="outline" size="sm" onClick={restablecerTodo}>

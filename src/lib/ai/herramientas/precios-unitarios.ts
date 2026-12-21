@@ -14,7 +14,7 @@ type Listado = typeof risaralda;
 type Item = Listado["items"][number];
 
 /** Listados cargados, por el nombre del departamento en la DIVIPOLA. */
-const LISTADOS: Record<string, Listado> = { Risaralda: risaralda };
+export const LISTADOS: Record<string, Listado> = { Risaralda: risaralda };
 
 /** Municipios donde la gobernación calculó los precios sin ajuste en el área urbana. */
 const SIN_AJUSTE: Record<string, string[]> = { Risaralda: ["Pereira"] };

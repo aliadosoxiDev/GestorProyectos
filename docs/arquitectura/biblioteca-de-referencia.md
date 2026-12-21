@@ -2,9 +2,25 @@
 
 La biblioteca es lo que los agentes saben de Obras por Impuestos fuera del expediente: los
 manuales operativos, los anexos de la ART (requisitos por línea, listas de verificación, cartas,
-matrices y modelos de costos) y los modelos y ejemplos de Aliados Oxi. Vive entera en la base:
-la tabla `documentos_biblioteca` guarda los metadatos y el texto, y el original está en el bucket
+matrices y modelos de costos) y los modelos y ejemplos de Aliados Oxi. Los documentos se almacenan en Supabase.
+La tabla `documentos_biblioteca` guarda los metadatos y el texto, y el original está en el bucket
 de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
+
+## Fuentes de Hugo
+
+En la raíz de `/biblioteca`, el buscador también filtra las fichas de fuentes por nombre,
+cobertura y origen. En la carpeta Precios de referencia se pueden consultar los honorarios,
+los APU, las dotaciones y los índices junto a los documentos cargados por el equipo. Las fichas de `src/features/biblioteca/server/fuentes-hugo.ts` reúnen los
+catálogos de consulta y enlazan las publicaciones originales. Al incorporar una fuente
+estructurada a Hugo, incluye su ficha y comprueba que la consulta use los mismos datos.
+
+La ruta autenticada `/api/biblioteca/fuentes` permite revisar las estimaciones de honorarios
+de SECOP II, los análisis de precios unitarios, la dotación escolar, los índices del DANE,
+las clases UNSPSC y la focalización territorial. Los datos locales cambian al actualizar el
+catálogo y desplegar la aplicación. Los honorarios se consultan bajo demanda con la misma
+caché de seis horas para los totales que usa Hugo. Los conjuntos de inversión pública se
+abren directamente en Datos Abiertos. Las fichas no generan copias en el índice documental.
+El expediente y las páginas web consultadas para un proyecto conservan su contexto de acceso.
 
 ## De dónde llega cada documento
 

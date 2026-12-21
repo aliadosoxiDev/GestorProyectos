@@ -434,6 +434,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           const { documentos, ...detalle } = consultarAcuerdoMarco(filtros);
           return {
             ...detalle,
+            url: documentos[0]?.url,
             items: documentos.map((doc) => entregar(doc, {}).texto),
             ...(!documentos.length && { error: "Ningún ítem del catálogo coincide con precio en esa ubicación. Prueba otras palabras" }),
           };
@@ -459,6 +460,7 @@ export function herramientasBusqueda({ maxBusquedas, registro }: { maxBusquedas:
           const { documentos, ...detalle } = consultarPreciosUnitarios(filtros);
           return {
             ...detalle,
+            url: documentos[0]?.url,
             items: documentos.map((doc) => entregar(doc, {}).texto),
             ...(!documentos.length && { error: "Ningún ítem del listado coincide. Prueba otras palabras o menos palabras" }),
           };
