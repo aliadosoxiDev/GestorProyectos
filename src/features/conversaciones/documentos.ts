@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { NOMBRE_ARCHIVO_HUGO } from "@/lib/nombre-archivo-hugo";
 
 /** `personal` para el chat de cada persona o el id del proyecto para los hilos del equipo. */
 export const archivoHugo = z.object({
   carpeta: z.union([z.literal("personal"), z.uuid()]),
-  archivo: z.string().regex(/^[0-9a-f-]{36}-[a-z0-9-]{1,80}\.(pdf|docx)$/),
+  archivo: z.string().regex(new RegExp(`^${NOMBRE_ARCHIVO_HUGO}$`)),
 });
 
 export type ArchivoHugo = z.infer<typeof archivoHugo>;

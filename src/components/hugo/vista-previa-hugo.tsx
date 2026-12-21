@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { Button } from "@/components/ui/button";
 import { CargaDocumento } from "@/components/ui/skeleton";
+import { CARPETA_ARCHIVO_HUGO, NOMBRE_ARCHIVO_HUGO } from "@/lib/nombre-archivo-hugo";
 
 /** Documento generado por Hugo listo para previsualizar o descargar. */
 export type ArchivoVistaPrevia = {
@@ -18,14 +19,12 @@ export type ArchivoVistaPrevia = {
   formato: "pdf" | "docx";
 };
 
-const PATRON_URL_HUGO =
-  /(?:^|\/)api\/documentos-hugo\/(personal|[0-9a-f-]{36})\/([0-9a-f-]{36}-[a-z0-9-]{1,80}\.(pdf|docx))(?=[?#]|$)/i;
+const RUTA_HUGO = String.raw`api\/documentos-hugo\/(${CARPETA_ARCHIVO_HUGO})\/(${NOMBRE_ARCHIVO_HUGO})`;
+const PATRON_URL_HUGO = new RegExp(String.raw`(?:^|\/)${RUTA_HUGO}(?=[?#]|$)`, "i");
+const PATRON_ENLACES_HUGO = new RegExp(String.raw`\/${RUTA_HUGO}`, "gi");
 
-const PATRON_ENLACES_HUGO =
-  /\/api\/documentos-hugo\/(personal|[0-9a-f-]{36})\/([0-9a-f-]{36}-[a-z0-9-]{1,80}\.(pdf|docx))/gi;
-
-function construirArchivo(carpeta: string, archivo: string, formatoRaw: string): ArchivoVistaPrevia {
-  const formato = formatoRaw.toLowerCase() === "docx" ? "docx" : "pdf";
+function construirArchivo(carpeta: string, archivo: string): ArchivoVistaPrevia {
+  const formato = archivo.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
   const urlDescarga = `/api/documentos-hugo/${carpeta}/${archivo}`;
   return {
     urlDescarga,
@@ -40,9 +39,9 @@ export function archivoDesdeUrlHugo(href: string | undefined): ArchivoVistaPrevi
   if (!href) return null;
   const coincidencia = href.match(PATRON_URL_HUGO);
   if (!coincidencia) return null;
-  const [, carpeta, archivo, formato] = coincidencia;
-  if (!carpeta || !archivo || !formato) return null;
-  return construirArchivo(carpeta, archivo, formato);
+  const [, carpeta, archivo] = coincidencia;
+  if (!carpeta || !archivo) return null;
+  return construirArchivo(carpeta, archivo);
 }
 
 /** Lista los documentos de Hugo mencionados en un texto Markdown, sin repetir. */
@@ -50,9 +49,9 @@ export function archivosHugoEnTexto(texto: string): ArchivoVistaPrevia[] {
   const vistos = new Set<string>();
   const lista: ArchivoVistaPrevia[] = [];
   for (const coincidencia of texto.matchAll(PATRON_ENLACES_HUGO)) {
-    const [, carpeta, archivo, formato] = coincidencia;
-    if (!carpeta || !archivo || !formato) continue;
-    const item = construirArchivo(carpeta, archivo, formato);
+    const [, carpeta, archivo] = coincidencia;
+    if (!carpeta || !archivo) continue;
+    const item = construirArchivo(carpeta, archivo);
     if (vistos.has(item.urlDescarga)) continue;
     vistos.add(item.urlDescarga);
     lista.push(item);
@@ -211,19 +210,17 @@ function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; 
             <Download />
             Descargar
           </Button>
-          {archivo.formato === "pdf" && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-              render={<a href={archivo.urlVista} target="_blank" rel="noopener noreferrer" />}
-              nativeButton={false}
-              aria-label="Abrir en nueva pestaña"
-              title="Abrir en nueva pestaña"
-            >
-              <ExternalLink />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+            render={<a href={archivo.urlVista} target="_blank" rel="noopener noreferrer" />}
+            nativeButton={false}
+            aria-label="Abrir en nueva pestaña"
+            title="Abrir en nueva pestaña"
+          >
+            <ExternalLink />
+          </Button>
           <Button
             variant="ghost"
             size="icon-xs"

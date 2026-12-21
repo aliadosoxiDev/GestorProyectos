@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { defaultComponents, Streamdown, type StreamdownProps, type StreamdownTranslations } from "streamdown";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { cn } from "@/lib/utils";
@@ -72,16 +72,15 @@ function EnlaceMarkdown(props: ComponentProps<NonNullable<typeof EnlacePorDefect
   return <EnlacePorDefecto {...props} />;
 }
 
+/** Los enlaces a documentos de Hugo se abren en la vista previa. Un `a` propio de quien llama tiene prioridad. */
+const COMPONENTES: StreamdownProps["components"] = { a: EnlaceMarkdown };
+
 /** Renderiza Markdown de respuestas de IA con controles localizados al español. */
 export function MarkdownIA({ translations, components, ...props }: StreamdownProps) {
-  const componentes = useMemo(
-    () => (components?.a ? components : { ...components, a: EnlaceMarkdown }),
-    [components],
-  );
   return (
     <Streamdown
       {...props}
-      components={componentes}
+      components={components ? { ...COMPONENTES, ...components } : COMPONENTES}
       translations={translations ? { ...TRADUCCIONES_STREAMDOWN, ...translations } : TRADUCCIONES_STREAMDOWN}
     />
   );
