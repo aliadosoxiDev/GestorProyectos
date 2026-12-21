@@ -55,7 +55,7 @@ export function rutaExternaBiblioteca(slug: string) {
  * Sube cuando cambie cómo se dibujan las miniaturas: las guardadas con la
  * versión anterior dejan de usarse y se vuelven a generar.
  */
-const VERSION_MINIATURA = 1;
+const VERSION_MINIATURA = 2;
 
 /**
  * Dónde se guarda la miniatura ya dibujada de un archivo de la biblioteca,

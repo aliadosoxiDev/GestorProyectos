@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { recortarHtml } from "@/lib/documentos/recortar-html";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
+import { cuerpoMiniaturaDocx } from "@/lib/documentos/vista-docx";
 import { descargarDocumento, esRutaExterna, rutaMiniatura, subirArchivo } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { leerTexto } from "./indice";
@@ -240,26 +241,30 @@ function envolverPaginaMiniatura(titulo: string, cuerpo: string) {
 }
 
 /**
- * Convierte el Word solo hasta lo que cabe en la tarjeta: a lo sumo dos
- * imágenes pequeñas (logos, encabezados) y el HTML cortado al cierre de un
- * párrafo, para no mandar el documento entero con todas sus figuras.
+ * Dibuja la primera página real del Word (membrete, logos, colores y tablas) a
+ * 720 px de ancho. Si el paquete OOXML no se puede abrir, recurre a `mammoth`
+ * recortado al inicio del documento.
  */
 async function htmlDeWordMiniatura(bytes: Uint8Array): Promise<string> {
-  let imagenes = 0;
-  const { value } = await mammoth.convertToHtml(
-    { buffer: Buffer.from(bytes) },
-    {
-      convertImage: mammoth.images.imgElement(async (imagen) => {
-        if (imagenes >= MAX_IMAGENES_WORD) return { src: "" };
-        const datos = await imagen.readAsBuffer();
-        if (datos.byteLength > MAX_IMAGEN_WORD_BYTES) return { src: "" };
-        imagenes++;
-        return { src: `data:${imagen.contentType};base64,${datos.toString("base64")}` };
-      }),
-    },
-  );
-  // Las imágenes descartadas quedan con `src` vacío: se quitan para que no aparezcan rotas.
-  return recortarHtml(value.replace(/<img [^>]*src=""[^>]*>/g, ""), MAX_HTML_WORD);
+  try {
+    return await cuerpoMiniaturaDocx(bytes, { anchoPx: ANCHO_MINIATURA });
+  } catch {
+    let imagenes = 0;
+    const { value } = await mammoth.convertToHtml(
+      { buffer: Buffer.from(bytes) },
+      {
+        convertImage: mammoth.images.imgElement(async (imagen) => {
+          if (imagenes >= MAX_IMAGENES_WORD) return { src: "" };
+          const datos = await imagen.readAsBuffer();
+          if (datos.byteLength > MAX_IMAGEN_WORD_BYTES) return { src: "" };
+          imagenes++;
+          return { src: `data:${imagen.contentType};base64,${datos.toString("base64")}` };
+        }),
+      },
+    );
+    const limpio = recortarHtml(value.replace(/<img [^>]*src=""[^>]*>/g, ""), MAX_HTML_WORD);
+    return `<div class="documento">${limpio}</div>`;
+  }
 }
 
 function htmlDeImagenMiniatura(bytes: Uint8Array, mime: string) {
@@ -298,7 +303,7 @@ async function miniaturaDesdeOriginal(doc: DocumentoReferencia): Promise<string 
     } else if (esCsv) {
       return `<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`;
     } else if (esWord) {
-      return `<div class="documento">${await htmlDeWordMiniatura(bytes)}</div>`;
+      return await htmlDeWordMiniatura(bytes);
     } else if (esTexto) {
       return `<pre class="texto-plano">${escapar(decodificarTexto(bytes).slice(0, 3000))}</pre>`;
     }

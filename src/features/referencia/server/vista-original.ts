@@ -3,6 +3,7 @@ import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
+import { paginaHtmlDocx } from "@/lib/documentos/vista-docx";
 import { crearUrlDeVista, descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import type { DocumentoReferencia } from "./referencia";
@@ -69,8 +70,13 @@ export async function vistaArchivoStorage({
     return { respuesta: respuestaHtml(paginaHtml(titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, false), 200) };
   }
 
-  const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
-  return { respuesta: respuestaHtml(paginaHtml(titulo, value, false), 200) };
+  try {
+    return { respuesta: respuestaHtml(await paginaHtmlDocx(bytes, { titulo }), 200) };
+  } catch (err) {
+    console.warn("vista-original: usando respaldo mammoth para .docx:", err);
+    const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
+    return { respuesta: respuestaHtml(paginaHtml(titulo, value, false), 200) };
+  }
 }
 
 /**

@@ -170,7 +170,8 @@ export function VisorDocumentoModal({
     }
   }
 
-  const vistaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}/vista`, versionId) : "";
+  const baseVistaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}/vista`, versionId) : "";
+  const vistaUrl = baseVistaUrl ? `${baseVistaUrl}${versionId ? "&" : "?"}v=${numero ?? 1}-2` : "";
   const descargaUrl = doc ? conVersion(`/api/proyectos/${proyectoId}/documentos/${doc.id}`, versionId) : "";
   const puedePrevisualizar = doc ? esPrevisualizable(doc) : false;
 

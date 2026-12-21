@@ -189,6 +189,7 @@ export function ProveedorVistaPreviaHugo({
 }
 
 function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; onCerrar: () => void }) {
+  const urlVistaActual = archivo.formato === "docx" ? `${archivo.urlVista}&v=2` : archivo.urlVista;
   return (
     <aside
       data-vista-previa-hugo=""
@@ -214,7 +215,7 @@ function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; 
             variant="ghost"
             size="icon-xs"
             className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-            render={<a href={archivo.urlVista} target="_blank" rel="noopener noreferrer" />}
+            render={<a href={urlVistaActual} target="_blank" rel="noopener noreferrer" />}
             nativeButton={false}
             aria-label="Abrir en nueva pestaña"
             title="Abrir en nueva pestaña"
@@ -234,21 +235,22 @@ function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; 
         </div>
       </div>
 
-      <VisorIframe key={archivo.urlVista} archivo={archivo} />
+      <VisorIframe key={urlVistaActual} archivo={archivo} urlVista={urlVistaActual} />
     </aside>
   );
 }
 
-function VisorIframe({ archivo }: { archivo: ArchivoVistaPrevia }) {
+function VisorIframe({ archivo, urlVista }: { archivo: ArchivoVistaPrevia; urlVista: string }) {
   const [cargando, setCargando] = useState(true);
+  const fondo = archivo.formato === "docx" ? "bg-[#e9edf3]" : "bg-white";
   return (
-    <div className="relative min-h-0 flex-1 bg-white">
+    <div className={`relative min-h-0 flex-1 ${fondo}`}>
       {cargando && <CargaDocumento etiqueta={`Cargando ${archivo.nombre}`} />}
       <iframe
-        src={archivo.urlVista}
+        src={urlVista}
         title={`Vista previa de ${archivo.nombre}`}
         onLoad={() => setCargando(false)}
-        className="h-full w-full border-0 bg-white"
+        className={`h-full w-full border-0 ${fondo}`}
       />
     </div>
   );
