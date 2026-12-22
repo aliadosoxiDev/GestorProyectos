@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
+import { pantallaSchema } from "@/features/proyectos/pantalla";
 import { FASES_AGENTE } from "./domain/fases";
 
 /** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */
@@ -10,6 +11,7 @@ export const mensajeFaseSchema = z.object({
   ...hiloDestinoSchema.shape,
   texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,
+  pantalla: pantallaSchema.optional(),
 });
 
 export const detenerRespuestaFaseSchema = z.object({

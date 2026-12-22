@@ -1,3 +1,4 @@
+import { pantallaSchema } from "@/features/proyectos/pantalla";
 import { turnoSchema } from "@/features/proyectos/entrevista";
 import { eventType } from "inngest";
 import { z } from "zod";
@@ -99,6 +100,8 @@ export const ideacionMensaje = eventType("ideacion/mensaje", {
     hiloId: z.uuid(),
     mensajeId: z.uuid(),
     ...eleccionModeloSchema.shape,
+    /** Lo que la persona tenía abierto en el escritorio al escribir. */
+    pantalla: pantallaSchema.optional(),
   }),
 });
 
@@ -111,6 +114,8 @@ export const faseMensaje = eventType("fase/mensaje", {
     hiloId: z.uuid(),
     mensajeId: z.uuid(),
     ...eleccionModeloSchema.shape,
+    /** Lo que la persona tenía abierto en el escritorio al escribir. */
+    pantalla: pantallaSchema.optional(),
   }),
 });
 

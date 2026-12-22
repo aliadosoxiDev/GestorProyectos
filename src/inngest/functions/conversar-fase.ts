@@ -20,6 +20,7 @@ import {
 } from "@/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
+import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { datosProyectoCambiados, faseMensaje, formulacionEditada, turnoGuardado } from "../events";
@@ -79,7 +80,7 @@ export const conversarFaseFn = inngest.createFunction(
     },
   },
   async ({ event, step }) => {
-    const { proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo } = event.data;
+    const { proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla } = event.data;
 
     const respuesta = await step.run("responder", async () => {
       const mensajes = await listarMensajesHiloFase(hiloId);
@@ -140,6 +141,7 @@ export const conversarFaseFn = inngest.createFunction(
           historial: historialParaHugo(mensajes.slice(0, hasta + 1)),
           documentos: contexto.documentos.map((d) => d.nombre),
           eleccion: { modelo, esfuerzo },
+          pantalla: textoPantalla(pantalla),
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
           abortSignal: detencion.signal,

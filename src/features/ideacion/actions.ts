@@ -251,7 +251,7 @@ export async function responderPreguntasIdea(input: z.input<typeof respuestasIde
  */
 export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, ideacionId, texto, hiloId: destino, hiloNuevo, modelo, esfuerzo } = mensajeIdeaSchema.parse(input);
+  const { proyectoId, ideacionId, texto, hiloId: destino, hiloNuevo, modelo, esfuerzo, pantalla } = mensajeIdeaSchema.parse(input);
 
   if ((await obtenerEstadoProyecto(proyectoId)) !== "ideacion") throw new Error("El proyecto ya salió de ideación");
   const ultima = await obtenerUltimaIdeacion(proyectoId);
@@ -272,7 +272,7 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo o la idea ya no admite mensajes");
 
   try {
-    await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId, hiloId, mensajeId, modelo, esfuerzo }));
+    await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId, hiloId, mensajeId, modelo, esfuerzo, pantalla }));
   } catch (err) {
     // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
     await agregarMensajeHilo({

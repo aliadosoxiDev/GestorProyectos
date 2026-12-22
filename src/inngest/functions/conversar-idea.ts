@@ -18,6 +18,7 @@ import {
   type SalidaHilo,
 } from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
+import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
 import { obtenerContextoSinIdea } from "@/features/ideacion/data/obtener-contexto-sin-idea";
@@ -67,11 +68,13 @@ async function responderSinIdea({
   hiloId,
   mensajeId,
   eleccion,
+  pantalla,
 }: {
   proyectoId: string;
   hiloId: string;
   mensajeId: string;
   eleccion: EleccionModelo;
+  pantalla: string;
 }): Promise<boolean> {
   const contexto = await obtenerContextoSinIdea(proyectoId, hiloId);
   if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
@@ -98,6 +101,7 @@ async function responderSinIdea({
       historial: mensajesParaHugo(mensajes.slice(0, hasta + 1), null, new Map()),
       documentos: documentos.map((d) => d.nombre),
       eleccion,
+      pantalla,
       alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
       alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
       abortSignal: detencion.signal,
@@ -173,11 +177,12 @@ export const conversarIdeaFn = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { ideacionId, proyectoId: delEvento, hiloId, mensajeId, modelo, esfuerzo } = event.data;
+    const pantalla = textoPantalla(event.data.pantalla);
     const eleccion = { modelo, esfuerzo };
 
     // Antes de idear: Hugo contesta sobre el proyecto, el expediente y la norma, sin cambiar nada.
     if (ideacionId === null) {
-      const guardada = await step.run("responder-sin-idea", () => responderSinIdea({ proyectoId: delEvento, hiloId, mensajeId, eleccion }));
+      const guardada = await step.run("responder-sin-idea", () => responderSinIdea({ proyectoId: delEvento, hiloId, mensajeId, eleccion, pantalla }));
       if (guardada) await step.sendEvent("actualizar-memoria", turnoGuardado.create({ proyectoId: delEvento, hiloId, mensajeId }));
       return { ideacionId, tipo: "respuesta", descartada: !guardada };
     }
@@ -222,6 +227,7 @@ export const conversarIdeaFn = inngest.createFunction(
           anteriores,
           criterios: await criteriosParaProyecto(proyecto.id),
           eleccion,
+          pantalla,
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
           alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
           alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),

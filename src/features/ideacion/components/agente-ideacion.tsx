@@ -10,7 +10,7 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
-import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
@@ -84,12 +84,13 @@ export function AgenteIdeacion({
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
   const principal = hilos.find((h) => h.principal);
   const vistaPrevia = useVistaPreviaHugo();
+  const pantalla = usePantallaProyecto();
   const [elegido, setElegido] = useState<string | null>(null);
   const abrirHilo = (id: string | null) => {
     setElegido(id);
     setElecciones({});
     setError(null);
-    vistaPrevia?.cerrar();
+    if (vistaPrevia?.lugar === "lado") vistaPrevia.cerrar();
   };
   const activoId = elegido ?? principal?.id ?? null;
   const existente = hilos.find((h) => h.id === activoId);
@@ -204,7 +205,7 @@ export function AgenteIdeacion({
         areaRef.current?.focus();
         return;
       }
-      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: null, texto: limpio, ...destino, ...eleccion }));
+      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: null, texto: limpio, ...destino, ...eleccion, pantalla }));
     } else if ((modo === "revision" || modo === "conversar") && ultima) {
       // Hugo decide si es una pregunta (responde) o un cambio concreto (lanza otra versión).
       if (!limpio) {
@@ -212,7 +213,7 @@ export function AgenteIdeacion({
         areaRef.current?.focus();
         return;
       }
-      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: ultima.id, texto: limpio, ...destino, ...eleccion }));
+      ejecutar(limpio, () => escribirAHugo({ proyectoId, ideacionId: ultima.id, texto: limpio, ...destino, ...eleccion, pantalla }));
     } else if (modo === "preguntas" && ultima?.preguntas) {
       const preguntas = ultima.preguntas;
       const sinElegir = preguntas.filter((p) => !elecciones[p.id]);
@@ -257,7 +258,7 @@ export function AgenteIdeacion({
   const hero = completo && vacio && modo !== "cerrado";
   const elegirOpcion = (mensaje: string) => {
     if (pendiente || (sobreIdea === null && modo !== "idear")) return;
-    ejecutar(mensaje, () => escribirAHugo({ proyectoId, ideacionId: sobreIdea, texto: mensaje, ...destino, ...eleccion }), false);
+    ejecutar(mensaje, () => escribirAHugo({ proyectoId, ideacionId: sobreIdea, texto: mensaje, ...destino, ...eleccion, pantalla }), false);
   };
 
   const deshacer = (ideacionId: string, mensajeId: string) => {
@@ -334,6 +335,7 @@ export function AgenteIdeacion({
               <EntradaHilo
                 key={item.id}
                 item={item}
+                proyectoId={proyectoId}
                 elecciones={elecciones}
                 respuestasEnVuelo={respuestasEnVuelo}
                 onOpcion={conversa && !pendiente ? elegirOpcion : undefined}

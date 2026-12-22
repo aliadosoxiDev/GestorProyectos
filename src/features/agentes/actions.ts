@@ -46,7 +46,7 @@ async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloI
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, fase, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo } = mensajeFaseSchema.parse(input);
+  const { proyectoId, fase, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo, pantalla } = mensajeFaseSchema.parse(input);
 
   if (!(await obtenerEstadoProyecto(proyectoId))) throw new Error("Proyecto no encontrado");
 
@@ -64,7 +64,7 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo");
 
   try {
-    await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo }));
+    await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla }));
   } catch (err) {
     // Sin el evento nadie contesta: Hugo lo dice en el hilo para que no quede esperando.
     await agregarMensajeFase({

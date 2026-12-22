@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { HistoryIcon, LightbulbIcon, Maximize2Icon, Minimize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
@@ -53,12 +53,22 @@ export function PanelHugoProyecto({
   const espacio = useEspacioProyecto();
   const colapsado = espacio?.colapsado ?? false;
   const setColapsado = espacio?.setColapsado;
-  const [pantallaCompleta, setPantallaCompleta] = useState(false);
+  const pantallaCompleta = espacio?.pantallaCompleta ?? false;
+  const setPantallaCompleta = espacio?.setPantallaCompleta;
+  const { documento = null, abrirDocumento, cerrarDocumento } = espacio ?? {};
+  const escritorio = useMemo(
+    () => (abrirDocumento && cerrarDocumento ? { abierto: documento, abrir: abrirDocumento, cerrar: cerrarDocumento } : undefined),
+    [documento, abrirDocumento, cerrarDocumento],
+  );
   // Lo aparte se abre en un llamado de Hugo: cuando una carpeta lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
   const llamado = espacio?.llamado ?? 0;
   const [abierto, setAbierto] = useState<{ que: Aparte; en: number } | null>(null);
   const aparte = abierto?.en === llamado ? abierto.que : null;
-  const alternar = (que: Aparte) => setAbierto(aparte === que ? null : { que, en: llamado });
+  const alternar = (que: Aparte) => {
+    setAbierto(aparte === que ? null : { que, en: llamado });
+    // Al lado del hilo, el documento es de la conversación que se deja. En el escritorio se queda.
+    if (pantallaCompleta) cerrarDocumento?.();
+  };
 
   useEffect(() => {
     if (!pantallaCompleta) return;
@@ -72,11 +82,11 @@ export function PanelHugoProyecto({
       ) {
         return;
       }
-      setPantallaCompleta(false);
+      setPantallaCompleta?.(false);
     };
     window.addEventListener("keydown", alTecla);
     return () => window.removeEventListener("keydown", alTecla);
-  }, [pantallaCompleta]);
+  }, [pantallaCompleta, setPantallaCompleta]);
 
   return (
     <aside
@@ -148,7 +158,7 @@ export function PanelHugoProyecto({
                     variant="ghost"
                     size="icon-sm"
                     className={BOTON_CABECERA}
-                    onClick={() => setPantallaCompleta((v) => !v)}
+                    onClick={() => setPantallaCompleta?.(!pantallaCompleta)}
                     aria-label={pantallaCompleta ? "Salir de pantalla completa" : "Ver en pantalla completa"}
                     aria-pressed={pantallaCompleta}
                   />
@@ -182,7 +192,7 @@ export function PanelHugoProyecto({
         </div>
 
         {/* Los hilos no se desmontan al mirar lo aparte: una respuesta en curso sigue llegando. */}
-        <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} claveContexto={`${etapa}:${aparte ?? "hilos"}`}>
+        <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} escritorio={escritorio}>
           <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
             <div className={cn("flex min-h-0 flex-1 flex-col", aparte && "hidden")}>{children}</div>
             {aparte === "idea" && <div className="flex min-h-0 flex-1 flex-col">{hilosIdea}</div>}

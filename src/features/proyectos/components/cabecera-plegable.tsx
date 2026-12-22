@@ -388,8 +388,9 @@ export function CabeceraPlegable({
       className="group/cabecera sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm transition-shadow duration-200 data-[plegada=true]:shadow-[0_1px_12px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#101622]/95 dark:data-[plegada=true]:shadow-[0_1px_14px_rgb(0_0_0/0.35)]"
     >
       <div ref={marcoRef} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-4">
-        <div ref={filaRef} className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-1 items-start gap-x-3 sm:gap-x-3.5">
+        <div ref={filaRef} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          {/* Con el escritorio angosto los botones bajan de línea: si no, le quitan todo el ancho al título. */}
+          <div className="flex min-w-0 flex-1 basis-72 items-start gap-x-3 sm:gap-x-3.5">
             {icono && <span className="flex h-7 w-7 shrink-0 items-center justify-center">{icono}</span>}
             <div className="min-w-0 flex-1">
               <div ref={tituloZonaRef} className="relative overflow-hidden">
@@ -412,7 +413,7 @@ export function CabeceraPlegable({
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-x-2">
+          <div className="ml-auto flex shrink-0 items-center gap-x-2">
             {acciones}
             <button
               type="button"

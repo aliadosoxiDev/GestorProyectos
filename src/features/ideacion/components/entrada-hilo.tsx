@@ -12,13 +12,19 @@ import { resumenTrabajo, type ItemHilo } from "../hilo";
 import { PREGUNTA_NOTA } from "../domain/preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "@/features/conversaciones/trabajo-hilo";
 import { BurbujaEquipo, CHIP, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
+import type { UbicacionEscritorio } from "@/features/proyectos/domain/escritorio";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
+
+/** Lo que Hugo propone, cambia o valida en Ideación se ve en la ficha. */
+const FICHA: UbicacionEscritorio[] = [{ carpeta: "idea", pieza: "ficha" }];
 
 /** Destacado como el negrito de Markdown en las respuestas del chat. */
 const DESTACADO = "font-semibold text-slate-900 dark:text-slate-50";
 
 export function EntradaHilo({
   item,
+  proyectoId,
   elecciones,
   respuestasEnVuelo,
   onElegir,
@@ -27,6 +33,7 @@ export function EntradaHilo({
   rutaEstructurar,
 }: {
   item: ItemHilo;
+  proyectoId: string;
   elecciones: Record<string, string>;
   /** Lo que se está enviando a las preguntas abiertas, para mostrarlo ya respondido. */
   respuestasEnVuelo: RespuestaIdea[] | null;
@@ -161,6 +168,7 @@ export function EntradaHilo({
             ) : (
               <p>Te propongo resolver primero las observaciones graves. Dime qué cambiar, pregúntame lo que quieras o apruébala si ya lo tienes resuelto.</p>
             ))}
+          <AccesosEscritorio proyectoId={proyectoId} lugares={FICHA} />
         </MensajeHugo>
       );
     }
@@ -226,6 +234,9 @@ export function EntradaHilo({
               deshecha={item.deshecha}
               onDeshacer={item.deshacible && item.ideacionId && onDeshacer ? () => onDeshacer(item.ideacionId!, mensaje.id) : undefined}
             />
+          )}
+          {(mensaje.validacion || (mensaje.edicion && mensaje.edicion.length > 0 && !item.deshecha)) && (
+            <AccesosEscritorio proyectoId={proyectoId} lugares={FICHA} />
           )}
           {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-0.5">

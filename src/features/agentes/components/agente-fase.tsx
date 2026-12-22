@@ -17,11 +17,13 @@ import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
-import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
+import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
+import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
+import { accesosDelMensaje } from "../domain/accesos";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa } from "../etapa";
 import { NOMBRE_AGENTE, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
@@ -89,6 +91,7 @@ export function AgenteFase({
     return f === "estructuracion" || f === "formulacion" ? f : fase;
   };
   const vistaPrevia = useVistaPreviaHugo();
+  const pantalla = usePantallaProyecto();
   const [elegido, setElegido] = useState<string | null>(null);
   const activoId = elegido ?? principal?.id ?? null;
   const existente = hilos.find((h) => h.id === activoId);
@@ -96,7 +99,7 @@ export function AgenteFase({
   const abrirHilo = (id: string | null) => {
     setElegido(id);
     setError(null);
-    vistaPrevia?.cerrar();
+    if (vistaPrevia?.lugar === "lado") vistaPrevia.cerrar();
   };
 
   const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
@@ -182,7 +185,7 @@ export function AgenteFase({
     ejecutar(
       limpio,
       () =>
-        escribirAHugoEnFase({ proyectoId, fase: faseDe(activoId), hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente }),
+        escribirAHugoEnFase({ proyectoId, fase: faseDe(activoId), hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente, pantalla }),
       limpiar,
     );
   };
@@ -275,6 +278,7 @@ export function AgenteFase({
               <EntradaHiloFase
                 key={item.id}
                 item={item}
+                proyectoId={proyectoId}
                 usuarioId={usuarioId}
                 onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
                 onDeshacer={!cerrado && !pendiente && modo === "conversar" ? deshacer : undefined}
@@ -621,6 +625,7 @@ function Fragmento({ antes, despues }: { antes: string | null; despues: string |
 
 function EntradaHiloFase({
   item,
+  proyectoId,
   usuarioId,
   onOpcion,
   onDeshacer,
@@ -630,6 +635,7 @@ function EntradaHiloFase({
   revisionId,
 }: {
   item: ItemHiloFase;
+  proyectoId: string;
   usuarioId: string;
   onOpcion?: (mensaje: string) => void;
   onDeshacer?: (mensajeId: string) => void;
@@ -681,6 +687,7 @@ function EntradaHiloFase({
             ocupado={confirmando !== null}
           />
         ))}
+      <AccesosEscritorio proyectoId={proyectoId} lugares={accesosDelMensaje(mensaje)} />
       {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {mensaje.opciones.map((o) => (

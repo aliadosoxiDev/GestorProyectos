@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { PanelVistaPrevia } from "@/components/hugo/vista-previa-hugo";
 import { cn } from "@/lib/utils";
 import { useAnchoHugo } from "../hooks/use-ancho-hugo";
 import { useEspacioProyecto, type VistaProyecto } from "./espacio-proyecto";
@@ -14,7 +15,8 @@ const VISTAS: { id: VistaProyecto; titulo: string }[] = [
  * Reparte el proyecto en dos: Hugo a la izquierda y el escritorio a la
  * derecha, con un divisor que se arrastra o se mueve con las flechas. En
  * pantallas angostas se ve uno a la vez, sin desmontar el otro: una respuesta
- * en curso sigue llegando y lo escrito no se pierde.
+ * en curso sigue llegando y lo escrito no se pierde. Un documento de Hugo se
+ * abre encima de la carpeta, que sigue montada debajo con lo que tenga a medias.
  */
 export function MarcoEscritorio({ hugo, children }: { hugo: ReactNode; children: ReactNode }) {
   const marcoRef = useRef<HTMLDivElement>(null);
@@ -22,6 +24,7 @@ export function MarcoEscritorio({ hugo, children }: { hugo: ReactNode; children:
   const vista = espacio?.vista ?? "hugo";
   const colapsado = espacio?.colapsado ?? false;
   const { ancho } = useAnchoHugo();
+  const documento = espacio && !espacio.pantallaCompleta ? espacio.documento : null;
 
   return (
     <div className="-mx-6 -my-8 flex min-h-0 flex-1 flex-col">
@@ -54,7 +57,12 @@ export function MarcoEscritorio({ hugo, children }: { hugo: ReactNode; children:
           {hugo}
         </div>
         {!colapsado && <Divisor marcoRef={marcoRef} />}
-        <div className={cn("scroll-sutil min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto", vista !== "escritorio" && "max-lg:hidden")}>{children}</div>
+        <div className={cn("relative min-h-0 min-w-0 flex-1", vista !== "escritorio" && "max-lg:hidden")}>
+          <div inert={documento !== null} className="scroll-sutil h-full overflow-x-hidden overflow-y-auto">
+            {children}
+          </div>
+          {documento && <PanelVistaPrevia archivo={documento} onCerrar={() => espacio?.cerrarDocumento()} className="absolute inset-0 z-30" />}
+        </div>
       </div>
     </div>
   );

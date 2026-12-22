@@ -6,6 +6,7 @@ import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { Button } from "@/components/ui/button";
 import { CargaDocumento } from "@/components/ui/skeleton";
 import { conVersionVista } from "@/lib/version-vista";
+import { cn } from "@/lib/utils";
 import { CARPETA_ARCHIVO_HUGO, NOMBRE_ARCHIVO_HUGO } from "@/lib/nombre-archivo-hugo";
 
 /** Documento generado por Hugo listo para previsualizar o descargar. */
@@ -81,9 +82,12 @@ export function ultimoArchivoHugo(texto: string): ArchivoVistaPrevia | null {
 }
 
 type ValorVistaPreviaHugo = {
-  /** Solo activo cuando Hugo está en pantalla completa. */
-  habilitado: boolean;
-  /** Archivo actualmente abierto en el panel derecho, o null si está cerrado. */
+  /**
+   * Dónde se abren los documentos: al lado del hilo en pantalla completa o en
+   * el escritorio del proyecto. Null si no hay dónde, y el enlace descarga.
+   */
+  lugar: "lado" | "escritorio" | null;
+  /** Archivo abierto, o null si no hay ninguno. */
   abierto: ArchivoVistaPrevia | null;
   abrir: (archivo: ArchivoVistaPrevia) => void;
   cerrar: () => void;
@@ -98,12 +102,12 @@ export function useVistaPreviaHugo() {
 
 /**
  * Abre o actualiza automáticamente el panel derecho cuando llega un archivo
- * nuevo de Hugo en el turno activo (solo en pantalla completa). No abre
- * archivos que ya estaban en conversaciones cargadas del historial.
+ * nuevo de Hugo en el turno activo (solo en pantalla completa: el escritorio
+ * no cambia sin que la persona lo pida). No abre archivos que ya estaban en conversaciones cargadas del historial.
  */
 export function useAutoVistaPreviaHugo(claveConversacion: string, ultimoTextoAsistente: string | null, activo = true) {
   const vistaPrevia = useVistaPreviaHugo();
-  const habilitado = vistaPrevia?.habilitado ?? false;
+  const alLado = vistaPrevia?.lugar === "lado";
   const abrir = vistaPrevia?.abrir;
   const archivoActual = useMemo(
     () => (ultimoTextoAsistente ? ultimoArchivoHugo(ultimoTextoAsistente) : null),
@@ -122,43 +126,54 @@ export function useAutoVistaPreviaHugo(claveConversacion: string, ultimoTextoAsi
     }
     if (!archivoActual || url === ultimoVistoRef.current.url) return;
     ultimoVistoRef.current.url = url;
-    if (activo && habilitado && abrir) {
+    if (activo && alLado && abrir) {
       abrir(archivoActual);
     }
-  }, [claveConversacion, archivoActual, activo, habilitado, abrir]);
+  }, [claveConversacion, archivoActual, activo, alLado, abrir]);
 }
 
 /**
  * Divide el espacio de Hugo en pantalla completa: conversación a la izquierda
  * y vista previa del documento a la derecha, al estilo de los artefactos de
- * Claude. Fuera de pantalla completa solo renderiza el contenido normal.
+ * Claude. Fuera de pantalla completa solo renderiza el contenido normal, y en
+ * un proyecto los documentos se abren en el escritorio, que los muestra con
+ * `PanelVistaPrevia`.
  */
 export function ProveedorVistaPreviaHugo({
   pantallaCompleta,
   claveContexto = "",
+  escritorio,
   children,
 }: {
   pantallaCompleta: boolean;
   /** Al cambiar (otra conversación, historial o etapa), cierra la vista previa anterior. */
   claveContexto?: string;
+  /** El documento abierto, cuando lo lleva el proyecto: es el mismo al lado del hilo y en el escritorio. */
+  escritorio?: Pick<ValorVistaPreviaHugo, "abierto" | "abrir" | "cerrar">;
   children: ReactNode;
 }) {
   const [seleccion, setSeleccion] = useState<{ clave: string; archivo: ArchivoVistaPrevia } | null>(null);
-  const abierto = pantallaCompleta && seleccion && seleccion.clave === claveContexto ? seleccion.archivo : null;
+  const propio = pantallaCompleta && seleccion && seleccion.clave === claveContexto ? seleccion.archivo : null;
+  const abierto = escritorio ? escritorio.abierto : propio;
+  const alLado = pantallaCompleta ? abierto : null;
 
-  const abrir = useCallback(
+  const abrirPropio = useCallback(
     (archivo: ArchivoVistaPrevia) => {
       setSeleccion({ clave: claveContexto, archivo });
     },
     [claveContexto],
   );
 
-  const cerrar = useCallback(() => {
+  const cerrarPropio = useCallback(() => {
     setSeleccion(null);
   }, []);
 
+  const abrir = escritorio?.abrir ?? abrirPropio;
+  const cerrar = escritorio?.cerrar ?? cerrarPropio;
+  const lugar = pantallaCompleta ? "lado" : escritorio ? "escritorio" : null;
+
   useEffect(() => {
-    if (!abierto) return;
+    if (!alLado) return;
     const alTecla = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (
@@ -172,30 +187,37 @@ export function ProveedorVistaPreviaHugo({
     };
     window.addEventListener("keydown", alTecla);
     return () => window.removeEventListener("keydown", alTecla);
-  }, [abierto, cerrar]);
+  }, [alLado, cerrar]);
 
   const valor = useMemo<ValorVistaPreviaHugo>(
-    () => ({ habilitado: pantallaCompleta, abierto, abrir, cerrar }),
-    [pantallaCompleta, abierto, abrir, cerrar],
+    () => ({ lugar, abierto, abrir, cerrar }),
+    [lugar, abierto, abrir, cerrar],
   );
 
   return (
     <ContextoVistaPreviaHugo.Provider value={valor}>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-        {abierto && <PanelVistaPrevia archivo={abierto} onCerrar={cerrar} />}
+        {alLado && (
+          <PanelVistaPrevia
+            archivo={alLado}
+            onCerrar={cerrar}
+            className="absolute inset-0 z-20 md:static md:w-1/2 md:max-w-3xl md:min-w-[380px] md:shrink-0 md:border-l md:border-slate-200 dark:md:border-white/10"
+          />
+        )}
       </div>
     </ContextoVistaPreviaHugo.Provider>
   );
 }
 
-function PanelVistaPrevia({ archivo, onCerrar }: { archivo: ArchivoVistaPrevia; onCerrar: () => void }) {
+/** Un documento de Hugo con su barra para descargarlo, abrirlo aparte o cerrarlo. Quien lo usa decide dónde va. */
+export function PanelVistaPrevia({ archivo, onCerrar, className }: { archivo: ArchivoVistaPrevia; onCerrar: () => void; className?: string }) {
   const urlVistaActual = archivo.formato === "docx" ? conVersionVista(archivo.urlVista) : archivo.urlVista;
   return (
     <aside
       data-vista-previa-hugo=""
       aria-label={`Vista previa de ${archivo.nombre}`}
-      className="absolute inset-0 z-20 flex min-h-0 flex-col bg-slate-50 md:static md:w-1/2 md:max-w-3xl md:min-w-[380px] md:shrink-0 md:border-l md:border-slate-200 dark:bg-[#11131a] dark:md:border-white/10"
+      className={cn("flex min-h-0 flex-col bg-slate-50 dark:bg-[#11131a]", className)}
     >
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-3 dark:border-white/10 dark:bg-[#141720]">
         <div className="flex min-w-0 items-center gap-2">

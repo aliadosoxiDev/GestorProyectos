@@ -129,6 +129,7 @@ export async function responderEnFase({
   historial,
   documentos = [],
   eleccion,
+  pantalla = "",
   alEscribir,
   alTrabajar,
   abortSignal,
@@ -150,6 +151,8 @@ export async function responderEnFase({
   /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
   documentos?: readonly string[];
   eleccion?: EleccionModelo;
+  /** Lo que la persona tenía abierto en el escritorio, ya como texto (ver `textoPantalla`). */
+  pantalla?: string;
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe lo que Hugo lleva hecho, como frases, cada vez que pide una herramienta. */
@@ -202,6 +205,7 @@ export async function responderEnFase({
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
+  if (pantalla) mensajes.push({ role: "user", content: pantalla });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {

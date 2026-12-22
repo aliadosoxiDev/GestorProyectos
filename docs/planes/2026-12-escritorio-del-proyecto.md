@@ -7,9 +7,9 @@ que ya juntó las herramientas y los hilos, y reemplaza su sección "Artefactos 
 
 Hay un [prototipo navegable](https://claude.ai/artifact/7MtcHirDxkycZHvNcw57Xd) con datos
 inventados y respuestas fijas, privado mientras no se comparta. Daniel aprobó la dirección el 22
-de diciembre. La fase E1 está hecha (ver
+de diciembre. La fase E1 está hecha y de la E2 falta que el escritorio se abra solo (ver
 [Detalle: Hugo y el escritorio](../producto/proyectos.md#detalle-hugo-y-el-escritorio)). Falta
-probarla con el equipo.
+probarlas con el equipo.
 
 ## Por qué
 
@@ -70,14 +70,17 @@ Sin cambios en la base de datos ni en los agentes. Lo que se decidió al hacerla
 el escritorio, cambiar de carpeta no interrumpe una respuesta en curso ni borra lo escrito, y las
 rutas anteriores llegan a su destino.
 
-## Fase E2: Hugo usa el escritorio
+## Fase E2: Hugo usa el escritorio (hecha salvo el punto 2)
+
+El punto 2 espera a ver cómo se usan los accesos: es el que más puede molestar y puede no hacer
+falta. Además de la carpeta se manda el documento abierto, porque la tapa.
 
 1. Una respuesta que cambia o lanza algo trae un acceso a su carpeta. Sale de `accion` y `edicion`
    del mensaje, que ya se guardan, sin pedirle al modelo que escriba rutas.
 2. Al terminar un cambio en el turno activo, el escritorio abre el artefacto y resalta lo que
    cambió. No lo hace con mensajes del historial ni mientras la persona edita un campo.
-3. Los documentos que genera Hugo se abren en el escritorio. Reemplaza la vista previa que hoy
-   solo funciona en pantalla completa (`src/components/hugo/vista-previa-hugo.tsx`).
+3. Los documentos que genera Hugo se abren en el escritorio. En pantalla completa siguen al lado
+   del hilo (`src/components/hugo/vista-previa-hugo.tsx`).
 4. Hugo recibe qué carpeta está abierta, para entender "corrige esto". El identificador se valida
    contra la lista de carpetas en el servidor.
 

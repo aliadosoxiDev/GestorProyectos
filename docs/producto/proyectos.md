@@ -78,6 +78,18 @@ Moverse entre carpetas no cambia de conversación. Cuando el proyecto pasa de Id
 la idea se consultan desde el bombillo en la cabecera de Hugo. Al aprobar la idea, su clasificación
 llega precargada al pasar a Estructuración (ver [Ideación](ideacion.md)).
 
+Cada mensaje a Hugo lleva la carpeta o el documento abierto, y así entiende "corrige esto"
+(`features/proyectos/pantalla.ts`). El servidor solo acepta carpetas de la lista y archivos con la
+forma de los de Hugo. Con Hugo en pantalla completa no se manda la carpeta, porque no se ve.
+
+Una respuesta que cambió o lanzó algo trae un **acceso** a donde se ve
+(`features/agentes/domain/accesos.ts`). Sale de lo que quedó guardado en el mensaje, no de lo que
+escribió el modelo. Lo deshecho, lo que falló y lo que nadie ha confirmado no llevan acceso.
+
+Los documentos que genera Hugo se abren sobre la carpeta al tocarlos, y al cerrarlos la carpeta
+sigue como estaba. En pantalla completa se abren al lado del hilo. El escritorio nunca cambia sin
+que la persona lo pida.
+
 Las rutas anteriores (`/ideacion`, `/estructuracion` y `/formulacion`) redirigen a Idea, Evaluación y
 Documento técnico (`next.config.ts`).
 

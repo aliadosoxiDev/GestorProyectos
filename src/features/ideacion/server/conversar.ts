@@ -167,6 +167,7 @@ export async function responderEnHilo({
   historial,
   anteriores,
   criterios = "",
+  pantalla = "",
   alEscribir,
   alEditar,
   alTrabajar,
@@ -191,6 +192,8 @@ export async function responderEnHilo({
   anteriores: VersionEnCadena[];
   /** Los criterios aprobados de la línea del proyecto, ya como texto para el modelo. */
   criterios?: string;
+  /** Lo que la persona tenía abierto en el escritorio, ya como texto (ver `textoPantalla`). */
+  pantalla?: string;
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe las reescrituras de la ficha a medida que Hugo las hace (acumuladas). */
@@ -290,6 +293,7 @@ export async function responderEnHilo({
   const ultimo = mensajes.at(-1);
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
+  if (pantalla) mensajes.push({ role: "user", content: pantalla });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
     const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`;

@@ -98,6 +98,13 @@ export function carpetaPorId(id: IdCarpeta): CarpetaEscritorio {
   return CARPETAS.find((c) => c.id === id)!;
 }
 
+/** Un lugar del escritorio: una carpeta o lo que hay en ella. */
+export type UbicacionEscritorio = { carpeta: IdCarpeta; pieza?: string };
+
+export function piezaPorId(carpeta: IdCarpeta, pieza: string | undefined): PiezaEscritorio | null {
+  return carpetaPorId(carpeta).piezas.find((p) => p.id === pieza) ?? null;
+}
+
 /** Ruta del escritorio del proyecto, de una carpeta o de lo que hay en ella. */
 export function rutaEscritorio(proyectoId: string, carpeta?: IdCarpeta, pieza?: string) {
   return ["/proyectos", proyectoId, carpeta, pieza].filter(Boolean).join("/");

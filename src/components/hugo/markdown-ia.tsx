@@ -45,7 +45,7 @@ function EnlaceMarkdown(props: ComponentProps<NonNullable<typeof EnlacePorDefect
   const vistaPrevia = useVistaPreviaHugo();
   const archivo = archivoDesdeUrlHugo(typeof props.href === "string" ? props.href : undefined);
 
-  if (archivo && vistaPrevia?.habilitado) {
+  if (archivo && vistaPrevia?.lugar) {
     const activo = vistaPrevia.abierto?.urlDescarga === archivo.urlDescarga;
     return (
       <button
