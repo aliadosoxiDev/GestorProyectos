@@ -76,7 +76,7 @@ describe("textoHistoria", () => {
 
     expect(texto).toContain("Versión 1: «Dotación de sedes rurales»");
     expect(texto).toContain("Pedido con que se ideó: Enfocarse en la zona rural");
-    expect(texto).toContain("Hugo lanzó la versión siguiente desde un hilo con un ajuste.");
+    expect(texto).toContain("Hugo lanzó la versión siguiente desde un chat con un ajuste.");
     // El ajuste lanzado desde un hilo no se repite como revisión.
     expect(texto).not.toContain("El equipo pidió ajustes: Localizar");
     expect(texto).toContain("Versión 2\nEl equipo pidió ajustes: Bajar el alcance");

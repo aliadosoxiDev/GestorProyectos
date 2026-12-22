@@ -81,7 +81,7 @@ export function resumenEstructuracion({
     const { cumplen, evaluables } = cumplimientoDe(evaluacion.resultados);
     const riesgos = evaluacion.riesgos.length;
     const resumen = `${cumplen} de ${evaluables} requisitos cumplen${riesgos > 0 ? `, con ${riesgos} ${riesgos === 1 ? "riesgo" : "riesgos"}` : ""}.${
-      corregidos > 0 ? ` Hugo corrigió ${corregidos} ${corregidos === 1 ? "requisito" : "requisitos"} desde el hilo.` : ""
+      corregidos > 0 ? ` Hugo corrigió ${corregidos} ${corregidos === 1 ? "requisito" : "requisitos"} desde el chat.` : ""
     }`;
     const bloqueo =
       estimadas > 0
@@ -181,7 +181,7 @@ export function resumenFormulacion({
         };
       }
       const resumen = `${formulacion.validacion?.pasa ? "El validador dio el documento por bueno." : "El validador dejó observaciones graves."}${
-        cambiados > 0 ? ` Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
+        cambiados > 0 ? ` Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el chat.` : ""
       }`;
       return {
         texto: `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF en la carpeta Documento técnico.`,
@@ -194,7 +194,7 @@ export function resumenFormulacion({
               resumen,
               bloqueo: dictamenFavorable(formulacion)
                 ? null
-                : { motivo: "Con observaciones graves del validador no se aprueba. Pide los ajustes a Hugo en el hilo.", pedido: PEDIDO_OBSERVACIONES_DOCUMENTO },
+                : { motivo: "Con observaciones graves del validador no se aprueba. Pide los ajustes a Hugo en el chat.", pedido: PEDIDO_OBSERVACIONES_DOCUMENTO },
             }
           : null,
         atajos: editable

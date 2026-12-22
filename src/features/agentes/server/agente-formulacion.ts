@@ -60,7 +60,7 @@ function textoFormulacion(formulacion: ContextoFase["formulacion"], cambiados: s
     );
     if (cambiados.length > 0) {
       lineas.push(
-        `Capítulos cambiados desde el hilo: ${cambiados.map((id) => capituloPorId(id)?.titulo ?? id).join(", ")}.`,
+        `Capítulos cambiados desde el chat: ${cambiados.map((id) => capituloPorId(id)?.titulo ?? id).join(", ")}.`,
       );
     }
   }

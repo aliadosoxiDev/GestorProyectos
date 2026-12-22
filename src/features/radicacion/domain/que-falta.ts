@@ -149,7 +149,7 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
       {
         ...base,
         detalle: "Hugo no ha propuesto la idea del proyecto.",
-        resuelve: "Hugo en Ideación, cuando el equipo le pide la idea en el hilo.",
+        resuelve: "Hugo en Ideación, cuando el equipo le pide la idea en el chat.",
         pedido: "Arma la idea del proyecto con lo que hay en el expediente.",
       },
     ];
@@ -158,7 +158,7 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
     case "aprobada":
       return [];
     case "esperando_respuestas":
-      return [{ ...base, detalle: "Hugo hizo preguntas sobre la idea y espera las respuestas.", resuelve: "El equipo contesta las preguntas en el hilo de Ideación.", pedido: null }];
+      return [{ ...base, detalle: "Hugo hizo preguntas sobre la idea y espera las respuestas.", resuelve: "El equipo contesta las preguntas en el chat de Ideación.", pedido: null }];
     case "pendiente":
     case "investigando":
     case "ideando":
@@ -178,6 +178,6 @@ function pendienteIdea(idea: InsumosQueFalta["idea"]): Pendiente[] {
               pedido: "Resuelve en la ficha las observaciones graves del validador y vuelve a validarla.",
             },
           ]
-        : [{ ...base, detalle: "Falta que una persona apruebe la idea.", resuelve: "Una persona, con Aprobar en el hilo de Ideación.", pedido: null }];
+        : [{ ...base, detalle: "Falta que una persona apruebe la idea.", resuelve: "Una persona, con Aprobar en el chat de Ideación.", pedido: null }];
   }
 }

@@ -23,7 +23,7 @@ export const detenerRespuestaFaseSchema = z.object({
 /** Una respuesta que Hugo le sugiere al equipo para seguir con un clic. */
 export const opcionSugeridaSchema = z.object({
   etiqueta: z.string().describe("Texto corto del botón, de 2 a 6 palabras."),
-  mensaje: z.string().describe("Lo que te manda el equipo al tocarlo, completo y entendible sin leer el hilo."),
+  mensaje: z.string().describe("Lo que te manda el equipo al tocarlo, completo y entendible sin leer el chat."),
 });
 
 /** Deshacer lo que Hugo cambió en su sitio con una respuesta. */

@@ -45,7 +45,7 @@ const BIENVENIDA: Record<FaseAgente, string> = {
 const BIENVENIDA_OTRA_ETAPA =
   "El proyecto no está en esta etapa, pero Hugo tiene todo el proyecto a mano. Pregúntale o pídele un cambio, sea de esta etapa o de otra, y lo hace desde aquí.";
 
-const BIENVENIDA_CERRADO = "El proyecto ya está listo o radicado. Hugo contesta lo que le preguntes, pero no cambia nada desde el hilo.";
+const BIENVENIDA_CERRADO = "El proyecto ya está listo o radicado. Hugo contesta lo que le preguntes, pero no cambia nada desde el chat.";
 
 const PLACEHOLDER: Record<FaseAgente, string> = {
   estructuracion: "Pregúntale a Hugo o pídele que evalúe o arme el presupuesto",
@@ -420,7 +420,7 @@ function Bienvenida({
           grande ? "text-2xl sm:text-3xl" : "mt-3 text-xl",
         )}
       >
-        {hiloAparte ? "Hilo nuevo" : NOMBRE_AGENTE[fase]}
+        {hiloAparte ? "Chat nuevo" : NOMBRE_AGENTE[fase]}
       </h3>
       <p className={cn("text-xs leading-relaxed text-slate-500 dark:text-slate-400", grande ? "max-w-md" : "mt-1.5 max-w-xs")}>
         {cerrado ? BIENVENIDA_CERRADO : deLaEtapa ? BIENVENIDA[fase] : BIENVENIDA_OTRA_ETAPA}

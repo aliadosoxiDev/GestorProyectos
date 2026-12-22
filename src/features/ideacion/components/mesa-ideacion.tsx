@@ -85,7 +85,7 @@ export function MesaIdeacion({
         onAgregarAjuste={enRevision ? agregarAlAjuste : undefined}
         nota={
           editados.length > 0
-            ? `Después de este dictamen Hugo cambió desde el hilo ${enumerar(editados)}. El validador no revisó esos textos.`
+            ? `Después de este dictamen Hugo cambió desde el chat ${enumerar(editados)}. El validador no revisó esos textos.`
             : undefined
         }
       />

@@ -246,7 +246,7 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
     switch (op.operacion) {
       case "reescribir": {
         if (!esCampoEditable(op.campo)) {
-          rechazar(`El campo ${op.campo} no se reescribe desde el hilo.`);
+          rechazar(`El campo ${op.campo} no se reescribe desde el chat.`);
           break;
         }
         const { lista, frase, etiqueta } = CAMPOS_EDITABLES[op.campo];

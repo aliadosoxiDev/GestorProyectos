@@ -98,7 +98,7 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
   const bloques = cadena.map((v, n) => {
     const lineas = [`Versión ${n + 1}${v.nombre ? `: «${v.nombre}»` : ""}`];
     if (v.indicaciones?.trim()) lineas.push(`Pedido con que se ideó: ${recortar(v.indicaciones.trim())}`);
-    if (v.ajustadaDesdeHilo) lineas.push("Hugo lanzó la versión siguiente desde un hilo con un ajuste.");
+    if (v.ajustadaDesdeHilo) lineas.push("Hugo lanzó la versión siguiente desde un chat con un ajuste.");
     else if (v.estado === "rechazada" && v.comentarioRevision?.trim()) {
       lineas.push(`El equipo pidió ajustes: ${recortar(v.comentarioRevision.trim())}`);
     }

@@ -73,7 +73,7 @@ export function MemoriaProyecto({ proyectoId, className }: { proyectoId: string;
       <DialogContent className="max-h-[90dvh]">
         <DialogHeader>
           <DialogTitle>Memoria del proyecto</DialogTitle>
-          <DialogDescription>El equipo comparte estos datos en los hilos de todas las fases. Las consultas privadas quedan fuera.</DialogDescription>
+          <DialogDescription>El equipo comparte estos datos en los chats de todas las fases. Las consultas privadas quedan fuera.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 overflow-y-auto p-4">
           {datos ? (

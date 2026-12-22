@@ -167,7 +167,7 @@ function controlDocumento({ formulacion }: InsumosRadicacion): ControlRadicacion
     });
   }
   if (formulacion.estado !== "aprobada") {
-    return no({ detalle: "Falta que una persona apruebe el documento técnico.", resuelve: "Una persona, con Aprobar documento en el hilo de Formulación." });
+    return no({ detalle: "Falta que una persona apruebe el documento técnico.", resuelve: "Una persona, con Aprobar documento en el chat de Formulación." });
   }
   return { codigo: "documento_tecnico", titulo, cumple: true, detalle: "Aprobado, con el dictamen favorable de su última edición." };
 }
@@ -235,7 +235,7 @@ function controlRequisitos({ evaluacion }: InsumosRadicacion): ControlRadicacion
     });
   }
   if (evaluacion.estado !== "aprobada") {
-    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el hilo de Estructuración.", excepciones });
+    return no({ detalle: "La última revisión de requisitos no está aprobada.", resuelve: "Una persona, con Aprobar en el chat de Estructuración.", excepciones });
   }
   return {
     codigo: "requisitos",

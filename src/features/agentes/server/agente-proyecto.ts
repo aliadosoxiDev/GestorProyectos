@@ -24,7 +24,7 @@ export function instruccionesProyecto(fase: FaseAgente): string {
   const tareas = fase === "estructuracion" ? [TAREAS_ESTRUCTURACION, TAREAS_FORMULACION] : [TAREAS_FORMULACION, TAREAS_ESTRUCTURACION];
   return `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en un proyecto que recorre Ideación, Estructuración (reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos) y Formulación (redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y aprobarlo) hasta quedar listo para radicar.
 
-Tienes el proyecto entero y todas tus herramientas en cualquier hilo. Las etapas son un mapa de lo que falta, no puertas: si en un hilo de Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro hilo. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
+Tienes el proyecto entero y todas tus herramientas en cualquier chat. Las etapas son un mapa de lo que falta, no puertas: si en un chat de Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro chat. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
 
 En cada mensaje decides qué hacer.
 
@@ -38,8 +38,8 @@ function lineaEtapa(fase: FaseAgente, contexto: ContextoFase): string {
   const donde = actual ? `en ${NOMBRE_ETAPA[actual]}` : estado === "ideacion" ? "en Ideación" : `en estado ${estado}`;
   const cerrado = motivoProyectoCerrado(estado);
   return [
-    `Estado del proyecto: ${estado} (${donde}). Este hilo se abrió en ${NOMBRE_ETAPA[fase]}.`,
-    actual && actual !== fase ? `El proyecto ya no está en la etapa del hilo: igual puedes hacer aquí lo que el equipo pida, y el siguiente paso que sugieras es el de ${NOMBRE_ETAPA[actual]}.` : "",
+    `Estado del proyecto: ${estado} (${donde}). Este chat se abrió en ${NOMBRE_ETAPA[fase]}.`,
+    actual && actual !== fase ? `El proyecto ya no está en la etapa del chat: igual puedes hacer aquí lo que el equipo pida, y el siguiente paso que sugieras es el de ${NOMBRE_ETAPA[actual]}.` : "",
     cerrado ? `${cerrado} Contesta, pero no propongas cambios.` : "",
   ]
     .filter(Boolean)

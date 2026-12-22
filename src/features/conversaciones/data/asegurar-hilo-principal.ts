@@ -17,6 +17,6 @@ export async function asegurarHiloPrincipal({ proyectoId, fase, creadoPor }: { p
   const hilo = await db.query.hilos.findFirst({
     where: and(eq(hilos.proyectoId, proyectoId), eq(hilos.fase, fase), eq(hilos.principal, true)),
   });
-  if (!hilo) throw new Error("No se pudo abrir el hilo principal");
+  if (!hilo) throw new Error("No se pudo abrir el chat principal");
   return hilo;
 }

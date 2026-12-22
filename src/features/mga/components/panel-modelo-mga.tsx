@@ -71,7 +71,7 @@ export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyec
           <div className="min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
             <p>
               Versión {fila.version}, actualizada el {formatoFechaCorta(fila.updatedAt)}. Armada con {fuentesTexto(fila.fuentes)}.
-              {editable && " Cambia cualquier texto, vínculo o cifra en su sitio, o pídeselo a Hugo en el hilo."}
+              {editable && " Cambia cualquier texto, vínculo o cifra en su sitio, o pídeselo a Hugo en el chat."}
             </p>
             {versiones.length > 0 && (
               <p className="flex flex-wrap gap-x-3">

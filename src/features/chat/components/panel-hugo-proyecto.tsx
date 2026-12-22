@@ -141,7 +141,7 @@ export function PanelHugoProyecto({
           <div className="flex min-w-0 items-center gap-1">
             <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
             {hilosIdea && (
-              <BotonAparte activo={aparte === "idea"} onClick={() => alternar("idea")} ver="Ver los hilos de la idea">
+              <BotonAparte activo={aparte === "idea"} onClick={() => alternar("idea")} ver="Ver los chats de la idea">
                 <LightbulbIcon aria-hidden />
               </BotonAparte>
             )}
@@ -205,7 +205,7 @@ export function PanelHugoProyecto({
 }
 
 function BotonAparte({ activo, onClick, ver, children }: { activo: boolean; onClick: () => void; ver: string; children: ReactNode }) {
-  const texto = activo ? "Volver a los hilos" : ver;
+  const texto = activo ? "Volver a los chats" : ver;
   return (
     <Tooltip>
       <TooltipTrigger

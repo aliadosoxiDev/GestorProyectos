@@ -71,7 +71,7 @@ export async function redactarDocumento({
     await registrarRevisionFormulacion({
       formulacionId: ultima.id,
       aprobada: false,
-      comentario: indicaciones ?? "Pidió otra versión desde el hilo.",
+      comentario: indicaciones ?? "Pidió otra versión desde el chat.",
       revisorId: iniciadaPor,
     });
   }

@@ -33,6 +33,6 @@ const ESTADOS_CERRADOS: ReadonlySet<EstadoProyecto> = new Set(["listo", "radicad
 export function motivoProyectoCerrado(estado: EstadoProyecto): string | null {
   if (!ESTADOS_CERRADOS.has(estado)) return null;
   return estado === "listo"
-    ? "El proyecto ya está listo para radicar: lo que se radica no cambia desde el hilo."
-    : "El proyecto ya se radicó: lo que se radicó no cambia desde el hilo.";
+    ? "El proyecto ya está listo para radicar: lo que se radica no cambia desde el chat."
+    : "El proyecto ya se radicó: lo que se radicó no cambia desde el chat.";
 }

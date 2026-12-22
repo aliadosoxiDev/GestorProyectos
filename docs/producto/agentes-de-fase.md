@@ -9,6 +9,9 @@ en `features/agentes/`.
 
 ## El hilo
 
+En pantalla y en lo que escribe Hugo, los hilos se llaman **chats** ("Chats del equipo", "Nuevo
+chat", "Chat principal"). En el código, la base de datos y esta documentación siguen siendo hilos.
+
 - Estructuración y Formulación comparten **los hilos del proyecto**: las dos muestran la
   misma lista en el selector de arriba del panel (`SelectorHilos`), con el hilo principal de la
   etapa en que va el proyecto primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.

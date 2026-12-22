@@ -35,7 +35,7 @@ const PLACEHOLDER: Record<Exclude<ModoCompositor, "cerrado">, string> = {
   trabajando: "Hugo está trabajando en la idea",
   pensando: "Hugo está contestando",
   preguntas: "Responde con tus palabras o elige opciones arriba",
-  preguntas_en_otro_hilo: "Hugo espera tus respuestas en otro hilo",
+  preguntas_en_otro_hilo: "Hugo espera tus respuestas en otro chat",
   revision: "Pregúntale a Hugo o dile qué cambiar",
   conversar: "Pregúntale a Hugo o dile qué cambiar",
 };
@@ -113,7 +113,7 @@ export function AgenteIdeacion({
   const lanzandoVersion = ajusteEnCamino(mensajes, ultima?.id);
   // Si Hugo trabaja en la idea desde otro hilo, aquí se avisa dónde.
   const corridaAparte = ultima && !corridaEnHilo(ultima, hilo) ? (hilos.find((h) => h.id === ultima.hiloId) ?? principal) : undefined;
-  const tituloAparte = corridaAparte?.titulo ?? TITULO_HILO_PRINCIPAL;
+  const tituloAparte = corridaAparte && !corridaAparte.principal ? corridaAparte.titulo : TITULO_HILO_PRINCIPAL;
 
   const [texto, setTexto] = useState("");
   const [elecciones, setElecciones] = useState<Record<string, string>>({});
@@ -361,7 +361,7 @@ export function AgenteIdeacion({
 
       {modo === "cerrado" ? (
         <p className="border-t border-slate-200/80 px-4 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
-          Etapa cerrada. El hilo queda como registro de lo que se pidió y lo que hizo Hugo.
+          Etapa cerrada. El chat queda como registro de lo que se pidió y lo que hizo Hugo.
           {seguirEn && (
             <>
               {" "}
@@ -448,7 +448,7 @@ export function AgenteIdeacion({
                   onClick={() => abrirHilo(corridaAparte.principal ? null : corridaAparte.id)}
                   className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300"
                 >
-                  Ir al hilo
+                  Ir al chat
                 </button>
               </p>
             )}
@@ -528,13 +528,13 @@ function Bienvenida({
           grande ? "text-2xl sm:text-3xl" : "mt-3 text-xl",
         )}
       >
-        {hiloAparte ? "Hilo nuevo" : "Agente ideador"}
+        {hiloAparte ? "Chat nuevo" : "Agente ideador"}
       </h3>
       <p className={cn("text-xs leading-relaxed text-slate-500 dark:text-slate-400", grande ? "max-w-md" : "mt-1.5 max-w-xs")}>
         {!editable
           ? "Este proyecto no pasó por el agente de ideación."
           : hiloAparte
-            ? "Pregúntale a Hugo, pídele que busque un dato o que cambie algo puntual de la ficha. Lo que hablen queda en este hilo y todo el equipo lo ve."
+            ? "Pregúntale a Hugo, pídele que busque un dato o que cambie algo puntual de la ficha. Lo que hablen queda en este chat y todo el equipo lo ve."
             : "Pregúntale por el expediente o la norma antes de idear. Al pulsar Idear investiga el territorio, arma el perfil MGA en la carpeta Idea y lo pasa por el validador, con lo que escribas como indicaciones."}
       </p>
     </div>

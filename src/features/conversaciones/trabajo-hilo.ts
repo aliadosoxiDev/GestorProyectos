@@ -113,7 +113,7 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
       case "pagina":
         return `Leyó ${trabajo.paginas.find((x) => claveUrl(x.url) === claveUrl(p.url))?.titulo ?? p.url}`;
       case "hilos":
-        return `Buscó en otros hilos «${p.consulta}»`;
+        return `Buscó en otros chats «${p.consulta}»`;
       case "biblioteca":
         return `Buscó en la biblioteca «${p.consulta}»`;
       case "referencia":
@@ -160,7 +160,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     enExpediente > 0 ? `${enExpediente} ${enExpediente === 1 ? "búsqueda" : "búsquedas"} en el expediente` : null,
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
-    hilos > 0 ? `${hilos} ${hilos === 1 ? "búsqueda" : "búsquedas"} en otros hilos` : null,
+    hilos > 0 ? `${hilos} ${hilos === 1 ? "búsqueda" : "búsquedas"} en otros chats` : null,
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,

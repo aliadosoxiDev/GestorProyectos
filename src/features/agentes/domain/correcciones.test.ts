@@ -43,7 +43,7 @@ describe("corregirCifras", () => {
 
   it("lo que dijo el equipo queda como del equipo y puede cambiar lo que el equipo escribió", () => {
     const { anotadas } = corregirCifras(presupuesto, [{ clave: "precio:p2", valor: 950_000, dichoPorEquipo: true, motivo: "Paula dio el precio nuevo." }], opciones);
-    expect(anotadas[0]).toMatchObject({ valorAntes: 900_000, antes: delEquipo, fuente: { origen: "equipo", referencia: "Lo dijo el equipo en el hilo. Paula dio el precio nuevo." } });
+    expect(anotadas[0]).toMatchObject({ valorAntes: 900_000, antes: delEquipo, fuente: { origen: "equipo", referencia: "Lo dijo el equipo en el chat. Paula dio el precio nuevo." } });
   });
 
   it("no cambia sin fuente, no pisa lo del equipo con un documento y no repite el valor", () => {

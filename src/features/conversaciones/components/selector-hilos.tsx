@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
+import { TITULO_HILO_PRINCIPAL, tituloVisible } from "@/features/conversaciones/hilos";
 
 /** Hoy se lee la hora. Antes, el día. */
 function cuando(fecha: Date) {
@@ -52,7 +52,7 @@ export function SelectorHilos({
   if (hilos.length === 0 && !hiloNuevo) return null;
 
   const activo = hilos.find((h) => h.id === activoId);
-  const titulo = hiloNuevo ? "Hilo nuevo" : (activo?.titulo ?? TITULO_HILO_PRINCIPAL);
+  const titulo = hiloNuevo ? "Chat nuevo" : activo ? tituloVisible(activo) : TITULO_HILO_PRINCIPAL;
   const otroOcupado = hilos.some((h) => h.id !== activoId && ocupados.has(h.id));
 
   return (
@@ -63,7 +63,7 @@ export function SelectorHilos({
             render={
               <button
                 type="button"
-                aria-label="Cambiar de hilo"
+                aria-label="Cambiar de chat"
                 className="flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
               />
             }
@@ -71,16 +71,16 @@ export function SelectorHilos({
             <MessagesSquare size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
             <span className="truncate">{titulo}</span>
             {otroOcupado && (
-              <span aria-label="Hugo contesta en otro hilo" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
+              <span aria-label="Hugo contesta en otro chat" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
             )}
             <ChevronDown size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Hilos del equipo</DropdownMenuLabel>
+              <DropdownMenuLabel>Chats del equipo</DropdownMenuLabel>
               {hilos.map((h) => (
                 <DropdownMenuItem key={h.id} onClick={() => onAbrir(h.id)} className="gap-2">
-                  <span className="min-w-0 flex-1 truncate">{h.titulo}</span>
+                  <span className="min-w-0 flex-1 truncate">{tituloVisible(h)}</span>
                   {etiqueta?.(h) && <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">{etiqueta(h)}</span>}
                   {ocupados.has(h.id) && (
                     <span aria-label="Hugo está contestando" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
@@ -101,7 +101,7 @@ export function SelectorHilos({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onNuevo} disabled={hiloNuevo}>
                   <Plus size={13} aria-hidden />
-                  Nuevo hilo
+                  Nuevo chat
                 </DropdownMenuItem>
               </>
             )}
@@ -117,7 +117,7 @@ export function SelectorHilos({
           className="h-7 shrink-0 gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
         >
           <MessageSquarePlus className="size-3.5" aria-hidden />
-          <span>Nuevo hilo</span>
+          <span>Nuevo chat</span>
         </Button>
       )}
     </div>

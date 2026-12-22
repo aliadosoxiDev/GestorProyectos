@@ -78,7 +78,7 @@ export function corregirCifras(
       etiqueta: cifra.etiqueta,
       antes: cifra.fuente,
       ...(cifra.valor !== null && { valorAntes: cifra.valor }),
-      fuente: porEquipo ? { origen: "equipo", referencia: `Lo dijo el equipo en el hilo. ${referencia}`, fecha } : { origen: "expediente", referencia, fecha },
+      fuente: porEquipo ? { origen: "equipo", referencia: `Lo dijo el equipo en el chat. ${referencia}`, fecha } : { origen: "expediente", referencia, fecha },
     });
   }
   return { anotadas, rechazadas };

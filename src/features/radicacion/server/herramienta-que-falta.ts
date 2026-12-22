@@ -7,7 +7,7 @@ import { NOMBRE_ETAPA_PENDIENTE, queFalta } from "../domain/que-falta";
 /** Cómo usan los agentes `queFalta`: va en las instrucciones de cada uno. */
 export const REGLA_QUE_FALTA =
   "Cuando el equipo pregunte qué falta, qué sigue o si el proyecto ya se puede radicar, usa queFalta: trae lo pendiente del proyecto entero, en el orden de las etapas, con su motivo y con quién lo resuelve y con qué. No lo deduzcas de memoria. " +
-  "Cierra tus respuestas con el siguiente paso cuando haya uno claro: el primer pendiente de queFalta. Si lo resuelve una herramienta de otra etapa, dile al equipo que se lo pida a Hugo en el hilo de esa etapa. Si lo resuelve una persona (aprobar, confirmar una cifra, declarar listo): si tienes la herramienta para proponerlo, propónlo y la persona lo confirma en la tarjeta. Si no, dile dónde está el botón: tú no lo haces.";
+  "Cierra tus respuestas con el siguiente paso cuando haya uno claro: el primer pendiente de queFalta. Si lo resuelve una herramienta de otra etapa, dile al equipo que se lo pida a Hugo en el chat de esa etapa. Si lo resuelve una persona (aprobar, confirmar una cifra, declarar listo): si tienes la herramienta para proponerlo, propónlo y la persona lo confirma en la tarjeta. Si no, dile dónde está el botón: tú no lo haces.";
 
 /**
  * Lo pendiente del proyecto con su motivo y con quién lo resuelve, leído en el

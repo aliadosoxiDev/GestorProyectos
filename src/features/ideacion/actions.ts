@@ -51,7 +51,7 @@ async function resolverHilo({
   if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase: "ideacion", creadoPor: usuarioId })).id;
   if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase: "ideacion", titulo: tituloDeHilo(texto), creadoPor: usuarioId });
   const hilo = await obtenerHilo(hiloId);
-  if (hilo?.proyectoId !== proyectoId || hilo.fase !== "ideacion") throw new Error("Ese hilo no es de este proyecto");
+  if (hilo?.proyectoId !== proyectoId || hilo.fase !== "ideacion") throw new Error("Ese chat no es de este proyecto");
   return hilo.id;
 }
 
@@ -269,7 +269,7 @@ export async function escribirAHugo(input: z.input<typeof mensajeIdeaSchema>) {
     ideacionId,
     mensaje: { id: mensajeId, de: "equipo", texto, en: new Date().toISOString(), autor: usuario.id, ajuste: null },
   });
-  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo o la idea ya no admite mensajes");
+  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este chat o la idea ya no admite mensajes");
 
   try {
     await inngest.send(ideacionMensaje.create({ ideacionId, proyectoId, hiloId, mensajeId, modelo, esfuerzo, pantalla }));

@@ -25,7 +25,7 @@ export function ConsultasAnteriores({ proyectoId, pantallaCompleta }: { proyecto
       <div className="flex min-h-0 flex-1 flex-col">
         <p className="flex items-start gap-x-1.5 border-b border-slate-100 px-4 py-2.5 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
           <LockIcon className="mt-0.5 size-3 shrink-0" aria-hidden />
-          <span>Tus consultas anteriores en este proyecto. Solo tú las ves y quedan de solo lectura. Para seguir, escríbele a Hugo en un hilo.</span>
+          <span>Tus consultas anteriores en este proyecto. Solo tú las ves y quedan de solo lectura. Para seguir, escríbele a Hugo en un chat.</span>
         </p>
         <HistorialChat
           proyectoId={proyectoId}

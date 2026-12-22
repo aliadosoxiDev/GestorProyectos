@@ -113,6 +113,6 @@ describe("frasesDeTrabajo y resumenTrabajoMensaje", () => {
 
 it("distingue la búsqueda en hilos de una consulta externa", () => {
   const pasos = pasosDeLlamadas([{ toolName: "buscarHilos", input: { consulta: "población" } }]);
-  expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Buscó en otros hilos «población»"]);
-  expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("1 búsqueda en otros hilos");
+  expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Buscó en otros chats «población»"]);
+  expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("1 búsqueda en otros chats");
 });

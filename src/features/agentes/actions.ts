@@ -34,7 +34,7 @@ async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloI
   if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase, creadoPor: usuarioId })).id;
   if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase, titulo: tituloDeHilo(texto), creadoPor: usuarioId });
   const hilo = await obtenerHilo(hiloId);
-  if (hilo?.proyectoId !== proyectoId || hilo.fase !== fase) throw new Error("Ese hilo no es de este proyecto");
+  if (hilo?.proyectoId !== proyectoId || hilo.fase !== fase) throw new Error("Ese chat no es de este proyecto");
   return hilo.id;
 }
 
@@ -61,7 +61,7 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
     autor: usuario.id,
     respondeA: null,
   });
-  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este hilo");
+  if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este chat");
 
   try {
     await inngest.send(faseMensaje.create({ proyectoId, fase, hiloId, mensajeId, modelo, esfuerzo, pantalla }));
