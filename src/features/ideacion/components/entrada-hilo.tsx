@@ -131,7 +131,7 @@ export function EntradaHilo({
       return (
         <MensajeHugo>
           <p>
-            Propuse <span className={DESTACADO}>{item.nombre}</span>. El perfil está en el panel izquierdo.
+            Propuse <span className={DESTACADO}>{item.nombre}</span>. El perfil está en la carpeta Idea.
           </p>
           <p className="flex items-start gap-1.5">
             {item.validacion.pasa ? (

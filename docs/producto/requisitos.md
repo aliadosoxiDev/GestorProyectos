@@ -70,7 +70,7 @@ caracteres. Queda en `excepciones_radicacion` con quién la registró y cuándo.
 ## Observaciones de la radicación
 
 Cuando la ART o el ministerio devuelven un proyecto radicado, el equipo registra cada observación en
-**Observaciones de la radicación**, en la página de Formulación: quién la deja, la entidad, la
+**Observaciones de la radicación**, en la carpeta Radicación: quién la deja, la entidad, la
 fecha en que llegó, el plazo para responder si lo dieron y el texto. Quedan en
 `observaciones_radicacion`.
 

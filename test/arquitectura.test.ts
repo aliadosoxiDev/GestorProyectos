@@ -108,6 +108,10 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // sensibilidad, financiación y regionalización, calculados con el modelo y el
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
+  // El escritorio del proyecto: en qué va cada carpeta, con las reglas de la
+  // feature dueña de su contenido. Solo lee, y ninguna feature depende de esta:
+  // las carpetas y sus rutas están en proyectos.
+  escritorio: ["certificados", "elegibilidad", "evaluacion-economica", "evaluaciones", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion"],
 };
 
 /**

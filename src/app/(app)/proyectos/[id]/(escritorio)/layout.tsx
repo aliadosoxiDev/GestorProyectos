@@ -8,7 +8,7 @@ import { cambiosVigentes } from "@/features/agentes/domain/edicion";
 import { FASES_AGENTE, motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { resultadosEnEtapa } from "@/features/evaluaciones/domain/exigencia";
-import { PanelLateralHugo } from "@/features/chat/components/panel-lateral-hugo";
+import { PanelHugoProyecto } from "@/features/chat/components/panel-hugo-proyecto";
 import { listarConversaciones } from "@/features/chat/data/listar-conversaciones";
 import { modelosElegibles } from "@/lib/ai/modelos-elegibles";
 import { evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
@@ -16,9 +16,8 @@ import { aprobarIdea } from "@/features/formatos/actions";
 import { AvisoFormatosFallidos } from "@/features/formatos/components/aviso-formatos-fallidos";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
-import { listarFormatos } from "@/features/formatos/data/listar-formatos";
+import { listarFormatosPagina, obtenerFormulacionPagina } from "@/features/escritorio/server/consultas-pagina";
 import { formatosArrancando, formatosEnProceso } from "@/features/formatos/domain/estados";
-import { obtenerUltimaFormulacion } from "@/features/formulacion/data/obtener-ultima-formulacion";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
 import { listarHilos } from "@/features/conversaciones/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
@@ -26,16 +25,19 @@ import { listarMensajesHilos } from "@/features/ideacion/data/listar-mensajes-hi
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import { cifrasEstimadas } from "@/features/presupuesto/domain/estimados";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
-import { BarraEtapas } from "@/features/proyectos/components/barra-etapas";
+import { AvanceEtapas } from "@/features/proyectos/components/avance-etapas";
+import { MarcoEscritorio } from "@/features/proyectos/components/marco-escritorio";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
-import { etapaDe, rutaEtapa } from "@/features/proyectos/domain/etapas";
+import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
+import { etapaDe } from "@/features/proyectos/domain/etapas";
 import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
 import { requireUser } from "@/lib/auth";
 
 /**
- * Marco común a las etapas del proyecto: el artefacto vivo a la izquierda y un
- * único panel de Hugo a la derecha adaptado a la etapa visible.
+ * Marco del proyecto: los hilos con Hugo a la izquierda y el escritorio, con
+ * sus carpetas, a la derecha. Qué hilos se ven depende del estado del proyecto
+ * y no de la carpeta abierta.
  */
 async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proyectos/[id]">["params"]; children: React.ReactNode }) {
   const usuario = await requireUser();
@@ -60,8 +62,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     listarIdeaciones(id),
     listarHilos(id, "ideacion"),
     listarMensajesHilos(id),
-    listarFormatos(id),
-    obtenerUltimaFormulacion(id),
+    listarFormatosPagina(id),
+    obtenerFormulacionPagina(id),
     obtenerPresupuesto(id),
     // Estructuración y Formulación comparten los hilos: un solo Hugo con todas sus herramientas.
     listarHilos(id, FASES_AGENTE),
@@ -85,7 +87,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
   // Pasada la ideación, Hugo sigue en los hilos del proyecto.
   const actual = etapaDe(proyecto.estado);
-  const seguirEn = enIdeacion ? undefined : { etapa: actual.titulo, href: rutaEtapa(proyecto.id, actual.id) };
+  const rutaFormatos = rutaEscritorio(proyecto.id, "idea", "formatos");
 
   const etapaEstructuracion = resumenEstructuracion({
     // Lo que falta de un requisito que todavía no se exige no cuenta en contra.
@@ -108,76 +110,71 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const accionFormatos =
     enIdeacion && ideacion?.estado === "aprobada" ? (
       formatosEnCurso ? (
-        <EstadoFormatosHugo terminados={formatosTerminados} total={formatos.length} />
+        <EstadoFormatosHugo href={rutaFormatos} terminados={formatosTerminados} total={formatos.length} />
       ) : formatos.length === 0 ? (
         <LlenarFormatos proyectoId={proyecto.id} />
       ) : !formatosCompletados ? (
-        // Solo avisa y lleva al paso de formatos: relanzar todo desde aquí rehacía también los que ya estaban listos.
+        // Solo avisa y lleva a los formatos: relanzar todo desde aquí rehacía también los que ya estaban listos.
         <AvisoFormatosFallidos
           fallidos={formatos.filter((f) => f.estado !== "listo").length}
-          href={`${rutaEtapa(proyecto.id, "ideacion")}#formatos`}
+          href={rutaFormatos}
         />
       ) : undefined
     ) : undefined;
 
+  const hilosIdea = (
+    <AgenteIdeacion
+      proyectoId={proyecto.id}
+      ideaciones={ideaciones}
+      hilos={hilos}
+      mensajes={mensajes}
+      usuarioId={usuario.id}
+      editable={enIdeacion}
+      accionFormatos={accionFormatos}
+      onAprobar={aprobarIdea}
+      modelos={modelos}
+      seguirEn={enIdeacion ? undefined : actual.titulo}
+    />
+  );
+
   return (
     <EspacioProyectoProvider>
-      <div className="flex flex-col gap-8 lg:-mx-6 lg:-my-8 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
-        <div className="scroll-sutil min-w-0 flex-1 lg:overflow-y-auto">
-          <FichaProyecto proyecto={proyecto} pie={<BarraEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
-          <div className="mx-auto w-full max-w-5xl pt-6 lg:px-6 lg:pb-10">{children}</div>
-        </div>
-        <PanelLateralHugo
-          key={proyecto.id}
-          proyectoId={proyecto.id}
-          tieneConsultas={consultas.length > 0}
-          slotIdeacion={
-            <AgenteIdeacion
-              proyectoId={proyecto.id}
-              ideaciones={ideaciones}
-              hilos={hilos}
-              mensajes={mensajes}
-              usuarioId={usuario.id}
-              editable={enIdeacion}
-              accionFormatos={accionFormatos}
-              onAprobar={aprobarIdea}
-              modelos={modelos}
-              seguirEn={seguirEn}
-            />
-          }
-          slotEstructuracion={
-            <AgenteFase
-              proyectoId={proyecto.id}
-              fase="estructuracion"
-              hilos={hilosProyecto}
-              mensajes={mensajesProyecto}
-              usuarioId={usuario.id}
-              deLaEtapa={enEstructuracion}
-              cerrado={cerrado}
-              modelos={modelos}
-              etapa={etapaEstructuracion}
-            />
-          }
-          slotFormulacion={
-            <AgenteFase
-              proyectoId={proyecto.id}
-              fase="formulacion"
-              hilos={hilosProyecto}
-              mensajes={mensajesProyecto}
-              usuarioId={usuario.id}
-              deLaEtapa={enFormulacion}
-              cerrado={cerrado}
-              modelos={modelos}
-              etapa={etapaFormulacion}
-            />
-          }
-        />
-      </div>
+      <MarcoEscritorio
+        hugo={
+          <PanelHugoProyecto
+            key={proyecto.id}
+            proyectoId={proyecto.id}
+            etapa={actual.id}
+            tieneConsultas={consultas.length > 0}
+            hilosIdea={!enIdeacion && hilos.length > 0 ? hilosIdea : undefined}
+          >
+            {actual.id === "ideacion" ? (
+              hilosIdea
+            ) : (
+              <AgenteFase
+                key={actual.id}
+                proyectoId={proyecto.id}
+                fase={actual.id}
+                hilos={hilosProyecto}
+                mensajes={mensajesProyecto}
+                usuarioId={usuario.id}
+                deLaEtapa={enEstructuracion || enFormulacion}
+                cerrado={cerrado}
+                modelos={modelos}
+                etapa={actual.id === "estructuracion" ? etapaEstructuracion : etapaFormulacion}
+              />
+            )}
+          </PanelHugoProyecto>
+        }
+      >
+        <FichaProyecto proyecto={proyecto} pie={<AvanceEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />
+        <div className="mx-auto w-full max-w-5xl px-6 pt-6 pb-10">{children}</div>
+      </MarcoEscritorio>
     </EspacioProyectoProvider>
   );
 }
 
-export default function EtapasLayout({ params, children }: LayoutProps<"/proyectos/[id]">) {
+export default function EscritorioLayout({ params, children }: LayoutProps<"/proyectos/[id]">) {
   return (
     <Suspense fallback={<CargaProyecto />}>
       <MarcoProyecto params={params}>{children}</MarcoProyecto>

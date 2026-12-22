@@ -30,7 +30,7 @@ expediente se evalúa contra el catálogo de la modalidad, la opción y la fase
 Para pasar de Ideación a Estructuración hace falta la idea aprobada. Desde el tablero, el aviso
 del proyecto o el hilo de Hugo se abre el asistente con los datos ya cargados
 (`/proyectos/[id]/estructurar`) y la clasificación de la idea precargada. Sin idea aprobada esa
-página vuelve a Ideación, y el servidor no guarda el cambio (`actualizarProyecto` en `data/`). Tampoco
+página vuelve a la ficha de la idea, y el servidor no guarda el cambio (`actualizarProyecto` en `data/`). Tampoco
 lo hace desde el tablero ni evalúa un proyecto sin clasificación (`pasaPorAsistente` en
 `estados.ts` y `solicitarEvaluacion`).
 
@@ -40,26 +40,46 @@ presenta ante la entidad nacional. Por eso no se llama solo "fase" en la app.
 Pendiente, sin estado propio hasta que exista el agente validador: la validación final antes de
 radicar y la espera de soportes que se piden a la entidad beneficiaria.
 
-## Detalle por etapas
+## Detalle: Hugo y el escritorio
 
-El detalle del proyecto tiene una página por etapa: `/proyectos/[id]/ideacion`,
-`/estructuracion` y `/formulacion` (`features/proyectos/domain/etapas.ts`). Comparten un layout con la
-ficha, la barra de etapas y Hugo a la derecha, así que la conversación sigue abierta al cambiar
-de etapa. `/proyectos/[id]` lleva a la etapa en que va el proyecto.
+El detalle (`/proyectos/[id]`) se reparte en dos (`features/proyectos/components/marco-escritorio.tsx`):
+los hilos con Hugo a la izquierda y el **escritorio** a la derecha. El divisor se arrastra o se mueve
+con las flechas, y cada navegador recuerda el ancho. En pantallas angostas se ve uno a la vez: abrir
+una carpeta muestra el escritorio y llamar a Hugo muestra el hilo.
 
-| Etapa | Estados | Qué se trabaja |
+El escritorio organiza el proyecto en carpetas por tema (`features/proyectos/domain/escritorio.ts`),
+cada una con su ruta. Son vistas de los datos: nada se guarda ni se mueve entre ellas.
+
+| Carpeta | Ruta | Qué tiene |
 |---|---|---|
-| Ideación | `ideacion` | La idea del proyecto con el agente de ideación y el validador, y el expediente |
-| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Evaluar el expediente contra los requisitos y la revisión humana |
-| Formulación | `en_formulacion` y los posteriores | El documento técnico (aún sin agente) y el plazo de revisión al radicar |
+| Idea | `idea` | Ficha, elegibilidad y formatos |
+| Expediente | `expediente` | Soportes y carpeta de Drive |
+| MGA | `mga` | Modelo, evaluación económica y afectaciones (OxI-R) |
+| Presupuesto y cronograma | `presupuesto` | Presupuesto y cronograma |
+| Certificados | `certificados` | Paquete de la entidad territorial |
+| Evaluación | `evaluacion` | Requisitos y revisión del equipo |
+| Documento técnico | `documento` | Documento y PDF |
+| Radicación | `radicacion` | Controles y observaciones |
 
-La idea se arma con el agente de ideación (ver [Ideación](ideacion.md)) y, al aprobarla, su
-clasificación llega precargada al pasar a Estructuración.
+Cada carpeta dice en qué va, primero lo que hay que atender y luego lo que está en curso
+(`features/escritorio/`). La de una etapa que no ha llegado se puede abrir y dice qué falta para
+empezar.
 
-Las etapas ya recorridas se pueden abrir para consultar lo que se hizo. Las siguientes a la actual
-están bloqueadas y su URL lleva a la etapa actual. El expediente se ve en las tres: se arma en
-Ideación, pero en Estructuración se completa con lo que pida la evaluación. Cada etapa tendrá su
-agente experto: Ideación ya tiene el suyo, las demás usan el mismo Hugo.
+La **etapa** decide con qué hilos se habla, no qué se puede ver. La cabecera la muestra como línea
+de avance, junto a la ruta de la carpeta abierta (`features/proyectos/domain/etapas.ts`):
+
+| Etapa | Estados | Hilos |
+|---|---|---|
+| Ideación | `ideacion` | Los del ideador |
+| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Los del proyecto |
+| Formulación | `en_formulacion` y los posteriores | Los del proyecto |
+
+Moverse entre carpetas no cambia de conversación. Cuando el proyecto pasa de Ideación, los hilos de
+la idea se consultan desde el bombillo en la cabecera de Hugo. Al aprobar la idea, su clasificación
+llega precargada al pasar a Estructuración (ver [Ideación](ideacion.md)).
+
+Las rutas anteriores (`/ideacion`, `/estructuracion` y `/formulacion`) redirigen a Idea, Evaluación y
+Documento técnico (`next.config.ts`).
 
 ## Quién es quién en la ficha
 

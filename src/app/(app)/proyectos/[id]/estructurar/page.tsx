@@ -11,14 +11,15 @@ import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprob
 import { AsistenteProyecto } from "@/features/proyectos/components/asistente-proyecto";
 import { datosParaEstructurar } from "@/features/proyectos/components/asistente/formulario";
 import { obtenerProyecto } from "@/features/proyectos/data/obtener-proyecto";
+import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Pasar a estructuración" };
 
 /**
  * Abre el asistente sobre un proyecto en ideación para completar la
- * clasificación normativa. Sin idea aprobada vuelve a Ideación: ninguna etapa
- * se salta.
+ * clasificación normativa. Sin idea aprobada vuelve a la ficha de la idea: ninguna
+ * etapa se salta.
  */
 async function Estructurar({ params }: { params: PageProps<"/proyectos/[id]/estructurar">["params"] }) {
   await requireUser();
@@ -28,7 +29,7 @@ async function Estructurar({ params }: { params: PageProps<"/proyectos/[id]/estr
   const [proyecto, idea] = await Promise.all([obtenerProyecto(id), obtenerIdeaAprobada(id)]);
   if (!proyecto) notFound();
   if (proyecto.estado !== "ideacion") redirect(`/proyectos/${id}`);
-  if (!idea) redirect(`/proyectos/${id}/ideacion`);
+  if (!idea) redirect(rutaEscritorio(id, "idea", "ficha"));
 
   // Lo que el equipo no eligió se completa con la clasificación de la idea aprobada.
   const base = datosParaEstructurar(proyecto);

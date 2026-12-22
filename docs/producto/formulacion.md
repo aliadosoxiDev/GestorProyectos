@@ -8,8 +8,8 @@ fuentes, pero los datos que el expediente no trae quedan como *por confirmar*.
 
 ## Flujo
 
-1. En la página de Formulación (`/proyectos/[id]/formulacion`), *Redactar con Hugo*, o desde el
-   hilo del *Agente formulador* en el panel derecho, donde Hugo lanza la redacción con las
+1. En la carpeta Documento técnico (`/proyectos/[id]/documento`), *Redactar con Hugo*, o desde el
+   hilo del *Agente formulador* en el panel de Hugo, donde Hugo lanza la redacción con las
    indicaciones que acuerde con el equipo (ver [Agentes de Estructuración y
    Formulación](agentes-de-fase.md)). Solo en estado `en_formulacion` y con una sola formulación
    corriendo por proyecto.

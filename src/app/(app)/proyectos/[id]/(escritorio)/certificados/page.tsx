@@ -52,7 +52,7 @@ async function Certificados({ params }: { params: PageProps<"/proyectos/[id]/cer
 
 export default function CertificadosPage(props: PageProps<"/proyectos/[id]/certificados">) {
   return (
-    <Suspense fallback={<CargaEtapa etapa="ideacion" />}>
+    <Suspense fallback={<CargaEtapa />}>
       <Certificados params={props.params} />
     </Suspense>
   );

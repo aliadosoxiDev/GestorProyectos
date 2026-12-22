@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
     "/api/chat": ["src/lib/documentos/aliados.png", "src/lib/documentos/smp.png"],
   },
   partialPrefetching: true,
+  // Las páginas por etapa pasaron a ser carpetas del escritorio del proyecto.
+  redirects: async () => [
+    { source: "/proyectos/:id/ideacion", destination: "/proyectos/:id/idea", permanent: false },
+    { source: "/proyectos/:id/estructuracion", destination: "/proyectos/:id/evaluacion", permanent: false },
+    { source: "/proyectos/:id/formulacion", destination: "/proyectos/:id/documento", permanent: false },
+  ],
   turbopack: {
     rules: {
       "*.css": {

@@ -1,6 +1,6 @@
 # Certificados de la entidad territorial: Hugo arma el paquete con el expediente
 
-La pestaña **Certificados** del proyecto (`/proyectos/[id]/certificados`) reúne el paquete de
+La carpeta **Certificados** del proyecto (`/proyectos/[id]/certificados`) reúne el paquete de
 documentos que firman la gobernación o la alcaldía, sus secretarías, los alcaldes y las autoridades
 étnicas para radicar ante la ART, con el anexo que todos comparten y las solicitudes de cotización
 del estudio de mercado. No depende de la etapa: Hugo los redacta con lo que haya en el expediente,

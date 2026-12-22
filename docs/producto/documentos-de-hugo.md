@@ -42,6 +42,6 @@ guardado no se pueden editar: Hugo los vuelve a generar.
 ## Adjuntar desde el compositor
 
 El + del compositor de Hugo (Ideación, Estructuración y Formulación) ofrece **Adjuntar al
-expediente**: los archivos se suben al expediente igual que desde su pestaña (versiones, huella
+expediente**: los archivos se suben al expediente igual que desde su carpeta (versiones, huella
 y extracción de texto) y el mensaje los nombra («Adjunté al expediente: …») para que Hugo los use.
 El código está en `features/proyectos/components/expediente/adjuntar-al-expediente.tsx`.

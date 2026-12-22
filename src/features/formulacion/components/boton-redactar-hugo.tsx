@@ -6,7 +6,7 @@ import { BOTON_AGENTE, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
 import { solicitarFormulacion } from "../actions";
 
-/** Disparo directo de la redacción desde la columna central de Formulación. */
+/** Disparo directo de la redacción desde la carpeta Documento técnico. */
 export function BotonRedactarHugo({ proyectoId }: { proyectoId: string }) {
   const espacio = useEspacioProyecto();
   const [pendiente, iniciar] = useTransition();

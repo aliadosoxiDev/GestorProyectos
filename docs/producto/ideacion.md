@@ -9,8 +9,8 @@ se pasa a Estructuración.
 
 ## Flujo
 
-1. En la página de Ideación (`/proyectos/[id]/ideacion`), el equipo le escribe a Hugo en la
-   pestaña *Agente ideador* del panel derecho, o envía sin texto para idear con la ficha. Solo en
+1. En Ideación, el equipo le escribe a Hugo en el hilo del *Agente ideador*, a la izquierda del
+   escritorio, o envía sin texto para idear con la ficha. Solo en
    estado `ideacion` y con una sola ideación corriendo por proyecto. Ver [El hilo del agente](#el-hilo-del-agente).
 2. La función de Inngest `idear-proyecto` (`inngest/functions/idear-proyecto.ts`):
    - **Investiga** el territorio en internet (`features/ideacion/server/investigar.ts`): la
@@ -119,7 +119,7 @@ se pasa a Estructuración.
 
 ## El hilo del agente
 
-La pestaña *Agente ideador* es un hilo, no un formulario por estado
+El *Agente ideador* es un hilo, no un formulario por estado
 (`features/ideacion/components/agente-ideacion.tsx`, armado en `features/ideacion/hilo.ts`). Reúne
 en orden lo que pidió cada persona, lo que hizo Hugo, sus preguntas, la idea que propuso con el
 dictamen del validador, cada revisión y lo que se habló. Así queda la trazabilidad de lo pedido y lo

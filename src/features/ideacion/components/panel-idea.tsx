@@ -21,7 +21,7 @@ const SUGERENCIAS_INICIO = [
 ] as const;
 
 /**
- * Vista de lectura del perfil de idea en la columna izquierda, con lanzamiento
+ * Vista de lectura del perfil de idea en la carpeta Idea, con lanzamiento
  * directo de la ideación bajo la línea visual de Hugo.
  */
 export function PanelIdea({

@@ -5,16 +5,17 @@ export type IdEtapa = "ideacion" | "estructuracion" | "formulacion";
 export type Etapa = {
   id: IdEtapa;
   titulo: string;
-  /** Qué se trabaja en la etapa, para la barra del detalle. */
+  /** Qué se trabaja en la etapa, para la línea de avance. */
   descripcion: string;
   /** Estados del proyecto que caen en la etapa. */
   estados: readonly EstadoProyecto[];
 };
 
 /**
- * Etapas del detalle del proyecto, cada una con su página y, más adelante, su
- * agente experto. Lo que pasa después de formular (listo, radicado, aprobado,
- * rechazado) se sigue viendo en formulación mientras no tenga página propia.
+ * Etapas del proyecto. Deciden con qué hilos habla el equipo y se ven como
+ * línea de avance: lo que se trabaja está en las carpetas (`escritorio.ts`).
+ * Lo que pasa después de formular (listo, radicado, aprobado, rechazado) sigue
+ * en formulación.
  */
 export const ETAPAS: readonly Etapa[] = [
   {
@@ -40,12 +41,6 @@ export const ETAPAS: readonly Etapa[] = [
 /** Etapa en que va un proyecto según su estado. */
 export const etapaDe = (estado: EstadoProyecto): Etapa => ETAPAS.find((e) => e.estados.includes(estado)) ?? ETAPAS[0];
 
-/** Una etapa posterior a la actual todavía no se puede abrir. */
+/** Si el proyecto ya llegó a una etapa o la pasó. */
 export const etapaAlcanzada = (etapa: IdEtapa, estado: EstadoProyecto) =>
   ETAPAS.findIndex((e) => e.id === etapa) <= ETAPAS.indexOf(etapaDe(estado));
-
-/** Ruta del detalle en una etapa. */
-export const rutaEtapa = (proyectoId: string, etapa: IdEtapa) => `/proyectos/${proyectoId}/${etapa}`;
-
-/** Ruta del detalle en la etapa en que va el proyecto. */
-export const rutaProyecto = (proyecto: { id: string; estado: EstadoProyecto }) => rutaEtapa(proyecto.id, etapaDe(proyecto.estado).id);

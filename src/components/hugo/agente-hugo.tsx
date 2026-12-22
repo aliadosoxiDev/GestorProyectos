@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Piezas comunes de los agentes de etapa (ideador, evaluador, formulador) en el panel derecho de Hugo. */
+/** Piezas comunes de los agentes de etapa (ideador, evaluador, formulador) en el panel de Hugo. */
 
 /** Botones de los agentes: la acción principal, la secundaria, aprobar y la discreta. */
 export const BOTON_AGENTE = {

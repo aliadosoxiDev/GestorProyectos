@@ -179,7 +179,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
    - guarda un veredicto por requisito, riesgos y borrador de carta a la entidad,
    - **se pausa** hasta que alguien apruebe o rechace (`evaluacion/revisada`).
 
-3. *Hugo*: un panel a la derecha del detalle con los hilos del proyecto. Todo el equipo los ve,
+3. *Hugo*: un panel a la izquierda del detalle, junto al escritorio con las carpetas del proyecto, con los hilos del proyecto. Todo el equipo los ve,
    Hugo contesta en vivo desde Inngest, lee el expediente con herramientas y cambia el proyecto
    desde ahí (ver `docs/producto/agentes-de-fase.md`). En la página de inicio, el chat de cartera
    sobre todos los proyectos (ver `docs/decisiones/2026-12-chat-en-route-handler.md`).

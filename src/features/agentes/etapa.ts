@@ -184,7 +184,7 @@ export function resumenFormulacion({
         cambiados > 0 ? ` Hugo cambió ${cambiados} ${cambiados === 1 ? "capítulo" : "capítulos"} desde el hilo.` : ""
       }`;
       return {
-        texto: `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF a la izquierda.`,
+        texto: `${resumen} Revisa la edición ${formulacion.pdfDeEdicion + 1} del PDF en la carpeta Documento técnico.`,
         trabajando: false,
         revision: editable
           ? {

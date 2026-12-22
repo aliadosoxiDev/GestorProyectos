@@ -1,6 +1,6 @@
 # Agentes de Estructuración y Formulación: hilos con Hugo
 
-En Estructuración y Formulación el panel derecho de Hugo funciona igual que el del ideador: el
+En Estructuración y Formulación el panel de Hugo funciona igual que el del ideador: el
 *Agente evaluador* y el *Agente formulador* son hilos de conversación, no tarjetas con un botón y
 pasos fijos. El equipo le pregunta a Hugo, le pide que busque o lea algo, que cambie un capítulo o
 corrija un requisito en su sitio, y que lance la evaluación, el presupuesto o la redacción del
@@ -9,10 +9,10 @@ en `features/agentes/`.
 
 ## El hilo
 
-- Estructuración y Formulación comparten **los hilos del proyecto**: las dos páginas muestran la
+- Estructuración y Formulación comparten **los hilos del proyecto**: las dos muestran la
   misma lista en el selector de arriba del panel (`SelectorHilos`), con el hilo principal de la
-  etapa que se ve primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.
-  Un hilo nuevo queda en la etapa de la página. Cada hilo contesta con la etapa en que se abrió, que
+  etapa en que va el proyecto primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.
+  Un hilo nuevo queda en la etapa del proyecto. Cada hilo contesta con la etapa en que se abrió, que
   solo decide qué contexto lee Hugo primero. Los hilos son del equipo: todos los ven y escriben en
   ellos. Van en la tabla `hilos` con su fase y sus mensajes en `mensajes_fase`, aparte de
   `mensajes_hilo` porque no cuelgan de una versión de la idea.

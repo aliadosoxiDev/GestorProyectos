@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
-import { HistoryIcon, Maximize2Icon, Minimize2Icon, PanelRightCloseIcon, PanelRightOpenIcon } from "lucide-react";
+import { HistoryIcon, LightbulbIcon, Maximize2Icon, Minimize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ProveedorVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
@@ -24,45 +23,42 @@ const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
 const BOTON_CABECERA =
   "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
 
-function etapaDesdeRuta(pathname: string): IdEtapa {
-  if (pathname.endsWith("/estructuracion")) return "estructuracion";
-  if (pathname.endsWith("/formulacion")) return "formulacion";
-  return "ideacion";
-}
+/** Lo que tapa a los hilos del proyecto: los de la idea ya cerrada o las consultas de antes. */
+type Aparte = "idea" | "consultas";
 
 /**
- * El panel de Hugo en las etapas del proyecto: los hilos del proyecto, con
- * Hugo y todas sus herramientas. La etapa que se ve decide qué hilos muestra
- * (los del ideador en Ideación, los del proyecto en Estructuración y
- * Formulación). El historial abre las consultas anteriores de la persona, de
- * solo lectura.
+ * El panel de Hugo del proyecto: los hilos de la etapa en que va, con Hugo y
+ * todas sus herramientas. No depende de la carpeta abierta, así que moverse
+ * por el escritorio no cambia de conversación. Desde la cabecera se consultan,
+ * de solo lectura, los hilos de la idea cuando el proyecto ya avanzó y las
+ * consultas anteriores de la persona.
  */
-export function PanelLateralHugo({
+export function PanelHugoProyecto({
   proyectoId,
+  etapa,
   tieneConsultas,
-  slotIdeacion,
-  slotEstructuracion,
-  slotFormulacion,
+  hilosIdea,
+  children,
 }: {
   proyectoId: string;
-  /** La persona tiene consultas de cuando había chat de Consultas: se ve el botón del historial. */
+  /** La etapa en que va el proyecto. */
+  etapa: IdEtapa;
+  /** La persona tiene conversaciones del antiguo chat de Consultas en el proyecto. */
   tieneConsultas: boolean;
-  slotIdeacion: ReactNode;
-  slotEstructuracion: ReactNode;
-  slotFormulacion: ReactNode;
+  /** Los hilos de Ideación, solo cuando el proyecto ya pasó de esa etapa. */
+  hilosIdea?: ReactNode;
+  /** Los hilos con que se trabaja ahora. */
+  children: ReactNode;
 }) {
-  const pathname = usePathname();
-  const etapa = etapaDesdeRuta(pathname);
   const espacio = useEspacioProyecto();
   const colapsado = espacio?.colapsado ?? false;
   const setColapsado = espacio?.setColapsado;
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
-  // Las consultas se abren en un llamado de Hugo: cuando el artefacto lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
+  // Lo aparte se abre en un llamado de Hugo: cuando una carpeta lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
   const llamado = espacio?.llamado ?? 0;
-  const [consultasEn, setConsultasEn] = useState<number | null>(null);
-  const consultas = consultasEn === llamado;
-
-  const slot = etapa === "ideacion" ? slotIdeacion : etapa === "estructuracion" ? slotEstructuracion : slotFormulacion;
+  const [abierto, setAbierto] = useState<{ que: Aparte; en: number } | null>(null);
+  const aparte = abierto?.en === llamado ? abierto.que : null;
+  const alternar = (que: Aparte) => setAbierto(aparte === que ? null : { que, en: llamado });
 
   useEffect(() => {
     if (!pantallaCompleta) return;
@@ -86,8 +82,8 @@ export function PanelLateralHugo({
     <aside
       id="panel-hugo"
       className={cn(
-        "shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white transition-[width] duration-200 lg:h-auto lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l dark:border-white/10 dark:bg-[#0d0e12]",
-        colapsado ? "h-[38rem] lg:w-13" : "h-[38rem] lg:w-[24rem] xl:w-[27rem] 2xl:w-[29rem]",
+        "h-full overflow-hidden bg-white dark:bg-[#0d0e12]",
+        colapsado && "lg:border-r lg:border-slate-200 lg:dark:border-white/10",
       )}
     >
       {colapsado && (
@@ -101,7 +97,7 @@ export function PanelLateralHugo({
               aria-label="Abrir panel de Hugo"
               title="Abrir panel de Hugo"
             >
-              <PanelRightOpenIcon />
+              <PanelLeftOpenIcon />
             </Button>
             <button
               type="button"
@@ -134,29 +130,15 @@ export function PanelLateralHugo({
           </h2>
           <div className="flex min-w-0 items-center gap-1">
             <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
+            {hilosIdea && (
+              <BotonAparte activo={aparte === "idea"} onClick={() => alternar("idea")} ver="Ver los hilos de la idea">
+                <LightbulbIcon aria-hidden />
+              </BotonAparte>
+            )}
             {tieneConsultas && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className={cn(
-                        BOTON_CABECERA,
-                        consultas && "bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white",
-                      )}
-                      onClick={() => setConsultasEn(consultas ? null : llamado)}
-                      aria-label={consultas ? "Volver a los hilos" : "Ver tus consultas anteriores"}
-                      aria-pressed={consultas}
-                    />
-                  }
-                >
-                  <HistoryIcon aria-hidden />
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  {consultas ? "Volver a los hilos" : "Tus consultas anteriores"}
-                </TooltipContent>
-              </Tooltip>
+              <BotonAparte activo={aparte === "consultas"} onClick={() => alternar("consultas")} ver="Ver tus consultas anteriores">
+                <HistoryIcon aria-hidden />
+              </BotonAparte>
             )}
             <span aria-hidden className="mx-1 h-4 w-px bg-slate-200 dark:bg-white/15" />
             <Tooltip>
@@ -191,7 +173,7 @@ export function PanelLateralHugo({
                     />
                   }
                 >
-                  <PanelRightCloseIcon aria-hidden />
+                  <PanelLeftCloseIcon aria-hidden />
                 </TooltipTrigger>
                 <TooltipContent side="bottom">Ocultar panel</TooltipContent>
               </Tooltip>
@@ -199,16 +181,38 @@ export function PanelLateralHugo({
           </div>
         </div>
 
-        {/* Los hilos no se desmontan al mirar las consultas: una respuesta en curso sigue llegando. */}
-        <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} claveContexto={`${etapa}:${consultas ? "consultas" : "hilos"}`}>
-          <div className={cn("flex min-h-0 flex-1 flex-col", consultas && "hidden")}>
-            <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
-              {slot}
-            </ProveedorCabeceraHugo>
-          </div>
-          {consultas && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
+        {/* Los hilos no se desmontan al mirar lo aparte: una respuesta en curso sigue llegando. */}
+        <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} claveContexto={`${etapa}:${aparte ?? "hilos"}`}>
+          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
+            <div className={cn("flex min-h-0 flex-1 flex-col", aparte && "hidden")}>{children}</div>
+            {aparte === "idea" && <div className="flex min-h-0 flex-1 flex-col">{hilosIdea}</div>}
+          </ProveedorCabeceraHugo>
+          {aparte === "consultas" && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
         </ProveedorVistaPreviaHugo>
       </section>
     </aside>
+  );
+}
+
+function BotonAparte({ activo, onClick, ver, children }: { activo: boolean; onClick: () => void; ver: string; children: ReactNode }) {
+  const texto = activo ? "Volver a los hilos" : ver;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={cn(BOTON_CABECERA, activo && "bg-slate-100 text-slate-900 dark:bg-white/10 dark:text-white")}
+            onClick={onClick}
+            aria-label={texto}
+            aria-pressed={activo}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{texto}</TooltipContent>
+    </Tooltip>
   );
 }

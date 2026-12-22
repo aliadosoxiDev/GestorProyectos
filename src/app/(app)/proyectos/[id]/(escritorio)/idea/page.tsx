@@ -1,0 +1,25 @@
+import { Suspense } from "react";
+import { CargaCuadricula } from "@/features/escritorio/components/cuadricula-escritorio";
+import { VistaCarpeta } from "@/features/escritorio/components/vista-carpeta";
+import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
+import { obtenerPiezas } from "@/features/escritorio/server/obtener-estados";
+import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
+import { requireUser } from "@/lib/auth";
+
+export const metadata = { title: "Idea" };
+
+/** La carpeta de la idea: ficha, elegibilidad y formatos. */
+async function Carpeta({ params }: { params: PageProps<"/proyectos/[id]/idea">["params"] }) {
+  await requireUser();
+  const proyecto = await cargarProyecto(params);
+  const piezas = motivoSinEmpezar("idea", proyecto.estado) ? [] : await obtenerPiezas(proyecto, carpetaPorId("idea"));
+  return <VistaCarpeta proyecto={proyecto} id="idea" piezas={piezas} />;
+}
+
+export default function PaginaCarpeta(props: PageProps<"/proyectos/[id]/idea">) {
+  return (
+    <Suspense fallback={<CargaCuadricula />}>
+      <Carpeta params={props.params} />
+    </Suspense>
+  );
+}

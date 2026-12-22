@@ -1,7 +1,9 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ubicacionEn } from "../domain/escritorio";
 
 // Recorrido del gesto (en píxeles de rueda o toque) que consume la cabecera.
 // El detalle se oculta primero; luego el título completo hace cross-fade limpio
@@ -29,7 +31,8 @@ function contenedorConScroll(elemento: HTMLElement) {
  * Cabecera fija arriba que se pliega con el gesto de desplazamiento o con el botón
  * de alternar. En la transición, el detalle se desvanece y colapsa primero; luego
  * el título expandido hace un fundido cruzado hacia el título de una línea con
- * elipsis real, sin recortar texto a la mitad en ningún fotograma.
+ * elipsis real, sin recortar texto a la mitad en ningún fotograma. Dentro de una
+ * carpeta empieza plegada, para dejarle el espacio a lo que se abrió.
  */
 export function CabeceraPlegable({
   icono,
@@ -47,7 +50,7 @@ export function CabeceraPlegable({
   tituloCompacto: string;
   acciones: ReactNode;
   detalle: ReactNode;
-  /** Va debajo de todo y no se pliega, p. ej. la barra de etapas. */
+  /** Va debajo de todo y no se pliega, p. ej. la ruta y el avance. */
   pie?: ReactNode;
 }) {
   const cabeceraRef = useRef<HTMLElement>(null);
@@ -59,7 +62,9 @@ export function CabeceraPlegable({
   const detalleRef = useRef<HTMLDivElement>(null);
   const detalleContenidoRef = useRef<HTMLDivElement>(null);
   const alternarRef = useRef<(() => void) | null>(null);
+  const plegarRef = useRef<((plegar: boolean) => void) | null>(null);
   const [plegada, setPlegada] = useState(false);
+  const enCarpeta = ubicacionEn(usePathname()).carpeta !== null;
 
   useEffect(() => {
     const cabecera = cabeceraRef.current;
@@ -250,6 +255,13 @@ export function CabeceraPlegable({
       programar();
     };
 
+    plegarRef.current = (plegar) => {
+      window.clearTimeout(temporizadorAsentar);
+      detenerVigiliaSubida();
+      destino = plegar ? RECORRIDO : 0;
+      programar();
+    };
+
     const consumir = (delta: number, evento: Event) => {
       scroller ??= contenedorConScroll(cabecera);
       if (!scroller || !delta || !evento.cancelable || document.body.hasAttribute("data-scroll-locked")) return;
@@ -360,14 +372,20 @@ export function CabeceraPlegable({
       observador.disconnect();
       limpiarCanal();
       alternarRef.current = null;
+      plegarRef.current = null;
     };
   }, []);
+
+  // Después del efecto que arma el pliegue: también vale al abrir una carpeta por su enlace.
+  useEffect(() => {
+    plegarRef.current?.(enCarpeta);
+  }, [enCarpeta]);
 
   return (
     <header
       ref={cabeceraRef}
       data-plegada="false"
-      className="group/cabecera sticky top-0 z-20 -mx-6 -mt-8 border-b border-slate-200 bg-white/95 backdrop-blur-sm transition-shadow duration-200 data-[plegada=true]:shadow-[0_1px_12px_rgb(15_23_42/0.06)] lg:m-0 dark:border-white/10 dark:bg-[#101622]/95 dark:data-[plegada=true]:shadow-[0_1px_14px_rgb(0_0_0/0.35)]"
+      className="group/cabecera sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-sm transition-shadow duration-200 data-[plegada=true]:shadow-[0_1px_12px_rgb(15_23_42/0.06)] dark:border-white/10 dark:bg-[#101622]/95 dark:data-[plegada=true]:shadow-[0_1px_14px_rgb(0_0_0/0.35)]"
     >
       <div ref={marcoRef} className="mx-auto w-full max-w-5xl px-6 pt-5 pb-4">
         <div ref={filaRef} className="flex items-start justify-between gap-4">

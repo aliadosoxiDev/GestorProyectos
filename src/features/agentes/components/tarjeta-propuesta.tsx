@@ -8,9 +8,9 @@ import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { esCompromiso, esperaConfirmacion, TARJETA_PROPUESTA } from "../domain/propuestas";
 
 const HECHA: Record<AccionMensajeFase["tipo"], string> = {
-  evaluar: "Se lanzó la evaluación del expediente. El resultado aparece a la izquierda al terminar.",
-  armar_presupuesto: "Se lanzó el armado del presupuesto y el cronograma. Se ven a la izquierda al terminar.",
-  redactar: "Se lanzó la redacción del documento técnico. El PDF aparece a la izquierda al terminar.",
+  evaluar: "Se lanzó la evaluación del expediente. El resultado aparece en la carpeta Evaluación al terminar.",
+  armar_presupuesto: "Se lanzó el armado del presupuesto y el cronograma. Se ven en su carpeta al terminar.",
+  redactar: "Se lanzó la redacción del documento técnico. El PDF aparece en la carpeta Documento técnico al terminar.",
   aprobar_evaluacion: "La evaluación quedó aprobada y el proyecto pasó a Formulación.",
   aprobar_documento: "El documento técnico quedó aprobado.",
   declarar_listo: "El proyecto quedó listo para radicar.",

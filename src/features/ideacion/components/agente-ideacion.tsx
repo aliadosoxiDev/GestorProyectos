@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, Loader2, MessagesSquare, Sparkles } from "lucide-react";
 import type { Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
@@ -47,7 +46,7 @@ const esfuerzoInicial = (esfuerzos: readonly Esfuerzo[]) =>
   esfuerzos.includes(ESFUERZO_IDEADOR) ? ESFUERZO_IDEADOR : esfuerzoPorDefecto(esfuerzos);
 
 /**
- * Agente ideador en el panel derecho de Hugo, como un hilo: lo que pidió el
+ * Agente ideador en el panel de Hugo, como un hilo: lo que pidió el
  * equipo, lo que hizo Hugo (búsquedas, lecturas, validaciones) y lo que
  * propuso, en orden. Un solo compositor abajo: lo que se escribe le pregunta
  * a Hugo, pide ajustes o responde sus preguntas según el momento, y antes de
@@ -78,8 +77,8 @@ export function AgenteIdeacion({
   onAprobar?: (input: { ideacionId: string; comentario?: string | null }) => Promise<unknown>;
   /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
   modelos: OpcionModelo[];
-  /** Con la ideación cerrada, la etapa donde se sigue hablando con Hugo. */
-  seguirEn?: { etapa: string; href: string };
+  /** Con la ideación cerrada, el nombre de la etapa donde se sigue hablando con Hugo. */
+  seguirEn?: string;
 }) {
   // El hilo abierto: null es el principal, que existe desde el primer envío. Un
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
@@ -134,8 +133,9 @@ export function AgenteIdeacion({
   const eleccion = { modelo, esfuerzo: esfuerzoVigente };
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Lo que se envía desde el perfil de la izquierda o con **Pedirle a Hugo** llega al compositor.
-  const registrarReceptor = useEspacioProyecto()?.registrarReceptorAjustes;
+  // Lo que se envía desde la ficha o con **Pedirle a Hugo** llega al compositor.
+  const espacio = useEspacioProyecto();
+  const registrarReceptor = espacio?.registrarReceptorAjustes;
   useEffect(() => {
     if (!registrarReceptor || !editable) return;
     registrarReceptor((entrante) => {
@@ -245,9 +245,6 @@ export function AgenteIdeacion({
       } else {
         await revisarIdea({ ideacionId: ultima.id, aprobada: true, comentario: nota || null });
       }
-      requestAnimationFrame(() => {
-        document.getElementById("formatos")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
     });
   };
 
@@ -366,9 +363,13 @@ export function AgenteIdeacion({
           {seguirEn && (
             <>
               {" "}
-              <Link href={seguirEn.href} className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white">
-                Seguir con Hugo en {seguirEn.etapa}
-              </Link>
+              <button
+                type="button"
+                onClick={() => espacio?.abrirPanelHugo()}
+                className="cursor-pointer font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
+              >
+                Seguir con Hugo en {seguirEn}
+              </button>
             </>
           )}
         </p>
@@ -532,7 +533,7 @@ function Bienvenida({
           ? "Este proyecto no pasó por el agente de ideación."
           : hiloAparte
             ? "Pregúntale a Hugo, pídele que busque un dato o que cambie algo puntual de la ficha. Lo que hablen queda en este hilo y todo el equipo lo ve."
-            : "Pregúntale por el expediente o la norma antes de idear. Al pulsar Idear investiga el territorio, arma el perfil MGA en el panel izquierdo y lo pasa por el validador, con lo que escribas como indicaciones."}
+            : "Pregúntale por el expediente o la norma antes de idear. Al pulsar Idear investiga el territorio, arma el perfil MGA en la carpeta Idea y lo pasa por el validador, con lo que escribas como indicaciones."}
       </p>
     </div>
   );

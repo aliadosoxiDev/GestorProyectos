@@ -1,12 +1,18 @@
 "use client";
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { cn } from "@/lib/utils";
 
 type ReceptorAjustes = (texto?: string) => void;
 
+/** Qué se ve en pantallas angostas, donde no caben los dos. */
+export type VistaProyecto = "hugo" | "escritorio";
+
 type ValorEspacioProyecto = {
+  vista: VistaProyecto;
+  setVista: (v: VistaProyecto) => void;
   colapsado: boolean;
   setColapsado: (v: boolean) => void;
   /** Cuenta las veces que el artefacto llamó a Hugo: el panel vuelve a los hilos. */
@@ -19,13 +25,21 @@ type ValorEspacioProyecto = {
 const ContextoEspacioProyecto = createContext<ValorEspacioProyecto | null>(null);
 
 /**
- * Conecta el documento de la izquierda con el panel único de Hugo a la derecha:
- * permite desplegarlo desde acciones del artefacto y dejar un pedido escrito
- * en el compositor del hilo abierto.
+ * Conecta el escritorio con el panel único de Hugo: permite desplegarlo desde
+ * acciones de una carpeta y dejar un pedido escrito en el compositor del hilo
+ * abierto. En pantallas angostas también decide cuál de los dos se ve: abrir
+ * una carpeta muestra el escritorio y llamar a Hugo muestra el hilo.
  */
 export function EspacioProyectoProvider({ children }: { children: ReactNode }) {
   const [colapsado, setColapsado] = useState(false);
   const [llamado, setLlamado] = useState(0);
+  const [vista, setVista] = useState<VistaProyecto>("hugo");
+  const ruta = usePathname();
+  const [rutaPrevia, setRutaPrevia] = useState(ruta);
+  if (rutaPrevia !== ruta) {
+    setRutaPrevia(ruta);
+    setVista("escritorio");
+  }
   const receptorRef = useRef<ReceptorAjustes | null>(null);
 
   const registrarReceptorAjustes = useCallback((receptor: ReceptorAjustes | null) => {
@@ -34,24 +48,24 @@ export function EspacioProyectoProvider({ children }: { children: ReactNode }) {
 
   const abrirPanelHugo = useCallback(() => {
     setColapsado(false);
+    setVista("hugo");
     setLlamado((n) => n + 1);
-    requestAnimationFrame(() => {
-      document.getElementById("panel-hugo")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
   }, []);
 
   const enviarAAjustes = useCallback((texto?: string) => {
     setColapsado(false);
+    setVista("hugo");
     setLlamado((n) => n + 1);
     requestAnimationFrame(() => {
       receptorRef.current?.(texto);
-      document.getElementById("panel-hugo")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   }, []);
 
   return (
     <ContextoEspacioProyecto.Provider
       value={{
+        vista,
+        setVista,
         colapsado,
         setColapsado,
         llamado,
@@ -69,7 +83,7 @@ export function useEspacioProyecto() {
   return useContext(ContextoEspacioProyecto);
 }
 
-/** Enlace en el artefacto izquierdo para enfocar o desplegar el panel derecho de Hugo. */
+/** Enlace en una carpeta para enfocar o desplegar el panel de Hugo. */
 export function BotonAbrirHugo({
   etiqueta = "Ir a Hugo",
   variante = "secundario",
