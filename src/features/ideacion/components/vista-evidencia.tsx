@@ -4,8 +4,13 @@ import { useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import type { EventoIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
+import type { DocumentoVisor } from "@/features/proyectos/types";
 import type { FuenteResuelta } from "../domain/citas";
+import { coberturaAlDia } from "../domain/lectura";
 import { TARJETA_INTERNA } from "./estilos-perfil";
+
+const PEDIDO_RELECTURA =
+  "Prepara una nueva versión de la idea con una lectura nueva del expediente. Varios archivos no tenían su texto listo cuando la propusiste.";
 
 export function VistaEvidencia({
   fuentes,
@@ -15,6 +20,9 @@ export function VistaEvidencia({
   busquedasWeb,
   documentosOmitidos,
   lectura,
+  documentos,
+  consultadosEnHilos,
+  onPedirRelectura,
 }: {
   fuentes: FuenteResuelta[];
   resaltada: number | null;
@@ -23,14 +31,25 @@ export function VistaEvidencia({
   busquedasWeb: number;
   documentosOmitidos: string[];
   lectura?: Extract<EventoIdea, { tipo: "lectura" }>;
+  /** El expediente de hoy. Sin él se muestra la cobertura que quedó en la traza. */
+  documentos: DocumentoVisor[];
+  consultadosEnHilos: string[];
+  /** Deja en el compositor de Hugo el pedido de otra versión. Sin él, la idea no se puede ajustar. */
+  onPedirRelectura?: (texto: string) => void;
 }) {
   const reducir = useReducedMotion();
-  const cobertura = lectura?.cobertura;
+  const foto = lectura?.cobertura;
+  const alDia = foto && documentos.length > 0 ? coberturaAlDia(foto, documentos, consultadosEnHilos, documentosOmitidos) : null;
+  const cobertura = alDia?.cobertura ?? foto;
+  const tardios = alDia?.tardios.length ?? 0;
   type Grupo = [string, string[], boolean?];
   const detalle: Grupo[] = cobertura ? [
     ["Lectura completa", cobertura.completos],
     ["Lectura parcial", cobertura.parciales, true],
-    ["Sin texto legible", cobertura.sinTexto, true],
+    ["Disponibles, no consultados", cobertura.disponibles ?? []],
+    ["Aún en proceso", cobertura.enProceso ?? [], true],
+    // Las lecturas anteriores a `enProceso` mezclan los escaneados con los que aún se extraían.
+    [cobertura.enProceso ? "Sin texto legible" : "Sin texto cuando Hugo leyó", cobertura.sinTexto, true],
     ["Copias de la biblioteca", cobertura.biblioteca],
     ["Duplicados", cobertura.copias.map((c) => `${c.nombre}, copia de ${c.original}`)],
   ] : [["Documentos leídos", lectura?.documentos ?? []]];
@@ -51,9 +70,27 @@ export function VistaEvidencia({
           <h4 className="font-semibold">Cobertura del expediente</h4>
           <p className="mt-1 mb-3 text-xs text-slate-500 dark:text-slate-400">
             {cobertura
-              ? "La lectura completa incluye el archivo o todo el texto extraído. La parcial incluye una selección. Abre cada grupo para ver los nombres."
+              ? "La lectura completa incluye el archivo o todo el texto extraído. La parcial incluye una selección. Los disponibles tienen texto, pero Hugo no los abrió. Abre cada grupo para ver los nombres."
               : "Esta versión no distingue entre lecturas completas y parciales."}
           </p>
+          {tardios > 0 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200">
+              <p className="min-w-0 flex-1 basis-56">
+                {tardios === 1
+                  ? "1 archivo no tenía su texto listo cuando Hugo propuso esta idea. Ya se puede leer, pero el perfil no lo tuvo en cuenta."
+                  : `${tardios} archivos no tenían su texto listo cuando Hugo propuso esta idea. Ya se pueden leer, pero el perfil no los tuvo en cuenta.`}
+              </p>
+              {onPedirRelectura && (
+                <button
+                  type="button"
+                  onClick={() => onPedirRelectura(PEDIDO_RELECTURA)}
+                  className="shrink-0 cursor-pointer rounded-full border border-amber-400 bg-white px-3 py-1 font-medium transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-white/5 dark:hover:bg-white/10"
+                >
+                  Pedir nueva versión
+                </button>
+              )}
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             {grupos.map(([titulo, nombres, alerta]) => (
               <details key={titulo} className={cn("min-w-0 self-start rounded-lg border p-2.5",

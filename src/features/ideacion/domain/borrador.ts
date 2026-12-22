@@ -108,3 +108,13 @@ export function describirAvance(avance: AvanceIdea): { texto: string; detalle: s
     porcentaje: null,
   };
 }
+
+/** La espera por el texto del expediente, con la misma forma que `describirAvance`. Null si ya está todo. */
+export function describirExtraccion({ listos, total }: { listos: number; total: number }): ReturnType<typeof describirAvance> | null {
+  if (listos >= total) return null;
+  return {
+    texto: `Leyendo el expediente, ${miles.format(listos)} de ${miles.format(total)}`,
+    detalle: "Hugo empieza cuando todos los archivos estén listos",
+    porcentaje: Math.floor((listos / total) * 100),
+  };
+}

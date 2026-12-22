@@ -9,13 +9,13 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import { cn } from "@/lib/utils";
-import { avanceEnVivoSchema, borradorEnVivoSchema, canalCorridaIdea } from "../canal";
+import { avanceEnVivoSchema, borradorEnVivoSchema, canalCorridaIdea, extraccionEnVivoSchema } from "../canal";
 import { tokenCorridaIdea } from "../actions";
 import { quitarCitas } from "../domain/citas";
-import { BORRADOR_VACIO, caracteresBorrador, describirAvance, leerBorrador, recortarBorrador, type Borrador } from "../domain/borrador";
+import { BORRADOR_VACIO, caracteresBorrador, describirAvance, describirExtraccion, leerBorrador, recortarBorrador, type Borrador } from "../domain/borrador";
 import { TARJETA_INTERNA } from "./estilos-perfil";
 
-const TOPICOS = ["borrador", "avance"] as const;
+const TOPICOS = ["borrador", "avance", "extraccion"] as const;
 
 /** Letras por segundo como mínimo, y en cuánto alcanza lo que ya llegó. */
 const VELOCIDAD_MINIMA = 60;
@@ -58,13 +58,17 @@ export function FichaEnCurso({
 }) {
   const canal = useMemo(() => canalCorridaIdea(ideacionId), [ideacionId]);
   const token = useCallback(() => tokenCorridaIdea(ideacionId), [ideacionId]);
-  const { messages } = useRealtime({ channel: canal, topics: TOPICOS, token, historyLimit: 2, enabled: ronda !== null });
+  const { messages } = useRealtime({ channel: canal, topics: TOPICOS, token, historyLimit: 2, enabled: escribiendo || ronda !== null });
 
   // Lo último de cada tema, si es de esta ronda: el canal trae también lo de rondas anteriores.
   const ultimoBorrador = borradorEnVivoSchema.safeParse(messages.byTopic.borrador?.data);
   const crudo = ultimoBorrador.success && ultimoBorrador.data.ronda === ronda ? ultimoBorrador.data.borrador : null;
   const ultimoAvance = avanceEnVivoSchema.safeParse(messages.byTopic.avance?.data);
-  const avance = ultimoAvance.success && ultimoAvance.data.ronda === ronda && escribiendo ? describirAvance(ultimoAvance.data) : null;
+  const ultimaExtraccion = extraccionEnVivoSchema.safeParse(messages.byTopic.extraccion?.data);
+  // Antes de la primera ronda Hugo espera el texto del expediente. Después cuenta lo que hace el modelo.
+  const avance = !escribiendo ? null
+    : ronda === null ? (ultimaExtraccion.success ? describirExtraccion(ultimaExtraccion.data) : null)
+    : ultimoAvance.success && ultimoAvance.data.ronda === ronda ? describirAvance(ultimoAvance.data) : null;
   const borrador = useMemo(() => (crudo === null ? BORRADOR_VACIO : leerBorrador(crudo)), [crudo]);
   const visible = useEscritura(borrador);
   const hayBorrador = ronda !== null && caracteresBorrador(borrador) > 0;
@@ -95,7 +99,7 @@ export function FichaEnCurso({
                 </p>
                 <div
                   role="progressbar"
-                  aria-label={avance.porcentaje !== null ? "Lectura del contexto del turno actual" : "Hugo está procesando el siguiente paso"}
+                  aria-label={avance.porcentaje !== null ? avance.texto : "Hugo está procesando el siguiente paso"}
                   {...(avance.porcentaje !== null ? { "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": avance.porcentaje } : {})}
                   className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10"
                 >

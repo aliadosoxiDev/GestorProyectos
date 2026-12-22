@@ -40,6 +40,9 @@ export const avanceEnVivoSchema = z.object({
   generados: z.number(),
 });
 
+/** Cuántos documentos del expediente ya tienen su texto, mientras Hugo espera para leerlos. */
+export const extraccionEnVivoSchema = z.object({ listos: z.number().int(), total: z.number().int() });
+
 /**
  * Lo que Hugo va escribiendo mientras arma el perfil en una corrida de
  * ideación, para ver la ficha crecer en vez de esperar sin señales. Va por ideación.
@@ -49,5 +52,6 @@ export const canalCorridaIdea = channel({
   topics: {
     borrador: { schema: borradorEnVivoSchema },
     avance: { schema: avanceEnVivoSchema },
+    extraccion: { schema: extraccionEnVivoSchema },
   },
 });

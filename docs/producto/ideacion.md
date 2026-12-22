@@ -47,8 +47,17 @@ se pasa a Estructuración.
      biblioteca, un texto repetido ni otra versión casi igual de uno ya elegido. El resto del
      expediente lo ve en el inventario, con la ficha de cada documento, y lo consulta con las
      mismas herramientas del chat: busca, lee documentos y cuenta tablas. Así cita cada cifra al
-     documento donde la leyó. En Evidencia se distinguen los documentos leídos completos, los
-     consultados en parte, los que no tienen texto y las copias de la biblioteca.
+     documento donde la leyó. En Evidencia cada documento sale en un solo grupo
+     (`coberturaDeLectura`, en `domain/lectura.ts`): leídos completos, consultados en parte,
+     disponibles que Hugo no consultó, aún en proceso, sin texto legible, omitidos por espacio y
+     copias de la biblioteca. La vista cruza esa lectura con el expediente de hoy y con lo que
+     Hugo leyó en los hilos (`coberturaAlDia`), avisa cuántos archivos quedaron listos después de
+     proponer la idea y ofrece pedir otra versión. Pedir que relea el expediente completo lanza un
+     ajuste, no una edición de la ficha.
+     Antes de esta lectura la corrida espera a que termine la extracción del texto: revisa cada 15
+     segundos, hasta 20 minutos, y la ficha muestra cuántos archivos van listos. Si en 2 minutos no
+     avanza, vuelve a pedir la extracción de lo que falta. Vencido el tope sigue con lo que haya, y
+     lo pendiente queda como aún en proceso.
    - **Idea** (`server/agente-ideador.ts`): con la investigación, los documentos subidos y la
      biblioteca (normativa de la modalidad, estructura de la MGA y, si hay línea, su sección del
      Anexo 1) propone el perfil de la idea en dos turnos. En el primero consulta el expediente y la

@@ -376,6 +376,9 @@ function pasosDeTraza(eventos: EventoIdea[]): string[] {
           ...(e.cobertura
             ? [`Lectura completa de ${e.cobertura.completos.length} documentos, parcial de ${e.cobertura.parciales.length}`]
             : e.documentos.length > 0 ? [`Leyó ${e.documentos.join(", ")}`] : []),
+          ...(e.cobertura?.enProceso?.length
+            ? [`Empezó con ${e.cobertura.enProceso.length} ${e.cobertura.enProceso.length === 1 ? "documento" : "documentos"} aún en proceso`]
+            : []),
           ...(e.referencia.length > 0 ? [`Consultó en la biblioteca ${e.referencia.join(", ")}`] : []),
           ...(e.omitidos.length > 0 ? [`No alcanzó a leer ${e.omitidos.join(", ")}`] : []),
         ];

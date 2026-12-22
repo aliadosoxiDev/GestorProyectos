@@ -20,7 +20,9 @@ import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-doc
 import { conTextoGuardado, entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import type { LlamadaHerramienta } from "@/features/conversaciones/trabajo-hilo";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { documentosClave } from "../domain/documentos-clave";
+import { coberturaDeLectura } from "../domain/lectura";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
@@ -410,13 +412,11 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
         modelo: elegido.id,
         omitidos: expediente.omitidos,
         leidos: {
-          cobertura: {
-            completos,
-            parciales: [...new Set([...recortados, ...consultados])],
-            sinTexto: documentos.filter((d) => d.texto?.estado !== "texto" && !d.referencia).map((d) => d.nombre),
-            biblioteca: documentos.flatMap((d) => (d.referencia ? [d.nombre] : [])),
-            copias: [],
-          },
+          cobertura: coberturaDeLectura(
+            documentos,
+            { completos, parciales: [...recortados, ...consultados], omitidos: expediente.omitidos },
+            VERSION_EXTRACCION,
+          ),
           documentos: [...new Set([...completos, ...recortados, ...consultados])],
           referencia: [...new Set(referencia.titulos)],
         },

@@ -15,7 +15,7 @@ import { ValidacionCortadaError, validarPerfil } from "@/features/ideacion/serve
 import { IdeaCortadaError, idearPerfil, type LecturaPrevia } from "@/features/ideacion/server/agente-ideador";
 import { repararForma } from "@/features/ideacion/server/reparar-forma";
 import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-expediente";
-import { sinCopias } from "@/features/ideacion/domain/lectura";
+import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { fallasDeForma, normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
 import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
@@ -25,10 +25,20 @@ import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { env } from "@/env";
 import { canalCorridaIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
-import { ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
+import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
+import { documentoRegistrado, ideacionCancelada, ideacionRespondida, ideacionSolicitada } from "../events";
 
 /** Cuánto espera Hugo las respuestas del equipo antes de dar la ideación por vencida. */
 const ESPERA_RESPUESTAS = "7d";
+
+/**
+ * Espera a que el expediente tenga su texto: hasta 20 minutos, revisando cada
+ * 15 segundos. Un expediente de 222 archivos tomó 9 minutos y medio.
+ */
+const PAUSA_EXPEDIENTE = "15s";
+const MAX_REVISIONES_EXPEDIENTE = 80;
+/** Revisiones seguidas sin avance (2 minutos) tras las que se vuelve a pedir la extracción de lo que falta. */
+const REVISIONES_SIN_AVANCE = 8;
 
 /** Cada cuánto se le pregunta al worker local cómo va mientras el ideador trabaja. */
 const INTERVALO_AVANCE_MS = 3000;
@@ -61,6 +71,7 @@ type Revision = Awaited<ReturnType<typeof validarPerfil>>;
 /**
  * Agente de ideación con validador:
  *   investigación en internet (o la de la idea anterior, si es un ajuste) →
+ *   espera del texto del expediente, si aún se está extrayendo →
  *   ideador (consulta el expediente con herramientas, y puede preguntar al
  *   equipo y esperar sus respuestas) → revisión de forma por código (un campo
  *   mal llenado se reescribe con una llamada corta) → validador → (si no pasa,
@@ -160,6 +171,35 @@ export const idearProyectoFn = inngest.createFunction(
         await flushTelemetria();
       }
     });
+
+    // Recién subido, un expediente grande tarda minutos en tener su texto. Sin
+    // esta espera Hugo proponía el perfil sin ver la mayoría de los archivos.
+    let pendientesAntes = Infinity;
+    let sinAvance = 0;
+    let repedido = false;
+    for (let i = 0; i < MAX_REVISIONES_EXPEDIENTE; i++) {
+      const repedir = !repedido && sinAvance >= REVISIONES_SIN_AVANCE;
+      const { pendientes, porPedir } = await step.run(`revisar-expediente-${i}`, async () => {
+        // También renueva la fecha de avance, para que la espera no se dé por vencida.
+        await avanzar({ estado: "ideando" });
+        const documentos = (await insumos()).documentos.filter((d) => !d.referencia);
+        const faltan = documentos.filter((d) => faltaExtraer(d, VERSION_EXTRACCION));
+        await inngest.realtime
+          .publish(canalCorridaIdea(ideacionId).extraccion, { listos: documentos.length - faltan.length, total: documentos.length })
+          .catch((err: unknown) => console.warn("idear-proyecto: no se pudo publicar en vivo:", err));
+        // Un texto de un extractor anterior no tiene extracción en cola: se pide de una vez.
+        const pedir = repedir ? faltan : i === 0 ? faltan.filter((d) => d.texto) : [];
+        return { pendientes: faltan.length, porPedir: pedir.map((d) => d.versionId) };
+      });
+      if (pendientes === 0) break;
+      if (porPedir.length > 0) {
+        await step.sendEvent(`pedir-extraccion-${i}`, porPedir.map((versionId) => documentoRegistrado.create({ versionId })));
+      }
+      if (repedir) repedido = true;
+      sinAvance = pendientes < pendientesAntes ? 0 : sinAvance + 1;
+      pendientesAntes = pendientes;
+      await step.sleep(`esperar-expediente-${i}`, PAUSA_EXPEDIENTE);
+    }
 
     const usos: Uso[] = investigacion ? [investigacion.usage] : [];
 

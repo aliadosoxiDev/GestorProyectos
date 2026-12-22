@@ -55,6 +55,10 @@ export function MesaIdeacion({
   // El dictamen es del perfil que propuso Hugo: lo que cambió después en el hilo no lo revisó el validador.
   const editados = camposEditados(mensajes);
 
+  // Lo que Hugo leyó del expediente al conversar sobre esta versión.
+  const consultadosEnHilos = mensajes.flatMap((m) =>
+    m.trabajo?.pasos.flatMap((p) => (p.tipo === "expediente" ? [p.documento] : [])) ?? []);
+
   const agregarAlAjuste = (texto: string) => {
     espacio?.enviarAAjustes(texto);
   };
@@ -96,6 +100,7 @@ export function MesaIdeacion({
           investigacion={ideacion.investigacion}
           busquedasWeb={ideacion.busquedasWeb}
           documentosOmitidos={ideacion.documentosOmitidos}
+          consultadosEnHilos={consultadosEnHilos}
           lectura={ideacion.traza.findLast((e) => e.tipo === "lectura")}
           onPedirAjusteDeDato={enRevision ? agregarAlAjuste : undefined}
         />

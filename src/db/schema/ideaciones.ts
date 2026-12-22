@@ -92,7 +92,12 @@ export type ValidacionIdea = {
 export type CoberturaIdea = {
   completos: string[];
   parciales: string[];
+  /** Se extrajeron y no traen texto. En las lecturas sin `enProceso` incluye también los que aún se extraían. */
   sinTexto: string[];
+  /** Su texto no se había terminado de extraer. Opcional en las lecturas anteriores a este desglose. */
+  enProceso?: string[];
+  /** Con texto, pero Hugo no los consultó. Opcional en las lecturas anteriores a este desglose. */
+  disponibles?: string[];
   biblioteca: string[];
   copias: { nombre: string; original: string }[];
 };

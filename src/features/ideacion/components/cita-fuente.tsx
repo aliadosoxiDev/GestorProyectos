@@ -50,7 +50,7 @@ export function useCitasIdea() {
 }
 
 const CLASE_PASTILLA =
-  "inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-blue-200/90 bg-blue-50/90 px-1.5 py-px align-baseline text-[11px] leading-tight font-medium text-blue-700 no-underline transition-colors hover:border-blue-300 hover:bg-blue-100/90 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/25";
+  "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-full border border-blue-200/90 bg-blue-50/90 px-1.5 py-px align-baseline text-[11px] leading-tight font-medium text-blue-700 no-underline transition-colors hover:border-blue-300 hover:bg-blue-100/90 focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:outline-none dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:border-blue-400/45 dark:hover:bg-blue-500/25";
 
 function IconoDestino({ tipo, size = 10 }: { tipo: FuenteResuelta["destino"]["tipo"]; size?: number }) {
   switch (tipo) {
@@ -190,7 +190,7 @@ export function TextoConCitas({ texto }: { texto: string }) {
         const items = seg.numeros.map((n) => porNumero.get(n)).filter((f): f is FuenteResuelta => Boolean(f));
         if (items.length === 0) return null;
         return (
-          <span key={i} className="ml-1 inline-flex flex-wrap items-center gap-1 align-baseline">
+          <span key={i} className="ml-1 inline-flex max-w-full flex-wrap items-center gap-1 align-baseline">
             {items.map((f) => (
               <PastillaFuente key={f.numero} fuente={f} />
             ))}
@@ -222,7 +222,7 @@ export function PastillasDeFuenteLibre({
   if (resueltas.length === 0) return null;
 
   return (
-    <span className={cn("inline-flex flex-wrap items-center gap-1", className)}>
+    <span className={cn("inline-flex max-w-full flex-wrap items-center gap-1", className)}>
       {resueltas.map((f) => (
         <PastillaFuente key={`${f.numero}-${f.etiqueta}`} fuente={f} />
       ))}

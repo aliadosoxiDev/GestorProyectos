@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BORRADOR_VACIO, caracteresBorrador, describirAvance, leerBorrador, recortarBorrador } from "./borrador";
+import { BORRADOR_VACIO, caracteresBorrador, describirAvance, describirExtraccion, leerBorrador, recortarBorrador } from "./borrador";
 
 describe("leerBorrador", () => {
   it("separa la cabecera y deja solo los campos con texto, en el orden de la ficha", () => {
@@ -69,5 +69,16 @@ describe("describirAvance", () => {
       porcentaje: null,
     });
     expect(describirAvance({ fase: "generacion", procesados: 10, total: 10, generados: 0 }).detalle).toBeNull();
+  });
+});
+
+describe("describirExtraccion", () => {
+  it("cuenta los archivos listos mientras falten", () => {
+    expect(describirExtraccion({ listos: 61, total: 222 })).toMatchObject({ texto: "Leyendo el expediente, 61 de 222", porcentaje: 27 });
+  });
+
+  it("no dice nada cuando están todos o no hay archivos", () => {
+    expect(describirExtraccion({ listos: 222, total: 222 })).toBeNull();
+    expect(describirExtraccion({ listos: 0, total: 0 })).toBeNull();
   });
 });

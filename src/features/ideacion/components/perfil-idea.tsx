@@ -39,6 +39,7 @@ export function VistaPerfilIdea({
   investigacion,
   busquedasWeb = 0,
   documentosOmitidos = [],
+  consultadosEnHilos = [],
   lectura,
   onPedirAjusteDeDato,
   edicion,
@@ -50,6 +51,8 @@ export function VistaPerfilIdea({
   investigacion?: string | null;
   busquedasWeb?: number;
   documentosOmitidos?: string[];
+  /** Documentos del expediente que Hugo leyó en los hilos después de proponer la idea. */
+  consultadosEnHilos?: string[];
   lectura?: Extract<EventoIdea, { tipo: "lectura" }>;
   onPedirAjusteDeDato?: (texto: string) => void;
   /** Campos que Hugo está reescribiendo desde el hilo. Null si no edita. */
@@ -257,6 +260,9 @@ export function VistaPerfilIdea({
               busquedasWeb={busquedasWeb}
               documentosOmitidos={documentosOmitidos}
               lectura={lectura}
+              documentos={documentos}
+              consultadosEnHilos={consultadosEnHilos}
+              onPedirRelectura={onPedirAjusteDeDato}
             />
           )}
         </motion.div>
@@ -309,7 +315,7 @@ function MetricaClave({
   apagado?: boolean;
 }) {
   return (
-    <div title={detalle} className={cn(TARJETA_INTERNA, "flex flex-col justify-between gap-1.5 p-3.5")}>
+    <div title={detalle} className={cn(TARJETA_INTERNA, "flex min-w-0 flex-col gap-1.5 p-3.5")}>
       <dt className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
         {icono}
         <span>{etiqueta}</span>

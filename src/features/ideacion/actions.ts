@@ -325,5 +325,5 @@ export async function tokenHiloIdea(canalId: string) {
 export async function tokenCorridaIdea(ideacionId: string) {
   await requireUser();
   const id = z.uuid().parse(ideacionId);
-  return getClientSubscriptionToken(inngest, { channel: canalCorridaIdea(id), topics: ["borrador", "avance"] });
+  return getClientSubscriptionToken(inngest, { channel: canalCorridaIdea(id), topics: ["borrador", "avance", "extraccion"] });
 }
