@@ -231,7 +231,7 @@ function TablaEquipo({
           </tbody>
         </table>
       </div>
-      <dl className="grid gap-x-6 gap-y-2 border-t border-slate-200 px-3 py-3 text-sm sm:grid-cols-3 dark:border-white/10">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-x-6 gap-y-2 border-t border-slate-200 px-3 py-3 text-sm dark:border-white/10">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-slate-500 dark:text-slate-400">Factor multiplicador</dt>
           <dd>
@@ -388,7 +388,8 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
     <div className="space-y-8">
       {aviso}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* Las columnas dependen del ancho del escritorio, no de la ventana: las cifras largas no caben en menos. */}
+        <div className="grid flex-1 basis-80 grid-cols-[repeat(auto-fit,minmax(min(100%,11.5rem),1fr))] gap-3">
           <Cifra etiqueta="Total" valor={pesos(calculado.total)} detalle={costoEstimado ? `Ideación estimó ${costoEstimado}` : undefined} />
           <Cifra etiqueta="Costos directos" valor={pesos(calculado.costosDirectos)} />
           <Cifra etiqueta="Costos transversales" valor={pesos(transversales)} />

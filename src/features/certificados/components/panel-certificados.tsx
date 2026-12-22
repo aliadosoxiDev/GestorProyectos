@@ -655,7 +655,7 @@ function RevisionDelPaquete({ paquete }: { paquete: PaqueteCertificados }) {
         <span className="text-xs text-slate-500 dark:text-slate-400">{estado}</span>
       </div>
 
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2.5">
         {metricas.map((m) => (
           <div
             key={m.nombre}

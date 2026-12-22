@@ -307,7 +307,7 @@ function PanelResultados({ evaluacion, contexto }: { evaluacion: EvaluacionDetal
               </div>
             </>
           )}
-          <ul className="mt-auto grid gap-x-8 gap-y-1.5 text-xs sm:grid-cols-4">
+          <ul className="mt-auto grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-x-8 gap-y-1.5 text-xs">
             <Conteo icono={<CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />} etiqueta="Cumplen" valor={cumplen} />
             <Conteo icono={<AlertTriangle size={13} className="text-amber-600 dark:text-amber-400" />} etiqueta="Parciales" valor={parciales} />
             <Conteo icono={<XCircle size={13} className="text-rose-600 dark:text-rose-400" />} etiqueta="Faltan" valor={faltan} />
