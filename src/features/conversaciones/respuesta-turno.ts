@@ -5,17 +5,42 @@
  */
 export const LARGO_MINIMO_RESPUESTA = 280;
 
+/** Qué parte del texto anterior tiene que volver a salir para tomar el nuevo como otra redacción de lo mismo. */
+const PARTE_REPETIDA = 0.5;
+
+/** Los pares de palabras seguidas de un texto, sin signos ni formato. */
+function pares(texto: string): Set<string> {
+  const palabras = texto.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(palabras.slice(1).map((p, i) => `${palabras[i]} ${p}`));
+}
+
+/**
+ * Si `nuevo` vuelve a contar lo de `anterior`: es de un largo parecido o mayor
+ * y repite buena parte de sus frases. Una nota final corta no lo es.
+ */
+function reescribe(nuevo: string, anterior: string): boolean {
+  if (nuevo.length < anterior.length * PARTE_REPETIDA) return false;
+  const deAntes = pares(anterior);
+  if (deAntes.size === 0) return false;
+  const deAhora = pares(nuevo);
+  return [...deAntes].filter((p) => deAhora.has(p)).length / deAntes.size >= PARTE_REPETIDA;
+}
+
 /**
  * Arma la respuesta al equipo a medida que llega el texto de un turno con
  * herramientas. Los anuncios cortos antes de una herramienta se descartan.
  * Un texto largo se conserva aunque después venga una herramienta: el modelo
  * a veces contesta y luego verifica algo, y lo que escribe al final es solo
  * una nota (docs/incidentes/2026-12-respuesta-descartada-por-herramienta-final.md).
+ * Si en cambio vuelve a escribir la respuesta entera, queda solo la última.
  */
 export function respuestaDelTurno() {
   const guardados: string[] = [];
   let actual = "";
-  const texto = () => [...guardados, actual.trim()].filter(Boolean).join("\n\n");
+  const texto = () => {
+    const partes = [...guardados, actual.trim()].filter(Boolean);
+    return partes.filter((p, i) => !partes.slice(i + 1).some((posterior) => reescribe(posterior, p))).join("\n\n");
+  };
   return {
     /** Suma un fragmento de texto y devuelve la respuesta acumulada. */
     escribir(fragmento: string) {
@@ -28,6 +53,12 @@ export function respuestaDelTurno() {
       if (escrito.length >= LARGO_MINIMO_RESPUESTA) guardados.push(escrito);
       actual = "";
       return texto();
+    },
+    /** Llegó una herramienta que acompaña la respuesta (sugerir botones): lo escrito se conserva aunque sea corto. */
+    acompanar() {
+      const escrito = actual.trim();
+      if (escrito) guardados.push(escrito);
+      actual = "";
     },
     texto,
   };

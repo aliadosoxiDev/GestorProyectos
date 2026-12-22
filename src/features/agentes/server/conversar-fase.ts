@@ -231,7 +231,7 @@ export async function responderEnFase({
     const enCurso: LlamadaHerramienta[] = [];
     // La respuesta al equipo: lo que escribe antes de una herramienta se
     // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
-    // Sugerir respuestas no cuenta como herramienta: suele ir al final.
+    // Sugerir respuestas suele ir al final: lo escrito antes se conserva siempre.
     const respuesta = respuestaDelTurno();
     const turno = streamText({
       ...comunes,
@@ -247,7 +247,11 @@ export async function responderEnFase({
           if (!paginas.has(chunk.url)) paginas.set(chunk.url, chunk.title ?? null);
           return;
         }
-        if (chunk.type !== "tool-call" || chunk.toolName === "sugerirRespuestas") return;
+        if (chunk.type !== "tool-call") return;
+        if (chunk.toolName === "sugerirRespuestas") {
+          respuesta.acompanar();
+          return;
+        }
         await publicar(respuesta.herramienta(), true);
         if (!alTrabajar) return;
         enCurso.push({ toolName: chunk.toolName, input: chunk.input });

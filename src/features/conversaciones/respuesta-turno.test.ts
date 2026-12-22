@@ -22,6 +22,38 @@ describe("respuesta del turno", () => {
     expect(turno.texto()).toBe(`${LARGA}\n\nUn detalle del chequeo de pendientes.`);
   });
 
+  it("si vuelve a escribir la respuesta, queda solo la última", () => {
+    const primera =
+      "Cómo está hoy el presupuesto. Es un proyecto de dotación (OXI-R, línea Educación pública) con dos componentes: Dotación TIC (8 ítems: portátiles y terminales de acceso para estudiantes, 2.300 unidades por ítem, más un carro de carga sin precio) y Formación docente (5 talleres a $3.000.000 = $15.000.000). Cada ítem TIC trae un precio distinto tomado del expediente (Cotización.pdf, fila 3), todos con cantidades de Estudio de necesidades.pdf, pág. 4. Sumando lo que ya tiene cifra, la partida arranca en ~$47.709 millones.";
+    const segunda =
+      "Te dejo el resumen, sin tocar nada.\n\n**Cómo está hoy el presupuesto.** Es un proyecto de dotación (OXI-R, línea Educación pública) con dos componentes: **Dotación TIC**, con 8 ítems (portátiles y terminales de acceso para estudiantes, 2.300 unidades por ítem, más un carro de carga sin precio), y **Formación docente** (5 talleres a $3.000.000 = $15.000.000). Cada ítem TIC toma su precio del expediente (Cotización.pdf, fila 3) y sus cantidades de Estudio de necesidades.pdf, pág. 4. Sumando lo que ya tiene cifra, la partida arranca en unos $47.709 millones.";
+    for (const llamar of ["acompanar", "herramienta"] as const) {
+      const turno = respuestaDelTurno();
+      turno.escribir(primera);
+      turno[llamar]();
+      turno.escribir(segunda);
+      expect(turno.texto()).toBe(segunda);
+    }
+  });
+
+  it("dos textos largos sobre lo mismo que no se repiten quedan los dos", () => {
+    const otra = `Del cronograma falta la fecha de cierre. ${"La interventoría termina antes que la entrega de la dotación y hay que extenderla. ".repeat(4)}`.trim();
+    const turno = respuestaDelTurno();
+    turno.escribir(LARGA);
+    turno.herramienta();
+    turno.escribir(otra);
+    expect(turno.texto()).toBe(`${LARGA}\n\n${otra}`);
+  });
+
+  it("al sugerir botones conserva una respuesta corta y separa lo que sigue", () => {
+    const turno = respuestaDelTurno();
+    turno.escribir("Sí, aplica.");
+    turno.acompanar();
+    expect(turno.texto()).toBe("Sí, aplica.");
+    turno.escribir("Dime por dónde seguimos.");
+    expect(turno.texto()).toBe("Sí, aplica.\n\nDime por dónde seguimos.");
+  });
+
   it("varias herramientas seguidas no borran lo guardado", () => {
     const turno = respuestaDelTurno();
     turno.escribir(LARGA);
