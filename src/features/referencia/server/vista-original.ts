@@ -1,6 +1,8 @@
 import "server-only";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
+import { MIME_CAPA } from "@/lib/capas-mapa";
+import { textoDeShapefile } from "@/lib/documentos/texto-shapefile";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { paginaHtmlDocx } from "@/lib/documentos/vista-docx";
@@ -54,7 +56,9 @@ export async function vistaArchivoStorage({
   const esCsv = mimeType === "text/csv" || ext === ".csv";
   const esTexto = (mimeType?.startsWith("text/") && !esCsv) || mimeType === "application/json" || ES_TEXTO.has(ext);
 
-  if (!esExcel && !esWord && !esCsv && !esTexto) {
+  const esCapa = mimeType === MIME_CAPA;
+
+  if (!esExcel && !esWord && !esCsv && !esTexto && !esCapa) {
     return { respuesta: avisoVista("Este formato no se puede previsualizar aquí. Descárgalo para abrirlo.", 415) };
   }
 
@@ -65,8 +69,9 @@ export async function vistaArchivoStorage({
   if (esCsv) {
     return { respuesta: respuestaHtml(paginaHtml(titulo, htmlDeCsv(bytes), true), 200) };
   }
-  if (esTexto) {
-    const texto = decodificarTexto(bytes);
+  if (esTexto || esCapa) {
+    // De una capa de mapa se muestra el resumen: qué dibuja, cuánto mide, dónde queda y sus atributos.
+    const texto = esCapa ? await textoDeShapefile(bytes) : decodificarTexto(bytes);
     return { respuesta: respuestaHtml(paginaHtml(titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, false), 200) };
   }
 

@@ -9,6 +9,7 @@ import type { DocumentoVisor } from "@/features/proyectos/types";
 import { Button } from "@/components/ui/button";
 import { enParalelo } from "@/lib/en-paralelo";
 import { AVISO_VERSION_NUEVA, esVersionObsoleta } from "@/lib/version-obsoleta";
+import { empaquetarCapas, recordarRuta, type ArchivosEmpaquetados } from "./empaquetar-capas";
 import { huellaArchivo, subirDatosAlExpediente, validarArchivo } from "./subir-al-expediente";
 
 /** Archivos que se suben a la vez: en serie, 500 archivos tardan varios minutos. */
@@ -32,7 +33,8 @@ export async function archivosSoltados(datos: DataTransfer): Promise<File[]> {
 
 async function leerEntrada(entrada: FileSystemEntry): Promise<File[]> {
   if (entrada.isFile) {
-    return [await new Promise<File>((ok, falla) => (entrada as FileSystemFileEntry).file(ok, falla))];
+    const archivo = await new Promise<File>((ok, falla) => (entrada as FileSystemFileEntry).file(ok, falla));
+    return [recordarRuta(archivo, entrada.fullPath)];
   }
   const lector = (entrada as FileSystemDirectoryEntry).createReader();
   const hijos: FileSystemEntry[] = [];
@@ -69,28 +71,31 @@ export function SubirDocumentos({
   const [avisos, setAvisos] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
   /** Archivos en espera de que la persona decida qué hacer con los que se llaman igual. */
-  const [repetidos, setRepetidos] = useState<{ archivos: File[]; nombres: string[] } | null>(null);
+  const [repetidos, setRepetidos] = useState<{ paquete: ArchivosEmpaquetados; nombres: string[] } | null>(null);
 
   const reemplazables = new Map(existentes.filter((d) => d.origen !== "drive").map((d) => [d.nombre, d.id]));
 
-  function subir(archivos: File[]) {
-    const lista = archivos.filter((a) => !esDeSistema(a.name));
-    if (lista.length === 0) return;
+  async function subir(archivos: File[]) {
+    const seleccion = archivos.filter((a) => !esDeSistema(a.name));
+    if (seleccion.length === 0) return;
     setErrores([]);
     setAvisos([]);
+    const paquete = await empaquetarCapas(seleccion);
+    const lista = paquete.archivos;
     const nombres = lista.filter((a) => reemplazables.has(a.name)).map((a) => a.name);
     if (nombres.length > 0) {
-      setRepetidos({ archivos: lista, nombres });
+      setRepetidos({ paquete, nombres });
       return;
     }
-    cargar(lista, "ambos");
+    cargar(paquete, "ambos");
   }
 
-  function cargar(lista: File[], modo: ModoRepetidos) {
+  function cargar(paquete: ArchivosEmpaquetados, modo: ModoRepetidos) {
+    const lista = paquete.archivos;
     setRepetidos(null);
 
     iniciar(async () => {
-      const fallos: string[] = [];
+      const fallos = [...paquete.fallos];
       const sinCambios: string[] = [];
       const copias: string[] = [];
       /** Huella y nombre de cada archivo nuevo de esta tanda: una carpeta repite archivos en sus subcarpetas. */
@@ -135,7 +140,7 @@ export function SubirDocumentos({
       });
 
       setErrores(versionObsoleta ? [AVISO_VERSION_NUEVA, ...fallos] : fallos);
-      setAvisos([...sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`), ...copias]);
+      setAvisos([...paquete.avisos, ...sinCambios.map((n) => `${n} es igual a la versión actual. No se creó una versión nueva.`), ...copias]);
       setProgreso(null);
     });
   }
@@ -179,7 +184,7 @@ export function SubirDocumentos({
                 : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-            {compacto ? "Arrastra archivos o una carpeta, o haz clic para elegirlos" : "PDF, imágenes, Word, Excel o texto. Máximo 50 MB por archivo"}
+            {compacto ? "Arrastra archivos o una carpeta, o haz clic para elegirlos" : "PDF, imágenes, Word, Excel, texto o capas de mapa. Máximo 50 MB por archivo"}
           </span>
         </span>
         <input
@@ -188,7 +193,7 @@ export function SubirDocumentos({
           accept={ACEPTA_DOCUMENTOS}
           disabled={pendiente}
           onChange={(e) => {
-            subir(Array.from(e.target.files ?? []));
+            void subir(Array.from(e.target.files ?? []));
             e.target.value = "";
           }}
           className="sr-only"
@@ -208,7 +213,7 @@ export function SubirDocumentos({
           ref={(el) => el?.setAttribute("webkitdirectory", "")}
           disabled={pendiente}
           onChange={(e) => {
-            subir(Array.from(e.target.files ?? []));
+            void subir(Array.from(e.target.files ?? []));
             e.target.value = "";
           }}
           className="sr-only"
@@ -222,10 +227,10 @@ export function SubirDocumentos({
               : `${repetidos.nombres.length} archivos se llaman igual que documentos del expediente: ${repetidos.nombres.join(", ")}.`}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => cargar(repetidos.archivos, "reemplazar")}>
+            <Button size="sm" onClick={() => cargar(repetidos.paquete, "reemplazar")}>
               Reemplazar
             </Button>
-            <Button size="sm" variant="outline" onClick={() => cargar(repetidos.archivos, "ambos")}>
+            <Button size="sm" variant="outline" onClick={() => cargar(repetidos.paquete, "ambos")}>
               Conservar ambos
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setRepetidos(null)}>

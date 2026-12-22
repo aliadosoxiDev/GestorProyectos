@@ -36,7 +36,7 @@ src/
   inngest/                  Cliente, eventos tipados y funciones (solo orquestan)
   lib/
     ai/                     Modelos por rol (`models.ts`), modelos elegibles, OCR, reparto del expediente y `herramientas/` (búsqueda, fuentes públicas y precios)
-    documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV y texto plano
+    documentos/             Utilidades DOCX y XML. Extracción de texto de PDF, Word, Excel, CSV, capas de mapa (shapefile) y texto plano
     esfuerzos.ts            Niveles de esfuerzo y opción de modelo, compartidos por el chat y los agentes
     auth.ts                 requireUser(): sesión + lista de correos autorizados
     rol-de-correo.ts        Rol del correo en la tabla `accesos` (lo usa auth.ts)
@@ -197,7 +197,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   conversiones de datos del negocio, sin efectos externos (lo que Hugo puede editar,
   cómo se vuelve presupuesto lo que propone el agente, qué citas valen). En ejecución
   solo dependen de otros módulos de dominio, Zod, `node:crypto`, `features/catalogos/`
-  y las utilidades puras de `lib/` (`url`, `formato`, `texto`, `hojas-calculo`). Se
+  y las utilidades puras de `lib/` (`url`, `formato`, `texto`, `hojas-calculo`, `capas-mapa`). Se
   permiten tipos compartidos con `import type`. Ver `src/features/presupuesto/domain/`.
   Que un módulo sea puro no basta para llevarlo a `domain/`: el texto para la interfaz o
   para un modelo, los contratos con Realtime, Storage o el navegador y las utilidades

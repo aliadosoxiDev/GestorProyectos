@@ -5,6 +5,7 @@ import { Paperclip } from "lucide-react";
 import type { PromptBarFuente } from "@/components/ui/prompt-bar";
 import { ACEPTA_DOCUMENTOS } from "../../domain/archivos-admitidos";
 import { esDeSistema } from "../../domain/archivos-ignorados";
+import { empaquetarCapas } from "./empaquetar-capas";
 import { subirAlExpediente } from "./subir-al-expediente";
 
 /** La opción del + del compositor que abre el selector de archivos. */
@@ -39,9 +40,9 @@ export function useAdjuntarAlExpediente(proyectoId: string, alFallar: (mensaje: 
     resolver.current = null;
   };
 
-  const elegidos = async (archivos: File[]) => {
+  const elegidos = async (seleccion: File[]) => {
     const nombres: string[] = [];
-    const fallos: string[] = [];
+    const { archivos, fallos } = await empaquetarCapas(seleccion);
     for (const [i, archivo] of archivos.entries()) {
       setSubiendo(archivos.length > 1 ? `Subiendo ${i + 1} de ${archivos.length}: ${archivo.name}` : `Subiendo ${archivo.name}`);
       try {

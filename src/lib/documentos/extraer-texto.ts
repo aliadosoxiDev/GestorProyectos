@@ -4,8 +4,10 @@ import type { EstadoTexto } from "@/db/schema";
 import { decodificarTexto } from "@/lib/texto";
 import { resumirCsv } from "./resumir-csv";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
+import { MIME_CAPA } from "@/lib/capas-mapa";
 import { MIME_WORD, textoDeExcel, textoDeWord } from "./texto-office";
 import { leerPdf } from "./texto-pdf";
+import { textoDeShapefile } from "./texto-shapefile";
 
 /**
  * Versión del extractor. Súbela cuando cambie lo que produce (un lector nuevo,
@@ -81,6 +83,7 @@ export async function extraerTexto(doc: { nombre: string; mimeType: string; cont
     }
     if (mimeType === MIME_WORD) return conTexto(await textoDeWord(contenido));
     if (esHojaDeCalculo(mimeType, nombre)) return conTexto(textoDeExcel(contenido));
+    if (mimeType === MIME_CAPA) return conTexto(await textoDeShapefile(contenido));
     return { estado: "no_legible", paginas: 0, texto: null };
   } catch (err) {
     console.error(`extraer-texto: no se pudo leer ${nombre}:`, err);

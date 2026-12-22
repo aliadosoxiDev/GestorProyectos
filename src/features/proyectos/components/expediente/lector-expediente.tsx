@@ -22,6 +22,7 @@ import { archivoBorradorSchema, type archivoLeidoSchema, type CarpetaDriveBorrad
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { esDeSistema } from "../../domain/archivos-ignorados";
 import { ModalExpedienteBorrador } from "./modal-expediente-borrador";
+import { empaquetarCapas } from "./empaquetar-capas";
 import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
@@ -135,15 +136,17 @@ export function LectorExpediente({
   useImperativeHandle(soltarRef, () => soltar);
 
   async function subirYLeer(seleccion: File[]) {
-    const lista = seleccion.filter((a) => !esDeSistema(a.name));
-    if (lista.length === 0 || ocupado) return;
+    const elegidos = seleccion.filter((a) => !esDeSistema(a.name));
+    if (elegidos.length === 0 || ocupado) return;
     setErroresSubida([]);
     onLeyendo(true);
     borradorRef.current ??= crypto.randomUUID();
     const borradorId = borradorRef.current;
 
+    setEstado({ fase: "subiendo", texto: "Preparando los archivos" });
+    const { archivos: lista, fallos, avisos } = await empaquetarCapas(elegidos);
+
     const supabase = createClient();
-    const fallos: string[] = [];
     // Una pestaña de un deploy anterior falla con todos los archivos: se corta al primero.
     let versionObsoleta = false;
     let terminados = 0;
@@ -180,7 +183,7 @@ export function LectorExpediente({
       return;
     }
     const subidos = resultados.filter((a) => a !== null);
-    setErroresSubida(fallos);
+    setErroresSubida([...fallos, ...avisos]);
 
     const todos = [...archivos, ...subidos];
     onArchivos(todos);
@@ -715,7 +718,7 @@ export function LectorExpediente({
                 : "Selecciona o arrastra los documentos o la carpeta del expediente"}
           </span>
           <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
-            {ocupado ? "Puedes revisar los campos mientras tanto" : "PDF, Word, Excel o texto. Máximo 50 MB por archivo"}
+            {ocupado ? "Puedes revisar los campos mientras tanto" : "PDF, Word, Excel, texto o capas de mapa. Máximo 50 MB por archivo"}
           </span>
         </span>
         <input

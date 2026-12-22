@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RubberSegment } from "@/components/ui/rubber-segment";
 import { conVersionVista } from "@/lib/version-vista";
+import { MIME_CAPA } from "@/lib/capas-mapa";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
 import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
@@ -39,6 +40,7 @@ function esPrevisualizable(doc: DocumentoVisor) {
     doc.mimeType === "application/pdf" ||
     doc.mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
     esHojaDeCalculo(doc.mimeType, doc.nombre) ||
+    doc.mimeType === MIME_CAPA ||
     doc.mimeType === "application/json" ||
     doc.mimeType.startsWith("text/")
   ) {

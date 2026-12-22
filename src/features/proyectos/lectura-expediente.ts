@@ -5,6 +5,7 @@ import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
 import { TIPOLOGIAS_IDS } from "@/features/catalogos/tipologias";
 import { TIPOS } from "@/features/catalogos/tipos-intervencion";
+import { MIME_CAPA } from "@/lib/capas-mapa";
 
 /**
  * Lo que Hugo puede llenar del formulario de nuevo proyecto leyendo el
@@ -184,7 +185,7 @@ const PISTAS_NOMBRE: [RegExp, number][] = [
 function puntosTipo(mimeType: string): number | null {
   if (mimeType.startsWith("image/")) return null;
   if (mimeType === "application/pdf" || mimeType.includes("wordprocessingml")) return 2;
-  if (mimeType.startsWith("text/")) return 0;
+  if (mimeType.startsWith("text/") || mimeType === MIME_CAPA) return 0;
   return 1;
 }
 

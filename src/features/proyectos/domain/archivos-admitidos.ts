@@ -1,3 +1,4 @@
+import { EXTENSIONES_CAPA, MIME_CAPA } from "@/lib/capas-mapa";
 import { extensionArchivo, MIME_POR_EXTENSION_HOJA, MIMES_HOJA_CALCULO } from "@/lib/hojas-calculo";
 
 /** Qué archivos admite el expediente: tipos, extensiones y tamaño máximo. */
@@ -13,6 +14,8 @@ export const TIPOS_PERMITIDOS = [
   "text/markdown",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ...MIMES_HOJA_CALCULO,
+  // El .zip de una capa de mapa, que arma el navegador al subir sus archivos (`empaquetarCapas`).
+  MIME_CAPA,
 ] as const;
 
 /** Tipo que corresponde a cada extensión admitida. */
@@ -30,7 +33,10 @@ const MIME_POR_EXTENSION: Record<string, (typeof TIPOS_PERMITIDOS)[number]> = {
 };
 
 /** Lo que admite el selector de archivos: tipos y extensiones, porque no todo sistema reconoce el tipo de un .xlsb o un .md. */
-export const ACEPTA_DOCUMENTOS = [...TIPOS_PERMITIDOS, ...Object.keys(MIME_POR_EXTENSION).map((e) => `.${e}`)].join(",");
+export const ACEPTA_DOCUMENTOS = [
+  ...TIPOS_PERMITIDOS,
+  ...[...Object.keys(MIME_POR_EXTENSION), ...EXTENSIONES_CAPA.filter((e) => e !== "shp.xml")].map((e) => `.${e}`),
+].join(",");
 
 /**
  * Tipo con que se valida y se guarda un archivo. El navegador lo deja vacío o
