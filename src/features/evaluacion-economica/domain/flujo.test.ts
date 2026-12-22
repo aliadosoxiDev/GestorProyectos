@@ -4,7 +4,7 @@ import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import type { Cronograma, Presupuesto } from "@/db/schema";
 import type { BeneficioMga, Dato, ModeloMga } from "@/db/schema/modelos-mga";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
-import { costoAnualEquivalente, evaluarProyecto, inversionPorAnio, tasaInterna, valorPresente, type Parametros } from "./flujo";
+import { costoAnualEquivalente, evaluarProyecto, indicadoresDelFlujo, inversionPorAnio, tasaInterna, valorPresente, type Parametros } from "./flujo";
 
 const confirmado = (valor: number): Dato<number> => ({ valor, respaldo: { tipo: "confirmado", por: "u1", cita: null }, actualizadoPor: "u1", actualizadoEn: "2026-12-19T00:00:00.000Z" });
 const sinRespaldo = (valor: number): Dato<number> => ({ valor, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: null, actualizadoEn: "2026-12-19T00:00:00.000Z" });
@@ -84,6 +84,78 @@ describe("indicadores", () => {
     // Una anualidad de 100 en 2 años al 10 % vale 173,55 hoy.
     expect(costoAnualEquivalente(173.553719, 0.1, 2)).toBeCloseTo(100, 4);
     expect(costoAnualEquivalente(200, 0, 2)).toBe(100);
+  });
+});
+
+/**
+ * El flujo a precios cuenta y los indicadores tal como salen en la MGA impresa
+ * de cinco proyectos OxI, con la tasa del 9 %.
+ */
+const MGA_IMPRESAS = [
+  {
+    nombre: "20210214000063, con salvamento",
+    inversion: [6_227_747_533],
+    beneficios: [0, 16_279_001_600, 3_536_640_000, 3_640_800_000],
+    salvamento: 768_797_450.2,
+    poblacion: 2260,
+    oficial: { vpn: 15_088_853_756.36, tir: 189.46, rbc: 3.41, porBeneficiario: 2_755_640.5, vpc: 6_227_747_533, cae: 4_657_456_301.46 },
+  },
+  {
+    nombre: "20240214000227",
+    inversion: [8_070_730_875.9],
+    beneficios: [0, ...Array<number>(4).fill(4_539_200_000)],
+    salvamento: 0,
+    poblacion: 10_214,
+    oficial: { vpn: 6_635_005_590.06, tir: 42.67, rbc: 1.82, porBeneficiario: 790_163.59, vpc: 8_070_730_875.86, cae: 1_705_809_889.07 },
+  },
+  {
+    nombre: "20250214000119, con salvamento y beneficios en el año 0",
+    inversion: [2_625_921_927.6],
+    beneficios: [400_400_000, 420_420_000, 441_441_000, 463_513_050, 486_688_664, 511_023_128, 536_574_269, 563_402_917, 591_573_059, 621_151_916, 652_209_327],
+    salvamento: 2_227_398_133.3,
+    poblacion: 18_961,
+    oficial: { vpn: 1_993_972_034.72, tir: 22.01, rbc: 1.73, porBeneficiario: 138_490.69, vpc: 2_625_921_927.59, cae: 293_007_524.13 },
+  },
+  {
+    nombre: "20260214000011, con inversión en dos vigencias",
+    inversion: [12_714_601_428.7, 12_714_601_429.5],
+    beneficios: [0, 10_362_356_144.6, 10_986_833_041.9, 11_440_354_837.6],
+    salvamento: 0,
+    poblacion: 17_411,
+    oficial: { vpn: 3_208_825_946.56, tir: 18.5, rbc: 1.13, porBeneficiario: 1_400_228.21, vpc: 24_379_373_382.37, cae: 990_464_011.81 },
+  },
+  {
+    nombre: "20260214000020",
+    inversion: [2_054_986_256.1],
+    beneficios: [0, ...Array<number>(10).fill(348_845_184)],
+    salvamento: 0,
+    poblacion: 373,
+    oficial: { vpn: 183_782_725.47, tir: 10.99, rbc: 1.09, porBeneficiario: 5_509_346.53, vpc: 2_054_986_256.14, cae: 27_006_257.07 },
+  },
+];
+
+describe("indicadoresDelFlujo frente a la MGA impresa", () => {
+  it.each(MGA_IMPRESAS)("$nombre", ({ inversion, beneficios, salvamento, poblacion, oficial }) => {
+    const flujo = beneficios.map((b, t) => ({ inversion: inversion[t] ?? 0, operacion: 0, beneficios: b, salvamento: t === beneficios.length - 1 ? salvamento : 0 }));
+    const i = indicadoresDelFlujo(flujo, { metodo: "costo_beneficio", tasa: 0.09, poblacion });
+    // El flujo impreso viene redondeado a un decimal: se admite un peso.
+    for (const [calculado, impreso] of [[i.vpn, oficial.vpn], [i.vpc, oficial.vpc], [i.cae, oficial.cae]] as const) {
+      expect(Math.abs(calculado! - impreso)).toBeLessThan(1);
+    }
+    expect(i.costoPorBeneficiario).toBeCloseTo(oficial.porBeneficiario, 1);
+    // Como se muestran, con dos decimales.
+    expect((i.tir! * 100).toFixed(2)).toBe(oficial.tir.toFixed(2));
+    expect(i.rbc!.toFixed(2)).toBe(oficial.rbc.toFixed(2));
+  });
+
+  it("en costo-eficiencia reparte los costos menos el salvamento", () => {
+    const flujo = [
+      { inversion: 1000, operacion: 0, beneficios: 0, salvamento: 0 },
+      { inversion: 0, operacion: 0, beneficios: 0, salvamento: 110 },
+    ];
+    const i = indicadoresDelFlujo(flujo, { metodo: "costo_eficiencia", tasa: 0.1, poblacion: 10 });
+    expect(i).toMatchObject({ vpc: 1000, vpb: null, vpn: null, tir: null, rbc: null, costoPorBeneficiario: 100 });
+    expect(i.cae).toBeCloseTo(990);
   });
 });
 

@@ -378,6 +378,7 @@ function tablasEvaluacion(e: EvaluacionCalculada): BloqueDocumento[] {
     ...(cb
       ? [
           ["Valor presente de los beneficios", pesos(i.vpb!)],
+          ...(i.vps > 0 ? [["Valor presente del salvamento", pesos(i.vps)]] : []),
           ["Valor presente neto", pesos(i.vpn!)],
           ["Tasa interna de retorno", i.tir === null ? "No aplica con este flujo" : porcentaje(i.tir)],
           ["Relación beneficio costo", i.rbc === null ? "No aplica" : decimal(i.rbc)],

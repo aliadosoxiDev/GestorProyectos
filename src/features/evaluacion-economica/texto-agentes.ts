@@ -39,7 +39,7 @@ export function textoEvaluacion({
     const { indicadores: i, metodo, flujo } = resultado;
     lineas.push(`Evaluación (${metodo === "costo_beneficio" ? "costo-beneficio" : "costo-eficiencia"}, a precios cuenta, con ${resultado.parametros.codigo}):`);
     lineas.push(`- Valor presente de los costos: ${pesos(i.vpc)}. Costo anual equivalente: ${pesos(i.cae)}.`);
-    if (i.vpb !== null) lineas.push(`- Valor presente de los beneficios: ${pesos(i.vpb)}. Valor presente neto: ${pesos(i.vpn!)}.`);
+    if (i.vpb !== null) lineas.push(`- Valor presente de los beneficios: ${pesos(i.vpb)}.${i.vps > 0 ? ` Valor presente del salvamento: ${pesos(i.vps)}.` : ""} Valor presente neto: ${pesos(i.vpn!)}.`);
     if (metodo === "costo_beneficio") {
       lineas.push(`- Tasa interna de retorno: ${i.tir === null ? "no se puede calcular con este flujo" : porcentaje(i.tir)}. Relación beneficio costo: ${i.rbc === null ? "sin costos" : decimal(i.rbc)}.`);
     }

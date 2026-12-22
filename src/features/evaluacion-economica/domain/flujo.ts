@@ -38,17 +38,19 @@ export type InsumosEvaluacion = {
 export type FilaFlujo = { periodo: number; anio: number | null; inversion: number; operacion: number; beneficios: number; salvamento: number; neto: number };
 
 export type IndicadoresEvaluacion = {
-  /** Valor presente de los costos: inversión más operación. */
+  /** Valor presente de los costos: inversión más operación, sin restar el salvamento. */
   vpc: number;
   /** Valor presente de los beneficios. Null en costo-eficiencia. */
   vpb: number | null;
-  /** Valor presente neto. Null en costo-eficiencia. */
+  /** Valor presente del salvamento de los activos. Cero si no hay. */
+  vps: number;
+  /** Valor presente neto: beneficios más salvamento menos costos. Null en costo-eficiencia. */
   vpn: number | null;
   /** Tasa interna de retorno, en fracción. Null si el flujo no cambia de signo o no se encuentra. */
   tir: number | null;
   /** Relación beneficio costo. Null en costo-eficiencia o sin costos. */
   rbc: number | null;
-  /** Costo anual equivalente. */
+  /** Costo anual equivalente, como lo da la MGA (ver `indicadoresDelFlujo`). */
   cae: number;
   /** Valor presente de los costos por persona de la población objetivo. Null sin población. */
   costoPorBeneficiario: number | null;
@@ -142,6 +144,46 @@ export function costoAnualEquivalente(vpc: number, tasa: number, n: number): num
   return (vpc * tasa * f) / (f - 1);
 }
 
+/**
+ * Los indicadores de decisión con las fórmulas de la MGA Web, deducidas de
+ * cinco MGA impresas de proyectos OxI (`flujo.test.ts` las reproduce):
+ *
+ * - El valor presente de los costos no resta el salvamento, y de él salen el
+ *   costo por beneficiario y la relación beneficio costo.
+ * - La relación beneficio costo suma el salvamento a los beneficios,
+ *   descontado un año más que en el valor presente neto.
+ * - El costo anual equivalente es el valor presente neto repartido en todos
+ *   los periodos del flujo, contando el 0.
+ *
+ * Las cinco son de costo-beneficio y sin costo de operación. En
+ * costo-eficiencia no hay con qué contrastar: el costo anual equivalente
+ * reparte los costos menos el salvamento en los años del horizonte.
+ */
+export function indicadoresDelFlujo(
+  flujo: readonly Pick<FilaFlujo, "inversion" | "operacion" | "beneficios" | "salvamento">[],
+  { metodo, tasa, poblacion, factores = { costos: 1, beneficios: 1 } }: { metodo: NonNullable<EvaluacionMga["metodo"]>; tasa: number; poblacion: number | null; factores?: { costos: number; beneficios: number } },
+): IndicadoresEvaluacion {
+  const conFactores = flujo.map((f) => ({ costos: (f.inversion + f.operacion) * factores.costos, beneficios: f.beneficios * factores.beneficios, salvamento: f.salvamento * factores.costos }));
+  const vpc = valorPresente(conFactores.map((f) => f.costos), tasa);
+  const vps = valorPresente(conFactores.map((f) => f.salvamento), tasa);
+  const costoPorBeneficiario = poblacion ? vpc / poblacion : null;
+  if (metodo === "costo_eficiencia") {
+    return { vpc, vpb: null, vps, vpn: null, tir: null, rbc: null, cae: costoAnualEquivalente(vpc - vps, tasa, flujo.length - 1), costoPorBeneficiario };
+  }
+  const vpb = valorPresente(conFactores.map((f) => f.beneficios), tasa);
+  const vpn = vpb + vps - vpc;
+  return {
+    vpc,
+    vpb,
+    vps,
+    vpn,
+    tir: tasaInterna(conFactores.map((f) => f.beneficios + f.salvamento - f.costos)),
+    rbc: vpc <= 0 ? null : (vpb + vps / (1 + tasa)) / vpc,
+    cae: costoAnualEquivalente(vpn, tasa, flujo.length),
+    costoPorBeneficiario,
+  };
+}
+
 const sinRespaldo = (d: Dato<unknown>) => d.valor !== null && d.respaldo.tipo === "sin_respaldo";
 
 /** Calcula la evaluación, o dice qué falta para calcularla. */
@@ -198,23 +240,8 @@ export function evaluarProyecto({ modelo, presupuesto, cronograma, parametros }:
     return { periodo: t, anio: anioInicio === null ? null : anioInicio + t, inversion, operacion, beneficios: beneficio, salvamento, neto: beneficio + salvamento - inversion - operacion };
   });
 
-  const calcular = (fc: number, fb: number) => {
-    const vpc = valorPresente(flujo.map((f) => (f.inversion + f.operacion - f.salvamento) * fc), r);
-    const vpb = metodo === "costo_beneficio" ? valorPresente(flujo.map((f) => f.beneficios * fb), r) : null;
-    return {
-      vpc,
-      vpb,
-      vpn: vpb === null ? null : vpb - vpc,
-      rbc: vpb === null || vpc <= 0 ? null : vpb / vpc,
-      costoPorBeneficiario: poblacion ? vpc / poblacion : null,
-    };
-  };
-  const base = calcular(1, 1);
-  const indicadores: IndicadoresEvaluacion = {
-    ...base,
-    tir: metodo === "costo_beneficio" ? tasaInterna(flujo.map((f) => f.neto)) : null,
-    cae: costoAnualEquivalente(base.vpc, r, n),
-  };
+  const calcular = (costos: number, beneficios: number) => indicadoresDelFlujo(flujo, { metodo, tasa: r, poblacion, factores: { costos, beneficios } });
+  const indicadores = calcular(1, 1);
   const sensibilidad = ESCENARIOS.filter((e) => metodo === "costo_beneficio" || e.beneficios === 1).map((e) => {
     const { vpc, vpn, rbc, costoPorBeneficiario } = calcular(e.costos, e.beneficios);
     return { nombre: e.nombre, vpc, vpn, rbc, costoPorBeneficiario };

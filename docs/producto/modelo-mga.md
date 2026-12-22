@@ -252,7 +252,7 @@ cambia una cifra y el resultado cambia con ella.
 | Inversión | El total del presupuesto, repartido por partes iguales en los meses del cronograma. El año 0 son los doce primeros meses desde la primera actividad. Sin cronograma, toda va en el año 0 |
 | Operación y mantenimiento | El costo anual de la operación, cada año después del último año de inversión hasta el horizonte |
 | Beneficios | Cantidad por valor unitario de cada beneficio, costo evitado o ingreso, en el año que dice su serie. Lo que cae fuera del horizonte no entra y se avisa |
-| Precios cuenta | Cada costo y beneficio por la RPC de su hoja. El saldo de activos se recupera al cierre y reduce el valor presente de los costos |
+| Precios cuenta | Cada costo y beneficio por la RPC de su hoja. El saldo de activos se recupera al cierre como salvamento |
 
 Con el flujo calcula el valor presente de los costos, el costo anual equivalente y el costo por
 persona de la población objetivo. En costo-beneficio suma el valor presente de los beneficios, el
@@ -262,6 +262,14 @@ costo-beneficio, con los beneficios 10 % más bajos y con los dos. Si falta algo
 horizonte, el año 0 en costo-beneficio, los parámetros, el total del presupuesto, el costo de
 operación, la población objetivo en costo-eficiencia o los beneficios del horizonte), no calcula y
 dice qué falta.
+
+Los indicadores siguen las fórmulas de la MGA Web, deducidas de cinco MGA impresas que
+`flujo.test.ts` reproduce (`indicadoresDelFlujo`). El valor presente de los costos no resta el
+salvamento, y de él salen el costo por beneficiario y la relación beneficio costo. Esa relación
+suma el salvamento a los beneficios con un año más de descuento. El costo anual equivalente es el
+valor presente neto repartido en todos los periodos, contando el 0. Las cinco son de
+costo-beneficio y sin costo de operación. En costo-eficiencia falta contrastar: el costo anual
+equivalente reparte los costos menos el salvamento en los años del horizonte.
 
 **Parámetros del DNP.** La tasa social de descuento y la razón precio cuenta están en
 `parametros_evaluacion` (`db/schema/parametros-evaluacion.ts`), cada fila con su fuente y su
