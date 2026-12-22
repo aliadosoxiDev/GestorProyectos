@@ -2,6 +2,7 @@ import "server-only";
 import { createSign } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/env";
+import { enParalelo } from "@/lib/en-paralelo";
 import { TIPO_CARPETA, type ArchivoEnDrive } from "../domain/drive";
 
 /**
@@ -20,6 +21,10 @@ export const MAX_ARCHIVOS_CARPETA = 5_000;
 
 const credencialesSchema = z.object({ client_email: z.email(), private_key: z.string().min(1) });
 
+const CUOTA = /rateLimitExceeded|userRateLimitExceeded|quotaExceeded/i;
+/** Esperas antes de cada reintento. */
+const ESPERAS_REINTENTO_MS = [500, 1_500, 4_000];
+
 /** Drive respondió con un error. `sinAcceso` si la carpeta no existe o la cuenta no la ve. */
 export class ErrorDrive extends Error {
   constructor(
@@ -30,8 +35,9 @@ export class ErrorDrive extends Error {
     this.name = "ErrorDrive";
   }
 
+  /** Google también responde 403 cuando se supera la cuota: eso es pasajero, no falta de permiso. */
   get sinAcceso() {
-    return this.status === 403 || this.status === 404;
+    return (this.status === 403 && !CUOTA.test(this.message)) || this.status === 404;
   }
 }
 
@@ -80,13 +86,29 @@ async function tokenDeAcceso(): Promise<string> {
 async function pedir(ruta: string, parametros: Record<string, string> = {}, { compartidas = true } = {}): Promise<Response> {
   const url = new URL(`${API}${ruta}`);
   for (const [k, v] of Object.entries({ ...(compartidas ? { supportsAllDrives: "true" } : {}), ...parametros })) url.searchParams.set(k, v);
-  const res = await fetch(url, { headers: { authorization: `Bearer ${await tokenDeAcceso()}` } });
-  if (!res.ok) {
+  for (let intento = 0; ; intento++) {
+    const espera = ESPERAS_REINTENTO_MS[intento];
+    let res: Response;
+    try {
+      res = await fetch(url, { headers: { authorization: `Bearer ${await tokenDeAcceso()}` } });
+    } catch (err) {
+      // La red falló (`fetch` lanza TypeError). Un rechazo de la cuenta de servicio no se arregla reintentando.
+      if (!(err instanceof TypeError) || espera === undefined) throw err;
+      await new Promise((r) => setTimeout(r, espera));
+      continue;
+    }
+    if (res.ok) return res;
     const detalle = await res.text().catch(() => "");
-    const motivo = /exportSizeLimitExceeded/.test(detalle) ? "El archivo es muy grande para exportarlo desde Google" : detalle.slice(0, 300);
+    const pasajero = res.status === 429 || res.status >= 500 || (res.status === 403 && CUOTA.test(detalle));
+    if (pasajero && espera !== undefined) {
+      await new Promise((r) => setTimeout(r, espera));
+      continue;
+    }
+    const motivo = /exportSizeLimitExceeded/.test(detalle)
+      ? "El archivo es muy grande para exportarlo desde Google"
+      : `${detalle.match(CUOTA)?.[0] ?? ""} ${detalle.slice(0, 300)}`.trim();
     throw new ErrorDrive(`Drive respondió ${res.status}: ${motivo}`, res.status);
   }
-  return res;
 }
 
 const metadatosSchema = z.object({ id: z.string(), name: z.string(), mimeType: z.string() });
@@ -109,45 +131,64 @@ const listaSchema = z.object({
   ),
 });
 
+const CARPETAS_SIMULTANEAS = 8;
+
+type EnLista = z.infer<typeof listaSchema>["files"][number];
+
+/** Lo que hay directamente en la carpeta. */
+async function contenidoDe(carpetaId: string): Promise<EnLista[]> {
+  const archivos: EnLista[] = [];
+  let pagina: string | undefined;
+  do {
+    const datos = listaSchema.parse(
+      await (
+        await pedir("/files", {
+          q: `'${carpetaId}' in parents and trashed = false`,
+          fields: "nextPageToken,files(id,name,mimeType,version,md5Checksum,size)",
+          pageSize: "1000",
+          includeItemsFromAllDrives: "true",
+          ...(pagina ? { pageToken: pagina } : {}),
+        })
+      ).json(),
+    );
+    archivos.push(...datos.files);
+    pagina = datos.nextPageToken;
+  } while (pagina);
+  return archivos;
+}
+
 /**
  * Todos los archivos de la carpeta y sus subcarpetas, solo metadatos, sin los
- * de la papelera. Los accesos directos no se siguen.
+ * de la papelera. Los accesos directos no se siguen. Recorre nivel por nivel
+ * con varias carpetas a la vez: una real tenía más de 400 y de una en una
+ * tardaba más de un minuto. No juntar carpetas en una consulta con `or`: en esa
+ * carpeta Drive devolvió 5 archivos de 476, sin error.
  */
 export async function listarArchivosCarpeta(carpetaId: string): Promise<ArchivoEnDrive[]> {
   const archivos: ArchivoEnDrive[] = [];
-  const pendientes: { id: string; ruta: string }[] = [{ id: carpetaId, ruta: "" }];
-  const visitadas = new Set<string>();
+  const visitadas = new Set([carpetaId]);
+  let nivel = [{ id: carpetaId, ruta: "" }];
 
-  while (pendientes.length > 0) {
-    const carpeta = pendientes.shift()!;
-    if (visitadas.has(carpeta.id)) continue;
-    visitadas.add(carpeta.id);
-    let pagina: string | undefined;
-    do {
-      const datos = listaSchema.parse(
-        await (
-          await pedir("/files", {
-            q: `'${carpeta.id}' in parents and trashed = false`,
-            fields: "nextPageToken,files(id,name,mimeType,version,md5Checksum,size)",
-            pageSize: "1000",
-            includeItemsFromAllDrives: "true",
-            ...(pagina ? { pageToken: pagina } : {}),
-          })
-        ).json(),
-      );
-      for (const f of datos.files) {
+  while (nivel.length > 0) {
+    const siguiente: typeof nivel = [];
+    const contenidos = await enParalelo(nivel, CARPETAS_SIMULTANEAS, async (carpeta) => ({ carpeta, contenido: await contenidoDe(carpeta.id) }));
+    for (const { carpeta, contenido } of contenidos) {
+      for (const f of contenido) {
         // En Drive un nombre puede llevar `/`: dentro de la ruta se cambia para no inventar subcarpetas.
         const ruta = `${carpeta.ruta}${f.name.replaceAll("/", "-")}`;
-        if (f.mimeType === TIPO_CARPETA) pendientes.push({ id: f.id, ruta: `${ruta}/` });
-        else if (f.mimeType !== "application/vnd.google-apps.shortcut") {
+        if (f.mimeType === TIPO_CARPETA) {
+          if (visitadas.has(f.id)) continue;
+          visitadas.add(f.id);
+          siguiente.push({ id: f.id, ruta: `${ruta}/` });
+        } else if (f.mimeType !== "application/vnd.google-apps.shortcut") {
           archivos.push({ id: f.id, ruta, mimeType: f.mimeType, version: f.version ?? "0", md5: f.md5Checksum ?? null, tamano: f.size ? Number(f.size) : null });
         }
       }
-      if (archivos.length > MAX_ARCHIVOS_CARPETA) {
-        throw new ErrorDrive(`La carpeta tiene más de ${MAX_ARCHIVOS_CARPETA} archivos. Vincula la carpeta del proyecto, no una superior.`, 400);
-      }
-      pagina = datos.nextPageToken;
-    } while (pagina);
+    }
+    if (archivos.length > MAX_ARCHIVOS_CARPETA) {
+      throw new ErrorDrive(`La carpeta tiene más de ${MAX_ARCHIVOS_CARPETA} archivos. Vincula la carpeta del proyecto, no una superior.`, 400);
+    }
+    nivel = siguiente;
   }
   return archivos;
 }

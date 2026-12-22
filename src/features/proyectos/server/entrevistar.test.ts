@@ -56,7 +56,7 @@ it("responde aunque la consulta o la carpeta fallen", async () => {
   vi.mocked(archivosDeCarpeta).mockRejectedValueOnce(new Error("404"));
   generar.mockReset().mockResolvedValueOnce({ output: salida });
   await entrevistar(turno);
-  expect(contexto().archivos).toContain("no se pudo abrir");
+  expect(contexto().archivos).toContain("volver a preguntar");
 });
 
 it("no consulta al terminar la lectura ni sin archivos", async () => {

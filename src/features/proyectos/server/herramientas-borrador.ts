@@ -42,7 +42,7 @@ export function inventarioBorrador(fuentes: readonly FuenteBorrador[]): string {
   return [
     `${documentos.length} archivos. De los marcados con "inicio leído" solo se leyó el comienzo para llenar la ficha. Los demás no se han abierto.`,
     ...lineas,
-    ...(resto > 0 ? [`Y ${resto} archivos más que no caben en esta lista.`] : []),
+    ...(resto > 0 ? [`Y ${resto} archivos más que no caben en esta lista. Existen aunque no se vean aquí, y se encuentran con buscarArchivos.`] : []),
   ].join("\n");
 }
 

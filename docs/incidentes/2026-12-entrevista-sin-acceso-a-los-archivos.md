@@ -48,11 +48,27 @@ mostraban:
   `encabezadosDelArchivo`.
 
 Con los dos turnos del reporte, Hugo responde 137 sedes habitables de 306 en unos 8 segundos. Es el
-mismo conteo que da la base de datos sobre el texto del Excel. La repetición usó los archivos de un
-proyecto ya creado, no la carpeta de Drive de la persona.
+mismo conteo que da la base de datos sobre el texto del Excel. Esa repetición usó los archivos de un
+proyecto ya creado, no la carpeta de Drive de la persona, y por eso no mostró lo que sigue.
+
+### Segundo fallo: la carpeta real no se alcanzaba a listar
+
+Con lo anterior ya desplegado, Hugo contestó "La carpeta de Drive no se pudo abrir en este turno"
+(traza `17f4f23e…`, 20:12 UTC). El acceso estaba bien. La carpeta tiene más de 400 subcarpetas y
+`listarArchivosCarpeta` las pedía de una en una y sin reintentos: el listado falló a los 18 segundos.
+No se conoce el error exacto de Drive, porque queda en los logs de Vercel y no se consultaron.
+
+- El listado pide 8 carpetas a la vez: 476 archivos en 12 segundos, contra más de un minuto.
+- Las llamadas a Drive se reintentan si falla la red o responde 429, 5xx o 403 por cuota. Ese 403 ya no
+  cuenta como falta de acceso.
+- Si Drive no responde, Hugo dice que basta con volver a preguntar, no que falte compartir la carpeta.
+- **No juntar carpetas en una consulta con `or`.** Se probó con 40 por consulta y Drive devolvió 5 de
+  los 476 archivos, sin error. Todo cambio al listado se compara con una carpeta real.
+
+El turno real, con la carpeta de la persona, responde 137 de 306 en 23 segundos.
 
 ## Cómo detectarlo otra vez
 
 - Respuestas de `entrevista-proyecto` con "no tengo acceso" o "no puedo abrir".
-- En los logs, `la consulta terminó sin notas` o `falló la consulta de archivos`.
+- En los logs, `no se pudo listar la carpeta de Drive`, `la consulta terminó sin notas` o `falló la consulta de archivos`.
 - Turnos con archivos sin una traza `entrevista-proyecto-consulta` antes.

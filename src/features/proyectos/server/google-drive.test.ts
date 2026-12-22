@@ -58,6 +58,34 @@ describe("cliente de Google Drive", () => {
     ]);
   });
 
+  it("reintenta si Drive falla de forma pasajera y no confunde la cuota con falta de acceso", async () => {
+    vi.useFakeTimers();
+    try {
+      const drive = driveSimulado();
+      let fallos = 0;
+      const cuota = () => json({ error: { errors: [{ reason: "userRateLimitExceeded" }] } }, 403);
+      vi.stubGlobal("fetch", vi.fn(async (entrada: string | URL, init?: RequestInit) => {
+        if (new URL(entrada).pathname === "/drive/v3/files" && fallos < 3) {
+          fallos++;
+          if (fallos === 1) return cuota();
+          if (fallos === 2) return json({}, 500);
+          throw new TypeError("fetch failed");
+        }
+        return drive(entrada, init);
+      }));
+      const lista = listarArchivosCarpeta("raiz");
+      await vi.runAllTimersAsync();
+      expect(await lista).toHaveLength(3);
+
+      vi.stubGlobal("fetch", vi.fn(async () => cuota()));
+      const error = obtenerCarpeta("raiz").catch((e: unknown) => e);
+      await vi.runAllTimersAsync();
+      expect(await error).toMatchObject({ status: 403, sinAcceso: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("valida que el enlace sea de una carpeta y distingue la falta de acceso", async () => {
     vi.stubGlobal("fetch", driveSimulado());
 

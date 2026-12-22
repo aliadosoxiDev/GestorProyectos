@@ -3,6 +3,7 @@ import { generateText, isStepCount, NoObjectGeneratedError, Output, parsePartial
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { respuestaDeSalida, salidaCortada, salidaHugoSchema, type Respuesta, type SalidaHugo, type Turno } from "../entrevista";
 import { archivosDeCarpeta, archivosSubidos, type FuenteBorrador } from "./archivos-borrador";
+import { ErrorDrive } from "./google-drive";
 import { herramientasBorrador, inventarioBorrador } from "./herramientas-borrador";
 import { catalogosLectura } from "./leer-expediente";
 
@@ -45,7 +46,9 @@ export async function entrevistar({ archivos, archivosOmitidos, carpetaDriveId, 
       fuentes.push(...(await archivosDeCarpeta(carpetaDriveId)));
     } catch (error) {
       console.error("entrevista-proyecto: no se pudo listar la carpeta de Drive:", error);
-      avisos.push("La carpeta de Google Drive no se pudo abrir en este turno. Puede que ya no esté compartida.");
+      avisos.push(error instanceof ErrorDrive && error.sinAcceso
+        ? "La cuenta del gestor ya no tiene acceso a la carpeta de Google Drive. Hay que volver a compartirla."
+        : "Google Drive no respondió en este turno. La carpeta sigue vinculada: basta con volver a preguntar, no hay que subirla ni compartirla otra vez.");
     }
   }
   if (!fuentes.length && !avisos.length) return respuestaDeSalida(await generar(turno));
