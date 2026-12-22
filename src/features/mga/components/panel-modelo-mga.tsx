@@ -5,6 +5,7 @@ import type { SeveridadObservacion } from "@/db/schema/ideaciones";
 import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-mga";
 import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
+import type { CostosCadena } from "../domain/costos-cadena";
 import type { VistaModelo } from "../server/obtener-vista-modelo";
 import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 import { PendientesModelo } from "./pendientes-modelo";
@@ -36,6 +37,7 @@ const INSTRUMENTOS = {
   sectorial: "Política sectorial",
   reconstruccion: "Plan de reconstrucción",
 } as const;
+const enPesos = (valor: number | null) => (valor === null ? "Por confirmar" : `$ ${Math.round(valor).toLocaleString("es-CO")}`);
 const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operacion: "Operación" } as const;
 
 /**
@@ -45,7 +47,7 @@ const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operaci
  * su sitio (textos, vínculos, códigos, cifras y su respaldo) y lo vuelve a
  * armar cuando una fuente cambió.
  */
-export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: string; vista: VistaModelo; editable: boolean }) {
+export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyectoId: string; vista: VistaModelo; costos: CostosCadena | null; editable: boolean }) {
   const { fila, versiones, desactualizado } = vista;
 
   if (!fila) {
@@ -94,7 +96,7 @@ export function PanelModeloMga({ proyectoId, vista, editable }: { proyectoId: st
         <Coherencia observaciones={vista.coherencia} />
         <Identificacion modelo={modelo} />
         <Sitios modelo={modelo} municipios={vista.municipios} />
-        <CadenaValor modelo={modelo} componentes={vista.componentes} />
+        <CadenaValor modelo={modelo} componentes={vista.componentes} costos={costos} />
         <PreparacionModelo modelo={modelo} />
       </div>
     </EdicionModelo>
@@ -327,7 +329,7 @@ function Sitios({ modelo, municipios }: { modelo: ModeloMga; municipios: string[
   );
 }
 
-function CadenaValor({ modelo, componentes }: { modelo: ModeloMga; componentes: { id: string; nombre: string }[] }) {
+function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; componentes: { id: string; nombre: string }[]; costos: CostosCadena | null }) {
   const { productos } = modelo.preparacion;
   const objetivos = modelo.identificacion.objetivosEspecificos.map((o) => ({ id: o.id, texto: o.texto }));
   const sitios = modelo.sitios.map((s) => ({ id: s.id, texto: s.nombre === s.municipio ? s.nombre : `${s.nombre}, ${s.municipio}` }));
@@ -350,12 +352,23 @@ function CadenaValor({ modelo, componentes }: { modelo: ModeloMga; componentes: 
             ) : (
               <ul className="space-y-3">
                 {g.productos.map((p) => (
-                  <Producto key={p.id} producto={p} objetivos={objetivos} sitios={sitios} componentes={componentes} />
+                  <Producto key={p.id} producto={p} objetivos={objetivos} sitios={sitios} componentes={componentes} costos={costos} />
                 ))}
               </ul>
             )}
           </div>
         ))
+      )}
+      {costos && productos.length > 0 && (
+        <div className="space-y-1 text-sm">
+          <p className="font-medium text-slate-900 tabular-nums dark:text-slate-100">Total del proyecto: {enPesos(costos.total)}</p>
+          {costos.sinUbicar.length > 0 && (
+            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+              <CircleAlert size={14} className="mt-px shrink-0" />
+              Los productos no suman el total: {costos.sinUbicar.join(", ")}.
+            </p>
+          )}
+        </div>
       )}
       <AgregarTexto
         etiqueta="Agregar producto"
@@ -370,12 +383,15 @@ function Producto({
   objetivos,
   sitios,
   componentes,
+  costos,
 }: {
   producto: ProductoMga;
   objetivos: { id: string; texto: string }[];
   sitios: { id: string; texto: string }[];
   componentes: { id: string; nombre: string }[];
+  costos: CostosCadena | null;
 }) {
+  const costo = costos?.productos[producto.id];
   const nombreSitio = new Map(sitios.map((s) => [s.id, s.texto]));
   const objetivo = objetivos.find((o) => o.id === producto.objetivoId);
   return (
@@ -415,6 +431,19 @@ function Producto({
           operacion={(sitioIds) => ({ op: "cambiarProducto", id: producto.id, sitioIds })}
           resumen={producto.sitioIds.length > 0 ? `En ${producto.sitioIds.map((id) => nombreSitio.get(id) ?? id).join(", ")}` : "Sin sitio"}
         />
+        {costos && (
+          <SelectorSimple
+            etiqueta="Si es el producto principal, el que lleva los costos transversales"
+            valor={costos.principalId === producto.id ? "principal" : ""}
+            opciones={
+              costos.principalId === producto.id
+                ? [{ valor: "principal", texto: "Producto principal" }, ...(producto.principal ? [{ valor: "", texto: "Elegir por costo" }] : [])]
+                : [{ valor: "", texto: "Producto secundario" }, { valor: "principal", texto: "Hacer principal" }]
+            }
+            operacion={(valor) => ({ op: "cambiarProducto", id: producto.id, principal: valor === "principal" })}
+          />
+        )}
+        {costo && <span className="tabular-nums">Costo: {enPesos(costo.costo)}</span>}
       </p>
       <div className="mt-2 grid gap-3 md:grid-cols-2">
         <div className="space-y-1">
@@ -473,6 +502,19 @@ function Producto({
                 </li>
               ))}
             </ul>
+          )}
+          {costo && costo.transversales.length > 0 && (
+            <div className="space-y-0.5 pt-1">
+              <p className={DETALLE}>Costos transversales del presupuesto</p>
+              <ul className="space-y-0.5 text-sm text-slate-800 dark:text-slate-200">
+                {costo.transversales.map((t) => (
+                  <li key={t.clave} className="flex justify-between gap-3">
+                    <span className="min-w-0">{t.nombre}</span>
+                    <span className="shrink-0 tabular-nums">{enPesos(t.costo)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           <AgregarTexto etiqueta="Agregar actividad" operacion={(nombre) => ({ op: "agregarActividad", productoId: producto.id, nombre, etapa: "inversion" })} />
         </div>

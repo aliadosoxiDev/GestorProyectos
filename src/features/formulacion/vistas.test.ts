@@ -108,7 +108,12 @@ describe("tablasVista", () => {
 
   it("la cadena de valor va por producto con su objetivo, indicador y meta, y actividades", () => {
     const [cadena] = tablasVista("cadena", datos) as Tabla[];
-    expect(cadena.filas).toEqual([["Renovar el mobiliario", "Sedes dotadas", "Sedes dotadas: 1 Número", "Entrega"]]);
+    expect(cadena.columnas.at(-1)).toBe("Costo");
+    expect(cadena.filas[0].slice(0, 3)).toEqual(["Renovar el mobiliario", "Sedes dotadas", "Sedes dotadas: 1 Número"]);
+    expect(cadena.filas[0][3]).toMatch(/^Entrega\. Realizar la gerencia del proyecto \(\$/);
+    expect(cadena.filas.at(-1)).toEqual(["Total del proyecto", "", "", "", pesos(calcularPresupuesto(presupuestoCompleto).total)]);
+    const [sinCostos] = tablasVista("cadena", { ...datos, presupuesto: null }) as Tabla[];
+    expect(sinCostos.filas).toEqual([["Renovar el mobiliario", "Sedes dotadas", "Sedes dotadas: 1 Número", "Entrega"]]);
   });
 
   it("la población lleva la fuente de cada cifra", () => {

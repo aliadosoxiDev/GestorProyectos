@@ -93,6 +93,7 @@ export const modeloMgaSchema = z.object({
         unidad: z.string().nullable(),
         sitioIds: z.array(z.string()),
         componenteId: z.string().nullable(),
+        principal: z.boolean().optional(),
         indicadores: z.array(
           z.object({ id: z.string(), codigoDnp: z.string().nullable(), nombre: z.string(), unidad: z.string().nullable(), meta: dato(z.number()) }),
         ),
@@ -227,6 +228,10 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
     unidad: opcionalTexto.optional(),
     sitioIds: z.array(id).max(200).optional(),
     componenteId: id.nullable().optional(),
+    principal: z
+      .boolean()
+      .optional()
+      .describe("true para que sea el producto principal, el que lleva los costos transversales del presupuesto (se lo quita a los demás). false para que lo decida el código."),
   }),
   z.object({ op: z.literal("agregarIndicador"), productoId: id, nombre: textoCorto, codigoDnp: opcionalTexto, unidad: opcionalTexto }),
   z.object({ op: z.literal("cambiarIndicador"), id, nombre: textoCorto.optional(), codigoDnp: opcionalTexto.optional(), unidad: opcionalTexto.optional() }),

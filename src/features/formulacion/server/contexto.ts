@@ -20,6 +20,7 @@ import {
 import { CACHE, CACHE_1H, presupuestoExpediente } from "@/lib/ai/models";
 import { partesDeExpediente } from "@/lib/ai/partes-documento";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
+import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { descargarDocumento } from "@/lib/storage";
 import type { InsumosFormulacion } from "../data/obtener-insumos-formulacion";
@@ -73,7 +74,7 @@ export function textoModeloFormulacion({ datos }: Pick<InsumosFormulacion, "dato
   const vistas = vistasDisponibles(datos).filter((v) => v !== "presupuesto" && v !== "cronograma");
   const marcadores = Object.entries(MARCADORES).map(([nombre, que]) => `- {{${nombre}}}: ${que}`);
   return [
-    textoModelo(datos.modelo, []),
+    textoModelo(datos.modelo, [], datos.modelo && datos.presupuesto ? costosDeCadena(datos.modelo, datos.presupuesto) : null),
     datos.modelo
       ? "El modelo MGA es el proyecto como datos y manda sobre la idea y el expediente: el problema, las causas, los efectos, los objetivos, la población, los sitios y la cadena de valor del documento son estos, con los mismos textos. El árbol de problemas, el objetivo general y los objetivos específicos del documento los pone el código desde aquí: entrega los árboles iguales a los del modelo. Los ids entre corchetes son del sistema: no los copies al documento."
       : "",

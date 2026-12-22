@@ -144,7 +144,7 @@ describe("armarModelo", () => {
       [
         { op: "agregarSitio", nombre: "IE La Esperanza", municipio: "Pijao", codigoOficial: null },
         { op: "agregarSitio", nombre: "IE Lejana", municipio: "Génova", codigoOficial: null },
-        { op: "cambiarProducto", id: producto.id, codigoDnp: "2201006", unidad: "Número" },
+        { op: "cambiarProducto", id: producto.id, codigoDnp: "2201006", unidad: "Número", principal: true },
         { op: "agregarIndicador", productoId: producto.id, nombre: "Sedes dotadas", codigoDnp: null, unidad: null },
         { op: "agregarActividad", productoId: producto.id, nombre: "Compra", etapa: "inversion" },
         { op: "agregarNodo", arbol: "causas", texto: "Causa agregada a mano", padreId: null },
@@ -156,7 +156,7 @@ describe("armarModelo", () => {
     const nuevo = armarModelo(soloIdea, editado.modelo, AHORA, () => `nuevo-${crypto.randomUUID()}`);
     // Los dos sitios de Pijao siguen. El de Génova ya no es del proyecto.
     expect(nuevo.sitios.map((s) => s.nombre)).toEqual(["Pijao", "IE La Esperanza"]);
-    expect(nuevo.preparacion.productos[0]).toMatchObject({ id: producto.id, codigoDnp: "2201006", unidad: "Número" });
+    expect(nuevo.preparacion.productos[0]).toMatchObject({ id: producto.id, codigoDnp: "2201006", unidad: "Número", principal: true });
     expect(nuevo.preparacion.productos[0].indicadores.map((i) => i.nombre)).toEqual(["Sedes dotadas"]);
     expect(nuevo.preparacion.productos[0].actividades.map((a) => a.nombre)).toEqual(["Compra"]);
     // Lo que no sale de ninguna fuente no sigue.

@@ -1,14 +1,16 @@
 import type { Dato, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 import type { ObservacionModelo } from "./domain/coherencia";
+import type { CostosCadena } from "./domain/costos-cadena";
 import { NOMBRE_METODO, valorTexto, type ValorMagnitud } from "./domain/operaciones";
 
 /**
  * El modelo MGA como lo lee Hugo: cada elemento con su id entre corchetes para
  * que lo pueda cambiar, cada cifra con su respaldo y, al final, lo que dicen
- * las comprobaciones de coherencia.
+ * las comprobaciones de coherencia. Con `costos`, lo que cuesta cada producto y
+ * los transversales que lleva el principal.
  */
-export function textoModelo(modelo: ModeloMga | null, observaciones: readonly ObservacionModelo[]): string {
+export function textoModelo(modelo: ModeloMga | null, observaciones: readonly ObservacionModelo[], costos: CostosCadena | null = null): string {
   const cabecera = "=== MODELO MGA ===";
   if (!modelo) return `${cabecera}\nEl proyecto todavía no tiene modelo MGA. Se arma solo al aprobar la idea, o una persona lo arma desde la sección Modelo MGA.`;
   const { identificacion: ident, sitios, preparacion } = modelo;
@@ -48,6 +50,15 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
       lineas.push(`  - Indicador [${i.id}] ${i.nombre}. Código DNP: ${i.codigoDnp ?? "sin código"}. Unidad: ${i.unidad ?? "sin unidad"}. Meta: ${dato(i.meta)}`);
     }
     for (const a of p.actividades) lineas.push(`  - Actividad [${a.id}] ${a.nombre} (${a.etapa})`);
+    const costo = costos?.productos[p.id];
+    if (costo) {
+      for (const t of costo.transversales) lineas.push(`  - Costo transversal, lo pone el código: ${t.nombre}. ${enPesos(t.costo)}`);
+      lineas.push(`  - Costo del producto: ${enPesos(costo.costo)}${costos.principalId === p.id ? ". Es el producto principal: lleva los costos transversales" : ""}`);
+    }
+  }
+  if (costos) {
+    lineas.push(`Total de la cadena de valor: ${enPesos(costos.total)}.${costos.sinUbicar.length > 0 ? ` Falta ubicar: ${costos.sinUbicar.join(", ")}.` : ""}`);
+    lineas.push("La gerencia, la interventoría, las pólizas, la fiducia, el contingente y el gravamen los agrega el código al producto principal: no los agregues como actividades.");
   }
 
   lineas.push(...textoPreparacion(preparacion));
@@ -129,6 +140,8 @@ function textoProgramacion({ evaluacion: ev, programacion: prog, preparacion }: 
   for (const m of prog.metasPorVigencia) lineas.push(`- Indicador [${m.indicadorId}] ${indicadores.get(m.indicadorId) ?? ""}, ${m.vigencia}: ${valorTexto(m.meta)}`);
   return lineas;
 }
+
+const enPesos = (valor: number | null) => (valor === null ? "por confirmar" : `$ ${Math.round(valor).toLocaleString("es-CO")}`);
 
 function arbol(nodos: ModeloMga["identificacion"]["causas"]): string[] {
   const directos = nodos.filter((n) => n.padreId === null);

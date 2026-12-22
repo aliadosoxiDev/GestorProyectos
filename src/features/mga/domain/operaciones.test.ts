@@ -1,3 +1,4 @@
+import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import { describe, expect, it } from "vitest";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { modeloMgaSchema } from "../schemas";
@@ -46,6 +47,17 @@ function modelo(): ModeloMga {
 }
 
 describe("aplicarOperacionesModelo", () => {
+  it("deja un solo producto principal y permite quitarlo", () => {
+    const m = modeloCoherente();
+    m.preparacion.productos.push({ ...m.preparacion.productos[0], id: "otro", indicadores: [], actividades: [], principal: true });
+    const elegido = aplicarOperacionesModelo(m, [{ op: "cambiarProducto", id: "producto", principal: true }], autoria());
+    if ("error" in elegido) throw new Error(elegido.error);
+    expect(elegido.modelo.preparacion.productos.map((p) => p.principal)).toEqual([true, undefined]);
+    const quitado = aplicarOperacionesModelo(elegido.modelo, [{ op: "cambiarProducto", id: "producto", principal: false }], autoria());
+    if ("error" in quitado) throw new Error(quitado.error);
+    expect(quitado.modelo.preparacion.productos.some((p) => p.principal)).toBe(false);
+  });
+
   it("ata un producto a su objetivo, le pone código y le agrega un indicador", () => {
     const m = modelo();
     const [producto] = m.preparacion.productos;

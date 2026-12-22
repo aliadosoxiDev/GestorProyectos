@@ -78,6 +78,20 @@ medio no se pisa.
 Esa revisión no juzga la coherencia (una causa sin objetivo, un objetivo sin producto): de eso se
 encargan las comprobaciones de coherencia.
 
+## Costo de los productos
+
+Como en la MGA, los productos suman el total del proyecto. `costosDeCadena`
+(`features/presupuesto/domain/costos-cadena.ts`) le da a cada producto el costo de su componente, y
+al **producto principal** le agrega los costos transversales como actividades: gerencia,
+interventoría, pólizas, encargo fiduciario, rubro contingente y gravamen a los movimientos
+financieros. No se guardan: salen del presupuesto cada vez.
+
+El principal es el que elija el equipo en el panel o por Hugo (`principal` en el producto). Sin
+elegir, es el del componente más costoso. El panel, el documento técnico, la plantilla MGA y Hugo
+leen el mismo reparto. Un costo al que le faltan cifras sale por confirmar, y el panel avisa si un
+componente no tiene producto o costea varios. Las actividades propias no llevan costo por separado:
+el cronograma no dice qué partidas ejecuta cada una.
+
 ## Coherencia
 
 `revisarCoherencia` (`features/mga/domain/coherencia.ts`) revisa el modelo sin llamar a un modelo de

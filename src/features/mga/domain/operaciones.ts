@@ -78,6 +78,7 @@ export type OperacionModelo =
       unidad?: string | null;
       sitioIds?: string[];
       componenteId?: string | null;
+      principal?: boolean;
     }
   | { op: "agregarIndicador"; productoId: string; nombre: string; codigoDnp: string | null; unidad: string | null }
   | { op: "cambiarIndicador"; id: string; nombre?: string; codigoDnp?: string | null; unidad?: string | null }
@@ -592,6 +593,12 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       if (op.unidad !== undefined) p.unidad = opcional(op.unidad) ?? null;
       if (op.sitioIds !== undefined) p.sitioIds = [...new Set(op.sitioIds)];
       if (op.componenteId !== undefined) p.componenteId = op.componenteId;
+      if (op.principal !== undefined) {
+        if (op.principal) for (const otro of modelo.preparacion.productos) delete otro.principal;
+        if (op.principal) p.principal = true;
+        else delete p.principal;
+        partes.push(op.principal ? "lo dejó como producto principal" : "ya no es el producto principal elegido");
+      }
       return { cambio: `cambió el producto ${comillas(p.nombre)}${partes.length > 0 ? `: ${partes.join(", ")}` : ""}` };
     }
 

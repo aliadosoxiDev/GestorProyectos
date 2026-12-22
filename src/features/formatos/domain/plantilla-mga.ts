@@ -1,4 +1,5 @@
-import type { Dato, ModeloMga, NodoArbolMga, RiesgoMga } from "@/db/schema/modelos-mga";
+import type { Dato, ModeloMga, NodoArbolMga, ProductoMga, RiesgoMga } from "@/db/schema/modelos-mga";
+import type { CostosCadena } from "@/features/mga/domain/costos-cadena";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 
@@ -106,6 +107,12 @@ function cifraConFuente(d: Dato<number>, celdaNumero: string, celdaFuente: strin
   ];
 }
 
+/** Las actividades de un producto y, si es el principal, los costos transversales después. */
+const nombresActividades = (producto: ProductoMga, costos: CostosCadena | null) => [
+  ...producto.actividades.map((a) => a.nombre),
+  ...(costos?.productos[producto.id]?.transversales ?? []).map((t) => t.nombre),
+];
+
 /** Los productos en el orden de la hoja Cadena de valor: por objetivo, en el orden de los objetivos. */
 function productosEnOrden(modelo: ModeloMga) {
   const objetivos = modelo.identificacion.objetivosEspecificos.map((o) => o.id);
@@ -157,7 +164,7 @@ function filasRiesgo({ primera, filas }: { primera: number; filas: number }, rie
  * `server/guias.ts`): la columna B de Objetivos y la A de Cadena de valor
  * traen por fórmula las causas directas y los objetivos, en el mismo orden.
  */
-export function celdasDelModelo(modelo: ModeloMga): CeldaModelo[] {
+export function celdasDelModelo(modelo: ModeloMga, costos: CostosCadena | null = null): CeldaModelo[] {
   const { identificacion, preparacion } = modelo;
   const celdas: CeldaModelo[] = [];
 
@@ -215,10 +222,11 @@ export function celdasDelModelo(modelo: ModeloMga): CeldaModelo[] {
       const productos = objetivo ? preparacion.productos.filter((p) => p.objetivoId === objetivo.id) : [];
       for (let j = 0; j < PRODUCTOS_POR_OBJETIVO; j++) {
         const producto = productos[j];
+        const actividades = producto ? nombresActividades(producto, costos) : [];
         const fila = base + ACTIVIDADES_POR_PRODUCTO * j;
         celdas.push({ hoja: "Cadena de valor", celda: `B${fila}`, valor: producto ? [producto.codigoDnp, producto.nombre].filter(Boolean).join(" ") : "" });
         for (let k = 0; k < ACTIVIDADES_POR_PRODUCTO; k++) {
-          celdas.push({ hoja: "Cadena de valor", celda: `C${fila + k}`, valor: producto?.actividades[k]?.nombre ?? "" });
+          celdas.push({ hoja: "Cadena de valor", celda: `C${fila + k}`, valor: actividades[k] ?? "" });
         }
       }
     });
@@ -254,7 +262,7 @@ export function celdasDelModelo(modelo: ModeloMga): CeldaModelo[] {
  * Lo que del modelo no cabe en la plantilla, para los pendientes del formato:
  * más ramas, participantes, productos o actividades que casillas.
  */
-export function sobrantesDelModelo(modelo: ModeloMga): string[] {
+export function sobrantesDelModelo(modelo: ModeloMga, costos: CostosCadena | null = null): string[] {
   const { identificacion, preparacion } = modelo;
   const avisos: string[] = [];
   const causas = directosConIndirectos(identificacion.causas);
@@ -276,6 +284,10 @@ export function sobrantesDelModelo(modelo: ModeloMga): string[] {
   const actividades = preparacion.productos.some((p) => p.actividades.length > ACTIVIDADES_POR_PRODUCTO);
   if (porObjetivo || actividades) {
     avisos.push(`La cadena de valor tiene más productos o actividades de los que caben en la hoja (${PRODUCTOS_POR_OBJETIVO} productos por objetivo, ${ACTIVIDADES_POR_PRODUCTO} actividades por producto). Pásala completa en la MGA Web.`);
+  }
+  for (const p of preparacion.productos) {
+    const fuera = (costos?.productos[p.id]?.transversales ?? []).slice(Math.max(0, ACTIVIDADES_POR_PRODUCTO - p.actividades.length));
+    if (fuera.length > 0) avisos.push(`Agrega en la MGA Web estas actividades del producto ${p.nombre}, que no caben en la hoja: ${fuera.map((t) => t.nombre.toLowerCase()).join(", ")}.`);
   }
   const caracteristicas = identificacion.poblacion.caracteristicas.filter((c) => c.valor.valor !== null && filaCaracteristica(c.categoria) === null);
   if (caracteristicas.length > 0) {

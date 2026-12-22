@@ -99,6 +99,12 @@ export type ProductoMga = {
   sitioIds: string[];
   /** El componente del presupuesto que lo costea. En la plantilla, un componente es un producto. */
   componenteId: string | null;
+  /**
+   * El producto principal que eligió el equipo: lleva los costos transversales
+   * del presupuesto, como en la MGA. A lo sumo uno. Sin elegir, lo decide
+   * `costosDeCadena` por el componente más costoso.
+   */
+  principal?: boolean;
   indicadores: IndicadorMga[];
   actividades: ActividadMga[];
 };

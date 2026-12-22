@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
+import { presupuestoCompleto } from "@test/fixtures/presupuesto";
+import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { modeloCoherente } from "@test/fixtures/modelo-mga";
 import { celdasDelModelo, sobrantesDelModelo } from "./plantilla-mga";
 
@@ -102,6 +104,14 @@ describe("celdasDelModelo", () => {
     modelo.preparacion.alternativas = [];
     const celdas = celdasDelModelo(modelo);
     expect(celdas.some((c) => c.hoja === "Riesgos" || c.hoja === "Alternativa")).toBe(false);
+  });
+
+  it("pone los costos transversales después de las actividades del principal y avisa los que no caben", () => {
+    const modelo = modeloCoherente();
+    const costos = costosDeCadena(modelo, presupuestoCompleto);
+    const celdas = celdasDelModelo(modelo, costos);
+    expect(["C3", "C4", "C5", "C6"].map((c) => valorDe(celdas, "Cadena de valor", c))).toEqual(["Entrega", "Realizar la gerencia del proyecto", "Realizar la interventoría", "Adquirir las pólizas"]);
+    expect(sobrantesDelModelo(modelo, costos)).toEqual([expect.stringMatching(/encargo fiduciario, administrar el rubro contingente, reconocer el gravamen/)]);
   });
 
   it("avisa lo que no cabe en la plantilla", () => {

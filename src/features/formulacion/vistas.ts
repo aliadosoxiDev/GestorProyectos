@@ -12,6 +12,7 @@ import type { Dato, InstrumentoAlineacion, ModeloMga, NodoArbolMga, Participante
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
+import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { pesos, pesosEnLetras, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { evaluarProyecto, type EvaluacionCalculada } from "@/features/evaluacion-economica/domain/flujo";
 import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
@@ -211,22 +212,28 @@ const conCodigo = (nombre: string, codigo: string | null) => (codigo ? `${nombre
 
 const meta = (d: Dato<number>, unidad: string | null) => (d.valor === null ? POR_CONFIRMAR : [numero(d.valor), unidad].filter(Boolean).join(" "));
 
-function tablaCadena(modelo: ModeloMga): BloqueDocumento {
+/** La cadena de valor. Con presupuesto, con el costo de cada producto y los transversales como actividades del principal. */
+function tablaCadena(modelo: ModeloMga, presupuesto: DatosDocumento["presupuesto"]): BloqueDocumento {
+  const costos = presupuesto ? costosDeCadena(modelo, presupuesto) : null;
+  const costo = (valor: number | null | undefined) => (valor == null ? POR_CONFIRMAR : pesos(valor));
   const objetivos = new Map(modelo.identificacion.objetivosEspecificos.map((o) => [o.id, o.texto]));
   const productos = modelo.preparacion.productos;
   // Por objetivo, en el orden de los objetivos: los productos sin objetivo al final.
   const orden = (id: string | null) => (id === null ? Number.MAX_SAFE_INTEGER : [...objetivos.keys()].indexOf(id));
   return tabla(
     "Cadena de valor",
-    ["Objetivo específico", "Producto", "Indicador y meta", "Actividades"],
-    productos
+    ["Objetivo específico", "Producto", "Indicador y meta", "Actividades", ...(costos ? ["Costo"] : [])],
+    [...productos
       .toSorted((a, b) => orden(a.objetivoId) - orden(b.objetivoId))
       .map((p) => [
         (p.objetivoId && objetivos.get(p.objetivoId)) || POR_CONFIRMAR,
         conCodigo(p.nombre, p.codigoDnp),
         p.indicadores.length > 0 ? p.indicadores.map((i) => `${conCodigo(i.nombre, i.codigoDnp)}: ${meta(i.meta, i.unidad)}`).join(". ") : POR_CONFIRMAR,
-        p.actividades.length > 0 ? p.actividades.map((a) => a.nombre).join(". ") : POR_CONFIRMAR,
+        [...(p.actividades.length > 0 ? p.actividades.map((a) => a.nombre) : [POR_CONFIRMAR]), ...(costos?.productos[p.id].transversales ?? []).map((t) => `${t.nombre} (${costo(t.costo)})`)].join(". "),
+        ...(costos ? [costo(costos.productos[p.id].costo)] : []),
       ]),
+      ...(costos ? [["Total del proyecto", "", "", "", costo(costos.total)]] : []),
+    ],
   );
 }
 
@@ -329,7 +336,7 @@ export function tablasVista(cual: VistaDocumento, datos: DatosDocumento): Bloque
     case "presupuesto":
       return tablasPresupuesto(presupuesto!);
     case "cadena":
-      return [tablaCadena(modelo!)];
+      return [tablaCadena(modelo!, presupuesto)];
     case "productos":
       return [tablaProductos(modelo!)];
     case "necesidades":

@@ -9,6 +9,7 @@ import { datoEn, nombreDato, valorTexto, type OperacionModelo } from "@/features
 import { operarModelo } from "@/features/mga/operar";
 import { NOMBRE_RESPALDO, numeroDe } from "@/features/mga/domain/respaldo";
 import { operacionEstructuralSchema, rutaDatoSchema, valorDatoSchema } from "@/features/mga/schemas";
+import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { textoModelo } from "@/features/mga/texto-agentes";
 import { listarParametrosEvaluacion } from "@/features/evaluacion-economica/data/listar-parametros-evaluacion";
 import { analizarProyecto } from "@/features/evaluacion-economica/domain/analisis";
@@ -44,6 +45,12 @@ async function coherenciaDe(modelo: ModeloMga, contexto: ContextoFase) {
   });
 }
 
+/** Lo que cuesta cada producto con el presupuesto. Null sin modelo o sin presupuesto. */
+function costosDe(modelo: ModeloMga | null, contexto: ContextoFase) {
+  const presupuesto = contexto.presupuesto?.presupuesto;
+  return modelo && presupuesto ? costosDeCadena(modelo, presupuesto) : null;
+}
+
 /** La evaluación económica y la financiación que calcula el código, como las lee Hugo. Vacío sin modelo. */
 async function evaluacionDe(modelo: ModeloMga | null, contexto: ContextoFase): Promise<string> {
   if (!modelo) return "";
@@ -60,7 +67,7 @@ async function evaluacionDe(modelo: ModeloMga | null, contexto: ContextoFase): P
 /** El modelo como lo lee Hugo en el contexto, con su coherencia, su evaluación económica y su financiación. */
 export async function seccionModelo(contexto: ContextoFase): Promise<string> {
   const modelo = contexto.modelo?.modelo ?? null;
-  return textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) + (await evaluacionDe(modelo, contexto));
+  return textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : [], costosDe(modelo, contexto)) + (await evaluacionDe(modelo, contexto));
 }
 
 /**
@@ -136,7 +143,7 @@ export function herramientasModelo({
           const filas = hoja.registros.filter((r) => normalizar(r.nombre).includes(normalizar(buscarRpc ?? "")));
           return { hoja: hoja.hoja, filas: filas.slice(0, 40), hayMas: filas.length > 40 };
         }
-        return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : []) + (await evaluacionDe(modelo, contexto)) };
+        return { modelo: textoModelo(modelo, modelo ? await coherenciaDe(modelo, contexto) : [], costosDe(modelo, contexto)) + (await evaluacionDe(modelo, contexto)) };
       },
     }),
 

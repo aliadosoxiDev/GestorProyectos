@@ -303,7 +303,8 @@ const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
  *   ganan uno). Sin municipios en la ficha, todos los anteriores.
  * - De cada objetivo que sigue, las causas que atiende, si alguna sigue.
  * - De cada producto que sigue, su objetivo, código, unidad, sitios,
- *   indicadores y las actividades que no salen del cronograma.
+ *   indicadores, si es el principal y las actividades que no salen del
+ *   cronograma.
  * - De cada alineación que sigue, el instrumento y la meta.
  * - Las necesidades, las alternativas, la operación y los beneficios, que no
  *   salen de ninguna fuente sino del equipo y de Hugo. Si había alternativas,
@@ -346,6 +347,7 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       codigoDnp: previo.codigoDnp ?? p.codigoDnp,
       unidad: previo.unidad ?? p.unidad,
       sitioIds: sitioIds.length > 0 ? sitioIds : p.sitioIds.filter((s) => idsSitios.has(s)),
+      ...(previo.principal ? { principal: true } : {}),
       indicadores: previo.indicadores.length > 0 ? previo.indicadores : p.indicadores,
       actividades: [...p.actividades, ...previo.actividades.filter((a) => a.cronogramaId === null && !deCronograma.has(a.id))],
     };
