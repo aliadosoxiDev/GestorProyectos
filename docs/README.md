@@ -114,6 +114,7 @@ se crea con su primer documento.
 - [2026-12 En el hilo de la idea, Hugo perdió su respuesta por llamar a una herramienta después de escribirla](incidentes/2026-12-respuesta-descartada-por-herramienta-final.md)
 - [2026-12 La plantilla MGA no se llenó: "could not parse the response" porque la respuesta se cortó en el tope de salida](incidentes/2026-12-plantilla-mga-cortada-en-el-tope-de-salida.md)
 - [2026-12 Al crear un proyecto, todos los archivos fallaron con "Server Action was not found": la pestaña era de un deploy anterior](incidentes/2026-12-subida-con-pestana-de-deploy-anterior.md)
+- [2026-12 La memoria del proyecto se detuvo sin avisar: el resumen estaba lleno y cada actualización se descartaba](incidentes/2026-12-memoria-del-proyecto-detenida.md)
 
 ### Archivo
 

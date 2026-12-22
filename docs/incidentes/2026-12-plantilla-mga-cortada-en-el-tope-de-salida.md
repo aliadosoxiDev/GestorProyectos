@@ -42,6 +42,8 @@ comportamiento que documenta `src/lib/ai/respuesta-cortada.ts`.
    y el worker local ignoran. Sin `reasoning`, DeepSeek razonaba con su nivel por defecto, y su
    razonamiento cuenta dentro de `maxOutputTokens`, como en
    [En Consultas, Hugo anunció un documento en PDF y Word y no lo generó](2026-12-documento-cortado-en-consultas.md).
+   No vale para toda llamada: en texto plano, sin `reasoning`, no razonó
+   ([medición del 22 de diciembre](2026-12-memoria-del-proyecto-detenida.md#mediciones)).
 
 ## Solución
 
