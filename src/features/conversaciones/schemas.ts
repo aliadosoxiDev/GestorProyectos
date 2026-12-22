@@ -21,10 +21,13 @@ export const hiloDestinoSchema = z.object({
   hiloNuevo: z.boolean().default(false),
 });
 
+/** Caracteres que admite el resumen compartido del proyecto. */
+export const MAX_RESUMEN = 4000;
+
 export const memoriaSchema = z.object({
   proyectoId: z.uuid(),
   revision: z.number().int().nonnegative(),
   instrucciones: z.string().trim().max(3000),
-  resumen: z.string().trim().max(4000),
+  resumen: z.string().trim().max(MAX_RESUMEN),
 });
 export type Memoria = z.infer<typeof memoriaSchema>;

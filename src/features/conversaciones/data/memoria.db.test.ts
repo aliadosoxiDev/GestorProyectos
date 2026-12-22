@@ -7,6 +7,7 @@ import { buscarHilos } from "./buscar-hilos";
 import { guardarMemoria } from "./guardar-memoria";
 import { leerMemoria } from "./leer-memoria";
 import { obtenerTurno } from "./obtener-turno";
+import { MAX_RESUMEN } from "../schemas";
 import { resumirTurno } from "../server/resumir-turno";
 
 const generar = vi.hoisted(() => vi.fn());
@@ -55,4 +56,25 @@ it("busca entre fases sin mezclar el hilo actual, proyectos ajenos ni consultas 
   expect(JSON.parse(generar.mock.calls[0][0].prompt).turno).toMatchObject({ equipo: pregunta.texto, hugo: "Entendido" });
   expect((await leerMemoria(proyectoId)).resumen).toBe("Meta rural del 50%");
   expect((await leerMemoria(otro.id)).resumen).toBe("");
+});
+
+it("acorta el resumen que no cabe en vez de perder el turno", async () => {
+  const creadoPor = await crearUsuario();
+  const { id: proyectoId } = await crearProyecto();
+  const hilo = await asegurarHiloPrincipal({ proyectoId, creadoPor, fase: "formulacion" });
+  const pregunta = crypto.randomUUID();
+  await db.insert(mensajesFase).values({ id: pregunta, hiloId: hilo.id, de: "equipo", texto: "Son sedes, no puntos", autor: creadoPor });
+  await db.insert(mensajesFase).values({ id: crypto.randomUUID(), hiloId: hilo.id, de: "hugo", texto: "Corregido", respondeA: pregunta });
+  const largo = "x".repeat(MAX_RESUMEN + 1);
+
+  generar.mockReset();
+  generar.mockResolvedValueOnce({ text: largo, finishReason: "stop" }).mockResolvedValueOnce({ text: "Son sedes", finishReason: "stop" });
+  await resumirTurno(proyectoId, hilo.id, pregunta);
+  expect(JSON.parse(generar.mock.calls[1][0].prompt)).toEqual({ caracteresActuales: largo.length, resumen: largo });
+  expect((await leerMemoria(proyectoId)).resumen).toBe("Son sedes");
+
+  // Si no logra acortarlo, falla sin tocar lo guardado.
+  generar.mockResolvedValue({ text: largo, finishReason: "stop" });
+  await expect(resumirTurno(proyectoId, hilo.id, pregunta)).rejects.toThrow("sigue sin caber");
+  expect((await leerMemoria(proyectoId)).resumen).toBe("Son sedes");
 });
