@@ -468,7 +468,10 @@ export async function tokenEntrevista(id: string) {
 
 export async function solicitarEntrevista(turno: Turno) {
   const usuario = await requireUser();
-  await inngest.send(entrevistaSolicitada.create({ ...turnoSchema.parse(turno), usuarioId: usuario.id }));
+  const datos = turnoSchema.parse(turno);
+  // Solo los borradores propios: la ruta de Storage lleva el id del usuario.
+  if (!(datos.archivos ?? []).every((a) => a.storagePath.startsWith(prefijoBorrador(usuario.id)))) throw new Error("Archivo no encontrado");
+  await inngest.send(entrevistaSolicitada.create({ ...datos, usuarioId: usuario.id }));
 }
 
 export async function buscarTextoExpediente(proyectoId: string, consulta: string) {

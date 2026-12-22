@@ -10,12 +10,24 @@ export const mensajeSchema = z.object({
 });
 export type Mensaje = z.infer<typeof mensajeSchema>;
 
+/** Archivos subidos que viajan en un turno: el evento de Inngest tiene un tope de tamaño. */
+export const MAX_ARCHIVOS_TURNO = 400;
+
 export const turnoSchema = z.object({
   id: z.uuid(),
   modo: z.enum(["idea", "expediente"]),
   ficha: z.string().max(30000),
   mensajes: z.array(mensajeSchema).max(20),
   lectura: z.boolean(),
+  /** Archivos subidos al borrador, para que Hugo los pueda abrir. Opcional: una pestaña de un deploy anterior no los manda. */
+  archivos: z.array(z.object({
+    nombre: z.string().min(1).max(255),
+    mimeType: z.string().max(200),
+    storagePath: z.string().min(1).max(600),
+  })).max(MAX_ARCHIVOS_TURNO).optional(),
+  /** Archivos subidos que no cupieron en `archivos`. */
+  archivosOmitidos: z.number().int().nonnegative().optional(),
+  carpetaDriveId: z.string().trim().min(10).max(200).optional(),
 });
 export type Turno = z.infer<typeof turnoSchema>;
 

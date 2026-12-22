@@ -124,7 +124,7 @@ export function dentroDelTope<D extends { version: { caracteres: number } }>(ele
 }
 
 /** Los documentos cuyo nombre, sin tildes ni mayúsculas, contiene lo pedido: uno solo o toda una serie. */
-function documentosQueContienen<D extends { nombre: string }>(documentos: readonly D[], nombre: string) {
+export function documentosQueContienen<D extends { nombre: string }>(documentos: readonly D[], nombre: string) {
   const buscado = normalizarNombre(nombre);
   if (!buscado) return [];
   const exacto = documentos.filter((d) => d.nombre === nombre.trim());

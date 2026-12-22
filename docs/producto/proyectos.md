@@ -123,6 +123,13 @@ deja de estar marcado al editarlo. Hugo no sobrescribe lo que escribió la perso
 otro valor lo propone en la tarjeta. Los archivos pasan al expediente al crear el proyecto. Detalle
 técnico en [la decisión](../decisiones/2026-12-lectura-expediente-en-route-handler.md).
 
+Esa primera lectura abre hasta 30 documentos, elegidos por su nombre. En la conversación, Hugo ve la
+lista completa de los archivos subidos y de la carpeta de Drive, y abre los que haga falta para
+contestar: busca, lee, cuenta y suma filas (`features/proyectos/server/herramientas-borrador.ts`).
+Descarga cada archivo al momento, porque antes de crear el proyecto no hay texto guardado. Por eso
+busca dentro de un archivo a la vez y no en todo el expediente, como sí hace en los hilos. Un archivo
+que tarda más de 45 segundos en leerse se da por no leído.
+
 ## Plazos de revisión
 
 Al mover un proyecto de *Listo para radicar* a *Radicado* se guarda la fecha de radicación

@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import { solicitarEntrevista, tokenEntrevista } from "../../actions";
 import { sugerenciasBreves, canalEntrevista, respuestaSchema, type Mensaje, type Respuesta, type Turno } from "../../entrevista";
 
+const ESPERA_MS = 90_000;
+/** Abrir un archivo de Drive y contar sus filas toma más que contestar (ver `PLAZO_CONSULTA_MS` en `entrevistar.ts`). */
+const ESPERA_CON_ARCHIVOS_MS = 240_000;
 const temas = ["resultado"] as const;
 const OPCION_RESPALDO = "Todavía no lo sé";
 const fuentes: PromptBarFuente[] = [
@@ -25,10 +28,12 @@ function Espera({ turno, usuarioId, terminar }: {
   const enviado = useRef(false);
   const finalizar = useEffectEvent(terminar);
 
+  const conArchivos = !turno.lectura && Boolean(turno.archivos?.length || turno.carpetaDriveId);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => finalizar(null), 90000);
+    const timer = window.setTimeout(() => finalizar(null), conArchivos ? ESPERA_CON_ARCHIVOS_MS : ESPERA_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [conArchivos]);
 
   useEffect(() => {
     if (connectionStatus === "open" && !enviado.current) {
@@ -45,7 +50,7 @@ function Espera({ turno, usuarioId, terminar }: {
   return (
     <div role="status" className="flex items-center gap-2.5 text-sm text-muted-foreground">
       <OrbeHugo className="size-4" />
-      <span className="animate-pulse">Hugo está preparando tu ficha…</span>
+      <span className="animate-pulse">{conArchivos ? "Hugo está revisando tus archivos y la ficha…" : "Hugo está preparando tu ficha…"}</span>
     </div>
   );
 }

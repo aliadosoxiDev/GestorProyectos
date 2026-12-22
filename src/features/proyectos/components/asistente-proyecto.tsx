@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Bienvenida, type Modo } from "./asistente/bienvenida";
 import { Conversacion } from "./asistente/conversacion";
 import { guardarBorrador, leerBorrador, type Borrador } from "./asistente/borrador";
-import { aplicarCambios, mensajeDeHugo, nombreEnConversacion, type Mensaje, type Turno, type Respuesta } from "../entrevista";
+import { aplicarCambios, MAX_ARCHIVOS_TURNO, mensajeDeHugo, nombreEnConversacion, type Mensaje, type Turno, type Respuesta } from "../entrevista";
 import { ArrowLeft, CheckCircle2, Info, PanelRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { FuenteEdicion } from "@/lib/reproduccion-edicion";
@@ -375,6 +375,9 @@ function Asistente({
     setTurno({
       id: crypto.randomUUID(), modo, lectura: !texto, mensajes: historial.slice(-20),
       ficha: JSON.stringify({ pendientes: progresoFicha(datosRef.current).pendientes, datos: datosRef.current, fuentes: marcasRef.current, dudas }),
+      archivos: archivosHugo.slice(0, MAX_ARCHIVOS_TURNO).map(({ nombre, mimeType, storagePath }) => ({ nombre, mimeType, storagePath })),
+      archivosOmitidos: Math.max(archivosHugo.length - MAX_ARCHIVOS_TURNO, 0),
+      ...(carpetaDrive ? { carpetaDriveId: carpetaDrive.carpetaId } : {}),
     });
   }
 

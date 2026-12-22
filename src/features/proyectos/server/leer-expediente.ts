@@ -5,11 +5,10 @@ import { z } from "zod";
 import { extraerTexto } from "@/lib/documentos/extraer-texto";
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { recortarTexto } from "@/lib/documentos/recortar-texto";
-import { descargarDocumento } from "@/lib/storage";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
-import { conversionDrive } from "../domain/drive";
 import { archivosParaLectura, camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
-import { descargarArchivoDrive, ErrorDrive, listarArchivosCarpeta } from "./google-drive";
+import { archivosDeCarpeta, archivosSubidos } from "./archivos-borrador";
+import { ErrorDrive } from "./google-drive";
 import { enParalelo } from "@/lib/en-paralelo";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -102,7 +101,6 @@ function armarPrompt(textos: TextoLeido[]): string {
 }
 
 type ArchivoParaLeer = { storagePath: string; nombre: string; mimeType: string };
-type FuenteLectura = { nombre: string; mimeType: string; descargar: () => Promise<Uint8Array> };
 
 /**
  * Lee los archivos de un borrador (subidos y/o desde una carpeta de Google Drive)
@@ -124,24 +122,11 @@ export async function leerExpediente({
   emitir: (evento: EventoLectura) => void;
   signal?: AbortSignal;
 }): Promise<void> {
-  const fuentes: FuenteLectura[] = archivos.map((a) => ({
-    nombre: a.nombre,
-    mimeType: a.mimeType,
-    descargar: () => descargarDocumento(a.storagePath),
-  }));
+  const fuentes = archivosSubidos(archivos);
 
   if (carpetaDriveId) {
     try {
-      const enDrive = await listarArchivosCarpeta(carpetaDriveId);
-      for (const archivo of enDrive) {
-        const conversion = conversionDrive(archivo);
-        if ("omitir" in conversion) continue;
-        fuentes.push({
-          nombre: conversion.nombre,
-          mimeType: conversion.mimeType,
-          descargar: () => descargarArchivoDrive(archivo.id, conversion.exportarComo),
-        });
-      }
+      fuentes.push(...(await archivosDeCarpeta(carpetaDriveId, { reciente: true })));
     } catch (err) {
       if (err instanceof ErrorDrive && err.sinAcceso) {
         emitir({ tipo: "error", mensaje: "La cuenta del gestor ya no tiene acceso a la carpeta de Drive. Vuelve a compartirla." });
