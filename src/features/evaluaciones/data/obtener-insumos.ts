@@ -29,7 +29,7 @@ export async function obtenerInsumos(proyectoId: string, medirUtf16 = false) {
       ),
       orderBy: [asc(requisitos.orden), asc(requisitos.codigo)],
     }),
-    expedienteConMetadatos(proyectoId, medirUtf16),
+    expedienteConMetadatos(proyectoId, { medirUtf16, conInicio: false }),
     db.query.presupuestos.findFirst({
       where: eq(presupuestos.proyectoId, proyectoId),
       columns: { presupuesto: true, cronograma: true },

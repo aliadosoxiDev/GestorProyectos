@@ -66,6 +66,8 @@ export type TextoGuardado = {
   indice?: number | null;
   /** Largo del texto en caracteres, calculado por Postgres. */
   caracteres?: number | null;
+  /** Cómo empieza el texto, solo si no hay ficha: el inventario lo muestra en vez del resumen. */
+  inicio?: string | null;
   /** Solo para planear lotes. Los caracteres fuera del plano básico ocupan dos unidades en JS. */
   longitudUtf16?: number | null;
 };
@@ -82,6 +84,9 @@ const COLUMNAS_DOCUMENTO = { id: true, nombre: true, origen: true, createdAt: tr
 const COLUMNAS_VERSION = { id: true, numero: true, createdAt: true, storagePath: true, mimeType: true, tamanoBytes: true, sha256: true } as const;
 const COLUMNAS_METADATOS = { ficha: true, version: true, estado: true, paginas: true, huella: true, indice: true, caracteres: true } as const;
 const COLUMNAS_TEXTO = { ...COLUMNAS_METADATOS, texto: true } as const;
+
+/** Caracteres del comienzo del texto que se traen de un documento sin ficha. */
+const LARGO_INICIO = 600;
 
 /** Documentos vigentes del proyecto. El id desempata: el orden fija lo que lee el modelo y las huellas. */
 const vigentes = (proyectoId: string) => and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn));
@@ -141,25 +146,40 @@ export async function expedienteConTexto(proyectoId: string): Promise<DocumentoE
 
 /**
  * El expediente vigente con los metadatos del texto (estado, versión del
- * extractor, ficha, huella, largo e índice) y sin el texto: lo que carga un
+ * extractor, ficha o comienzo, huella, largo e índice) y sin el texto: lo que carga un
  * turno del chat o de un agente de fase. El texto se lee después, por
- * tramos o por documento, con lo que piden las herramientas.
+ * tramos o por documento, con lo que piden las herramientas. `conInicio` trae
+ * el comienzo de los que no tienen ficha, para el inventario.
  */
-export async function expedienteConMetadatos(proyectoId: string, medirUtf16 = false): Promise<DocumentoExpedienteConMetadatos[]> {
+export async function expedienteConMetadatos(
+  proyectoId: string,
+  { medirUtf16 = false, conInicio = true }: { medirUtf16?: boolean; conInicio?: boolean } = {},
+): Promise<DocumentoExpedienteConMetadatos[]> {
   const filas = await db.query.documentos.findMany({
     where: vigentes(proyectoId),
     orderBy: orden,
     columns: COLUMNAS_DOCUMENTO,
     with: { versionActual: { columns: COLUMNAS_VERSION, ...EXTRAS_VERSION, with: { texto: {
       columns: COLUMNAS_METADATOS,
-      extras: medirUtf16 ? (t) => ({
-        longitudUtf16: sql<number | null>`${t.caracteres} + regexp_count(${t.texto}, '[\u{10000}-\u{10ffff}]')`.as("longitud_utf16"),
-      }) : undefined,
+      extras: (t) => ({
+        inicio: (conInicio
+          ? sql<string | null>`case when ${t.ficha} is null then left(${t.texto}, ${sql.raw(String(LARGO_INICIO))}) end`
+          : sql<string | null>`null::text`).as("inicio"),
+        longitudUtf16: (medirUtf16
+          ? sql<number | null>`${t.caracteres} + regexp_count(${t.texto}, '[\u{10000}-\u{10ffff}]')`
+          : sql<number | null>`null::int`).as("longitud_utf16"),
+      }),
     } } } },
   });
-  return filas.flatMap(({ versionActual, ...doc }) => {
+  return filas.flatMap(({ versionActual, ...doc }): DocumentoExpedienteConMetadatos[] => {
     if (!versionActual) return [];
     const { texto, ...version } = versionActual;
-    return [{ ...aplanar(doc, version), texto: texto ?? null }];
+    if (!texto) return [{ ...aplanar(doc, version), texto: null }];
+    // Solo sale lo que se pidió: la evaluación compara estos metadatos tal cual.
+    const { inicio, longitudUtf16, ...metadatos } = texto;
+    return [{
+      ...aplanar(doc, version),
+      texto: { ...metadatos, ...(conInicio && { inicio }), ...(medirUtf16 && { longitudUtf16 }) },
+    }];
   });
 }

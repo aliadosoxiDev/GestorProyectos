@@ -48,8 +48,8 @@ describe("lectura del expediente sin cargar el texto", () => {
     const proyectoId = await proyectoConTexto({ "Documento técnico.pdf": TEXTO, "Escaneo.pdf": null });
     const documentos = await expedienteConMetadatos(proyectoId);
     expect(documentos.map((d) => d.texto)).toEqual([
-      expect.objectContaining({ caracteres: TEXTO.length, huella: huellaTexto(TEXTO), indice: VERSION_INDICE }),
-      expect.objectContaining({ caracteres: null, huella: null }),
+      expect.objectContaining({ caracteres: TEXTO.length, huella: huellaTexto(TEXTO), indice: VERSION_INDICE, inicio: TEXTO.slice(0, 600) }),
+      expect.objectContaining({ caracteres: null, huella: null, inicio: null }),
     ]);
     expect(documentos[0].texto).not.toHaveProperty("texto");
 
@@ -111,7 +111,7 @@ describe("documentos de la biblioteca de referencia en el expediente", () => {
 it("mide las posiciones de los lotes como JavaScript sin devolver el contenido", async () => {
   const texto = "Póliza 📄 de obra 🏗️ y valor en pesos";
   const proyectoId = await proyectoConTexto({ "Obra.pdf": texto, "Escaneado.pdf": null }, { indexar: false });
-  const docs = await expedienteConMetadatos(proyectoId, true);
+  const docs = await expedienteConMetadatos(proyectoId, { medirUtf16: true });
   const obra = docs.find((d) => d.nombre === "Obra.pdf")!;
   expect(obra.texto).toMatchObject({ longitudUtf16: texto.length, caracteres: [...texto].length, huella: huellaTexto(texto) });
   expect(obra.texto).not.toHaveProperty("texto");

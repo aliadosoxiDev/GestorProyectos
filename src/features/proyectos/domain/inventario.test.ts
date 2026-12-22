@@ -39,4 +39,29 @@ describe("inventario del expediente", () => {
   it("avisa cuando el texto aún no se extrae", () => {
     expect(textoInventario([{ nombre: "Foto.jpg", texto: null }])).toContain("- Foto.jpg, texto pendiente");
   });
+
+  it("muestra cómo empieza un archivo sin ficha, sin marcas ni fecha de impresión", () => {
+    const texto = textoInventario([
+      doc("Soporte.pdf", { inicio: "[Página 1]\n\n2/9/26, 19:43 Ficha de evaluación de daños\n[Logo USAID] **FORMULARIO REGIONAL**" }),
+      doc("Con ficha.pdf", { ficha: ficha("Otros", "Un resumen"), inicio: "No debe salir" }),
+      doc("Vacío.pdf", { inicio: "[Página 1]" }),
+    ]);
+    expect(texto).toContain("- Soporte.pdf, 3 págs.: empieza así «Ficha de evaluación de daños FORMULARIO REGIONAL»");
+    expect(texto).not.toContain("No debe salir");
+    expect(texto).toMatch(/- Vacío\.pdf, 3 págs\.$/m);
+  });
+
+  it("agrupa los archivos con código y cuenta sus comienzos distintos", () => {
+    const formulario = (n: number) => `[Página 1] FORMULARIO REGIONAL PARA EVALUACIÓN RÁPIDA DE DAÑOS EN EDIFICACIONES No. ${n}`;
+    const texto = textoInventario([
+      doc("D0017.pdf", { inicio: formulario(1) }),
+      doc("D0833 (2).pdf", { inicio: formulario(2) }),
+      doc("D0795.pdf", { inicio: "Secretaria de Educación CONCEPTO TECNICO" }),
+    ]);
+    expect(texto).toContain("- D0[…].pdf, 3 archivos. Variantes: 017, 833 (2), 795. Empiezan así: «FORMULARIO REGIONAL PARA EVALUACIÓN RÁPIDA DE DAÑOS EN EDIFICACIONES No. 1» (2), «Secretaria de Educación CONCEPTO TECNICO» (1).");
+  });
+
+  it("no agrupa ni confunde un año con un código", () => {
+    expect(textoInventario([doc("2026.pdf"), doc("2027.pdf"), doc("2028.pdf")]).match(/^- /gm)).toHaveLength(3);
+  });
 });

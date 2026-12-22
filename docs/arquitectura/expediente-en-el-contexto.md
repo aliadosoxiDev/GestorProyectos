@@ -18,6 +18,12 @@ de tokens. No se extrae ni se carga texto al preparar el turno (ver
 ideador antes de que haya una idea. `pnpm eval:chat` mide este modo con preguntas de respuesta
 conocida (ver [la guía](../operaciones/eval-chat.md)).
 
+Un archivo sin ficha muestra en el inventario cómo empieza su texto (los primeros 600 caracteres,
+que trae `expedienteConMetadatos`, recortados a 160), y los que se llaman solo con un código, como
+`D0833.pdf`, van en una línea con sus comienzos distintos y cuántos hay de cada uno. Las fichas no
+se piden solas con el modelo local: en diciembre de 2026 Hugo tomó 128 evaluaciones de daños por
+fichas de dotación porque solo veía el código, y no las abrió.
+
 ### Respuestas sin consultar el expediente
 
 Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre de 2026 dio los
