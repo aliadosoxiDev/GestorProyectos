@@ -105,4 +105,29 @@ describe("corregirCitas", () => {
     expect(corregido).toBe(entrada);
     expect(correcciones).toEqual([]);
   });
+
+  it("no cambia una cifra que es el total de la hoja citada, aunque otra fuente traiga el número por azar", () => {
+    // El caso de Risaralda: los 700 portátiles pasaban a la cotización del acuerdo marco.
+    const hojas: Record<string, string> = {
+      "Portátiles.xlsx": "MUNICIPIO | SEDE | Equipos\nApía | Sede A | 300\nBalboa | Sede B | 250\nGuática | Sede C | 150",
+      "Cotización.xlsb": "Ítem | Zona | Valor\nEnlace | 3 | 700\nFirewall | 1 | 66",
+    };
+    const entrada = {
+      ...perfilBase,
+      fuentes: [
+        { titulo: "Cotización", url: null, documento: "Cotización.xlsb", aporta: "Conectividad" },
+        { titulo: "Portátiles", url: null, documento: "Portátiles.xlsx", aporta: "Equipos" },
+      ],
+      problema: "Se entregan 700 portátiles [2].",
+    };
+    expect(corregirCitas(entrada, (d) => hojas[d] ?? null).correcciones).toEqual([]);
+    const [c] = cotejarCifras(cifrasCitadas(entrada), (d) => hojas[d] ?? null);
+    expect([c.encontrada, c.en?.fuente]).toEqual([true, 2]);
+    expect(c.contexto).toContain('suma de la columna "Equipos" en 3 filas');
+  });
+
+  it("toma las citas pegadas como una sola", () => {
+    const entrada = { ...perfilBase, fuentes, problema: "Hay 306 sedes y 308 puntos [2][1]." };
+    expect(corregirCitas(entrada, textoDe).correcciones).toEqual([]);
+  });
 });

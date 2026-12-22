@@ -1,4 +1,6 @@
 import type { PerfilIdea } from "@/db/schema";
+import { totalesDeTabla } from "@/features/proyectos/domain/calculo-tablas";
+import { todasEnCeldas } from "@/features/proyectos/domain/tablas";
 
 /** Una fuente de la cita: su posición desde 1, como en [n], y el documento del expediente. */
 export type FuenteCitada = { fuente: number; documento: string };
@@ -30,7 +32,10 @@ export type CifraCotejada = CifraCitada & {
 
 /** Campos sin citas por regla del perfil. */
 const SIN_CITAS = new Set(["nombre", "localizacion", "fuentes"]);
-const CITA = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
+/** Una cita o varias pegadas: «[2, 4]» y «[2][4]» respaldan juntas la misma cláusula. */
+const CITA = /\[\d{1,2}(?:\s*,\s*\d{1,2})*\](?:\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\])*/g;
+/** Los números de fuente de una cita, sin repetir. */
+const fuentesDeCita = (cita: string) => [...new Set((cita.match(/\d+/g) ?? []).map(Number))];
 /**
  * Un número con sus separadores: «58.000», «3,5», «45 123». El espacio solo
  * une grupos de tres cifras, para no juntar «2026 15».
@@ -71,8 +76,7 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
       const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
       const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
       desde = cita.index + cita[0].length;
-      const fuentes = cita[1].split(",").flatMap((n) => {
-        const fuente = Number(n.trim());
+      const fuentes = fuentesDeCita(cita[0]).flatMap((fuente) => {
         const documento = documentos[fuente - 1];
         return documento ? [{ fuente, documento }] : [];
       });
@@ -109,6 +113,20 @@ function indiceDeCifras(texto: string) {
   return indice;
 }
 
+/**
+ * Los totales que salen de las tablas de un texto, por su forma canónica. Una
+ * hoja con 139 sedes y 700 equipos respalda esas dos cifras aunque ninguna
+ * esté escrita en ella.
+ */
+function totalesDelTexto(texto: string): Map<string, string> {
+  const totales = new Map<string, string>();
+  for (const t of todasEnCeldas(texto).flatMap(totalesDeTabla)) {
+    const clave = canonica(String(t.valor));
+    if (clave.length > 1 && !totales.has(clave)) totales.set(clave, t.descripcion);
+  }
+  return totales;
+}
+
 const palabras = (texto: string) =>
   new Set((texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().match(/[a-z]{4,}/g) ?? []));
 
@@ -121,11 +139,12 @@ const ventana = (texto: string, posicion: number) =>
  * redondeo o una conversión (de pesos a millones) cuenta como no encontrada, y
  * lo decide el validador con el contexto. De las apariciones elige la que
  * comparte más palabras con la frase del perfil: en una tabla grande un número
- * corto aparece por azar. `textoDe` devuelve null si el documento no tiene
+ * corto aparece por azar. Si no está escrita, vale que sea un total de sus
+ * tablas (filas o suma de una columna). `textoDe` devuelve null si el documento no tiene
  * texto o no está en el expediente.
  */
 export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documento: string) => string | null): CifraCotejada[] {
-  const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras> } | null>();
+  const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras>; totales?: Map<string, string> } | null>();
   const leer = (documento: string) => {
     if (!leidos.has(documento)) {
       const texto = textoDe(documento);
@@ -148,6 +167,13 @@ export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documen
       }
     }
     if (mejor) return { ...c, encontrada: true, en: mejor.en, contexto: mejor.contexto };
+    for (const f of c.fuentes) {
+      const leido = leer(f.documento);
+      if (!leido) continue;
+      leido.totales ??= totalesDelTexto(leido.texto);
+      const total = leido.totales.get(canonica(c.cifra));
+      if (total) return { ...c, encontrada: true, en: f, contexto: `No está escrita, sale de calcular la tabla: ${total}.` };
+    }
     return { ...c, encontrada: conTexto ? false : null, en: null, contexto: null };
   });
 }
@@ -187,7 +213,9 @@ function mapearConRuta(valor: unknown, cambiar: (texto: string, campo: string) =
  * la cifra está en la fuente 1 y no en la 6. El modelo suele citar el
  * documento que trata el tema y no el que trae la cifra. Es literal, como el
  * cotejo: solo cambia una cita si cada cifra de su cláusula queda respaldada,
- * y deja la fuente original si respalda alguna. Una cita con una fuente web o
+ * y deja la fuente original si respalda alguna. Una cifra que es un total de
+ * las tablas del documento citado cuenta como respaldada: los 700 portátiles
+ * sumados de su hoja pasaban a una cotización donde el 700 salía por azar. Una cita con una fuente web o
  * sin texto extraído no se toca: no se puede saber qué dice.
  */
 export function corregirCitas(
@@ -199,20 +227,26 @@ export function corregirCitas(
     const texto = documento ? textoDe(documento) : null;
     return texto ? new Set([...texto.matchAll(NUMERO)].map((m) => canonica(m[0]))) : null;
   });
+  // Solo para las fuentes citadas: una fuente nueva tiene que traer la cifra escrita.
+  const totales = new Map<number, Map<string, string>>();
+  const totalesDe = (n: number) => {
+    if (!totales.has(n)) totales.set(n, totalesDelTexto(textoDe(perfil.fuentes[n - 1].documento!.trim()) ?? ""));
+    return totales.get(n)!;
+  };
   const correcciones: CorreccionCita[] = [];
 
   const corregido = mapearConRuta(perfil, (texto, campo) => {
     let desde = 0;
-    return texto.replace(CITA, (cita: string, numeros: string, posicion: number) => {
+    return texto.replace(CITA, (cita: string, posicion: number) => {
       const tramo = texto.slice(desde, posicion);
       const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
       const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
       desde = posicion + cita.length;
-      const citadas = numeros.split(",").map((n) => Number(n.trim()));
+      const citadas = fuentesDeCita(cita);
       const cifras = [...new Set([...clausula.matchAll(NUMERO)].map((m) => canonica(m[0])).filter((c) => c.length > 1))];
       if (!cifras.length || citadas.some((n) => !cifrasDe[n - 1])) return cita;
 
-      const respalda = (n: number, c: string) => cifrasDe[n - 1]!.has(c);
+      const respalda = (n: number, c: string) => cifrasDe[n - 1]!.has(c) || (citadas.includes(n) && totalesDe(n).has(c));
       let sueltas = cifras.filter((c) => !citadas.some((n) => respalda(n, c)));
       if (!sueltas.length) return cita;
 

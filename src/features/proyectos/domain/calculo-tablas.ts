@@ -178,3 +178,23 @@ export function calcularTabla(tabla: TablaEnCeldas, pedido: PedidoCalculo): Resu
 
 /** Sin el ruido de los decimales binarios (0,1 + 0,2). */
 const redondear = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/** Un total que sale de una tabla aunque no esté escrito en ella. */
+export type TotalDeTabla = { valor: number; descripcion: string };
+
+/**
+ * Los totales de una tabla: cuántas filas tiene y cuánto suma cada columna de
+ * números. Una columna con algún texto que no es número no se suma.
+ */
+export function totalesDeTabla(tabla: TablaEnCeldas): TotalDeTabla[] {
+  const filas = tabla.filas.filter((f) => !esFilaDeTotal(f));
+  const parcial = tabla.recortada ? ", con la hoja recortada al extraerla" : "";
+  const totales: TotalDeTabla[] = [{ valor: filas.length, descripcion: `la tabla tiene ${filas.length} filas${parcial}` }];
+  tabla.columnas.forEach((columna, i) => {
+    const valores = filas.map((f) => numero(f[i] ?? "")).filter((n) => n !== null);
+    if (valores.length < 2 || valores.some((n) => Number.isNaN(n))) return;
+    const valor = redondear(valores.reduce((t, n) => t + n, 0));
+    totales.push({ valor, descripcion: `suma de la columna "${columna}" en ${filas.length} filas${parcial}` });
+  });
+  return totales;
+}

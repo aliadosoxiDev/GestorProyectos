@@ -106,6 +106,7 @@ se pasa a Estructuración.
      sin importar los separadores de miles. El validador recibe si aparece y el contexto de la
      aparición que más palabras comparte con la frase, o que no aparece. Una cifra que no está
      en el documento citado no tiene respaldo, salvo una conversión o un redondeo evidente.
+     Un total que sale de sus tablas (el número de filas o la suma de una columna) sí lo tiene.
      Coteja hasta 40 cifras, las más largas primero, y solo lee de Postgres los documentos
      citados. El código decide si pasa: no pasa si hay una observación de severidad alta
      (`features/ideacion/domain/validacion.ts`).

@@ -196,10 +196,16 @@ export type TablaEnCeldas = {
  */
 export function tablasEnCeldas(texto: string, consulta: string): TablaEnCeldas[] {
   const palabras = palabrasClave(consulta);
-  if (!palabras.length) return [];
+  return palabras.length ? enCeldas(texto, palabras) : [];
+}
+
+/** Todas las tablas del texto, completas y en celdas. */
+export const todasEnCeldas = (texto: string): TablaEnCeldas[] => enCeldas(texto, []);
+
+function enCeldas(texto: string, palabras: string[]): TablaEnCeldas[] {
   const tablas: TablaEnCeldas[] = [];
   for (const tabla of tablasDe(texto)) {
-    if (!contiene(`${tabla.titulo} ${tabla.filas.join(" ")}`, palabras)) continue;
+    if (palabras.length && !contiene(`${tabla.titulo} ${tabla.filas.join(" ")}`, palabras)) continue;
     const [encabezado, ...cuerpo] = tabla.filas;
     tablas.push({
       pagina: tabla.pagina,
