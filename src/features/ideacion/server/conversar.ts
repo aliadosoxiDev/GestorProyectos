@@ -329,7 +329,8 @@ export async function responderEnHilo({
     const enCurso: LlamadaHerramienta[] = [];
     // La respuesta al equipo: lo que escribe antes de una herramienta se
     // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
-    const respuesta = respuestaDelTurno();
+    // Los campos del cierre que el modelo copie en el texto se quitan: van aparte.
+    const respuesta = respuestaDelTurno(sinCierreEscrito);
     const trabajoTurno = streamText({
       ...comunes,
       messages: mensajes,
@@ -370,8 +371,7 @@ export async function responderEnHilo({
     }
     for (const s of await trabajoTurno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);
     anotarPaginas();
-    // Sin los campos del cierre que el modelo haya copiado en el texto: van aparte.
-    const textoTrabajo = sinCierreEscrito(respuesta.texto());
+    const textoTrabajo = respuesta.texto();
     await publicar(textoTrabajo, true);
 
     // 2. Cierre: tipo, ajuste, opciones y hallazgos a partir de lo que hizo y

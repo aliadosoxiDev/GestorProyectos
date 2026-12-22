@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRealtime } from "inngest/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { SigueTrabajando } from "@/features/conversaciones/components/sigue-trabajando";
 import { listoEnVivoSchema, textoEnVivoSchema, trabajoEnVivoSchema } from "@/features/conversaciones/canal";
 import { canalHiloIdea } from "../canal";
 import { tokenHiloIdea } from "../actions";
@@ -61,6 +62,7 @@ export function RespuestaEnVivo({ canalId, mensajeId }: { canalId: string; mensa
     <div className="space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100" aria-live="polite" aria-busy={!listo}>
       {pasos.length > 0 && linea}
       <MarkdownIA>{texto}</MarkdownIA>
+      {!listo && <SigueTrabajando />}
     </div>
   );
 }

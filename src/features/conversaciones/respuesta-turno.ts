@@ -33,12 +33,15 @@ function reescribe(nuevo: string, anterior: string): boolean {
  * a veces contesta y luego verifica algo, y lo que escribe al final es solo
  * una nota (docs/incidentes/2026-12-respuesta-descartada-por-herramienta-final.md).
  * Si en cambio vuelve a escribir la respuesta entera, queda solo la última.
+ * `limpiar` quita de cada texto lo que no es para el equipo. Va antes de
+ * comparar: un cierre interno que repite la respuesta la hacía pasar por
+ * reescrita y la borraba.
  */
-export function respuestaDelTurno() {
+export function respuestaDelTurno(limpiar: (texto: string) => string = (texto) => texto) {
   const guardados: string[] = [];
   let actual = "";
   const texto = () => {
-    const partes = [...guardados, actual.trim()].filter(Boolean);
+    const partes = [...guardados, limpiar(actual).trim()].filter(Boolean);
     return partes.filter((p, i) => !partes.slice(i + 1).some((posterior) => reescribe(posterior, p))).join("\n\n");
   };
   return {
@@ -49,14 +52,14 @@ export function respuestaDelTurno() {
     },
     /** Llegó una herramienta: el texto en curso se guarda si es respuesta o se descarta si es un anuncio. */
     herramienta() {
-      const escrito = actual.trim();
+      const escrito = limpiar(actual).trim();
       if (escrito.length >= LARGO_MINIMO_RESPUESTA) guardados.push(escrito);
       actual = "";
       return texto();
     },
     /** Llegó una herramienta que acompaña la respuesta (sugerir botones): lo escrito se conserva aunque sea corto. */
     acompanar() {
-      const escrito = actual.trim();
+      const escrito = limpiar(actual).trim();
       if (escrito) guardados.push(escrito);
       actual = "";
     },

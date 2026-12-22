@@ -61,4 +61,12 @@ describe("respuesta del turno", () => {
     turno.herramienta();
     expect(turno.texto()).toBe(LARGA);
   });
+
+  it("limpia el cierre interno antes de comparar: no borra la respuesta que ese cierre repite", () => {
+    const turno = respuestaDelTurno((t) => t.split("CIERRE")[0]);
+    turno.escribir(LARGA);
+    turno.herramienta();
+    turno.escribir(`Lanzo la nueva versión.CIERRE ${LARGA}`);
+    expect(turno.texto()).toBe(`${LARGA}\n\nLanzo la nueva versión.`);
+  });
 });

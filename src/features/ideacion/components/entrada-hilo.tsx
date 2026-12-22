@@ -200,12 +200,7 @@ export function EntradaHilo({
             />
           )}
           <MarkdownIA>{mensaje.texto}</MarkdownIA>
-          {mensaje.ajuste && (
-            <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <Sparkles size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
-              <span>Preparo otra versión con este ajuste: {mensaje.ajuste}</span>
-            </p>
-          )}
+          {mensaje.ajuste && <AjusteLanzado ajuste={mensaje.ajuste} />}
           {mensaje.hallazgos && mensaje.hallazgos.length > 0 && (
             <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <BookmarkPlus size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
@@ -347,6 +342,27 @@ function CambiosEnFicha({
           <Undo2 size={12} />
           Deshacer
         </button>
+      )}
+    </div>
+  );
+}
+
+/** Desde este largo la instrucción del ajuste va plegada: es para el ideador y tapaba lo que Hugo hace después. */
+const MAX_AJUSTE_VISIBLE = 240;
+
+/** La nueva versión que Hugo lanzó, con la instrucción que le dio al ideador. */
+function AjusteLanzado({ ajuste }: { ajuste: string }) {
+  const largo = ajuste.length > MAX_AJUSTE_VISIBLE;
+  return (
+    <div className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+      <Sparkles size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
+      {largo ? (
+        <details className="min-w-0">
+          <summary className="cursor-pointer">Preparo otra versión con lo que pediste. Ver las instrucciones</summary>
+          <p className="mt-1.5 whitespace-pre-line">{ajuste}</p>
+        </details>
+      ) : (
+        <span>Preparo otra versión con este ajuste: {ajuste}</span>
       )}
     </div>
   );
