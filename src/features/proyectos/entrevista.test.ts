@@ -81,6 +81,31 @@ describe("borrador local", () => {
     expect(leerBorrador("a")).toBeNull();
   });
 
+  it("al retomar quita los archivos vencidos, lo avisa y conserva la ficha", () => {
+    const almacen = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      setItem: almacen.set.bind(almacen), getItem: almacen.get.bind(almacen), removeItem: almacen.delete.bind(almacen),
+    });
+    const DIA = 24 * 60 * 60_000;
+    const archivo = (dias?: number): Borrador["archivos"][number] => ({
+      nombre: "a.pdf", mimeType: "application/pdf", tamanoBytes: 10, storagePath: "borradores/u/b/a.pdf",
+      ...(dias === undefined ? {} : { subidoEn: Date.now() - dias * DIA }),
+    });
+    const borrador: Borrador = {
+      modo: "expediente", datos: { ...DATOS_VACIOS, nombre: "Aula Viva", estado: "ideacion" },
+      archivos: [archivo(9)], otraEntidad: false, marcas: {}, mensajes: [{ autor: "usuario", texto: "Hola" }],
+    };
+    guardarBorrador("a", borrador);
+    const retomado = leerBorrador("a");
+    expect(retomado?.archivos).toEqual([]);
+    expect(retomado?.datos.nombre).toBe("Aula Viva");
+    expect(retomado?.mensajes.at(-1)?.texto).toContain("Súbelos de nuevo");
+    for (const vigentes of [[archivo(9), archivo(1)], [archivo()]]) {
+      guardarBorrador("a", { ...borrador, archivos: vigentes });
+      expect(leerBorrador("a")?.archivos).toEqual(vigentes);
+    }
+  });
+
   it("retoma en ideación un borrador que eligió una etapa más avanzada", () => {
     const almacen = new Map<string, string>();
     vi.stubGlobal("localStorage", {

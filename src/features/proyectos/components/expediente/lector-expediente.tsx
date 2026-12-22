@@ -165,7 +165,7 @@ export function LectorExpediente({
         const { bucket, storagePath, token } = await prepararSubidaBorrador(validacion.data);
         const { error } = await supabase.storage.from(bucket).uploadToSignedUrl(storagePath, token, archivo, { contentType: mimeType });
         if (error) throw error;
-        return { nombre, mimeType, tamanoBytes, storagePath };
+        return { nombre, mimeType, tamanoBytes, storagePath, subidoEn: Date.now() };
       } catch (e) {
         if (esVersionObsoleta(e)) versionObsoleta = true;
         else fallos.push(`${archivo.name}: ${e instanceof Error ? e.message : "error desconocido"}`);

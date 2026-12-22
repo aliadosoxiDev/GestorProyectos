@@ -130,6 +130,11 @@ Descarga cada archivo al momento, porque antes de crear el proyecto no hay texto
 busca dentro de un archivo a la vez y no en todo el expediente, como sí hace en los hilos. Un archivo
 que tarda más de 45 segundos en leerse se da por no leído.
 
+Si el proyecto no se crea, los archivos subidos se borran a los 7 días de la última subida
+(`features/proyectos/domain/borradores.ts`). Lo hace cada día a las 3:00 a. m. la función
+`limpiar-borradores` de Inngest. La ficha y la conversación siguen en el navegador: al retomarlas,
+Hugo avisa que hay que subir los archivos de nuevo.
+
 ## Plazos de revisión
 
 Al mover un proyecto de *Listo para radicar* a *Radicado* se guarda la fecha de radicación

@@ -12,10 +12,11 @@ import { formularDocumentoFn } from "./formular-documento";
 import { conversarFaseFn } from "./conversar-fase";
 import { conversarIdeaFn } from "./conversar-idea";
 import { idearProyectoFn } from "./idear-proyecto";
+import { limpiarBorradoresFn } from "./limpiar-borradores";
 import { llenarFormatosFn } from "./llenar-formatos";
 import { redactarCertificadosFn, redactarCertificadosTipoFn, revisarCertificadosFn } from "./redactar-certificados";
 import { recompilarDocumentoFn } from "./recompilar-documento";
 import { programarSincronizacionArtFn, sincronizarBibliotecaArtFn } from "./sincronizar-biblioteca-art";
 import { programarSincronizacionDriveFn, sincronizarCarpetaDriveFn } from "./sincronizar-carpeta-drive";
 
-export const functions = [evidenciaMgaFn, entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, redactarCertificadosFn, redactarCertificadosTipoFn, revisarCertificadosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, actualizarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn, sincronizarBibliotecaArtFn, programarSincronizacionArtFn];
+export const functions = [evidenciaMgaFn, entrevistarProyectoFn, actualizarMemoriaFn, aprenderCriteriosFn, evaluarCompletitudFn, extraerTextoFn, clasificarSoporteFn, extraerTextoBibliotecaFn, idearProyectoFn, conversarIdeaFn, conversarFaseFn, llenarFormatosFn, redactarCertificadosFn, redactarCertificadosTipoFn, revisarCertificadosFn, formularDocumentoFn, armarPresupuestoFn, recompilarDocumentoFn, actualizarDocumentoFn, sincronizarCarpetaDriveFn, programarSincronizacionDriveFn, sincronizarBibliotecaArtFn, programarSincronizacionArtFn, limpiarBorradoresFn];

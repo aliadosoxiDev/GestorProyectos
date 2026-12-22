@@ -178,7 +178,11 @@ export const registrarDocumentoSchema = archivoSchema.extend({
 export const archivoBorradorSchema = archivoSchema.omit({ proyectoId: true }).extend({ borradorId: z.uuid() });
 
 /** Un archivo de borrador ya subido: lo que Hugo lee y lo que pasa al expediente al crear el proyecto. */
-export const archivoLeidoSchema = archivoSchema.omit({ proyectoId: true }).extend({ storagePath: z.string().min(1).max(600) });
+export const archivoLeidoSchema = archivoSchema.omit({ proyectoId: true }).extend({
+  storagePath: z.string().min(1).max(600),
+  /** Cuándo se subió, en milisegundos. Falta en los borradores guardados antes de que tuvieran vencimiento. */
+  subidoEn: z.number().optional(),
+});
 
 /** Carpeta de Google Drive elegida antes de crear el proyecto para que Hugo la lea y quede vinculada al crearlo. */
 export const carpetaDriveBorradorSchema = z.object({

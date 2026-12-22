@@ -68,7 +68,8 @@ export function rutaMiniatura(storagePath: string) {
  * aún no existe. Va por usuario para que nadie lea los de otro. Al crear el
  * proyecto se mueven a su carpeta (ver `moverArchivo`).
  */
-export const prefijoBorrador = (usuarioId: string) => `borradores/${usuarioId}/`;
+export const prefijoBorrador = (usuarioId: string) => `${CARPETA_BORRADORES}/${usuarioId}/`;
+export const CARPETA_BORRADORES = "borradores";
 
 /** Ruta única de un archivo de borrador: `borradores/<usuarioId>/<borradorId>/<uuid>-<nombre saneado>`. */
 export function rutaBorrador(usuarioId: string, borradorId: string, nombre: string) {
@@ -129,17 +130,28 @@ export async function moverArchivo(origen: string, destino: string) {
   vistas.delete(destino);
 }
 
-/** Rutas de los archivos que hay directamente en una carpeta, sin entrar en subcarpetas. */
-export async function listarArchivos(carpeta: string) {
-  const rutas: string[] = [];
+/** Lo que hay directamente en una carpeta: sus archivos con la fecha de subida y las rutas de sus subcarpetas. */
+export async function listarCarpeta(carpeta: string) {
+  const archivos: { ruta: string; creadoEn: number }[] = [];
+  const subcarpetas: string[] = [];
   const POR_PAGINA = 1000;
   for (let offset = 0; ; offset += POR_PAGINA) {
     const { data, error } = await bucket().list(carpeta, { limit: POR_PAGINA, offset });
     if (error) throw new Error(`No se pudo listar ${carpeta}: ${error.message}`);
-    // Las subcarpetas llegan sin id.
-    rutas.push(...data.filter((a) => a.id).map((a) => `${carpeta}/${a.name}`));
-    if (data.length < POR_PAGINA) return rutas;
+    for (const a of data) {
+      const ruta = `${carpeta}/${a.name}`;
+      // Las subcarpetas llegan sin id.
+      if (a.id && a.created_at) archivos.push({ ruta, creadoEn: Date.parse(a.created_at) });
+      else if (!a.id) subcarpetas.push(ruta);
+      else throw new Error(`Storage no dio la fecha de ${ruta}`);
+    }
+    if (data.length < POR_PAGINA) return { archivos, subcarpetas };
   }
+}
+
+/** Rutas de los archivos que hay directamente en una carpeta, sin entrar en subcarpetas. */
+export async function listarArchivos(carpeta: string) {
+  return (await listarCarpeta(carpeta)).archivos.map((a) => a.ruta);
 }
 
 export async function eliminarArchivos(storagePaths: string[]) {

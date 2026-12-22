@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { borradorVencido, DIAS_BORRADOR } from "../../domain/borradores";
 import { mensajeSchema, type Mensaje } from "../../entrevista";
 import { archivoLeidoSchema, camposProyectoSchema, carpetaDriveBorradorSchema, type CarpetaDriveBorrador } from "../../schemas";
 import type { DatosAsistente, MarcasAsistente } from "./formulario";
@@ -34,10 +35,24 @@ const esquema = z.object({
   otraEntidad: z.boolean(),
 });
 
+/**
+ * Quita los archivos que la limpieza diaria ya borró de Storage y lo avisa en
+ * la conversación. La ficha y los mensajes se conservan.
+ */
+function sinArchivosVencidos(borrador: Borrador): Borrador {
+  const subidas = borrador.archivos.flatMap((a) => a.subidoEn ?? []);
+  if (!borradorVencido(subidas, Date.now())) return borrador;
+  const aviso: Mensaje = {
+    autor: "hugo",
+    texto: `Los archivos que habías subido se borraron porque pasaron ${DIAS_BORRADOR} días sin crear el proyecto. Súbelos de nuevo para que queden en el expediente.`,
+  };
+  return { ...borrador, archivos: [], mensajes: borrador.mensajes.length > 0 ? [...borrador.mensajes, aviso] : [] };
+}
+
 export function leerBorrador(clave: string): Borrador | null {
   try {
     const resultado = esquema.safeParse(JSON.parse(localStorage.getItem(clave) ?? "null"));
-    return resultado.success ? resultado.data : null;
+    return resultado.success ? sinArchivosVencidos(resultado.data) : null;
   } catch {
     return null;
   }
