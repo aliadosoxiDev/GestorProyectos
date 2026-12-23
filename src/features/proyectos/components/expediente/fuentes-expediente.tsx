@@ -56,7 +56,7 @@ export function FuentesExpediente({ texto }: { texto: string }) {
           className="inline-flex max-w-full cursor-pointer items-center gap-1 text-slate-600 underline-offset-2 hover:text-blue-700 hover:underline dark:text-slate-300 dark:hover:text-blue-300"
         >
           <IconoDocumento nombre={d.nombre} className="size-3.5 shrink-0" />
-          <span className="max-w-60 min-w-0 truncate">{d.nombre}</span>
+          <span className="max-w-96 min-w-0 truncate">{d.nombre}</span>
           {d.deHugo && <span className="shrink-0 text-slate-500 dark:text-slate-400">(escrito por Hugo)</span>}
         </button>
       ))}

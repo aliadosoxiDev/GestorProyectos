@@ -64,6 +64,7 @@ export function PanelHugoProyecto({
   const llamado = espacio?.llamado ?? 0;
   const [abierto, setAbierto] = useState<{ que: Aparte; en: number } | null>(null);
   const aparte = abierto?.en === llamado ? abierto.que : null;
+  const [lugarSelector, setLugarSelector] = useState<HTMLElement | null>(null);
   const alternar = (que: Aparte) => {
     setAbierto(aparte === que ? null : { que, en: llamado });
     // Al lado del hilo, el documento es de la conversación que se deja. En el escritorio se queda.
@@ -134,11 +135,13 @@ export function PanelHugoProyecto({
           colapsado && "lg:hidden",
         )}
       >
-        <div className="relative flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-4 dark:border-white/10">
+        <div className="@container relative flex h-12 shrink-0 items-center gap-2 border-b border-slate-100 px-4 dark:border-white/10">
           <h2 className="min-w-0 shrink-0">
             <MarcaHugo subtitulo={ETIQUETA_ETAPA[etapa]} />
           </h2>
-          <div className="flex min-w-0 items-center gap-1">
+          {/* Aquí pone su selector de chats el hilo que se ve. */}
+          <div ref={setLugarSelector} className="flex min-w-0 flex-1 items-center gap-1 pl-1" />
+          <div className="flex shrink-0 items-center gap-1">
             <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
             {hilosIdea && (
               <BotonAparte activo={aparte === "idea"} onClick={() => alternar("idea")} ver="Ver los chats de la idea">
@@ -193,10 +196,14 @@ export function PanelHugoProyecto({
 
         {/* Los hilos no se desmontan al mirar lo aparte: una respuesta en curso sigue llegando. */}
         <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} escritorio={escritorio}>
-          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta}>
+          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta} lugarSelector={aparte ? null : lugarSelector}>
             <div className={cn("flex min-h-0 flex-1 flex-col", aparte && "hidden")}>{children}</div>
-            {aparte === "idea" && <div className="flex min-h-0 flex-1 flex-col">{hilosIdea}</div>}
           </ProveedorCabeceraHugo>
+          {aparte === "idea" && (
+            <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta} lugarSelector={lugarSelector}>
+              <div className="flex min-h-0 flex-1 flex-col">{hilosIdea}</div>
+            </ProveedorCabeceraHugo>
+          )}
           {aparte === "consultas" && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
         </ProveedorVistaPreviaHugo>
       </section>

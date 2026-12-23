@@ -13,7 +13,7 @@ En pantalla y en lo que escribe Hugo, los hilos se llaman **chats** ("Chats del 
 chat", "Chat principal"). En el código, la base de datos y esta documentación siguen siendo hilos.
 
 - Estructuración y Formulación comparten **los hilos del proyecto**: las dos muestran la
-  misma lista en el selector de arriba del panel (`SelectorHilos`), con el hilo principal de la
+  misma lista en el selector de la cabecera del panel (`SelectorHilos`), con el hilo principal de la
   etapa en que va el proyecto primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.
   Un hilo nuevo queda en la etapa del proyecto. Cada hilo contesta con la etapa en que se abrió, que
   solo decide qué contexto lee Hugo primero. Los hilos son del equipo: todos los ven y escriben en

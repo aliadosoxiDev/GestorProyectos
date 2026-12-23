@@ -322,8 +322,8 @@ function CambiosEnFicha({
   onDeshacer?: () => void;
 }) {
   return (
-    <div className="space-y-1.5">
-      <details className="group text-xs text-slate-500 dark:text-slate-400">
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+      <details className="group min-w-0 text-xs text-slate-500 dark:text-slate-400">
         <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
           <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
           <span>
@@ -344,7 +344,7 @@ function CambiosEnFicha({
         </ul>
       </details>
       {deshecha && (
-        <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+        <p className="flex basis-full items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <Undo2 size={12} className="mt-0.5 shrink-0" />
           <span className="flex flex-wrap gap-x-1.5">
             <span>{deshecha.propia ? "Deshiciste este cambio y la ficha volvió a como estaba." : "El equipo deshizo este cambio y la ficha volvió a como estaba."}</span>
@@ -356,7 +356,7 @@ function CambiosEnFicha({
         <button
           type="button"
           onClick={onDeshacer}
-          className="ml-[18px] inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
+          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-blue-700 dark:text-slate-400 dark:hover:text-blue-300"
         >
           <Undo2 size={12} />
           Deshacer

@@ -66,7 +66,8 @@ export function MemoriaProyecto({ proyectoId, className }: { proyectoId: string;
           }
         >
           <BookOpenText className="size-3.5" aria-hidden />
-          <span>Memoria</span>
+          {/* Con el panel angosto queda el ícono, para dejarle el espacio al título del chat. */}
+          <span className="hidden @lg:inline">Memoria</span>
         </TooltipTrigger>
         <TooltipContent side="bottom">Memoria e instrucciones compartidas</TooltipContent>
       </Tooltip>

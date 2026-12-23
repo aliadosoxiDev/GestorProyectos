@@ -317,7 +317,7 @@ export async function responderEnFase({
         messages: [
           ...mensajes,
           ...(await turno.responseMessages),
-          { role: "user", content: "Terminaste el trabajo de este turno. Escríbele al equipo tu respuesta con lo que encontraste y hiciste, y sus fuentes." },
+          { role: "user", content: "Terminaste el trabajo de este turno. Escríbele al equipo tu respuesta con lo que encontraste y hiciste, con la fuente junto a cada dato." },
         ],
         toolChoice: "none",
         onChunk: async ({ chunk }) => {

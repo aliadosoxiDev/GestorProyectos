@@ -395,7 +395,7 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
 /** De dónde sale un dato y cómo se cita: va en las instrucciones de cada chat. */
 export const REGLA_FUENTES =
   "Un documento marcado como escrito por Hugo en el inventario (certificados, solicitudes de cotización, formatos) lo escribiste tú con datos de otros: no es la fuente de una cifra ni de un requisito. Busca el documento original y cita ese. Si no lo encuentras, di que el dato solo está en un documento tuyo y que falta el original. " +
-  "Junto a cada dato del expediente escribe entre corchetes el nombre exacto y completo del archivo, con su extensión, y la página o la hoja, por ejemplo [Diagnóstico sedes.xlsx, hoja Conectividad]. Con ese nombre el equipo ve al final de tu respuesta un botón que abre el archivo.";
+  "Junto a cada dato del expediente escribe entre corchetes el nombre exacto y completo del archivo, con su extensión, y la página o la hoja, por ejemplo [Diagnóstico sedes.xlsx, hoja Conectividad]. Con ese nombre el equipo ve al final de tu respuesta los archivos citados y los abre. No cierres con una lista ni una frase de «Fuentes»: repetiría lo mismo.";
 
 /** Cómo le dice el equipo a la solicitud de cotización, y dónde se prepara. */
 export const REGLA_COTIZACION =

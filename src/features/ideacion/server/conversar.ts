@@ -124,7 +124,7 @@ const PEDIDO_HALLAZGOS = 'En "hallazgos", solo datos de las páginas que consult
 const PEDIDO_CIERRE = `Terminaste el trabajo de este turno y tu último mensaje es la respuesta que lee el equipo. Ahora entrega el cierre en el formato pedido: "tipo", "ajuste", "opciones" y "hallazgos". ${PEDIDO_HALLAZGOS}`;
 
 /** Lo mismo, cuando el trabajo terminó sin texto: la respuesta va completa en el formato. */
-const PEDIDO_RESPUESTA = `Terminaste el trabajo de este turno. Entrega tu respuesta al equipo en el formato pedido. En "texto", lo que encontraste y sus fuentes, sin prometer revisiones que no hiciste. ${PEDIDO_HALLAZGOS}`;
+const PEDIDO_RESPUESTA = `Terminaste el trabajo de este turno. Entrega tu respuesta al equipo en el formato pedido. En "texto", lo que encontraste, con la fuente junto a cada dato, sin prometer revisiones que no hiciste. ${PEDIDO_HALLAZGOS}`;
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;

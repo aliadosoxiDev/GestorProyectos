@@ -180,7 +180,7 @@ se ve en los demás.
 
 - El **hilo principal** existe en todo proyecto (se crea con la primera idea o el primer mensaje,
   `asegurarHiloPrincipal`) y es donde se ideó la primera vez. Los hilos nuevos se abren desde el
-  selector de arriba del panel (`SelectorHilos`), también antes de idear, y toman como título su
+  selector de la cabecera del panel (`SelectorHilos`), también antes de idear, y toman como título su
   primer mensaje.
 - Cada corrida de ideación queda en el hilo donde se lanzó (`ideaciones.hilo_id`): ahí se ven su
   trabajo, sus preguntas y su resultado. Un ajuste que Hugo lanza desde un hilo sigue en ese hilo, y

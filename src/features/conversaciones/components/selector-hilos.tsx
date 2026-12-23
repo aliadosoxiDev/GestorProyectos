@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ChevronDown, MessageSquarePlus, MessagesSquare, Plus } from "lucide-react";
+import { Check, ChevronDown, MessageSquarePlus, Plus } from "lucide-react";
+import { createPortal } from "react-dom";
 import type { Hilo } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useLugarSelector } from "./cabecera-hugo";
 import { TITULO_HILO_PRINCIPAL, tituloVisible } from "@/features/conversaciones/hilos";
 
 /** Hoy se lee la hora. Antes, el día. */
@@ -22,9 +25,10 @@ function cuando(fecha: Date) {
 }
 
 /**
- * Barra de hilos del proyecto: muestra el hilo abierto con espacio para su
- * título completo, el desplegable para cambiar a otro hilo del equipo y la
- * acción para abrir uno nuevo.
+ * Selector de hilos del proyecto: el título del abierto, el desplegable para
+ * cambiar a otro hilo del equipo y la acción para abrir uno nuevo. Lo pinta el
+ * hilo, que sabe cuál está abierto, pero sale en la cabecera del panel para no
+ * ocupar otra franja sobre la conversación.
  */
 export function SelectorHilos({
   hilos,
@@ -49,15 +53,16 @@ export function SelectorHilos({
   onAbrir: (id: string) => void;
   onNuevo: () => void;
 }) {
-  if (hilos.length === 0 && !hiloNuevo) return null;
+  const lugar = useLugarSelector();
+  if (!lugar || (hilos.length === 0 && !hiloNuevo)) return null;
 
   const activo = hilos.find((h) => h.id === activoId);
   const titulo = hiloNuevo ? "Chat nuevo" : activo ? tituloVisible(activo) : TITULO_HILO_PRINCIPAL;
   const otroOcupado = hilos.some((h) => h.id !== activoId && ocupados.has(h.id));
 
-  return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/70 px-2.5 dark:border-white/10 dark:bg-white/[0.02]">
-      <div className="flex min-w-0 flex-1 items-center">
+  return createPortal(
+    <>
+      <div className="flex min-w-0 items-center">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -68,7 +73,6 @@ export function SelectorHilos({
               />
             }
           >
-            <MessagesSquare size={14} className="shrink-0 text-slate-400 dark:text-slate-500" aria-hidden />
             <span className="truncate">{titulo}</span>
             {otroOcupado && (
               <span aria-label="Hugo contesta en otro chat" className="size-1.5 shrink-0 animate-pulse rounded-full bg-blue-600 dark:bg-blue-400" />
@@ -109,17 +113,25 @@ export function SelectorHilos({
         </DropdownMenu>
       </div>
       {puedeAbrir && hilos.length > 0 && !hiloNuevo && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onNuevo}
-          className="h-7 shrink-0 gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <MessageSquarePlus className="size-3.5" aria-hidden />
-          <span>Nuevo chat</span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onNuevo}
+                aria-label="Nuevo chat"
+                className="shrink-0 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+              />
+            }
+          >
+            <MessageSquarePlus aria-hidden />
+          </TooltipTrigger>
+          <TooltipContent side="bottom">Nuevo chat</TooltipContent>
+        </Tooltip>
       )}
-    </div>
+    </>,
+    lugar,
   );
 }
