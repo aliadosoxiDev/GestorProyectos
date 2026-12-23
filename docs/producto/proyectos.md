@@ -93,6 +93,19 @@ que la persona lo pida.
 Las rutas anteriores (`/ideacion`, `/estructuracion` y `/formulacion`) redirigen a Idea, Evaluación y
 Documento técnico (`next.config.ts`).
 
+### Fuentes de una respuesta
+
+Al pie de cada respuesta de Hugo salen los archivos del expediente que cita, y cada uno abre el
+visor. Se reconocen por el nombre que escribe Hugo (`fuentesCitadas` en
+`src/features/proyectos/domain/citas-expediente.ts`). Si dos archivos se llaman igual en carpetas
+distintas y la cita no dice la carpeta, no sale ninguno.
+
+Los certificados, las solicitudes de cotización y los formatos que escribió Hugo no son fuentes
+originales. El inventario los marca, la búsqueda los devuelve aparte de los originales y al leerlos
+Hugo recibe un aviso. La marca se calcula en `src/db/expediente.ts` y se quita cuando una persona
+sube otra versión, por ejemplo la firmada. Un documento de Hugo que alguien descarga y sube como
+archivo nuevo no se reconoce.
+
 ## Quién es quién en la ficha
 
 - **Entidad territorial beneficiaria** (`entidad`): la gobernación, alcaldía u otra entidad que

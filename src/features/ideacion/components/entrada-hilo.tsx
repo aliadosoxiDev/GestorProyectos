@@ -5,6 +5,7 @@ import type { CambioPerfil, EventoIdea, OpcionHilo, RespuestaIdea } from "@/db/s
 import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
+import { FuentesExpediente } from "@/features/proyectos/components/expediente/fuentes-expediente";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { etiquetaCambio } from "../domain/edicion";
 import { enumerar } from "@/lib/formato";
@@ -202,6 +203,7 @@ export function EntradaHilo({
           )}
           <CodigoHugo pasos={mensaje.trabajo?.pasos} />
           <MarkdownIA>{mensaje.texto}</MarkdownIA>
+          <FuentesExpediente texto={mensaje.texto} />
           {mensaje.ajuste && <AjusteLanzado ajuste={mensaje.ajuste} />}
           {mensaje.hallazgos && mensaje.hallazgos.length > 0 && (
             <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">

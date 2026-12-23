@@ -8,12 +8,15 @@ import { cruzarTablas } from "../domain/cruce-tablas";
 import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
 import { buscarFragmentos } from "./buscar-fragmentos";
 import {
-  documentoPorNombre, herramientaLeerDocumento,
+  AVISO_DE_HUGO, documentoPorNombre, herramientaLeerDocumento,
   type DocumentoConMetadatos, type ExpedienteBuscable, type VersionBuscable,
 } from "./leer-documento-expediente";
 
 /** Cuántos nombres de documentos sin texto se listan en el aviso. */
 const MAX_SIN_TEXTO_LISTADOS = 10;
+
+/** Cuántos pasajes de los documentos que escribió Hugo acompañan a los originales. */
+const MAX_DE_HUGO = 3;
 
 /** El aviso de los documentos que la búsqueda no vio, o nada si los vio todos. */
 function avisoSinTexto(sinTexto: readonly string[]) {
@@ -42,15 +45,30 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
    * completar el índice), si no en memoria, indexado la primera vez y
    * reutilizado en el turno.
    */
-  async function buscarCon(clave: string, seleccion: VersionBuscable[], consulta: string) {
+  async function buscarCon(clave: string, seleccion: VersionBuscable[], consulta: string, max?: number) {
     const enPostgres = indexadas ?? (await completarIndice?.());
     if (enPostgres) {
       const ids = new Set(seleccion.map((v) => v.versionId));
-      return buscarFragmentos(enPostgres.filter((v) => ids.has(v.versionId)), consulta);
+      return buscarFragmentos(enPostgres.filter((v) => ids.has(v.versionId)), consulta, max);
     }
     let buscar = buscadores.get(clave);
     if (!buscar) buscadores.set(clave, (buscar = textos(seleccion).then((cargados) => buscadorDe(cargados))));
-    return (await buscar)(consulta);
+    return (await buscar)(consulta, max);
+  }
+  // Lo que escribió Hugo va aparte: repite los datos de los originales con las
+  // mismas palabras de la pregunta y les quitaba el puesto en los resultados.
+  const originales = buscables.filter((v) => !v.deHugo);
+  const deHugo = buscables.filter((v) => v.deHugo);
+  async function buscarEnTodo(consulta: string) {
+    if (!originales.length || !deHugo.length) {
+      const hallado = await buscarCon("", buscables, consulta);
+      return deHugo.length && hallado.resultados.length ? { ...hallado, aviso: AVISO_DE_HUGO } : hallado;
+    }
+    const [hallado, propio] = await Promise.all([
+      buscarCon("originales", originales, consulta),
+      buscarCon("hugo", deHugo, consulta, MAX_DE_HUGO),
+    ]);
+    return { ...hallado, ...(propio.resultados.length && { escritosPorHugo: propio.resultados }) };
   }
   // Los mismos nombres que acepta leerDocumentoExpediente (sin tildes, sin
   // extensión o una parte), más el id de un resultado anterior.
@@ -63,7 +81,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
     return porId ? { doc: { nombre: porId.titulo, version: porId } } : documentoPorNombre(elegibles, documento);
   }
   return tool({
-    description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. Si trae documentosSinTexto, esos archivos no se buscaron.",
+    description: "Busca por palabras y conceptos en el texto extraído del proyecto, incluso en secciones fuera del mensaje inicial. Cita título y página. Un resultado parecido requiere comprobar el contexto. Si sinCobertura trae palabras, ningún resultado las contiene. Dilo y no presentes los resultados como respuesta completa. Si trae documentosSinTexto, esos archivos no se buscaron. En escritosPorHugo van aparte los pasajes de certificados, cotizaciones y formatos que escribiste tú: no son la fuente de un dato.",
     inputSchema: z.object({
       consulta: z.string().trim().min(2).max(300),
       documento: z.string().optional().describe("Para buscar en un solo documento: el id de un resultado anterior o su nombre (del inventario, sin tildes ni extensión también sirve)"),
@@ -71,7 +89,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
     execute: async ({ consulta, documento }) => {
       if (!documento) {
         if (!buscables.length) return { resultados: [], aviso: "No hay texto extraído en este expediente", ...avisoSinTexto(sinTexto) };
-        return { ...(await buscarCon("", buscables, consulta)), ...avisoSinTexto(sinTexto) };
+        return { ...(await buscarEnTodo(consulta)), ...avisoSinTexto(sinTexto) };
       }
       const elegido = elegirDocumento(documento);
       if ("candidatos" in elegido) {
@@ -81,7 +99,7 @@ export function herramientaBuscarEnExpediente({ buscables, sinTexto, indexadas, 
       }
       const { version, nombre } = elegido.doc;
       if (!version) return { resultados: [], ...avisoSinTexto([nombre]) };
-      return buscarCon(version.versionId, [version], consulta);
+      return { ...(await buscarCon(version.versionId, [version], consulta)), ...(version.deHugo && { aviso: AVISO_DE_HUGO }) };
     },
   });
 }
@@ -373,6 +391,15 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
     },
   });
 }
+
+/** De dónde sale un dato y cómo se cita: va en las instrucciones de cada chat. */
+export const REGLA_FUENTES =
+  "Un documento marcado como escrito por Hugo en el inventario (certificados, solicitudes de cotización, formatos) lo escribiste tú con datos de otros: no es la fuente de una cifra ni de un requisito. Busca el documento original y cita ese. Si no lo encuentras, di que el dato solo está en un documento tuyo y que falta el original. " +
+  "Junto a cada dato del expediente escribe entre corchetes el nombre exacto y completo del archivo, con su extensión, y la página o la hoja, por ejemplo [Diagnóstico sedes.xlsx, hoja Conectividad]. Con ese nombre el equipo ve al final de tu respuesta un botón que abre el archivo.";
+
+/** Cómo le dice el equipo a la solicitud de cotización, y dónde se prepara. */
+export const REGLA_COTIZACION =
+  'Los "términos de referencia" para cotizar o para el estudio de mercado son la Solicitud de cotización, no los de la contratación. Se preparan en la carpeta Certificados, una por grupo de ítems, con el formato del equipo, y las lanza una persona desde ahí: tú no puedes lanzarlas desde el chat, así que no ofrezcas prepararlas ni digas que lo harás. Si te los piden, indícales esa carpeta y diles qué especificaciones y cantidades por sede ya están en el expediente y qué falta.';
 
 /** Cómo usan los agentes `cruzarTablasExpediente`: va en las instrucciones de cada chat. */
 export const REGLA_CRUCE =

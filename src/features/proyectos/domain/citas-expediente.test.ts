@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVISO_SIN_CONSULTA, avisoSinConsulta, documentosCitados, documentosConsultados, separarAvisoSinConsulta } from "./citas-expediente";
+import { AVISO_SIN_CONSULTA, avisoSinConsulta, documentosCitados, documentosConsultados, fuentesCitadas, separarAvisoSinConsulta } from "./citas-expediente";
 
 const documentos = ["Matricula_y_Dotacion_4Perfiles-v3.xlsx", "ENCUESTA DIAGNÓSTICA_F - QUINCHÍA.docx", "CDP.pdf", "Certificado CDP 2026.pdf"];
 const inventada = "El proyecto cubre 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx], pestaña Totales.";
@@ -15,6 +15,35 @@ describe("documentosCitados", () => {
   it("reconoce el nombre completo con la extensión fuera de corchetes", () => {
     expect(documentosCitados("El valor sale del Certificado CDP 2026.pdf, página 2.", documentos)).toEqual([documentos[3]]);
     expect(documentosCitados("Falta el certificado de disponibilidad.", documentos)).toEqual([]);
+  });
+});
+
+describe("fuentesCitadas", () => {
+  const nombres = (texto: string, docs: string[]) => fuentesCitadas(texto, docs.map((nombre) => ({ nombre }))).map((d) => d.nombre);
+
+  it("reconoce el archivo citado con página u hoja, y varios en un corchete", () => {
+    expect(nombres("Son 306 sedes [Matricula_y_Dotacion_4Perfiles-v3.xlsx, hoja Totales].", documentos)).toEqual([documentos[0]]);
+    expect(nombres("Ver [CDP.pdf, pág. 1 y Certificado CDP 2026.pdf]", documentos)).toEqual(["CDP.pdf", "Certificado CDP 2026.pdf"]);
+  });
+
+  it("no confunde un nombre con otro que lo contiene", () => {
+    expect(nombres("Sale de [Certificado CDP 2026.pdf]", documentos)).toEqual(["Certificado CDP 2026.pdf"]);
+  });
+
+  it("una parte del nombre vale si apunta a un solo archivo", () => {
+    const serie = ["Encuesta diagnóstica - Apía.docx", "Encuesta diagnóstica - Balboa.docx", "Informe de conectividad.pdf"];
+    expect(nombres("[Encuesta diagnóstica]", serie)).toEqual([]);
+    expect(nombres("[conectividad]", serie)).toEqual([serie[2]]);
+  });
+
+  it("un archivo de Drive se reconoce sin su carpeta, salvo que haya dos iguales", () => {
+    expect(nombres("[Sedes.xlsx]", ["Insumos/Sedes.xlsx"])).toEqual(["Insumos/Sedes.xlsx"]);
+    expect(nombres("[Sedes.xlsx]", ["Insumos/Sedes.xlsx", "Final/Sedes.xlsx"])).toEqual([]);
+    expect(nombres("[Final/Sedes.xlsx]", ["Insumos/Sedes.xlsx", "Final/Sedes.xlsx"])).toEqual(["Final/Sedes.xlsx"]);
+  });
+
+  it("una palabra suelta igual a un nombre corto no es una cita", () => {
+    expect(nombres("El presupuesto está listo.", ["Presupuesto.xlsx"])).toEqual([]);
   });
 });
 

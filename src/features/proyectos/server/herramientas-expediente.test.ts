@@ -220,3 +220,19 @@ describe("cruzarTablasExpediente", () => {
     });
   });
 });
+
+it("separa lo que escribió Hugo para que no le quite el puesto al original", async () => {
+  const original = { documento: "orig", titulo: "Diagnóstico.pdf", version: null, texto: "Conectividad requerida de 20 Mbps en 127 sedes" };
+  const cotizacion = { documento: "hugo", titulo: "Solicitud de cotización.docx", version: null, texto: "Conectividad requerida: internet dedicado de 20 Mbps" };
+  const expediente = enMemoria([cotizacion, original]);
+  expediente.buscables = expediente.buscables.map((v) => (v.documento === "hugo" ? { ...v, deHugo: true } : v));
+  const buscar = herramientaBuscarEnExpediente(expediente).execute!;
+  expect(await buscar({ consulta: "conectividad requerida" }, opciones)).toMatchObject({
+    resultados: [expect.objectContaining({ documento: "orig" })],
+    escritosPorHugo: [expect.objectContaining({ documento: "hugo" })],
+  });
+  // Pedido por su nombre sí se busca en él, con el aviso.
+  expect(await buscar({ consulta: "conectividad", documento: "Solicitud de cotización.docx" }, opciones)).toMatchObject({
+    resultados: [expect.objectContaining({ documento: "hugo" })], aviso: expect.stringContaining("original"),
+  });
+});

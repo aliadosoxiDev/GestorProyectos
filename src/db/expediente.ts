@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull, sql, type AnyColumn } from "drizzle-orm";
 import { db } from "./index";
-import { documentos, type EstadoTexto, type FichaDocumento, type OrigenDocumento } from "./schema";
+import { certificados, documentos, formatosLlenados, planesCertificados, type EstadoTexto, type FichaDocumento, type OrigenDocumento } from "./schema";
 
 /**
  * Consultas del expediente vigente que comparten las features: el expediente
@@ -34,7 +34,22 @@ export type DocumentoExpediente = {
    * SHA-256), cómo se nombra: título y versión. Null si es un soporte propio.
    */
   referencia: string | null;
+  /** La versión actual la escribió Hugo (un certificado, una solicitud de cotización, un formato): no es una fuente original. */
+  deHugo?: boolean;
 };
+
+/**
+ * Si la versión la escribió Hugo: está en un documento de Certificados o de
+ * Formatos y no la subió nadie. Cuando alguien la reemplaza por la firmada,
+ * la versión nueva tiene autor y pasa a ser un soporte más.
+ */
+function escritaPorHugo(documentoId: AnyColumn, creadaPor: AnyColumn) {
+  return sql<boolean>`(${creadaPor} is null and (
+    exists (select 1 from ${certificados} c where c.documento_id = ${documentoId})
+    or exists (select 1 from ${formatosLlenados} f where f.documento_id = ${documentoId})
+    or exists (select 1 from ${planesCertificados} p where p.anexo_documento_id = ${documentoId})
+  ))`;
+}
 
 /**
  * Nombre del documento de referencia que es el mismo archivo, o null. Solo
@@ -101,9 +116,15 @@ type VersionLeida = {
   tamanoBytes: number;
   sha256: string | null;
   referencia: string | null;
+  deHugo: boolean;
 };
 
-const EXTRAS_VERSION = { extras: (t: { sha256: AnyColumn }) => ({ referencia: referenciaDeHuella(t.sha256).as("referencia") }) } as const;
+const EXTRAS_VERSION = {
+  extras: (t: { sha256: AnyColumn; documentoId: AnyColumn; creadaPor: AnyColumn }) => ({
+    referencia: referenciaDeHuella(t.sha256).as("referencia"),
+    deHugo: escritaPorHugo(t.documentoId, t.creadaPor).as("de_hugo"),
+  }),
+} as const;
 
 function aplanar(
   doc: { id: string; nombre: string; origen: OrigenDocumento; createdAt: Date },

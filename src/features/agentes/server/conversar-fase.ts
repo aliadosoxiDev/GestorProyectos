@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
-import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
+import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
@@ -63,6 +63,8 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
 - Armar el presupuesto, redactar el documento, aprobar y declarar listo no los haces tú: los propones y quedan como una tarjeta bajo tu respuesta que una persona confirma con un clic. Si te piden aprobar ("apruébalo", "declaralo listo") o hay un siguiente paso claro de esos, usa la herramienta de la propuesta. Si un control no pasa, la herramienta te dice por qué: explícalo y ofrece resolverlo en vez de proponer. Rechazar una evaluación lo hace una persona con el botón del panel.
+- ${REGLA_FUENTES}
+- ${REGLA_COTIZACION}
 - ${REGLA_CRUCE}
 - ${REGLA_DRIVE}
 - ${REGLA_QUE_FALTA} Mantén al equipo articulado y en movimiento: cuando detectes tareas pendientes sin cumplir o cuellos de botella que frenan la formulación, señálalos como alerta clara y concreta.

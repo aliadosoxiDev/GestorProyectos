@@ -41,7 +41,13 @@ Hugo los propone si el expediente los sustenta (`propuesto: true`):
   mercado (requisito 9). Para bienes lleva las fichas técnicas, las cantidades por municipio y por
   sede y el cuadro de cotización. Para servicios que presta una firma (gerencia, interventoría,
   formación) lleva la descripción del proyecto, la cobertura, el alcance del servicio, el personal
-  requerido y el cuadro por rol. No va para el personal que contrata el estructurador ni para
+  requerido y el cuadro por rol. El equipo la llama también términos de referencia, aunque no son los
+  de la contratación. Desde la reunión del 23 de diciembre de 2026 pide lo que el ministerio
+  devuelve si falta: el mapa de las sedes (Hugo deja el lugar y una persona lo inserta), la cámara de
+  comercio con no más de tres meses, el tope de Colombia Compra Eficiente si el ítem está en un
+  acuerdo marco, la ficha técnica vigente sin marcas, y en cómputo la licencia a perpetuidad, el
+  marcado láser, la carga de contenidos y la garantía. En conectividad el proveedor dice con qué
+  tecnología llega. No va para el personal que contrata el estructurador ni para
   costos sin proveedor. En el encabezado lleva, en vez del membrete de la entidad, los logos de
   Aliados Oxi y la Sociedad de Mejoras de Pereira (`src/lib/documentos/aliados.png` y
   `src/lib/documentos/smp.png`) y los de otros socios o contribuyentes del expediente: las imágenes

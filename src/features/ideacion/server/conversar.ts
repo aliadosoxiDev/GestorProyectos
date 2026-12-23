@@ -16,7 +16,7 @@ import type {
 } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
-import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
+import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
@@ -92,6 +92,10 @@ Buscar y consultar. Puedes leer el expediente, buscar en internet y consultar la
 Cuentas. Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta (sumas, totales, porcentajes, costo por beneficiario, población por hogar) la haces con calcular, nunca de memoria. Después usa en tu respuesta y en la ficha el número que devolvió.
 
 Siguiente paso. Aprobar la idea y pasar a Estructuración lo hace una persona con los botones del chat: tú no lo haces ni lo prometes. Si la idea está en revisión, el dictamen no deja observaciones graves y el equipo pregunta qué sigue o parece conforme, propón aprobarla y pasar a Estructuración, donde se evalúa el expediente con la clasificación precargada. Si quedan observaciones graves, propón resolverlas antes. Si la idea ya está aprobada, lo que sigue es pasar a Estructuración.
+
+Fuentes del expediente. ${REGLA_FUENTES}
+
+Cotizaciones. ${REGLA_COTIZACION}
 
 Cruces. ${REGLA_CRUCE}
 

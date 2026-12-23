@@ -65,3 +65,15 @@ describe("inventario del expediente", () => {
     expect(textoInventario([doc("2026.pdf"), doc("2027.pdf"), doc("2028.pdf")]).match(/^- /gm)).toHaveLength(3);
   });
 });
+
+it("dice qué documentos escribió Hugo, sueltos y dentro de una serie", () => {
+  const texto = { estado: "texto", paginas: 0 };
+  const inventario = textoInventario([
+    { nombre: "Certificado único.docx", texto, deHugo: true },
+    { nombre: "Diagnóstico.pdf", texto },
+    ...["APÍA", "BALBOA", "MISTRATÓ"].map((m) => ({ nombre: `ENCUESTA_F - ${m}.docx`, texto, deHugo: m === "BALBOA" })),
+  ]);
+  expect(inventario).toContain("Certificado único.docx, escrito por Hugo");
+  expect(inventario).toContain("- Diagnóstico.pdf\n");
+  expect(inventario).toContain("1 escritos por Hugo (BALBOA)");
+});

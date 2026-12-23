@@ -4,6 +4,8 @@ import { CATEGORIAS_EXPEDIENTE, categoriaDocumento, normalizarNombre } from "./o
 /** Lo que el inventario necesita de cada documento del expediente. */
 export type DocumentoInventario = {
   nombre: string;
+  /** Lo escribió Hugo con datos de otros documentos. */
+  deHugo?: boolean;
   /** `inicio`: cómo empieza el texto, para saber qué es un archivo sin ficha. */
   texto: { ficha?: FichaDocumento | null; inicio?: string | null; estado: string; paginas: number } | null;
 };
@@ -79,12 +81,14 @@ function lineaDocumento(d: DocumentoInventario) {
   const inicio = ficha ? null : comienzo(d);
   const resumen = ficha ? `: ${resumenCorto(ficha.resumen)}` : inicio ? `: empieza así «${inicio}»` : "";
   const municipios = ficha?.municipios.length ? ` Municipios: ${ficha.municipios.join(", ")}.` : "";
-  return `- ${d.nombre}${detalle(d)}${resumen}${municipios}`;
+  return `- ${d.nombre}${d.deHugo ? ", escrito por Hugo" : ""}${detalle(d)}${resumen}${municipios}`;
 }
 
 function lineaSerie(prefijo: string, extension: string, miembros: { doc: DocumentoInventario; variante: string }[]) {
   const sinTexto = miembros.filter(({ doc }) => doc.texto && doc.texto.estado !== "texto").length;
-  const aviso = sinTexto ? `, ${sinTexto} sin texto legible` : "";
+  const deHugo = miembros.filter(({ doc }) => doc.deHugo).length;
+  const autoria = !deHugo ? "" : deHugo === miembros.length ? ", escritos por Hugo" : `, ${deHugo} escritos por Hugo (${miembros.filter(({ doc }) => doc.deHugo).map((m) => m.variante).join(", ")})`;
+  const aviso = `${autoria}${sinTexto ? `, ${sinTexto} sin texto legible` : ""}`;
   const ejemplo = miembros.find(({ doc }) => doc.texto?.ficha);
   const resumen = ejemplo ? ` Por ejemplo ${ejemplo.variante}: ${resumenCorto(ejemplo.doc.texto!.ficha!.resumen)}` : comienzosDeSerie(miembros.map((m) => m.doc));
   return `- ${prefijo}[…]${extension}, ${miembros.length} archivos${aviso}. Variantes: ${miembros.map((m) => m.variante).join(", ")}.${resumen}`;

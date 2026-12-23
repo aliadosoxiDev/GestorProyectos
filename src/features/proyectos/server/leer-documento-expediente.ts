@@ -16,13 +16,17 @@ import { entradasExpediente } from "./textos-expediente";
 /** Un documento del expediente con los metadatos de su texto: lo que un turno carga. El texto se lee aparte. */
 export type DocumentoConMetadatos = DocumentoExpedienteConMetadatos;
 
+/** Lo que acompaña el texto de un documento que escribió Hugo. */
+export const AVISO_DE_HUGO =
+  "Este documento lo escribiste tú con datos de otros. No lo cites como fuente de una cifra o un requisito: busca el documento original y cita ese.";
+
 /** Hasta cuántos candidatos se devuelven cuando un nombre parcial coincide con varios documentos. */
 const MAX_CANDIDATOS = 12;
 
 const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
 
 /** Lo que devuelve una lectura del expediente: el tramo leído y el nombre del documento. */
-export type LecturaExpediente = { documento: string } & ReturnType<typeof leerTramo>;
+export type LecturaExpediente = { documento: string; aviso?: string } & ReturnType<typeof leerTramo>;
 
 /**
  * Cómo se busca un documento por el nombre que escribió Hugo: exacto, sin
@@ -49,7 +53,7 @@ export function documentoPorNombre<D extends { nombre: string }>(
  * Un documento con texto vigente que Hugo puede buscar y leer. `huella` es la
  * de `huellaTexto` y `caracteres` el largo del texto guardado.
  */
-export type VersionBuscable = { versionId: string; documento: string; titulo: string; huella: string | null; caracteres: number };
+export type VersionBuscable = { versionId: string; documento: string; titulo: string; huella: string | null; caracteres: number; deHugo?: boolean };
 
 /** Lo que las herramientas del expediente consultan en un turno. Ver `expedienteBuscable`. */
 export type ExpedienteBuscable = {
@@ -98,7 +102,7 @@ export function expedienteBuscable(
     if (d.referencia) continue;
     if (d.texto && (d.texto.caracteres ?? 0) > 0 && d.texto.version === VERSION_EXTRACCION) {
       const huella = d.texto.huella ?? null;
-      const version = { versionId: d.versionId, documento: d.id, titulo: d.nombre, huella, caracteres: d.texto.caracteres ?? 0 };
+      const version = { versionId: d.versionId, documento: d.id, titulo: d.nombre, huella, caracteres: d.texto.caracteres ?? 0, ...(d.deHugo && { deHugo: true }) };
       buscables.push(version);
       if (d.texto.indice === VERSION_INDICE && huella) indexadas.push({ versionId: d.versionId, documento: d.id, titulo: d.nombre, huella });
       else porIndexar.push(version);
@@ -189,7 +193,7 @@ export function herramientaLeerDocumento(
       const { doc } = encontrado;
       const leida = await leerDocumento(doc, { desde, desdeTexto });
       if (!leida) return { documento: doc.nombre, error: "El documento no tiene texto legible (puede ser una imagen escaneada sin OCR)." };
-      const lectura = { documento: doc.nombre, ...leida };
+      const lectura = { documento: doc.nombre, ...leida, ...(doc.deHugo && { aviso: AVISO_DE_HUGO }) };
       registrar?.(lectura);
       return lectura;
     },

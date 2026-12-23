@@ -29,6 +29,7 @@ import { AvanceEtapas } from "@/features/proyectos/components/avance-etapas";
 import { MarcoEscritorio } from "@/features/proyectos/components/marco-escritorio";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
+import { FuentesExpedienteProvider } from "@/features/proyectos/components/expediente/fuentes-expediente";
 import { copiandoPorPrimeraVez } from "@/features/proyectos/domain/drive";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { etapaDe } from "@/features/proyectos/domain/etapas";
@@ -145,34 +146,42 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     />
   );
 
+  // Solo lo que el visor necesita para abrir lo que citan las respuestas de Hugo.
+  const fuentes = proyecto.documentos.map((d) => ({
+    id: d.id, nombre: d.nombre, mimeType: d.mimeType, tamanoBytes: d.tamanoBytes, numero: d.numero,
+    origen: d.origen, esReferencia: d.referencia !== null, deHugo: d.deHugo,
+  }));
+
   return (
     <EspacioProyectoProvider>
       <MarcoEscritorio
         hugo={
-          <PanelHugoProyecto
-            key={proyecto.id}
-            proyectoId={proyecto.id}
-            etapa={actual.id}
-            tieneConsultas={consultas.length > 0}
-            hilosIdea={!enIdeacion && hilos.length > 0 ? hilosIdea : undefined}
-          >
-            {actual.id === "ideacion" ? (
-              hilosIdea
-            ) : (
-              <AgenteFase
-                key={actual.id}
-                proyectoId={proyecto.id}
-                fase={actual.id}
-                hilos={hilosProyecto}
-                mensajes={mensajesProyecto}
-                usuarioId={usuario.id}
-                deLaEtapa={enEstructuracion || enFormulacion}
-                cerrado={cerrado}
-                modelos={modelos}
-                etapa={actual.id === "estructuracion" ? etapaEstructuracion : etapaFormulacion}
-              />
-            )}
-          </PanelHugoProyecto>
+          <FuentesExpedienteProvider proyectoId={proyecto.id} documentos={fuentes}>
+            <PanelHugoProyecto
+              key={proyecto.id}
+              proyectoId={proyecto.id}
+              etapa={actual.id}
+              tieneConsultas={consultas.length > 0}
+              hilosIdea={!enIdeacion && hilos.length > 0 ? hilosIdea : undefined}
+            >
+              {actual.id === "ideacion" ? (
+                hilosIdea
+              ) : (
+                <AgenteFase
+                  key={actual.id}
+                  proyectoId={proyecto.id}
+                  fase={actual.id}
+                  hilos={hilosProyecto}
+                  mensajes={mensajesProyecto}
+                  usuarioId={usuario.id}
+                  deLaEtapa={enEstructuracion || enFormulacion}
+                  cerrado={cerrado}
+                  modelos={modelos}
+                  etapa={actual.id === "estructuracion" ? etapaEstructuracion : etapaFormulacion}
+                />
+              )}
+            </PanelHugoProyecto>
+          </FuentesExpedienteProvider>
         }
       >
         <FichaProyecto proyecto={proyecto} pie={<AvanceEtapas proyectoId={proyecto.id} estado={proyecto.estado} />} />

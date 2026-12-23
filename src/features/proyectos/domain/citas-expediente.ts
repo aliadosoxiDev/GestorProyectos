@@ -37,6 +37,58 @@ export function documentosCitados(texto: string, documentos: readonly string[]):
   });
 }
 
+/** Letras desde las que un nombre sin extensión se reconoce fuera de corchetes: uno corto ("Presupuesto") es una palabra cualquiera. */
+const MIN_NOMBRE_SUELTO = 15;
+
+/**
+ * Los documentos que van como fuentes al pie de una respuesta. Es más
+ * estricta que `documentosCitados`: una cita parcial solo vale si apunta a un
+ * documento, y un nombre dentro de otro más largo no cuenta. Un archivo de
+ * Drive también se reconoce sin su carpeta, si ningún otro se llama igual.
+ */
+export function fuentesCitadas<D extends { nombre: string }>(texto: string, documentos: readonly D[]): D[] {
+  const claves = documentos.map((doc) => {
+    const nombres = [...new Set([doc.nombre, doc.nombre.split("/").at(-1)!])];
+    return { doc, completos: nombres.map(normalizarNombre), cortos: nombres.map((n) => normalizarNombre(sinExtension(n))) };
+  });
+  const corchetes = [...texto.matchAll(/\[([^\]\n]{3,300})\]/g)].map((m) => ` ${normalizarNombre(m[1])} `);
+  let plano = ` ${normalizarNombre(texto)} `;
+  const citados = new Set<D>();
+
+  // Del nombre más largo al más corto, quitando cada uno: "Sedes.xlsx" no está citado porque lo esté "Anexo Sedes.xlsx".
+  const nombres = new Map<string, { docs: Set<D>; suelto: boolean }>();
+  for (const { doc, completos, cortos } of claves) {
+    for (const [lista, conExtension] of [[completos, true], [cortos, false]] as const) {
+      for (const n of lista) {
+        if (n.length < 3) continue;
+        const entrada = nombres.get(n) ?? { docs: new Set<D>(), suelto: false };
+        entrada.docs.add(doc);
+        entrada.suelto ||= (conExtension && n.length >= 8) || n.length >= MIN_NOMBRE_SUELTO;
+        nombres.set(n, entrada);
+      }
+    }
+  }
+  for (const [nombre, { docs, suelto }] of [...nombres].sort((a, b) => b[0].length - a[0].length)) {
+    const buscado = ` ${nombre} `;
+    const enCorchetes = corchetes.some((c) => c.includes(buscado));
+    const enTexto = suelto && plano.includes(buscado);
+    if (!enCorchetes && !enTexto) continue;
+    for (let i = 0; i < corchetes.length; i++) corchetes[i] = corchetes[i].replaceAll(buscado, " | ");
+    plano = plano.replaceAll(buscado, " | ");
+    // Dos archivos con el mismo nombre en carpetas distintas: no se sabe cuál es.
+    if (docs.size === 1) for (const d of docs) citados.add(d);
+  }
+
+  // Lo que quedó entre corchetes sin reconocer: una parte del nombre.
+  for (const c of corchetes) {
+    const parte = c.trim();
+    if (c.includes("|") || parte.length < 8) continue;
+    const candidatos = claves.filter(({ completos }) => completos.some((n) => ` ${n} `.includes(c)));
+    if (candidatos.length === 1) citados.add(candidatos[0].doc);
+  }
+  return documentos.filter((d) => citados.has(d));
+}
+
 /** Una llamada a herramienta con lo que devolvió, como la deja el AI SDK. */
 type Llamada = { toolName: string; output?: unknown };
 

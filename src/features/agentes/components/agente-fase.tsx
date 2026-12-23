@@ -6,6 +6,7 @@ import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
+import { FuentesExpediente } from "@/features/proyectos/components/expediente/fuentes-expediente";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
@@ -667,6 +668,7 @@ function EntradaHiloFase({
       )}
       <CodigoHugo pasos={mensaje.trabajo?.pasos} />
       <MarkdownIA>{mensaje.texto}</MarkdownIA>
+      <FuentesExpediente texto={mensaje.texto} />
       {mensaje.edicion && mensaje.edicion.length > 0 && (
         <CambiosDeHugo
           ediciones={mensaje.edicion}
