@@ -1,23 +1,24 @@
 "use client";
 
-import { BookOpen, ChevronDown, EyeIcon, Loader2, Search } from "lucide-react";
+import { BookOpen, ChevronRight, Download, EllipsisVerticalIcon, Loader2, Search, SlidersHorizontal, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
-import { categoriaDocumento, normalizarNombre } from "../../domain/organizar-expediente";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { agruparExpediente, normalizarNombre } from "../../domain/organizar-expediente";
 import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
 import { extensionArchivo } from "@/lib/hojas-calculo";
-import { AnimatedList } from "@/components/ui/animated-list";
 import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 import type { DocumentoVisor } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
-import { QuitarDocumento } from "./quitar-documento";
+import { useQuitarDocumento } from "./quitar-documento";
 import { VisorDocumentoModal } from "./visor-documento-modal";
 
 const OPCIONES_COBERTURA = [
@@ -31,9 +32,47 @@ const OPCIONES_COBERTURA = [
   { value: "referencia", label: "Referencia" },
 ];
 
+/** Con pocos archivos se ven todos los grupos abiertos. */
+const MAXIMO_TODO_ABIERTO = 12;
+
+/** Archivos de un grupo que se muestran antes de pedir el resto. */
+const ARCHIVOS_POR_GRUPO = 100;
+
+/** Espera desde la última tecla antes de buscar dentro de los documentos. */
+const ESPERA_BUSQUEDA_MS = 400;
+
+/** Con menos letras casi todos los documentos coinciden. Con tres ya sirven siglas como MGA o APU. */
+const MINIMO_BUSQUEDA_TEXTO = 3;
+
+type ResultadoTexto = { consulta: string; ids: Set<string> | null };
+
+/** Los documentos cuyo texto contiene la consulta. Espera a que la persona deje de escribir. */
+function useBusquedaEnTexto(proyectoId: string, consulta: string) {
+  const [resultado, setResultado] = useState<ResultadoTexto | null>(null);
+  const activa = consulta.length >= MINIMO_BUSQUEDA_TEXTO;
+
+  useEffect(() => {
+    if (!activa) return;
+    let vigente = true;
+    const espera = setTimeout(() => {
+      buscarTextoExpediente(proyectoId, consulta).then(
+        (ids) => vigente && setResultado({ consulta, ids: new Set(ids) }),
+        () => vigente && setResultado({ consulta, ids: null }),
+      );
+    }, ESPERA_BUSQUEDA_MS);
+    return () => {
+      vigente = false;
+      clearTimeout(espera);
+    };
+  }, [activa, consulta, proyectoId]);
+
+  const actual = activa && resultado?.consulta === consulta ? resultado : null;
+  return { ids: actual?.ids ?? null, buscando: activa && !actual, error: actual !== null && actual.ids === null };
+}
+
 /**
- * Lista interactiva del expediente del proyecto. Al hacer clic en cualquier
- * documento (o en su icono de vista previa) se abre el visor modal.
+ * Los documentos del expediente, agrupados por categoría. Al hacer clic en
+ * cualquiera se abre el visor, que recorre los documentos en el orden de la lista.
  */
 export function ListaExpediente({
   proyectoId,
@@ -44,169 +83,269 @@ export function ListaExpediente({
   proyectoId: string;
   documentos: DocumentoVisor[];
 }) {
-  const [plegado, setPlegado] = useState(false);
   const [consulta, setConsulta] = useState("");
-  const [categoria, setCategoria] = useState("");
+  const [verFiltros, setVerFiltros] = useState(false);
   const [municipio, setMunicipio] = useState("");
   const [formato, setFormato] = useState("");
   const [estado, setEstado] = useState("");
-  const [resultado, setResultado] = useState<{ consulta: string; ids: Set<string> } | null>(null);
-  const [buscando, iniciar] = useTransition();
-  const [error, setError] = useState(false);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const busqueda = useBusquedaEnTexto(proyectoId, consulta.trim());
+
   const clave = normalizarNombre(consulta);
-  const ids = resultado?.consulta === consulta ? resultado.ids : null;
-  const categorias = new Map<string, number>();
-  const municipios = new Set<string>();
-  const clasificados = documentos.filter((d) => d.ficha).length;
+  const municipios = new Set(documentos.flatMap((d) => d.ficha?.municipios ?? []));
+  const formatos = new Set(documentos.map((d) => extensionArchivo(d.nombre)).filter(Boolean));
   const pendientes = documentos.filter((d) => !d.esReferencia && !d.ficha && d.estadoTexto === "texto").length;
-  const formatos = new Set<string>();
-  for (const d of documentos) {
-    for (const m of d.ficha?.municipios ?? []) municipios.add(m);
-    const grupo = d.ficha?.categoria ?? categoriaDocumento(d.nombre);
-    categorias.set(grupo, (categorias.get(grupo) ?? 0) + 1);
-    formatos.add(extensionArchivo(d.nombre));
-  }
-  const visibles = documentos.filter((d) =>
+  const filtrados = documentos.filter((d) =>
     (!municipio || d.ficha?.municipios.includes(municipio)) &&
-    (!categoria || (d.ficha?.categoria ?? categoriaDocumento(d.nombre)) === categoria) &&
     (!formato || extensionArchivo(d.nombre) === formato) &&
-    (!estado || d.cobertura === estado) &&
-    (!clave || normalizarNombre(d.nombre).includes(clave) || ids?.has(d.id)),
+    (!estado || d.cobertura === estado),
   );
-  const control = "h-9 max-w-full rounded-lg border bg-background px-2 text-sm";
-  const hayFiltros = consulta || municipio || categoria || formato || estado;
+  // Al buscar importa por qué salió cada archivo: primero los que coinciden por el nombre.
+  const buscandoTexto = consulta.trim() !== "";
+  const porNombre = new Set(clave ? filtrados.filter((d) => normalizarNombre(d.nombre).includes(clave)) : []);
+  const grupos = buscandoTexto
+    ? [
+        { categoria: "Coinciden por el nombre", documentos: [...porNombre] },
+        { categoria: "Lo mencionan en su contenido", documentos: filtrados.filter((d) => !porNombre.has(d) && busqueda.ids?.has(d.id)) },
+      ].filter((g) => g.documentos.length > 0)
+    : agruparExpediente(filtrados);
+  const enOrden = grupos.flatMap((g) => g.documentos);
+  const indice = enOrden.findIndex((d) => d.id === abierto);
+  const filtrosActivos = [municipio, formato, estado].filter(Boolean).length;
+  const filtrando = buscandoTexto || filtrosActivos > 0;
+
+  function limpiar() {
+    setConsulta("");
+    setMunicipio("");
+    setFormato("");
+    setEstado("");
+  }
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Button type="button" size="sm" variant="ghost" aria-expanded={!plegado} onClick={() => setPlegado(!plegado)}>
-          <ChevronDown className={plegado ? "-rotate-90" : ""} />
-          {plegado ? "Mostrar archivos" : "Ocultar archivos"}
-        </Button>
-        <span aria-live="polite" className="text-xs text-muted-foreground">{visibles.length} de {documentos.length} archivos</span>
-      </div>
-      {(clasificados > 0 || (clasificacionDisponible && pendientes > 0)) && (
-        <EstadoClasificacion key={proyectoId} proyectoId={proyectoId} documentos={documentos}
-          clasificados={clasificados} pendientes={clasificacionDisponible ? pendientes : 0} />
-      )}
-      {!plegado && <>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-[1_1_16rem]">
-            <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-            <input type="search" maxLength={120} aria-label="Buscar por nombre" placeholder="Buscar por nombre" className={control + " w-full pl-9"}
-              value={consulta} onChange={(e) => { setConsulta(e.target.value); setResultado(null); setError(false); }} />
+    // El margen de arriba deja ver completo el borde de foco del buscador, que la cabecera fija taparía.
+    <div className="space-y-3 pt-1">
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+            <input
+              type="search"
+              maxLength={120}
+              aria-label="Buscar por nombre o contenido"
+              placeholder="Buscar por nombre o contenido"
+              className="h-9 w-full rounded-lg border bg-background pr-3 pl-9 text-sm [&::-webkit-search-cancel-button]:hidden"
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
+            />
           </div>
-          {municipios.size > 0 && (
-            <GlideSelect ariaLabel="Municipio identificado por Hugo" searchable menuWidth={240} value={municipio} onChange={setMunicipio}
-              options={[{ value: "", label: "Todos los municipios" }, ...[...municipios].sort((a, b) => a.localeCompare(b, "es"))]} />
-          )}
-          <GlideSelect ariaLabel="Categoría" menuWidth={260} value={categoria} onChange={setCategoria}
-            options={[{ value: "", label: "Todas las categorías" },
-              ...[...categorias].sort(([a], [b]) => a.localeCompare(b, "es")).map(([grupo, n]) => ({ value: grupo, label: grupo, tag: n }))]} />
-          <GlideSelect ariaLabel="Formato" value={formato} onChange={setFormato}
-            options={[{ value: "", label: "Todos los formatos" },
-              ...[...formatos].filter(Boolean).sort().map((f) => ({ value: f, label: f.toUpperCase() }))]} />
-          {documentos.some((d) => d.cobertura) && (
-            <GlideSelect ariaLabel="Cobertura en la última evaluación" menuWidth={240} value={estado} onChange={setEstado} options={OPCIONES_COBERTURA} />
-          )}
-          {hayFiltros && <Button type="button" variant="ghost" size="sm" onClick={() => {
-            setConsulta(""); setMunicipio(""); setCategoria(""); setFormato(""); setEstado(""); setResultado(null); setError(false);
-          }}>Limpiar</Button>}
+          <Button type="button" variant="outline" size="lg" aria-expanded={verFiltros} onClick={() => setVerFiltros(!verFiltros)}>
+            <SlidersHorizontal />
+            {filtrosActivos > 0 ? `Filtros (${filtrosActivos})` : "Filtros"}
+          </Button>
         </div>
-        {consulta.trim().length >= 2 && <div className="text-xs text-muted-foreground" aria-live="polite">
-          {ids ? "Resultados por nombre y texto extraído" :
-            <Button type="button" size="sm" variant="outline" disabled={buscando} onClick={() => iniciar(async () => {
-              setError(false);
-              try {
-                const encontrados = await buscarTextoExpediente(proyectoId, consulta);
-                setResultado({ consulta, ids: new Set(encontrados) });
-              } catch { setError(true); }
-            })}>{buscando ? "Buscando…" : "Buscar también en el texto extraído"}</Button>}
-          {error && <p>No se pudo consultar el texto. Intenta de nuevo.</p>}
-        </div>}
-        {visibles.length ? <Resultados key={JSON.stringify([consulta, municipio, categoria, formato, estado, Boolean(ids)])} proyectoId={proyectoId} documentos={visibles} />
-          : <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">No hay archivos que coincidan con estos filtros.</p>}
-      </>}
+        {verFiltros && (
+          <div className="flex flex-wrap items-center gap-2">
+            {municipios.size > 0 && (
+              <GlideSelect ariaLabel="Municipio identificado por Hugo" searchable menuWidth={240} value={municipio} onChange={setMunicipio}
+                options={[{ value: "", label: "Todos los municipios" }, ...[...municipios].sort((a, b) => a.localeCompare(b, "es"))]} />
+            )}
+            <GlideSelect ariaLabel="Formato" value={formato} onChange={setFormato}
+              options={[{ value: "", label: "Todos los formatos" }, ...[...formatos].sort().map((f) => ({ value: f, label: f.toUpperCase() }))]} />
+            {documentos.some((d) => d.cobertura) && (
+              <GlideSelect ariaLabel="Cobertura en la última evaluación" menuWidth={240} value={estado} onChange={setEstado} options={OPCIONES_COBERTURA} />
+            )}
+          </div>
+        )}
+        {filtrando && (
+          <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            <span aria-live="polite">{enOrden.length} de {documentos.length} archivos</span>
+            {busqueda.buscando && (
+              <span className="inline-flex items-center gap-1.5">
+                <Loader2 size={12} className="motion-safe:animate-spin" aria-hidden />
+                Buscando dentro de los documentos
+              </span>
+            )}
+            {busqueda.error && <span role="alert">No se pudo buscar dentro de los documentos. Solo se buscó por nombre.</span>}
+            <button type="button" onClick={limpiar} className="cursor-pointer font-medium text-foreground underline-offset-2 hover:underline">
+              Limpiar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {clasificacionDisponible && (
+        // Se oculta sin desmontarse: guarda el avance del lote en curso.
+        <div hidden={filtrando}>
+          <EstadoClasificacion key={proyectoId} proyectoId={proyectoId} documentos={documentos} pendientes={pendientes} />
+        </div>
+      )}
+
+      {grupos.length > 0 ? (
+        <div className="divide-y divide-slate-200 overflow-clip rounded-xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#121824]">
+          {grupos.map((g, i) => (
+            <GrupoDocumentos
+              // Al buscar o filtrar los grupos vuelven a empezar, abiertos.
+              // Si ninguno coincide por el nombre, los del contenido se abren.
+              key={`${g.categoria}-${filtrando}-${porNombre.size > 0}`}
+              proyectoId={proyectoId}
+              categoria={g.categoria}
+              documentos={g.documentos}
+              abiertoAlInicio={i === 0 || (filtrando && !buscandoTexto) || documentos.length <= MAXIMO_TODO_ABIERTO}
+              onAbrir={setAbierto}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">
+          {busqueda.buscando ? "Buscando dentro de los documentos…" : "No hay archivos que coincidan con la búsqueda."}
+        </p>
+      )}
+
+      <VisorDocumentoModal
+        proyectoId={proyectoId}
+        documentos={enOrden}
+        indice={indice >= 0 ? indice : null}
+        onIndiceChange={(i) => setAbierto(i === null ? null : (enOrden[i]?.id ?? null))}
+      />
     </div>
   );
 }
 
-function Resultados({ proyectoId, documentos }: { proyectoId: string; documentos: DocumentoVisor[] }) {
-  const [limite, setLimite] = useState(40);
-  const [indiceAbierto, setIndiceAbierto] = useState<number | null>(null);
+function GrupoDocumentos({
+  proyectoId,
+  categoria,
+  documentos,
+  abiertoAlInicio,
+  onAbrir,
+}: {
+  proyectoId: string;
+  categoria: string;
+  documentos: DocumentoVisor[];
+  abiertoAlInicio: boolean;
+  onAbrir: (documentoId: string) => void;
+}) {
+  const porDecidir = documentos.filter((d) => d.eliminadoEnDrive).length;
+  const [abierto, setAbierto] = useState(abiertoAlInicio || porDecidir > 0);
+  const [completo, setCompleto] = useState(false);
+  const seccionRef = useRef<HTMLElement>(null);
+  const mostrados = completo ? documentos : documentos.slice(0, ARCHIVOS_POR_GRUPO);
+
+  function alternar() {
+    setAbierto(!abierto);
+    // Al plegar un grupo desde su título pegado, la vista vuelve a donde queda el título.
+    if (abierto) requestAnimationFrame(() => seccionRef.current?.scrollIntoView({ block: "nearest" }));
+  }
 
   return (
-    <>
-      <AnimatedList
-        aria-label="Documentos del expediente"
-        itemClassName="cursor-pointer"
-        onItemSelect={(_, index) => setIndiceAbierto(index)}
-        animation={documentos.length > 40 ? "none" : "pop"}
-        items={documentos.slice(0, limite).map((d, index) => ({
-          id: d.id,
-          icono: <IconoDocumento nombre={d.nombre} />,
-          titulo: d.nombre,
-          descripcion: d.eliminadoEnDrive ? (
-            <DecisionEliminadoDrive proyectoId={proyectoId} documentoId={d.id} />
-          ) : d.esReferencia ? (
-            <span className="inline-flex items-center gap-1.5 text-sky-700 dark:text-sky-300">
-              <BookOpen size={12} className="shrink-0" />
-              Documento de la biblioteca de referencia. El agente ya lo conoce y no lo cuenta como soporte, puedes quitarlo.
-            </span>
-          ) : d.ficha ? (
-            <span className="line-clamp-2" title={d.ficha.resumen}>
-              {d.ficha.categoria}. {d.ficha.resumen} {d.ficha.muestra && "(Muestra del texto)"}
-            </span>
-          ) : null,
-          meta: (
-            <span className="inline-flex items-center gap-x-2">
-              {d.origen === "drive" && (
-                <span title="Viene de la carpeta de Google Drive. Se cambia en Drive." className="inline-flex items-center gap-1">
-                  <IconoDrive className="size-3" />
-                  Drive
-                </span>
-              )}
-              {d.numero !== undefined && d.numero > 1 && <span title="Versión actual">v{d.numero}</span>}
-              <span>{formatoTamano(d.tamanoBytes)}</span>
-            </span>
-          ),
-          accion: (
-            <div className="flex items-center gap-0.5">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Ver ${d.nombre}`}
-                title="Ver documento"
-                onClick={() => setIndiceAbierto(index)}
-                className="text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
-              >
-                <EyeIcon />
-              </Button>
-              <QuitarDocumento
-                proyectoId={proyectoId}
-                documentoId={d.id}
-                nombre={d.nombre}
-                onQuitado={() => setIndiceAbierto(null)}
-              />
-            </div>
-          ),
-        }))}
-      />
-
-      {limite < documentos.length && <Button type="button" className="w-full" variant="ghost" size="sm" onClick={() => setLimite(limite + 40)}>
-        Mostrar más ({documentos.length - limite} restantes)
-      </Button>}
-      <VisorDocumentoModal
-        proyectoId={proyectoId}
-        documentos={documentos}
-        indice={indiceAbierto}
-        onIndiceChange={setIndiceAbierto}
-      />
-    </>
+    <section
+      ref={seccionRef}
+      aria-label={categoria}
+      className="scroll-mt-[calc(var(--tope-secciones,0px)+var(--alto-seccion,0px))]"
+    >
+      {/* Se mete 2px bajo la cabecera de la sección: al ras, el redondeo deja una rendija por donde asoman las filas. */}
+      <h3
+        className={cn(
+          "sticky top-[calc(var(--tope-secciones,0px)+var(--alto-seccion,0px)-2px)] z-1 border-b bg-white dark:bg-[#121824]",
+          abierto ? "border-slate-100 dark:border-white/5" : "border-transparent",
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={abierto}
+          onClick={alternar}
+          className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-slate-900 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset dark:text-slate-100 dark:hover:bg-white/5"
+        >
+          <ChevronRight className={cn("size-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none", abierto && "rotate-90")} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{categoria}</span>
+          {porDecidir > 0 && <span className="text-xs text-amber-800 dark:text-amber-300">{porDecidir} por decidir</span>}
+          <span className="text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400">{documentos.length}</span>
+        </button>
+      </h3>
+      {abierto && (
+        <>
+          <ul className="px-1.5 py-1.5">
+            {mostrados.map((d) => (
+              <FilaDocumento key={d.id} proyectoId={proyectoId} documento={d} onAbrir={() => onAbrir(d.id)} />
+            ))}
+          </ul>
+          {mostrados.length < documentos.length && (
+            <Button type="button" className="mb-1.5 w-full" variant="ghost" size="sm" onClick={() => setCompleto(true)}>
+              Mostrar los {documentos.length - mostrados.length} restantes
+            </Button>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
-function EstadoClasificacion({ proyectoId, documentos, clasificados, pendientes }: {
-  proyectoId: string; documentos: DocumentoVisor[]; clasificados: number; pendientes: number;
+function FilaDocumento({ proyectoId, documento: d, onAbrir }: { proyectoId: string; documento: DocumentoVisor; onAbrir: () => void }) {
+  const { pendiente, quitar } = useQuitarDocumento({ proyectoId, documentoId: d.id, nombre: d.nombre });
+
+  return (
+    <li className={cn("rounded-lg hover:bg-slate-100/70 dark:hover:bg-white/5", pendiente && "opacity-50")}>
+      <div className="flex items-center gap-1 pr-1">
+        <button
+          type="button"
+          onClick={onAbrir}
+          className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <IconoDocumento nombre={d.nombre} className="mt-0.5" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm text-slate-900 dark:text-slate-100" title={d.nombre}>{d.nombre}</span>
+            {d.esReferencia ? (
+              <span className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <BookOpen size={12} className="mt-0.5 shrink-0" aria-hidden />
+                Documento de la biblioteca de referencia. Hugo ya lo conoce y no lo cuenta como soporte, puedes quitarlo.
+              </span>
+            ) : d.ficha ? (
+              <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400" title={d.ficha.resumen}>
+                {d.ficha.resumen} {d.ficha.muestra && "(Muestra del texto)"}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-x-2 pt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+            {d.origen === "drive" && (
+              <span title="Viene de la carpeta de Google Drive. Se cambia en Drive.">
+                <IconoDrive className="size-3" />
+                <span className="sr-only">Viene de Google Drive</span>
+              </span>
+            )}
+            {d.numero !== undefined && d.numero > 1 && <span title="Versión actual">v{d.numero}</span>}
+            <span>{formatoTamano(d.tamanoBytes)}</span>
+          </span>
+        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${d.nombre}`} disabled={pendiente} className="text-slate-400 dark:text-slate-500" />
+            }
+          >
+            {pendiente ? <Loader2 className="animate-spin" /> : <EllipsisVerticalIcon />}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            <DropdownMenuItem render={<a href={`/api/proyectos/${proyectoId}/documentos/${d.id}`} />}>
+              <Download />
+              Descargar
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={quitar}>
+              <Trash2Icon />
+              Quitar del expediente
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {d.eliminadoEnDrive && (
+        <div className="pr-2 pb-1.5 pl-8.5 text-xs">
+          <DecisionEliminadoDrive proyectoId={proyectoId} documentoId={d.id} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function EstadoClasificacion({ proyectoId, documentos, pendientes }: {
+  proyectoId: string; documentos: DocumentoVisor[]; pendientes: number;
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
@@ -258,16 +397,18 @@ function EstadoClasificacion({ proyectoId, documentos, clasificados, pendientes 
     );
   }
 
+  if (pendientes === 0 && !mensaje) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span>Hugo clasificó {clasificados} por contenido.{clasificados < documentos.length && " Los demás se agrupan por nombre."}</span>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-slate-600 dark:text-slate-400">
+      <p role="status">
+        {mensaje || (pendientes === 1 ? "Hugo puede leer y ordenar 1 archivo por su contenido." : `Hugo puede leer y ordenar ${pendientes} archivos por su contenido.`)}
+      </p>
       {pendientes > 0 && (
-        <button type="button" className={BOTON_AGENTE.primario} disabled={enviando} onClick={clasificar}>
+        <button type="button" className={BOTON_AGENTE.secundario} disabled={enviando} onClick={clasificar}>
           {enviando ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <OrbeHugo className="size-4" />}
-          {enviando ? "Enviando…" : `Clasificar con Hugo (${pendientes})`}
+          {enviando ? "Enviando…" : "Clasificar con Hugo"}
         </button>
       )}
-      <span role="status">{mensaje || (total > 0 && "Clasificación del lote completada.")}</span>
     </div>
   );
 }

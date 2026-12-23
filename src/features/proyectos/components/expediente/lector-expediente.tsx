@@ -23,7 +23,7 @@ import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { esDeSistema } from "../../domain/archivos-ignorados";
 import { ModalExpedienteBorrador } from "./modal-expediente-borrador";
 import { empaquetarCapas } from "./empaquetar-capas";
-import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./subir-documentos";
+import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./use-subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
 

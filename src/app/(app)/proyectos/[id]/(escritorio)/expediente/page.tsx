@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";
@@ -15,14 +14,14 @@ async function Expediente({ params }: { params: PageProps<"/proyectos/[id]/exped
   const proyecto = await cargarProyecto(params);
   const { titulo, descripcion } = carpetaPorId("expediente");
   return (
-    <SeccionEtapa id="expediente" titulo={titulo} descripcion={descripcion}>
-      <ExpedienteProyecto
-        clasificacionDisponible={clasificacionDisponible}
-        proyectoId={proyecto.id}
-        documentos={documentosExpediente(proyecto)}
-        drive={driveExpediente(proyecto)}
-      />
-    </SeccionEtapa>
+    <ExpedienteProyecto
+      titulo={titulo}
+      descripcion={descripcion}
+      clasificacionDisponible={clasificacionDisponible}
+      proyectoId={proyecto.id}
+      documentos={documentosExpediente(proyecto)}
+      drive={driveExpediente(proyecto)}
+    />
   );
 }
 

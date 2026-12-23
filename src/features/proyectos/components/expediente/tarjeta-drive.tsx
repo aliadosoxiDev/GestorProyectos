@@ -1,11 +1,13 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
+import { AlertTriangle, EllipsisVerticalIcon, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
   desvincularCarpetaDrive,
   pausarCarpetaDrive,
@@ -40,29 +42,12 @@ function useAccionDrive() {
   return { pendiente, error, ejecutar };
 }
 
-/**
- * La carpeta de Google Drive del expediente: vincularla, ver cuándo se copió
- * por última vez y sincronizarla. Lo que cambia en Drive se copia al
- * expediente cada hora, en un solo sentido.
- */
-export function TarjetaDrive({ proyectoId, drive }: { proyectoId: string; drive: DriveExpediente }) {
-  if (!drive.carpeta) {
-    return drive.correo ? (
-      <VincularCarpeta proyectoId={proyectoId} correo={drive.correo} pickerDisponible={drive.pickerDisponible} />
-    ) : null;
-  }
-  return <CarpetaVinculada proyectoId={proyectoId} carpeta={drive.carpeta} correo={drive.correo} />;
-}
+export type VinculoDrive = ReturnType<typeof useVincularDrive>;
 
-function VincularCarpeta({
-  proyectoId,
-  correo,
-  pickerDisponible,
-}: {
-  proyectoId: string;
-  correo: string;
-  pickerDisponible: boolean;
-}) {
+/** Vincular una carpeta desde el menú de agregar: con el selector de Google o pegando su enlace. */
+export function useVincularDrive(proyectoId: string, drive: DriveExpediente | undefined) {
+  const correo = drive && !drive.carpeta ? drive.correo : null;
+  const pickerDisponible = Boolean(correo && drive?.pickerDisponible);
   const [abierto, setAbierto] = useState(false);
   const [enlace, setEnlace] = useState("");
   const { pendiente, error, ejecutar } = useAccionDrive();
@@ -86,64 +71,39 @@ function VincularCarpeta({
     }, () => setAbierto(false));
   }
 
-  if (!abierto) {
-    return (
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button
-            type="button"
-            disabled={ocupado}
-            onClick={() => {
-              if (pickerDisponible) {
-                void elegirConPicker();
-              } else {
-                setAbierto(true);
-              }
-            }}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 underline-offset-2 hover:underline disabled:cursor-wait disabled:opacity-60 dark:text-slate-400"
-          >
-            {ocupado ? <Loader2 className="size-3.5 animate-spin" /> : <IconoDrive className="size-3.5" />}
-            {abriendoPicker
-              ? "Abriendo Google Drive…"
-              : pendiente
-                ? "Vinculando carpeta…"
-                : "Vincular una carpeta de Google Drive"}
-          </button>
-          {pickerDisponible && (
-            <>
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={() => void elegirConPicker(true)}
-                className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
-              >
-                Cambiar cuenta de Drive
-              </button>
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={() => {
-                  limpiarErrorPicker();
-                  setAbierto(true);
-                }}
-                className="cursor-pointer text-xs text-slate-500 underline-offset-2 hover:underline disabled:opacity-50 dark:text-slate-500"
-              >
-                O pegar enlace
-              </button>
-            </>
-          )}
-        </div>
-        {(errorPicker || error) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? error}</p>}
-      </div>
-    );
+  function mostrarEnlace(mostrar: boolean) {
+    limpiarErrorPicker();
+    setAbierto(mostrar);
   }
+
+  return {
+    /** Con quién se comparte la carpeta. Null: no se puede vincular o ya hay una. */
+    correo,
+    pickerDisponible,
+    abierto: abierto && correo !== null,
+    mostrarEnlace,
+    enlace,
+    setEnlace,
+    ocupado,
+    pendiente,
+    abriendoPicker,
+    error: errorPicker ?? error,
+    elegirConPicker,
+    vincular: () => ejecutar(() => vincularCarpetaDrive({ proyectoId, enlace }), () => setAbierto(false)),
+  };
+}
+
+/** El formulario para pegar el enlace de la carpeta, o solo el error del selector si está cerrado. */
+export function VincularCarpeta({ vinculo }: { vinculo: VinculoDrive }) {
+  const { correo, pickerDisponible, abierto, mostrarEnlace, enlace, setEnlace, ocupado, pendiente, abriendoPicker, error, elegirConPicker } = vinculo;
+  if (!abierto) return error ? <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p> : null;
 
   return (
     <form
       className={marco}
       onSubmit={(e) => {
         e.preventDefault();
-        ejecutar(() => vincularCarpetaDrive({ proyectoId, enlace }), () => setAbierto(false));
+        vinculo.vincular();
       }}
     >
       <div className="flex items-start gap-2">
@@ -180,20 +140,22 @@ function VincularCarpeta({
           size="sm"
           variant="ghost"
           disabled={ocupado}
-          onClick={() => {
-            limpiarErrorPicker();
-            setAbierto(false);
-          }}
+          onClick={() => mostrarEnlace(false)}
         >
           Cancelar
         </Button>
       </div>
-      {(errorPicker || error) && <p className="text-xs text-red-600 dark:text-red-400">{errorPicker ?? error}</p>}
+      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
     </form>
   );
 }
 
-function CarpetaVinculada({
+/**
+ * La carpeta de Google Drive vinculada, en una línea: cuándo se copió por
+ * última vez y sus acciones en un menú. Lo que cambia en Drive se copia al
+ * expediente cada hora, en un solo sentido.
+ */
+export function CarpetaVinculada({
   proyectoId,
   carpeta,
   correo,
@@ -219,13 +181,13 @@ function CarpetaVinculada({
     setEsperandoDesde({ ultimaSincronizacion: carpeta.ultimaSincronizacion, ultimoError: carpeta.ultimoError });
 
   return (
-    <section className={marco} aria-label="Carpeta de Google Drive">
+    <section className={cn(marco, "py-1.5 pr-2 pl-3")} aria-label="Carpeta de Google Drive">
       <AutoRefresco activo={sincronizando} cadaMs={2000} />
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-start gap-2">
-          <IconoDrive className="mt-0.5 size-4" />
-          <div className="min-w-0">
-            <p className="truncate font-medium text-slate-900 dark:text-slate-100" title={carpeta.nombre}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <IconoDrive className="size-4 shrink-0" />
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+            <p className="max-w-full truncate font-medium text-slate-900 dark:text-slate-100" title={carpeta.nombre}>
               {carpeta.nombre}
             </p>
             <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
@@ -246,46 +208,34 @@ function CarpetaVinculada({
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            render={<a href={carpeta.enlace} target="_blank" rel="noopener noreferrer" />}
-            nativeButton={false}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button size="icon-sm" variant="ghost" aria-label="Acciones de la carpeta de Drive" disabled={pendiente} className="text-slate-500 dark:text-slate-400" />}
           >
-            <ExternalLink />
-            Abrir en Drive
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pendiente || pausada || sincronizando}
-            onClick={() => ejecutar(() => sincronizarCarpetaDrive(proyectoId), marcarEsperando)}
-          >
-            {pendiente || sincronizando ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            {sincronizando ? "Sincronizando" : "Sincronizar ahora"}
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title={pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
-            aria-label={pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
-            disabled={pendiente}
-            onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, !pausada), pausada ? marcarEsperando : () => setEsperandoDesde(null))}
-          >
-            {pausada ? <Play /> : <Pause />}
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title="Desvincular la carpeta"
-            aria-label="Desvincular la carpeta"
-            disabled={pendiente}
-            onClick={() => setDesvinculando(true)}
-          >
-            <Unlink />
-          </Button>
-        </div>
+            {pendiente ? <Loader2 className="animate-spin" /> : <EllipsisVerticalIcon />}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            <DropdownMenuItem render={<a href={carpeta.enlace} target="_blank" rel="noopener noreferrer" />}>
+              <ExternalLink />
+              Abrir en Drive
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={pausada || sincronizando} onClick={() => ejecutar(() => sincronizarCarpetaDrive(proyectoId), marcarEsperando)}>
+              <RefreshCw />
+              Sincronizar ahora
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => ejecutar(() => pausarCarpetaDrive(proyectoId, !pausada), pausada ? marcarEsperando : () => setEsperandoDesde(null))}
+            >
+              {pausada ? <Play /> : <Pause />}
+              {pausada ? "Reanudar la sincronización" : "Pausar la sincronización"}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setDesvinculando(true)}>
+              <Unlink />
+              Desvincular la carpeta
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {carpeta.ultimoError && (

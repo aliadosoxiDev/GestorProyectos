@@ -35,7 +35,7 @@ compartir. El cliente está en `src/features/proyectos/server/google-drive.ts`.
 
 1. En Drive, comparte la carpeta del proyecto con el correo de la cuenta como **lector**. Sirve
    igual para carpetas de Aliados Oxi y de terceros, también en unidades compartidas.
-2. En el expediente del proyecto, *Vincular una carpeta de Google Drive* y pega su enlace.
+2. En el expediente del proyecto, *Agregar*, *Pegar enlace de Drive* y pega su enlace.
 
 La primera copia corre de inmediato en Inngest. Después se revisa cada hora, o con
 «Sincronizar ahora». Si la carpeta deja de estar compartida, la tarjeta lo avisa y lo ya copiado se

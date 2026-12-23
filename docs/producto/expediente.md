@@ -33,13 +33,22 @@ contenido se copia al expediente. Lo que leyó cada evaluación queda registrado
 - El visor muestra la versión de cada documento y, si tiene más de una, el historial para abrir
   las anteriores. Las rutas de descarga, vista y texto aceptan `?version=`.
 
+El botón «Agregar» reúne subir archivos, subir una carpeta y vincular Google Drive. También se
+pueden soltar archivos en cualquier parte de la sección del expediente.
+
 ## Buscar y filtrar
 
-La lista se puede plegar y muestra bloques de 40 archivos. La búsqueda por nombre
-ignora tildes y separadores. Con dos caracteres o más se puede ampliar al texto
-extraído de la versión vigente. Se busca la frase literal sin distinguir mayúsculas
+Los documentos se agrupan por categoría en grupos plegables. Al abrir la página se ve
+abierto el primero, o todos si hay 12 archivos o menos. Lo que Hugo no ha leído y cuyo nombre
+no da pistas queda en «Sin clasificar», aparte de «Otros». Un documento que ya no está en la
+carpeta de Drive se cuenta como «por decidir» en su grupo, que empieza abierto.
+
+La búsqueda por nombre ignora tildes y separadores. Con tres caracteres o más busca también
+en el texto extraído de la versión vigente, al dejar de escribir. Los resultados se separan entre
+los que coinciden por el nombre y los que lo mencionan en su contenido. Si hay de los primeros, los
+segundos empiezan plegados. Se busca la frase literal sin distinguir mayúsculas
 ni acentos en las vocales. Los archivos sin extracción solo se encuentran por nombre.
-Los filtros de formato, categoría, municipio y cobertura se combinan.
+Los filtros de formato, municipio y cobertura se combinan.
 La cobertura de la última evaluación solo aparece en las versiones que participaron.
 
 ## Clasificación por contenido
@@ -55,7 +64,7 @@ se estima por el nombre.
 El botón «Clasificar con Hugo» está disponible con DeepInfra y en local.
 Encola versiones vigentes pendientes con texto,
 incluidas las que ya estaban en el proyecto. El procesamiento consume llamadas al modelo.
-La lista actualiza el avance del lote solicitado cada seis segundos mientras está abierta. Inngest procesa hasta tres versiones en paralelo
+La lista actualiza el avance del lote solicitado cada diez segundos mientras está abierta. Inngest procesa hasta tres versiones en paralelo
 y una a la vez por versión. Se excluyen copias de la biblioteca y archivos sin texto.
 Si cambia el texto extraído se invalida la ficha anterior.
 
@@ -90,7 +99,7 @@ Estructuración recibe el mismo detalle en su contexto.
 
 ## Carpeta de Google Drive
 
-Un proyecto puede vincular una carpeta de Drive desde la tarjeta del expediente. El equipo comparte
+Un proyecto puede vincular una carpeta de Drive desde el botón «Agregar» del expediente. El equipo comparte
 la carpeta con el correo de la cuenta de servicio del gestor como lector y pega su enlace. La
 configuración está en [Google Drive: cuenta de servicio](../operaciones/google-drive.md).
 

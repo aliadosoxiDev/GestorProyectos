@@ -21,6 +21,20 @@ export function categoriaDocumento(nombre: string) {
   return "Otros";
 }
 
+/** Lo que Hugo no ha leído y cuyo nombre no da pistas. No es lo mismo que «Otros», que sí es una lectura. */
+export const SIN_CLASIFICAR = "Sin clasificar";
+
+/** Los documentos por categoría, en el orden del expediente y con lo que falta por clasificar al final. */
+export function agruparExpediente<T extends { nombre: string; ficha?: { categoria: string } | null }>(documentos: readonly T[]) {
+  const grupos = new Map<string, T[]>([...CATEGORIAS_EXPEDIENTE, SIN_CLASIFICAR].map((c) => [c, []]));
+  for (const d of documentos) {
+    const porNombre = categoriaDocumento(d.nombre);
+    const categoria = d.ficha?.categoria ?? (porNombre === "Otros" ? SIN_CLASIFICAR : porNombre);
+    (grupos.get(categoria) ?? grupos.get("Otros")!).push(d);
+  }
+  return [...grupos].filter(([, docs]) => docs.length > 0).map(([categoria, docs]) => ({ categoria, documentos: docs }));
+}
+
 const CATEGORIAS_PRIORITARIAS = new Set(["Documentos técnicos", "Presupuestos y cronogramas", "Cotizaciones y precios"]);
 
 /** Los soportes centrales: el documento técnico, el presupuesto y las cotizaciones en que se basa. */

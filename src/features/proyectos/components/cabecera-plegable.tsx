@@ -13,6 +13,9 @@ const FIN_DETALLE = 120;
 const INICIO_TITULO = 90;
 const FIN_TITULO = 210;
 const ESPERA_ASENTAR_MS = 150;
+// Espacio arriba y abajo del marco en cada extremo del pliegue.
+const RELLENO_ABIERTA = { arriba: 20, abajo: 16 };
+const RELLENO_PLEGADA = { arriba: 11, abajo: 10 };
 
 const acotar = (valor: number) => Math.min(1, Math.max(0, valor));
 const mezclar = (desde: number, hasta: number, t: number) => desde + (hasta - desde) * t;
@@ -110,11 +113,22 @@ export function CabeceraPlegable({
       if (!scroller) return;
       scroller.classList.add("canal-cabecera");
       scroller.style.setProperty("--alto-cabecera", `${cabecera.offsetHeight}px`);
+      // Esta sí se hereda: es donde se pegan las cabeceras del contenido. Es siempre el
+      // alto plegado, porque el contenido solo se desplaza con la cabecera plegada: con el
+      // alto abierto empujaría los títulos mientras se pliega. Solo se cambia en reposo,
+      // porque obliga a recalcular los estilos de todo el contenedor.
+      if (avance !== destino) return;
+      const plegable = marco.offsetHeight - RELLENO_PLEGADA.arriba - RELLENO_PLEGADA.abajo - altoCompactoMedido;
+      const tope = `${cabecera.offsetHeight - (avance === RECORRIDO ? 0 : plegable)}px`;
+      if (scroller.style.getPropertyValue("--tope-secciones") !== tope) {
+        scroller.style.setProperty("--tope-secciones", tope);
+      }
     };
     const limpiarCanal = () => {
       if (!scroller) return;
       scroller.classList.remove("canal-cabecera");
       scroller.style.removeProperty("--alto-cabecera");
+      scroller.style.removeProperty("--tope-secciones");
     };
 
     const pintar = () => {
@@ -152,8 +166,8 @@ export function CabeceraPlegable({
       tituloCompactoEl.tabIndex = estaPlegada ? 0 : -1;
 
       // 3) Espaciado vertical y elevación al plegarse.
-      marco.style.paddingTop = `${mezclar(20, 11, progresoTitulo)}px`;
-      marco.style.paddingBottom = `${mezclar(16, 10, progresoTitulo)}px`;
+      marco.style.paddingTop = `${mezclar(RELLENO_ABIERTA.arriba, RELLENO_PLEGADA.arriba, progresoTitulo)}px`;
+      marco.style.paddingBottom = `${mezclar(RELLENO_ABIERTA.abajo, RELLENO_PLEGADA.abajo, progresoTitulo)}px`;
       cabecera.dataset.plegada = String(estaPlegada);
       cabecera.style.setProperty("--progreso-pliegue", String(progresoTitulo));
 

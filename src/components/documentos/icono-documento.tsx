@@ -34,6 +34,8 @@ const POR_EXTENSION: Record<string, Tipo> = {
   rtf: WORD,
   xls: EXCEL,
   xlsx: EXCEL,
+  xlsm: EXCEL,
+  xlsb: EXCEL,
   ods: EXCEL,
   csv: EXCEL,
   ppt: PRESENTACION,
