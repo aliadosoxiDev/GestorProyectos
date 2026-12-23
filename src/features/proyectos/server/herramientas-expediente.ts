@@ -378,6 +378,7 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
 export const REGLA_CRUCE =
   "Antes de excluir, descontar, cruzar o comparar las filas de un cuadro con las de otro (las sedes de una donación contra las de un seguimiento), llama a cruzarTablasExpediente en este turno, aunque ya hayas leído los dos cuadros o el chat traiga un cruce anterior: no compares los nombres tú. " +
   "En tu respuesta di cuántas cruzaron y nombra todas las filas del cuadro más corto que no aparecen en el otro y las ambiguas, con sus cantidades. Que una fila no aparezca no dice nada de su estado: no la cuentes como si no cumpliera. " +
+  "Dos filas de nombre parecido no son un registro duplicado: suelen ser dos sedes. Solo dilo si traen el mismo código que identifica la fila (el DANE de la sede), y para saberlo lee las dos. " +
   'Si una fila habla de "todas" las sedes o de varias, cuenta todas las posibles que trae parecidas, no solo la principal.';
 
 const cuadro = (cual: string) =>
@@ -385,7 +386,7 @@ const cuadro = (cual: string) =>
     documento: z.string().trim().min(2).max(200).describe(`Nombre del documento con ${cual}, como sale en el inventario.`),
     encabezado: z.string().trim().min(3).max(200).describe("Palabras de la tabla o de su título, como en leerTablasExpediente."),
     columnas: z.array(z.string().trim().min(1).max(100)).min(1).max(4)
-      .describe("Todas las columnas que identifican la fila y están en los dos cuadros, de lo general a lo particular (por ejemplo Municipio, Institución, Sede). No quites ninguna: hay sedes con el mismo nombre en otra institución. La última es la que nombra la fila."),
+      .describe("Todas las columnas que identifican la fila y están en los dos cuadros, de lo general a lo particular (por ejemplo Municipio, Institución, Sede). No quites ninguna: hay sedes con el mismo nombre en otra institución. La última es la que nombra la fila. Si los dos cuadros traen el código propio de cada fila (el DANE de la sede), usa solo esa columna: es más seguro que el nombre. Un código que se repite en varias filas es el de la institución y no sirve."),
     // Sin mínimo: DeepSeek manda "" cuando no quiere filtrar.
     filas: z.string().trim().max(200).optional().describe("Solo las filas con estas palabras en alguna celda. Sin él, el cuadro completo: no hace falta una llamada por municipio."),
   });
@@ -394,7 +395,7 @@ const cuadro = (cual: string) =>
 export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
   return tool({
     description:
-      "Cruza dos cuadros del expediente por los nombres de sus filas: qué filas del cuadro a están en el cuadro b, cuáles coinciden con varias, cuáles no aparecen (sinCoincidencia) y qué filas de b no aparecen en a (sinCoincidenciaEnA). " +
+      "Cruza dos cuadros del expediente por los nombres de sus filas: qué filas del cuadro a están en el cuadro b, cuáles son ambiguas porque coinciden con varias o comparten su candidata con otra fila de a, cuáles no aparecen (sinCoincidencia) y qué filas de b no aparecen en a (sinCoincidenciaEnA). " +
       "Como a va el cuadro más corto. " +
       "Reconoce nombres escritos distinto (tildes, IE, SE, Sede). Con mostrarDeB trae el dato de b de cada pareja y agrupa por la primera de esas columnas, y con sumarDeA suma columnas de a en cada grupo. " +
       "Si no conoces las columnas, míralas primero con leerTablasExpediente.",

@@ -74,7 +74,7 @@ describe("textoVeredicto", () => {
 describe("observacionesDeRevision", () => {
   const perfil = { ...perfilBase, causas: ["Mobiliario insuficiente", "Sin inventario"], efectos: ["Sedes sin mobiliario", "Menor permanencia"], objetivosEspecificos: ["Dotar"] };
   const bien = { razon: "", sugerencia: null };
-  const causa = { etiqueta: "C1", esDirecta: true, objetivo: "O1", ...bien };
+  const causa = { etiqueta: "C1", esDirecta: true, tieneObjetivo: true, objetivo: "O1", ...bien };
   const efecto = { etiqueta: "E2", esConsecuencia: true, repite: false, repiteCausa: "ninguna", ...bien };
 
   it("no observa los elementos que cumplen ni etiquetas que no existen", () => {
@@ -84,7 +84,7 @@ describe("observacionesDeRevision", () => {
   it("observa la causa indirecta, la que no tiene objetivo y el efecto que repite una causa o no es consecuencia", () => {
     const observaciones = observacionesDeRevision(
       {
-        causas: [{ ...causa, objetivo: "ninguno" }, { ...causa, etiqueta: "C2", esDirecta: false, razon: "El proyecto no entrega el inventario." }],
+        causas: [{ ...causa, tieneObjetivo: false, objetivo: "ninguno" }, { ...causa, etiqueta: "C2", esDirecta: false, razon: "El proyecto no entrega el inventario." }],
         efectos: [{ ...efecto, etiqueta: "E1", repite: true, repiteCausa: "C1" }, { ...efecto, esConsecuencia: false }],
       },
       perfil,
@@ -96,6 +96,10 @@ describe("observacionesDeRevision", () => {
       "El efecto 2 no es una consecuencia del problema.",
     ]);
     expect(observaciones.every((o) => o.severidad === "media" && o.sugerencia)).toBe(true);
+  });
+
+  it("no marca una causa si el modelo se contradice sobre su objetivo", () => {
+    expect(observacionesDeRevision({ causas: [{ ...causa, objetivo: "ninguno" }], efectos: [] }, perfil)).toEqual([]);
   });
 
   it("no marca un efecto si el modelo dice que no repite aunque nombre una causa", () => {

@@ -330,9 +330,11 @@ export type CuantosElementos = { causas: number; efectos: number; objetivos: num
 
 const revisionCausa = (objetivos: number) =>
   z.object({
-    razon: z.string().describe("En una o dos frases: si explica el problema y qué objetivo específico la ataca."),
+    razon: z.string().describe("En una o dos frases: si explica el problema y qué objetivo específico la ataca, nombrándolo."),
     esDirecta: z.boolean().describe("true si explica el problema y el proyecto la ataca. La falta de un inventario, un diagnóstico o un estudio es directa solo si el proyecto lo entrega. Coincide con tu razón."),
-    objetivo: z.enum([...etiquetas("O", objetivos), "ninguno"]).describe("El objetivo específico cuyo texto ataca esta causa. ninguno si ninguno la nombra o la resuelve."),
+    // Aparte de la etiqueta: DeepSeek respondía ninguno en causas que su razón daba por atacadas.
+    tieneObjetivo: z.boolean().describe("true si algún objetivo específico de la lista O ataca esta causa, aunque ataque varias. Coincide con tu razón."),
+    objetivo: z.enum([...etiquetas("O", objetivos), "ninguno"]).describe("El objetivo específico cuyo texto ataca esta causa. ninguno solo si tieneObjetivo es false."),
     sugerencia: z.string().nullable().describe("Qué cambiar si no es directa o no tiene objetivo. null si está bien."),
   });
 

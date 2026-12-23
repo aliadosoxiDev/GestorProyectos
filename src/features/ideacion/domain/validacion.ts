@@ -90,7 +90,7 @@ export function observacionesDeRevision({ causas, efectos }: RevisionElementos, 
   return [
     ...revisados(causas, "C", perfil.causas).flatMap(([n, c]) => {
       if (!c.esDirecta) return [media("problema", `La causa ${n} no es una causa directa del problema.`, c, "Inclúyela dentro de la causa directa que explica o quítala.")];
-      if (c.objetivo !== "ninguno") return [];
+      if (c.tieneObjetivo || c.objetivo !== "ninguno") return [];
       return [media("coherencia", `Ningún objetivo específico ataca la causa ${n}.`, c, "Agrega el objetivo específico que la ataca o quita la causa si el proyecto no la atiende.")];
     }),
     ...revisados(efectos, "E", perfil.efectos).flatMap(([n, e]) => {

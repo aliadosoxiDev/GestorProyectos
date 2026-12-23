@@ -140,4 +140,12 @@ describe("textoSinCotejar", () => {
     expect(texto).toContain("- [6] Certificado en borrador: 14.995 (la calculó calcularTablasExpediente sobre Anexo A.xlsx), 306");
     expect(textoSinCotejar([])).toBeNull();
   });
+
+  it("no atribuye a una cuenta una cifra que solo comparte los dígitos ni una corta que sale por azar", () => {
+    const cruce = { herramienta: "cruzarTablasExpediente", operacion: "{}", documentos: ["Matriz.xlsx"], versiones: [], cifras: ["71", "95", "10", "137", "15024", "453"] };
+    const citada = (cifra: string) => ({ campo: "resumen", cifra, fuentes: [{ fuente: 4, documento: "Encuestas" }], frase: "" });
+    expect(textoSinCotejar(["7,1", "9,5", "10", "1,37"].map(citada), [cruce])).not.toContain("la calculó");
+    expect(textoSinCotejar([citada("15.024")], [cruce])).toContain("15.024 (la calculó");
+    expect(textoSinCotejar([citada("7,1")], [{ ...cruce, cifras: ["7.1"] }])).toContain("7,1 (la calculó");
+  });
 });

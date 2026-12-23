@@ -65,6 +65,21 @@ describe("cruzarTablas", () => {
     expect(cruzarTablas([a], [{ ...b, filas: [...b.filas, ["SE SAN JOSE"]] }], p)).toMatchObject({ cruzan: { filas: 1 }, ambiguas: { filas: 0 } });
   });
 
+  it("no empareja dos filas de nombre parecido con la misma: una es la pareja y la otra queda ambigua", () => {
+    const a = tabla(["Sede", "Matrícula"], ["SE SANTA ELENA - SEDE PRINCIPAL", "137"], ["SE SANTA ELENA", "29"]);
+    const b = tabla(["Sede"], ["Santa Elena principal"]);
+    expect(cruzarTablas([a], [b], { columnasA: ["Sede"], columnasB: ["Sede"], sumarDeA: ["Matrícula"] })).toMatchObject({
+      cruzan: { filas: 1, sumas: { Matrícula: 137 } },
+      ambiguas: { filas: 1, lista: [{ a: "SE SANTA ELENA", tambienCoinciden: ["SE SANTA ELENA - SEDE PRINCIPAL"] }] },
+    });
+  });
+
+  it("cruza todos los renglones de una misma sede", () => {
+    const a = tabla(["Sede", "Piezas"], ["Risaraldita", "10"], ["SE RISARALDITA", "5"]);
+    expect(cruzarTablas([a], [tabla(["Sede"], ["Risaraldita principal"])], { columnasA: ["Sede"], columnasB: ["Sede"], sumarDeA: ["Piezas"] }))
+      .toMatchObject({ cruzan: { filas: 2, sumas: { Piezas: 15 } }, ambiguas: { filas: 0 } });
+  });
+
   it("dice en qué cuadro falta la columna", () => {
     expect(cruzarTablas([donacion], [seguimiento], { ...pedido, mostrarDeB: ["Color"] })).toMatchObject({ cuadro: "b", columnas: seguimiento.columnas });
     expect(cruzarTablas([donacion], [seguimiento], { ...pedido, columnasB: ["SEDE"] })).toHaveProperty("error");

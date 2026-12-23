@@ -33,8 +33,11 @@ export type ResultadoCruce = {
   filasB: number;
   /** Filas de A con una sola pareja en B. */
   cruzan: Grupo & { porValor?: ({ valor: string } & Grupo)[]; lista: ({ a: string; b: string; datos?: Record<string, string> })[]; omitidas?: number };
-  /** Filas de A que coinciden con varias de B: hay que decidir cuál es. */
-  ambiguas: Grupo & { lista: { a: string; candidatas: FilaB[] }[]; omitidas?: number };
+  /**
+   * Filas de A que coinciden con varias de B, o cuya única candidata también
+   * coincide con otras de A (`tambienCoinciden`): hay que decidir cuál es.
+   */
+  ambiguas: Grupo & { lista: { a: string; candidatas: FilaB[]; tambienCoinciden?: string[] }[]; omitidas?: number };
   /** Filas de A que no aparecen en B, con las de B que comparten lo general (la misma institución). */
   sinCoincidencia: Grupo & { lista: { a: string; parecidas?: { cuantas: number; filas?: FilaB[] } }[]; omitidas?: number };
   /** Filas de B que no son pareja ni candidata de ninguna de A. Va siempre: Hugo pone cualquiera de los dos cuadros primero. */
@@ -132,7 +135,7 @@ export function cruzarTablas(
     ...(lista.length > MAX_FILAS_CRUCE && { omitidas: lista.length - MAX_FILAS_CRUCE }),
   });
 
-  const parejas: [number, number][] = [];
+  const candidatas: [number, number][] = [];
   const varias: [number, number[]][] = [];
   const solas: [number, number[]][] = [];
   const n = columnasA.length;
@@ -141,10 +144,31 @@ export function cruzarTablas(
     // Entre "San José" y "San José Obrero" gana la que se llama igual, si es una sola.
     const iguales = encontradas.filter((j) => b.filas[j].claves[n - 1].pegado === fila.claves[n - 1].pegado);
     const elegidas = iguales.length === 1 ? iguales : encontradas;
-    if (elegidas.length === 1) parejas.push([i, elegidas[0]]);
+    if (elegidas.length === 1) candidatas.push([i, elegidas[0]]);
     else if (elegidas.length) varias.push([i, elegidas]);
     else solas.push([i, n > 1 ? b.filas.flatMap((otra, j) => (coincide(fila, otra, n - 1) ? [j] : [])) : []]);
   });
+
+  // Varias filas de A con la misma de B: si se llaman igual son renglones de lo
+  // mismo. Si no, la pareja es de la que se llama como la de B, y las otras
+  // quedan por decidir: «Santa Elena» y «Santa Elena, sede principal» son dos
+  // sedes, y Hugo las reportó como un registro duplicado.
+  const parejas: [number, number][] = [];
+  const rivales = new Map<number, number[]>();
+  const ultima = (f: Fila) => f.claves[n - 1].pegado;
+  for (const [j, grupoDeB] of Map.groupBy(candidatas, ([, j]) => j)) {
+    const nombres = new Set(grupoDeB.map(([i]) => ultima(a.filas[i])));
+    for (const pareja of grupoDeB) {
+      const [i] = pareja;
+      if (nombres.size === 1 || ultima(a.filas[i]) === ultima(b.filas[j])) parejas.push(pareja);
+      else {
+        varias.push([i, [j]]);
+        rivales.set(i, grupoDeB.flatMap(([k]) => (ultima(a.filas[k]) !== ultima(a.filas[i]) ? [k] : [])));
+      }
+    }
+  }
+  parejas.sort(([x], [y]) => x - y);
+  varias.sort(([x], [y]) => x - y);
 
   const porValor = new Map<string, number[]>();
   if (mostrarDeB.length) for (const [i, j] of parejas) porValor.set(b.extras[j][0] || "(vacío)", [...(porValor.get(b.extras[j][0] || "(vacío)") ?? []), i]);
@@ -165,7 +189,11 @@ export function cruzarTablas(
     },
     ambiguas: {
       ...grupo(varias.map(([i]) => i)),
-      ...conTope(varias.map(([i, js]) => ({ a: nombre(a.filas[i]), candidatas: js.slice(0, MAX_PARECIDAS).map(datosDe) }))),
+      ...conTope(varias.map(([i, js]) => ({
+        a: nombre(a.filas[i]),
+        candidatas: js.slice(0, MAX_PARECIDAS).map(datosDe),
+        ...(rivales.has(i) && { tambienCoinciden: rivales.get(i)!.slice(0, MAX_PARECIDAS).map((k) => nombre(a.filas[k])) }),
+      }))),
     },
     sinCoincidencia: {
       ...grupo(solas.map(([i]) => i)),

@@ -148,7 +148,7 @@ export function cotejarCifras(
   textoDe: (documento: string) => string | null,
   calculos: readonly CalculoIdea[] = [],
 ): CifraCotejada[] {
-  const deCalculo = cuentasPorCifra(calculos);
+  const cuentaDe = buscadorDeCuentas(calculos);
   const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras>; totales?: Map<string, string> } | null>();
   const leer = (documento: string) => {
     if (!leidos.has(documento)) {
@@ -179,7 +179,7 @@ export function cotejarCifras(
       const total = leido.totales.get(canonica(c.cifra));
       if (total) return { ...c, encontrada: true, en: f, contexto: `No está escrita, sale de calcular la tabla: ${total}.` };
     }
-    const calculo = deCalculo.get(canonica(c.cifra));
+    const calculo = cuentaDe(c.cifra);
     if (conTexto && calculo) {
       const sobre = calculo.documentos.length ? ` sobre ${calculo.documentos.join(", ")}` : "";
       return { ...c, encontrada: true, en: c.fuentes[0], contexto: `No está escrita: la calculó ${calculo.herramienta}${sobre}. Operación: ${calculo.operacion}` };
@@ -202,9 +202,34 @@ export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null 
   return `=== COTEJO AUTOMÁTICO DE CIFRAS CON LOS DOCUMENTOS ===\n${lineas.join("\n")}`;
 }
 
-/** De qué cuenta salió cada cifra. De una que salió de varias queda la más reciente. */
-const cuentasPorCifra = (calculos: readonly CalculoIdea[]) =>
-  new Map(calculos.flatMap((c) => c.cifras.map((cifra) => [canonica(cifra), c] as const)));
+/** El valor de una cifra del perfil: «14.995» es catorce mil y «7,1» es siete coma uno. */
+function valorDe(cifra: string): number {
+  const texto = cifra.replace(/[\s']/g, "");
+  const [entero, decimal] = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(texto) && !/^\d{1,3},\d{3}$/.test(texto)
+    ? [texto.split(".")[0].replaceAll(",", ""), texto.split(".")[1]]
+    : /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(texto)
+      ? [texto.split(",")[0].replaceAll(".", ""), texto.split(",")[1]]
+      : texto.split(/[.,]/);
+  return Number(decimal ? `${entero}.${decimal}` : entero);
+}
+
+/** Un número de dos dígitos sale por azar en una cuenta que devuelve muchos: ahí no prueba nada. */
+const MIN_DIGITOS_CUENTA = 3;
+const POCAS_CIFRAS = 5;
+
+/**
+ * De qué cuenta salió una cifra, o undefined. Tiene que ser el mismo número:
+ * sin separadores, «7,1» se confundía con el 71 de una sede. De una que salió
+ * de varias cuentas queda la más reciente.
+ */
+function buscadorDeCuentas(calculos: readonly CalculoIdea[]) {
+  const cuentas = new Map(
+    calculos.flatMap((c) =>
+      c.cifras.flatMap((cifra) => (canonica(cifra).length >= MIN_DIGITOS_CUENTA || c.cifras.length <= POCAS_CIFRAS ? [[Number(cifra), c] as const] : [])),
+    ),
+  );
+  return (cifra: string) => cuentas.get(valorDe(cifra));
+}
 
 /**
  * Las cifras que no se pudieron cotejar porque su fuente no es un archivo del
@@ -213,9 +238,9 @@ const cuentasPorCifra = (calculos: readonly CalculoIdea[]) =>
  */
 export function textoSinCotejar(citadas: readonly CifraCitada[], calculos: readonly CalculoIdea[] = []): string | null {
   if (!citadas.length) return null;
-  const cuentas = cuentasPorCifra(calculos);
+  const cuentaDe = buscadorDeCuentas(calculos);
   const conCuenta = ({ cifra }: CifraCitada) => {
-    const cuenta = cuentas.get(canonica(cifra));
+    const cuenta = cuentaDe(cifra);
     return cuenta?.documentos.length ? `${cifra} (la calculó ${cuenta.herramienta} sobre ${cuenta.documentos.join(", ")})` : cifra;
   };
   const porFuente = Map.groupBy(citadas, (c) => c.fuentes.map((f) => `[${f.fuente}] ${f.documento}`).join(" y "));
