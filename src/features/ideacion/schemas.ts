@@ -223,8 +223,8 @@ export const perfilIdeaSchema = z.object({
   problema: z
     .string()
     .describe("Problema central en forma de situación negativa que afecta a la población, no como falta de una solución."),
-  causas: z.array(z.string()).describe("Causas directas e indirectas del problema, de 2 a 5."),
-  efectos: z.array(z.string()).describe("Efectos del problema sobre la población o el territorio, de 2 a 5."),
+  causas: z.array(z.string()).describe("Causas directas del problema, de 2 a 5. Las indirectas se desarrollan en la formulación."),
+  efectos: z.array(z.string()).describe("Consecuencias del problema sobre la población o el territorio, de 2 a 5. No llevan riesgos ni límites del proyecto, y no hacen pareja con las causas."),
   poblacion: z.object({
     descripcion: z.string().describe("Quiénes son los afectados y beneficiarios."),
     cantidad: z.number().nullable().describe("Número de personas beneficiarias. null si no hay un dato con fuente."),

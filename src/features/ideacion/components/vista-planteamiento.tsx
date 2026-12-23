@@ -42,11 +42,11 @@ export function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Causas</h4>
-          <ListaNumerada campo="causas" items={perfil.causas} vacio="Sin causas registradas." />
+          <ListaPuntos campo="causas" items={perfil.causas} vacio="Sin causas registradas." />
         </div>
         <div className={TARJETA_INTERNA}>
           <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Efectos</h4>
-          <ListaNumerada campo="efectos" items={perfil.efectos} vacio="Sin efectos registrados." />
+          <ListaPuntos campo="efectos" items={perfil.efectos} vacio="Sin efectos registrados." />
         </div>
       </div>
 
@@ -153,5 +153,22 @@ function ListaNumerada({ campo, items, vacio }: { campo: CampoEditable; items: s
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Causas y efectos van sin número: se conectan por el problema central, no uno a uno. */
+function ListaPuntos({ campo, items, vacio }: { campo: CampoEditable; items: string[]; vacio: string }) {
+  if (items.length === 0) return <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{vacio}</p>;
+  return (
+    <ul className="mt-2 space-y-2">
+      {items.map((item, i) => (
+        <li key={i} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+          <span className="mt-2 size-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden="true" />
+          <span>
+            <CampoVivo campo={campo} indice={i + 1}><TextoConCitas texto={item} /></CampoVivo>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
