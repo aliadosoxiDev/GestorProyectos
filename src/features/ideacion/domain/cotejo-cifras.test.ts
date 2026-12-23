@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "../../../../test/fixtures/perfil-idea";
-import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo, textoSinCotejar } from "./cotejo-cifras";
+import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "./cotejo-cifras";
 
 const perfil: PerfilIdea = {
   ...perfilBase,
@@ -61,6 +61,22 @@ describe("cotejarCifras", () => {
     expect([a.encontrada, a.en?.fuente, b.encontrada]).toEqual([true, 4, false]);
     expect(textoCotejo([a, b])).toContain("citada a [1] Técnico.docx y [4] Anexo.docx: aparece en [4]");
     expect(textoCotejo([b])).toContain("NO aparece en el texto extraído de ninguno");
+  });
+
+  it("no toma la deserción de otro municipio por un entero con los mismos dígitos", () => {
+    // El caso de Risaralda: 6,0 y 6,1 «aparecían» en la encuesta de Santa Rosa como 60 y 61.
+    const texto = "20 a 59 años | 16\nMayor de 60 años | 0\nLa Unión | 61\nÍndice de deserción | 4,4 % | 7,1 %";
+    const citadas = ["6,0", "6,1", "4,4", "7,1"].map((cifra) => ({ campo: "resumen", cifra, fuentes: [{ fuente: 4, documento: "Santa Rosa.docx" }], frase: "deserción" }));
+    const cotejadas = cotejarCifras(citadas, () => texto);
+    expect(cotejadas.map((c) => c.encontrada)).toEqual([false, false, true, true]);
+    const [observacion, ...resto] = observacionSinRespaldo(cotejadas);
+    expect(resto).toEqual([]);
+    expect(observacion).toMatchObject({ aspecto: "evidencia", severidad: "media", origen: "codigo" });
+    expect(observacion.detalle).toContain("6,0, 6,1 en [4] Santa Rosa.docx");
+  });
+
+  it("no observa las cifras respaldadas ni las que no se pudieron cotejar", () => {
+    expect(observacionSinRespaldo(cotejo)).toEqual([]);
   });
 
   it("no arma texto sin cifras citadas a documentos", () => {
