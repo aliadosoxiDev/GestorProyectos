@@ -131,13 +131,15 @@ palabras como IE, SE o Sede, acepta que un nombre contenga al otro y reconoce lo
 Devuelve:
 
 - `cruzan`: filas con una sola pareja, agrupadas por la primera columna de `mostrarDeB`.
-- `ambiguas`: filas que coinciden con varias, con sus candidatas.
+- `ambiguas`: filas que coinciden con varias, con sus candidatas, y las que comparten su pareja con otra
+  de nombre distinto. Dos filas de nombre parecido no son un duplicado, salvo que tengan el mismo código.
 - `sinCoincidencia`: filas de A que no aparecen en B, con las de la misma institución en `parecidas`.
 - `sinCoincidenciaEnA`: filas de B que no aparecen en A. Va siempre, porque Hugo pone cualquiera de
   los dos cuadros primero.
 
 Si falta una columna, el error trae los encabezados y pide repetir la llamada. El cruce es por nombre:
-con un código común a los dos cuadros (DANE), se pide esa columna. Existe porque Hugo comparaba a ojo
+si los dos cuadros traen un código común (el DANE de la sede), Hugo tiene la instrucción de cruzar por
+esa columna. Existe porque Hugo comparaba a ojo
 ([incidente](../incidentes/2026-12-mensaje-cortado-y-cruce-a-ojo-en-ideacion.md)).
 
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con

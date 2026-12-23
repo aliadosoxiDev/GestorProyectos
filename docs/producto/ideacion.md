@@ -69,7 +69,9 @@ se pasa a Estructuración.
      modalidad o en una emergencia. Cuando la necesidad tiene causas que Obras por Impuestos no
      financia (la deserción escolar, por ejemplo), el problema central es la parte que la obra o
      la dotación resuelve, nombrada junto con la necesidad, y la necesidad completa queda entre
-     los efectos. El ideador y el validador aplican la misma regla, para que la alternativa
+     los efectos, escrita como algo que le pasa a la población. En Reconstrucción, un daño de la
+     emergencia que ningún documento prueba no se da por hecho: va en los datos por confirmar.
+     El ideador y el validador aplican la misma regla sobre el problema, para que la alternativa
      resuelva el problema entero sin que el validador lo lea como un cambio de problema.
    - **Territorio**: si un municipio es ZOMAC o PDET lo dice la tabla de
      `features/catalogos/territorios-oxi.ts` (344 municipios ZOMAC del Decreto 1650 de 2017 y
@@ -100,17 +102,11 @@ se pasa a Estructuración.
    - **Valida** (`server/agente-validador.ts`): revisa problema, coherencia, territorio,
      clasificación, evidencia, soportes y alcance. Un perfil que cambió el problema del equipo
      o que lleva a Reconstrucción una necesidad estructural no pasa. Lee la sección del Anexo 1 de la línea que
-     propuso la idea. Antes de llamarlo, el código coteja con el texto extraído cada cifra que
-     el perfil cita a un documento del expediente (`features/ideacion/domain/cotejo-cifras.ts`,
-     `server/cotejo-expediente.ts`): la cifra de la cláusula que precede a la cita [n], buscada
-     sin importar los separadores de miles. El validador recibe si aparece y el contexto de la
-     aparición que más palabras comparte con la frase, o que no aparece. Una cifra que no está
-     en el documento citado no tiene respaldo, salvo una conversión o un redondeo evidente.
-     Un total que sale de sus tablas (el número de filas o la suma de una columna) sí lo tiene.
-     Coteja hasta 40 cifras, las más largas primero, y solo lee de Postgres los documentos
-     citados. El código decide si pasa: no pasa si hay una observación de severidad alta
+     propuso la idea. Las cifras, los archivos y cada
+     causa y efecto los comprueba con ayuda del código (ver
+     [Qué comprueba el código en la validación](#qué-comprueba-el-código-en-la-validación)). El
+     código decide si pasa: no pasa si hay una observación de severidad alta
      (`features/ideacion/domain/validacion.ts`).
-     También acepta una cifra que calculó una herramienta en la corrida (una suma sobre un cruce).
      El código agrega observaciones medias si los soportes o la alineación llegan vacíos, o si
      falta la población o el costo y no hay datos por confirmar (`seccionesVacias`).
    - Si no pasa, o si pasa con observaciones medias (`convieneCorregir`), el ideador corrige con
@@ -130,6 +126,41 @@ se pasa a Estructuración.
    aprobada llena lo que el equipo no eligió: modalidad, fase, línea, tipo de intervención y
    tipología si es de esa línea (`features/ideacion/domain/clasificacion-sugerida.ts`). La opción de
    vinculación no se propone: la elige el contribuyente.
+
+## Qué comprueba el código en la validación
+
+El modelo juzga y el código comprueba lo que es un hecho. Las observaciones que pone el código llevan
+`origen: "codigo"` y se calculan de nuevo en cada revisión.
+
+- **Cotejo de cifras** (`features/ideacion/domain/cotejo-cifras.ts`, `server/cotejo-expediente.ts`).
+  Busca en el texto extraído cada cifra de la cláusula que precede a la cita [n]. Compara el valor y no
+  los dígitos (`domain/lectura-numeros.ts`): 6,1 no es 61, y 1.155, 1,155 y 1155 pueden ser lo mismo
+  porque el expediente mezcla formatos. Vale también un total de las tablas del documento (el número de
+  filas o la suma de una columna) o una cuenta guardada. Coteja hasta 40 cifras, las más largas primero,
+  y solo lee de Postgres los documentos citados. El validador recibe el contexto de cada aparición para
+  revisar que mida lo mismo, porque eso el código no lo sabe.
+- **Cifras sin respaldo**. Las que su documento no trae ni salen de una cuenta van juntas en una sola
+  observación media (`observacionSinRespaldo`). Un redondeo o una conversión también sale ahí: se
+  resuelve pidiéndole a Hugo la cuenta.
+- **Cifras sin cotejar**. Si la fuente no es un archivo del expediente, la cifra se lista aparte: no está
+  comprobada ni es falsa.
+- **Fuentes sin archivo** (`domain/documento-de-fuente.ts`). Reconoce un documento aunque cambien las
+  tildes, la carpeta o la extensión. Las fuentes sin URL que no están en el expediente ni en la
+  biblioteca van en una sola observación media. La tabla ZOMAC y PDET no cuenta, porque la trae la app.
+- **Cuentas guardadas** (`domain/calculos.ts`, columna `ideaciones.calculos`). Lo que calculan las
+  herramientas al idear o en cualquier chat queda con la idea, hasta 60 cuentas, y pasa a la versión
+  siguiente. Si un documento se quita o cambia de versión, su cuenta deja de respaldar.
+- **Causas y efectos**. El validador responde por cada uno en un campo fijo con etiquetas cerradas
+  (`salidaValidadorSchema`): si la causa es directa y qué objetivo la ataca, si el efecto repite una
+  causa y si es una consecuencia. El código convierte cada falla en una observación media
+  (`observacionesDeRevision`). Si la respuesta no cumple el formato se pide una vez más.
+- **Dictamen anterior** (`domain/dictamen-anterior.ts`, columna `ideaciones.perfil_validado`). El
+  validador recibe lo que dijo antes y lo que cambió en la ficha. Una observación suya sigue, con la
+  misma severidad, hasta que diga con un motivo que se resolvió o que estaba equivocada.
+- **Veredicto** (`textoVeredicto`). Hugo recibe del código si la idea pasa y sigue ese texto por encima
+  del resumen del modelo.
+
+Por qué es así: [incidente](../incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md).
 
 ## El hilo del agente
 
@@ -236,6 +267,7 @@ escritura, y solo si la idea sigue en revisión.
   turno, con las páginas que Hugo consultó como fuentes válidas. Hugo la usa después de cambiar
   cifras, fuentes o listas, no por un cambio de redacción. El dictamen queda en el mensaje
   (`validacion`, con cuántos cambios ya estaban hechos al validar) y reemplaza el de la ideación.
+  Hugo cuenta las observaciones y propone el arreglo, pero no lo aplica si el equipo no lo pide.
 
 El mensaje guarda en `edicion` cada cambio (`CambioPerfil`) con su antes y después, que el hilo
 muestra como *antes y después*. Un elemento agregado y quitado en el mismo turno no deja rastro
