@@ -2,7 +2,7 @@ import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type TextPart, type ToolSet } from "ai";
 import type { z } from "zod";
-import type { CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
+import type { CalculoIdea, CoberturaIdea, LineaInversion, PerfilIdea, PreguntaIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -25,7 +25,7 @@ import { documentosClave } from "../domain/documentos-clave";
 import { coberturaDeLectura } from "../domain/lectura";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { cifrasCalculadas } from "../domain/cotejo-cifras";
+import { calculosDeLlamadas, sumarCalculos } from "../domain/calculos";
 import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
@@ -167,7 +167,7 @@ export async function referenciaIdeacion(
 }
 
 /** Lo que deja una lectura del expediente para la siguiente propuesta de la misma ideación. */
-export type LecturaPrevia = { notas: string; documentos: string[]; calculadas?: string[] };
+export type LecturaPrevia = { notas: string; documentos: string[]; calculos?: CalculoIdea[] };
 
 export type EntradaIdeador = {
   proyecto: Proyecto;
@@ -255,8 +255,8 @@ export type ResultadoIdeador = {
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
   /** Notas del turno de trabajo, acumuladas con las de la lectura previa. Las retoma la siguiente propuesta. */
   notas: string;
-  /** Cifras que calcularon las herramientas, acumuladas. Falta en las corridas de antes de guardarlas. */
-  calculadas?: string[];
+  /** Cuentas que hicieron las herramientas, acumuladas. Falta en las corridas de antes de guardarlas. */
+  calculos?: CalculoIdea[];
   /** Cómo se hizo la ronda, para medirla: pasos y llamadas por herramienta. Va en la salida del paso de Inngest, así que es chica. */
   medicion: { pasos: number; herramientas: Record<string, number> };
 };
@@ -434,7 +434,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
           referencia: [...new Set(referencia.titulos)],
         },
         notas,
-        calculadas: [...new Set([...(previo?.calculadas ?? []), ...cifrasCalculadas(llamadas)])],
+        calculos: sumarCalculos(previo?.calculos ?? [], calculosDeLlamadas(llamadas, documentos)),
         usage: {
           entrada: suma((u) => u.inputTokens),
           salida: suma((u) => u.outputTokens),

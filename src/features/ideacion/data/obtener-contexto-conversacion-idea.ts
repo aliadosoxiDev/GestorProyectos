@@ -24,6 +24,8 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
       estado: true,
       perfil: true,
       validacion: true,
+      perfilValidado: true,
+      calculos: true,
       investigacion: true,
       respuestas: true,
     },

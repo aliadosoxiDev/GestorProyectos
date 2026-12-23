@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { ESTADOS_IDEACION_TRABAJANDO, ideaciones, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
+import { ESTADOS_IDEACION_TRABAJANDO, ideaciones, type CalculoIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 
 export type ConsumoIdeacion = {
   entrada: number;
@@ -19,6 +19,7 @@ export async function guardarIdea({
   ideacionId,
   perfil,
   validacion,
+  calculos,
   rondas,
   modelo,
   omitidos,
@@ -26,7 +27,9 @@ export async function guardarIdea({
 }: {
   ideacionId: string;
   perfil: PerfilIdea;
+  /** El dictamen de este mismo `perfil`. */
   validacion: ValidacionIdea;
+  calculos: CalculoIdea[];
   rondas: number;
   modelo: string;
   omitidos: string[];
@@ -38,6 +41,8 @@ export async function guardarIdea({
       estado: "esperando_revision",
       perfil,
       validacion,
+      perfilValidado: perfil,
+      calculos,
       rondas,
       modelo,
       documentosOmitidos: omitidos,

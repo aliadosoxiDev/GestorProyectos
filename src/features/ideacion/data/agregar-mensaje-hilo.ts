@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { hilos, ideaciones, mensajesHilo, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
+import { hilos, ideaciones, mensajesHilo, type CalculoIdea, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 import { datosDeMensaje } from "@/features/ideacion/mensajes-hilo";
 import { sinIdeaPropuesta } from "@/features/ideacion/domain/estados";
@@ -29,8 +29,9 @@ export type ResultadoMensajeHilo = "agregado" | "descartado" | "ficha-cambio";
  * Si Hugo cambió la ficha, `perfil` la guarda en la misma transacción, solo si
  * la idea sigue en revisión y su ficha es todavía `perfilBase`, la que Hugo
  * leyó: otro hilo o un deshacer pudo cambiarla mientras tanto. `validacion`
- * (el dictamen, si Hugo la validó) solo va con `perfil`. `investigacion` trae
- * el informe con lo que Hugo encontró y se guarda esté en revisión o aprobada.
+ * (el dictamen y la ficha que revisó, si Hugo la validó) solo va con `perfil`.
+ * `investigacion` trae el informe con lo que Hugo encontró y `calculos`, las
+ * cuentas de la idea con las de este turno: se guardan esté en revisión o aprobada.
  */
 export async function agregarMensajeHilo({
   hiloId,
@@ -39,6 +40,7 @@ export async function agregarMensajeHilo({
   perfil,
   validacion,
   investigacion,
+  calculos,
 }: {
   hiloId: string;
   /** La versión de la idea sobre la que se escribe. Null antes de que haya una idea. */
@@ -46,8 +48,9 @@ export async function agregarMensajeHilo({
   mensaje: MensajeIdea;
   /** La ficha antes y después de los cambios que hizo Hugo en este mensaje. */
   perfil?: { base: PerfilIdea; nuevo: PerfilIdea };
-  validacion?: ValidacionIdea;
+  validacion?: { dictamen: ValidacionIdea; perfil: PerfilIdea };
   investigacion?: string;
+  calculos?: CalculoIdea[];
 }): Promise<ResultadoMensajeHilo> {
   return db.transaction(async (tx) => {
     const [hilo] = await tx.select({ id: hilos.id }).from(hilos).where(eq(hilos.id, hiloId)).for("update");
@@ -86,7 +89,7 @@ export async function agregarMensajeHilo({
     if (perfil && ideacionId) {
       const cambiada = await tx
         .update(ideaciones)
-        .set({ perfil: perfil.nuevo, ...(validacion ? { validacion } : {}) })
+        .set({ perfil: perfil.nuevo, ...(validacion ? { validacion: validacion.dictamen, perfilValidado: validacion.perfil } : {}) })
         .where(
           and(
             eq(ideaciones.id, ideacionId),
@@ -97,7 +100,12 @@ export async function agregarMensajeHilo({
         .returning({ id: ideaciones.id });
       if (cambiada.length === 0) return "ficha-cambio";
     }
-    if (investigacion && ideacionId) await tx.update(ideaciones).set({ investigacion }).where(eq(ideaciones.id, ideacionId));
+    if ((investigacion || calculos) && ideacionId) {
+      await tx
+        .update(ideaciones)
+        .set({ ...(investigacion ? { investigacion } : {}), ...(calculos ? { calculos } : {}) })
+        .where(eq(ideaciones.id, ideacionId));
+    }
 
     const en = new Date(mensaje.en);
     await tx.insert(mensajesHilo).values({

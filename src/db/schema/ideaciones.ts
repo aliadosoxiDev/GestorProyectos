@@ -80,6 +80,8 @@ export type ObservacionIdea = {
   severidad: SeveridadObservacion;
   detalle: string;
   sugerencia: string;
+  /** La puso el código, no el modelo: se vuelve a calcular en cada revisión. */
+  origen?: "codigo";
 };
 
 /** Lo que dijo el validador en su última revisión. Pasa si no hay observaciones de severidad alta. */
@@ -87,6 +89,22 @@ export type ValidacionIdea = {
   pasa: boolean;
   resumen: string;
   observaciones: ObservacionIdea[];
+};
+
+/**
+ * Una cuenta que hizo una herramienta sobre el expediente. Se guarda con la
+ * idea para que el cotejo de cifras la reconozca en cualquier turno y chat.
+ */
+export type CalculoIdea = {
+  herramienta: string;
+  /** Lo que se pidió calcular: el filtro y las columnas, o la expresión. */
+  operacion: string;
+  /** Nombres de los documentos que entraron en la cuenta. Vacío en la calculadora. */
+  documentos: string[];
+  /** Versiones de esos documentos: si una cambia, la cuenta deja de valer. */
+  versiones: string[];
+  /** Los números que devolvió. */
+  cifras: string[];
 };
 
 export type CoberturaIdea = {
@@ -279,6 +297,10 @@ export const ideaciones = pgTable(
     respuestas: jsonb("respuestas").$type<RespuestaIdea[]>().notNull().default(sql`'[]'::jsonb`),
     perfil: jsonb("perfil").$type<PerfilIdea>(),
     validacion: jsonb("validacion").$type<ValidacionIdea>(),
+    /** La ficha que revisó el validador en `validacion`: dice qué cambió desde entonces. Null en las ideas de antes. */
+    perfilValidado: jsonb("perfil_validado").$type<PerfilIdea>(),
+    /** Cuentas que hicieron las herramientas al idear y al conversar (ver `CalculoIdea`). */
+    calculos: jsonb("calculos").$type<CalculoIdea[]>().notNull().default(sql`'[]'::jsonb`),
     /** Veces que el ideador propuso la idea: la primera y las que el validador devolvió. */
     rondas: integer("rondas").notNull().default(0),
     error: text("error"),

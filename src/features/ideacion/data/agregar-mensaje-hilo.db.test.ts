@@ -196,9 +196,20 @@ describe("agregarMensajeHilo contra Postgres", () => {
     const respuesta: MensajeIdea = { ...conEdicion(pregunta.id), validacion: { dictamen, cambiosRevisados: 1 } };
 
     expect(
-      await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: respuesta, perfil: { base: perfilBase, nuevo: editado }, validacion: dictamen }),
+      await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: respuesta, perfil: { base: perfilBase, nuevo: editado }, validacion: { dictamen, perfil: editado } }),
     ).toBe("agregado");
-    expect((await idea(id)).validacion).toEqual(dictamen);
+    expect(await idea(id)).toMatchObject({ validacion: dictamen, perfilValidado: editado });
+  });
+
+  it("guarda las cuentas del turno aunque no cambie la ficha, y no si la respuesta se descarta", async () => {
+    const calculos = [{ herramienta: "calcularTablasExpediente", operacion: "{}", documentos: ["Matriz.xlsx"], versiones: ["v1"], cifras: ["14995"] }];
+    const pregunta = mensaje("equipo");
+    const { id, hiloId } = await preparar("esperando_revision", [pregunta], perfilBase);
+    expect((await idea(id)).calculos).toEqual([]);
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: mensaje("hugo", { respondeA: pregunta.id }), calculos })).toBe("agregado");
+    expect((await idea(id)).calculos).toEqual(calculos);
+    expect(await agregarMensajeHilo({ hiloId, ideacionId: id, mensaje: mensaje("hugo", { respondeA: pregunta.id }), calculos: [] })).toBe("descartado");
+    expect((await idea(id)).calculos).toEqual(calculos);
   });
 
   it("guarda el informe con lo que Hugo encontró, también en una idea aprobada, y no si la respuesta se descarta", async () => {

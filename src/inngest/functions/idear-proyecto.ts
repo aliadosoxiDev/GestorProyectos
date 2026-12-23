@@ -19,6 +19,8 @@ import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-ex
 import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { fallasDeForma, normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
+import { sumarCalculos } from "@/features/ideacion/domain/calculos";
+import type { DictamenAnterior } from "@/features/ideacion/domain/dictamen-anterior";
 import { convieneCorregir, dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
@@ -211,7 +213,7 @@ export const idearProyectoFn = inngest.createFunction(
     /** Lo que deja una propuesta para la siguiente: sus notas y lo que consultó. */
     // Una corrida que empezó antes de guardar notas no trae `notas`: esa relee el expediente.
     const lecturaDe = (idea: Idea): LecturaPrevia | null =>
-      idea.notas ? { notas: idea.notas, documentos: idea.leidos.documentos, calculadas: idea.calculadas } : null;
+      idea.notas ? { notas: idea.notas, documentos: idea.leidos.documentos, calculos: idea.calculos } : null;
 
     /**
      * Una propuesta del ideador. Solo la primera puede traer preguntas en vez
@@ -299,6 +301,8 @@ export const idearProyectoFn = inngest.createFunction(
 
     let validacion: ValidacionIdea | null = null;
     let ronda = 1;
+    // Lo que dijo el validador en la ronda anterior y sobre qué ficha.
+    let ultimaRevisada: DictamenAnterior | null = null;
     // La versión que ya pasó, mientras el ideador corrige sus observaciones medias.
     let aprobable: { idea: Idea; validacion: ValidacionIdea } | null = null;
 
@@ -341,6 +345,7 @@ export const idearProyectoFn = inngest.createFunction(
         if (citas.correcciones.length > 0) idea = { ...idea, perfil: citas.perfil };
         const propuesta = idea;
 
+        const revisada = ultimaRevisada;
         const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
           await avanzar({ estado: "validando" });
           // Un campo sin contenido real (el nombre del campo, "null") vuelve al
@@ -353,7 +358,7 @@ export const idearProyectoFn = inngest.createFunction(
             await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
             return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
           }
-          const { proyecto, respuestas, documentos } = await insumos();
+          const { proyecto, respuestas, documentos, calculosAnteriores } = await insumos();
           try {
             const resultado = await validarPerfil({
               proyecto,
@@ -363,7 +368,8 @@ export const idearProyectoFn = inngest.createFunction(
               expediente: documentos,
               respuestas,
               ronda: numero,
-              calculadas: propuesta.calculadas,
+              calculos: sumarCalculos(calculosAnteriores, propuesta.calculos ?? []),
+              anterior: revisada,
             });
             const { pasa, resumen, observaciones } = resultado.validacion;
             await anotar({
@@ -384,6 +390,8 @@ export const idearProyectoFn = inngest.createFunction(
         });
 
         validacion = revision.validacion;
+        // Un dictamen de forma lo puso el código sin llamar al validador: no hay nada que seguir.
+        if (revisarForma(propuesta.perfil!).length === 0) ultimaRevisada = { validacion, perfil: propuesta.perfil };
         usos.push(propuesta.usage, revision.usage);
         if (ronda >= MAX_RONDAS || !convieneCorregir(validacion)) break;
         if (validacion.pasa) aprobable = { idea, validacion };
@@ -402,16 +410,18 @@ export const idearProyectoFn = inngest.createFunction(
     if (aprobable && !validacion?.pasa) ({ idea, validacion } = aprobable);
 
     const perfil: PerfilIdea | null = idea.perfil;
-    const { modelo, omitidos } = idea;
+    const { modelo, omitidos, calculos = [] } = idea;
 
     if (!perfil || !validacion) throw new Error("La ideación terminó sin perfil");
     const suma = (campo: keyof Uso) => usos.reduce((total, u) => total + u[campo], 0);
 
     await step.run("guardar-idea", async () => {
+      const { calculosAnteriores } = await insumos();
       const guardada = await guardarIdea({
         ideacionId,
         perfil: perfil!,
         validacion: validacion!,
+        calculos: sumarCalculos(calculosAnteriores, calculos),
         rondas: ronda,
         modelo,
         omitidos,

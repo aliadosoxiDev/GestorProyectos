@@ -6,7 +6,7 @@ import { mensajesDeIdeacion, mensajesPendientes } from "@/features/ideacion/mens
 import { PREGUNTA_NOTA } from "./domain/preguntas";
 
 /** Lo que el hilo necesita de cada ideación: todo menos el informe de la investigación. */
-export type IdeacionHilo = Omit<Ideacion, "investigacion">;
+export type IdeacionHilo = Omit<Ideacion, "investigacion" | "perfilValidado" | "calculos">;
 
 /**
  * Una entrada del hilo del agente ideador: lo que pidió el equipo, lo que hizo

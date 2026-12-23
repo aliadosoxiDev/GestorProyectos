@@ -185,6 +185,8 @@ async function turnoDeIdeacion(proyectoId: string) {
         perfil: ideacion.perfil,
         editable: ideacion.estado === "esperando_revision",
         validacion: ideacion.validacion,
+        perfilValidado: ideacion.perfilValidado,
+        calculos: ideacion.calculos,
         investigacion: ideacion.investigacion,
         respuestas: ideacion.respuestas,
         documentos,

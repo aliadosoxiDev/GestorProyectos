@@ -589,6 +589,13 @@
       "when": 1797728569858,
       "tag": "0083_omniscient_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797996576752,
+      "tag": "0084_calculos-y-ficha-validada",
+      "breakpoints": true
     }
   ]
 }

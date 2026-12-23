@@ -3,6 +3,7 @@ import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
+import { calculosVigentes } from "../domain/calculos";
 import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 
 /**
@@ -22,7 +23,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     ideacion.basadaEn
       ? db.query.ideaciones.findFirst({
           where: eq(ideaciones.id, ideacion.basadaEn),
-          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true },
+          columns: { estado: true, perfil: true, comentarioRevision: true, investigacion: true, traza: true, calculos: true },
         })
       : undefined,
     // Lo que Hugo buscó al conversar sobre la idea anterior, en cualquier hilo.
@@ -58,6 +59,8 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     anterior: anterior?.perfil
       ? { perfil: anterior.perfil, comentario: anterior.estado === "rechazada" ? anterior.comentarioRevision : null }
       : null,
+    /** Cuentas de la idea en que se basa: el ajuste conserva sus cifras. */
+    calculosAnteriores: calculosVigentes(anterior?.calculos ?? [], docs),
     /**
      * La investigación de la idea en que se basa: un ajuste no vuelve a buscar
      * en internet. Trae también lo que Hugo encontró al conversar sobre ella.

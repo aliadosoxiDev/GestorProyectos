@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObservacionIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { convieneCorregir, dictamen, seccionesVacias, textoObservaciones, textoVeredicto } from "./validacion";
+import { convieneCorregir, dictamen, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos, textoObservaciones, textoVeredicto } from "./validacion";
 
 const observacion = (severidad: ObservacionIdea["severidad"]): ObservacionIdea => ({
   aspecto: "evidencia",
@@ -68,5 +68,48 @@ describe("textoVeredicto", () => {
 
   it("dice que pasa cuando solo hay medias o bajas", () => {
     expect(textoVeredicto(dictamen({ resumen: "", observaciones: [observacion("media")] }))).toMatch(/^PASA/);
+  });
+});
+
+describe("observacionesDeRevision", () => {
+  const perfil = { ...perfilBase, causas: ["Mobiliario insuficiente", "Sin inventario"], efectos: ["Sedes sin mobiliario", "Menor permanencia"], objetivosEspecificos: ["Dotar"] };
+  const bien = { problema: null, sugerencia: null };
+  const causa = { etiqueta: "C1", esDirecta: true, objetivo: "O1", ...bien };
+  const efecto = { etiqueta: "E2", esConsecuencia: true, repiteCausa: null, ...bien };
+
+  it("no observa los elementos que cumplen ni etiquetas que no existen", () => {
+    expect(observacionesDeRevision({ causas: [causa, { ...causa, etiqueta: "C9", esDirecta: false }], efectos: [efecto] }, perfil)).toEqual([]);
+  });
+
+  it("observa la causa indirecta, la que no tiene objetivo y el efecto que repite una causa o no es consecuencia", () => {
+    const observaciones = observacionesDeRevision(
+      {
+        causas: [{ ...causa, objetivo: null }, { ...causa, etiqueta: "C2", esDirecta: false, problema: "El proyecto no entrega el inventario." }],
+        efectos: [{ ...efecto, etiqueta: "E1", repiteCausa: "C1" }, { ...efecto, esConsecuencia: false }],
+      },
+      perfil,
+    );
+    expect(observaciones.map((o) => o.detalle)).toEqual([
+      "Ningún objetivo específico ataca la causa 1.",
+      "La causa 2 no es una causa directa del problema. El proyecto no entrega el inventario.",
+      "El efecto 1 repite la causa 1.",
+      "El efecto 2 no es una consecuencia del problema.",
+    ]);
+    expect(observaciones.every((o) => o.severidad === "media" && o.sugerencia)).toBe(true);
+  });
+});
+
+describe("textoElementos y sinRepetirRevision", () => {
+  it("numera los elementos desde 1", () => {
+    const texto = textoElementos({ ...perfilBase, causas: ["A", "B"] });
+    expect(texto).toContain("C1: A\nC2: B\nE1:");
+  });
+
+  it("quita la observación que repite un elemento ya observado, pero no una alta ni otra", () => {
+    const revision = [{ ...observacion("media"), aspecto: "problema", detalle: "El efecto 3 repite la causa 1." }];
+    const repetida = { ...observacion("media"), aspecto: "problema", detalle: "El efecto 3 copia la primera causa." };
+    const alta = { ...repetida, severidad: "alta" as const };
+    const otra = { ...repetida, detalle: "El efecto 2 no tiene sustento." };
+    expect(sinRepetirRevision([repetida, alta, otra, observacion("media")], revision)).toEqual([alta, otra, observacion("media")]);
   });
 });

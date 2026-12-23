@@ -1,0 +1,79 @@
+import type { CalculoIdea } from "@/db/schema";
+
+/** Un documento del expediente con la versión que se leyó. */
+type Documento = { nombre: string; versionId: string };
+type Llamada = { toolName: string; input?: unknown; output?: unknown };
+
+/** Herramientas que cuentan y suman en código. */
+const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular"]);
+const MAX_CIFRAS_CALCULO = 300;
+/** Cálculos que se guardan por idea: los más recientes. */
+export const MAX_CALCULOS = 60;
+const MAX_OPERACION = 600;
+
+const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/** Los números de más de un dígito que devolvió la herramienta, primero los del total. */
+function cifrasDe(output: unknown): string[] {
+  const cifras = new Set<string>();
+  const recorrer = (v: unknown) => {
+    if (typeof v === "number") {
+      if (Number.isFinite(v) && String(v).replace(/\D/g, "").replace(/^0+/, "").length > 1) cifras.add(String(v));
+    } else if (Array.isArray(v)) v.forEach(recorrer);
+    else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => k !== "pagina" && recorrer(x));
+  };
+  recorrer(objeto(output).total);
+  recorrer(output);
+  return [...cifras].slice(0, MAX_CIFRAS_CALCULO);
+}
+
+/** Los documentos que entraron en la cuenta, según lo que devolvió la herramienta. */
+function documentosDe(output: unknown): string[] {
+  const { documentos, documentosA, documentosB } = objeto(output);
+  const deTablas = Array.isArray(documentos) ? textos(documentos.map((d) => objeto(d).documento)) : [];
+  return [...new Set([...deTablas, ...textos(documentosA), ...textos(documentosB)])];
+}
+
+/** Lo que se pidió calcular, en una línea que el validador pueda revisar. */
+function operacionDe({ toolName, input }: Llamada): string {
+  const { expresiones } = objeto(input);
+  const texto =
+    toolName === "calcular" && Array.isArray(expresiones)
+      ? expresiones.map((e) => `${String(objeto(e).etiqueta)} = ${String(objeto(e).expresion)}`).join(", ")
+      : JSON.stringify(input ?? {});
+  return texto.slice(0, MAX_OPERACION);
+}
+
+/**
+ * Los cálculos que hicieron las herramientas. Una suma sobre un filtro o un
+ * cruce (los estudiantes de las 137 sedes habitables) no está escrita en
+ * ningún documento, y el validador la señalaba como no respaldada.
+ */
+export function calculosDeLlamadas(llamadas: readonly Llamada[], expediente: readonly Documento[]): CalculoIdea[] {
+  return llamadas.flatMap((l) => {
+    if (!CALCULAN.has(l.toolName)) return [];
+    const cifras = cifrasDe(l.output);
+    if (!cifras.length) return [];
+    const documentos = documentosDe(l.output);
+    const versiones = expediente.filter((d) => documentos.includes(d.nombre)).map((d) => d.versionId);
+    return [{ herramienta: l.toolName, operacion: operacionDe(l), documentos, versiones, cifras }];
+  });
+}
+
+/** Suma cálculos nuevos a los guardados. Repetir una operación reemplaza su resultado. */
+export function sumarCalculos(previos: readonly CalculoIdea[], nuevos: readonly CalculoIdea[]): CalculoIdea[] {
+  const porOperacion = new Map<string, CalculoIdea>();
+  for (const c of [...previos, ...nuevos]) {
+    const clave = `${c.herramienta}\u0000${c.operacion}`;
+    porOperacion.delete(clave);
+    porOperacion.set(clave, c);
+  }
+  return [...porOperacion.values()].slice(-MAX_CALCULOS);
+}
+
+/** Los cálculos que siguen valiendo: si un documento se quitó o cambió de versión, su cuenta ya no respalda nada. */
+export function calculosVigentes(calculos: readonly CalculoIdea[], expediente: readonly Documento[]): CalculoIdea[] {
+  const actuales = new Set(expediente.map((d) => d.versionId));
+  return calculos.filter((c) => c.versiones.every((v) => actuales.has(v)));
+}

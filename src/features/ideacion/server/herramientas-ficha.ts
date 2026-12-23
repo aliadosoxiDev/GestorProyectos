@@ -48,6 +48,7 @@ export function herramientasFicha({
   let borrador = perfil;
   let cambios: CambioPerfil[] = [];
   let validacion: NonNullable<MensajeIdea["validacion"]> | null = null;
+  let perfilValidado: PerfilIdea | null = null;
 
   const noEditable = {
     error: "La idea ya no está en revisión (se aprobó): la ficha no se cambia aquí. Si el equipo quiere el cambio, contesta con tipo ajuste.",
@@ -105,6 +106,7 @@ export function herramientasFicha({
       if (validacion) return { error: "Ya validaste la ficha en este turno. Cuéntale al equipo el dictamen." };
       const dictamen = await validar(borrador);
       validacion = { dictamen, cambiosRevisados: cambios.length };
+      perfilValidado = borrador;
       return { pasa: dictamen.pasa, veredicto: textoVeredicto(dictamen), dictamen: textoObservaciones(dictamen) };
     },
   });
@@ -112,6 +114,6 @@ export function herramientasFicha({
   return {
     herramientas: { editarFicha, validarFicha },
     /** Cómo quedó la ficha al final del turno. */
-    resultado: () => ({ perfil: borrador, cambios, validacion }),
+    resultado: () => ({ perfil: borrador, cambios, validacion, perfilValidado }),
   };
 }

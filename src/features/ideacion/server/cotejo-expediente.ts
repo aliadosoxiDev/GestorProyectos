@@ -1,5 +1,5 @@
 import "server-only";
-import type { PerfilIdea } from "@/db/schema";
+import type { CalculoIdea, PerfilIdea } from "@/db/schema";
 import { textosDeVersiones } from "@/features/proyectos/data/textos-de-versiones";
 import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
 import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "../domain/cotejo-cifras";
@@ -15,7 +15,7 @@ const clave = (nombre: string) => normalizarNombre(nombre.replace(/\.[a-z0-9]{1,
 export async function cotejoConExpediente(
   perfil: PerfilIdea,
   expediente: readonly { nombre: string; versionId: string }[],
-  calculadas: readonly string[] = [],
+  calculos: readonly CalculoIdea[] = [],
 ): Promise<string | null> {
   const porNombre = new Map(expediente.map((d) => [clave(d.nombre), d.versionId]));
   const citadas = cifrasCitadas(perfil).flatMap((c) => {
@@ -25,7 +25,7 @@ export async function cotejoConExpediente(
   if (!citadas.length) return null;
   const ids = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => porNombre.get(clave(f.documento))!)))];
   const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
-  return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null, calculadas));
+  return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null, calculos));
 }
 
 /**

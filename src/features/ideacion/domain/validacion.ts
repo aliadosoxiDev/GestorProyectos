@@ -1,4 +1,5 @@
 import type { ObservacionIdea, PerfilIdea, ValidacionIdea } from "@/db/schema";
+import type { RevisionElementos } from "../schemas";
 import { costoSinValor } from "./forma";
 
 /**
@@ -28,7 +29,7 @@ export const convieneCorregir = (validacion: ValidacionIdea) => validacion.obser
  */
 export function seccionesVacias(perfil: PerfilIdea): ObservacionIdea[] {
   const faltan: ObservacionIdea[] = [];
-  const falta = (aspecto: string, detalle: string, sugerencia: string) => faltan.push({ aspecto, severidad: "media", detalle, sugerencia });
+  const falta = (aspecto: string, detalle: string, sugerencia: string) => faltan.push({ aspecto, severidad: "media", detalle, sugerencia, origen: "codigo" });
   if (perfil.soportes.length === 0) {
     falta("soportes", "La lista de soportes está vacía.", "Lista lo que el Anexo 1 y la modalidad exigen y todavía no está firmado o no está en el expediente, con quién expide cada uno.");
   }
@@ -55,4 +56,71 @@ export function textoVeredicto({ pasa, observaciones }: Pick<ValidacionIdea, "pa
   if (pasa) return "PASA: sin observaciones de severidad alta.";
   const altas = observaciones.filter((o) => o.severidad === "alta").length;
   return `NO PASA: ${altas} ${altas === 1 ? "observación" : "observaciones"} de severidad alta por resolver antes de aprobar la idea.`;
+}
+
+/** El número de una etiqueta como "E4", o null si no es de esa letra. */
+export function numeroDeEtiqueta(etiqueta: string, letra: string): number | null {
+  const m = /^([A-Z])(\d+)$/.exec(etiqueta.trim().toUpperCase());
+  return m && m[1] === letra ? Number(m[2]) : null;
+}
+
+/**
+ * Las observaciones que salen de revisar cada causa y cada efecto. El modelo
+ * responde sí o no por elemento y el código decide: con la regla solo en las
+ * instrucciones, el validador dejaba pasar un efecto que repetía una causa.
+ */
+export function observacionesDeRevision({ causas, efectos }: RevisionElementos, perfil: PerfilIdea): ObservacionIdea[] {
+  // Cada elemento una vez, con su posición. Una etiqueta que no está en la lista se ignora.
+  const revisados = <T extends { etiqueta: string }>(revision: readonly T[], letra: string, lista: readonly string[]) => [
+    ...new Map(
+      revision.flatMap((r) => {
+        const n = numeroDeEtiqueta(r.etiqueta, letra);
+        return n !== null && lista[n - 1] !== undefined ? [[n, r] as const] : [];
+      }),
+    ),
+  ];
+  const media = (aspecto: string, que: string, r: { problema: string | null; sugerencia: string | null }, sugerencia: string): ObservacionIdea => ({
+    aspecto,
+    severidad: "media",
+    detalle: [que, r.problema?.trim()].filter(Boolean).join(" "),
+    sugerencia: r.sugerencia?.trim() || sugerencia,
+    origen: "codigo",
+  });
+
+  return [
+    ...revisados(causas, "C", perfil.causas).flatMap(([n, c]) => {
+      if (!c.esDirecta) return [media("problema", `La causa ${n} no es una causa directa del problema.`, c, "Inclúyela dentro de la causa directa que explica o quítala.")];
+      if (c.objetivo !== null) return [];
+      return [media("coherencia", `Ningún objetivo específico ataca la causa ${n}.`, c, "Agrega el objetivo específico que la ataca o quita la causa si el proyecto no la atiende.")];
+    }),
+    ...revisados(efectos, "E", perfil.efectos).flatMap(([n, e]) => {
+      const causa = e.repiteCausa === null ? null : numeroDeEtiqueta(e.repiteCausa, "C");
+      if (causa !== null && perfil.causas[causa - 1] !== undefined) {
+        return [media("problema", `El efecto ${n} repite la causa ${causa}.`, e, "Cámbialo por lo que esa causa termina produciendo en la población, o quítalo.")];
+      }
+      if (e.esConsecuencia) return [];
+      return [media("problema", `El efecto ${n} no es una consecuencia del problema.`, e, "Cámbialo por lo que el problema le produce a la población o al territorio, o quítalo.")];
+    }),
+  ];
+}
+
+/** Las causas, los efectos y los objetivos con su etiqueta: con posiciones numéricas el modelo contaba desde 0. */
+export function textoElementos(perfil: PerfilIdea): string {
+  const lista = (letra: string, items: readonly string[]) => items.map((texto, i) => `${letra}${i + 1}: ${texto}`);
+  return [
+    "=== ELEMENTOS PARA REVISAR (C: causa, E: efecto, O: objetivo específico) ===",
+    ...lista("C", perfil.causas),
+    ...lista("E", perfil.efectos),
+    ...lista("O", perfil.objetivosEspecificos),
+  ].join("\n");
+}
+
+/** Quita las observaciones del modelo que repiten un elemento que ya observó la revisión, salvo las altas. */
+export function sinRepetirRevision(observaciones: readonly ObservacionIdea[], deRevision: readonly ObservacionIdea[]): ObservacionIdea[] {
+  const elemento = (o: ObservacionIdea) => /\b(?:causa|efecto) \d+/i.exec(o.detalle)?.[0].toLowerCase();
+  const observados = new Set(deRevision.map(elemento));
+  return observaciones.filter((o) => {
+    const suyo = elemento(o);
+    return o.severidad === "alta" || (o.aspecto !== "problema" && o.aspecto !== "coherencia") || !suyo || !observados.has(suyo);
+  });
 }

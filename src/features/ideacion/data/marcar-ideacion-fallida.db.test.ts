@@ -67,6 +67,7 @@ describe("ideaciones canceladas y vencidas contra Postgres", () => {
         ideacionId: id,
         perfil: {} as never,
         validacion: { pasa: true, resumen: "ok", observaciones: [] },
+        calculos: [],
         rondas: 1,
         modelo: "test",
         omitidos: [],

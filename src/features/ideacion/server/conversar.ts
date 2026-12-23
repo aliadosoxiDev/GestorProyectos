@@ -3,6 +3,7 @@ import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, Output, streamText, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import type {
+  CalculoIdea,
   CambioPerfil,
   HallazgoHilo,
   MensajeIdea,
@@ -42,12 +43,12 @@ import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
-import { cifrasCalculadas } from "../domain/cotejo-cifras";
+import { calculosDeLlamadas, calculosVigentes, sumarCalculos } from "../domain/calculos";
 import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 
-/** Las mismas herramientas, que además anotan las cifras que calculan para que el validador las reconozca. */
-function anotandoCalculos(herramientas: ToolSet, calculadas: Set<string>): ToolSet {
+/** Las mismas herramientas, que además anotan las cuentas que hacen para que el validador las reconozca. */
+function anotandoCalculos(herramientas: ToolSet, anotar: (llamada: LlamadaHerramienta) => void): ToolSet {
   return Object.fromEntries(
     Object.entries(herramientas).map(([toolName, h]) => {
       const ejecutar = h.execute;
@@ -56,7 +57,7 @@ function anotandoCalculos(herramientas: ToolSet, calculadas: Set<string>): ToolS
         ...h,
         execute: async (...args: Parameters<typeof ejecutar>) => {
           const output = await ejecutar(...args);
-          for (const c of cifrasCalculadas([{ toolName, output }])) calculadas.add(c);
+          anotar({ toolName, input: args[0], output });
           return output;
         },
       }];
@@ -163,6 +164,10 @@ export type SalidaHilo = {
   /** La ficha con los cambios de editarFicha. Null si no la cambió ni la validó. */
   ficha: { perfil: PerfilIdea; cambios: CambioPerfil[] } | null;
   validacion: NonNullable<MensajeIdea["validacion"]> | null;
+  /** La ficha como estaba cuando la validó. Null si no validó. */
+  perfilValidado: PerfilIdea | null;
+  /** Las cuentas de la idea con las de este turno. Null si no hizo ninguna. */
+  calculos: CalculoIdea[] | null;
   trabajo: TrabajoMensaje;
   hallazgos: HallazgoHilo[];
   /** Cómo se hizo el turno, para `pnpm eval:chat`. La app no lo guarda. */
@@ -190,6 +195,8 @@ export async function responderEnHilo({
   perfil,
   editable,
   validacion,
+  perfilValidado,
+  calculos,
   investigacion,
   respuestas,
   documentos,
@@ -210,6 +217,10 @@ export async function responderEnHilo({
   /** Si la idea está en revisión: solo entonces Hugo cambia la ficha y la valida. */
   editable: boolean;
   validacion: ValidacionIdea | null;
+  /** La ficha que revisó el validador en `validacion`. Null en las ideas de antes de guardarla. */
+  perfilValidado: PerfilIdea | null;
+  /** Cuentas guardadas con la idea, de turnos y chats anteriores. */
+  calculos: readonly CalculoIdea[];
   investigacion: string | null;
   respuestas: RespuestaIdea[];
   /** Nombres de los documentos del expediente: fuentes que Hugo puede citar. */
@@ -251,7 +262,15 @@ export async function responderEnHilo({
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];
 
-  const calculadas = new Set<string>();
+  // Las cuentas de turnos y chats anteriores siguen valiendo mientras sus documentos no cambien.
+  let todos = calculosVigentes(calculos, expediente);
+  let calculo = false;
+  const anotar = (llamada: LlamadaHerramienta) => {
+    const nuevos = calculosDeLlamadas([llamada], expediente);
+    if (nuevos.length === 0) return;
+    calculo = true;
+    todos = sumarCalculos(todos, nuevos);
+  };
   const ficha = herramientasFicha({
     perfil,
     editable,
@@ -270,7 +289,8 @@ export async function responderEnHilo({
         expediente,
         respuestas,
         ronda: 0,
-        calculadas: [...calculadas],
+        calculos: todos,
+        anterior: validacion ? { validacion, perfil: perfilValidado } : null,
       });
       return dictamen;
     },
@@ -282,11 +302,11 @@ export async function responderEnHilo({
     buscarHilos: memoria.buscarHilos,
     ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
-    ...anotandoCalculos({ calcular: herramientaCalcular }, calculadas),
+    ...anotandoCalculos({ calcular: herramientaCalcular }, anotar),
     comparar_precios: herramientaCompararPrecios(paginas),
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
-    ...anotandoCalculos(herramientasLecturaExpediente(expediente), calculadas),
+    ...anotandoCalculos(herramientasLecturaExpediente(expediente), anotar),
     ...ficha.herramientas,
   };
 
@@ -469,6 +489,8 @@ export async function responderEnHilo({
       opciones: limpiarOpciones(salida.opciones).filter((o) => !pideAprobar(o)),
       ficha: final.cambios.length > 0 || final.validacion ? { perfil: final.perfil, cambios: final.cambios } : null,
       validacion: final.validacion,
+      perfilValidado: final.perfilValidado,
+      calculos: calculo ? todos : null,
       trabajo,
       hallazgos: depurarHallazgos(salida.hallazgos, trabajo.paginas),
       medicion: {

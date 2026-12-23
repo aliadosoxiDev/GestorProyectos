@@ -317,7 +317,44 @@ export const ASPECTOS_VALIDACION = {
 
 export type AspectoValidacion = keyof typeof ASPECTOS_VALIDACION;
 
+const falla = {
+  problema: z.string().nullable().describe("Qué falla, en una frase. null si está bien."),
+  sugerencia: z.string().nullable().describe("Qué debe cambiar el ideador. null si está bien."),
+};
+
 export const salidaValidadorSchema = z.object({
+  // Va primero: el modelo revisa cada elemento antes de escribir sus observaciones.
+  revision: z
+    .object({
+      causas: z.array(
+        z.object({
+          etiqueta: z.string().describe("Etiqueta de la causa, copiada de la lista: C1, C2..."),
+          esDirecta: z.boolean().describe("true si explica el problema y el proyecto la ataca. La falta de un inventario, un diagnóstico o un estudio solo es directa si el proyecto lo entrega."),
+          objetivo: z.string().nullable().describe("Etiqueta del objetivo específico que la ataca: O1, O2... null si ninguno."),
+          ...falla,
+        }),
+      ),
+      efectos: z.array(
+        z.object({
+          etiqueta: z.string().describe("Etiqueta del efecto, copiada de la lista: E1, E2..."),
+          esConsecuencia: z.boolean().describe("true si es una consecuencia del problema para la población o el territorio. false si es un riesgo, un límite del proyecto o una situación anterior a la emergencia."),
+          repiteCausa: z.string().nullable().describe("Etiqueta de la causa que dice lo mismo con otras palabras: C1, C2... null si ninguna."),
+          ...falla,
+        }),
+      ),
+    })
+    .describe("Todas las causas y todos los efectos, uno por uno y en orden, también los que están bien."),
+  anteriores: z
+    .array(
+      z.object({
+        etiqueta: z.string().describe("Etiqueta de la observación, copiada de tu dictamen anterior: A1, A2..."),
+        estado: z
+          .enum(["sigue", "resuelta", "equivocada"])
+          .describe("sigue: nada la resuelve. resuelta: un cambio de la ficha o el cotejo de cifras la resuelve. equivocada: contradice los documentos o tus reglas."),
+        motivo: z.string().describe("Qué la resuelve o por qué estaba equivocada. Si sigue, por qué sigue."),
+      }),
+    )
+    .describe("Una entrada por cada observación de tu dictamen anterior. Vacío si no recibes uno."),
   resumen: z.string().describe("Tu dictamen en 1 a 3 frases."),
   observaciones: z
     .array(
@@ -330,5 +367,11 @@ export const salidaValidadorSchema = z.object({
         sugerencia: z.string().describe("Qué debe cambiar el ideador."),
       }),
     )
-    .describe("Vacío si la idea está lista."),
+    .describe("Solo las nuevas: ni las del dictamen anterior ni las de revision. Vacío si no hay más."),
 });
+
+/** La revisión de cada causa y cada efecto que hace el validador. */
+export type RevisionElementos = z.infer<typeof salidaValidadorSchema>["revision"];
+
+/** Qué pasó con una observación del dictamen anterior. */
+export type SeguimientoObservacion = z.infer<typeof salidaValidadorSchema>["anteriores"][number];
