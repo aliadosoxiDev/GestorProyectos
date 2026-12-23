@@ -170,7 +170,8 @@ function LanzadorIdeaCentro({ proyectoId }: { proyectoId: string }) {
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Agente ideador de Hugo</p>
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+              <span className="inline-flex items-center gap-x-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />
                 Listo para empezar
               </span>
             </div>

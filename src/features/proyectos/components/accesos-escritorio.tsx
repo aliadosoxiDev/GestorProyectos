@@ -32,7 +32,7 @@ export function AccesosEscritorio({ proyectoId, lugares }: { proyectoId: string;
               "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
               abierto
                 ? "border-slate-200 text-slate-500 dark:border-white/10 dark:text-slate-400"
-                : "border-blue-200 bg-blue-50/70 text-blue-800 hover:border-blue-300 hover:bg-blue-100/70 dark:border-blue-400/30 dark:bg-blue-500/10 dark:text-blue-200 dark:hover:bg-blue-500/20",
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10",
             )}
           >
             <FolderOpen size={12} aria-hidden="true" />

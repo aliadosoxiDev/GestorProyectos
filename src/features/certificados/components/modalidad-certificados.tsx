@@ -79,14 +79,14 @@ export function ModalidadCertificados({
           </div>
 
           {!cambio && registrada && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/15 dark:text-emerald-300">
-              <CheckCircle2 size={12} />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+              <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
               Guardada
             </span>
           )}
           {!cambio && !registrada && modalidad && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/15 dark:text-blue-300">
-              <Sparkles size={12} />
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+              <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
               Sugerida por Hugo
             </span>
           )}

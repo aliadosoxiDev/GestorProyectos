@@ -15,9 +15,9 @@ export function AvisoFormatosFallidos({ fallidos, href }: { fallidos: number; hr
   return (
     <Link
       href={href}
-      className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50/80 px-3 py-1 text-[11px] font-medium tabular-nums text-amber-800 transition-colors hover:bg-amber-100/80 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
+      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium tabular-nums text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10"
     >
-      <TriangleAlert size={11} className="shrink-0" />
+      <TriangleAlert size={11} className="shrink-0 text-amber-600 dark:text-amber-400" />
       <span>{texto}</span>
       <ArrowRight size={11} className="shrink-0 opacity-70" />
     </Link>

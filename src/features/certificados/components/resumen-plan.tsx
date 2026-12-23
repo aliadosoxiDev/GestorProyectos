@@ -56,7 +56,7 @@ export function ResumenPlan({
               {plan.anexo?.nombre.replace(/\.xlsx$/i, "") ?? "Anexo del proyecto"}
             </h3>
             {filasAnexo !== null && (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
                 {filasAnexo} {filasAnexo === 1 ? "fila" : "filas"}
               </span>
             )}
@@ -193,7 +193,7 @@ export function ResumenPlan({
                 <span className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
                   <AlertTriangle size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
                   Observaciones de fuentes por revisar
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                  <span className="tabular-nums">
                     {avisosVisibles.length}
                   </span>
                 </span>

@@ -245,8 +245,8 @@ export function ConfirmarPropuesta({
             Verifica los datos MGA y marca o desmarca los documentos que Hugo redactará en Word.
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50 px-3 py-1 text-xs font-semibold tabular-nums text-blue-700 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-300">
-          <FileCheck2 size={13} />
+        <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+          <FileCheck2 size={13} className="text-blue-600 dark:text-blue-400" />
           {totalSeleccionados} documentos seleccionados
         </span>
       </div>
@@ -666,18 +666,16 @@ function TarjetaOpcion({
 
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
             {item.propuesto ? (
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 text-[10px] font-medium",
-                  item.seleccionado
-                    ? "bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300"
-                    : "bg-amber-100/80 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300",
-                )}
-              >
+              <span className="inline-flex items-center gap-x-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <span
+                  aria-hidden="true"
+                  className={cn("size-1.5 shrink-0 rounded-full", item.seleccionado ? "bg-blue-600 dark:bg-blue-400" : "bg-amber-500 dark:bg-amber-400")}
+                />
                 {item.seleccionado ? "Propuesto por Hugo" : "Excluido"}
               </span>
             ) : (
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-x-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-600 dark:bg-emerald-400" />
                 Agregado por el equipo
               </span>
             )}

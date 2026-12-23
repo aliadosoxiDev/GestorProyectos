@@ -118,7 +118,7 @@ export function VistaPerfilIdea({
         <span className="inline-flex items-center gap-1.5">
           <span>Por conseguir</span>
           {totalPendientes > 0 && (
-            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+            <span className="text-[11px] leading-none font-semibold tabular-nums text-amber-700 dark:text-amber-400">
               {totalPendientes}
             </span>
           )}
@@ -132,7 +132,7 @@ export function VistaPerfilIdea({
         <span className="inline-flex items-center gap-1.5">
           <span>Evidencia</span>
           {totalEvidencia > 0 && (
-            <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums text-slate-700 dark:bg-white/10 dark:text-slate-300">
+            <span className="text-[11px] leading-none font-semibold tabular-nums text-slate-500 dark:text-slate-400">
               {totalEvidencia}
             </span>
           )}
@@ -153,18 +153,18 @@ export function VistaPerfilIdea({
       <OrbeViajero contenedor={contenedor} visible={Boolean(edicion && !edicion.cierre)} />
       {/* Cabecera ejecutiva */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-            <Sparkles size={12} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
             Perfil MGA
           </span>
           {modalidadNombre && (
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {modalidadNombre}
             </span>
           )}
           {faseNombre && (
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
               {faseNombre}
             </span>
           )}

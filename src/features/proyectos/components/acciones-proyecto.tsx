@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckIcon, EllipsisVerticalIcon, PaletteIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, EllipsisVerticalIcon, PaletteIcon, PencilLineIcon, Trash2Icon } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { ColorProyecto } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,21 +17,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cambiarColorProyecto, eliminarProyecto } from "@/features/proyectos/actions";
 import { COLORES, COLORES_PROYECTO } from "../domain/colores";
+import { EditarDatosRegistro, type DatosRegistro } from "./editar-datos-registro";
 
 /**
- * Menú de acciones poco frecuentes del proyecto. Eliminar queda escondido
- * aquí para no tenerlo a la vista junto a las acciones del día a día.
+ * Menú de acciones poco frecuentes del proyecto: datos de registro, color y
+ * eliminar, que queda escondido aquí para no tenerlo a la vista junto a las acciones del día a día.
  */
 export function AccionesProyecto({
   proyectoId,
   nombre,
   color,
+  registro,
 }: {
   proyectoId: string;
   nombre: string;
+  registro: Omit<DatosRegistro, "proyectoId" | "nombre">;
   color: ColorProyecto;
 }) {
   const [pendiente, iniciar] = useTransition();
+  const [editandoRegistro, setEditandoRegistro] = useState(false);
 
   function elegirColor(nuevo: ColorProyecto) {
     if (nuevo === color) return;
@@ -62,46 +66,53 @@ export function AccionesProyecto({
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Más acciones del proyecto"
-            disabled={pendiente}
-            className="text-slate-500 dark:text-slate-400"
-          />
-        }
-      >
-        <EllipsisVerticalIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <PaletteIcon />
-            Cambiar color
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {COLORES.map((c) => (
-              <DropdownMenuItem key={c} onClick={() => elegirColor(c)}>
-                <span
-                  className="size-3.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: COLORES_PROYECTO[c].fondo }}
-                  aria-hidden
-                />
-                {COLORES_PROYECTO[c].nombre}
-                {c === color && <CheckIcon className="ml-auto" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={eliminar}>
-          <Trash2Icon />
-          Eliminar proyecto
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Más acciones del proyecto"
+              disabled={pendiente}
+              className="text-slate-500 dark:text-slate-400"
+            />
+          }
+        >
+          <EllipsisVerticalIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => setEditandoRegistro(true)}>
+            <PencilLineIcon />
+            Datos de registro
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <PaletteIcon />
+              Cambiar color
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {COLORES.map((c) => (
+                <DropdownMenuItem key={c} onClick={() => elegirColor(c)}>
+                  <span
+                    className="size-3.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: COLORES_PROYECTO[c].fondo }}
+                    aria-hidden
+                  />
+                  {COLORES_PROYECTO[c].nombre}
+                  {c === color && <CheckIcon className="ml-auto" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={eliminar}>
+            <Trash2Icon />
+            Eliminar proyecto
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <EditarDatosRegistro proyectoId={proyectoId} nombre={nombre} {...registro} abierto={editandoRegistro} onAbierto={setEditandoRegistro} />
+    </>
   );
 }

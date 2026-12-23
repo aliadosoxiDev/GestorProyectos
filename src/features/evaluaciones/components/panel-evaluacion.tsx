@@ -364,7 +364,7 @@ function PanelResultados({ evaluacion, contexto }: { evaluacion: EvaluacionDetal
             icono={<AlertTriangle size={15} className="text-amber-600 dark:text-amber-400" />}
             titulo="Riesgos detectados"
             extra={
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+              <span className="tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
                 {evaluacion.riesgos.length}
               </span>
             }

@@ -1,4 +1,5 @@
 import type { EstadoProyecto } from "@/db/schema";
+import { tituloDe } from "./estados";
 
 export type IdEtapa = "ideacion" | "estructuracion" | "formulacion";
 
@@ -40,6 +41,10 @@ export const ETAPAS: readonly Etapa[] = [
 
 /** Etapa en que va un proyecto según su estado. */
 export const etapaDe = (estado: EstadoProyecto): Etapa => ETAPAS.find((e) => e.estados.includes(estado)) ?? ETAPAS[0];
+
+/** Lo que el estado agrega a la etapa, p. ej. "Revisión humana". `null` si la línea de avance ya lo dice todo. */
+export const estadoDentroDeEtapa = (estado: EstadoProyecto): string | null =>
+  tituloDe(estado) === etapaDe(estado).titulo ? null : tituloDe(estado);
 
 /** Si el proyecto ya llegó a una etapa o la pasó. */
 export const etapaAlcanzada = (etapa: IdEtapa, estado: EstadoProyecto) =>

@@ -178,12 +178,12 @@ function FichaBorrador({ borrador, escribiendo }: { borrador: Borrador; escribie
     <div ref={contenedor} className="relative space-y-6" aria-live="polite" aria-busy={escribiendo}>
       <OrbeViajero contenedor={contenedor} visible={escribiendo} />
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-            <Sparkles size={12} />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
             Perfil MGA
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
             {escribiendo && <span className="size-1.5 animate-pulse rounded-full bg-blue-500" aria-hidden="true" />}
             {escribiendo ? "Borrador en escritura" : "Borrador en validación"}
           </span>

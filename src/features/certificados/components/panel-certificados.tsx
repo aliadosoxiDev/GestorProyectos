@@ -144,8 +144,8 @@ export function PanelCertificados({
           </div>
 
           {activo ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
-              <Loader2 size={13} className="animate-spin" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+              <Loader2 size={13} className="animate-spin text-blue-600 dark:text-blue-400" />
               {planificando ? "Preparando el paquete" : `${terminados} de ${activos.length} procesados`}
             </span>
           ) : (
@@ -153,7 +153,7 @@ export function PanelCertificados({
               {listos > 0 && (
                 <a
                   href={`/api/proyectos/${proyectoId}/certificados/paquete`}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-2xs transition-colors hover:bg-blue-100/80 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-transparent dark:text-slate-200 dark:hover:bg-white/10"
                   title={
                     paquete.control.bloqueos.length
                       ? "Descargar el paquete. Tiene puntos por resolver antes de enviarlo a la entidad"

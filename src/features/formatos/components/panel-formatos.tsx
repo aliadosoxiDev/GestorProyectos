@@ -81,22 +81,22 @@ export function PanelFormatos({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex items-center gap-2">
             <MarcaHugo />
-            <span className="rounded-full border border-slate-200/80 bg-slate-100/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/8 dark:text-slate-300">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Formatos ART
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {activo ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-blue-700 ring-1 ring-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25">
-                <Loader2 size={12} className="animate-spin" />
+              <span className="inline-flex items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+                <Loader2 size={12} className="animate-spin text-blue-600 dark:text-blue-400" />
                 {total > 0 ? `${terminados} de ${total} listos` : "Preparando cola"}
               </span>
             ) : (
               total > 0 &&
               listos === total && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25">
-                  <CheckCircle2 size={12} />
+                <span className="inline-flex items-center gap-1.5 tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
                   {listos} en el expediente
                 </span>
               )

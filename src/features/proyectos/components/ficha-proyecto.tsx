@@ -4,7 +4,7 @@ import { EstadoBadge } from "@/components/estado/estado-badge";
 import { formatoFechaCorta } from "@/lib/formato";
 import { colorDe } from "../domain/colores";
 import { textoMunicipios } from "@/features/catalogos/divipola";
-import { estadoConEtapa } from "../domain/estados";
+import { estadoDentroDeEtapa } from "../domain/etapas";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { nombreTentativo } from "../domain/identidad";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -17,9 +17,9 @@ import type { ProyectoDetalle } from "../types";
 import { AccionesProyecto } from "./acciones-proyecto";
 import { CabeceraPlegable } from "./cabecera-plegable";
 import { DescripcionPlegable } from "./descripcion-plegable";
-import { EditarDatosRegistro } from "./editar-datos-registro";
 import { SelectorColor } from "./selector-color";
 import { SelectorTipologia } from "./selector-tipologia";
+import { TituloPlegable } from "./titulo-plegable";
 
 /** `pie` va debajo de la ficha y queda visible aunque se pliegue. */
 export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pie?: ReactNode }) {
@@ -63,6 +63,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
       : []),
   ];
 
+  const estadoEnEtapa = estadoDentroDeEtapa(proyecto.estado);
   const mostrarDescripcion =
     proyecto.estado === "ideacion" &&
     proyecto.descripcion &&
@@ -73,11 +74,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
       pie={pie}
       icono={<SelectorColor proyectoId={proyecto.id} color={colorDe(proyecto)} />}
       tituloCompacto={proyecto.nombre}
-      titulo={
-        <h1 className="min-w-0 text-[21px] leading-[1.3] font-semibold tracking-[-0.015em] text-balance text-slate-900 dark:text-white">
-          {proyecto.nombre}
-        </h1>
-      }
+      titulo={<TituloPlegable nombre={proyecto.nombre} />}
       detalle={
         // Alineado con el inicio del título (ancho del icono 28px + separación 12px / 14px).
         <div className="space-y-2.5 pt-2.5 pl-10 sm:pl-[42px]">
@@ -103,16 +100,18 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
       }
       acciones={
         <>
-          <EditarDatosRegistro
+          {estadoEnEtapa && <EstadoBadge estado={proyecto.estado} etiqueta={estadoEnEtapa} />}
+          <AccionesProyecto
             proyectoId={proyecto.id}
             nombre={proyecto.nombre}
-            bpin={proyecto.bpin}
-            contribuyente={proyecto.contribuyente}
-            radicadoEn={proyecto.radicadoEn}
-            mostrarRadicacion={proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado)}
+            color={colorDe(proyecto)}
+            registro={{
+              bpin: proyecto.bpin,
+              contribuyente: proyecto.contribuyente,
+              radicadoEn: proyecto.radicadoEn,
+              mostrarRadicacion: proyecto.radicadoEn !== null || ["radicado", "aprobado", "rechazado"].includes(proyecto.estado),
+            }}
           />
-          <EstadoBadge estado={proyecto.estado} etiqueta={estadoConEtapa(proyecto.estado)} />
-          <AccionesProyecto proyectoId={proyecto.id} nombre={proyecto.nombre} color={colorDe(proyecto)} />
         </>
       }
     />

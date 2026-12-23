@@ -118,7 +118,7 @@ archivo nuevo no se reconoce.
   que reciben los modelos (`features/proyectos/domain/identidad.ts`).
 
 Nombre, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
-**Datos de registro** en el detalle del proyecto. El resto de la ficha solo se corrige desde el
+**Datos de registro**, en el menú de tres puntos del detalle del proyecto. El resto de la ficha solo se corrige desde el
 asistente mientras se crea, antes de la primera evaluación.
 
 ## Cobertura
