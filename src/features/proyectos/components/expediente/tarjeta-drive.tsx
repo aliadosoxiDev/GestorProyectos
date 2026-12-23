@@ -249,11 +249,15 @@ export function CarpetaVinculada({
       )}
 
       {carpeta.omitidos.length > 0 && (
-        <details className="text-xs text-slate-600 dark:text-slate-400">
-          <summary className="cursor-pointer">
+        <details className="group pb-1 text-xs text-slate-500 dark:text-slate-400">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-x-2 pl-6 [&::-webkit-details-marker]:hidden">
             {carpeta.omitidos.length === 1 ? "1 archivo no se copió" : `${carpeta.omitidos.length} archivos no se copiaron`}
+            <span className="font-medium text-blue-700 hover:underline dark:text-blue-300">
+              <span className="group-open:hidden">Ver</span>
+              <span className="hidden group-open:inline">Ocultar</span>
+            </span>
           </summary>
-          <ul className="mt-1.5 space-y-0.5 pl-4">
+          <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-2 pl-6 wrap-anywhere">
             {carpeta.omitidos.map((o) => (
               <li key={o.ruta}>
                 <span className="text-slate-800 dark:text-slate-200">{o.ruta}</span>. {o.motivo}
