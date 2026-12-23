@@ -77,6 +77,12 @@ export function tieneFilasCon(tabla: TablaEnCeldas, filas: string) {
   return tabla.filas.some((f) => !esFilaDeTotal(f) && filaContiene(f, buscado));
 }
 
+/** La tabla solo con las filas que contienen esas palabras, con el mismo criterio que `filas` en `calcularTabla`. */
+export function conFilas(tabla: TablaEnCeldas, filas: string): TablaEnCeldas {
+  const buscado = palabras(filas);
+  return { ...tabla, filas: tabla.filas.filter((f) => filaContiene(f, buscado)) };
+}
+
 /**
  * Una fila de total o subtotal: su primera celda con texto empieza por
  * "total", "subtotal" o "gran total". Sumarla con las demás cuenta dos veces.

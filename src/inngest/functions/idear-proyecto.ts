@@ -24,6 +24,8 @@ import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { env } from "@/env";
+import { obtenerCarpetaDrive } from "@/features/proyectos/data/obtener-carpeta-drive";
+import { copiandoPorPrimeraVez } from "@/features/proyectos/domain/drive";
 import { canalCorridaIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
@@ -180,7 +182,7 @@ export const idearProyectoFn = inngest.createFunction(
     let repedido = false;
     for (let i = 0; i < MAX_REVISIONES_EXPEDIENTE; i++) {
       const repedir = !repedido && sinAvance >= REVISIONES_SIN_AVANCE;
-      const { pendientes, porPedir } = await step.run(`revisar-expediente-${i}`, async () => {
+      const { pendientes, llegando, porPedir } = await step.run(`revisar-expediente-${i}`, async () => {
         // También renueva la fecha de avance, para que la espera no se dé por vencida.
         await avanzar({ estado: "ideando" });
         const documentos = (await insumos()).documentos.filter((d) => !d.referencia);
@@ -190,14 +192,16 @@ export const idearProyectoFn = inngest.createFunction(
           .catch((err: unknown) => console.warn("idear-proyecto: no se pudo publicar en vivo:", err));
         // Un texto de un extractor anterior no tiene extracción en cola: se pide de una vez.
         const pedir = repedir ? faltan : i === 0 ? faltan.filter((d) => d.texto) : [];
-        return { pendientes: faltan.length, porPedir: pedir.map((d) => d.versionId) };
+        // Entre una tanda de Drive y la siguiente todo puede tener texto, y aun así faltan archivos por llegar.
+        const llegando = faltan.length === 0 && copiandoPorPrimeraVez(await obtenerCarpetaDrive(proyectoId));
+        return { pendientes: faltan.length, llegando, porPedir: pedir.map((d) => d.versionId) };
       });
-      if (pendientes === 0) break;
+      if (pendientes === 0 && !llegando) break;
       if (porPedir.length > 0) {
         await step.sendEvent(`pedir-extraccion-${i}`, porPedir.map((versionId) => documentoRegistrado.create({ versionId })));
       }
       if (repedir) repedido = true;
-      sinAvance = pendientes < pendientesAntes ? 0 : sinAvance + 1;
+      sinAvance = llegando || pendientes < pendientesAntes ? 0 : sinAvance + 1;
       pendientesAntes = pendientes;
       await step.sleep(`esperar-expediente-${i}`, PAUSA_EXPEDIENTE);
     }

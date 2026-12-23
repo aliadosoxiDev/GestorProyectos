@@ -29,6 +29,7 @@ import { AvanceEtapas } from "@/features/proyectos/components/avance-etapas";
 import { MarcoEscritorio } from "@/features/proyectos/components/marco-escritorio";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
+import { copiandoPorPrimeraVez } from "@/features/proyectos/domain/drive";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { etapaDe } from "@/features/proyectos/domain/etapas";
 import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";
@@ -122,6 +123,8 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
       ) : undefined
     ) : undefined;
 
+  // Las copias de la biblioteca no cuentan: el ideador no espera su texto.
+  const propios = proyecto.documentos.filter((d) => d.referencia === null);
   const hilosIdea = (
     <AgenteIdeacion
       proyectoId={proyecto.id}
@@ -134,6 +137,11 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
       onAprobar={aprobarIdea}
       modelos={modelos}
       seguirEn={enIdeacion ? undefined : actual.titulo}
+      expediente={{
+        total: propios.length,
+        pendientes: propios.filter((d) => !d.estadoTexto).length,
+        copiando: copiandoPorPrimeraVez(proyecto.carpetaDrive),
+      }}
     />
   );
 

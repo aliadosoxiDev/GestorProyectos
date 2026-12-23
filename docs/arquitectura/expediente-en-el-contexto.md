@@ -122,6 +122,24 @@ Existe porque Hugo sumaba leyendo las filas: con las 45 sedes de Santa Rosa de C
 de 4 perfiles dio 599 equipos y son 602. Las instrucciones le piden usarla para todo total o
 conteo en vez de sumar él.
 
+## Cruce de dos cuadros
+
+`cruzarTablasExpediente` dice qué filas de un cuadro están en otro (las sedes de una donación contra
+las de un seguimiento). Lo hace `cruzarTablas` en `src/features/proyectos/domain/cruce-tablas.ts`, por
+las columnas que identifican la fila, de lo general a lo particular. Compara sin tildes, mayúsculas ni
+palabras como IE, SE o Sede, acepta que un nombre contenga al otro y reconoce los escritos sin espacios.
+Devuelve:
+
+- `cruzan`: filas con una sola pareja, agrupadas por la primera columna de `mostrarDeB`.
+- `ambiguas`: filas que coinciden con varias, con sus candidatas.
+- `sinCoincidencia`: filas de A que no aparecen en B, con las de la misma institución en `parecidas`.
+- `sinCoincidenciaEnA`: filas de B que no aparecen en A. Va siempre, porque Hugo pone cualquiera de
+  los dos cuadros primero.
+
+Si falta una columna, el error trae los encabezados y pide repetir la llamada. El cruce es por nombre:
+con un código común a los dos cuadros (DANE), se pide esa columna. Existe porque Hugo comparaba a ojo
+([incidente](../incidentes/2026-12-mensaje-cortado-y-cruce-a-ojo-en-ideacion.md)).
+
 `src/lib/ai/recuperacion.ts` separa páginas y genera ventanas de 1.200 caracteres con
 200 de solapamiento. Ordena candidatos con BM25 sobre términos, grupos de conceptos con
 menor peso y pares de palabras contiguas de la consulta. La frase literal completa va primero.

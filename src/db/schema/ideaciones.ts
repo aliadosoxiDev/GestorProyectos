@@ -185,6 +185,8 @@ export type PasoHugo =
   | { tipo: "pendientes"; cuantos: number | null }
   /** Revisó la carpeta de Drive vinculada, y qué archivo buscó en ella si buscó uno. */
   | { tipo: "drive"; archivo: string | null }
+  /** Cruzó dos cuadros del expediente. */
+  | { tipo: "cruce"; a: string; b: string }
   /** Leyó un documento del expediente. */
   | { tipo: "expediente"; documento: string }
   /** Buscó palabras o tablas en el texto del expediente. */

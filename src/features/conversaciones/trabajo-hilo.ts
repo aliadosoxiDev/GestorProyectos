@@ -90,6 +90,10 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const consulta = texto(campo(l.input, "consulta"));
       return consulta ? [{ tipo: "busquedaExpediente", consulta }] : [];
     }
+    case "cruzarTablasExpediente": {
+      const [a, b] = [campo(campo(l.input, "a"), "documento"), campo(campo(l.input, "b"), "documento")].map(texto);
+      return a && b ? [{ tipo: "cruce", a, b }] : [];
+    }
     case "calcularTablasExpediente":
     case "leerTablasExpediente": {
       const encabezado = texto(campo(l.input, "encabezado"));
@@ -138,6 +142,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Buscó en el expediente «${p.consulta}»`;
       case "drive":
         return p.archivo ? `Buscó en la carpeta de Drive «${p.archivo}»` : "Revisó la carpeta de Drive";
+      case "cruce":
+        return `Cruzó ${p.a} con ${p.b}`;
       case "pendientes":
         return p.cuantos === null
           ? "Revisó qué le falta al proyecto"
@@ -168,6 +174,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
+    contar(["cruce"]) > 0 ? "cruce de cuadros" : null,
     contar(["drive"]) > 0 ? "revisión de Drive" : null,
     contar(["validacion"]) > 0 ? "validación" : null,
     contar(["pendientes"]) > 0 ? "revisión de lo pendiente" : null,

@@ -14,6 +14,8 @@ import type {
   ValidacionIdea,
 } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
+import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
@@ -69,7 +71,11 @@ Cuentas. Para actualizar o comparar precios usa comparar_precios con fuentes rea
 
 Siguiente paso. Aprobar la idea y pasar a Estructuración lo hace una persona con los botones del chat: tú no lo haces ni lo prometes. Si la idea está en revisión, el dictamen no deja observaciones graves y el equipo pregunta qué sigue o parece conforme, propón aprobarla y pasar a Estructuración, donde se evalúa el expediente con la clasificación precargada. Si quedan observaciones graves, propón resolverlas antes. Si la idea ya está aprobada, lo que sigue es pasar a Estructuración.
 
+Cruces. ${REGLA_CRUCE}
+
 Archivos en Drive. ${REGLA_DRIVE}
+
+${REGLA_BREVEDAD}
 
 Qué falta. ${REGLA_QUE_FALTA} Mantén al equipo articulado y en movimiento: cuando detectes tareas pendientes sin cumplir o bloqueos que frenan el avance, señálalos como alerta clara y concreta.
 
@@ -300,6 +306,7 @@ export async function responderEnHilo({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
+  mensajes.push({ role: "user", content: RECORDATORIO_TURNO });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
     const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`;

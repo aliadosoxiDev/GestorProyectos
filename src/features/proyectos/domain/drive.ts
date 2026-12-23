@@ -50,6 +50,10 @@ export function idCarpetaDeEnlace(texto: string): string | null {
   return id && ID_DRIVE.test(id) ? id : null;
 }
 
+/** La carpeta sigue en su primera copia: al expediente todavía le van a llegar archivos. */
+export const copiandoPorPrimeraVez = (c: { estado: string; ultimaSincronizacion: Date | null; ultimoError: string | null } | null | undefined) =>
+  Boolean(c && c.estado === "activa" && !c.ultimaSincronizacion && !c.ultimoError);
+
 /** Enlace para abrir la carpeta en Drive. */
 export const enlaceCarpeta = (carpetaId: string) => `https://drive.google.com/drive/folders/${carpetaId}`;
 

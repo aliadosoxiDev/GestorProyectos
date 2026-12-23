@@ -3,7 +3,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { buscadorDe } from "@/lib/ai/recuperacion";
 import { normalizarNombre } from "../domain/organizar-expediente";
-import { calcularTabla, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
+import { calcularTabla, conFilas, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
+import { cruzarTablas } from "../domain/cruce-tablas";
 import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
 import { buscarFragmentos } from "./buscar-fragmentos";
 import {
@@ -194,6 +195,7 @@ export function herramientaTablasExpediente(expediente: ExpedienteBuscable) {
       "Devuelve completas todas las tablas que coinciden con un encabezado, en un documento o en todos los que comparten una parte del nombre (por ejemplo, todas las encuestas por municipio). " +
       "Úsala para contar, sumar o comparar respuestas de formularios o cuadros repetidos: buscarEnExpediente solo trae algunos fragmentos. " +
       "Las filas vacías se quitan, así que una tabla con solo encabezados es un formulario sin diligenciar. " +
+      "Para comparar las filas de dos cuadros no las leas: usa cruzarTablasExpediente. " +
       "Una tabla larga se corta: para una hoja de cálculo, pasa en filas lo que distingue las que necesitas (un municipio, una sede, un código). " +
       "Si trae `pendientes`, no cupieron: pide esos documentos en otra llamada antes de dar totales. " +
       "En sinTablas van los documentos sin una tabla que coincida: si tienen tablas, trae sus encabezados; vuelve a pedirlas con esas palabras (en hojas de cálculo suelen ser siglas) y no digas que el documento no tiene tablas. Revisa también documentosSinTexto.",
@@ -311,7 +313,7 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
       "Trabaja sobre las tablas que coinciden con encabezado en los documentos cuyo nombre contiene documentos (uno o una serie). " +
       "Filtra con filas (palabras en cualquier celda) o con donde (palabras en una columna, por ejemplo {columna: 'Nula', contiene: 'X'}). " +
       "Las columnas se nombran como en el encabezado de la tabla: si no las conoces, mira primero la tabla con leerTablasExpediente. " +
-      "Las celdas vacías suman 0 y las que no son número se reportan en noNumericas. Las filas de total o subtotal no se cuentan (van en filasDeTotal). " +
+      "Trabaja sobre un cuadro a la vez: para saber qué filas de un cuadro están en otro, o descontarlas, usa cruzarTablasExpediente. Las celdas vacías suman 0 y las que no son número se reportan en noNumericas. Las filas de total o subtotal no se cuentan (van en filasDeTotal). " +
       "Con varias tablas, total trae la suma de todas: si trae avisosTotal, tenlos en cuenta antes de darlo. Si trae sinFilas, sigue avisoFilas.",
     inputSchema: z.object({
       documentos: z.string().trim().min(2).max(200).describe("Nombre del documento o la parte común de una serie, como sale en el inventario."),
@@ -372,12 +374,76 @@ export function herramientaCalcularTablas(expediente: ExpedienteBuscable) {
   });
 }
 
+/** Cómo usan los agentes `cruzarTablasExpediente`: va en las instrucciones de cada chat. */
+export const REGLA_CRUCE =
+  "Antes de excluir, descontar, cruzar o comparar las filas de un cuadro con las de otro (las sedes de una donación contra las de un seguimiento), llama a cruzarTablasExpediente en este turno, aunque ya hayas leído los dos cuadros o el chat traiga un cruce anterior: no compares los nombres tú. " +
+  "En tu respuesta di cuántas cruzaron y nombra todas las filas del cuadro más corto que no aparecen en el otro y las ambiguas, con sus cantidades. Que una fila no aparezca no dice nada de su estado: no la cuentes como si no cumpliera. " +
+  'Si una fila habla de "todas" las sedes o de varias, cuenta todas las posibles que trae parecidas, no solo la principal.';
+
+const cuadro = (cual: string) =>
+  z.object({
+    documento: z.string().trim().min(2).max(200).describe(`Nombre del documento con ${cual}, como sale en el inventario.`),
+    encabezado: z.string().trim().min(3).max(200).describe("Palabras de la tabla o de su título, como en leerTablasExpediente."),
+    columnas: z.array(z.string().trim().min(1).max(100)).min(1).max(4)
+      .describe("Todas las columnas que identifican la fila y están en los dos cuadros, de lo general a lo particular (por ejemplo Municipio, Institución, Sede). No quites ninguna: hay sedes con el mismo nombre en otra institución. La última es la que nombra la fila."),
+    // Sin mínimo: DeepSeek manda "" cuando no quiere filtrar.
+    filas: z.string().trim().max(200).optional().describe("Solo las filas con estas palabras en alguna celda. Sin él, el cuadro completo: no hace falta una llamada por municipio."),
+  });
+
+/** Empareja en código dos cuadros del expediente y dice qué filas del primero no están en el segundo. */
+export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
+  return tool({
+    description:
+      "Cruza dos cuadros del expediente por los nombres de sus filas: qué filas del cuadro a están en el cuadro b, cuáles coinciden con varias, cuáles no aparecen (sinCoincidencia) y qué filas de b no aparecen en a (sinCoincidenciaEnA). " +
+      "Como a va el cuadro más corto. " +
+      "Reconoce nombres escritos distinto (tildes, IE, SE, Sede). Con mostrarDeB trae el dato de b de cada pareja y agrupa por la primera de esas columnas, y con sumarDeA suma columnas de a en cada grupo. " +
+      "Si no conoces las columnas, míralas primero con leerTablasExpediente.",
+    inputSchema: z.object({
+      a: cuadro("las filas que se buscan"),
+      b: cuadro("la lista contra la que se comparan").describe("Con el mismo número de columnas que a, en el mismo orden."),
+      mostrarDeB: z.array(z.string().trim().min(1).max(100)).max(3).optional().describe("Columnas de b que interesan de cada pareja (por ejemplo Habitabilidad)."),
+      sumarDeA: z.array(z.string().trim().min(1).max(100)).max(4).optional().describe("Columnas de a que se suman (por ejemplo Piezas)."),
+    }),
+    execute: async ({ a, b, mostrarDeB, sumarDeA }) => {
+      const [ladoA, ladoB] = await Promise.all([a, b].map(async (lado) => {
+        const { elegidos, fuera, sinTexto } = await documentosConTexto(expediente, lado.documento);
+        const tablas = sinRepetir(elegidos.flatMap((e) => tablasEnCeldas(e.texto, lado.encabezado)));
+        return { textos: elegidos.map((e) => e.texto), documentos: elegidos.map((e) => e.nombre), fuera, sinTexto, tablas: lado.filas ? tablas.map((t) => conFilas(t, lado.filas!)) : tablas };
+      }));
+      const vacio = [ladoA, ladoB].findIndex((l) => l.documentos.length === 0);
+      if (vacio >= 0) {
+        const lado = [ladoA, ladoB][vacio];
+        return { cuadro: vacio === 0 ? "a" : "b", ...(lado.sinTexto.length ? avisoSinTexto(lado.sinTexto) : { error: "Ningún documento del expediente tiene ese nombre. Usa uno del inventario." }) };
+      }
+      const pendientes = [...ladoA.fuera, ...ladoB.fuera];
+      const cruce = cruzarTablas(ladoA.tablas, ladoB.tablas, { columnasA: a.columnas, columnasB: b.columnas, mostrarDeB, sumarDeA });
+      if ("error" in cruce) {
+        // Con solo el error, Hugo se rendía y comparaba los nombres él.
+        const lado = cruce.cuadro === "a" ? ladoA : cruce.cuadro === "b" ? ladoB : null;
+        return {
+          ...cruce,
+          ...(lado && { encabezados: lado.textos.flatMap((t) => encabezadosDe(t).encabezados).slice(0, 8) }),
+          siguiente: "El cruce no se hizo. Corrige el pedido con los nombres de columnas de encabezados y vuelve a llamar a cruzarTablasExpediente. No cruces los nombres tú.",
+        };
+      }
+      return {
+        documentosA: ladoA.documentos,
+        documentosB: ladoB.documentos,
+        ...cruce,
+        ...(pendientes.length && { pendientes, aviso: "Estos documentos no entraron en el cruce: usa un nombre más preciso." }),
+        ...avisoSinTexto([...ladoA.sinTexto, ...ladoB.sinTexto]),
+      };
+    },
+  });
+}
+
 /** Buscar y calcular tablas sobre el mismo expediente. Los agentes de fase y el chat las comparten. */
 export function herramientasBusquedaExpediente(expediente: ExpedienteBuscable) {
   return {
     buscarEnExpediente: herramientaBuscarEnExpediente(expediente),
     leerTablasExpediente: herramientaTablasExpediente(expediente),
     calcularTablasExpediente: herramientaCalcularTablas(expediente),
+    cruzarTablasExpediente: herramientaCruzarTablas(expediente),
   };
 }
 

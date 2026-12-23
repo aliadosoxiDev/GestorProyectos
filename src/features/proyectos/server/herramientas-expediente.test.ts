@@ -197,3 +197,26 @@ it("una llamada de tablas no lee más que el tope de caracteres, salvo el primer
   const grandes = Array.from({ length: 3 }, (_, i) => doc(`Libro ${i}.xlsx`, MAX_CARACTERES_LEIDOS_TABLAS / 2));
   expect(dentroDelTope(grandes)).toEqual({ dentro: grandes.slice(0, 2), fuera: grandes.slice(2) });
 });
+
+describe("cruzarTablasExpediente", () => {
+  const cuadros = [
+    { documento: "a", titulo: "Donación.xlsx", version: null, texto: "Cuadro de la donación\n\nMunicipio | Sede | Piezas\nApía | Principal | 360\nQuinchía | Risaraldita | 26" },
+    { documento: "b", titulo: "Seguimiento.xlsx", version: null, texto: "Estado de las sedes\n\nMUNICIPIO | SEDE | Estado\nAPIA | SE PRINCIPAL | Verde\nQUINCHIA | SE MINA RICA | Verde" },
+  ];
+  const { cruzarTablasExpediente } = herramientasExpediente({ ...enMemoria(cuadros), documentos: [] });
+  const a = { documento: "Donación", encabezado: "piezas", columnas: ["Municipio", "Sede"], filas: "" };
+  const b = { documento: "Seguimiento", encabezado: "estado", columnas: ["MUNICIPIO", "SEDE"] };
+
+  it("cruza los dos cuadros y nombra la fila que no aparece", async () => {
+    expect(await cruzarTablasExpediente.execute!({ a, b, mostrarDeB: ["Estado"], sumarDeA: ["Piezas"] }, opciones)).toMatchObject({
+      cruzan: { filas: 1, sumas: { Piezas: 360 } },
+      sinCoincidencia: { filas: 1, sumas: { Piezas: 26 }, lista: [{ a: "Quinchía, Risaraldita" }] },
+    });
+  });
+
+  it("si falta una columna trae los encabezados para volver a pedirlo", async () => {
+    expect(await cruzarTablasExpediente.execute!({ a, b, mostrarDeB: ["Color"] }, opciones)).toMatchObject({
+      cuadro: "b", encabezados: ["MUNICIPIO | SEDE | Estado"], siguiente: expect.stringContaining("vuelve a llamar"),
+    });
+  });
+});

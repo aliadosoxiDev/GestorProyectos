@@ -22,6 +22,7 @@ import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe } from "@/features/conversa
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";
 import { ideacionReintentable } from "../domain/estados";
+import { avisoExpedienteAMedias, type LecturaExpediente } from "../domain/lectura";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
 
 const SUGERENCIAS = [
@@ -63,6 +64,7 @@ export function AgenteIdeacion({
   onAprobar,
   modelos,
   seguirEn,
+  expediente,
 }: {
   proyectoId: string;
   ideaciones: IdeacionHilo[];
@@ -79,6 +81,8 @@ export function AgenteIdeacion({
   modelos: OpcionModelo[];
   /** Con la ideación cerrada, el nombre de la etapa donde se sigue hablando con Hugo. */
   seguirEn?: string;
+  /** Cuántos documentos del expediente ya se pueden leer. */
+  expediente: LecturaExpediente;
 }) {
   // El hilo abierto: null es el principal, que existe desde el primer envío. Un
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
@@ -109,6 +113,7 @@ export function AgenteIdeacion({
   useAutoVistaPreviaHugo(activoId ?? "principal", ultimoTextoHugo);
   const modo = modoCompositor({ ultima, mensajes: delHilo, hilo, editable });
   const pendientes = mensajesPendientes(mensajes);
+  const avisoExpediente = modo === "idear" ? avisoExpedienteAMedias(expediente) : null;
   // Hugo ya anunció otra versión y la ideación todavía no existe: se sigue refrescando hasta verla.
   const lanzandoVersion = ajusteEnCamino(mensajes, ultima?.id);
   // Si Hugo trabaja en la idea desde otro hilo, aquí se avisa dónde.
@@ -323,6 +328,8 @@ export function AgenteIdeacion({
         activo={modo === "trabajando" || modo === "pensando" || pendientes.length > 0 || lanzandoVersion}
         cadaMs={modo === "trabajando" || lanzandoVersion ? 3000 : 5000}
       />
+      {/* El conteo del aviso baja solo. Va despacio: leer un expediente grande toma minutos. */}
+      <AutoRefresco activo={avisoExpediente !== null && pendientes.length === 0} cadaMs={20_000} />
       <SelectorHilos
         hilos={hilos}
         activoId={activoId}
@@ -462,6 +469,13 @@ export function AgenteIdeacion({
                 >
                   Ir al chat
                 </button>
+              </p>
+            )}
+
+            {avisoExpediente && (
+              <p role="status" className={cn("flex items-start gap-2 px-1 text-[11px] text-slate-600 dark:text-slate-300", hero && "order-4")}>
+                <Loader2 size={12} className="mt-0.5 shrink-0 animate-spin" aria-hidden />
+                {avisoExpediente}
               </p>
             )}
 

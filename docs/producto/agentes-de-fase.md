@@ -94,7 +94,11 @@ quedan fuera tanto del resumen como de la búsqueda.
   que algo no está.
 - `leerTablasExpediente` devuelve completas las tablas que coinciden con un encabezado en un
   documento o en una serie, y `calcularTablasExpediente` cuenta y suma sus filas en código (ver
-  `docs/arquitectura/expediente-en-el-contexto.md`).
+  `docs/arquitectura/expediente-en-el-contexto.md`). `cruzarTablasExpediente` empareja dos cuadros y
+  nombra las filas que no aparecen en el otro.
+- Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
+  `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras y
+  no repetir lo que ya está en el chat. Va después del mensaje del equipo y fuera del caché.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.

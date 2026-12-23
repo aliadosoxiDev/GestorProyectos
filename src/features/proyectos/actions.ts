@@ -29,7 +29,7 @@ import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincula
 import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
 import { obtenerProyecto } from "./data/obtener-proyecto";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
-import { conversionDrive, idCarpetaDeEnlace } from "./domain/drive";
+import { copiandoPorPrimeraVez, conversionDrive, idCarpetaDeEnlace } from "./domain/drive";
 import { documentosExpediente } from "./server/documentos-expediente";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
 import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
@@ -399,9 +399,7 @@ export async function estadoExpedienteDrive(
   await requireUser();
   const proyecto = await obtenerProyecto(z.uuid().parse(proyectoId));
   if (!proyecto) return null;
-  const c = proyecto.carpetaDrive;
-  const sincronizando = Boolean(c && c.estado === "activa" && !c.ultimaSincronizacion && !c.ultimoError);
-  return { documentos: documentosExpediente(proyecto), sincronizando };
+  return { documentos: documentosExpediente(proyecto), sincronizando: copiandoPorPrimeraVez(proyecto.carpetaDrive) };
 }
 
 /** Copia ya lo que cambió en la carpeta, sin esperar la revisión de cada hora. */

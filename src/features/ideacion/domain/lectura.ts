@@ -30,6 +30,19 @@ type ConTexto = {
 export const faltaExtraer = (d: Pick<ConTexto, "referencia" | "texto">, version: number) =>
   !d.referencia && d.texto?.version !== version;
 
+/** Lo que hay que saber del expediente antes de idear. */
+export type LecturaExpediente = { total: number; pendientes: number; copiando: boolean };
+
+/** El aviso de que el expediente está a medias, o null si ya se puede leer completo. */
+export function avisoExpedienteAMedias({ total, pendientes, copiando }: LecturaExpediente): string | null {
+  if (!copiando && pendientes === 0) return null;
+  const partes = [
+    copiando ? "Siguen llegando archivos de Drive." : "",
+    pendientes > 0 ? `${pendientes === 1 ? "Falta" : "Faltan"} ${pendientes} de ${total} documentos por leer.` : "",
+  ].filter(Boolean);
+  return `${partes.join(" ")} Si ideas ahora, Hugo espera hasta 20 minutos a que estén listos antes de armar la idea.`;
+}
+
 /**
  * Reparte el expediente según lo que Hugo leyó. Cada documento va en un solo
  * grupo, para que la suma sea el total. Los `omitidos` por espacio quedan

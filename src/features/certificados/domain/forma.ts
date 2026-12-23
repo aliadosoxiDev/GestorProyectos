@@ -18,7 +18,7 @@ const OTRO_ALFABETO = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{S
 /** Restos del trabajo del modelo que no son del documento: referencias a tablas por ID, nombres de herramientas, instrucciones. */
 const RESTOS = [
   { patron: /\[\s*T\d{1,3}\s*\]|\btablas?\s+T\d{1,3}\b/i, que: "una referencia a una tabla por su ID" },
-  { patron: /\b(armarTabla|calcularTablasExpediente|leerTablasExpediente|tablaDeDatos|buscarEnExpediente|leerDocumentoExpediente)\b/, que: "el nombre de una herramienta" },
+  { patron: /\b(armarTabla|calcularTablasExpediente|cruzarTablasExpediente|leerTablasExpediente|tablaDeDatos|buscarEnExpediente|leerDocumentoExpediente)\b/, que: "el nombre de una herramienta" },
   { patron: /\baqu[ií] va\b|\bel modelo (pidi[oó]|debe)\b|\bque devuelva la herramienta\b/i, que: "una instrucción en vez del texto" },
 ];
 

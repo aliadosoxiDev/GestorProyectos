@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coberturaAlDia, coberturaDeLectura, faltaExtraer } from "./lectura";
+import { avisoExpedienteAMedias, coberturaAlDia, coberturaDeLectura, faltaExtraer } from "./lectura";
 
 const VERSION = 3;
 const doc = (nombre: string, texto: { version: number; estado: string; caracteres: number | null } | null, referencia: string | null = null) => ({
@@ -83,5 +83,13 @@ describe("coberturaAlDia", () => {
 
   it("señala los que quedaron listos después y Hugo no ha consultado", () => {
     expect(tardios).toEqual(["matriz.xlsx"]);
+  });
+});
+
+describe("avisoExpedienteAMedias", () => {
+  it("cuenta lo que falta por leer y calla cuando el expediente está completo", () => {
+    expect(avisoExpedienteAMedias({ total: 170, pendientes: 0, copiando: false })).toBeNull();
+    expect(avisoExpedienteAMedias({ total: 170, pendientes: 100, copiando: false })).toMatch(/^Faltan 100 de 170 documentos por leer\./);
+    expect(avisoExpedienteAMedias({ total: 0, pendientes: 0, copiando: true })).toMatch(/^Siguen llegando archivos de Drive\. Si ideas/);
   });
 });

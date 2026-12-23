@@ -216,7 +216,7 @@ const MAX_PASOS_CONTINUACION = 6;
  */
 const PEDIDO_TRABAJO = `=== CÓMO TRABAJAR ===
 Tienes completos los documentos clave y el inventario del resto del expediente. Antes de proponer, consulta el expediente con las herramientas:
-- Busca cada cifra que vayas a usar (población, sedes, matrícula, equipos, docentes, costos) y léela en su documento. Para totales o conteos de una tabla usa calcularTablasExpediente, no sumes tú.
+- Busca cada cifra que vayas a usar (población, sedes, matrícula, equipos, docentes, costos) y léela en su documento. Para totales o conteos de una tabla usa calcularTablasExpediente, no sumes tú. Para saber qué filas de un cuadro están en otro usa cruzarTablasExpediente y anota las que no aparecen.
 - Cita cada cifra al documento donde la leíste, no a otro que trate el mismo tema.
 - Si dos documentos dan cifras distintas para lo mismo, anota las dos con su documento.
 - Lo que exige la norma lo consultas con buscarEnReferencia y leerReferencia si no está en la biblioteca que recibiste.

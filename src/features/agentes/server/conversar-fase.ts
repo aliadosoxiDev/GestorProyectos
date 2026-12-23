@@ -5,6 +5,8 @@ import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type
 import { z } from "zod";
 import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
+import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
+import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
@@ -58,9 +60,12 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 - Para actualizar o comparar precios usa comparar_precios con fuentes reales y la misma unidad. Explica los atípicos y distingue la estimación de la cotización. Toda otra cifra que sale de una cuenta la haces con calcular, nunca de memoria.
 - Si hay un siguiente paso claro (confirmar lo que propones, elegir entre opciones, lanzar lo que sugieres), llama a sugerirRespuestas con hasta ${MAX_OPCIONES} respuestas que el equipo te puede mandar con un clic. No repitas esos botones como lista en tu respuesta.
 - Armar el presupuesto, redactar el documento, aprobar y declarar listo no los haces tú: los propones y quedan como una tarjeta bajo tu respuesta que una persona confirma con un clic. Si te piden aprobar ("apruébalo", "declaralo listo") o hay un siguiente paso claro de esos, usa la herramienta de la propuesta. Si un control no pasa, la herramienta te dice por qué: explícalo y ofrece resolverlo en vez de proponer. Rechazar una evaluación lo hace una persona con el botón del panel.
+- ${REGLA_CRUCE}
 - ${REGLA_DRIVE}
 - ${REGLA_QUE_FALTA} Mantén al equipo articulado y en movimiento: cuando detectes tareas pendientes sin cumplir o cuellos de botella que frenan la formulación, señálalos como alerta clara y concreta.
 - Confidencialidad interna: cualquier estimación o comentario interno de Aliados Oxi sobre honorarios de formulación o fortalecimiento de la gerencia para cubrir estructuración se conversa solo con el equipo en el chat. Nunca lo incluyas en el documento técnico, en la MGA ni en textos dirigidos al contribuyente final, la entidad territorial, el ministerio, la ART o el DNP.
+
+${REGLA_BREVEDAD}
 
 Escribe en español de Colombia, ágil, propositivo, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
 
@@ -220,6 +225,7 @@ export async function responderEnFase({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
+  mensajes.push({ role: "user", content: RECORDATORIO_TURNO });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {

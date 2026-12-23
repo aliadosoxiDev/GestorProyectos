@@ -381,6 +381,12 @@ hallazgos, dictamen, opciones). La migración `0041_mover_conversacion_a_hilos` 
 que cada ideación guardaba en jsonb al hilo principal de su proyecto. Después de Ideación la idea se sigue viendo en esa página, solo
 para consulta.
 
+## Idear con el expediente a medias
+
+Si faltan documentos por leer o la carpeta de Drive sigue en su primera copia, el chat lo avisa sobre
+el compositor antes de idear (`avisoExpedienteAMedias`). Se puede idear igual: la corrida espera hasta
+20 minutos a que terminen la copia y la extracción antes de armar la idea.
+
 ## Reintentos
 
 Si la última ideación falló sin perfil, o lleva más de una hora sin avanzar,
