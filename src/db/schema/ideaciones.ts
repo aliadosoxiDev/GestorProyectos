@@ -183,6 +183,8 @@ export type PasoHugo =
   | { tipo: "validacion"; pasa: boolean | null }
   /** Revisó qué le falta al proyecto con queFalta. `cuantos` es null si la llamada falló o no ha terminado. */
   | { tipo: "pendientes"; cuantos: number | null }
+  /** Revisó la carpeta de Drive vinculada, y qué archivo buscó en ella si buscó uno. */
+  | { tipo: "drive"; archivo: string | null }
   /** Leyó un documento del expediente. */
   | { tipo: "expediente"; documento: string }
   /** Buscó palabras o tablas en el texto del expediente. */

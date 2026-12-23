@@ -73,6 +73,10 @@ quedan fuera tanto del resumen como de la búsqueda.
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
 - `queFalta` (`features/radicacion/server/herramienta-que-falta.ts`) trae lo pendiente del proyecto
   entero con su motivo y con quién lo resuelve (ver [Qué falta](#qué-falta)).
+- `revisarDrive` (`features/proyectos/server/herramienta-drive.ts`) compara en el momento la carpeta
+  de Drive vinculada con el expediente: dice si un archivo está allí, qué falta por copiar y cuándo
+  fue la última copia. Si falta algo y la carpeta no está pausada, adelanta la sincronización. La
+  tiene Hugo en los chats de todas las etapas, también en Ideación.
 - El contexto no trae el texto del expediente sino su inventario (`proyectos/domain/inventario.ts`): los
   documentos por categoría con el resumen y los municipios de la ficha de clasificación. Los
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una

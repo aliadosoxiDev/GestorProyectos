@@ -95,6 +95,8 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const encabezado = texto(campo(l.input, "encabezado"));
       return encabezado ? [{ tipo: "busquedaExpediente", consulta: encabezado }] : [];
     }
+    case "revisarDrive":
+      return [{ tipo: "drive", archivo: texto(campo(l.input, "archivo")) }];
     case "queFalta": {
       const pendientes = campo(l.output, "pendientes");
       return [{ tipo: "pendientes", cuantos: Array.isArray(pendientes) ? pendientes.length : null }];
@@ -134,6 +136,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Leyó del expediente ${p.documento}`;
       case "busquedaExpediente":
         return `Buscó en el expediente «${p.consulta}»`;
+      case "drive":
+        return p.archivo ? `Buscó en la carpeta de Drive «${p.archivo}»` : "Revisó la carpeta de Drive";
       case "pendientes":
         return p.cuantos === null
           ? "Revisó qué le falta al proyecto"
@@ -164,6 +168,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
+    contar(["drive"]) > 0 ? "revisión de Drive" : null,
     contar(["validacion"]) > 0 ? "validación" : null,
     contar(["pendientes"]) > 0 ? "revisión de lo pendiente" : null,
   ].filter((p) => p !== null);
