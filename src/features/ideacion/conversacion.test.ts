@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
-import { limpiarOpciones, MAX_OPCIONES, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
+import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES, pideAprobar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
@@ -234,5 +234,19 @@ describe("notaDeEdicion", () => {
 
   it("es null en un mensaje sin edición", () => {
     expect(notaDeEdicion(mensaje("hugo", "Del DANE."))).toBeNull();
+  });
+});
+
+describe("opciones que lanzan algo", () => {
+  it("agrega el botón de idear si Hugo dice que lo pulsen y no lo dejó", () => {
+    expect(conOpcionIdear("Puedes pulsar **Idear** con ese texto.", [])).toMatchObject([{ accion: "idear" }]);
+    const propia = [{ etiqueta: "Idear ya", mensaje: "Con el filtro", accion: "idear" as const }];
+    expect(conOpcionIdear("Pulsa Idear.", propia)).toBe(propia);
+    expect(conOpcionIdear("Todavía falta el cuadro.", [])).toEqual([]);
+  });
+
+  it("reconoce una opción de aprobar, que Hugo no puede hacer", () => {
+    expect(pideAprobar({ etiqueta: "Aprobar y pasar a Estructuración", mensaje: "Aprobamos la idea" })).toBe(true);
+    expect(pideAprobar({ etiqueta: "Quitar la salvedad", mensaje: "Quita la salvedad" })).toBe(false);
   });
 });

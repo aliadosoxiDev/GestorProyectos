@@ -157,6 +157,12 @@ export const operacionFichaSchema = z.discriminatedUnion("operacion", [
     documento: z.string().nullable().describe("Nombre exacto del documento del expediente o de la biblioteca. null si sale de internet."),
     aporta: z.string().describe("Qué dato concreto de la idea sale de esta fuente."),
   }),
+  z.object({
+    operacion: z.literal("corregirFuente"),
+    indice: z.number().int().describe("Posición de la fuente desde 1. No cambia, así que sus citas [n] siguen igual."),
+    titulo: z.string(),
+    aporta: z.string().describe("Qué dato concreto sale de esta fuente y en qué estado está (por ejemplo, borrador sin firmar)."),
+  }),
   z.object({ operacion: z.literal("agregarAlineacion"), instrumento: z.string(), como: z.string() }),
   z.object({ operacion: z.literal("agregarSoporte"), documento: z.string(), expide: z.string(), motivo: z.string() }),
 ]);

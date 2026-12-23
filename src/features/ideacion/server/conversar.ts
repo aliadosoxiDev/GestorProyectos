@@ -25,7 +25,7 @@ import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-preci
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { limpiarOpciones } from "@/features/conversaciones/conversacion";
+import { limpiarOpciones, pideAprobar } from "@/features/conversaciones/conversacion";
 import { textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../domain/edicion";
 import { textoDecisiones } from "../domain/preguntas";
@@ -42,8 +42,27 @@ import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { cifrasCalculadas } from "../domain/cotejo-cifras";
 import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+
+/** Las mismas herramientas, que además anotan las cifras que calculan para que el validador las reconozca. */
+function anotandoCalculos(herramientas: ToolSet, calculadas: Set<string>): ToolSet {
+  return Object.fromEntries(
+    Object.entries(herramientas).map(([toolName, h]) => {
+      const ejecutar = h.execute;
+      if (!ejecutar) return [toolName, h];
+      return [toolName, {
+        ...h,
+        execute: async (...args: Parameters<typeof ejecutar>) => {
+          const output = await ejecutar(...args);
+          for (const c of cifrasCalculadas([{ toolName, output }])) calculadas.add(c);
+          return output;
+        },
+      }];
+    }),
+  ) as ToolSet;
+}
 
 const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
@@ -56,7 +75,7 @@ Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El 
 
 Validar. Después de cambiar cifras, fuentes o la lista de causas, efectos u objetivos, llama a validarFicha una vez, al final. Para cambios de redacción no hace falta. Si el dictamen deja observaciones graves, cuéntaselas al equipo y propón cómo resolverlas.
 
-En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en tu respuesta una lista de botones.
+En "opciones", si hay un siguiente paso claro, ofrece hasta 3 respuestas que el equipo te puede mandar con un clic: elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres. Cada una con "etiqueta", el texto corto del botón, y "mensaje", lo que te manda al tocarlo, completo y con el texto exacto si es una redacción. Si no hay un siguiente paso claro, o si es un ajuste, "opciones" va en null. No repitas en tu respuesta una lista de botones. Aprobar nunca va en "opciones": el equipo aprueba con el botón Aprobar idea.
 
 Buscar y consultar. Puedes leer el expediente, buscar en internet y consultar la biblioteca de Aliados Oxi en cualquier turno, sin rehacer la idea:
 - Para datos del proyecto, busca en el expediente con buscarEnExpediente si no sabes en qué documento está y léelo con leerDocumentoExpediente. Para contar o sumar filas de tablas repetidas usa leerTablasExpediente y calcularTablasExpediente. Cita el documento por su nombre exacto y la página.
@@ -232,6 +251,7 @@ export async function responderEnHilo({
   const biblioteca = documentosConsultables(indice, "chat", proyecto.modalidad).map((d) => d.titulo);
   const urlsBase = [...urlsEnTexto(investigacion), ...perfil.fuentes.flatMap((f) => (f.url ? [f.url] : []))];
 
+  const calculadas = new Set<string>();
   const ficha = herramientasFicha({
     perfil,
     editable,
@@ -250,6 +270,7 @@ export async function responderEnHilo({
         expediente,
         respuestas,
         ronda: 0,
+        calculadas: [...calculadas],
       });
       return dictamen;
     },
@@ -261,11 +282,11 @@ export async function responderEnHilo({
     buscarHilos: memoria.buscarHilos,
     ...web.herramientas,
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
-    calcular: herramientaCalcular,
+    ...anotandoCalculos({ calcular: herramientaCalcular }, calculadas),
     comparar_precios: herramientaCompararPrecios(paginas),
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
-    ...herramientasLecturaExpediente(expediente),
+    ...anotandoCalculos(herramientasLecturaExpediente(expediente), calculadas),
     ...ficha.herramientas,
   };
 
@@ -445,7 +466,7 @@ export async function responderEnHilo({
       tipo: ajuste ? "ajuste" : "respuesta",
       texto,
       ajuste,
-      opciones: limpiarOpciones(salida.opciones),
+      opciones: limpiarOpciones(salida.opciones).filter((o) => !pideAprobar(o)),
       ficha: final.cambios.length > 0 || final.validacion ? { perfil: final.perfil, cambios: final.cambios } : null,
       validacion: final.validacion,
       trabajo,

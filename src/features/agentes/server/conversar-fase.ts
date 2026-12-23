@@ -9,7 +9,7 @@ import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/re
 import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
-import { limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
+import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
@@ -336,7 +336,7 @@ export async function responderEnFase({
 
     return {
       texto,
-      opciones,
+      opciones: puedeIdear ? conOpcionIdear(texto, opciones) : opciones,
       trabajo: { pasos: pasosDeLlamadasFase(llamadas), paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })) },
       accion: accion(),
       medicion: {

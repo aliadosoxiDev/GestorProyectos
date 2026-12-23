@@ -22,6 +22,22 @@ const MAX_ETIQUETA = 60;
  * sin etiquetas repetidas ni demasiado largas para un botón, sin mensajes que
  * no cabrían en el hilo, y a lo sumo `MAX_OPCIONES`.
  */
+/**
+ * Una opción que pide aprobar. Tocarla solo le manda un mensaje a Hugo, que no
+ * puede aprobar: para eso está el botón Aprobar idea.
+ */
+export const pideAprobar = ({ etiqueta }: OpcionHilo) => /^(aprobar|aprobamos|apruebo|aprueba)(?=\s|$)/i.test(etiqueta.trim());
+
+/**
+ * Si Hugo le dice al equipo que pulse Idear y no dejó el botón, se agrega: sin
+ * él, el equipo pegaba el texto en el chat y lo enviaba como mensaje.
+ */
+export function conOpcionIdear(texto: string, opciones: OpcionHilo[]): OpcionHilo[] {
+  if (opciones.some((o) => o.accion === "idear") || !/\b(pulsa|pulsar|toca|usa)\b[^.\n]{0,40}\bidear\b/i.test(texto)) return opciones;
+  const idear: OpcionHilo = { etiqueta: "Idear con lo conversado", mensaje: "Arma la idea con lo que acordamos en este chat.", accion: "idear" };
+  return [idear, ...opciones].slice(0, MAX_OPCIONES);
+}
+
 export function limpiarOpciones(opciones: OpcionHilo[] | null | undefined): OpcionHilo[] {
   const vistas = new Set<string>();
   return (opciones ?? [])

@@ -19,7 +19,7 @@ import { corregirCitasConExpediente } from "@/features/ideacion/server/cotejo-ex
 import { faltaExtraer, sinCopias } from "@/features/ideacion/domain/lectura";
 import { investigarTerritorio } from "@/features/ideacion/server/investigar";
 import { fallasDeForma, normalizarPerfil, revisarForma } from "@/features/ideacion/domain/forma";
-import { dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
+import { convieneCorregir, dictamen, MAX_RONDAS, textoObservaciones } from "@/features/ideacion/domain/validacion";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
@@ -211,7 +211,7 @@ export const idearProyectoFn = inngest.createFunction(
     /** Lo que deja una propuesta para la siguiente: sus notas y lo que consultó. */
     // Una corrida que empezó antes de guardar notas no trae `notas`: esa relee el expediente.
     const lecturaDe = (idea: Idea): LecturaPrevia | null =>
-      idea.notas ? { notas: idea.notas, documentos: idea.leidos.documentos } : null;
+      idea.notas ? { notas: idea.notas, documentos: idea.leidos.documentos, calculadas: idea.calculadas } : null;
 
     /**
      * Una propuesta del ideador. Solo la primera puede traer preguntas en vez
@@ -299,93 +299,107 @@ export const idearProyectoFn = inngest.createFunction(
 
     let validacion: ValidacionIdea | null = null;
     let ronda = 1;
+    // La versión que ya pasó, mientras el ideador corrige sus observaciones medias.
+    let aprobable: { idea: Idea; validacion: ValidacionIdea } | null = null;
 
     for (;;) {
-      const numero = ronda;
-      if (!idea.perfil) throw new Error("El ideador volvió a preguntar en vez de proponer el perfil");
+      try {
+        const numero = ronda;
+        if (!idea.perfil) throw new Error("El ideador volvió a preguntar en vez de proponer el perfil");
 
-      // Un campo mal llenado (un problema que dice «central», una cita sin
-      // fuente) se reescribe con una llamada corta, sin gastar una ronda.
-      const fallas = fallasDeForma(idea.perfil);
-      if (fallas.length > 0) {
-        const conFallas = idea;
-        const reparada = await step.run(`reparar-forma-${numero}`, async () => {
-          const { proyecto } = await insumos();
+        // Un campo mal llenado (un problema que dice «central», una cita sin
+        // fuente) se reescribe con una llamada corta, sin gastar una ronda.
+        const fallas = fallasDeForma(idea.perfil);
+        if (fallas.length > 0) {
+          const conFallas = idea;
+          const reparada = await step.run(`reparar-forma-${numero}`, async () => {
+            const { proyecto } = await insumos();
+            try {
+              const resultado = await repararForma({ proyecto, perfil: conFallas.perfil!, fallas, notas: conFallas.notas, eleccion });
+              return { ...resultado, perfil: normalizarPerfil(resultado.perfil) };
+            } catch (err) {
+              // Si la reparación falla, la revisión de forma devuelve el perfil al ideador como antes.
+              console.warn("idear-proyecto: no se pudo reparar la forma del perfil:", err);
+              return null;
+            } finally {
+              await flushTelemetria();
+            }
+          });
+          if (reparada) {
+            usos.push(reparada.usage);
+            idea = { ...idea, perfil: reparada.perfil };
+          }
+        }
+
+        // Una cifra citada a un documento que no la trae, cuando otro de las
+        // fuentes sí la trae, se corrige por código antes de que la vea el validador.
+        const conCitas = idea;
+        const citas = await step.run(`corregir-citas-${numero}`, async () => {
+          const { documentos } = await insumos();
+          return corregirCitasConExpediente(conCitas.perfil!, documentos);
+        });
+        if (citas.correcciones.length > 0) idea = { ...idea, perfil: citas.perfil };
+        const propuesta = idea;
+
+        const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
+          await avanzar({ estado: "validando" });
+          // Un campo sin contenido real (el nombre del campo, "null") vuelve al
+          // ideador sin gastar el validador: el código lo detecta solo.
+          const forma = revisarForma(propuesta.perfil!);
+          if (forma.length > 0) {
+            // El detalle queda en la traza: sin él no se sabe qué campo falló.
+            const detalle = forma.map((o) => o.detalle).join(" ");
+            const validacion = dictamen({ resumen: `La propuesta tiene campos sin contenido real. ${detalle}`, observaciones: forma });
+            await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
+            return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
+          }
+          const { proyecto, respuestas, documentos } = await insumos();
           try {
-            const resultado = await repararForma({ proyecto, perfil: conFallas.perfil!, fallas, notas: conFallas.notas, eleccion });
-            return { ...resultado, perfil: normalizarPerfil(resultado.perfil) };
+            const resultado = await validarPerfil({
+              proyecto,
+              perfil: propuesta.perfil!,
+              investigacion,
+              documentos: propuesta.leidos.documentos,
+              expediente: documentos,
+              respuestas,
+              ronda: numero,
+              calculadas: propuesta.calculadas,
+            });
+            const { pasa, resumen, observaciones } = resultado.validacion;
+            await anotar({
+              tipo: "validacion",
+              ronda: numero,
+              pasa,
+              resumen,
+              altas: observaciones.filter((o) => o.severidad === "alta").length,
+              observaciones: observaciones.length,
+            });
+            return resultado;
           } catch (err) {
-            // Si la reparación falla, la revisión de forma devuelve el perfil al ideador como antes.
-            console.warn("idear-proyecto: no se pudo reparar la forma del perfil:", err);
-            return null;
+            if (err instanceof ValidacionCortadaError) throw new NonRetriableError(err.message);
+            throw err;
           } finally {
             await flushTelemetria();
           }
         });
-        if (reparada) {
-          usos.push(reparada.usage);
-          idea = { ...idea, perfil: reparada.perfil };
-        }
+
+        validacion = revision.validacion;
+        usos.push(propuesta.usage, revision.usage);
+        if (ronda >= MAX_RONDAS || !convieneCorregir(validacion)) break;
+        if (validacion.pasa) aprobable = { idea, validacion };
+
+        ronda++;
+        idea = await idear(`idear-${ronda}`, ronda, textoObservaciones(validacion), lecturaDe(propuesta));
+      } catch (err) {
+        // Corregir una idea que ya pasaba es una mejora: si falla, se entrega la que pasó.
+        if (!aprobable) throw err;
+        console.warn("idear-proyecto: no se pudo corregir la idea, queda la versión que pasó:", err);
+        ({ idea, validacion } = aprobable);
+        break;
       }
-
-      // Una cifra citada a un documento que no la trae, cuando otro de las
-      // fuentes sí la trae, se corrige por código antes de que la vea el validador.
-      const conCitas = idea;
-      const citas = await step.run(`corregir-citas-${numero}`, async () => {
-        const { documentos } = await insumos();
-        return corregirCitasConExpediente(conCitas.perfil!, documentos);
-      });
-      if (citas.correcciones.length > 0) idea = { ...idea, perfil: citas.perfil };
-      const propuesta = idea;
-
-      const revision: Revision = await step.run(`validar-${numero}`, async (): Promise<Revision> => {
-        await avanzar({ estado: "validando" });
-        // Un campo sin contenido real (el nombre del campo, "null") vuelve al
-        // ideador sin gastar el validador: el código lo detecta solo.
-        const forma = revisarForma(propuesta.perfil!);
-        if (forma.length > 0) {
-          // El detalle queda en la traza: sin él no se sabe qué campo falló.
-          const detalle = forma.map((o) => o.detalle).join(" ");
-          const validacion = dictamen({ resumen: `La propuesta tiene campos sin contenido real. ${detalle}`, observaciones: forma });
-          await anotar({ tipo: "validacion", ronda: numero, pasa: false, resumen: validacion.resumen, altas: forma.length, observaciones: forma.length });
-          return { validacion, usage: { entrada: 0, salida: 0, cacheLectura: 0, cacheEscritura: 0 } };
-        }
-        const { proyecto, respuestas, documentos } = await insumos();
-        try {
-          const resultado = await validarPerfil({
-            proyecto,
-            perfil: propuesta.perfil!,
-            investigacion,
-            documentos: propuesta.leidos.documentos,
-            expediente: documentos,
-            respuestas,
-            ronda: numero,
-          });
-          const { pasa, resumen, observaciones } = resultado.validacion;
-          await anotar({
-            tipo: "validacion",
-            ronda: numero,
-            pasa,
-            resumen,
-            altas: observaciones.filter((o) => o.severidad === "alta").length,
-            observaciones: observaciones.length,
-          });
-          return resultado;
-        } catch (err) {
-          if (err instanceof ValidacionCortadaError) throw new NonRetriableError(err.message);
-          throw err;
-        } finally {
-          await flushTelemetria();
-        }
-      });
-
-      validacion = revision.validacion;
-      usos.push(propuesta.usage, revision.usage);
-      if (validacion.pasa || ronda >= MAX_RONDAS) break;
-
-      ronda++;
-      idea = await idear(`idear-${ronda}`, ronda, textoObservaciones(validacion), lecturaDe(propuesta));
     }
+    // Si la corrección dejó algo grave, vale más la versión que pasaba.
+    if (aprobable && !validacion?.pasa) ({ idea, validacion } = aprobable);
 
     const perfil: PerfilIdea | null = idea.perfil;
     const { modelo, omitidos } = idea;

@@ -143,7 +143,12 @@ const ventana = (texto: string, posicion: number) =>
  * tablas (filas o suma de una columna). `textoDe` devuelve null si el documento no tiene
  * texto o no está en el expediente.
  */
-export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documento: string) => string | null): CifraCotejada[] {
+export function cotejarCifras(
+  citadas: readonly CifraCitada[],
+  textoDe: (documento: string) => string | null,
+  calculadas: readonly string[] = [],
+): CifraCotejada[] {
+  const deCalculo = new Set(calculadas.map(canonica));
   const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras>; totales?: Map<string, string> } | null>();
   const leer = (documento: string) => {
     if (!leidos.has(documento)) {
@@ -174,8 +179,32 @@ export function cotejarCifras(citadas: readonly CifraCitada[], textoDe: (documen
       const total = leido.totales.get(canonica(c.cifra));
       if (total) return { ...c, encontrada: true, en: f, contexto: `No está escrita, sale de calcular la tabla: ${total}.` };
     }
+    if (conTexto && deCalculo.has(canonica(c.cifra))) {
+      return { ...c, encontrada: true, en: c.fuentes[0], contexto: "No está escrita: la calculó una herramienta sobre las tablas del expediente en esta corrida." };
+    }
     return { ...c, encontrada: conTexto ? false : null, en: null, contexto: null };
   });
+}
+
+/** Herramientas que cuentan y suman en código. */
+const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular"]);
+const MAX_CALCULADAS = 300;
+
+/**
+ * Los números que devolvieron las herramientas de cálculo. Una suma sobre un
+ * filtro o un cruce (los estudiantes de las 137 sedes habitables) no está
+ * escrita en ningún documento, y el validador la señalaba como no respaldada.
+ */
+export function cifrasCalculadas(llamadas: readonly { toolName: string; output?: unknown }[]): string[] {
+  const cifras = new Set<string>();
+  const recorrer = (v: unknown) => {
+    if (typeof v === "number") {
+      if (Number.isFinite(v) && canonica(String(v)).length > 1) cifras.add(String(v));
+    } else if (Array.isArray(v)) v.forEach(recorrer);
+    else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => k !== "pagina" && recorrer(x));
+  };
+  for (const l of llamadas) if (CALCULAN.has(l.toolName)) recorrer(l.output);
+  return [...cifras].slice(0, MAX_CALCULADAS);
 }
 
 /** El cotejo como lo lee el validador. Null si no hay cifras citadas a documentos. */

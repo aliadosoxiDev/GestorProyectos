@@ -356,3 +356,23 @@ describe("camposEditados", () => {
     expect(camposEditados(conversacion)).toEqual(["Causa 2", "Resumen", "Efecto 3 (nueva)"]);
   });
 });
+
+describe("corregirFuente", () => {
+  const fuente = { titulo: "Certificado de afectación", url: null, documento: "Certificado.docx", aporta: "Certifica la afectación de 306 sedes" };
+  const perfil = { ...perfilBase, fuentes: [fuente] };
+
+  it("cambia título y aporte sin mover la posición ni el documento, y se puede deshacer", () => {
+    const { perfil: nuevo, cambios } = aplicarOperaciones(
+      perfil,
+      [{ operacion: "corregirFuente", indice: 1, titulo: "Borrador del certificado", aporta: "Borrador sin firmar sobre 306 sedes" }],
+      sinFuentes,
+    );
+    expect(nuevo.fuentes).toEqual([{ ...fuente, titulo: "Borrador del certificado", aporta: "Borrador sin firmar sobre 306 sedes" }]);
+    expect(revertirEdicion(nuevo, cambios).perfil).toEqual(perfil);
+  });
+
+  it("rechaza una posición que no existe", () => {
+    const r = aplicarOperaciones(perfil, [{ operacion: "corregirFuente", indice: 4, titulo: "Otro", aporta: "Otro dato de la idea" }], sinFuentes);
+    expect(r.rechazos).toHaveLength(1);
+  });
+});

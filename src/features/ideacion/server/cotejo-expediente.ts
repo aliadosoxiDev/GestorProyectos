@@ -15,6 +15,7 @@ const clave = (nombre: string) => normalizarNombre(nombre.replace(/\.[a-z0-9]{1,
 export async function cotejoConExpediente(
   perfil: PerfilIdea,
   expediente: readonly { nombre: string; versionId: string }[],
+  calculadas: readonly string[] = [],
 ): Promise<string | null> {
   const porNombre = new Map(expediente.map((d) => [clave(d.nombre), d.versionId]));
   const citadas = cifrasCitadas(perfil).flatMap((c) => {
@@ -24,7 +25,7 @@ export async function cotejoConExpediente(
   if (!citadas.length) return null;
   const ids = [...new Set(citadas.flatMap((c) => c.fuentes.map((f) => porNombre.get(clave(f.documento))!)))];
   const textos = new Map((await textosDeVersiones(ids)).map((t) => [t.versionId, t.texto]));
-  return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null));
+  return textoCotejo(cotejarCifras(citadas, (documento) => textos.get(porNombre.get(clave(documento))!) ?? null, calculadas));
 }
 
 /**

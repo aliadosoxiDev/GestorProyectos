@@ -78,6 +78,7 @@ export type OperacionFicha =
   | { operacion: "cifraPoblacion"; cantidad: number | null; fuente: string | null }
   | { operacion: "costo"; rango: string | null; base: string | null }
   | ({ operacion: "agregarFuente" } & FuenteIdea)
+  | ({ operacion: "corregirFuente"; indice: number } & Pick<FuenteIdea, "titulo" | "aporta">)
   | { operacion: "agregarAlineacion"; instrumento: string; como: string }
   | ({ operacion: "agregarSoporte" } & SoporteIdea);
 
@@ -422,6 +423,31 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
         break;
       }
 
+      case "corregirFuente": {
+        // Solo la descripción: la URL o el documento son la fuente misma, y las citas [n] no se mueven.
+        const antes = resultado.fuentes[op.indice - 1];
+        if (!antes) {
+          rechazar(`La fuente ${op.indice} no existe.`);
+          break;
+        }
+        const despues: FuenteIdea = { ...antes, titulo: op.titulo.trim(), aporta: op.aporta.trim() };
+        if (pareceMarcador(despues.titulo) || fraseVacia(despues.aporta)) {
+          rechazar("La fuente lleva su título y qué dato concreto aporta a la idea.");
+          break;
+        }
+        if (igual(antes, despues)) break;
+        resultado = escribirLista(resultado, "fuentes", resultado.fuentes.map((f, n) => (n === op.indice - 1 ? despues : f)));
+        cambios.push({
+          campo: "fuentes",
+          indice: op.indice,
+          antes: textoDeValor("fuentes", antes),
+          despues: textoDeValor("fuentes", despues),
+          valorAntes: antes,
+          valorDespues: despues,
+        });
+        break;
+      }
+
       case "agregarAlineacion": {
         const registro = { instrumento: op.instrumento.trim(), como: op.como.trim() };
         if (pareceMarcador(registro.instrumento) || fraseVacia(registro.como)) {
@@ -558,6 +584,11 @@ export function revertirEdicion(perfil: PerfilIdea, cambios: CambioPerfil[]): { 
         if (campo === "fuentes") resultado = renumerarCitas(resultado, (n) => (n > posicion ? n + 1 : n));
         resultado = escribirLista(resultado, campo as Lista, [...lista.slice(0, posicion), quitado, ...lista.slice(posicion)]);
       }
+    } else if (Object.hasOwn(LISTAS_DE_REGISTROS, campo)) {
+      const lista = leerLista(resultado, campo as Lista);
+      const posicion = lista.findIndex((v) => igual(v, cambio.valorDespues));
+      if (posicion === -1) continue;
+      resultado = escribirLista(resultado, campo as Lista, lista.map((v, n) => (n === posicion ? cambio.valorAntes : v)));
     } else if (Object.hasOwn(CAMPOS_DE_VALOR, campo)) {
       if (!igual(leerValor(resultado, campo as CampoDeValor), cambio.valorDespues)) continue;
       resultado = escribirValor(resultado, campo as CampoDeValor, cambio.valorAntes);

@@ -25,6 +25,7 @@ import { documentosClave } from "../domain/documentos-clave";
 import { coberturaDeLectura } from "../domain/lectura";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
+import { cifrasCalculadas } from "../domain/cotejo-cifras";
 import { normalizarPreguntas, textoDecisiones } from "../domain/preguntas";
 import { type EleccionModelo } from "@/features/conversaciones/schemas";
 import { perfilIdeaSchema, planteamientoIdeaSchema } from "../schemas";
@@ -63,6 +64,10 @@ Cómo trabajar:
 - Clasificación: respeta lo que el equipo ya eligió. Lo demás propónlo solo con base en la norma. En Reconstrucción, el vínculo con la afectación va en "vinculoEmergencia". En la ordinaria, "vinculoEmergencia" va en null. Si no hay base para un campo, déjalo en null y dilo en la justificación. No propongas la opción de vinculación (Fiducia o Convenio): la elige el contribuyente.
 - La fase: prefactibilidad si todavía hay que hacer estudios y diseños, factibilidad si el proyecto se puede presentar estructurado. En educación, la dotación va directo a factibilidad según el Anexo 1.
 - En "soportes" lista lo que exigirán la modalidad y la línea propuestas (certificados de la entidad, estudios, cotizaciones...) y que no está en lo subido. Di quién lo expide.
+- Un documento en una carpeta de borradores, con "borrador" en el nombre, sin firmar o con espacios por llenar entre corchetes no está expedido. Sirve para saber qué falta, no para acreditar: no escribas que la entidad "certifica" algo con él y ponlo en "soportes" como documento por firmar.
+- La fuente de una causa o de un efecto tiene que decir ese hecho. Una norma que cambia el calendario no prueba que un bien se dañó. Si nada lo prueba, escríbelo sin cita y ponlo en "vacios" con quién lo confirma.
+- Si la investigación o el expediente muestran otro proyecto o una donación con el mismo tipo de bienes en las mismas sedes, dilo en "vacios" con su BPIN o su documento y qué hay que verificar para no duplicar.
+- Si dos documentos dan un dato distinto de lo mismo (cuántas sedes hay, el estado de una sede), dilo en "vacios" con los dos documentos. No escojas uno en silencio.
 - El nombre sigue la regla de la MGA: proceso + objeto + localización ("Dotación de equipos de cómputo para sedes educativas rurales del municipio de...").
 - El costo es un orden de magnitud con su base. Si no hay referencia, déjalo en null.
 - Si te dan indicaciones del equipo, una idea anterior con comentarios o las observaciones del validador, atiéndelas todas y corrige lo que señalan.
@@ -158,7 +163,7 @@ export async function referenciaIdeacion(
 }
 
 /** Lo que deja una lectura del expediente para la siguiente propuesta de la misma ideación. */
-export type LecturaPrevia = { notas: string; documentos: string[] };
+export type LecturaPrevia = { notas: string; documentos: string[]; calculadas?: string[] };
 
 export type EntradaIdeador = {
   proyecto: Proyecto;
@@ -217,6 +222,8 @@ const MAX_PASOS_CONTINUACION = 6;
 const PEDIDO_TRABAJO = `=== CÓMO TRABAJAR ===
 Tienes completos los documentos clave y el inventario del resto del expediente. Antes de proponer, consulta el expediente con las herramientas:
 - Busca cada cifra que vayas a usar (población, sedes, matrícula, equipos, docentes, costos) y léela en su documento. Para totales o conteos de una tabla usa calcularTablasExpediente, no sumes tú. Para saber qué filas de un cuadro están en otro usa cruzarTablasExpediente y anota las que no aparecen.
+- La población beneficiaria casi siempre está en una tabla por sede o por municipio aunque ningún documento traiga el total. Busca una columna de matrícula, estudiantes o habitantes en todas las hojas de cálculo del inventario, no solo en las encuestas. Si el alcance es una parte de las filas, usa cruzarTablasExpediente con esa hoja como cuadro a, la columna en sumarDeA y el cuadro que define el alcance como b, con su filtro. No digas que el dato falta sin haberlo buscado así.
+- Abre los certificados y soportes que vayas a mencionar: pueden ser borradores sin firmar.
 - Cita cada cifra al documento donde la leíste, no a otro que trate el mismo tema.
 - Si dos documentos dan cifras distintas para lo mismo, anota las dos con su documento.
 - Lo que exige la norma lo consultas con buscarEnReferencia y leerReferencia si no está en la biblioteca que recibiste.
@@ -244,6 +251,8 @@ export type ResultadoIdeador = {
   usage: { entrada: number; salida: number; cacheLectura: number; cacheEscritura: number };
   /** Notas del turno de trabajo, acumuladas con las de la lectura previa. Las retoma la siguiente propuesta. */
   notas: string;
+  /** Cifras que calcularon las herramientas, acumuladas. Falta en las corridas de antes de guardarlas. */
+  calculadas?: string[];
   /** Cómo se hizo la ronda, para medirla: pasos y llamadas por herramienta. Va en la salida del paso de Inngest, así que es chica. */
   medicion: { pasos: number; herramientas: Record<string, number> };
 };
@@ -289,7 +298,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
   if (observaciones) cierre.push(`=== OBSERVACIONES DEL VALIDADOR A TU PROPUESTA ANTERIOR ===\n${observaciones}`);
   if (previo) cierre.push(`=== TUS NOTAS DE TRABAJO DE LA LECTURA ANTERIOR ===\n${previo.notas}`);
   const pedido = observaciones
-    ? "Propón el perfil corregido."
+    ? "Propón el perfil corregido. Atiende cada observación: lo que se resuelve con el expediente, la norma o la redacción, corrígelo en el texto. Lo que depende de un tercero va en vacios o en soportes, con quién lo entrega. No cambies el alcance, las cifras del equipo ni lo que ya estaba bien."
     : anterior
       ? "Propón el perfil ajustado: cambia lo que pide el equipo y lo que ese cambio arrastra, y deja el resto de la idea anterior igual."
       : puedePreguntar
@@ -421,6 +430,7 @@ export async function idearPerfil(entrada: EntradaIdeador): Promise<ResultadoIde
           referencia: [...new Set(referencia.titulos)],
         },
         notas,
+        calculadas: [...new Set([...(previo?.calculadas ?? []), ...cifrasCalculadas(llamadas)])],
         usage: {
           entrada: suma((u) => u.inputTokens),
           salida: suma((u) => u.outputTokens),

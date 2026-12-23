@@ -77,6 +77,21 @@ Se repitió el turno del alcance con los mensajes reales:
 Sigue sin ser perfecto: en 2 de las últimas 6 respuestas Hugo no nombró las 10 sedes. El dato está en
 el resultado de la herramienta.
 
+## Lo que el equipo tuvo que dictar después
+
+La idea pasó el validador en la primera versión, con solo observaciones medias, y se entregó sin
+corregirlas: el ideador solo corregía si había una grave. El equipo dictó en el chat la matrícula, los
+soportes, los vacíos y el proyecto parecido que la propia investigación había encontrado.
+
+Ahora las observaciones medias también lanzan la corrección, el código señala las secciones vacías y
+el ideador tiene reglas sobre borradores, matrícula, documentos que se contradicen y duplicidad. Se
+repitió la ideación dos veces con DeepSeek y los mismos mensajes: las dos llegaron solas a los 14.995
+estudiantes, con 11 y 15 soportes, y trataron los certificados como borradores. La corrección suma
+unos dos minutos.
+
+Ninguna de las dos señaló las 13 sedes verdes que la matriz departamental tiene con otro concepto, y en
+una el BPIN del proyecto parecido no quedó entre los datos por confirmar.
+
 ## Cómo detectarlo otra vez
 
 - Respuestas de `conversar-ideacion` con "llegó cortado" o "súbelo al expediente".

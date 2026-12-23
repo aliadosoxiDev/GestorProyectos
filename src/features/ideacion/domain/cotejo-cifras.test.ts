@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "../../../../test/fixtures/perfil-idea";
-import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "./cotejo-cifras";
+import { cifrasCalculadas, cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "./cotejo-cifras";
 
 const perfil: PerfilIdea = {
   ...perfilBase,
@@ -129,5 +129,18 @@ describe("corregirCitas", () => {
   it("toma las citas pegadas como una sola", () => {
     const entrada = { ...perfilBase, fuentes, problema: "Hay 306 sedes y 308 puntos [2][1]." };
     expect(corregirCitas(entrada, textoDe).correcciones).toEqual([]);
+  });
+});
+
+describe("cifrasCalculadas", () => {
+  it("reconoce una suma que hizo una herramienta y no está escrita en el documento", () => {
+    const calculadas = cifrasCalculadas([
+      { toolName: "cruzarTablasExpediente", output: { cruzan: { filas: 137, sumas: { MATRICULA: 14995 } } } },
+      { toolName: "leerTablasExpediente", output: { filas: 777 } },
+    ]);
+    expect(calculadas).toEqual(["137", "14995"]);
+    const citada = [{ campo: "resumen", cifra: "14.995", fuentes: [{ fuente: 1, documento: "Matriz.xlsx" }], frase: "14.995 estudiantes" }];
+    expect(cotejarCifras(citada, () => "Sede | Matrícula", calculadas)[0]).toMatchObject({ encontrada: true });
+    expect(cotejarCifras(citada, () => "Sede | Matrícula")[0]).toMatchObject({ encontrada: false });
   });
 });

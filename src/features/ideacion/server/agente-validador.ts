@@ -6,7 +6,7 @@ import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente 
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { textoDecisiones } from "../domain/preguntas";
 import { salidaValidadorSchema } from "../schemas";
-import { dictamen } from "../domain/validacion";
+import { dictamen, seccionesVacias } from "../domain/validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
 import type { Investigacion } from "./investigar";
@@ -24,7 +24,7 @@ Revisa, en este orden:
 - territorio: si el equipo eligió la modalidad, no la discutas: revisa que la idea la sostenga. En Reconstrucción, que el problema parta de lo que la emergencia afectó, que la alternativa lo restablezca o lo reponga, que "vinculoEmergencia" explique la relación y que "soportes" pida la acreditación de la afectación que falte. Si la modalidad la propuso la idea, revisa que corresponda a la necesidad: en Reconstrucción, la necesidad es consecuencia de una afectación de la emergencia y el proyecto la repara o restablece el servicio, y una necesidad estructural no lo es solo porque hubo una emergencia. En la ordinaria, el municipio es ZOMAC o PDET, o la idea declara que su elegibilidad queda por sustentar con el Anexo 3 del Manual Operativo. Si un municipio es ZOMAC o PDET lo dice solo la tabla ZOMAC y PDET que recibes, nunca tu memoria: si la idea afirma una clasificación que la tabla contradice, es un dato inventado de severidad alta. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
 - clasificacion: la línea de inversión, el tipo de intervención, la tipología y la fase corresponden a lo que se propone hacer, según el Anexo 1 y el manual. Respeta lo que el equipo ya eligió en la ficha: si choca con la idea, señálalo.
 - evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación, en los documentos o en la tabla ZOMAC y PDET, está marcado en el texto con su cita [1], [2] hacia la posición correspondiente de "fuentes", y esa fuente dice lo que la idea le atribuye. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta. Si recibes el cotejo automático de cifras, úsalo: una cifra citada a un documento que no aparece en su texto extraído no está respaldada, salvo que el contexto muestre que es una conversión o un redondeo legítimo de otra cifra del documento. Si aparece, revisa con el contexto que el documento dice lo que la idea le atribuye (la misma unidad, el mismo municipio, el mismo año).
-- soportes: la lista de soportes incluye lo que la norma pide para esa modalidad y esa línea.
+- soportes: la lista de soportes incluye lo que la norma pide para esa modalidad y esa línea. Un certificado en borrador, sin firmar o con espacios por llenar no está expedido: la idea lo pide como soporte y no lo usa como acreditación.
 - alcance: Obras por Impuestos puede financiarlo (obra, dotación u obra con dotación, no funcionamiento ni subsidios) y el costo estimado es razonable para lo que se propone.
 
 Severidad alta solo si la idea no puede seguir así: dato inventado, territorio o línea no elegible, problema mal planteado o alternativa que no resuelve el problema. Un dato que falta y está declarado en "vacios" o en "soportes" no es alto, tampoco las cifras del expediente que no cuadran entre sí si la idea las declara: son tareas para estructuración. No repitas una observación con otras palabras. Si la idea está lista, no inventes observaciones.
@@ -48,6 +48,12 @@ export class ValidacionCortadaError extends Error {
   }
 }
 
+/** Las del modelo más las secciones vacías que no haya señalado ya. */
+function conSeccionesVacias(observaciones: ObservacionIdea[], perfil: PerfilIdea): ObservacionIdea[] {
+  const nuevas = seccionesVacias(perfil).filter((v) => v.aspecto !== "soportes" || !observaciones.some((o) => o.aspecto === "soportes" && o.severidad !== "baja"));
+  return [...observaciones, ...nuevas];
+}
+
 export async function validarPerfil({
   proyecto,
   perfil,
@@ -56,6 +62,7 @@ export async function validarPerfil({
   expediente = [],
   respuestas,
   ronda,
+  calculadas = [],
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
@@ -67,10 +74,12 @@ export async function validarPerfil({
   /** Decisiones del equipo ante las preguntas de Hugo. */
   respuestas: RespuestaIdea[];
   ronda: number;
+  /** Cifras que devolvieron las herramientas de cálculo: no están escritas en ningún documento. */
+  calculadas?: readonly string[];
 }) {
   // El validador lee la sección del Anexo 1 de la línea que propuso la idea.
   const presupuesto = await presupuestoExpediente();
-  const cotejo = await cotejoConExpediente(perfil, expediente);
+  const cotejo = await cotejoConExpediente(perfil, expediente, calculadas);
   const referencia = await referenciaIdeacion(
     { ...proyecto, modalidad: proyecto.modalidad ?? perfil.clasificacion.modalidad },
     proyecto.lineaInversion ?? perfil.clasificacion.lineaInversion,
@@ -121,7 +130,7 @@ export async function validarPerfil({
       return {
         validacion: dictamen({
           resumen: resultado.output.resumen,
-          observaciones: resultado.output.observaciones satisfies ObservacionIdea[],
+          observaciones: conSeccionesVacias(resultado.output.observaciones, perfil),
         }),
         usage: {
           entrada: resultado.totalUsage.inputTokens ?? 0,

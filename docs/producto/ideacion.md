@@ -110,9 +110,13 @@ se pasa a Estructuración.
      Coteja hasta 40 cifras, las más largas primero, y solo lee de Postgres los documentos
      citados. El código decide si pasa: no pasa si hay una observación de severidad alta
      (`features/ideacion/domain/validacion.ts`).
-   - Si no pasa, el ideador corrige con las observaciones y el validador revisa otra vez. Son a
-     lo sumo dos versiones (`MAX_RONDAS`). Si la segunda tampoco pasa, llega a revisión con las
-     observaciones a la vista.
+     También acepta una cifra que calculó una herramienta en la corrida (una suma sobre un cruce).
+     El código agrega observaciones medias si los soportes o la alineación llegan vacíos, o si
+     falta la población o el costo y no hay datos por confirmar (`seccionesVacias`).
+   - Si no pasa, o si pasa con observaciones medias (`convieneCorregir`), el ideador corrige con
+     las observaciones y el validador revisa otra vez. Son a lo sumo dos versiones (`MAX_RONDAS`).
+     Si la primera pasaba y la corrección falla o deja algo grave, se entrega la primera. Si
+     ninguna pasa, llega a revisión con las observaciones a la vista.
 3. La persona **aprueba** la idea (con una nota opcional, lo que haya escrito) o **pide ajustes**
    escribiéndole a Hugo lo que debe cambiar. Una ideación basada en otra no vuelve a buscar en
    internet: reusa el informe de la idea en que se basa. Tampoco pregunta, y el ideador cambia lo
@@ -219,7 +223,7 @@ escritura, y solo si la idea sigue en revisión.
   campo de texto de `CAMPOS_EDITABLES` (o un elemento de una lista por su posición), agregar o
   quitar causas, efectos, objetivos específicos, productos y datos por confirmar
   (`LISTAS_DE_TEXTO`), poner o quitar la cifra de población con su fuente y el costo estimado con su
-  base, y agregar o quitar fuentes, alineación con planes y soportes. El código revisa cada operación
+  base, y agregar o quitar fuentes, alineación con planes y soportes, y corregir el texto de una fuente sin mover sus citas. El código revisa cada operación
   contra la plantilla (`aplicarOperaciones` en `features/ideacion/domain/edicion.ts`): texto con contenido
   real, listas dentro de sus topes (de 2 a 5 causas y efectos, por ejemplo), sin repetidos, y cada
   cifra o fuente atada a una URL de la investigación, del perfil o de las búsquedas del turno, o al

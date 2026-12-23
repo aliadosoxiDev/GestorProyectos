@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObservacionIdea } from "@/db/schema";
-import { dictamen, textoObservaciones } from "./validacion";
+import { perfilBase } from "@test/fixtures/perfil-idea";
+import { convieneCorregir, dictamen, seccionesVacias, textoObservaciones } from "./validacion";
 
 const observacion = (severidad: ObservacionIdea["severidad"]): ObservacionIdea => ({
   aspecto: "evidencia",
@@ -29,4 +30,30 @@ describe("textoObservaciones", () => {
     expect(texto).toContain("Falta evidencia.");
     expect(texto).toContain("[alta] evidencia: La cifra de matrícula no tiene fuente. Qué cambiar: Cita el SIMAT");
   });
+});
+
+describe("convieneCorregir", () => {
+  it("corrige con observaciones medias aunque pase, y no con solo bajas", () => {
+    const media = dictamen({ resumen: "", observaciones: [observacion("media")] });
+    expect(media.pasa).toBe(true);
+    expect(convieneCorregir(media)).toBe(true);
+    expect(convieneCorregir(dictamen({ resumen: "", observaciones: [observacion("baja")] }))).toBe(false);
+  });
+});
+
+describe("seccionesVacias", () => {
+  const completo = {
+    ...perfilBase,
+    soportes: [{ documento: "Certificado de afectación", expide: "Gobernación", motivo: "Anexo 1" }],
+    alineacion: [{ instrumento: "Plan departamental", como: "Dimensión social" }],
+    vacios: ["Matrícula por confirmar con la Secretaría"],
+  };
+
+  it("señala soportes, alineación y datos por confirmar vacíos, sin impedir que pase", () => {
+    const observaciones = seccionesVacias({ ...completo, soportes: [], alineacion: [], vacios: [], costoEstimado: { rango: "Por determinar en estructuración", base: "Sin cotizaciones" } });
+    expect(observaciones.map((o) => o.aspecto)).toEqual(["soportes", "coherencia", "evidencia"]);
+    expect(dictamen({ resumen: "", observaciones }).pasa).toBe(true);
+  });
+
+  it("no señala nada si están completas", () => expect(seccionesVacias(completo)).toEqual([]));
 });

@@ -479,6 +479,12 @@ export function AgenteIdeacion({
               </p>
             )}
 
+            {modo === "idear" && texto.trim().length > 200 && (
+              <p className={cn("px-1 text-[11px] text-slate-600 dark:text-slate-300", hero && "order-4 text-center")}>
+                Enviar solo le escribe a Hugo. Para armar la idea con este texto, pulsa «{textoIdear}».
+              </p>
+            )}
+
             {error && <ErrorAgente>{error}</ErrorAgente>}
 
             <div className={cn(hero && "order-2")}>
