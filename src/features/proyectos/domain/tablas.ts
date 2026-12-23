@@ -45,6 +45,18 @@ const MARCA_PAGINA = /^\[Página (\d+)\]\s*$/;
 /** La nota que deja el extractor bajo una hoja de más de 5.000 filas. */
 const HOJA_RECORTADA = /^\[Hoja recortada/;
 
+/**
+ * Si la primera fila es un título sobre el encabezado y no el encabezado: una
+ * celda combinada (`|  |  | PROPUESTA DE SERVICIO`) encima de la fila con los
+ * nombres. La tabla quedaba sin columnas y no se podía sumar ni cruzar.
+ */
+function esFilaDeTitulo([primera, segunda]: readonly string[]): boolean {
+  if (!primera || !segunda) return false;
+  const [arriba, abajo] = [celdas(primera), celdas(segunda)];
+  const llenas = abajo.filter(Boolean);
+  return arriba.filter(Boolean).length === 1 && arriba.length > 2 && llenas.length > 2 && llenas.every((c) => !/^[\d.,$%\s-]+$/.test(c));
+}
+
 /** Una tabla del texto, con la página donde empieza. */
 type TablaCruda = { pagina: number | null; titulo: string; filas: string[]; recortada: boolean };
 
@@ -96,9 +108,10 @@ function* tablasDe(texto: string): Generator<TablaCruda> {
     const siguientes = lineas.slice(i, i + 3).map((l) => l.trim());
     const recortada = siguientes.some((l) => HOJA_RECORTADA.test(l));
     i--;
+    const utiles = filas.filter(conContenido);
+    while (esFilaDeTitulo(utiles)) previas.push(celdas(utiles.shift()!).filter(Boolean).join(" "));
     const titulo = previas.join("\n").slice(-MAX_TITULO);
     previas = [];
-    const utiles = filas.filter(conContenido);
     if (utiles.length) yield { pagina: inicio, titulo, filas: utiles, recortada };
   }
 }

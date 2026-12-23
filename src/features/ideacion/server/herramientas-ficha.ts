@@ -58,7 +58,7 @@ export function herramientasFicha({
     description:
       "Cambia la ficha de la idea sin rehacerla. Recibe una lista de operaciones que se aplican en orden: " +
       "reescribir un campo de texto (o un elemento de una lista por su posición), agregar o quitar causas, efectos, objetivos específicos, productos o datos por confirmar (vacios), " +
-      "poner o quitar la cifra de población con su fuente, el costo estimado con su base, agregar o quitar fuentes, alineación con planes y soportes, y corregir el título o lo que aporta una fuente sin mover su posición (corregirFuente). " +
+      "poner o quitar la cifra de población con su fuente, el costo estimado con su base, agregar o quitar fuentes, alineación con planes y soportes, y corregir el título, el archivo o lo que aporta una fuente sin mover su posición (corregirFuente). " +
       "Cada cifra va con su fuente: una URL de la investigación o de tus búsquedas, o el nombre exacto de un documento del expediente o de la biblioteca, y su cita [n] junto al dato en el texto según su posición desde 1 en fuentes (agrégala antes con agregarFuente si no está; nunca pongas [n] en nombre ni en localizacion). " +
       "Devuelve lo aplicado, lo rechazado con su motivo (corrígelo y vuelve a llamar) y avisos de lo que el cambio arrastra. " +
       "Las posiciones de una lista cambian al agregar o quitar: usa las que devuelve la llamada.",
@@ -107,7 +107,7 @@ export function herramientasFicha({
       const dictamen = await validar(borrador);
       validacion = { dictamen, cambiosRevisados: cambios.length };
       perfilValidado = borrador;
-      return { pasa: dictamen.pasa, veredicto: textoVeredicto(dictamen), dictamen: textoObservaciones(dictamen) };
+      return { pasa: dictamen.pasa, veredicto: textoVeredicto(dictamen), dictamen: textoObservaciones(dictamen), siguiente: "Cuenta el dictamen y propón los arreglos. No cambies la ficha por estas observaciones si el equipo no pidió corregirlas." };
     },
   });
 

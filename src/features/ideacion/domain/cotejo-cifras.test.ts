@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { perfilBase } from "../../../../test/fixtures/perfil-idea";
-import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo } from "./cotejo-cifras";
+import { cifrasCitadas, corregirCitas, cotejarCifras, textoCotejo, textoSinCotejar } from "./cotejo-cifras";
 
 const perfil: PerfilIdea = {
   ...perfilBase,
@@ -129,5 +129,15 @@ describe("corregirCitas", () => {
   it("toma las citas pegadas como una sola", () => {
     const entrada = { ...perfilBase, fuentes, problema: "Hay 306 sedes y 308 puntos [2][1]." };
     expect(corregirCitas(entrada, textoDe).correcciones).toEqual([]);
+  });
+});
+
+describe("textoSinCotejar", () => {
+  it("dice sobre qué documento se calculó una cifra citada a otra fuente", () => {
+    const citada = (cifra: string) => ({ campo: "resumen", cifra, fuentes: [{ fuente: 6, documento: "Certificado en borrador" }], frase: "" });
+    const calculo = { herramienta: "calcularTablasExpediente", operacion: "{}", documentos: ["Anexo A.xlsx"], versiones: [], cifras: ["14995"] };
+    const texto = textoSinCotejar([citada("14.995"), citada("306")], [calculo]);
+    expect(texto).toContain("- [6] Certificado en borrador: 14.995 (la calculó calcularTablasExpediente sobre Anexo A.xlsx), 306");
+    expect(textoSinCotejar([])).toBeNull();
   });
 });

@@ -73,9 +73,9 @@ describe("textoVeredicto", () => {
 
 describe("observacionesDeRevision", () => {
   const perfil = { ...perfilBase, causas: ["Mobiliario insuficiente", "Sin inventario"], efectos: ["Sedes sin mobiliario", "Menor permanencia"], objetivosEspecificos: ["Dotar"] };
-  const bien = { problema: null, sugerencia: null };
+  const bien = { razon: "", sugerencia: null };
   const causa = { etiqueta: "C1", esDirecta: true, objetivo: "O1", ...bien };
-  const efecto = { etiqueta: "E2", esConsecuencia: true, repiteCausa: null, ...bien };
+  const efecto = { etiqueta: "E2", esConsecuencia: true, repite: false, repiteCausa: "ninguna", ...bien };
 
   it("no observa los elementos que cumplen ni etiquetas que no existen", () => {
     expect(observacionesDeRevision({ causas: [causa, { ...causa, etiqueta: "C9", esDirecta: false }], efectos: [efecto] }, perfil)).toEqual([]);
@@ -84,8 +84,8 @@ describe("observacionesDeRevision", () => {
   it("observa la causa indirecta, la que no tiene objetivo y el efecto que repite una causa o no es consecuencia", () => {
     const observaciones = observacionesDeRevision(
       {
-        causas: [{ ...causa, objetivo: null }, { ...causa, etiqueta: "C2", esDirecta: false, problema: "El proyecto no entrega el inventario." }],
-        efectos: [{ ...efecto, etiqueta: "E1", repiteCausa: "C1" }, { ...efecto, esConsecuencia: false }],
+        causas: [{ ...causa, objetivo: "ninguno" }, { ...causa, etiqueta: "C2", esDirecta: false, razon: "El proyecto no entrega el inventario." }],
+        efectos: [{ ...efecto, etiqueta: "E1", repite: true, repiteCausa: "C1" }, { ...efecto, esConsecuencia: false }],
       },
       perfil,
     );
@@ -97,12 +97,26 @@ describe("observacionesDeRevision", () => {
     ]);
     expect(observaciones.every((o) => o.severidad === "media" && o.sugerencia)).toBe(true);
   });
+
+  it("no marca un efecto si el modelo dice que no repite aunque nombre una causa", () => {
+    expect(observacionesDeRevision({ causas: [], efectos: [{ ...efecto, repiteCausa: "C1" }] }, perfil)).toEqual([]);
+  });
 });
 
 describe("textoElementos y sinRepetirRevision", () => {
   it("numera los elementos desde 1", () => {
     const texto = textoElementos({ ...perfilBase, causas: ["A", "B"] });
     expect(texto).toContain("C1: A\nC2: B\nE1:");
+  });
+
+  it("avisa del efecto escrito con las palabras de una causa", () => {
+    const texto = textoElementos({
+      ...perfilBase,
+      causas: ["Sedes sin mobiliario suficiente para la matrícula que reciben, en las que absorben estudiantes de sedes no habitables"],
+      efectos: ["Sobrecarga de las sedes habitables que absorben matrícula desplazada sin mobiliario", "Pérdida de horas de clase y menor permanencia escolar"],
+    });
+    expect(texto).toContain("E1 usa casi las mismas palabras que C1");
+    expect(texto).not.toContain("E2 usa");
   });
 
   it("quita la observación que repite un elemento ya observado, pero no una alta ni otra", () => {

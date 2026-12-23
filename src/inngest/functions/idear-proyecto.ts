@@ -342,7 +342,7 @@ export const idearProyectoFn = inngest.createFunction(
           const { documentos } = await insumos();
           return corregirCitasConExpediente(conCitas.perfil!, documentos);
         });
-        if (citas.correcciones.length > 0) idea = { ...idea, perfil: citas.perfil };
+        idea = { ...idea, perfil: citas.perfil };
         const propuesta = idea;
 
         const revisada = ultimaRevisada;

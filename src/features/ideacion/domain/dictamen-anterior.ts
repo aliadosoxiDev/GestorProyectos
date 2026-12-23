@@ -29,7 +29,7 @@ export function cambiosEntre(antes: PerfilIdea, ahora: PerfilIdea): string[] {
 }
 
 /** Las observaciones del modelo en el dictamen anterior. Las del código se calculan de nuevo en cada revisión. */
-const porSeguir = (anterior: DictamenAnterior | null) => anterior?.validacion.observaciones.filter((o) => o.origen !== "codigo") ?? [];
+export const porSeguir = (anterior: DictamenAnterior | null) => anterior?.validacion.observaciones.filter((o) => o.origen !== "codigo") ?? [];
 
 /**
  * Las observaciones anteriores que siguen en pie, tal como estaban. Se conserva

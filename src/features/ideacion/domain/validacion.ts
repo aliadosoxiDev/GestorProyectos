@@ -79,10 +79,10 @@ export function observacionesDeRevision({ causas, efectos }: RevisionElementos, 
       }),
     ),
   ];
-  const media = (aspecto: string, que: string, r: { problema: string | null; sugerencia: string | null }, sugerencia: string): ObservacionIdea => ({
+  const media = (aspecto: string, que: string, r: { razon: string; sugerencia: string | null }, sugerencia: string): ObservacionIdea => ({
     aspecto,
     severidad: "media",
-    detalle: [que, r.problema?.trim()].filter(Boolean).join(" "),
+    detalle: [que, r.razon.trim()].filter(Boolean).join(" "),
     sugerencia: r.sugerencia?.trim() || sugerencia,
     origen: "codigo",
   });
@@ -90,11 +90,11 @@ export function observacionesDeRevision({ causas, efectos }: RevisionElementos, 
   return [
     ...revisados(causas, "C", perfil.causas).flatMap(([n, c]) => {
       if (!c.esDirecta) return [media("problema", `La causa ${n} no es una causa directa del problema.`, c, "Inclúyela dentro de la causa directa que explica o quítala.")];
-      if (c.objetivo !== null) return [];
+      if (c.objetivo !== "ninguno") return [];
       return [media("coherencia", `Ningún objetivo específico ataca la causa ${n}.`, c, "Agrega el objetivo específico que la ataca o quita la causa si el proyecto no la atiende.")];
     }),
     ...revisados(efectos, "E", perfil.efectos).flatMap(([n, e]) => {
-      const causa = e.repiteCausa === null ? null : numeroDeEtiqueta(e.repiteCausa, "C");
+      const causa = e.repite ? numeroDeEtiqueta(e.repiteCausa, "C") : null;
       if (causa !== null && perfil.causas[causa - 1] !== undefined) {
         return [media("problema", `El efecto ${n} repite la causa ${causa}.`, e, "Cámbialo por lo que esa causa termina produciendo en la población, o quítalo.")];
       }
@@ -102,6 +102,24 @@ export function observacionesDeRevision({ causas, efectos }: RevisionElementos, 
       return [media("problema", `El efecto ${n} no es una consecuencia del problema.`, e, "Cámbialo por lo que el problema le produce a la población o al territorio, o quítalo.")];
     }),
   ];
+}
+
+/** Desde qué parte de sus palabras en común un efecto y una causa pueden ser el mismo hecho. */
+const PARECIDO = 0.6;
+const palabrasDe = (texto: string) =>
+  new Set(texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().match(/[a-z]{4,}/g) ?? []);
+
+/** Los efectos escritos casi con las palabras de una causa, para que el validador los mire: decide él. */
+function avisosDeParecido({ causas, efectos }: PerfilIdea): string[] {
+  return efectos.flatMap((efecto, i) => {
+    const suyas = [...palabrasDe(efecto)];
+    if (suyas.length < 4) return [];
+    const parecida = causas.findIndex((c) => {
+      const deCausa = palabrasDe(c);
+      return suyas.filter((p) => deCausa.has(p)).length / suyas.length >= PARECIDO;
+    });
+    return parecida === -1 ? [] : [`E${i + 1} usa casi las mismas palabras que C${parecida + 1}: revisa si cuentan el mismo hecho.`];
+  });
 }
 
 /** Las causas, los efectos y los objetivos con su etiqueta: con posiciones numéricas el modelo contaba desde 0. */
@@ -112,6 +130,7 @@ export function textoElementos(perfil: PerfilIdea): string {
     ...lista("C", perfil.causas),
     ...lista("E", perfil.efectos),
     ...lista("O", perfil.objetivosEspecificos),
+    ...avisosDeParecido(perfil),
   ].join("\n");
 }
 

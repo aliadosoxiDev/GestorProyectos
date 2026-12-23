@@ -148,8 +148,7 @@ export function cotejarCifras(
   textoDe: (documento: string) => string | null,
   calculos: readonly CalculoIdea[] = [],
 ): CifraCotejada[] {
-  // De una cifra que salió de varias cuentas queda la más reciente.
-  const deCalculo = new Map(calculos.flatMap((c) => c.cifras.map((cifra) => [canonica(cifra), c] as const)));
+  const deCalculo = cuentasPorCifra(calculos);
   const leidos = new Map<string, { texto: string; indice: ReturnType<typeof indiceDeCifras>; totales?: Map<string, string> } | null>();
   const leer = (documento: string) => {
     if (!leidos.has(documento)) {
@@ -201,6 +200,27 @@ export function textoCotejo(cotejadas: readonly CifraCotejada[]): string | null 
     return `${base} aparece${varios ? ` en [${c.en!.fuente}]` : ""}. Contexto: "${c.contexto}"`;
   });
   return `=== COTEJO AUTOMÁTICO DE CIFRAS CON LOS DOCUMENTOS ===\n${lineas.join("\n")}`;
+}
+
+/** De qué cuenta salió cada cifra. De una que salió de varias queda la más reciente. */
+const cuentasPorCifra = (calculos: readonly CalculoIdea[]) =>
+  new Map(calculos.flatMap((c) => c.cifras.map((cifra) => [canonica(cifra), c] as const)));
+
+/**
+ * Las cifras que no se pudieron cotejar porque su fuente no es un archivo del
+ * expediente. Si una salió de una cuenta se dice sobre qué documento: la
+ * cifra está bien y lo que falla es la cita. Null si no hay.
+ */
+export function textoSinCotejar(citadas: readonly CifraCitada[], calculos: readonly CalculoIdea[] = []): string | null {
+  if (!citadas.length) return null;
+  const cuentas = cuentasPorCifra(calculos);
+  const conCuenta = ({ cifra }: CifraCitada) => {
+    const cuenta = cuentas.get(canonica(cifra));
+    return cuenta?.documentos.length ? `${cifra} (la calculó ${cuenta.herramienta} sobre ${cuenta.documentos.join(", ")})` : cifra;
+  };
+  const porFuente = Map.groupBy(citadas, (c) => c.fuentes.map((f) => `[${f.fuente}] ${f.documento}`).join(" y "));
+  const lineas = [...porFuente].map(([fuente, cs]) => `- ${fuente}: ${cs.map(conCuenta).join(", ")}`);
+  return `=== CIFRAS SIN COTEJAR: SU FUENTE NO ES UN ARCHIVO DEL EXPEDIENTE ===\n${lineas.join("\n")}`;
 }
 
 /** Una cita que se cambió porque sus cifras no estaban en el documento citado. */

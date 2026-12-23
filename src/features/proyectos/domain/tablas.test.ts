@@ -119,3 +119,19 @@ describe("tablas partidas", () => {
     expect(tablasCon(hoja, "equipos")[0].tabla).toContain("Hoja recortada al extraer");
   });
 });
+
+describe("una fila de título sobre el encabezado", () => {
+  const hoja = [" |  |  | PROPUESTA DE SERVICIO", "MUNICIPIO | SEDE | MATRICULA | CONCEPTO", "APIA | SE LA NUBIA | 26 | HABILITABLE", "APIA | SE PAVERO | 23 | HABILITABLE"].join("\n");
+
+  it("usa la fila de los nombres como encabezado y deja el título aparte", () => {
+    const [tabla] = tablasEnCeldas(hoja, "MATRICULA");
+    expect(tabla.columnas).toEqual(["MUNICIPIO", "SEDE", "MATRICULA", "CONCEPTO"]);
+    expect(tabla.filas).toHaveLength(2);
+    expect(tabla.titulo).toContain("PROPUESTA DE SERVICIO");
+  });
+
+  it("no toma una fila de datos por encabezado", () => {
+    const [tabla] = tablasEnCeldas([" |  |  | TOTAL", "APIA | SE LA NUBIA | 26 | 3"].join("\n"), "TOTAL");
+    expect(tabla.filas).toHaveLength(1);
+  });
+});

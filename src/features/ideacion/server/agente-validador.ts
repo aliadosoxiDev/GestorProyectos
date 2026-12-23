@@ -1,12 +1,12 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
-import { generateText, Output } from "ai";
+import { generateText, NoObjectGeneratedError, Output, type ModelMessage } from "ai";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea, Proyecto, RespuestaIdea } from "@/db/schema";
 import { modelo, muestreoDeterminista, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import { textoDecisiones } from "../domain/preguntas";
-import { salidaValidadorSchema } from "../schemas";
-import { observacionesQueSiguen, textoDictamenAnterior, type DictamenAnterior } from "../domain/dictamen-anterior";
+import { enLista, salidaValidadorSchema } from "../schemas";
+import { observacionesQueSiguen, porSeguir, textoDictamenAnterior, type DictamenAnterior } from "../domain/dictamen-anterior";
 import { dictamen, observacionesDeRevision, seccionesVacias, sinRepetirRevision, textoElementos } from "../domain/validacion";
 import { referenciaIdeacion, textoInvestigacion } from "./agente-ideador";
 import { TERRITORIOS_OXI, textoFicha } from "./ficha";
@@ -19,16 +19,16 @@ Las decisiones del equipo (en la ficha o al responder las preguntas de Hugo) son
 
 Cada sugerencia es una solución concreta que el ideador o el equipo pueden aplicar: qué cambiar en el texto, qué documento conseguir y quién lo expide. No describas solo el problema.
 
-Empieza por "revision": pasa por todas las causas y todos los efectos, uno por uno y con su etiqueta, y contesta cada pregunta con las reglas de "problema" y "coherencia". El código convierte en observación cada elemento que falle, así que no lo repitas en "observaciones", salvo que sea de severidad alta. En lo que escribas nombra los elementos con palabras (la causa 1, el efecto 4), no con la etiqueta.
+Empieza por "revision": pasa por todas las causas y todos los efectos, cada uno en el campo de su etiqueta, y contesta cada pregunta con las reglas de "problema" y "coherencia". Escribe primero la razón y que las respuestas coincidan con ella. El código convierte en observación cada elemento que falle, así que no lo repitas en "observaciones", salvo que sea de severidad alta. En lo que escribas nombra los elementos con palabras (la causa 1, el efecto 4), no con la etiqueta.
 
-Si recibes tu dictamen anterior, contesta "anteriores" con una entrada por cada observación, con su etiqueta: "resuelta" solo si un cambio de la ficha o el cotejo de cifras la resuelve, "equivocada" solo si contradice los documentos o estas reglas, y "sigue" en los demás casos. El código conserva las que siguen con su severidad, así que no las repitas en "observaciones". Lo que no cambió y no observaste antes no se vuelve un problema ahora. Nunca pidas lo contrario de lo que sugeriste sin explicarlo.
+Si recibes tu dictamen anterior, contesta "anteriores", cada observación en el campo de su etiqueta: "resuelta" solo si un cambio de la ficha o el cotejo de cifras la resuelve, "equivocada" solo si contradice los documentos o estas reglas, y "sigue" en los demás casos. El código conserva las que siguen con su severidad, así que no las repitas en "observaciones". Lo que no cambió y no observaste antes no se vuelve un problema ahora. Nunca pidas lo contrario de lo que sugeriste sin explicarlo.
 
 Revisa, en este orden:
 - problema: el problema central es una situación negativa de la población, no la falta de una solución. Las causas son directas y explican el problema. Los efectos son consecuencias del problema para la población o el territorio: un riesgo del proyecto, un límite de su alcance o una causa repetida no es un efecto, y es severidad media. Compara cada efecto con cada causa para encontrar los repetidos. La falta de un inventario, un diagnóstico o un estudio solo es causa directa si el proyecto lo entrega: si no, severidad media. No exijas un efecto por causa ni la misma cantidad: se conectan por el problema central. Corresponde a la necesidad que escribió el equipo en la ficha, a sus indicaciones y a sus decisiones: si la idea la cambió por otro problema, severidad alta. Precisarla no es cambiarla: cuando la necesidad tiene causas que Obras por Impuestos no financia, el problema central puede ser la parte que la obra o la dotación resuelve, nombrada junto con la necesidad del equipo y con la necesidad completa entre los efectos. Revisa que el nombre y el resumen cuenten esa misma versión.
 - coherencia: los objetivos específicos atacan las causas directas, el objetivo general es el problema en positivo y la alternativa con sus productos lo resuelve.
 - territorio: si el equipo eligió la modalidad, no la discutas: revisa que la idea la sostenga. En Reconstrucción, que el problema parta de lo que la emergencia afectó, que la alternativa lo restablezca o lo reponga, que "vinculoEmergencia" explique la relación y que "soportes" pida la acreditación de la afectación que falte. Si la modalidad la propuso la idea, revisa que corresponda a la necesidad: en Reconstrucción, la necesidad es consecuencia de una afectación de la emergencia y el proyecto la repara o restablece el servicio, y una necesidad estructural no lo es solo porque hubo una emergencia. En la ordinaria, el municipio es ZOMAC o PDET, o la idea declara que su elegibilidad queda por sustentar con el Anexo 3 del Manual Operativo. Si un municipio es ZOMAC o PDET lo dice solo la tabla ZOMAC y PDET que recibes, nunca tu memoria: si la idea afirma una clasificación que la tabla contradice, es un dato inventado de severidad alta. Si la modalidad quedó en null con su motivo, no es un error: evalúa si el motivo se sostiene.
 - clasificacion: la línea de inversión, el tipo de intervención, la tipología y la fase corresponden a lo que se propone hacer, según el Anexo 1 y el manual. Respeta lo que el equipo ya eligió en la ficha: si choca con la idea, señálalo.
-- evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación, en los documentos o en la tabla ZOMAC y PDET, está marcado en el texto con su cita [1], [2] hacia la posición correspondiente de "fuentes", y esa fuente dice lo que la idea le atribuye. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta. Si recibes el cotejo automático de cifras, úsalo: una cifra citada a un documento que no aparece en su texto extraído no está respaldada, salvo que el contexto muestre que es una conversión o un redondeo legítimo de otra cifra del documento. Si aparece, revisa con el contexto que el documento dice lo que la idea le atribuye (la misma unidad, el mismo municipio, el mismo año). Si el cotejo dice que la calculó una herramienta, está respaldada cuando la operación y sus documentos corresponden a lo que la idea afirma: no pidas que esté escrita en el documento. Es severidad media presentar un dato anterior a la emergencia como efecto de ella, atribuir al municipio la cifra de un solo colegio o callar un dato más reciente de la misma fuente.
+- evidencia: cada cifra y cada hecho verificable tiene una fuente que aparece en la investigación, en los documentos o en la tabla ZOMAC y PDET, está marcado en el texto con su cita [1], [2] hacia la posición correspondiente de "fuentes", y esa fuente dice lo que la idea le atribuye. Un dato con una fuente que no está ahí, o sin fuente, es un dato inventado: severidad alta. Si recibes el cotejo automático de cifras, úsalo: una cifra citada a un documento que no aparece en su texto extraído no está respaldada, salvo que el contexto muestre que es una conversión o un redondeo legítimo de otra cifra del documento. Si aparece, revisa con el contexto que el documento dice lo que la idea le atribuye (la misma unidad, el mismo municipio, el mismo año). Si el cotejo dice que la calculó una herramienta, está respaldada cuando la operación y sus documentos corresponden a lo que la idea afirma: no pidas que esté escrita en el documento. Las cifras sin cotejar no están comprobadas ni son falsas: revísalas con lo que tengas. Si su fuente es del expediente y no de la biblioteca, pide en una observación baja que la fuente lleve el nombre exacto de su archivo. Es severidad media presentar un dato anterior a la emergencia como efecto de ella, atribuir al municipio la cifra de un solo colegio o callar un dato más reciente de la misma fuente.
 - soportes: la lista de soportes incluye lo que la norma pide para esa modalidad y esa línea. Un certificado en borrador, sin firmar o con espacios por llenar no está expedido: la idea lo pide como soporte y no lo usa como acreditación. Antes de decir que falta un soporte, recorre toda la lista "soportes" de la idea: si ya está pedido, aunque sea con otro nombre, no lo observes.
 - alcance: Obras por Impuestos puede financiarlo (obra, dotación u obra con dotación, no funcionamiento ni subsidios) y el costo estimado es razonable para lo que se propone.
 
@@ -100,60 +100,76 @@ export async function validarPerfil({
   return propagateAttributes(
     { traceName: "validar-idea", sessionId: proyecto.id, tags: ["validador", "ideacion", `ronda-${ronda}`] },
     async () => {
-      const resultado = await generateText({
-        model: await modelo("validador"),
-        instructions: INSTRUCCIONES,
-        messages: [
+      const pedido: ModelMessage = {
+        role: "user",
+        content: [
+          { type: "text", text: TERRITORIOS_OXI },
+          ...referencia.partes,
+          { type: "text", text: textoInvestigacion(investigacion) },
           {
-            role: "user",
-            content: [
-              { type: "text", text: TERRITORIOS_OXI },
-              ...referencia.partes,
-              { type: "text", text: textoInvestigacion(investigacion) },
-              {
-                type: "text",
-                text:
-                  `${textoFicha(proyecto)}\n` +
-                  (respuestas.length > 0 ? `${textoDecisiones(respuestas)}\n` : "") +
-                  `Documentos que subió el equipo: ${documentos.length > 0 ? documentos.join(", ") : "ninguno"}\n\n` +
-                  `=== IDEA PROPUESTA ===\n${JSON.stringify(perfil, null, 2)}\n\n${textoElementos(perfil)}\n\n` +
-                  (cotejo ? `${cotejo}\n\n` : "") +
-                  (previo ? `${previo}\n\n` : "") +
-                  "Valida la idea.",
-              },
-            ],
+            type: "text",
+            text:
+              `${textoFicha(proyecto)}\n` +
+              (respuestas.length > 0 ? `${textoDecisiones(respuestas)}\n` : "") +
+              `Documentos que subió el equipo: ${documentos.length > 0 ? documentos.join(", ") : "ninguno"}\n\n` +
+              `=== IDEA PROPUESTA ===\n${JSON.stringify(perfil, null, 2)}\n\n${textoElementos(perfil)}\n\n` +
+              (cotejo ? `${cotejo}\n\n` : "") +
+              (previo ? `${previo}\n\n` : "") +
+              "Valida la idea.",
           },
         ],
-        output: Output.object({ schema: salidaValidadorSchema }),
-        maxOutputTokens: MAX_SALIDA,
-        ...muestreoDeterminista(),
-        providerOptions: opcionesAnthropic({ effort: "high" }),
-        telemetry: { functionId: "agente-validador-idea" },
-      }).catch((err: unknown) => {
-        if (esRespuestaCortada(err)) throw new ValidacionCortadaError();
-        throw err;
+      };
+      const esquema = salidaValidadorSchema({
+        causas: perfil.causas.length,
+        efectos: perfil.efectos.length,
+        objetivos: perfil.objetivosEspecificos.length,
+        anteriores: porSeguir(anterior).length,
       });
+      const preguntar = async (correccion: string | null) => {
+        const resultado = await generateText({
+          model: await modelo("validador"),
+          instructions: INSTRUCCIONES,
+          messages: correccion ? [pedido, { role: "user", content: correccion }] : [pedido],
+          output: Output.object({ schema: esquema }),
+          maxOutputTokens: MAX_SALIDA,
+          ...muestreoDeterminista(),
+          providerOptions: opcionesAnthropic({ effort: "high" }),
+          telemetry: { functionId: "agente-validador-idea" },
+        });
+        if (resultado.finishReason === "length") throw new ValidacionCortadaError();
+        if (resultado.finishReason !== "stop") throw new Error(`El validador terminó con finishReason=${resultado.finishReason}`);
+        const usos = resultado.totalUsage;
+        const usage = {
+          entrada: usos.inputTokens ?? 0,
+          salida: usos.outputTokens ?? 0,
+          cacheLectura: usos.inputTokenDetails?.cacheReadTokens ?? 0,
+          cacheEscritura: usos.inputTokenDetails?.cacheWriteTokens ?? 0,
+        };
+        return { salida: resultado.output, usage };
+      };
 
-      if (resultado.finishReason === "length") throw new ValidacionCortadaError();
-      if (resultado.finishReason !== "stop") {
-        throw new Error(`El validador terminó con finishReason=${resultado.finishReason}`);
-      }
-
-      const { revision, anteriores, observaciones, resumen } = resultado.output;
+      // Una respuesta que no cumple el formato se pide una vez más. Una cortada no: volvería a cortarse.
+      const respuesta = await preguntar(null)
+        .catch((err: unknown) => {
+          if (esRespuestaCortada(err) || !NoObjectGeneratedError.isInstance(err)) throw err;
+          return preguntar(
+            "Tu respuesta anterior no cumplió el formato. Responde de nuevo completo: en los campos con opciones va solo una de las permitidas, y las explicaciones van en razon o en motivo.",
+          );
+        })
+        .catch((err: unknown) => {
+          throw esRespuestaCortada(err) ? new ValidacionCortadaError() : err;
+        });
+      const { anteriores, observaciones, resumen } = respuesta.salida;
+      const revision = { causas: enLista(respuesta.salida.revision.causas), efectos: enLista(respuesta.salida.revision.efectos) };
       const deRevision = observacionesDeRevision(revision, perfil);
-      const delModelo = sinRepetirRevision([...observacionesQueSiguen(anterior, anteriores), ...observaciones], deRevision);
+      const delModelo = sinRepetirRevision([...observacionesQueSiguen(anterior, enLista(anteriores)), ...observaciones], deRevision);
 
       return {
         validacion: dictamen({
           resumen,
           observaciones: conSeccionesVacias([...delModelo, ...deRevision], perfil),
         }),
-        usage: {
-          entrada: resultado.totalUsage.inputTokens ?? 0,
-          salida: resultado.totalUsage.outputTokens ?? 0,
-          cacheLectura: resultado.totalUsage.inputTokenDetails?.cacheReadTokens ?? 0,
-          cacheEscritura: resultado.totalUsage.inputTokenDetails?.cacheWriteTokens ?? 0,
-        },
+        usage: respuesta.usage,
       };
     },
   );

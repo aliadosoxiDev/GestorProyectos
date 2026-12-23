@@ -1,3 +1,4 @@
+import { buscarDocumento, parecidos } from "./documento-de-fuente";
 import type { CambioPerfil, FuenteIdea, MensajeIdea, PerfilIdea, SoporteIdea } from "@/db/schema";
 import { citasEnTexto, citasFueraDeRango, dondeSeCita, renumerarCitas } from "./citas";
 import { costoSinValor, fraseVacia, pareceMarcador } from "./forma";
@@ -78,7 +79,7 @@ export type OperacionFicha =
   | { operacion: "cifraPoblacion"; cantidad: number | null; fuente: string | null }
   | { operacion: "costo"; rango: string | null; base: string | null }
   | ({ operacion: "agregarFuente" } & FuenteIdea)
-  | ({ operacion: "corregirFuente"; indice: number } & Pick<FuenteIdea, "titulo" | "aporta">)
+  | ({ operacion: "corregirFuente"; indice: number; documento?: string | null } & Pick<FuenteIdea, "titulo" | "aporta">)
   | { operacion: "agregarAlineacion"; instrumento: string; como: string }
   | ({ operacion: "agregarSoporte" } & SoporteIdea);
 
@@ -223,7 +224,14 @@ export function urlsEnTexto(texto: string | null | undefined): string[] {
  */
 export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFicha[], contexto: ContextoEdicion): ResultadoEdicion {
   const urls = new Set([...contexto.urls].map(claveUrl).filter((u) => u !== null));
-  const documentos = new Set([...contexto.documentos].map(normalizar));
+  const documentos = [...contexto.documentos];
+  const documentoDesconocido = (nombre: string | null) => {
+    const opciones = nombre ? parecidos(nombre, documentos) : [];
+    return (
+      "El documento no está en el expediente ni en la biblioteca: usa su nombre exacto o una URL que hayas consultado." +
+      (opciones.length > 0 ? ` Se parecen: ${opciones.map((o) => `«${o}»`).join(", ")}.` : "")
+    );
+  };
   const urlConocida = (url: string) => {
     const clave = claveUrl(url);
     return clave !== null && urls.has(clave);
@@ -400,18 +408,19 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
         const fuente: FuenteIdea = {
           titulo: op.titulo.trim(),
           url: op.url?.trim() || null,
-          documento: op.documento?.trim() || null,
+          // Queda con el nombre guardado, que es el que reconoce el cotejo de cifras.
+          documento: op.documento?.trim() ? (buscarDocumento(op.documento, documentos) ?? op.documento.trim()) : null,
           aporta: op.aporta.trim(),
         };
         if (pareceMarcador(fuente.titulo) || fraseVacia(fuente.aporta)) {
           rechazar("La fuente lleva su título y qué dato concreto aporta a la idea.");
           break;
         }
-        if (fuente.url ? !urlConocida(fuente.url) : !fuente.documento || !documentos.has(normalizar(fuente.documento))) {
+        if (fuente.url ? !urlConocida(fuente.url) : !fuente.documento || !documentos.includes(fuente.documento)) {
           rechazar(
             fuente.url
               ? "Esa URL no salió en la investigación ni en tus búsquedas de este turno: búscala primero o deja el dato en vacíos."
-              : "El documento no está en el expediente ni en la biblioteca: usa su nombre exacto o una URL que hayas consultado.",
+              : documentoDesconocido(fuente.documento),
           );
           break;
         }
@@ -424,13 +433,19 @@ export function aplicarOperaciones(perfil: PerfilIdea, operaciones: OperacionFic
       }
 
       case "corregirFuente": {
-        // Solo la descripción: la URL o el documento son la fuente misma, y las citas [n] no se mueven.
+        // La descripción y, si no es una página, el archivo de donde sale. Las citas [n] no se mueven.
         const antes = resultado.fuentes[op.indice - 1];
         if (!antes) {
           rechazar(`La fuente ${op.indice} no existe.`);
           break;
         }
-        const despues: FuenteIdea = { ...antes, titulo: op.titulo.trim(), aporta: op.aporta.trim() };
+        const pedido = op.documento?.trim();
+        const documento = pedido ? buscarDocumento(pedido, documentos) : antes.documento;
+        if (pedido && (antes.url || !documento)) {
+          rechazar(antes.url ? "Esa fuente es una página de internet: no lleva documento." : documentoDesconocido(pedido));
+          break;
+        }
+        const despues: FuenteIdea = { ...antes, titulo: op.titulo.trim(), documento, aporta: op.aporta.trim() };
         if (pareceMarcador(despues.titulo) || fraseVacia(despues.aporta)) {
           rechazar("La fuente lleva su título y qué dato concreto aporta a la idea.");
           break;

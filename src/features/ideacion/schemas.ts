@@ -161,6 +161,7 @@ export const operacionFichaSchema = z.discriminatedUnion("operacion", [
     operacion: z.literal("corregirFuente"),
     indice: z.number().int().describe("Posición de la fuente desde 1. No cambia, así que sus citas [n] siguen igual."),
     titulo: z.string(),
+    documento: z.string().nullable().optional().describe("Nombre exacto del archivo del expediente o de la biblioteca de donde sale, si hay que corregirlo. null para dejar el que tiene."),
     aporta: z.string().describe("Qué dato concreto sale de esta fuente y en qué estado está (por ejemplo, borrador sin firmar)."),
   }),
   z.object({ operacion: z.literal("agregarAlineacion"), instrumento: z.string(), como: z.string() }),
@@ -211,7 +212,7 @@ const fuenteSchema = z.object({
   documento: z
     .string()
     .nullable()
-    .describe("Nombre exacto del documento del expediente o de la biblioteca de donde sale. null si viene de internet."),
+    .describe("Nombre exacto del archivo, copiado del inventario del expediente o de la biblioteca, con su extensión. No una descripción ni un grupo de archivos: cada archivo es una fuente. null si viene de internet."),
   aporta: z.string().describe("Qué dato concreto de la idea sale de esta fuente."),
 });
 
@@ -317,44 +318,57 @@ export const ASPECTOS_VALIDACION = {
 
 export type AspectoValidacion = keyof typeof ASPECTOS_VALIDACION;
 
-const falla = {
-  problema: z.string().nullable().describe("Qué falla, en una frase. null si está bien."),
-  sugerencia: z.string().nullable().describe("Qué debe cambiar el ideador. null si está bien."),
-};
+/** Las etiquetas de una lista: C1, C2... */
+const etiquetas = (letra: string, cuantas: number) => Array.from({ length: cuantas }, (_, i) => `${letra}${i + 1}`);
 
-export const salidaValidadorSchema = z.object({
+/** Un objeto con un campo fijo por etiqueta. */
+const porEtiqueta = <T extends z.ZodType>(letra: string, cuantas: number, elemento: T) =>
+  z.object(Object.fromEntries(etiquetas(letra, cuantas).map((e) => [e, elemento])) as Record<string, T>);
+
+/** Cuántos elementos hay de cada tipo en lo que se valida. */
+export type CuantosElementos = { causas: number; efectos: number; objetivos: number; anteriores: number };
+
+const revisionCausa = (objetivos: number) =>
+  z.object({
+    razon: z.string().describe("En una o dos frases: si explica el problema y qué objetivo específico la ataca."),
+    esDirecta: z.boolean().describe("true si explica el problema y el proyecto la ataca. La falta de un inventario, un diagnóstico o un estudio es directa solo si el proyecto lo entrega. Coincide con tu razón."),
+    objetivo: z.enum([...etiquetas("O", objetivos), "ninguno"]).describe("El objetivo específico cuyo texto ataca esta causa. ninguno si ninguno la nombra o la resuelve."),
+    sugerencia: z.string().nullable().describe("Qué cambiar si no es directa o no tiene objetivo. null si está bien."),
+  });
+
+const revisionEfecto = (causas: number) =>
+  z.object({
+    razon: z.string().describe("En una o dos frases: qué hecho describe, y con qué causa coincide ese hecho si coincide con alguna."),
+    // Aparte de la etiqueta: el modelo local elegía una causa aunque su razón dijera que no repite ninguna.
+    repite: z.boolean().describe("true si el efecto y una causa describen el mismo hecho, aunque cambien las palabras o el sujeto. false si el efecto es algo distinto que pasa después. Coincide con tu razón."),
+    repiteCausa: z.enum([...etiquetas("C", causas), "ninguna"]).describe("La causa que describe el mismo hecho. ninguna si repite es false."),
+    esConsecuencia: z.boolean().describe("true si es una consecuencia del problema para la población o el territorio. false si es un riesgo, un límite del proyecto o una situación anterior a la emergencia."),
+    sugerencia: z.string().nullable().describe("Qué cambiar si repite una causa o no es consecuencia. null si está bien."),
+  });
+
+const seguimiento = z.object({
+  motivo: z.string().describe("Qué la resuelve o por qué estaba equivocada. Si sigue, por qué sigue."),
+  estado: z
+    .enum(["sigue", "resuelta", "equivocada"])
+    .describe("sigue: nada la resuelve. resuelta: un cambio de la ficha o el cotejo de cifras la resuelve. equivocada: contradice los documentos o tus reglas."),
+});
+
+/**
+ * La salida del validador para una ficha, con un campo por cada causa, efecto
+ * y observación anterior. Con listas y texto libre, DeepSeek escribía una
+ * explicación donde iba el objetivo, y el modelo local a veces repetía los
+ * mismos efectos hasta llenar el tope de salida. Así no se omite ni se repite
+ * ninguno.
+ */
+export const salidaValidadorSchema = ({ causas, efectos, objetivos, anteriores }: CuantosElementos) => z.object({
   // Va primero: el modelo revisa cada elemento antes de escribir sus observaciones.
   revision: z
     .object({
-      causas: z.array(
-        z.object({
-          etiqueta: z.string().describe("Etiqueta de la causa, copiada de la lista: C1, C2..."),
-          esDirecta: z.boolean().describe("true si explica el problema y el proyecto la ataca. La falta de un inventario, un diagnóstico o un estudio solo es directa si el proyecto lo entrega."),
-          objetivo: z.string().nullable().describe("Etiqueta del objetivo específico que la ataca: O1, O2... null si ninguno."),
-          ...falla,
-        }),
-      ),
-      efectos: z.array(
-        z.object({
-          etiqueta: z.string().describe("Etiqueta del efecto, copiada de la lista: E1, E2..."),
-          esConsecuencia: z.boolean().describe("true si es una consecuencia del problema para la población o el territorio. false si es un riesgo, un límite del proyecto o una situación anterior a la emergencia."),
-          repiteCausa: z.string().nullable().describe("Etiqueta de la causa que dice lo mismo con otras palabras: C1, C2... null si ninguna."),
-          ...falla,
-        }),
-      ),
+      causas: porEtiqueta("C", causas, revisionCausa(objetivos)),
+      efectos: porEtiqueta("E", efectos, revisionEfecto(causas)),
     })
-    .describe("Todas las causas y todos los efectos, uno por uno y en orden, también los que están bien."),
-  anteriores: z
-    .array(
-      z.object({
-        etiqueta: z.string().describe("Etiqueta de la observación, copiada de tu dictamen anterior: A1, A2..."),
-        estado: z
-          .enum(["sigue", "resuelta", "equivocada"])
-          .describe("sigue: nada la resuelve. resuelta: un cambio de la ficha o el cotejo de cifras la resuelve. equivocada: contradice los documentos o tus reglas."),
-        motivo: z.string().describe("Qué la resuelve o por qué estaba equivocada. Si sigue, por qué sigue."),
-      }),
-    )
-    .describe("Una entrada por cada observación de tu dictamen anterior. Vacío si no recibes uno."),
+    .describe("Todas las causas y todos los efectos, también los que están bien."),
+  anteriores: porEtiqueta("A", anteriores, seguimiento).describe("Cada observación de tu dictamen anterior. Vacío si no recibes uno."),
   resumen: z.string().describe("Tu dictamen en 1 a 3 frases."),
   observaciones: z
     .array(
@@ -370,8 +384,17 @@ export const salidaValidadorSchema = z.object({
     .describe("Solo las nuevas: ni las del dictamen anterior ni las de revision. Vacío si no hay más."),
 });
 
+type ConEtiqueta<T> = T & { etiqueta: string };
+
 /** La revisión de cada causa y cada efecto que hace el validador. */
-export type RevisionElementos = z.infer<typeof salidaValidadorSchema>["revision"];
+export type RevisionElementos = {
+  causas: ConEtiqueta<z.infer<ReturnType<typeof revisionCausa>>>[];
+  efectos: ConEtiqueta<z.infer<ReturnType<typeof revisionEfecto>>>[];
+};
 
 /** Qué pasó con una observación del dictamen anterior. */
-export type SeguimientoObservacion = z.infer<typeof salidaValidadorSchema>["anteriores"][number];
+export type SeguimientoObservacion = ConEtiqueta<z.infer<typeof seguimiento>>;
+
+/** Los campos por etiqueta como lista, que es como los usa el dominio. */
+export const enLista = <T extends object>(porEtiqueta: Record<string, T>): ConEtiqueta<T>[] =>
+  Object.entries(porEtiqueta).map(([etiqueta, valor]) => ({ etiqueta, ...valor }));
