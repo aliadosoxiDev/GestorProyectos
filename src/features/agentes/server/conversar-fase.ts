@@ -16,7 +16,7 @@ import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
 import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
-import { opcionSugeridaSchema } from "../schemas";
+import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { vaConTarjeta } from "../domain/propuestas";
 import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
@@ -128,6 +128,7 @@ export async function responderEnFase({
   accion,
   historial,
   documentos = [],
+  puedeIdear = false,
   eleccion,
   pantalla = "",
   alEscribir,
@@ -150,6 +151,8 @@ export async function responderEnFase({
   historial: { de: MensajeFase["de"]; texto: string }[];
   /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
   documentos?: readonly string[];
+  /** Todavía no hay idea: una respuesta sugerida puede lanzar la ideación. */
+  puedeIdear?: boolean;
   eleccion?: EleccionModelo;
   /** Lo que la persona tenía abierto en el escritorio, ya como texto (ver `textoPantalla`). */
   pantalla?: string;
@@ -179,6 +182,14 @@ export async function responderEnFase({
       return { ok: true };
     },
   });
+  const sugerirConIdear = tool({
+    description: `${sugerirRespuestas.description} Si el siguiente paso es idear, deja una con accion "idear".`,
+    inputSchema: z.object({ opciones: z.array(opcionConIdearSchema).min(1).max(MAX_OPCIONES) }),
+    execute: async ({ opciones: sugeridas }) => {
+      opciones = limpiarOpciones(sugeridas.map(({ accion, ...o }) => (accion === "idear" ? { ...o, accion } : o)));
+      return { ok: true };
+    },
+  });
 
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   const todas: ToolSet = {
@@ -188,7 +199,7 @@ export async function responderEnFase({
     ...herramientasReferencia({ modalidad: proyecto.modalidad }),
     calcular: herramientaCalcular,
     comparar_precios: herramientaCompararPrecios(paginas),
-    sugerirRespuestas,
+    sugerirRespuestas: puedeIdear ? sugerirConIdear : sugerirRespuestas,
     ...herramientaQueFalta(proyecto.id),
     ...herramientas,
   };

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookmarkPlus, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import type { CambioPerfil, EventoIdea, RespuestaIdea } from "@/db/schema";
+import type { CambioPerfil, EventoIdea, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
@@ -38,8 +38,8 @@ export function EntradaHilo({
   /** Lo que se está enviando a las preguntas abiertas, para mostrarlo ya respondido. */
   respuestasEnVuelo: RespuestaIdea[] | null;
   onElegir?: (preguntaId: string, opcionId: string) => void;
-  /** Manda a Hugo una de las respuestas que sugirió. */
-  onOpcion?: (mensaje: string) => void;
+  /** Manda a Hugo una de las respuestas que sugirió, o lanza la ideación si la opción es de idear. */
+  onOpcion?: (opcion: OpcionHilo) => void;
   onDeshacer?: (ideacionId: string, mensajeId: string) => void;
   /** Con el proyecto aún en Ideación, adónde se pasa a Estructuración tras aprobar la idea. */
   rutaEstructurar?: string;
@@ -236,7 +236,8 @@ export function EntradaHilo({
           {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {mensaje.opciones.map((o) => (
-                <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o.mensaje)} className={CHIP}>
+                <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o)} className={CHIP}>
+                  {o.accion === "idear" && <Sparkles size={11} aria-hidden />}
                   {o.etiqueta}
                 </button>
               ))}

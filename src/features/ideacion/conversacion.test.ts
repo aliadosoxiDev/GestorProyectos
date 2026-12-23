@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
 import { limpiarOpciones, MAX_OPCIONES, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
-import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoHistoria, type VersionEnCadena } from "./conversacion";
+import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
   basadaEn: null,
@@ -117,11 +117,34 @@ describe("mensajesParaHugo", () => {
     expect(ajuste.texto).toContain("(Lanzaste otra versión de la idea con este ajuste: Localizar en Planadas)");
   });
 
+  it("no recorta los mensajes: un correo pegado llega entero", () => {
+    const correo = `${"x".repeat(MAX_TEXTO_MENSAJE - 3)}fin`;
+    expect(mensajesParaHugo([enHilo(mensaje("equipo", correo))], "actual", new Map())[0].texto).toBe(correo);
+  });
+
   it("se queda con los mensajes más recientes", () => {
     const muchos = Array.from({ length: MAX_MENSAJES_HILO + 5 }, (_, n) => enHilo(mensaje("equipo", `m${n}`)));
     const mensajes = mensajesParaHugo(muchos, "actual", new Map());
     expect(mensajes).toHaveLength(MAX_MENSAJES_HILO);
     expect(mensajes[0].texto).toBe("m5");
+  });
+});
+
+describe("textoConversacionPrevia", () => {
+  it("es vacío si el equipo no ha escrito", () => {
+    expect(textoConversacionPrevia([])).toBe("");
+  });
+
+  it("lleva entero lo del equipo, avisa lo que recorta de Hugo y omite los errores", () => {
+    const pedido = "Excluye las sedes de la donación. ".repeat(80).trim();
+    const texto = textoConversacionPrevia([
+      mensaje("equipo", pedido),
+      { ...mensaje("hugo", "No pude responder."), error: true },
+      mensaje("hugo", "y".repeat(5000)),
+    ]);
+    expect(texto).toContain(`Equipo: ${pedido}`);
+    expect(texto).toContain("[el sistema recortó el resto de esta respuesta]");
+    expect(texto).not.toContain("No pude responder.");
   });
 });
 
@@ -184,6 +207,11 @@ describe("limpiarOpciones", () => {
     expect(opciones).toHaveLength(MAX_OPCIONES);
     expect(opciones[0]).toEqual({ etiqueta: "Usar la versión 1", mensaje: "Usa la versión 1 del objetivo general" });
     expect(opciones.map((o) => o.etiqueta)).toEqual(["Usar la versión 1", "Usar la versión 2", "Usar la versión 3"]);
+  });
+
+  it("conserva la acción de idear", () => {
+    const opcion = { etiqueta: "Idear con el filtro", mensaje: "Excluir las sedes donadas", accion: "idear" as const };
+    expect(limpiarOpciones([opcion])).toEqual([opcion]);
   });
 
   it("es vacía sin opciones", () => {

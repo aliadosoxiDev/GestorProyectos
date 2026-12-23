@@ -4,6 +4,7 @@ import { preferenciasProyecto } from "@/features/conversaciones/server/preferenc
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
 import { guardarAvance } from "@/features/ideacion/data/guardar-avance";
 import { recuperarAvance } from "@/features/ideacion/data/recuperar-avance";
+import { textoConversacionPrevia } from "@/features/ideacion/conversacion";
 import { claveInvestigacion } from "@/features/ideacion/server/avances";
 import { anotarTrazaIdea } from "@/features/ideacion/data/anotar-traza-idea";
 import { avanzarIdeacion } from "@/features/ideacion/data/avanzar-ideacion";
@@ -120,7 +121,7 @@ export const idearProyectoFn = inngest.createFunction(
     const insumos = async () => {
       const datos = await obtenerInsumosIdeacion(ideacionId);
       if (!datos) throw new NonRetriableError(`La ideación ${ideacionId} o su proyecto no existen`);
-      return { ...datos, indicaciones: [preferencias, criterios, datos.indicaciones].filter(Boolean).join("\n\n") || null };
+      return { ...datos, indicaciones: [preferencias, criterios, textoConversacionPrevia(datos.conversacion), datos.indicaciones && `Indicaciones al idear:\n${datos.indicaciones}`].filter(Boolean).join("\n\n") || null };
     };
 
     const investigacion = await step.run("investigar", async () => {

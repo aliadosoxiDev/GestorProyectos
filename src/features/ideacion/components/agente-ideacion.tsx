@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, Loader2, MessagesSquare, Sparkles } from "lucide-react";
-import type { Hilo, MensajeHilo, RespuestaIdea } from "@/db/schema";
+import type { Hilo, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
@@ -193,6 +193,14 @@ export function AgenteIdeacion({
     ejecutar(limpio || "Idear con lo que hay en la ficha", () => solicitarIdea({ proyectoId, indicaciones: limpio || null, ...destino, ...eleccion }));
   };
 
+  // El ideador lee lo que se habló en este chat antes de la primera idea (ver `textoConversacionPrevia`).
+  const conversado = !ultima?.perfil && delHilo.some((m) => m.de === "equipo" && m.ideacionId === null);
+  const textoIdear = texto.trim()
+    ? "Idear con estas indicaciones"
+    : conversado
+      ? reintentar ? "Reintentar con lo conversado" : "Idear con lo conversado"
+      : reintentar ? "Reintentar con las mismas indicaciones" : "Idear";
+
   // Sobre qué versión se le escribe a Hugo: antes de idear, ninguna.
   const sobreIdea = modo === "idear" ? null : (ultima?.id ?? null);
 
@@ -256,8 +264,12 @@ export function AgenteIdeacion({
   const completo = usePantallaCompletaHugo();
   const vacio = items.length === 0 && !enviando;
   const hero = completo && vacio && modo !== "cerrado";
-  const elegirOpcion = (mensaje: string) => {
+  const elegirOpcion = ({ mensaje, accion }: OpcionHilo) => {
     if (pendiente || (sobreIdea === null && modo !== "idear")) return;
+    if (accion === "idear" && modo === "idear") {
+      ejecutar(mensaje, () => solicitarIdea({ proyectoId, indicaciones: mensaje, ...destino, ...eleccion }), false);
+      return;
+    }
     ejecutar(mensaje, () => escribirAHugo({ proyectoId, ideacionId: sobreIdea, texto: mensaje, ...destino, ...eleccion, pantalla }), false);
   };
 
@@ -412,7 +424,7 @@ export function AgenteIdeacion({
                   className="boton-marca inline-flex cursor-pointer items-center gap-1 px-3 py-1 text-[11px] font-semibold disabled:opacity-60"
                 >
                   <Sparkles size={12} />
-                  {texto.trim() ? "Idear con estas indicaciones" : reintentar ? "Reintentar con las mismas indicaciones" : "Idear"}
+                  {textoIdear}
                 </button>
               )}
               {modo === "idear" &&

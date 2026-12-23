@@ -57,7 +57,9 @@ export type VersionAnterior = {
 
 /** Tope de mensajes del hilo que relee Hugo: los más recientes. */
 export const MAX_MENSAJES_HILO = 40;
-const MAX_CARACTERES_MENSAJE = 1500;
+/** Lo que lee el ideador de lo que se habló antes de la primera idea. */
+const MAX_MENSAJES_ANTES = 20;
+const MAX_RESPUESTA_ANTES = 4000;
 
 /** Una versión de la cadena, con lo que se sabe por la que vino después. */
 export type VersionEnCadena = VersionAnterior & {
@@ -86,9 +88,6 @@ export function cadenaDeVersiones(actualId: string, versiones: VersionAnterior[]
   return cadena;
 }
 
-const recortar = (texto: string) =>
-  texto.length > MAX_CARACTERES_MENSAJE ? `${texto.slice(0, MAX_CARACTERES_MENSAJE)}…` : texto;
-
 /**
  * Cómo se llegó a la idea actual: lo que se pidió en cada versión anterior y
  * cómo terminó. Lo que se habló está en los mensajes del hilo. Vacío si no hay.
@@ -97,10 +96,10 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
   if (cadena.length === 0) return "";
   const bloques = cadena.map((v, n) => {
     const lineas = [`Versión ${n + 1}${v.nombre ? `: «${v.nombre}»` : ""}`];
-    if (v.indicaciones?.trim()) lineas.push(`Pedido con que se ideó: ${recortar(v.indicaciones.trim())}`);
+    if (v.indicaciones?.trim()) lineas.push(`Pedido con que se ideó: ${v.indicaciones.trim()}`);
     if (v.ajustadaDesdeHilo) lineas.push("Hugo lanzó la versión siguiente desde un chat con un ajuste.");
     else if (v.estado === "rechazada" && v.comentarioRevision?.trim()) {
-      lineas.push(`El equipo pidió ajustes: ${recortar(v.comentarioRevision.trim())}`);
+      lineas.push(`El equipo pidió ajustes: ${v.comentarioRevision.trim()}`);
     }
     if (v.estado === "aprobada") lineas.push("El equipo la aprobó.");
     return lineas.join("\n");
@@ -112,7 +111,8 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
 /**
  * Lo que Hugo relee del hilo: los mensajes más recientes, cada uno con lo que
  * cambió en la ficha o el ajuste que lanzó, y una marca en los que se
- * escribieron sobre una versión anterior de la idea.
+ * escribieron sobre una versión anterior de la idea. Van completos: con un
+ * mensaje recortado, Hugo le reclama al equipo un texto que sí mandó.
  */
 export function mensajesParaHugo(
   mensajes: readonly MensajeHilo[],
@@ -123,7 +123,7 @@ export function mensajesParaHugo(
   return mensajes.slice(-MAX_MENSAJES_HILO).map((m) => {
     const notas = [
       m.de === "hugo" ? notaDeEdicion(m) : null,
-      m.ajuste ? `(Lanzaste otra versión de la idea con este ajuste: ${recortar(m.ajuste)})` : null,
+      m.ajuste ? `(Lanzaste otra versión de la idea con este ajuste: ${m.ajuste})` : null,
     ].filter(Boolean);
     const nombre = m.ideacionId ? nombres.get(m.ideacionId) : null;
     const marca =
@@ -132,6 +132,22 @@ export function mensajesParaHugo(
         : m.ideacionId === null
           ? "[Antes de que hubiera una idea] "
           : `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
-    return { de: m.de, texto: [`${marca}${recortar(m.texto)}`, ...notas].join("\n\n") };
+    return { de: m.de, texto: [`${marca}${m.texto}`, ...notas].join("\n\n") };
   });
+}
+
+/**
+ * Lo que se habló en el chat antes de la primera idea, para el ideador: ahí
+ * suele quedar el alcance que se acordó con Hugo. Lo del equipo va completo y
+ * las respuestas largas de Hugo, recortadas y con aviso. Vacío si no se habló.
+ */
+export function textoConversacionPrevia(mensajes: readonly Pick<MensajeIdea, "de" | "texto" | "error">[]): string {
+  const utiles = mensajes.filter((m) => !m.error);
+  if (!utiles.some((m) => m.de === "equipo")) return "";
+  const lineas = utiles.slice(-MAX_MENSAJES_ANTES).map((m) => {
+    if (m.de === "equipo") return `Equipo: ${m.texto}`;
+    const largo = m.texto.length > MAX_RESPUESTA_ANTES;
+    return `Hugo: ${largo ? `${m.texto.slice(0, MAX_RESPUESTA_ANTES)} [el sistema recortó el resto de esta respuesta]` : m.texto}`;
+  });
+  return `=== LO QUE SE HABLÓ EN EL CHAT ANTES DE IDEAR ===\nRespeta lo que pidió y decidió el equipo. Si se contradice, vale lo más reciente, y las indicaciones escritas al idear mandan sobre el chat. Lo que dijo Hugo son antecedentes, no evidencia: comprueba sus cifras en el expediente antes de usarlas.\n\n${lineas.join("\n\n")}`;
 }

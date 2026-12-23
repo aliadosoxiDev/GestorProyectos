@@ -158,9 +158,11 @@ export type CambioPerfil = {
 
 /**
  * Una respuesta que Hugo le sugiere al equipo para mandarle con un clic:
- * `etiqueta` es el texto del botón y `mensaje`, lo que se le manda.
+ * `etiqueta` es el texto del botón y `mensaje`, lo que se le manda. Con
+ * `accion: "idear"` el clic no le escribe a Hugo: lanza la ideación con
+ * `mensaje` como indicaciones.
  */
-export type OpcionHilo = { etiqueta: string; mensaje: string };
+export type OpcionHilo = { etiqueta: string; mensaje: string; accion?: "idear" };
 
 /** Una herramienta que usó Hugo al contestar en el hilo, en el orden en que la usó. */
 export type PasoHugo =

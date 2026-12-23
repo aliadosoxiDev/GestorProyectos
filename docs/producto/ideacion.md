@@ -164,8 +164,9 @@ trabaja. Las ideaciones anteriores a la traza muestran solo sus totales (búsque
 
 Hay un solo compositor abajo y lo que se escribe depende del momento (`modoCompositor`): sin idea,
 o con la idea fallida (`sinIdeaPropuesta`), lo escrito es una pregunta para Hugo y el botón *Idear*
-de arriba del compositor lanza la ideación con lo escrito como indicaciones. Enviar nunca lanza la
-investigación. Con preguntas abiertas, responde. Mientras Hugo trabaja, el botón de enviar lo
+de arriba del compositor lanza la ideación con lo escrito como indicaciones. El ideador recibe
+además lo que se habló en ese chat antes de la primera idea (`textoConversacionPrevia`): lo del
+equipo completo y lo de Hugo como antecedente por comprobar. Enviar nunca lanza la investigación. Con preguntas abiertas, responde. Mientras Hugo trabaja, el botón de enviar lo
 detiene. Con la idea propuesta (en revisión o aprobada) el mensaje va a Hugo, y en revisión
 *Aprobar idea* queda como acción a la mano.
 
@@ -293,10 +294,12 @@ Cuando hay un siguiente paso claro (elegir una de las redacciones que propuso, c
 pregunta o pedir el cambio que sugiere), Hugo deja hasta 3 **respuestas sugeridas** en `opciones`
 del mensaje: una etiqueta corta para el botón y el mensaje completo que se le manda al tocarlo. Se
 muestran bajo su última respuesta y, al tocarlas, van por `escribirAHugo` como si se hubieran
-escrito, sin borrar lo que haya en el compositor. Un ajuste no lleva opciones. `limpiarOpciones`
+escrito, sin borrar lo que haya en el compositor. Antes de que haya una idea, una opción puede llevar
+`accion: "idear"`: al tocarla se lanza la ideación con su mensaje como indicaciones. Un ajuste no
+lleva opciones. `limpiarOpciones`
 descarta las vacías, las repetidas y las que no caben en un botón o en un mensaje.
 
-Al contestar, Hugo relee los 40 mensajes más recientes de su hilo, con lo que cambió en la ficha y
+Al contestar, Hugo relee completos los 40 mensajes más recientes de su hilo, con lo que cambió en la ficha y
 los ajustes que lanzó, y los que hablan de una versión anterior van marcados con su nombre
 (`mensajesParaHugo` en `features/ideacion/conversacion.ts`). Lee también cómo se llegó a la idea
 actual: lo que se pidió en cada versión de la que viene (siguiendo `basadaEn`) y cómo terminó
@@ -381,12 +384,13 @@ para consulta.
 ## Reintentos
 
 Si la última ideación falló sin perfil, o lleva más de una hora sin avanzar,
-abrir Hugo y pulsar **Reintentar con las mismas indicaciones**. Una ideación
+abrir Hugo y pulsar **Reintentar con las mismas indicaciones**, o **Reintentar con lo conversado** si
+el equipo ya le escribió a Hugo en ese chat. Una ideación
 vencida se marca como fallida al reintentar. Escribir otras indicaciones cambia la consulta. Se crea
 una ejecución nueva y se recalcula el plan con el expediente vigente.
 
 El informe y sus fuentes se reutilizan si coinciden la ficha que recibe el
-investigador, las indicaciones con preferencias y criterios, y la lista de
+investigador, las indicaciones con preferencias, criterios y lo conversado, y la lista de
 versiones y nombres. Para cada lote se comprueban la consulta, el modelo,
 los segmentos, las versiones, los nombres y las huellas del texto. En hojas
 de cálculo también se comprueba el límite de selección. Los resultados

@@ -26,6 +26,15 @@ export const opcionSugeridaSchema = z.object({
   mensaje: z.string().describe("Lo que te manda el equipo al tocarlo, completo y entendible sin leer el chat."),
 });
 
+/** Antes de que haya una idea, una respuesta sugerida también puede lanzar la ideación. */
+export const opcionConIdearSchema = opcionSugeridaSchema.extend({
+  accion: z
+    .enum(["escribir", "idear"])
+    .describe(
+      "escribir: el clic te manda el mensaje. idear: el clic lanza la ideación y el mensaje son las indicaciones completas para el ideador, sin saludos ni frases como «voy a pulsar Idear», en menos de 3000 caracteres.",
+    ),
+});
+
 /** Deshacer lo que Hugo cambió en su sitio con una respuesta. */
 export const deshacerEdicionFaseSchema = z.object({
   proyectoId: z.uuid(),

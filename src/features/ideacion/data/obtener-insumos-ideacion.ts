@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
 import { ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
+import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
 
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
@@ -15,7 +16,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
   const ideacion = await db.query.ideaciones.findFirst({ where: eq(ideaciones.id, ideacionId) });
   if (!ideacion) return null;
 
-  const [proyecto, docs, anterior, trabajos] = await Promise.all([
+  const [proyecto, docs, anterior, trabajos, conversacion] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     expedienteConMetadatos(ideacion.proyectoId),
     ideacion.basadaEn
@@ -32,6 +33,14 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
           .where(and(eq(mensajesHilo.ideacionId, ideacion.basadaEn), isNotNull(sql`${mensajesHilo.datos} -> 'trabajo'`)))
           .orderBy(asc(mensajesHilo.createdAt))
       : [],
+    // Sin idea anterior, lo que se habló en el chat antes de lanzar esta corrida.
+    !ideacion.basadaEn && ideacion.hiloId
+      ? db
+          .select()
+          .from(mensajesHilo)
+          .where(and(eq(mensajesHilo.hiloId, ideacion.hiloId), isNull(mensajesHilo.ideacionId), lt(mensajesHilo.createdAt, ideacion.createdAt)))
+          .orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id))
+      : [],
   ]);
   if (!proyecto) return null;
 
@@ -39,6 +48,8 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     proyecto,
     documentos: docs,
     indicaciones: ideacion.indicaciones,
+    /** Lo que se habló en el chat antes de la primera idea. Vacío en un ajuste. */
+    conversacion: conversacion.map(filaAMensaje),
     /** Hugo pregunta una sola vez por ideación. */
     yaPregunto: ideacion.preguntas !== null,
     respuestas: ideacion.respuestas,

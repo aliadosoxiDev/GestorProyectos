@@ -25,7 +25,7 @@ const MAX_ETIQUETA = 60;
 export function limpiarOpciones(opciones: OpcionHilo[] | null | undefined): OpcionHilo[] {
   const vistas = new Set<string>();
   return (opciones ?? [])
-    .map((o) => ({ etiqueta: o.etiqueta.trim(), mensaje: o.mensaje.trim() }))
+    .map((o) => ({ etiqueta: o.etiqueta.trim(), mensaje: o.mensaje.trim(), ...(o.accion ? { accion: o.accion } : {}) }))
     .filter((o) => {
       const clave = o.etiqueta.toLowerCase();
       if (!o.etiqueta || !o.mensaje || o.etiqueta.length > MAX_ETIQUETA || o.mensaje.length > MAX_TEXTO_MENSAJE) return false;
