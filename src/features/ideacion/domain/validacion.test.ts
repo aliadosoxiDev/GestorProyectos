@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObservacionIdea } from "@/db/schema";
 import { perfilBase } from "@test/fixtures/perfil-idea";
-import { convieneCorregir, dictamen, seccionesVacias, textoObservaciones } from "./validacion";
+import { convieneCorregir, dictamen, seccionesVacias, textoObservaciones, textoVeredicto } from "./validacion";
 
 const observacion = (severidad: ObservacionIdea["severidad"]): ObservacionIdea => ({
   aspecto: "evidencia",
@@ -56,4 +56,17 @@ describe("seccionesVacias", () => {
   });
 
   it("no señala nada si están completas", () => expect(seccionesVacias(completo)).toEqual([]));
+});
+
+describe("textoVeredicto", () => {
+  it("dice que no pasa y cuántas altas hay, aunque el resumen suene favorable", () => {
+    const una = dictamen({ resumen: "La idea es viable.", observaciones: [observacion("alta"), observacion("media")] });
+    expect(textoVeredicto(una)).toBe("NO PASA: 1 observación de severidad alta por resolver antes de aprobar la idea.");
+    const dos = dictamen({ resumen: "", observaciones: [observacion("alta"), observacion("alta")] });
+    expect(textoVeredicto(dos)).toContain("2 observaciones");
+  });
+
+  it("dice que pasa cuando solo hay medias o bajas", () => {
+    expect(textoVeredicto(dictamen({ resumen: "", observaciones: [observacion("media")] }))).toMatch(/^PASA/);
+  });
 });

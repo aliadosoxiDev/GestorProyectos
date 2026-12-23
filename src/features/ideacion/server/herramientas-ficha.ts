@@ -11,7 +11,7 @@ import {
   type ContextoEdicion,
 } from "../domain/edicion";
 import { operacionFichaSchema } from "../schemas";
-import { textoObservaciones } from "../domain/validacion";
+import { textoObservaciones, textoVeredicto } from "../domain/validacion";
 
 /** Lo que devuelve el validador para el borrador de la ficha. */
 type Validar = (perfil: PerfilIdea) => Promise<ValidacionIdea>;
@@ -105,7 +105,7 @@ export function herramientasFicha({
       if (validacion) return { error: "Ya validaste la ficha en este turno. Cuéntale al equipo el dictamen." };
       const dictamen = await validar(borrador);
       validacion = { dictamen, cambiosRevisados: cambios.length };
-      return { pasa: dictamen.pasa, dictamen: textoObservaciones(dictamen) };
+      return { pasa: dictamen.pasa, veredicto: textoVeredicto(dictamen), dictamen: textoObservaciones(dictamen) };
     },
   });
 

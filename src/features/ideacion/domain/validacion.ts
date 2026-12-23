@@ -49,3 +49,10 @@ export function textoObservaciones(validacion: ValidacionIdea): string {
   );
   return `${validacion.resumen}\n${lineas.join("\n")}`;
 }
+
+/** El veredicto en palabras: el resumen lo escribe el modelo y puede sonar favorable en una idea que no pasa. */
+export function textoVeredicto({ pasa, observaciones }: Pick<ValidacionIdea, "pasa" | "observaciones">): string {
+  if (pasa) return "PASA: sin observaciones de severidad alta.";
+  const altas = observaciones.filter((o) => o.severidad === "alta").length;
+  return `NO PASA: ${altas} ${altas === 1 ? "observación" : "observaciones"} de severidad alta por resolver antes de aprobar la idea.`;
+}
