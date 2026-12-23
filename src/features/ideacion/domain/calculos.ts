@@ -5,7 +5,7 @@ type Documento = { nombre: string; versionId: string };
 type Llamada = { toolName: string; input?: unknown; output?: unknown };
 
 /** Herramientas que cuentan y suman en código. */
-const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular"]);
+const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular", "ejecutarCodigo"]);
 const MAX_CIFRAS_CALCULO = 300;
 /** Cálculos que se guardan por idea: los más recientes. */
 export const MAX_CALCULOS = 60;
@@ -28,6 +28,32 @@ function cifrasDe(output: unknown): string[] {
   return [...cifras].slice(0, MAX_CIFRAS_CALCULO);
 }
 
+/** Con más números que estos, el código imprimió filas para mirarlas, no un resultado. */
+const MAX_CIFRAS_CODIGO = 60;
+/** Un número suelto como lo imprime Python. No los códigos (D0730) ni las fechas (2026-12-23). */
+const NUMERO_IMPRESO = /(?<![\p{L}\p{N}_.,/-])\d+(?:,\d{3})*(?:\.\d+)?(?![\p{L}\p{N}_/-]|[.,]\d)/gu;
+/** Más largo que esto es un código DANE, no una cantidad. */
+const MAX_DIGITOS = 11;
+
+/**
+ * Las cifras que calculó un script. Una que ya venía escrita en el código no
+ * cuenta: imprimir un número no lo respalda.
+ */
+function cifrasDeCodigo({ input, output }: Llamada): string[] {
+  const { salida, error } = objeto(output);
+  if (error || typeof salida !== "string") return [];
+  const numeros = (texto: string) => [...texto.matchAll(NUMERO_IMPRESO)].map((m) => String(Number(m[0].replaceAll(",", ""))));
+  const escritos = new Set((String(objeto(input).codigo ?? "").match(/\d[\d_.,]*/g) ?? []).flatMap((n) => {
+    const limpio = n.replace(/[.,]+$/, "");
+    return [String(Number(limpio.replace(/[_,]/g, ""))), String(Number(limpio.replace(/[_.,]/g, "")))];
+  }));
+  const cifras = [...new Set(numeros(salida))].filter((n) => {
+    const largo = n.replace(/\D/g, "").replace(/^0+/, "").length;
+    return largo > 1 && largo <= MAX_DIGITOS + (n.includes(".") ? 10 : 0) && !escritos.has(n);
+  });
+  return cifras.length <= MAX_CIFRAS_CODIGO ? cifras : [];
+}
+
 /** Los documentos que entraron en la cuenta, según lo que devolvió la herramienta. */
 function documentosDe(output: unknown): string[] {
   const { documentos, documentosA, documentosB } = objeto(output);
@@ -37,8 +63,9 @@ function documentosDe(output: unknown): string[] {
 
 /** Lo que se pidió calcular, en una línea que el validador pueda revisar. */
 function operacionDe({ toolName, input }: Llamada): string {
-  const { expresiones } = objeto(input);
+  const { expresiones, proposito, codigo } = objeto(input);
   const texto =
+    toolName === "ejecutarCodigo" ? `${String(proposito)}\n${String(codigo)}` :
     toolName === "calcular" && Array.isArray(expresiones)
       ? expresiones.map((e) => `${String(objeto(e).etiqueta)} = ${String(objeto(e).expresion)}`).join(", ")
       : JSON.stringify(input ?? {});
@@ -53,7 +80,7 @@ function operacionDe({ toolName, input }: Llamada): string {
 export function calculosDeLlamadas(llamadas: readonly Llamada[], expediente: readonly Documento[]): CalculoIdea[] {
   return llamadas.flatMap((l) => {
     if (!CALCULAN.has(l.toolName)) return [];
-    const cifras = cifrasDe(l.output);
+    const cifras = l.toolName === "ejecutarCodigo" ? cifrasDeCodigo(l) : cifrasDe(l.output);
     if (!cifras.length) return [];
     const documentos = documentosDe(l.output);
     const versiones = expediente.filter((d) => documentos.includes(d.nombre)).map((d) => d.versionId);

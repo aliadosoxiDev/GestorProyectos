@@ -99,6 +99,12 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const encabezado = texto(campo(l.input, "encabezado"));
       return encabezado ? [{ tipo: "busquedaExpediente", consulta: encabezado }] : [];
     }
+    case "ejecutarCodigo": {
+      const proposito = texto(campo(l.input, "proposito"));
+      const codigo = texto(campo(l.input, "codigo"));
+      const ok = l.output === undefined ? null : !campo(l.output, "error");
+      return proposito && codigo ? [{ tipo: "codigo", proposito, codigo, ok }] : [];
+    }
     case "revisarDrive":
       return [{ tipo: "drive", archivo: texto(campo(l.input, "archivo")) }];
     case "queFalta": {
@@ -140,6 +146,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
         return `Leyó del expediente ${p.documento}`;
       case "busquedaExpediente":
         return `Buscó en el expediente «${p.consulta}»`;
+      case "codigo":
+        return p.ok === false ? `Ejecutó código que falló: ${p.proposito}` : `Ejecutó código: ${p.proposito}`;
       case "drive":
         return p.archivo ? `Buscó en la carpeta de Drive «${p.archivo}»` : "Revisó la carpeta de Drive";
       case "cruce":
@@ -174,6 +182,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,
     cuentas > 0 ? `${cuentas} ${cuentas === 1 ? "cuenta" : "cuentas"}` : null,
     ediciones > 0 ? `${ediciones} ${ediciones === 1 ? "edición" : "ediciones"} de la ficha` : null,
+    contar(["codigo"]) > 0 ? `${contar(["codigo"])} ${contar(["codigo"]) === 1 ? "ejecución" : "ejecuciones"} de código` : null,
     contar(["cruce"]) > 0 ? "cruce de cuadros" : null,
     contar(["drive"]) > 0 ? "revisión de Drive" : null,
     contar(["validacion"]) > 0 ? "validación" : null,

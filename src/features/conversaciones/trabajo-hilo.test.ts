@@ -80,6 +80,20 @@ describe("pasosDeLlamadas", () => {
     expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("2 ediciones de la ficha y validación");
   });
 
+  it("guarda el código que corrió y si falló", () => {
+    const input = { proposito: "cruce de sedes", archivos: [], codigo: "print(1)" };
+    const pasos = pasosDeLlamadas([
+      { toolName: "ejecutarCodigo", input, output: { error: "El código falló." } },
+      { toolName: "ejecutarCodigo", input, output: { salida: "1" } },
+    ]);
+    expect(pasos).toEqual([
+      { tipo: "codigo", proposito: "cruce de sedes", codigo: "print(1)", ok: false },
+      { tipo: "codigo", proposito: "cruce de sedes", codigo: "print(1)", ok: true },
+    ]);
+    expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Ejecutó código que falló: cruce de sedes", "Ejecutó código: cruce de sedes"]);
+    expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("2 ejecuciones de código");
+  });
+
   it("ignora herramientas desconocidas y llamadas sin datos", () => {
     expect(pasosDeLlamadas([{ toolName: "otra", input: {} }, { toolName: "web_search", input: { query: " " } }])).toEqual([]);
   });

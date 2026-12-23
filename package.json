@@ -39,6 +39,8 @@
     "latex:stop": "docker compose -f services/latex/compose.yml down",
     "latex:piloto": "tsx scripts/latex-piloto.ts",
     "latex:seguridad": "tsx scripts/latex-seguridad.ts",
+    "codigo:construir": "docker build -t gestor-proyectos-codigo services/codigo",
+    "codigo:seguridad": "CODIGO_IMAGEN=gestor-proyectos-codigo tsx scripts/con-entorno.ts .env.local no-produccion tsx --conditions=react-server scripts/codigo-seguridad.ts",
     "docs:check": "tsx scripts/revisar-docs.ts",
     "fuentes:verificar": "node --conditions=react-server --import tsx scripts/verificar-fuentes.ts",
     "indices:actualizar": "tsx scripts/indices-dane.ts",

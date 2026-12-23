@@ -18,7 +18,7 @@ export type ArchivoVistaPrevia = {
   /** Nombre legible sin el UUID inicial. */
   nombre: string;
   /** Formato del archivo. */
-  formato: "pdf" | "docx";
+  formato: "pdf" | "docx" | "xlsx";
 };
 
 const RUTA_HUGO = String.raw`api\/documentos-hugo\/(${CARPETA_ARCHIVO_HUGO})\/(${NOMBRE_ARCHIVO_HUGO})`;
@@ -26,7 +26,8 @@ const PATRON_URL_HUGO = new RegExp(String.raw`(?:^|\/)${RUTA_HUGO}(?=[?#]|$)`, "
 const PATRON_ENLACES_HUGO = new RegExp(String.raw`\/${RUTA_HUGO}`, "gi");
 
 function construirArchivo(carpeta: string, archivo: string): ArchivoVistaPrevia {
-  const formato = archivo.toLowerCase().endsWith(".docx") ? "docx" : "pdf";
+  const extension = archivo.toLowerCase().split(".").at(-1);
+  const formato = extension === "docx" || extension === "xlsx" ? extension : "pdf";
   const urlDescarga = `/api/documentos-hugo/${carpeta}/${archivo}`;
   return {
     urlDescarga,

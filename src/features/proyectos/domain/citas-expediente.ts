@@ -8,6 +8,7 @@ export const HERRAMIENTAS_EXPEDIENTE: ReadonlySet<string> = new Set([
   "leerTablasExpediente",
   "calcularTablasExpediente",
   "cruzarTablasExpediente",
+  "ejecutarCodigo",
 ]);
 
 /** Lo que se agrega a una respuesta que cita documentos del expediente sin haberlos consultado en el turno. */

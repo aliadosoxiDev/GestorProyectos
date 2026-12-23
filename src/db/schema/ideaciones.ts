@@ -205,6 +205,8 @@ export type PasoHugo =
   | { tipo: "drive"; archivo: string | null }
   /** Cruzó dos cuadros del expediente. */
   | { tipo: "cruce"; a: string; b: string }
+  /** Corrió Python sobre archivos del expediente. `ok` es null si no ha terminado. */
+  | { tipo: "codigo"; proposito: string; codigo: string; ok: boolean | null }
   /** Leyó un documento del expediente. */
   | { tipo: "expediente"; documento: string }
   /** Buscó palabras o tablas en el texto del expediente. */

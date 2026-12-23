@@ -55,6 +55,10 @@ respuestas se comprobaron en la matriz de 4 perfiles, las encuestas diagnóstica
 sobre la designación de velocidades. El `proyectoId` es el de la base local. Para correrlos contra
 producción, cambia el id por el del proyecto allí.
 
+Los de `test/fixtures/chat-codigo-risaralda.json` combinan varios libros o condiciones. Miden
+`ejecutarCodigo` (ver [el piloto](../planes/2026-12-hugo-ejecuta-codigo.md)) y sus respuestas se
+calcularon aparte con pandas.
+
 Los del hilo de Ideación del mismo expediente están en `test/fixtures/ideacion-risaralda.json` y se
 corren con `--fase ideacion`. Además de cifras del expediente, miden si Hugo verifica una cita del
 perfil en vez de repetirla (los 10.627 equipos existentes salen del documento técnico MGA y el

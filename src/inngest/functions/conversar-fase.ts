@@ -140,6 +140,7 @@ export const conversarFaseFn = inngest.createFunction(
           accion: registro.actual,
           historial: historialParaHugo(mensajes.slice(0, hasta + 1)),
           documentos: contexto.documentos.map((d) => d.nombre),
+          expediente: contexto.documentos,
           eleccion: { modelo, esfuerzo },
           pantalla: textoPantalla(pantalla),
           alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),

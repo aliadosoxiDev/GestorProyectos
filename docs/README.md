@@ -98,6 +98,7 @@ se crea con su primer documento.
 - [2026-12 Hugo conversacional: un asistente por proyecto, etapas como mapa y no como puertas](planes/2026-12-hugo-conversacional.md)
 - [2026-12 Marco lógico estructurado, coherencia y respaldo de cada dato](planes/2026-12-marco-logico-y-coherencia.md)
 - [2026-12 Revisión de la estructura: OxI, OxI-R y MGA, con plan por prioridades](planes/2026-12-revision-estructura-oxi-mga.md)
+- [2026-12 Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local](planes/2026-12-hugo-ejecuta-codigo.md)
 - [2026-12 Hugo en expedientes grandes: respaldo de lo que afirma, datos estructurados y memoria](planes/2026-12-hugo-en-expedientes-grandes.md)
 
 ### Incidentes

@@ -605,6 +605,8 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     /** Las tres herramientas de documentos, para sumarlas al turno. */
     herramientas: { generarDocumento, editarDocumento, leerDocumentoGenerado },
     hayDescargas: descargas.hay,
+    /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
+    agregarDescargas: descargas.agregar,
     conDescargas: (texto: string) => descargas.junto([texto]),
   };
 }

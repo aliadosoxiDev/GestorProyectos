@@ -26,7 +26,7 @@ describe("vista-previa-hugo", () => {
   it("ignora enlaces externos o rutas que no son documentos de Hugo", () => {
     expect(archivoDesdeUrlHugo("https://www.dnp.gov.co/archivo.pdf")).toBeNull();
     expect(archivoDesdeUrlHugo("/api/proyectos/123/documentos/456")).toBeNull();
-    expect(archivoDesdeUrlHugo(`/api/documentos-hugo/personal/${UUID}-archivo.xlsx`)).toBeNull();
+    expect(archivoDesdeUrlHugo(`/api/documentos-hugo/personal/${UUID}-archivo.exe`)).toBeNull();
     expect(archivoDesdeUrlHugo(undefined)).toBeNull();
   });
 

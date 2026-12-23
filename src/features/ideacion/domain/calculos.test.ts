@@ -39,6 +39,24 @@ describe("calculosDeLlamadas", () => {
   });
 });
 
+describe("cifras de ejecutarCodigo", () => {
+  const correr = (codigo: string, output: object) =>
+    calculosDeLlamadas([{ toolName: "ejecutarCodigo", input: { proposito: "matrícula", codigo }, output: { documentos: [{ documento: "Matriz.xlsx" }], ...output } }], expediente);
+
+  it("respalda lo que el script calculó, con su documento", () => {
+    const [c] = correr("print(df.x.sum())", { salida: "Total: 14,995\nmediana 14.5\nficha D0730 del 2026-12-23, DANE 166400000401\n" });
+    expect(c).toMatchObject({ herramienta: "ejecutarCodigo", documentos: ["Matriz.xlsx"], versiones: ["v1"], cifras: ["14995", "14.5"] });
+    expect(c.operacion).toContain("matrícula");
+  });
+
+  it("no respalda un número escrito en el código, una ejecución fallida ni un volcado de filas", () => {
+    expect(correr("print(14_995)", { salida: "14995" })).toEqual([]);
+    expect(correr("print('14.995')", { salida: "14995" })).toEqual([]);
+    expect(correr("x", { salida: "14995", error: "El código falló." })).toEqual([]);
+    expect(correr("print(df)", { salida: Array.from({ length: 80 }, (_, i) => 100 + i).join("\n") })).toEqual([]);
+  });
+});
+
 describe("sumarCalculos y calculosVigentes", () => {
   const [base] = calculosDeLlamadas([suma], expediente);
 

@@ -158,6 +158,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         accion: registro.actual,
         historial: [{ de: "equipo", texto: pregunta }],
         documentos,
+        expediente: contexto.documentos,
         eleccion: { modelo: values.modelo, esfuerzo },
       });
     },

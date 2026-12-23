@@ -12,6 +12,7 @@ import { resumenTrabajo, type ItemHilo } from "../hilo";
 import { PREGUNTA_NOTA } from "../domain/preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "@/features/conversaciones/trabajo-hilo";
 import { BurbujaEquipo, CHIP, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { CodigoHugo } from "@/features/conversaciones/components/codigo-hugo";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
 import type { UbicacionEscritorio } from "@/features/proyectos/domain/escritorio";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
@@ -199,6 +200,7 @@ export function EntradaHilo({
               className="text-slate-500 dark:text-slate-400"
             />
           )}
+          <CodigoHugo pasos={mensaje.trabajo?.pasos} />
           <MarkdownIA>{mensaje.texto}</MarkdownIA>
           {mensaje.ajuste && <AjusteLanzado ajuste={mensaje.ajuste} />}
           {mensaje.hallazgos && mensaje.hallazgos.length > 0 && (

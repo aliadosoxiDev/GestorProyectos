@@ -1,0 +1,79 @@
+{
+  "proyectoId": "40e15b78-f634-4cfa-87ca-3df928d97ce3",
+  "preguntas": [
+    {
+      "id": "equipos-muebles-verdes",
+      "pregunta": "¿Cuántas sedes reciben a la vez equipos (portátiles o PC de escritorio) y mueble, según los listados de sedes focalizadas, y cuántas de esas figuran como Habitable (Verde) en el seguimiento de la UNGRD?",
+      "debeIncluir": [
+        "66",
+        "35"
+      ],
+      "nota": "Cruce de SedesFocalizadas_Portatiles, _PC_Escritorio y _Muebles con Seguimiento_UNGRD_Sedes por DANE_ANTERIOR."
+    },
+    {
+      "id": "sin-dotacion",
+      "pregunta": "De las 306 sedes de la matriz de 4 perfiles, ¿cuántas no aparecen en ninguno de los listados de sedes focalizadas de portátiles, PC de escritorio y muebles?",
+      "debeIncluir": [
+        "130"
+      ],
+      "nota": "306 menos la unión de los tres listados por DANE_ANTERIOR."
+    },
+    {
+      "id": "rojas-con-equipos",
+      "pregunta": "¿Cuántas sedes marcadas No habitable (Rojo) en el seguimiento de la UNGRD tienen equipos asignados en la matriz de 4 perfiles, y cuántos equipos suman?",
+      "debeIncluir": [
+        "10",
+        [
+          "118",
+          "118"
+        ]
+      ],
+      "nota": "Cruce de Seguimiento_UNGRD_Sedes con la matriz por DANE_ANTERIOR, con Equipos asignados mayor que 0."
+    },
+    {
+      "id": "rurales-rango",
+      "pregunta": "En la matriz de 4 perfiles, ¿cuántas sedes rurales tienen matrícula de 50 o más y velocidad del perfil (VEL_4P) de 40 Mbps o menos?",
+      "debeIncluir": [
+        [
+          "7",
+          "siete"
+        ]
+      ],
+      "nota": "ZONA RURAL, MATRICULA >= 50 y VEL_4P <= 40."
+    },
+    {
+      "id": "mediana-rural",
+      "pregunta": "¿Cuál es la mediana de matrícula de las sedes rurales en la matriz de 4 perfiles?",
+      "debeIncluir": [
+        "14"
+      ],
+      "nota": "Mediana de MATRICULA en 240 filas con ZONA RURAL."
+    },
+    {
+      "id": "equipos-por-estudiante",
+      "pregunta": "Según la matriz de 4 perfiles, ¿cuáles son los tres municipios con más equipos asignados por estudiante matriculado?",
+      "debeIncluir": [
+        "Apía",
+        "Guática",
+        "Quinchía"
+      ],
+      "nota": "Suma de Equipos asignados entre suma de MATRICULA: 0,117, 0,113 y 0,097."
+    },
+    {
+      "id": "velocidad-distinta",
+      "pregunta": "¿En cuántas sedes la velocidad del Anexo 1 de sedes educativas es distinta de la velocidad VEL_4P de la matriz de 4 perfiles?",
+      "debeIncluir": [
+        "54"
+      ],
+      "nota": "Anexo_1_SedesEducativas contra la matriz por DANE_ANTERIOR."
+    },
+    {
+      "id": "grandes-sin-equipos",
+      "pregunta": "En la matriz de 4 perfiles, ¿cuántas sedes con matrícula de 100 o más no tienen equipos asignados?",
+      "debeIncluir": [
+        "42"
+      ],
+      "nota": "MATRICULA >= 100 y Equipos asignados 0 o vacío."
+    }
+  ]
+}

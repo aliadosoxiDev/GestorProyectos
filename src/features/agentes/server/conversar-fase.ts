@@ -21,6 +21,9 @@ import type { FaseHilo } from "@/db/schema";
 import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
 import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
+import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
+import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
 import { vaConTarjeta } from "../domain/propuestas";
 import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
@@ -135,6 +138,7 @@ export async function responderEnFase({
   accion,
   historial,
   documentos = [],
+  expediente,
   puedeIdear = false,
   eleccion,
   pantalla = "",
@@ -158,6 +162,8 @@ export async function responderEnFase({
   historial: { de: MensajeFase["de"]; texto: string }[];
   /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
   documentos?: readonly string[];
+  /** Los documentos con sus archivos, para ejecutar código sobre ellos. Sin él, Hugo no tiene ejecutarCodigo. */
+  expediente?: readonly DocumentoConMetadatos[];
   /** Todavía no hay idea: una respuesta sugerida puede lanzar la ideación. */
   puedeIdear?: boolean;
   eleccion?: EleccionModelo;
@@ -199,6 +205,8 @@ export async function responderEnFase({
   });
 
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
+  // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
+  const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();
   const todas: ToolSet = {
     ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
@@ -210,6 +218,9 @@ export async function responderEnFase({
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
     ...herramientas,
+    ...(conCodigo && {
+      ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }),
+    }),
   };
 
   const mensajes: ModelMessage[] = [
@@ -225,12 +236,12 @@ export async function responderEnFase({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
-  mensajes.push({ role: "user", content: RECORDATORIO_TURNO });
+  mensajes.push({ role: "user", content: conCodigo ? `${RECORDATORIO_TURNO}\n${RECORDATORIO_CODIGO}` : RECORDATORIO_TURNO });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
       tools: todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],

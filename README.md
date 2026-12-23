@@ -56,6 +56,7 @@ drizzle/                    Migraciones SQL generadas
 scripts/                    seed.ts, con-entorno.ts (guardia de entornos de BD) y entorno local
 supabase/config.toml        Supabase local (CLI): puertos, bucket y Auth; sin migraciones propias
 services/latex/             Servicio de compilación LaTeX (Docker, desplegado en Render): clase `hugo`, API y documento de prueba
+services/codigo/            Imagen de Docker donde Hugo ejecuta Python (piloto, solo local, sin red)
 render.yaml                 Blueprint de Render para services/latex (solo cambios en esa carpeta lo redespliegan)
 infra/langfuse/             Langfuse local en Docker Compose (solo desarrollo)
 infra/searxng/              SearXNG local en Docker Compose: búsqueda en internet del worker local (solo desarrollo)
@@ -103,6 +104,7 @@ pnpm supabase:setup     # migraciones de Drizzle + catálogo de requisitos (URL 
 pnpm langfuse:start     # opcional: Langfuse local (genera infra/langfuse/.env con sus claves)
 pnpm langfuse:env       # opcional: conecta la app a ese Langfuse
 pnpm searxng:start      # opcional: buscador para el worker local (SEARXNG_URL en .env.local)
+pnpm codigo:construir   # opcional: imagen donde Hugo ejecuta Python en los chats (CODIGO_IMAGEN en .env.local)
 pnpm latex:start        # opcional: compilador LaTeX y Pandoc para Formulación, chat y agentes (LATEX_URL en .env.local)
 ```
 

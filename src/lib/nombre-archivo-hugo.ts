@@ -7,5 +7,5 @@
 /** `personal` o el id del proyecto. */
 export const CARPETA_ARCHIVO_HUGO = String.raw`personal|[0-9a-f-]{36}`;
 
-/** `<uuid>-<nombre>.pdf|docx`: el UUID lo hace único y lo comparten los formatos de una misma llamada. */
-export const NOMBRE_ARCHIVO_HUGO = String.raw`[0-9a-f-]{36}-[a-z0-9-]{1,80}\.(?:pdf|docx)`;
+/** `<uuid>-<nombre>.pdf|docx|xlsx`: el UUID lo hace único y lo comparten los formatos de una misma llamada. */
+export const NOMBRE_ARCHIVO_HUGO = String.raw`[0-9a-f-]{36}-[a-z0-9-]{1,80}\.(?:pdf|docx|xlsx)`;

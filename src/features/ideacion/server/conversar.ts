@@ -17,6 +17,8 @@ import type {
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
 import { REGLA_CRUCE } from "@/features/proyectos/server/herramientas-expediente";
+import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
+import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
@@ -297,6 +299,7 @@ export async function responderEnHilo({
     alEditar,
   });
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
+  const conCodigo = hayEjecutorCodigo();
   const herramientas: ToolSet = {
     ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
@@ -307,6 +310,11 @@ export async function responderEnHilo({
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
     ...anotandoCalculos(herramientasLecturaExpediente(expediente), anotar),
+    ...(conCodigo &&
+      anotandoCalculos(
+        { ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }) },
+        anotar,
+      )),
     ...ficha.herramientas,
   };
 
@@ -347,10 +355,10 @@ export async function responderEnHilo({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
-  mensajes.push({ role: "user", content: RECORDATORIO_TURNO });
+  mensajes.push({ role: "user", content: conCodigo ? `${RECORDATORIO_TURNO}\n${RECORDATORIO_CODIGO}` : RECORDATORIO_TURNO });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
-    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}`;
+    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`;
     const comunes = {
       model: elegido.modelo,
       instructions: instrucciones,
