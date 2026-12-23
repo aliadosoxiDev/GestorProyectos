@@ -32,31 +32,39 @@ export function FuentesExpedienteProvider({ proyectoId, documentos, children }: 
   );
 }
 
+/** Archivos que se ven sin desplegar. */
+const MAX_VISIBLES = 3;
+
 /** Al pie de una respuesta, los archivos del expediente que cita. Cada uno abre el visor. */
 export function FuentesExpediente({ texto }: { texto: string }) {
   const contexto = useContext(ContextoFuentes);
   const documentos = contexto?.documentos;
   const citados = useMemo(() => (documentos ? fuentesCitadas(texto, documentos) : []), [texto, documentos]);
+  const [todos, setTodos] = useState(false);
   if (!contexto || !citados.length) return null;
+  // Uno solo de más se muestra: el botón ocuparía lo mismo.
+  const visibles = todos || citados.length <= MAX_VISIBLES + 1 ? citados : citados.slice(0, MAX_VISIBLES);
   return (
-    <div className="space-y-1.5">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Archivos citados</p>
-      <ul className="flex flex-wrap gap-1.5">
-        {citados.map((d) => (
-          <li key={d.id} className="max-w-full">
-            <button
-              type="button"
-              onClick={() => contexto.abrir(d.id)}
-              title={d.nombre}
-              className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2 py-1 text-xs text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-white/20 dark:hover:bg-white/10"
-            >
-              <IconoDocumento nombre={d.nombre} className="size-3.5 shrink-0" />
-              <span className="min-w-0 truncate">{d.nombre}</span>
-              {d.deHugo && <span className="shrink-0 text-slate-500 dark:text-slate-400">Escrito por Hugo</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+      <span>Archivos citados</span>
+      {visibles.map((d) => (
+        <button
+          key={d.id}
+          type="button"
+          onClick={() => contexto.abrir(d.id)}
+          title={d.nombre}
+          className="inline-flex max-w-full cursor-pointer items-center gap-1 text-slate-600 underline-offset-2 hover:text-blue-700 hover:underline dark:text-slate-300 dark:hover:text-blue-300"
+        >
+          <IconoDocumento nombre={d.nombre} className="size-3.5 shrink-0" />
+          <span className="max-w-60 min-w-0 truncate">{d.nombre}</span>
+          {d.deHugo && <span className="shrink-0 text-slate-500 dark:text-slate-400">(escrito por Hugo)</span>}
+        </button>
+      ))}
+      {visibles.length < citados.length && (
+        <button type="button" onClick={() => setTodos(true)} className="cursor-pointer font-medium text-blue-700 underline-offset-2 hover:underline dark:text-blue-300">
+          Ver {citados.length - visibles.length} más
+        </button>
+      )}
     </div>
   );
 }

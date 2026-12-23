@@ -147,7 +147,7 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
       case "busquedaExpediente":
         return `Buscó en el expediente «${p.consulta}»`;
       case "codigo":
-        return p.ok === false ? `Ejecutó código que falló: ${p.proposito}` : `Ejecutó código: ${p.proposito}`;
+        return p.ok === false ? `Código con error: ${p.proposito}` : `Código: ${p.proposito}`;
       case "drive":
         return p.archivo ? `Buscó en la carpeta de Drive «${p.archivo}»` : "Revisó la carpeta de Drive";
       case "cruce":

@@ -30,7 +30,7 @@ import type { ResumenEtapa } from "../etapa";
 import { NOMBRE_AGENTE, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
 import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "../hilo";
 import { accionEnCamino, pendientesFase } from "../mensajes";
-import { CodigoHugo } from "@/features/conversaciones/components/codigo-hugo";
+import { codigoConError, codigoDePasos } from "@/features/conversaciones/components/codigo-hugo";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
 import { TarjetaPropuesta } from "./tarjeta-propuesta";
@@ -659,6 +659,8 @@ function EntradaHiloFase({
         <ThoughtLine
           doneLabel={resumenTrabajoFase(mensaje.trabajo)}
           steps={frasesDeTrabajoFase(mensaje.trabajo)}
+          details={codigoDePasos(mensaje.trabajo.pasos)}
+          failed={codigoConError(mensaje.trabajo.pasos)}
           working={false}
           showTimer={false}
           defaultOpen={false}
@@ -666,7 +668,6 @@ function EntradaHiloFase({
           className="text-slate-500 dark:text-slate-400"
         />
       )}
-      <CodigoHugo pasos={mensaje.trabajo?.pasos} />
       <MarkdownIA>{mensaje.texto}</MarkdownIA>
       <FuentesExpediente texto={mensaje.texto} />
       {mensaje.edicion && mensaje.edicion.length > 0 && (

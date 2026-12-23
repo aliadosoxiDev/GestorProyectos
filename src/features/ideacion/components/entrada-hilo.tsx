@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookmarkPlus, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
+import { ArrowRight, BookmarkPlus, ChevronDown, PencilLine, ShieldAlert, ShieldCheck, Sparkles, Undo2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import type { CambioPerfil, EventoIdea, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { AvisoAgente } from "@/components/hugo/agente-hugo";
@@ -13,7 +13,7 @@ import { resumenTrabajo, type ItemHilo } from "../hilo";
 import { PREGUNTA_NOTA } from "../domain/preguntas";
 import { frasesDeTrabajo, resumenTrabajoMensaje } from "@/features/conversaciones/trabajo-hilo";
 import { BurbujaEquipo, CHIP, Hora, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
-import { CodigoHugo } from "@/features/conversaciones/components/codigo-hugo";
+import { codigoConError, codigoDePasos } from "@/features/conversaciones/components/codigo-hugo";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
 import type { UbicacionEscritorio } from "@/features/proyectos/domain/escritorio";
 import { RespuestaEnVivo } from "./respuesta-en-vivo";
@@ -23,6 +23,29 @@ const FICHA: UbicacionEscritorio[] = [{ carpeta: "idea", pieza: "ficha" }];
 
 /** Destacado como el negrito de Markdown en las respuestas del chat. */
 const DESTACADO = "font-semibold text-slate-900 dark:text-slate-50";
+
+/**
+ * Lo que dijo el validador, en una línea. Su resumen se despliega: si la idea
+ * pasó, nadie tiene que leerlo para seguir. Con observaciones graves sale abierto.
+ */
+function Veredicto({ pasa, titulo, resumen }: { pasa: boolean; titulo: string; resumen: string }) {
+  const Icono = pasa ? ShieldCheck : ShieldAlert;
+  return (
+    <details open={!pasa} className="group">
+      <summary className="flex cursor-pointer list-none items-start gap-1.5 [&::-webkit-details-marker]:hidden">
+        <Icono size={15} className={cn("mt-[3px] shrink-0", pasa ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")} aria-hidden />
+        <span>
+          {titulo}{" "}
+          <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">
+            Dictamen
+            <ChevronDown size={13} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-180" aria-hidden />
+          </span>
+        </span>
+      </summary>
+      <p className="mt-1.5 pl-[21px] text-slate-600 dark:text-slate-300">{resumen}</p>
+    </details>
+  );
+}
 
 export function EntradaHilo({
   item,
@@ -142,19 +165,15 @@ export function EntradaHilo({
           <p>
             Propuse <span className={DESTACADO}>{item.nombre}</span>. El perfil está en la carpeta Idea.
           </p>
-          <p className="flex items-start gap-1.5">
-            {item.validacion.pasa ? (
-              <ShieldCheck size={15} className="mt-[3px] shrink-0 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <ShieldAlert size={15} className="mt-[3px] shrink-0 text-amber-600 dark:text-amber-400" />
-            )}
-            <span>
-              {item.validacion.pasa
+          <Veredicto
+            pasa={item.validacion.pasa}
+            titulo={
+              item.validacion.pasa
                 ? "El validador la dio por buena."
-                : `El validador dejó ${altas} ${altas === 1 ? "observación grave" : "observaciones graves"} tras ${item.rondas} ${item.rondas === 1 ? "versión" : "versiones"}.`}{" "}
-              {item.validacion.resumen}
-            </span>
-          </p>
+                : `El validador dejó ${altas} ${altas === 1 ? "observación grave" : "observaciones graves"} tras ${item.rondas} ${item.rondas === 1 ? "versión" : "versiones"}.`
+            }
+            resumen={item.validacion.resumen}
+          />
           {item.editados.length > 0 && (
             <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
               <PencilLine size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
@@ -194,6 +213,8 @@ export function EntradaHilo({
             <ThoughtLine
               doneLabel={resumenTrabajoMensaje(mensaje.trabajo)}
               steps={frasesDeTrabajo(mensaje.trabajo)}
+              details={codigoDePasos(mensaje.trabajo.pasos)}
+              failed={codigoConError(mensaje.trabajo.pasos)}
               working={false}
               showTimer={false}
               defaultOpen={false}
@@ -201,7 +222,6 @@ export function EntradaHilo({
               className="text-slate-500 dark:text-slate-400"
             />
           )}
-          <CodigoHugo pasos={mensaje.trabajo?.pasos} />
           <MarkdownIA>{mensaje.texto}</MarkdownIA>
           <FuentesExpediente texto={mensaje.texto} />
           {mensaje.ajuste && <AjusteLanzado ajuste={mensaje.ajuste} />}
@@ -215,17 +235,11 @@ export function EntradaHilo({
             </p>
           )}
           {mensaje.validacion && (
-            <p className="flex items-start gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-              {mensaje.validacion.dictamen.pasa ? (
-                <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-              )}
-              <span>
-                {mensaje.validacion.dictamen.pasa ? "El validador revisó la ficha y la dio por buena." : "El validador revisó la ficha y dejó observaciones graves."}{" "}
-                {mensaje.validacion.dictamen.resumen}
-              </span>
-            </p>
+            <Veredicto
+              pasa={mensaje.validacion.dictamen.pasa}
+              titulo={mensaje.validacion.dictamen.pasa ? "El validador revisó la ficha y la dio por buena." : "El validador revisó la ficha y dejó observaciones graves."}
+              resumen={mensaje.validacion.dictamen.resumen}
+            />
           )}
           {mensaje.edicion && mensaje.edicion.length > 0 && (
             <CambiosEnFicha

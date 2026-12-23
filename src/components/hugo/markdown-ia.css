@@ -99,6 +99,35 @@
   color: #f8fafc;
 }
 
+/*
+ * La tabla va sin el marco gris de Streamdown, que la encerraba en una segunda
+ * caja. Copiar, descargar y ampliar salen sobre el encabezado al pasar el
+ * mouse o llegar con el teclado. La de pantalla completa lleva `role` y no cambia.
+ */
+[data-streamdown="table-wrapper"]:not([role]) {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+@media (hover: hover) {
+  [data-streamdown="table-wrapper"]:not([role]) > div:first-child:not(:has([data-streamdown="table"])) {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 1;
+    border-radius: 0.5rem;
+    background: var(--sidebar);
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+
+  [data-streamdown="table-wrapper"]:not([role]):is(:hover, :focus-within) > div:first-child:not(:has([data-streamdown="table"])) {
+    opacity: 1;
+  }
+}
+
 /* Barras de desplazamiento discretas en tablas y bloques de código de Streamdown. */
 :is(
   [data-streamdown="table-wrapper"] > div:has(> [data-streamdown="table"]),

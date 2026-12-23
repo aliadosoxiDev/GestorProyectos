@@ -98,7 +98,7 @@ quedan fuera tanto del resumen como de la búsqueda.
   nombra las filas que no aparecen en el otro.
 - `ejecutarCodigo` (`proyectos/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
   expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`
-  (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código queda bajo «Ver código» en la respuesta.
+  (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
   `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras y
   no repetir lo que ya está en el chat. Va después del mensaje del equipo y fuera del caché.

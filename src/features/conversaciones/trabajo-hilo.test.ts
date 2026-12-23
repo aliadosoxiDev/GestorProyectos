@@ -90,7 +90,7 @@ describe("pasosDeLlamadas", () => {
       { tipo: "codigo", proposito: "cruce de sedes", codigo: "print(1)", ok: false },
       { tipo: "codigo", proposito: "cruce de sedes", codigo: "print(1)", ok: true },
     ]);
-    expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Ejecutó código que falló: cruce de sedes", "Ejecutó código: cruce de sedes"]);
+    expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Código con error: cruce de sedes", "Código: cruce de sedes"]);
     expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("2 ejecuciones de código");
   });
 

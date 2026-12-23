@@ -167,6 +167,8 @@
 .thought-line__trace {
   display: grid;
   grid-template-rows: 0fr;
+  /* Un bloque de código ancho se desplaza por dentro, no ensancha la línea. */
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   transition: grid-template-rows var(--tl-settle) var(--tl-ease-out);
 }
@@ -246,6 +248,36 @@
 
 .thought-line__step[data-done] .thought-line__step-text {
   opacity: 0.55;
+}
+
+.thought-line__detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.thought-line__detail > summary {
+  display: flex;
+  gap: 0.35em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.thought-line__detail > summary::-webkit-details-marker {
+  display: none;
+}
+
+.thought-line__detail > summary > svg {
+  flex: none;
+  margin-top: 0.175em;
+}
+
+.thought-line__detail[open] > summary > svg {
+  transform: rotate(180deg);
+}
+
+.thought-line__step[data-done] .thought-line__detail > summary:is(:hover, :focus-visible),
+.thought-line__step[data-done] .thought-line__detail[open] > summary {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

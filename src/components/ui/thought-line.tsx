@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Check, ChevronDown, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Sparkles, X } from "lucide-react";
 
 import "./thought-line.css";
 
@@ -71,6 +71,10 @@ export type ThoughtLineProps = {
   renderLabel?: (texto: string, trabajando: boolean) => ReactNode;
   glyph?: "sparkle" | "dot" | "none" | ReactNode;
   steps?: string[];
+  /** Lo que se despliega bajo cada paso, en el mismo orden (p. ej. el código que corrió). */
+  details?: readonly ReactNode[];
+  /** Qué pasos fallaron, en el mismo orden: llevan una equis en vez del chulo. */
+  failed?: readonly boolean[];
   collapsible?: boolean;
   collapseOnSettle?: boolean;
   /** Si la traza arranca desplegada. Por defecto sí. */
@@ -101,6 +105,8 @@ export function ThoughtLine({
   renderLabel,
   glyph = "sparkle",
   steps = EMPTY_STEPS,
+  details,
+  failed,
   collapsible = true,
   collapseOnSettle = true,
   defaultOpen = true,
@@ -339,17 +345,28 @@ export function ThoughtLine({
         <div className="thought-line__head">{head}</div>
       )}
       {hasTrace ? (
-        <div className="thought-line__trace" data-open={open ? "" : undefined} aria-hidden={!open}>
+        <div className="thought-line__trace" data-open={open ? "" : undefined} aria-hidden={!open} inert={!open}>
           <div className="thought-line__fold">
             <div className="thought-line__steps">
               {steps.map((text, i) => {
                 const done = !isWorking || i < steps.length - 1;
+                const detail = details?.[i];
                 return (
                   <div key={`${i}-${text}`} className="thought-line__step" data-done={done ? "" : undefined}>
                     <span className="thought-line__mark" aria-hidden="true">
-                      {done ? <Check size="1em" strokeWidth={2.5} /> : <i className="thought-line__pulse" />}
+                      {failed?.[i] ? <X size="1em" strokeWidth={2.5} /> : done ? <Check size="1em" strokeWidth={2.5} /> : <i className="thought-line__pulse" />}
                     </span>
-                    <span className="thought-line__step-text">{text}</span>
+                    {detail ? (
+                      <details className="thought-line__detail">
+                        <summary className="thought-line__step-text">
+                          <span>{text}</span>
+                          <ChevronDown size="1em" strokeWidth={2.2} aria-hidden="true" />
+                        </summary>
+                        {detail}
+                      </details>
+                    ) : (
+                      <span className="thought-line__step-text">{text}</span>
+                    )}
                   </div>
                 );
               })}
