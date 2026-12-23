@@ -1,4 +1,4 @@
-import type { FuenteIdea } from "@/db/schema";
+import type { FuenteIdea, ObservacionIdea } from "@/db/schema";
 import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
 
 const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
@@ -61,4 +61,44 @@ export function parecidos(texto: string, nombres: readonly string[], max = 3): s
     .sort((a, b) => b.comunes - a.comunes)
     .slice(0, max)
     .map((x) => x.nombre);
+}
+
+/** Una fuente que no es una página ni corresponde a ningún archivo. `fuente` es su posición desde 1, como en [n]. */
+export type FuenteSinArchivo = { fuente: number; titulo: string };
+
+/** La tabla ZOMAC y PDET la trae la app: no es un archivo y se cita por sus decretos. */
+const TABLA_TERRITORIOS = /\b(?:zomac|pdet)\b/;
+
+/**
+ * Las fuentes que nadie puede abrir: no traen URL y su documento no está en el
+ * expediente ni en la biblioteca. La ficha citaba una resolución que solo se
+ * conocía por otro documento, y el validador daba por buena la cita.
+ */
+export function fuentesSinArchivo(fuentes: readonly FuenteIdea[], nombres: readonly string[]): FuenteSinArchivo[] {
+  return fuentes.flatMap((f, i) =>
+    f.url || TABLA_TERRITORIOS.test(normalizarNombre(`${f.titulo} ${f.documento ?? ""}`)) || documentoDeFuente(f, nombres)
+      ? []
+      : [{ fuente: i + 1, titulo: f.titulo }],
+  );
+}
+
+/** Esas fuentes como las lee el validador. Null si no hay. */
+export function textoSinArchivo(fuentes: readonly FuenteSinArchivo[]): string | null {
+  if (!fuentes.length) return null;
+  return `=== FUENTES SIN ARCHIVO: NO ESTÁN EN EL EXPEDIENTE NI EN LA BIBLIOTECA ===\n${fuentes.map((f) => `- [${f.fuente}] ${f.titulo}`).join("\n")}`;
+}
+
+/** Una sola observación para todas. La pone el código, así no depende de que el modelo la note. */
+export function observacionSinArchivo(fuentes: readonly FuenteSinArchivo[]): ObservacionIdea[] {
+  if (!fuentes.length) return [];
+  return [
+    {
+      aspecto: "evidencia",
+      severidad: "media",
+      detalle: `No se pudo comprobar lo que se cita a estas fuentes, porque ninguna corresponde a un archivo del expediente ni de la biblioteca: ${fuentes.map((f) => `[${f.fuente}] ${f.titulo}`).join(", ")}.`,
+      sugerencia:
+        "Busca cada una en el expediente y pon en la fuente el nombre exacto de su archivo. Si el documento no está, súbelo o cita el archivo que lo describe, y pídelo en los soportes.",
+      origen: "codigo",
+    },
+  ];
 }

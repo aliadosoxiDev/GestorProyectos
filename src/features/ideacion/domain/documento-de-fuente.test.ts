@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { perfilBase } from "@test/fixtures/perfil-idea";
 import { aplicarOperaciones } from "./edicion";
-import { buscarDocumento, documentoDeFuente, parecidos } from "./documento-de-fuente";
+import { buscarDocumento, documentoDeFuente, fuentesSinArchivo, observacionSinArchivo, parecidos, textoSinArchivo } from "./documento-de-fuente";
 
 // Como lo guarda un Mac o Drive: la «ó» en dos caracteres.
 const ANEXO = "BORRADORES/1. Certificado de afectación/Anexo A. Relación de sedes.xlsx".normalize("NFD");
@@ -52,5 +52,35 @@ describe("las fuentes al editar la ficha", () => {
     expect(corregir("Anexo A. Relación de sedes.xlsx").perfil.fuentes[0].documento).toBe(ANEXO);
     expect(corregir("Otro.pdf").rechazos).toHaveLength(1);
     expect(corregir(null).perfil.fuentes[0].documento).toBe("Una descripción");
+  });
+});
+
+describe("fuentesSinArchivo", () => {
+  const fuente = (titulo: string, documento: string | null, url: string | null = null) => ({ titulo, documento, url, aporta: "Un dato de la idea" });
+
+  it("señala la que no se puede abrir, con su posición, y no las páginas, los archivos ni la tabla ZOMAC", () => {
+    const sin = fuentesSinArchivo(
+      [
+        fuente("Seguimiento", "Seguimiento_UNGRD_Sedes.xlsx"),
+        fuente("Resolución 05548 de 2026", "Por la cual se modifica el calendario escolar"),
+        fuente("Plan de Desarrollo", null, "https://www.risaralda.gov.co/plan"),
+        fuente("Decreto 1650 de 2017", "Tabla de municipios ZOMAC"),
+        fuente("Relación de sedes del certificado", null),
+      ],
+      nombres,
+    );
+    expect(sin).toEqual([
+      { fuente: 2, titulo: "Resolución 05548 de 2026" },
+      { fuente: 5, titulo: "Relación de sedes del certificado" },
+    ]);
+    expect(textoSinArchivo(sin)).toContain("- [2] Resolución 05548 de 2026");
+    const [observacion] = observacionSinArchivo(sin);
+    expect(observacion).toMatchObject({ aspecto: "evidencia", severidad: "media", origen: "codigo" });
+    expect(observacion.detalle).toContain("[5] Relación de sedes del certificado");
+  });
+
+  it("no dice nada si todas se pueden abrir", () => {
+    expect(textoSinArchivo([])).toBeNull();
+    expect(observacionSinArchivo([])).toEqual([]);
   });
 });
