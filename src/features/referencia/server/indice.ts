@@ -81,6 +81,7 @@ export function documentoDeFila(fila: FilaBiblioteca, secciones: readonly FilaSe
     ...(fila.fases?.length ? { fases: fila.fases } : {}),
     descripcion: fila.descripcion,
     archivo: fila.archivo,
+    agregadoEn: fila.createdAt.toISOString(),
     sha256: fila.sha256 ?? "",
     tokens: fila.tokens,
     ...(partes.length > 0 ? { secciones: partes } : conTexto ? { ruta: `${PREFIJO_APP}${fila.id}` } : {}),

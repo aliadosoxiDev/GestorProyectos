@@ -24,6 +24,10 @@ export const consultaFuente = z.object({
 export type FuenteHugo = {
   id: z.infer<typeof consultaFuente>["fuente"] | "inversion" | "reglas";
   nombre: string;
+  /** Bajo qué título se agrupa en la pestaña Consultas. */
+  grupo: "Precios y honorarios" | "Clasificación y territorio" | "Inversión pública y reglas del equipo";
+  /** Qué se averigua aquí, en una frase. */
+  resumen: string;
   estado: string;
   detalle: string;
   enlaces: ReturnType<typeof enlace>[];
@@ -34,47 +38,55 @@ export type FuenteHugo = {
 /** Solo se envían las fichas al navegador. Los catálogos completos quedan en el servidor. */
 export const fuentesHugo: FuenteHugo[] = [
   {
-    id: "honorarios", nombre: "Honorarios de gobernaciones", estado: "Consulta en línea",
+    id: "honorarios", grupo: "Precios y honorarios", resumen: "Cuánto pagan las gobernaciones por cada cargo",
+    nombre: "Honorarios de gobernaciones", estado: "Consulta en línea",
     detalle: `SECOP II. ${Object.keys(GOBERNACIONES).length} gobernaciones. Estimaciones mensuales en COP de los últimos doce meses. Los totales por nivel se reutilizan hasta seis horas.`,
     departamentos: Object.keys(GOBERNACIONES), ejemplo: "Ingeniero civil",
     enlaces: [enlace("Contratos de SECOP II", PAGINA_SECOP_II)],
   },
   {
-    id: "apu", nombre: "Precios unitarios de obra", estado: "Catálogo local",
+    id: "apu", grupo: "Precios y honorarios", resumen: "Cuánto cuesta cada actividad de obra",
+    nombre: "Precios unitarios de obra", estado: "Catálogo local",
     detalle: Object.values(LISTADOS).map((l) => `${l.entidad}. ${l.items.length} APU. ${l.fuentes.map((f) => `${f.titulo} (${f.fecha})`).join(", ")}.`).join(" "),
     departamentos: Object.keys(LISTADOS), ejemplo: "Concreto o 1-01-05",
     enlaces: Object.values(LISTADOS).map((l) => enlace(`Publicaciones de ${l.departamento}`, l.pagina)),
   },
   {
-    id: "dotacion", nombre: "Dotaciones escolares III", estado: `Actualizado el ${acuerdo.actualizacion}`,
+    id: "dotacion", grupo: "Precios y honorarios", resumen: "Precios de mobiliario y dotación por municipio",
+    nombre: "Dotaciones escolares III", estado: `Actualizado el ${acuerdo.actualizacion}`,
     detalle: `Colombia Compra Eficiente. Acuerdo Marco ${acuerdo.codigo}. ${acuerdo.items.length} ítems por municipio. Vigencia para órdenes hasta ${acuerdo.vigenciaOrdenes}.`,
     departamentos: Object.keys(acuerdo.zonas), ejemplo: "Aula primaria",
     enlaces: [enlace("Acuerdo marco", acuerdo.minisitio), enlace("Catálogo Excel", acuerdo.catalogo), enlace("Zonas de entrega", acuerdo.anexoZonas)],
   },
   {
-    id: "indices", nombre: "Índices de precios del DANE", estado: "Series mensuales",
+    id: "indices", grupo: "Precios y honorarios", resumen: "Series para actualizar precios de otros años",
+    nombre: "Índices de precios del DANE", estado: "Series mensuales",
     detalle: "Totales nacionales para actualizar precios. Último mes disponible por serie. " +
       Object.entries(indices).map(([serie, s]) => `${serie} ${s.corte}`).join(", "),
     enlaces: Object.entries(indices).map(([serie, s]) => enlace(`${serie} en Excel`, s.url)),
   },
   {
-    id: "unspsc", nombre: "Clasificación UNSPSC", estado: "Catálogo local",
+    id: "unspsc", grupo: "Clasificación y territorio", resumen: "Código de un bien o servicio",
+    nombre: "Clasificación UNSPSC", estado: "Catálogo local",
     detalle: "Clases de bienes y servicios de Licitarus derivadas de SECOP I. Hasta ocho coincidencias. Sin actualización automática.",
     ejemplo: "Interventoría o 8011", enlaces: [enlace("Procesos de SECOP I", datos("f789-7hwg"))],
   },
   {
-    id: "territorio", nombre: "Municipios y focalización", estado: "Catálogo local",
+    id: "territorio", grupo: "Clasificación y territorio", resumen: "Qué municipios son ZOMAC o PDET",
+    nombre: "Municipios y focalización", estado: "Catálogo local",
     detalle: `DIVIPOLA del DANE del 2026-12-02. ${FUENTE_TERRITORIOS}, corte del 2026-12-08.`,
     departamentos: NOMBRES_DEPARTAMENTOS,
     enlaces: [enlace("DIVIPOLA", datos("gdxc-w37w")), enlace("Municipios PDET", datos("idrk-ba8y"))],
   },
   {
-    id: "inversion", nombre: "Contratación e inversión pública", estado: "Consulta en línea",
+    id: "inversion", grupo: "Inversión pública y reglas del equipo", resumen: "Contratos y proyectos en Datos Abiertos",
+    nombre: "Contratación e inversión pública", estado: "Consulta en línea",
     detalle: "Conjuntos que Hugo consulta por entidad, territorio o BPIN. Abre cada fuente para revisar sus registros y su fecha de actualización.",
     enlaces: [...fuentesInversion.map((f) => enlace(f.nombre, datos(f.id))), enlace("Catálogo de Datos Abiertos", "https://www.datos.gov.co/")],
   },
   {
-    id: "reglas", nombre: "Requisitos y criterios", estado: "Catálogos del equipo",
+    id: "reglas", grupo: "Inversión pública y reglas del equipo", resumen: "Lo que se exige y cómo se evalúa cada línea",
+    nombre: "Requisitos y criterios", estado: "Catálogos del equipo",
     detalle: "Consulta los requisitos del expediente y los criterios de evaluación por línea de inversión.",
     enlaces: [enlace("Requisitos", "/requisitos"), enlace("Criterios", "/criterios")],
   },

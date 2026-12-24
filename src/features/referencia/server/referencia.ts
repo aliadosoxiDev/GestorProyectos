@@ -35,6 +35,8 @@ export type DocumentoReferencia = {
   descripcion: string;
   /** Nombre del archivo original. */
   archivo: string;
+  /** Cuándo entró a la biblioteca (ISO). */
+  agregadoEn?: string;
   /** SHA-256 del archivo original, para reconocerlo si alguien lo sube al expediente. */
   sha256: string;
   tokens: number;

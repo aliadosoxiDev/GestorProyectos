@@ -39,6 +39,8 @@ export type ArchivoBiblioteca = {
   titulo: string;
   descripcion: string;
   archivo: string;
+  /** Cuándo se agregó o, si se sincroniza, cuándo cambió por última vez (ISO). */
+  fecha: string | null;
   version: string | null;
   bpin: string | null;
   /** Subcarpeta de proyecto, solo en las categorías de proyectos. */
@@ -141,6 +143,7 @@ function aArchivo(doc: DocumentoReferencia): ArchivoBiblioteca {
     titulo: doc.titulo,
     descripcion: doc.descripcion,
     archivo: doc.archivo,
+    fecha: doc.sincronizacion?.sincronizadoEn ?? doc.agregadoEn ?? null,
     version: doc.version,
     bpin: doc.bpin ?? null,
     proyecto: esCategoriaDeProyecto(categoria) ? (doc.proyecto ?? null) : null,

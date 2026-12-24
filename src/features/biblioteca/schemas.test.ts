@@ -26,6 +26,11 @@ describe("filtros y rutas de la biblioteca", () => {
     ).toEqual({});
   });
 
+  it("lleva la pestaña, la consulta abierta y la lista completa en la URL", () => {
+    expect(hrefBiblioteca({ seccion: "consultas", consulta: "apu" })).toBe("/biblioteca?seccion=consultas&consulta=apu");
+    expect(filtroBibliotecaSchema.parse({ seccion: "otra", ver: "todos", origen: "externa" })).toEqual({ ver: "todos" });
+  });
+
   it("construye enlaces conservando carpeta y vista", () => {
     expect(hrefBiblioteca()).toBe("/biblioteca");
     expect(hrefBiblioteca({ categoria: "listas", vista: "lista" })).toBe("/biblioteca?categoria=listas&vista=lista");

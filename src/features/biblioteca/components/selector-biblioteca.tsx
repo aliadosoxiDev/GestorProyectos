@@ -12,7 +12,6 @@ import {
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES, OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import type { OrigenBiblioteca } from "../domain/categorias";
 import type { FiltroBiblioteca, FiltroServidor } from "../schemas";
 
 const TODAS = "todas";
@@ -20,11 +19,6 @@ const TODAS = "todas";
 export const MODALIDAD_CORTA: Record<string, string> = {
   [MODALIDADES_PROYECTO.oxi_tradicional.nombre]: "OxI ordinaria",
   [MODALIDADES_PROYECTO.oxi_reconstruccion.nombre]: "OxI Reconstrucción",
-};
-
-export const ORIGEN_CORTO: Record<OrigenBiblioteca, string> = {
-  externa: "Normativa y externos",
-  propia: "Aliados Oxi",
 };
 
 type OpcionMenu = {
@@ -40,47 +34,24 @@ type OpcionMenu = {
  */
 export function SelectorBiblioteca({
   filtro,
-  origen,
   formato,
   formatosDisponibles,
-  enCarpeta,
   onCambiarFiltro,
-  onCambiarOrigen,
   onCambiarFormato,
   onLimpiarTodo,
 }: {
   filtro: FiltroBiblioteca;
-  origen: "todos" | OrigenBiblioteca;
   formato: string;
   formatosDisponibles: { nombre: string; extension: string }[];
-  enCarpeta: boolean;
   onCambiarFiltro: (cambio: Partial<Record<keyof FiltroServidor, string>>) => void;
-  onCambiarOrigen: (origen: "todos" | OrigenBiblioteca) => void;
   onCambiarFormato: (formato: string) => void;
   onLimpiarTodo: () => void;
 }) {
   const hayFiltros =
-    Boolean(filtro.modalidad || filtro.opcion || filtro.fase) ||
-    formato !== "todos" ||
-    (!enCarpeta && origen !== "todos");
+    Boolean(filtro.modalidad || filtro.opcion || filtro.fase) || formato !== "todos";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {!enCarpeta && (
-        <ChipFiltroDrive
-          etiqueta="Origen"
-          valor={origen === "todos" ? undefined : origen}
-          etiquetaActiva={origen === "todos" ? undefined : ORIGEN_CORTO[origen]}
-          opciones={[
-            { valor: "todos", etiqueta: "Todos" },
-            { valor: "externa", etiqueta: ORIGEN_CORTO.externa },
-            { valor: "propia", etiqueta: ORIGEN_CORTO.propia },
-          ]}
-          onElegir={(v) => onCambiarOrigen(v as "todos" | OrigenBiblioteca)}
-          onLimpiar={() => onCambiarOrigen("todos")}
-        />
-      )}
-
       {formatosDisponibles.length > 1 && (
         <ChipFiltroDrive
           etiqueta="Tipo"

@@ -166,8 +166,8 @@ export type CarpetaDrive = {
   abrir: () => void;
 };
 
-/** Carpeta compacta estilo Google Drive. */
-export function TarjetaCarpetaDrive({ carpeta }: { carpeta: CarpetaDrive }) {
+/** Carpeta compacta estilo Google Drive. En la raíz cuenta además qué guarda. Vacía, se atenúa. */
+export function TarjetaCarpetaDrive({ carpeta, conDescripcion = false }: { carpeta: CarpetaDrive; conDescripcion?: boolean }) {
   const esPropia = carpeta.origen === "propia";
 
   return (
@@ -175,11 +175,19 @@ export function TarjetaCarpetaDrive({ carpeta }: { carpeta: CarpetaDrive }) {
       type="button"
       title={carpeta.descripcion}
       onClick={carpeta.abrir}
-      className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200/80 bg-[#f3f6fc]/85 px-3.5 py-2.5 text-left transition-all hover:border-slate-300 hover:bg-[#eaf0f8] hover:shadow-2xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:border-white/10 dark:bg-[#141b29] dark:hover:border-white/20 dark:hover:bg-[#192234]"
+      className={`group flex w-full cursor-pointer gap-3 rounded-xl border px-3.5 text-left transition-all hover:border-slate-300 hover:bg-[#eaf0f8] hover:shadow-2xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:border-white/20 dark:hover:bg-[#192234] ${
+        conDescripcion ? "items-start py-3" : "items-center py-2.5"
+      } ${
+        carpeta.cantidad === 0
+          ? "border-dashed border-slate-300/80 bg-transparent dark:border-white/15"
+          : "border-slate-200/80 bg-[#f3f6fc]/85 dark:border-white/10 dark:bg-[#141b29]"
+      }`}
     >
       <span
         className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-          esPropia
+          carpeta.cantidad === 0
+            ? "bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500"
+            : esPropia
             ? "bg-blue-100/80 text-azul-marca dark:bg-blue-500/15 dark:text-azul-claro-marca"
             : "bg-slate-200/75 text-slate-600 dark:bg-white/10 dark:text-slate-300"
         }`}
@@ -188,11 +196,14 @@ export function TarjetaCarpetaDrive({ carpeta }: { carpeta: CarpetaDrive }) {
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-medium text-slate-800 dark:text-slate-100">{carpeta.nombre}</p>
-        <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{cantidadArchivos(carpeta.cantidad)}</p>
+        <p className={`text-[13.5px] font-medium text-slate-800 dark:text-slate-100 ${conDescripcion ? "" : "truncate"}`}>{carpeta.nombre}</p>
+        {conDescripcion && (
+          <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">{carpeta.descripcion}</p>
+        )}
+        <p className={`text-[11px] tabular-nums text-slate-500 dark:text-slate-400 ${conDescripcion ? "mt-1" : ""}`}>{cantidadArchivos(carpeta.cantidad)}</p>
       </div>
 
-      <ChevronRightIcon className="size-4 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500" />
+      <ChevronRightIcon className="size-4 shrink-0 self-center text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500" />
     </button>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowUpRightIcon, ChevronDownIcon, DatabaseIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpRightIcon, ChevronRightIcon, DatabaseIcon } from "lucide-react";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -82,12 +83,12 @@ function Consulta({ fuente }: { fuente: FuenteHugo }) {
           )}
           {fuente.id === "dotacion" && (
             <label className="grid gap-1">Municipio de entrega
-              <Input name="municipio" required maxLength={80} placeholder="Pereira" />
+              <Input className="h-9" name="municipio" required maxLength={80} placeholder="Pereira" />
             </label>
           )}
           {fuente.ejemplo && (
             <label className="grid gap-1">{cargo ? "Cargo (opcional)" : "Nombre o código"}
-              <Input name="consulta" required={!cargo} maxLength={80} placeholder={fuente.ejemplo} />
+              <Input className="h-9" name="consulta" required={!cargo} maxLength={80} placeholder={fuente.ejemplo} />
             </label>
           )}
           <Button type="submit" className="h-9">{cargando ? "Consultando…" : "Consultar"}</Button>
@@ -100,38 +101,89 @@ function Consulta({ fuente }: { fuente: FuenteHugo }) {
   );
 }
 
-export function FuentesHugo({ fuentes }: { fuentes: FuenteHugo[] }) {
-  const [abierta, setAbierta] = useState<string>();
-  const ficha = fuentes.find((f) => f.id === abierta);
+/** Fichas de las fuentes. Cada una abre su consulta en la pestaña Consultas. */
+export function TarjetasFuentes({ fuentes, onAbrir }: { fuentes: FuenteHugo[]; onAbrir: (id: string) => void }) {
   return (
-    <section aria-label="Fuentes de Hugo" className="min-w-0 space-y-3">
-      <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">Fuentes de Hugo</h2>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {fuentes.map((f) => (
-          <button key={f.id} type="button" aria-expanded={f.id === abierta} onClick={() => setAbierta(f.id === abierta ? undefined : f.id)}
-            className="flex items-center gap-3 rounded-xl border bg-background p-3 text-left hover:bg-muted aria-expanded:border-teal-600">
-            <DatabaseIcon className="size-5 shrink-0 text-teal-700 dark:text-teal-400" />
-            <span className="flex-1 text-sm font-medium">{f.nombre}
-              <span className="block text-xs font-normal text-muted-foreground">{f.estado}</span>
-            </span>
-            <ChevronDownIcon className={f.id === abierta ? "size-4 rotate-180" : "size-4"} />
-          </button>
-        ))}
-      </div>
-      {ficha && (
-        <div key={ficha.id} className="min-w-0 space-y-4 rounded-xl border bg-background p-4 text-sm">
-          <h3 className="font-semibold">{ficha.nombre}</h3>
-          <p className="text-muted-foreground">{ficha.detalle}</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {ficha.enlaces.map((e) => (
-              <a key={e.url} href={e.url} target="_blank" rel="noreferrer" className="text-teal-800 hover:underline dark:text-teal-300">
-                {e.nombre} <ArrowUpRightIcon className="inline size-3.5" />
-              </a>
-            ))}
-          </div>
-          {ficha.id !== "inversion" && ficha.id !== "reglas" && <Consulta fuente={ficha} />}
+    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      {fuentes.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          onClick={() => onAbrir(f.id)}
+          className="flex cursor-pointer items-start gap-3 rounded-xl border bg-background px-3.5 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <DatabaseIcon className="mt-0.5 size-5 shrink-0 text-teal-700 dark:text-teal-400" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13.5px] font-medium">{f.nombre}</span>
+            <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">{f.resumen}</span>
+            <span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">{f.estado}</span>
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 self-center text-slate-400" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const CLASE_ENLACE = "text-teal-800 hover:underline dark:text-teal-300";
+
+/** Una fuente abierta: qué cubre, de dónde sale y su formulario de consulta. */
+function FichaFuente({ fuente, onVolver }: { fuente: FuenteHugo; onVolver: () => void }) {
+  return (
+    <div className="min-w-0 space-y-4">
+      <button
+        type="button"
+        onClick={onVolver}
+        className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+      >
+        <ArrowLeftIcon size={15} />
+        Todas las consultas
+      </button>
+      <section aria-labelledby="titulo-fuente" className="min-w-0 space-y-4 rounded-xl border bg-background p-5 text-sm">
+        <div className="space-y-1">
+          <h2 id="titulo-fuente" className="text-lg font-semibold">{fuente.nombre}</h2>
+          <p>{fuente.resumen}</p>
         </div>
-      )}
-    </section>
+        {fuente.id !== "inversion" && fuente.id !== "reglas" && <Consulta fuente={fuente} />}
+        <div className="space-y-2 border-t pt-4 text-xs">
+          <p className="max-w-[75ch] text-muted-foreground">{fuente.detalle}</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {fuente.enlaces.map((e) =>
+              e.url.startsWith("/") ? (
+                <Link key={e.url} href={e.url} className={CLASE_ENLACE}>{e.nombre}</Link>
+              ) : (
+                <a key={e.url} href={e.url} target="_blank" rel="noreferrer" className={CLASE_ENLACE}>
+                  {e.nombre} <ArrowUpRightIcon className="inline size-3.5" />
+                </a>
+              ),
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Pestaña Consultas: las fuentes agrupadas por lo que se busca, o la que está abierta a todo el ancho. */
+export function PanelConsultas({
+  fuentes,
+  abierta,
+  onAbrir,
+}: {
+  fuentes: FuenteHugo[];
+  abierta?: string;
+  onAbrir: (id?: string) => void;
+}) {
+  const fuente = fuentes.find((f) => f.id === abierta);
+  if (fuente) return <FichaFuente key={fuente.id} fuente={fuente} onVolver={() => onAbrir(undefined)} />;
+  return (
+    <div className="space-y-8">
+      {[...new Set(fuentes.map((f) => f.grupo))].map((grupo) => (
+        <section key={grupo} aria-label={grupo} className="space-y-3">
+          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{grupo}</h2>
+          <TarjetasFuentes fuentes={fuentes.filter((f) => f.grupo === grupo)} onAbrir={onAbrir} />
+        </section>
+      ))}
+    </div>
   );
 }

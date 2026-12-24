@@ -8,9 +8,16 @@ de documentos. El repositorio no guarda copias de los anexos ni de sus textos.
 
 ## Fuentes de Hugo
 
-En la raíz de `/biblioteca`, el buscador también filtra las fichas de fuentes por nombre,
-cobertura y origen. En la carpeta Precios de referencia se pueden consultar los honorarios,
-los APU, las dotaciones y los índices junto a los documentos cargados por el equipo. Las fichas de `src/features/biblioteca/server/fuentes-hugo.ts` reúnen los
+`/biblioteca` separa dos tareas en pestañas. **Documentos** abre con el buscador, las carpetas y
+los últimos archivos agregados o actualizados: la lista completa y los filtros aparecen al buscar,
+al entrar a una carpeta o en "Ver todos los archivos". **Consultas** reúne las fuentes de datos,
+agrupadas por lo que se busca. El buscador de Documentos también encuentra las fuentes por nombre,
+cobertura y origen, y la carpeta Precios de referencia muestra las de precios y honorarios. La
+pestaña, la carpeta y la consulta abierta van en la URL y en el historial del navegador, así que el
+botón Atrás vuelve al lugar anterior. El estado de la sincronización con la ART y el DNP es una
+línea junto a las pestañas (`estado-fuentes.tsx`) que se abre para ver el detalle.
+
+Las fichas de `src/features/biblioteca/server/fuentes-hugo.ts` reúnen los
 catálogos de consulta y enlazan las publicaciones originales. Al incorporar una fuente
 estructurada a Hugo, incluye su ficha y comprueba que la consulta use los mismos datos.
 
@@ -41,7 +48,7 @@ El expediente y las páginas web consultadas para un proyecto conservan su conte
   dos enlaces oficiales sin abrir el visor de SharePoint y compara el SHA-256 de cada archivo.
   Si falta un enlace, se conserva la última carga. Cada Excel modificado se valida por separado
   y sus datos se publican en la misma transacción que la ficha de la biblioteca. Un error de
-  formato deja disponible la versión anterior de ese archivo y se muestra en la barra de fuentes.
+  formato deja disponible la versión anterior de ese archivo y se muestra en el estado de las fuentes oficiales.
 - **El equipo.** Lo que se sube en `/biblioteca` entra con la categoría elegida y sin `usos`, así
   que solo lo consulta Hugo en el chat hasta que alguien marque, al editarlo, qué agentes lo leen.
 - **La carga inicial.** La migración `drizzle/0067_biblioteca_sin_estaticos.sql` pasó a la base

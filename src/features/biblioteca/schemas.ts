@@ -3,7 +3,7 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion, UsoReferencia } from "
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
-import { ORDEN_CATEGORIAS, ORIGENES, esCategoriaDeProyecto, type CategoriaBiblioteca, type OrigenBiblioteca } from "./domain/categorias";
+import { ORDEN_CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "./domain/categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */
 export const FORMATOS_FILTRO = ["PDF", "Word", "Excel"] as const;
@@ -19,15 +19,18 @@ export type OrdenBiblioteca = (typeof ORDENES_BIBLIOTECA)[number];
 
 /**
  * Qué archivos se ven: sin un campo, no se filtra por él. Modalidad, opción y
- * fase los aplica el servidor. Origen, categoría (carpeta), proyecto (subcarpeta), formato, vista,
- * orden y búsqueda (`q`) son de la vista: los aplica la lista en el navegador
- * y van en la URL solo para que volver del detalle deje la misma vista.
+ * fase los aplica el servidor. Los demás son de la vista: los aplica la lista en
+ * el navegador y van en la URL para que volver del detalle, o el botón Atrás,
+ * deje la misma vista. `seccion` abre la pestaña Consultas y `consulta` una de
+ * sus fuentes. `ver` muestra todos los archivos sin pasar por una carpeta.
  */
 export type FiltroBiblioteca = {
   modalidad?: Modalidad;
   opcion?: OpcionVinculacion;
   fase?: FaseProyecto;
-  origen?: OrigenBiblioteca;
+  seccion?: "consultas";
+  consulta?: string;
+  ver?: "todos";
   categoria?: CategoriaBiblioteca;
   /** Subcarpeta de proyecto dentro de una categoría de proyectos. */
   proyecto?: string;
@@ -40,14 +43,14 @@ export type FiltroBiblioteca = {
 /** Los campos de `FiltroBiblioteca` que filtra el servidor. */
 export type FiltroServidor = Pick<FiltroBiblioteca, "modalidad" | "opcion" | "fase">;
 
-const CLAVES_ORIGEN = Object.keys(ORIGENES) as [OrigenBiblioteca, ...OrigenBiblioteca[]];
-
 /** Los filtros desde la URL. Un valor que no se reconoce se ignora. */
 export const filtroBibliotecaSchema = z.object({
   modalidad: z.enum(MODALIDADES).optional().catch(undefined),
   opcion: z.enum(OPCIONES).optional().catch(undefined),
   fase: z.enum(FASES).optional().catch(undefined),
-  origen: z.enum(CLAVES_ORIGEN).optional().catch(undefined),
+  seccion: z.literal("consultas").optional().catch(undefined),
+  consulta: z.string().max(40).optional().catch(undefined),
+  ver: z.literal("todos").optional().catch(undefined),
   categoria: z.enum(ORDEN_CATEGORIAS).optional().catch(undefined),
   proyecto: z
     .string()
