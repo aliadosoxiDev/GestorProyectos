@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { documentos, evaluaciones, proyectos } from "@/db/schema";
 import { crearEvaluacion, crearProyecto } from "@test/db/fixtures";
-import { crearDocumento } from "./crear-documento";
-import { crearVersionDocumento } from "./crear-version-documento";
+import { crearDocumento } from "@/features/expediente/data/crear-documento";
+import { crearVersionDocumento } from "@/features/expediente/data/crear-version-documento";
 import { eliminarProyecto } from "./eliminar-proyecto";
 
 describe("eliminarProyecto contra Postgres", () => {

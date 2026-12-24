@@ -15,7 +15,7 @@ vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () =>
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: entradas }));
 vi.mock("../data/obtener-insumos", () => ({ obtenerInsumos: insumos }));
 vi.mock("../data/textos-lote", () => ({ textosLote: filas }));
-vi.mock("@/features/proyectos/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
+vi.mock("@/features/expediente/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));
 vi.mock("./huella", () => ({ huellaEvaluacion: () => "misma" }));
 vi.mock("./agente-evaluador", () => ({ contextoEvaluacion: () => ({ presupuesto }), priorizarDocumento: (d: DocumentoEntrada) => d }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));

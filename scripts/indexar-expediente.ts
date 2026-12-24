@@ -11,8 +11,8 @@
  * `--conditions=react-server` porque importa código con `server-only`.
  */
 import { parseArgs } from "node:util";
-import { versionesPorIndexar } from "../src/features/proyectos/data/versiones-por-indexar";
-import { indexarVersion } from "../src/features/proyectos/server/indexar-texto";
+import { versionesPorIndexar } from "../src/features/expediente/data/versiones-por-indexar";
+import { indexarVersion } from "../src/features/expediente/server/indexar-texto";
 import { VERSION_INDICE } from "../src/lib/ai/recuperacion";
 import { VERSION_EXTRACCION } from "../src/lib/documentos/extraer-texto";
 

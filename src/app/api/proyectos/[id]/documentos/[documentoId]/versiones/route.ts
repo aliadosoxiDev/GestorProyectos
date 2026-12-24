@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { listarVersionesDocumento } from "@/features/proyectos/data/listar-versiones-documento";
+import { listarVersionesDocumento } from "@/features/expediente/data/listar-versiones-documento";
 import type { VersionVisor } from "@/features/expediente/types";
 import { requireUser } from "@/lib/auth";
 

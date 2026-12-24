@@ -1,8 +1,8 @@
 import "server-only";
 import { huellaArchivo } from "@/lib/documentos/extraer-texto";
 import { eliminarArchivos, rutaDocumento, subirArchivo } from "@/lib/storage";
-import { listarArchivosDrive } from "../data/listar-archivos-drive";
-import { registrarArchivoDrive } from "../data/registrar-archivo-drive";
+import { listarArchivosDrive } from "@/features/expediente/data/listar-archivos-drive";
+import { registrarArchivoDrive } from "@/features/expediente/data/registrar-archivo-drive";
 import { planSincronizacion, type ArchivoEnDrive, type ConversionDrive } from "@/features/expediente/domain/drive";
 import { MAX_TAMANO_DOCUMENTO } from "@/features/expediente/domain/archivos-admitidos";
 import { descargarArchivoDrive, listarArchivosCarpeta } from "./google-drive";

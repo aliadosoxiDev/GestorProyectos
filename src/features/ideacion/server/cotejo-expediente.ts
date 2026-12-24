@@ -1,6 +1,6 @@
 import "server-only";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
-import { textosDeVersiones } from "@/features/proyectos/data/textos-de-versiones";
+import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
 import { cifrasCitadas, corregirCitas, cotejarCifras, observacionSinRespaldo, textoCotejo, textoSinCotejar } from "../domain/cotejo-cifras";
 import { documentoDeFuente } from "../domain/documento-de-fuente";
 

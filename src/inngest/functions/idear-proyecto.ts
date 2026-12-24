@@ -26,7 +26,7 @@ import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { avanceWorker, type AvanceWorker } from "@/lib/ai/models";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { env } from "@/env";
-import { obtenerCarpetaDrive } from "@/features/proyectos/data/obtener-carpeta-drive";
+import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
 import { copiandoPorPrimeraVez } from "@/features/expediente/domain/drive";
 import { canalCorridaIdea } from "@/features/ideacion/canal";
 import { inngest } from "../client";

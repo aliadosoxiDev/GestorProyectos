@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
-import { crearDocumento } from "@/features/proyectos/data/crear-documento";
+import { crearDocumento } from "@/features/expediente/data/crear-documento";
 import { evaluaciones, evaluacionVersiones, proyectos, requisitos, type DocumentoRequisito, type EstadoProyecto, type EtapaRequisito, type FaseProyecto, type LineaInversion, type OpcionVinculacion } from "@/db/schema";
 
 /** Un usuario en `auth.users`, que en la app crea Supabase Auth. */

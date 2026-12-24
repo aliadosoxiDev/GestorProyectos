@@ -100,7 +100,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Con la elegibilidad y la coherencia del modelo MGA suma sus controles.
   // Los requisitos incumplidos dicen desde qué etapa se exigen (catalogos), y
   // registra las excepciones internas y las observaciones de la radicación.
-  radicacion: ["catalogos", "elegibilidad", "evaluacion-economica", "formulacion", "mga", "presupuesto", "proyectos"],
+  radicacion: ["catalogos", "elegibilidad", "evaluacion-economica", "expediente", "formulacion", "mga", "presupuesto", "proyectos"],
   // Si el proyecto cabe en su régimen por territorio y línea de inversión: reglas
   // puras sobre las tablas de catalogos (ZOMAC, PDET, DIVIPOLA, líneas admitidas).
   elegibilidad: ["catalogos"],

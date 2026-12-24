@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { ejecutarPython, descargarDocumento, subirArchivo } = vi.hoisted(() => ({ ejecutarPython: vi.fn(), descargarDocumento: vi.fn(), subirArchivo: vi.fn() }));
 vi.mock("@/lib/codigo/ejecutor", () => ({ ejecutarPython, LIMITE_SEGUNDOS: 60, SandboxNoDisponibleError: class extends Error {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento, subirArchivo }));
-vi.mock("@/features/proyectos/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn() }));
-vi.mock("@/features/proyectos/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn() }));
-vi.mock("@/features/proyectos/server/indexar-texto", () => ({ indexarVersion: vi.fn() }));
+vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn() }));
+vi.mock("@/features/expediente/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn() }));
+vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarVersion: vi.fn() }));
 vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: vi.fn() }));
 
 import { SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";

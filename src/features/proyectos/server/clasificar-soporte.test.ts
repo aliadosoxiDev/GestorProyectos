@@ -8,8 +8,8 @@ const { generar, guardar, leer, env } = vi.hoisted(() => ({
 vi.mock("@/env", () => ({ env }));
 vi.mock("ai", () => ({ generateText: generar, Output: { object: vi.fn() } }));
 vi.mock("@/lib/ai/models", () => ({ modeloPorId: (id: string) => id, nombreModelo: vi.fn(async () => "deepseek"), muestreoDeterminista: () => ({}) }));
-vi.mock("../data/guardar-ficha-documento", () => ({ guardarFichaDocumento: guardar }));
-vi.mock("../data/obtener-para-clasificar", () => ({ obtenerParaClasificar: leer }));
+vi.mock("@/features/expediente/data/guardar-ficha-documento", () => ({ guardarFichaDocumento: guardar }));
+vi.mock("@/features/expediente/data/obtener-para-clasificar", () => ({ obtenerParaClasificar: leer }));
 
 it("omite referencias, versiones ya clasificadas y documentos sin texto", async () => {
   for (const doc of [undefined, { texto: "  " }, { texto: "Guía", referencia: "Manual Operativo OXI" }]) {

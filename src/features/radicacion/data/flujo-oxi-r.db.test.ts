@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { crearDocumentoConVersion, crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { modeloCoherente } from "@test/fixtures/modelo-mga";
-import { guardarTextoDocumento } from "@/features/proyectos/data/guardar-texto-documento";
-import { indexarVersion } from "@/features/proyectos/server/indexar-texto";
+import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
+import { indexarVersion } from "@/features/expediente/server/indexar-texto";
 import { guardarModeloMga } from "@/features/mga/data/guardar-modelo-mga";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
 import { expedienteMga } from "@/features/mga/data/expediente-mga";

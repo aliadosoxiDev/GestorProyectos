@@ -4,9 +4,9 @@ import { nombreReferencia } from "@/features/referencia/server/referencia";
 import { referenciasPorHuella } from "@/features/referencia/server/indice";
 import { extraerTexto, huellaArchivo, VERSION_EXTRACCION, type TextoExtraido } from "@/lib/documentos/extraer-texto";
 import type { DocumentoEntrada } from "@/lib/ai/partes-documento";
-import { guardarTextoDocumento } from "../data/guardar-texto-documento";
-import { textosDeVersiones } from "../data/textos-de-versiones";
-import { indexarTexto } from "./indexar-texto";
+import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
+import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
+import { indexarTexto } from "@/features/expediente/server/indexar-texto";
 
 /** La versión de un documento cuyo texto se extrae: el texto se guarda por versión. */
 type DocumentoParaExtraer = { versionId: string; nombre: string; mimeType: string };

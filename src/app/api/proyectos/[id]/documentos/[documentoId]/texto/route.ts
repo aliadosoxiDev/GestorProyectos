@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { obtenerDocumentoConTexto } from "@/features/proyectos/data/obtener-documento-con-texto";
+import { obtenerDocumentoConTexto } from "@/features/expediente/data/obtener-documento-con-texto";
 import { textoParaVisor } from "@/features/proyectos/server/vista-documento";
 import { requireUser } from "@/lib/auth";
 

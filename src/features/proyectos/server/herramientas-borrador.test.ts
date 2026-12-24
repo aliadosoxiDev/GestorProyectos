@@ -5,9 +5,9 @@ import { herramientasBorrador, inventarioBorrador } from "./herramientas-borrado
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
-vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
-vi.mock("../data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
-vi.mock("./indexar-texto", () => ({ indexarVersion: vi.fn(async () => 1) }));
+vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
+vi.mock("@/features/expediente/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
+vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarVersion: vi.fn(async () => 1) }));
 
 const opciones = { toolCallId: "borrador", messages: [], context: {} };
 const tabla = "Seguimiento de sedes\n\n| Municipio | Sede | Habitable |\n| --- | --- | --- |\n| APÍA | Sede A | SI |\n| APÍA | Sede B | NO |\n| BALBOA | Sede C | SI |\n";

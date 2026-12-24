@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { huellaArchivo, VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { entradasExpediente, MAX_EXTRACCIONES_SIMULTANEAS, type DocumentoConTexto } from "./textos-expediente";
 
-vi.mock("../data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
-vi.mock("./indexar-texto", () => ({ indexarTexto: vi.fn(async () => 1) }));
+vi.mock("@/features/expediente/data/guardar-texto-documento", () => ({ guardarTextoDocumento: vi.fn(async () => {}) }));
+vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarTexto: vi.fn(async () => 1) }));
 vi.mock("@/features/referencia/server/indice", () => ({
   referenciasPorHuella: async () => new Map([["h-manual", { titulo: "Manual Operativo OXI", version: "2026" }]]),
 }));
-vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
+vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
 
 const doc = (i: number, sha256: string | null = null, referencia: string | null = null): DocumentoConTexto => ({
   id: `doc-${i}`,

@@ -1,7 +1,7 @@
 import "server-only";
 import { fragmentosParaIndice, huellaTexto, VERSION_INDICE } from "@/lib/ai/recuperacion";
-import { guardarFragmentos } from "../data/guardar-fragmentos";
-import { textoParaIndexar } from "../data/texto-para-indexar";
+import { guardarFragmentos } from "@/features/expediente/data/guardar-fragmentos";
+import { textoParaIndexar } from "@/features/expediente/data/texto-para-indexar";
 
 /**
  * Fragmenta el texto de una versión y guarda los fragmentos para buscar en

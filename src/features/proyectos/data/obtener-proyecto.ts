@@ -3,7 +3,7 @@ import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteVigente } from "@/db/expediente";
 import { archivosDrive, evaluaciones, proyectos } from "@/db/schema";
-import { obtenerCarpetaDrive } from "./obtener-carpeta-drive";
+import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
 
 /**
  * Proyecto con su expediente vigente (cada documento con su versión actual),

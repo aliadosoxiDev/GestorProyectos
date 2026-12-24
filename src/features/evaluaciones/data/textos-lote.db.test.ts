@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
-import { guardarTextoDocumento } from "@/features/proyectos/data/guardar-texto-documento";
-import { crearVersionDocumento } from "@/features/proyectos/data/crear-version-documento";
+import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
+import { crearVersionDocumento } from "@/features/expediente/data/crear-version-documento";
 import { textosLote } from "./textos-lote";
 
 it("solo devuelve el texto vigente del lote y proyecto solicitados", async () => {

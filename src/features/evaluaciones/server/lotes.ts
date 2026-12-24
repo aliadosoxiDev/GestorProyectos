@@ -9,7 +9,7 @@ import { descargarDocumento } from "@/lib/storage";
 import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { ExpedienteCambiadoError, insumosConTextos, textosVigentes } from "./textos-evaluacion";
-import { tramosDeLote } from "@/features/proyectos/data/tramos-de-lote";
+import { tramosDeLote } from "@/features/expediente/data/tramos-de-lote";
 import { comprobacionesDelProyecto } from "../domain/comprobaciones";
 import { bloques, bloquesDeTramo, dividirEnLotes, sintetizarTexto, type Hallazgo, type Segmento } from "@/lib/ai/lotes";
 import { compactarEntradas, textoParaEvaluar } from "../domain/libro-compacto";

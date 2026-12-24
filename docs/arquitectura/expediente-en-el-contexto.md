@@ -196,7 +196,7 @@ tablas.
 `textos_documento` guarda además la `huella` del texto (la misma de `huellaTexto`) y sus
 `caracteres`, que calcula Postgres al guardar, e `indice`, la `VERSION_INDICE` con que se
 fragmentó o null. `guardarTextoDocumento` borra los fragmentos y deja `indice` en null si el texto
-cambia. `indexarTexto` (`src/features/proyectos/server/indexar-texto.ts`) fragmenta justo después
+cambia. `indexarTexto` (`src/features/expediente/server/indexar-texto.ts`) fragmenta justo después
 de guardar el texto, en la extracción de Inngest y en la extracción en línea, y
 `guardarFragmentos` solo escribe si la huella del texto guardado sigue siendo la del texto
 fragmentado. Si indexar falla, el texto queda guardado sin fragmentos: en Inngest, `extraer-texto`

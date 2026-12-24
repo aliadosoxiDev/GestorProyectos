@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buscadorDe, huellaTexto, MAX_HOJA_INDEXADA, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
-import { guardarTextoDocumento } from "../data/guardar-texto-documento";
+import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
 import { buscarFragmentos, type VersionIndexada } from "./buscar-fragmentos";
-import { indexarVersion } from "./indexar-texto";
+import { indexarVersion } from "@/features/expediente/server/indexar-texto";
 
 const relleno = (n: number) => Array.from({ length: n }, (_, i) => `Párrafo ${i} sobre el contexto general del municipio y su población.`).join("\n");
 

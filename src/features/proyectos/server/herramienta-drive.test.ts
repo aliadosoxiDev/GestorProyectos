@@ -1,15 +1,15 @@
 import "server-only";
 import { beforeEach, expect, it, vi } from "vitest";
-import { listarArchivosDrive } from "../data/listar-archivos-drive";
-import { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
+import { listarArchivosDrive } from "@/features/expediente/data/listar-archivos-drive";
+import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
 import { ErrorDrive, listarArchivosCarpeta } from "./google-drive";
 import { revisarCarpetaDrive } from "./herramienta-drive";
 
 const { send } = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/inngest/client", () => ({ inngest: { send } }));
-vi.mock("../data/listar-archivos-drive", () => ({ listarArchivosDrive: vi.fn(async () => []) }));
-vi.mock("../data/obtener-carpeta-drive", () => ({ obtenerCarpetaDrive: vi.fn() }));
+vi.mock("@/features/expediente/data/listar-archivos-drive", () => ({ listarArchivosDrive: vi.fn(async () => []) }));
+vi.mock("@/features/expediente/data/obtener-carpeta-drive", () => ({ obtenerCarpetaDrive: vi.fn() }));
 vi.mock("./google-drive", async (original) => ({
   ...(await original<typeof import("./google-drive")>()),
   correoCuentaServicio: () => null,

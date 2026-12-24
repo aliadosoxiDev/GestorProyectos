@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
 import { expedienteConTexto } from "@/db/expediente";
-import { guardarTextoDocumento } from "@/features/proyectos/data/guardar-texto-documento";
+import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
 import { obtenerInsumos } from "../data/obtener-insumos";
 import { insumosConTextos } from "./textos-evaluacion";
 

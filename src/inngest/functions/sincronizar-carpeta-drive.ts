@@ -1,8 +1,8 @@
 import { NonRetriableError } from "inngest";
-import { listarCarpetasDriveActivas } from "@/features/proyectos/data/listar-carpetas-drive-activas";
-import { obtenerCarpetaDrive } from "@/features/proyectos/data/obtener-carpeta-drive";
-import { actualizarArchivosDrive } from "@/features/proyectos/data/actualizar-archivos-drive";
-import { terminarSincronizacionDrive } from "@/features/proyectos/data/terminar-sincronizacion-drive";
+import { listarCarpetasDriveActivas } from "@/features/expediente/data/listar-carpetas-drive-activas";
+import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
+import { actualizarArchivosDrive } from "@/features/expediente/data/actualizar-archivos-drive";
+import { terminarSincronizacionDrive } from "@/features/expediente/data/terminar-sincronizacion-drive";
 import { ErrorDrive } from "@/features/proyectos/server/google-drive";
 import { copiarArchivoDrive, planearSincronizacion } from "@/features/proyectos/server/sincronizar-drive";
 import type { ArchivoOmitidoDrive } from "@/db/schema";

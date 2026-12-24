@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { VERSION_INDICE } from "@/lib/ai/recuperacion";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
-import { indexarVersion } from "./indexar-texto";
+import { indexarVersion } from "@/features/expediente/server/indexar-texto";
 import { documentoPorNombre, expedienteBuscable } from "./leer-documento-expediente";
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
-vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
-vi.mock("../data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
-vi.mock("./indexar-texto", () => ({ indexarVersion: vi.fn(async () => 3) }));
+vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
+vi.mock("@/features/expediente/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
+vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarVersion: vi.fn(async () => 3) }));
 
 const documentos = ["ENCUESTA DIAGNÓSTICA_F - APÍA.docx", "ENCUESTA DIAGNÓSTICA_F - LA CELIA.docx", "Presupuesto.xlsx"].map((nombre) => ({ nombre }));
 

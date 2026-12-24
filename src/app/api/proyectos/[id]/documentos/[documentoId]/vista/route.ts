@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { obtenerDocumentoProyecto } from "@/features/proyectos/data/obtener-documento-proyecto";
+import { obtenerDocumentoProyecto } from "@/features/expediente/data/obtener-documento-proyecto";
 import { vistaDocumentoExpediente } from "@/features/proyectos/server/vista-documento";
 import { avisoVista } from "@/features/referencia/server/vista-original";
 import { requireUser } from "@/lib/auth";
