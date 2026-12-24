@@ -1,10 +1,10 @@
 /**
  * Versión del dibujo de vistas previas y miniaturas de documentos. Súbela
- * cuando cambie cómo se renderiza un archivo (p. ej. `vista-docx.ts`): las
+ * cuando cambie cómo se renderiza un archivo (p. ej. `vista-docx.ts` o `vista-xlsx.ts`): las
  * miniaturas guardadas en Storage se regeneran y los visores piden la vista
  * nueva en lugar de la que el navegador tiene en caché.
  */
-export const VERSION_VISTA_DOCUMENTOS = 2;
+export const VERSION_VISTA_DOCUMENTOS = 3;
 
 /**
  * Agrega `v=<clave>-<versión>` a la URL de una vista para invalidar la caché

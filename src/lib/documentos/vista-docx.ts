@@ -67,7 +67,7 @@ export function escaparHtml(texto: string): string {
   return texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function pilaFuenteCss(nombre: string | undefined): string {
+export function pilaFuenteCss(nombre: string | undefined): string {
   const base = (nombre ?? "Calibri").trim();
   const clave = base.toLowerCase().replace(/\s+/g, "");
   if (clave === "arial") return "Arial, 'Helvetica Neue', Helvetica, sans-serif";

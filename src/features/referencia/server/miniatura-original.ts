@@ -2,11 +2,11 @@ import "server-only";
 import mammoth from "mammoth";
 import { extractImages, getDocumentProxy } from "unpdf";
 import { Util } from "unpdf/pdfjs";
-import * as XLSX from "xlsx";
 import { recortarHtml } from "@/lib/documentos/recortar-html";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { cuerpoMiniaturaDocx } from "@/lib/documentos/vista-docx";
+import { cuerpoMiniaturaCsv, cuerpoMiniaturaLibro } from "@/lib/documentos/vista-xlsx";
 import { descargarDocumento, esRutaExterna, rutaMiniatura, subirArchivo } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import { leerTexto } from "./indice";
@@ -14,6 +14,8 @@ import type { DocumentoReferencia } from "./referencia";
 import { ES_IMAGEN, ES_TEXTO, escapar, extensionDe } from "./vista-original";
 
 const ANCHO_MINIATURA = 720;
+/** La tarjeta muestra unos 600 px de alto, y algo más cuando es angosta. */
+const MARCO_HOJA = { ancho: ANCHO_MINIATURA, alto: 900 };
 const ALTO_PDF_MAX = 1100;
 const MAX_FILAS_MINIATURA = 24;
 const MAX_COLUMNAS_MINIATURA = 10;
@@ -43,35 +45,6 @@ function respuestaMiniatura(html: string, inmutable = false) {
       "Cache-Control": inmutable ? "private, max-age=604800, immutable" : "private, max-age=3600",
     },
   });
-}
-
-function acotarHojaMiniatura(hoja: XLSX.WorkSheet) {
-  if (!hoja["!ref"]) return;
-  const rango = XLSX.utils.decode_range(hoja["!ref"]);
-  rango.e.r = Math.min(rango.e.r, rango.s.r + MAX_FILAS_MINIATURA - 1);
-  rango.e.c = Math.min(rango.e.c, rango.s.c + MAX_COLUMNAS_MINIATURA - 1);
-  hoja["!ref"] = XLSX.utils.encode_range(rango);
-}
-
-function htmlDeExcelMiniatura(bytes: Uint8Array) {
-  const libro = XLSX.read(bytes, { type: "array", sheetRows: MAX_FILAS_MINIATURA });
-  const visible = libro.SheetNames.find(
-    (nombre) => libro.Workbook?.Sheets?.find((s) => s.name === nombre)?.Hidden !== 1,
-  );
-  if (!visible) return "<p>Hoja vacía.</p>";
-  const hoja = libro.Sheets[visible];
-  acotarHojaMiniatura(hoja);
-  return XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" });
-}
-
-function htmlDeCsvMiniatura(bytes: Uint8Array) {
-  const texto = decodificarTexto(bytes);
-  const libro = XLSX.read(texto, { type: "string", sheetRows: MAX_FILAS_MINIATURA });
-  const nombre = libro.SheetNames[0];
-  if (!nombre) return "<p>Archivo vacío.</p>";
-  const hoja = libro.Sheets[nombre];
-  acotarHojaMiniatura(hoja);
-  return XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" });
 }
 
 function fontCssDePdf(fontName: string, styles: Record<string, { fontFamily?: string }>) {
@@ -299,9 +272,9 @@ async function miniaturaDesdeOriginal(doc: DocumentoReferencia): Promise<string 
     } else if (esPdf) {
       return await htmlDePdfMiniatura(bytes);
     } else if (esExcel) {
-      return `<div class="hoja">${htmlDeExcelMiniatura(bytes)}</div>`;
+      return await cuerpoMiniaturaLibro(bytes, MARCO_HOJA);
     } else if (esCsv) {
-      return `<div class="hoja">${htmlDeCsvMiniatura(bytes)}</div>`;
+      return cuerpoMiniaturaCsv(decodificarTexto(bytes), MARCO_HOJA);
     } else if (esWord) {
       return await htmlDeWordMiniatura(bytes);
     } else if (esTexto) {

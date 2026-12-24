@@ -1,18 +1,14 @@
 import "server-only";
 import mammoth from "mammoth";
-import * as XLSX from "xlsx";
 import { MIME_CAPA } from "@/lib/capas-mapa";
 import { textoDeShapefile } from "@/lib/documentos/texto-shapefile";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { MIME_WORD } from "@/lib/documentos/texto-office";
 import { paginaHtmlDocx } from "@/lib/documentos/vista-docx";
+import { paginaHtmlCsv, paginaHtmlLibro } from "@/lib/documentos/vista-xlsx";
 import { crearUrlDeVista, descargarDocumento, esRutaExterna } from "@/lib/storage";
 import { decodificarTexto } from "@/lib/texto";
 import type { DocumentoReferencia } from "./referencia";
-
-/** Filas y columnas máximas por hoja al previsualizar: las hojas con formato llegan a la fila un millón o columna XFD. */
-const MAX_FILAS = 2_000;
-const MAX_COLUMNAS = 150;
 
 /** El HTML convertido no corre scripts ni carga nada de fuera: solo sus estilos e imágenes incrustadas. */
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'";
@@ -64,15 +60,15 @@ export async function vistaArchivoStorage({
 
   const bytes = await descargarDocumento(storagePath);
   if (esExcel) {
-    return { respuesta: respuestaHtml(paginaHtml(titulo, htmlDeExcel(bytes), true), 200) };
+    return { respuesta: respuestaHtml(await paginaHtmlLibro(bytes, { titulo }), 200) };
   }
   if (esCsv) {
-    return { respuesta: respuestaHtml(paginaHtml(titulo, htmlDeCsv(bytes), true), 200) };
+    return { respuesta: respuestaHtml(paginaHtmlCsv(decodificarTexto(bytes), { titulo }), 200) };
   }
   if (esTexto || esCapa) {
     // De una capa de mapa se muestra el resumen: qué dibuja, cuánto mide, dónde queda y sus atributos.
     const texto = esCapa ? await textoDeShapefile(bytes) : decodificarTexto(bytes);
-    return { respuesta: respuestaHtml(paginaHtml(titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`, false), 200) };
+    return { respuesta: respuestaHtml(paginaHtml(titulo, `<pre class="texto-plano">${escapar(texto)}</pre>`), 200) };
   }
 
   try {
@@ -80,7 +76,7 @@ export async function vistaArchivoStorage({
   } catch (err) {
     console.warn("vista-original: usando respaldo mammoth para .docx:", err);
     const { value } = await mammoth.convertToHtml({ buffer: Buffer.from(bytes) });
-    return { respuesta: respuestaHtml(paginaHtml(titulo, value, false), 200) };
+    return { respuesta: respuestaHtml(paginaHtml(titulo, value), 200) };
   }
 }
 
@@ -125,53 +121,23 @@ function respuestaHtml(html: string, status: number) {
   });
 }
 
-function acotarHoja(hoja: XLSX.WorkSheet) {
-  if (!hoja["!ref"]) return;
-  const rango = XLSX.utils.decode_range(hoja["!ref"]);
-  rango.e.r = Math.min(rango.e.r, rango.s.r + MAX_FILAS - 1);
-  rango.e.c = Math.min(rango.e.c, rango.s.c + MAX_COLUMNAS - 1);
-  hoja["!ref"] = XLSX.utils.encode_range(rango);
-}
-
-function htmlDeExcel(bytes: Uint8Array) {
-  const libro = XLSX.read(bytes, { type: "array", sheetRows: MAX_FILAS });
-  return libro.SheetNames.filter((nombre) => libro.Workbook?.Sheets?.find((s) => s.name === nombre)?.Hidden !== 1)
-    .map((nombre) => {
-      const hoja = libro.Sheets[nombre];
-      acotarHoja(hoja);
-      return `<h2>${escapar(nombre)}</h2><div class="tabla-wrap">${XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" })}</div>`;
-    })
-    .join("");
-}
-
-function htmlDeCsv(bytes: Uint8Array) {
-  const texto = decodificarTexto(bytes);
-  const libro = XLSX.read(texto, { type: "string", sheetRows: MAX_FILAS });
-  const nombre = libro.SheetNames[0];
-  if (!nombre) return "<p>Archivo vacío.</p>";
-  const hoja = libro.Sheets[nombre];
-  acotarHoja(hoja);
-  return `<div class="tabla-wrap">${XLSX.utils.sheet_to_html(hoja, { header: "", footer: "" })}</div>`;
-}
-
 export function escapar(texto: string) {
   return texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function paginaHtml(titulo: string, cuerpo: string, hoja: boolean) {
+function paginaHtml(titulo: string, cuerpo: string) {
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>${escapar(titulo)}</title>
 <style>
   :root { color-scheme: light; }
-  body { margin: 0; padding: ${hoja ? "16px" : "24px 28px"}; font: 13px/1.55 system-ui, sans-serif; color: #1e293b; background: #fff; }
-  .contenido { ${hoja ? "" : "max-width: 820px; margin: 0 auto;"} }
+  body { margin: 0; padding: 24px 28px; font: 13px/1.55 system-ui, sans-serif; color: #1e293b; background: #fff; }
+  .contenido { max-width: 820px; margin: 0 auto; }
   h1 { margin: 0 0 12px; font-size: 18px; color: #0f172a; }
   h2 { margin: 20px 0 8px; font-size: 14px; color: #0f172a; }
   h3 { margin: 16px 0 6px; font-size: 13px; color: #0f172a; }
   h2:first-child { margin-top: 0; }
-  .tabla-wrap { overflow-x: auto; margin: 8px 0 16px; }
-  table { border-collapse: collapse; ${hoja ? "" : "width: 100%;"} margin: 8px 0; font-size: 12px; }
-  td, th { border: 1px solid #e2e8f0; padding: 5px 8px; vertical-align: top; ${hoja ? "min-width: 40px; max-width: 420px;" : ""} }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 12px; }
+  td, th { border: 1px solid #e2e8f0; padding: 5px 8px; vertical-align: top; }
   th { background: #f8fafc; font-weight: 600; text-align: left; }
   p { margin: 0 0 10px; }
   ul, ol { margin: 0 0 10px; padding-left: 22px; }

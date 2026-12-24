@@ -44,6 +44,23 @@ que cambiaron. Usa el fragmentado y el puntaje de Hugo (`src/lib/ai/recuperacion
 índice del expediente, de una pestaña de Excel de más de 300.000 caracteres solo entra el comienzo.
 Los productos del DNP, por ejemplo, no se encuentran fila por fila.
 
+## Vista previa de los originales
+
+El visor de la biblioteca y el del expediente comparten `vistaArchivoStorage`
+(`src/features/referencia/server/vista-original.ts`). Los PDF y las imágenes se abren con una URL
+firmada. Los Word y las hojas de cálculo se convierten a HTML sin scripts, porque la CSP del
+`iframe` los bloquea.
+
+Las hojas de cálculo (`src/lib/documentos/vista-xlsx.ts`) se dibujan como en Excel: letras y números
+fijos, pestañas, paneles inmovilizados, anchos, colores, bordes, celdas combinadas, texto con
+formato, notas e imágenes. Los números salen con el formato de Colombia. No se dibujan gráficos,
+formato condicional ni estilos de tabla, y los `.xls`, `.xlsb`, `.ods` y CSV salen con la cuadrícula pero sin colores.
+Se muestran hasta 2.000 filas por hoja, o menos si la página se acerca al límite de respuesta de
+Vercel, y la hoja avisa que está recortada. La miniatura de la tarjeta usa el mismo dibujo con la
+primera hoja visible, reducida para que quepan sus columnas. Si cambia el dibujo, sube
+`VERSION_VISTA_DOCUMENTOS` en `src/lib/version-vista.ts`: la vista queda en la caché del navegador y
+la miniatura en Storage.
+
 ## De dónde llega cada documento
 
 - **La ART.** La función de Inngest `sincronizar-biblioteca-art`
