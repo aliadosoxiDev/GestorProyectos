@@ -1,9 +1,26 @@
 # Formatos del expediente: Hugo llena las plantillas de la ART
 
-Cuando el equipo aprueba la idea de un proyecto en Ideación, Hugo empieza a armar el expediente:
-llena con la idea aprobada los formatos oficiales de la ART que aplican al proyecto y los deja en
-el expediente, como si alguien los hubiera subido. Cada formato queda **completo** o como
+Hugo llena los formatos oficiales de la ART que aplican al proyecto, cada uno en la etapa en que ya
+hay con qué llenarlo, y los deja en el expediente, como si alguien los hubiera subido. Cada formato queda **completo** o como
 **borrador** con la lista de lo que falta conseguir.
+
+## Cuándo se llena cada uno
+
+| Momento | Formatos |
+|---|---|
+| Al aprobar la idea | Diagnósticos de educación y certificados de la entidad (donde no hay sección Certificados) |
+| Al pasar a Estructuración | Matriz de análisis de riesgo |
+| Al pasar a Formulación | Plantilla de requerimientos MGA, con el modelo MGA y el presupuesto ya trabajados |
+| Al aprobar el documento técnico | Carta de presentación, con el valor y el plazo del presupuesto |
+
+La regla está en `features/formatos/domain/momentos.ts`. Lo que todavía no toca aparece en
+*Se llenan más adelante* con su motivo, y *Llenar ahora* pide un borrador con lo que haya. Si ese
+intento falla, el formato vuelve a esa lista con el error y no cuenta como algo por atender
+(`domain/vista.ts`).
+
+Al avanzar de etapa solo se llena lo que falta o falló. Un formato que ya está listo, también un
+borrador adelantado, no se vuelve a llenar solo, para no reemplazar lo que el equipo trabajó: se usa
+*Rehacer*.
 
 ## Qué formatos llena
 
@@ -18,8 +35,7 @@ o, donde no eligió, con la clasificación que propuso la idea:
   pisan lo que haya escrito Hugo (`domain/plantilla-mga.ts`). Lo que no cabe en las casillas (más de
   cinco causas directas, más de ocho participantes, más de tres productos por objetivo, de cuatro
   actividades por producto, de dos alternativas o de los riesgos de cada sección) queda en los
-  pendientes. La plantilla no se vuelve a llenar sola cuando cambia el modelo: se usa
-  *Volver a llenar*.
+  pendientes. La plantilla no se vuelve a llenar sola cuando cambia el modelo: se usa *Rehacer*.
 - **Matriz de análisis de riesgo** (Anexo 8, Excel). Es la de riesgo de desastres (amenazas y
   vulnerabilidad), distinta de los riesgos del modelo: la sigue llenando Hugo. En Reconstrucción se llena la de la modalidad
   ordinaria con una nota para verificarla contra el Anexo 8 del Manual OXI-R, que no está en la
@@ -36,16 +52,18 @@ o, donde no eligió, con la clasificación que propuso la idea:
   certificados, para que un certificado no tenga dos dueños.
 - **Diagnósticos de educación** (Word y Excel), en la línea de educación con dotación.
 
-No se llenan en Ideación los que necesitan costos o estudios: presupuesto, cronograma, estructura
+No se llenan aquí los que salen de costos o estudios: presupuesto, cronograma, estructura
 de costos y certificado de precios unitarios.
 
 ## Flujo
 
-1. Aprobar la idea (`aprobarIdea`, o `revisarIdea`) deja los formatos del proyecto en cola
-   (`pendiente`) de inmediato para que la sección *Formatos del expediente* los muestre sin esperar
-   al worker y manda el evento `formatos/solicitados`. El botón *Volver a llenar* (`llenarFormatos`)
-   hace lo mismo con la última idea aprobada, p. ej. después de elegir la opción para que salga la
-   carta. Los formatos que ya no aplican salen de la lista (`prepararFormatos`), y su documento
+1. Aprobar la idea (`aprobarIdea`, o `revisarIdea`) deja en cola (`pendiente`) los formatos que tocan
+   en Ideación, para que la sección *Formatos* los muestre sin esperar al worker, y manda el evento
+   `formatos/solicitados` con la idea. Pasar a Estructuración (`actualizarProyecto`), pasar a
+   Formulación (`evaluar-completitud`) y aprobar el documento técnico (`revisarDocumento`) mandan el
+   mismo evento sin la idea: se usa la última aprobada y solo se llena lo que falta. *Llenar formatos*
+   (`llenarFormatos`) sale cuando no se ha llenado ninguno. *Reintentar*, *Rehacer* y *Llenar ahora*
+   (`rehacerFormato`) piden uno solo. Los formatos que ya no aplican salen de la lista (`prepararFormatos`), y su documento
    sigue en el expediente como cualquier archivo.
 2. La función de Inngest `llenar-formatos` (`inngest/functions/llenar-formatos.ts`) deja cada formato
    en pendiente y los llena a la vez, un paso por formato. Si uno agota sus reintentos queda

@@ -71,8 +71,9 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA. No llena los certificados que ya
   // redacta la sección Certificados (su catálogo decide cuáles).
-  // La cadena de valor de la plantilla MGA lleva los costos transversales del presupuesto.
-  formatos: ["certificados", "ideacion", "mga", "presupuesto", "referencia"],
+  // La cadena de valor de la plantilla MGA lleva los costos transversales del presupuesto,
+  // y la carta su valor y su plazo. Cada formato se llena en su etapa, que sale de proyectos.
+  formatos: ["certificados", "ideacion", "mga", "presupuesto", "proyectos", "referencia"],
   // Presupuesto y cronograma que Hugo arma en Estructuración: las cuentas de
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.

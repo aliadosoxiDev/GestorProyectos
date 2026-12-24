@@ -159,12 +159,13 @@ export const datosProyectoCambiados = eventType("proyecto/datos-cambiados", {
   }),
 });
 
-/** Se pide a Hugo que llene los formatos del expediente con la idea aprobada de un proyecto. */
+/** Se pide a Hugo que llene los formatos del expediente que le tocan a un proyecto en la etapa en que va. */
 export const formatosSolicitados = eventType("formatos/solicitados", {
   schema: z.object({
     proyectoId: z.uuid(),
-    ideacionId: z.uuid(),
-    /** Si viene, solo se vuelve a llenar ese formato sin tocar los demás. */
+    /** Idea recién aprobada. Sin ella (el proyecto avanzó de etapa) se usa la última aprobada y solo se llena lo que falta. */
+    ideacionId: z.uuid().optional(),
+    /** Si viene, solo se llena ese formato sin tocar los demás. */
     formato: z.string().optional(),
   }),
 });

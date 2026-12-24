@@ -15,7 +15,7 @@ const FORMATO = "plantilla-requerimientos-mga";
 async function preparar() {
   const proyecto = await crearProyecto({ estado: "ideacion" });
   const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: await crearUsuario(), indicaciones: null, basadaEn: null, respuestas: [] });
-  const preparar = () => prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO] });
+  const preparar = () => prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO], aplicables: [FORMATO] });
   await preparar();
   return { proyecto, preparar };
 }
@@ -63,14 +63,28 @@ describe("formatos llenados contra Postgres", () => {
     const ideacionId = (await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id)))[0].ideacionId!;
     const { documentoId } = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
 
-    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: ["anexo-8-matriz-riesgos"] });
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: ["anexo-8-matriz-riesgos"], aplicables: ["anexo-8-matriz-riesgos"] });
     const filas = await db.select({ formato: formatosLlenados.formato }).from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
     expect(filas).toEqual([{ formato: "anexo-8-matriz-riesgos" }]);
     const [doc] = await db.select({ eliminadoEn: documentos.eliminadoEn }).from(documentos).where(eq(documentos.id, documentoId));
     expect(doc).toEqual({ eliminadoEn: null });
 
-    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: [] });
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: [], aplicables: [] });
     expect(await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id))).toEqual([]);
+  });
+
+  it("no toca un formato que aplica y no se pide, p. ej. un borrador adelantado", async () => {
+    const { proyecto } = await preparar();
+    const ideacionId = (await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id)))[0].ideacionId!;
+    const { documentoId } = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
+
+    const otro = "anexo-8-matriz-riesgos";
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId, formatos: [otro], aplicables: [FORMATO, otro] });
+
+    const filas = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
+    const porFormato = new Map(filas.map((f) => [f.formato, f]));
+    expect(porFormato.get(FORMATO)).toMatchObject({ estado: "listo", documentoId });
+    expect(porFormato.get(otro)).toMatchObject({ estado: "pendiente" });
   });
 
   it("si alguien quitó el documento del expediente, el formato llenado crea uno nuevo", async () => {
@@ -97,21 +111,20 @@ describe("formatos llenados contra Postgres", () => {
     const proyecto = await crearProyecto({ estado: "ideacion" });
     const ideacion = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: await crearUsuario(), indicaciones: null, basadaEn: null, respuestas: [] });
     const otro = "anexo-8-matriz-riesgos";
-    await prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO, otro] });
+    await prepararFormatos({ proyectoId: proyecto.id, ideacionId: ideacion.id, formatos: [FORMATO, otro], aplicables: [FORMATO, otro] });
 
     const docOtro = await guardarFormatoLlenado({ ...lleno(proyecto.id, `${proyecto.id}/otro.xlsx`), formato: otro });
     const docFallido = await guardarFormatoLlenado(lleno(proyecto.id, `${proyecto.id}/uno.xlsx`));
     await marcarFormatoFallido({ proyectoId: proyecto.id, formato: FORMATO, error: "Error de parseo" });
 
-    const encolado = await encolarFormato({ proyectoId: proyecto.id, formato: FORMATO, ideacionId: ideacion.id });
-    expect(encolado).toEqual({ formato: FORMATO });
-
-    const inexistente = await encolarFormato({ proyectoId: proyecto.id, formato: "certificado-alcalde", ideacionId: ideacion.id });
-    expect(inexistente).toBeNull();
+    await encolarFormato({ proyectoId: proyecto.id, formato: FORMATO, ideacionId: ideacion.id });
+    // Uno que no estaba en la lista entra en cola: el equipo lo pidió antes de su etapa.
+    await encolarFormato({ proyectoId: proyecto.id, formato: "certificado-alcalde", ideacionId: ideacion.id });
 
     const filas = await db.select().from(formatosLlenados).where(eq(formatosLlenados.proyectoId, proyecto.id));
     const porFormato = new Map(filas.map((f) => [f.formato, f]));
     expect(porFormato.get(FORMATO)).toMatchObject({ estado: "pendiente", error: null, finalizadoEn: null, documentoId: docFallido.documentoId });
     expect(porFormato.get(otro)).toMatchObject({ estado: "listo", documentoId: docOtro.documentoId });
+    expect(porFormato.get("certificado-alcalde")).toMatchObject({ estado: "pendiente", documentoId: null });
   });
 });

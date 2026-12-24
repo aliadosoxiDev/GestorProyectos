@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { FileSpreadsheet, RotateCcw } from "lucide-react";
 import { llenarFormatos, rehacerFormato } from "../actions";
 
-/** Lanza el primer llenado de los formatos con la idea aprobada. Los reintentos van formato por formato. */
+/** Lanza el primer llenado de los formatos de la etapa. Los reintentos van formato por formato. */
 export function LlenarFormatos({ proyectoId }: { proyectoId: string }) {
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +36,14 @@ export function LlenarFormatos({ proyectoId }: { proyectoId: string }) {
   );
 }
 
-/** Vuelve a llenar un formato puntual del expediente sin tocar los demás. */
-export function RehacerFormato({ proyectoId, formato, reintentar }: { proyectoId: string; formato: string; reintentar: boolean }) {
+const MODOS = {
+  reintentar: { texto: "Reintentar", ayuda: "Reintentar el llenado de este formato" },
+  rehacer: { texto: "Rehacer", ayuda: "Volver a llenar este formato" },
+  adelantar: { texto: "Llenar ahora", ayuda: "Llenar un borrador con lo que ya tiene el proyecto" },
+} as const;
+
+/** Llena un formato puntual del expediente sin tocar los demás. */
+export function RehacerFormato({ proyectoId, formato, modo }: { proyectoId: string; formato: string; modo: keyof typeof MODOS }) {
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -58,11 +64,11 @@ export function RehacerFormato({ proyectoId, formato, reintentar }: { proyectoId
         type="button"
         onClick={enviar}
         disabled={pendiente}
-        title={reintentar ? "Reintentar el llenado de este formato" : "Volver a llenar este formato"}
+        title={MODOS[modo].ayuda}
         className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
       >
-        <RotateCcw size={13} />
-        {pendiente ? "Enviando…" : reintentar ? "Reintentar" : "Rehacer"}
+        {modo === "adelantar" ? <FileSpreadsheet size={13} /> : <RotateCcw size={13} />}
+        {pendiente ? "Enviando…" : MODOS[modo].texto}
       </button>
       {error && <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p>}
     </div>

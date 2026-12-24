@@ -12,8 +12,10 @@ import { formatosSolicitados } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { encolarFormato } from "./data/encolar-formato";
 import { listarFormatos } from "./data/listar-formatos";
+import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
 import { FORMATOS, type IdFormato } from "./domain/catalogo";
 import { formatosEnProceso } from "./domain/estados";
+import { planFormatos } from "./server/plan-formatos";
 import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
 
 /**
@@ -66,7 +68,8 @@ const formatoIndividualSchema = z.object({
 });
 
 /**
- * Vuelve a llenar un solo formato del expediente sin volver a correr los demás.
+ * Llena un solo formato sin volver a correr los demás: uno que falló, uno que
+ * se rehace o uno que el equipo quiere en borrador antes de su etapa.
  */
 export async function rehacerFormato(input: { proyectoId: string; formato: string }) {
   await requireUser();
@@ -76,8 +79,11 @@ export async function rehacerFormato(input: { proyectoId: string; formato: strin
   if (!idea) throw new Error("Primero aprueba la idea del proyecto");
   if (formatosEnProceso(await listarFormatos(proyectoId))) throw new Error("Hugo ya está llenando los formatos de este proyecto");
 
-  const fila = await encolarFormato({ proyectoId, formato, ideacionId: idea.id });
-  if (!fila) throw new Error("Ese formato no está en el expediente");
+  const insumos = await obtenerInsumosFormatos({ proyectoId, ideacionId: idea.id });
+  if (!insumos) throw new Error("Proyecto no encontrado");
+  const { aplicables } = await planFormatos(insumos.proyecto, insumos.perfil);
+  if (!aplicables.includes(formato)) throw new Error("Ese formato no aplica al proyecto");
+  await encolarFormato({ proyectoId, formato, ideacionId: idea.id });
 
   await inngest.send(formatosSolicitados.create({ proyectoId, ideacionId: idea.id, formato }));
   refresh();

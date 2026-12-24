@@ -1,20 +1,21 @@
 import { NonRetriableError } from "inngest";
-import { datosFormatos, FORMATOS, formatosDelProyecto, type IdFormato } from "@/features/formatos/domain/catalogo";
+import { FORMATOS, type IdFormato } from "@/features/formatos/domain/catalogo";
 import { encolarFormato } from "@/features/formatos/data/encolar-formato";
 import { marcarFormatoFallido } from "@/features/formatos/data/marcar-formato-fallido";
 import { marcarFormatoLlenando } from "@/features/formatos/data/marcar-formato-llenando";
 import { obtenerInsumosFormatos } from "@/features/formatos/data/obtener-insumos-formatos";
-import { prepararFormatos } from "@/features/formatos/data/preparar-formatos";
 import { llenarFormato } from "@/features/formatos/server/llenar-formato";
-import { originalesSubidos } from "@/features/formatos/server/originales";
+import { prepararFormatosIdea } from "@/features/formatos/server/preparar-formatos-idea";
+import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { documentoRegistrado, formatosSolicitados } from "../events";
 
 /**
- * Arma el expediente desde Ideación: con la idea aprobada, Hugo llena los
- * formatos de la ART que aplican al proyecto (plantilla MGA, matriz de
- * riesgos, carta, certificados y diagnósticos) y los deja en el expediente.
+ * Llena los formatos de la ART que le tocan al proyecto en la etapa en que va
+ * (`features/formatos/domain/momentos.ts`) y los deja en el expediente. Se
+ * pide al aprobar la idea, al pasar a Estructuración, al pasar a Formulación y
+ * al aprobar el documento técnico.
  *
  * Cada formato es un paso durable y corren a la vez: si uno falla, Inngest
  * reintenta solo ese, y si se agotan los intentos queda marcado como fallido
@@ -28,34 +29,35 @@ export const llenarFormatosFn = inngest.createFunction(
     concurrency: { key: "event.data.proyectoId", limit: 1 },
   },
   async ({ event, step }) => {
-    const { proyectoId, ideacionId, formato } = event.data;
+    const { proyectoId, formato } = event.data;
 
-    const insumos = async () => {
+    const insumos = async (ideacionId: string) => {
       const datos = await obtenerInsumosFormatos({ proyectoId, ideacionId });
       if (!datos) throw new NonRetriableError(`La idea ${ideacionId} no está aprobada o el proyecto ${proyectoId} no existe`);
       return datos;
     };
 
-    const ids = await step.run("preparar", async () => {
+    const { ideacionId, ids } = await step.run("preparar", async (): Promise<{ ideacionId: string | null; ids: string[] }> => {
+      const ideacionId = event.data.ideacionId ?? (await obtenerIdeaAprobada(proyectoId))?.id;
+      // Un proyecto anterior a Ideación puede avanzar de etapa sin idea: no hay con qué llenar.
+      if (!ideacionId) return { ideacionId: null, ids: [] };
       if (formato) {
         if (!(formato in FORMATOS)) throw new NonRetriableError(`Formato no reconocido: ${formato}`);
-        const fila = await encolarFormato({ proyectoId, formato, ideacionId });
-        if (!fila) throw new NonRetriableError(`El formato ${formato} no está en el expediente del proyecto ${proyectoId}`);
-        return [formato];
+        await encolarFormato({ proyectoId, formato, ideacionId });
+        return { ideacionId, ids: [formato] };
       }
-      const { proyecto, perfil } = await insumos();
-      const { formatos } = formatosDelProyecto(datosFormatos(proyecto, perfil), perfil, new Set((await originalesSubidos()).keys()));
-      const lista = formatos.map((f) => f.id);
-      await prepararFormatos({ proyectoId, ideacionId, formatos: lista });
-      return lista;
+      const lista = await prepararFormatosIdea({ proyectoId, ideacionId, soloFaltantes: !event.data.ideacionId });
+      if (!lista) throw new NonRetriableError(`La idea ${ideacionId} no está aprobada o el proyecto ${proyectoId} no existe`);
+      return { ideacionId, ids: lista };
     });
+    if (!ideacionId) return { proyectoId, llenados: 0, fallidos: 0 };
 
     const resultados = await Promise.all(
       ids.map((id) =>
         step
           .run(`llenar-${id}`, async () => {
             await marcarFormatoLlenando({ proyectoId, formato: id });
-            const { proyecto, perfil, investigacion } = await insumos();
+            const { proyecto, perfil, investigacion } = await insumos(ideacionId);
             try {
               return await llenarFormato({ proyecto, perfil, investigacion, formato: FORMATOS[id as IdFormato] });
             } finally {

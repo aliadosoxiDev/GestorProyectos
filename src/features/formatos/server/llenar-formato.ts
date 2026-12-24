@@ -5,6 +5,8 @@ import { buscarDocumento } from "@/features/referencia/server/indice";
 import { rutaDocumento, subirArchivo } from "@/lib/storage";
 import { obtenerFuentesModelo } from "@/features/mga/data/obtener-fuentes-modelo";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
+import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
+import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
 import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { datosFormatos, notaFormato, type Formato, type IdFormato } from "../domain/catalogo";
 import { celdasDelModelo, sobrantesDelModelo } from "../domain/plantilla-mga";
@@ -79,7 +81,12 @@ export async function llenarFormato({
     llenados = aceptadas.filter((e) => e.valor.trim()).length;
     pendientes = [...consumo.resultado.salida.pendientes, ...(modelo ? sobrantesDelModelo(modelo, costos) : [])];
   } else {
-    consumo = await llenarConIdea({ proyecto, perfil, investigacion, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
+    // La carta lleva el valor y el plazo del presupuesto de Estructuración, no los que estimó la idea.
+    const fila = formato.entregable === "carta" ? await obtenerPresupuesto(proyecto.id) : null;
+    const presupuesto = fila?.presupuesto
+      ? textoPresupuesto({ presupuesto: fila.presupuesto, cronograma: fila.cronograma, opcion: proyecto.opcion, fase: proyecto.fase })
+      : null;
+    consumo = await llenarConIdea({ proyecto, perfil, investigacion, presupuesto, formato, contenido: textoParrafos(await parrafosDocx(bytes)) });
     if (consumo.resultado.archivo !== "docx") throw new Error("El llenador devolvió celdas para un Word");
     const escrito = await escribirDocx(bytes, consumo.resultado.salida.parrafos);
     archivo = escrito.bytes;

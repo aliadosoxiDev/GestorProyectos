@@ -1,5 +1,6 @@
 import type { DocumentoRequisito, FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, PerfilIdea, Proyecto } from "@/db/schema";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
+import { motivoDeEspera, type MomentoFormato } from "./momentos";
 
 /** Hoja de un formato en Excel que Hugo ve y puede escribir. `hastaFila` recorta las filas de relleno. */
 export type HojaFormato = { nombre: string; hastaFila?: number };
@@ -12,8 +13,8 @@ export type HojaFormato = { nombre: string; hastaFila?: number };
 export type FormatoSubido = { modalidad: Modalidad; fase: FaseProyecto; titulo: RegExp };
 
 /**
- * Un formato de la ART que Hugo llena en Ideación con la idea aprobada. El id
- * es el de la biblioteca de referencia, de donde sale el archivo original. Los
+ * Un formato de la ART que Hugo llena para el expediente. Cuándo se llena
+ * depende de su entregable (`momentos.ts`). El id es el de la biblioteca de referencia, de donde sale el archivo original. Los
  * que llevan `subido` también se reconocen por modalidad, fase y título, por si
  * el equipo sube el original con otro id (ver `server/originales.ts`). Cómo se
  * llena cada uno está en
@@ -197,8 +198,8 @@ export function esOriginalDe(formato: Formato, doc: ArchivoCandidato): boolean {
   );
 }
 
-/** Un formato que todavía no se puede llenar y por qué. */
-export type FormatoDiferido = { nombre: string; motivo: string };
+/** Un formato que todavía no se llena y por qué. Con `formato`, el equipo puede pedir un borrador antes. */
+export type FormatoDiferido = { nombre: string; motivo: string; formato?: IdFormato };
 
 /** Lo que se sabe del proyecto para elegir sus formatos: lo que eligió el equipo o, si falta, lo que propuso la idea. */
 export type DatosFormatos = {
@@ -268,13 +269,13 @@ function cartaDe({ modalidad, opcion, fase }: DatosFormatos, subidos: ReadonlySe
 
 /**
  * Los formatos que Hugo llena para este proyecto, en el orden de la carpeta,
- * y los que quedan para después con su motivo. Los que necesitan costos o
- * estudios (presupuesto, cronograma, estructura de costos, precios
- * unitarios) no se llenan en Ideación. `subidos` son los formatos con
+ * y los que quedan para después con su motivo: les falta un dato o el
+ * proyecto no ha llegado a su momento (`momentos.ts`). `aplicables` son todos
+ * los que se pueden llenar, aunque no haya llegado su momento. `subidos` son los formatos con
  * `subido` cuyo original ya está en la biblioteca (ver
  * `server/originales.ts`): los demás de ese tipo quedan para después.
  */
-export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, subidos: ReadonlySet<string>) {
+export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, subidos: ReadonlySet<string>, momento: MomentoFormato) {
   const ids: IdFormato[] = [];
   const diferidos: FormatoDiferido[] = [];
 
@@ -297,7 +298,14 @@ export function formatosDelProyecto(datos: DatosFormatos, perfil: PerfilIdea, su
     ids.push("encuesta-diagnostico-dotacion-ie", "cuadros-diagnostico-educacion");
   }
 
-  return { formatos: ids.map((id) => FORMATOS[id]), diferidos };
+  const formatos: Formato[] = [];
+  for (const id of ids) {
+    const formato = FORMATOS[id];
+    const motivo = motivoDeEspera(formato.entregable, momento);
+    if (motivo) diferidos.push({ nombre: formato.nombre, motivo, formato: id });
+    else formatos.push(formato);
+  }
+  return { formatos, diferidos, aplicables: ids };
 }
 
 /** Nota que acompaña siempre a un formato llenado, aparte de lo que Hugo deje pendiente. */

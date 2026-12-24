@@ -16,8 +16,8 @@ import { aprobarIdea } from "@/features/formatos/actions";
 import { AvisoFormatosFallidos } from "@/features/formatos/components/aviso-formatos-fallidos";
 import { EstadoFormatosHugo } from "@/features/formatos/components/estado-formatos-hugo";
 import { LlenarFormatos } from "@/features/formatos/components/llenar-formatos";
-import { listarFormatosPagina, obtenerFormulacionPagina } from "@/features/escritorio/server/consultas-pagina";
-import { formatosArrancando, formatosEnProceso } from "@/features/formatos/domain/estados";
+import { obtenerFormatosPagina, obtenerFormulacionPagina } from "@/features/escritorio/server/consultas-pagina";
+import { formatosEnProceso } from "@/features/formatos/domain/estados";
 import { AgenteIdeacion } from "@/features/ideacion/components/agente-ideacion";
 import { listarHilos } from "@/features/conversaciones/data/listar-hilos";
 import { listarIdeaciones } from "@/features/ideacion/data/listar-ideaciones";
@@ -52,7 +52,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     ideaciones,
     hilos,
     mensajes,
-    formatos,
     formulacion,
     presupuesto,
     mensajesProyecto,
@@ -63,7 +62,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     listarIdeaciones(id),
     listarHilos(id),
     listarMensajesHilos(id),
-    listarFormatosPagina(id),
     obtenerFormulacionPagina(id),
     obtenerPresupuesto(id),
     listarMensajesProyecto(id),
@@ -76,8 +74,10 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const tieneDocumentos = proyecto.documentos.length > 0;
   const evaluacion = proyecto.evaluaciones[0];
   const desactualizada = evaluacionDesactualizada({ documentos: proyecto.documentos, evaluacion });
-  const aprobada = ideaciones.findLast((i) => i.estado === "aprobada");
-  const formatosEnCurso = formatosEnProceso(formatos) || formatosArrancando(aprobada, formatos);
+  // Solo Ideación muestra en el hilo cómo van los formatos.
+  const vistaFormatos = proyecto.estado === "ideacion" && ideacion?.estado === "aprobada" ? await obtenerFormatosPagina(proyecto) : null;
+  const formatos = vistaFormatos?.formatos ?? [];
+  const formatosEnCurso = formatosEnProceso(formatos) || Boolean(vistaFormatos?.arrancando);
   const formatosTerminados = formatos.filter((f) => f.estado === "listo" || f.estado === "fallido").length;
 
   const enIdeacion = proyecto.estado === "ideacion";
@@ -107,11 +107,11 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const formatosCompletados = formatos.length > 0 && formatos.every((f) => f.estado === "listo");
 
   const accionFormatos =
-    enIdeacion && ideacion?.estado === "aprobada" ? (
+    vistaFormatos ? (
       formatosEnCurso ? (
         <EstadoFormatosHugo href={rutaFormatos} terminados={formatosTerminados} total={formatos.length} />
       ) : formatos.length === 0 ? (
-        <LlenarFormatos proyectoId={proyecto.id} />
+        vistaFormatos.porLlenar && <LlenarFormatos proyectoId={proyecto.id} />
       ) : !formatosCompletados ? (
         // Solo avisa y lleva a los formatos: relanzar todo desde aquí rehacía también los que ya estaban listos.
         <AvisoFormatosFallidos

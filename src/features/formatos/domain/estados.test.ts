@@ -42,6 +42,10 @@ describe("estadoPasoFormatos", () => {
     expect(estadoPasoFormatos(true, [], AHORA)).toEqual({ estado: "actual", detalle: "Pendiente de generar" });
   });
 
+  it("no pide nada si en la etapa no hay formatos por llenar", () => {
+    expect(estadoPasoFormatos(true, [], AHORA, false, false)).toEqual({ estado: "pendiente", detalle: "Más adelante" });
+  });
+
   it("muestra que Hugo está llenando mientras arranca o mientras el llenado avance", () => {
     expect(estadoPasoFormatos(true, [], AHORA, true)).toEqual({ estado: "actual", detalle: "Hugo está llenando" });
     expect(estadoPasoFormatos(true, [formato("listo"), formato("llenando")], AHORA).detalle).toBe("Hugo está llenando");

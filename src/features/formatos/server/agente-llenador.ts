@@ -10,10 +10,10 @@ import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
 import type { Formato } from "../domain/catalogo";
 import { GUIAS } from "./guias";
 
-const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA). Estás armando el expediente de un proyecto en ideación: llenas un formato oficial de la ART con la idea que el equipo ya aprobó.
+const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi (firma que estructura proyectos de Obras por Impuestos en Colombia bajo la MGA). Estás armando el expediente de un proyecto: llenas un formato oficial de la ART con la idea que el equipo ya aprobó.
 
 Reglas:
-- Usa solo lo que dicen la idea aprobada, la ficha del proyecto y la investigación. No inventes cifras, nombres de funcionarios, códigos, fechas ni documentos. Un dato que no está ahí se deja sin llenar y va en "pendientes".
+- Usa solo lo que dicen la idea aprobada, la ficha del proyecto, la investigación y el presupuesto si viene. No inventes cifras, nombres de funcionarios, códigos, fechas ni documentos. Un dato que no está ahí se deja sin llenar y va en "pendientes".
 - Escribe como se escribe en un documento oficial colombiano: español formal, frases completas, sin rayas ni punto y coma.
 - "pendientes" es la lista de lo que el equipo debe completar o conseguir para cerrar el formato, cada uno en una frase corta que diga qué falta y dónde va (p. ej. "Nombre del alcalde que firma"). Si llenaste todo, déjala vacía.
 - No repitas en "pendientes" lo que sí llenaste.`;
@@ -70,12 +70,15 @@ export async function llenarConIdea({
   proyecto,
   perfil,
   investigacion,
+  presupuesto = null,
   formato,
   contenido,
 }: {
   proyecto: Proyecto;
   perfil: PerfilIdea;
   investigacion: string | null;
+  /** El presupuesto y el cronograma como texto, para los formatos que llevan el valor y el plazo. */
+  presupuesto?: string | null;
   formato: Formato;
   contenido: string;
 }) {
@@ -96,6 +99,7 @@ export async function llenarConIdea({
             content: [
               ...(investigacion ? [{ type: "text" as const, text: `=== INVESTIGACIÓN DEL TERRITORIO ===\n${investigacion}` }] : []),
               { type: "text" as const, text: `${textoFicha(proyecto)}\n\n${textoIdea(perfil)}` },
+              ...(presupuesto ? [{ type: "text" as const, text: `=== PRESUPUESTO Y CRONOGRAMA ===\n${presupuesto}` }] : []),
               { type: "text" as const, text: `=== CÓMO SE LLENA ===\n${GUIAS[formato.id as keyof typeof GUIAS]}\n\n${presentacion}\n\nLlena el formato.` },
             ],
           },

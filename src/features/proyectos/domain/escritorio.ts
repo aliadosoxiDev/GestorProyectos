@@ -29,7 +29,7 @@ export const CARPETAS: readonly CarpetaEscritorio[] = [
     piezas: [
       { id: "ficha", titulo: "Ficha de la idea", descripcion: "Perfil propuesto por Hugo, validado por un segundo agente y listo para tu revisión." },
       { id: "elegibilidad", titulo: "Elegibilidad", descripcion: "Si el proyecto cabe en su régimen por territorio y línea de inversión." },
-      { id: "formatos", titulo: "Formatos", descripcion: "Los formatos del expediente que Hugo prepara a partir de la idea aprobada." },
+      { id: "formatos", titulo: "Formatos", descripcion: "Los formatos del expediente que Hugo llena en cada etapa del proyecto." },
     ],
   },
   {

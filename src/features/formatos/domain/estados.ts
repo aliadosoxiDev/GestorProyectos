@@ -33,9 +33,12 @@ export function estadoPasoFormatos(
   formatos: Pick<FormatoLlenado, "estado" | "pendientes" | "updatedAt">[],
   ahora = Date.now(),
   arrancando = false,
+  /** Si en la etapa actual hay formatos por llenar. */
+  porLlenar = true,
 ): PasoConEstado {
   if (!ideaAprobada) return { estado: "pendiente", detalle: "Al aprobar la idea" };
   if (arrancando || formatosEnProceso(formatos, ahora)) return { estado: "actual", detalle: "Hugo está llenando" };
+  if (formatos.length === 0 && !porLlenar) return { estado: "pendiente", detalle: "Más adelante" };
   if (formatos.length === 0) return { estado: "actual", detalle: "Pendiente de generar" };
   const listos = formatos.filter((f) => f.estado === "listo").length;
   const completos = formatos.filter((f) => f.estado === "listo" && f.pendientes.length === 0).length;

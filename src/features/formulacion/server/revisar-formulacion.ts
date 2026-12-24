@@ -1,5 +1,7 @@
 import "server-only";
 import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
+import { inngest } from "@/inngest/client";
+import { formatosSolicitados } from "@/inngest/events";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { obtenerFormulacion } from "../data/obtener-formulacion";
 import { registrarRevisionFormulacion } from "../data/registrar-revision-formulacion";
@@ -52,6 +54,10 @@ export async function revisarDocumento({
 
   if (decision.aprobada) {
     await fotografiarModeloMga(formulacion.proyectoId, "aprobar_formulacion", revisorId, `Documento técnico aprobado en la edición ${decision.edicionRevisada}.`);
+    // Con el documento aprobado Hugo llena la carta. Si el aviso no sale, se pide desde Formatos.
+    await inngest
+      .send(formatosSolicitados.create({ proyectoId: formulacion.proyectoId }))
+      .catch((err: unknown) => console.error("revisarDocumento: no se pudo pedir el llenado de formatos:", err));
   }
 
   if (!decision.aprobada && (await obtenerEstadoProyecto(formulacion.proyectoId)) === "en_formulacion") {

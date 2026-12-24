@@ -1,23 +1,29 @@
 import "server-only";
-import { datosFormatos, formatosDelProyecto } from "../domain/catalogo";
+import { listarFormatos } from "../data/listar-formatos";
 import { obtenerInsumosFormatos } from "../data/obtener-insumos-formatos";
 import { prepararFormatos } from "../data/preparar-formatos";
-import { originalesSubidos } from "./originales";
+import { planFormatos } from "./plan-formatos";
 
 /**
- * Calcula los formatos de la ART que aplican a la idea aprobada y los deja en
- * estado pendiente en la base de datos antes de encolar su llenado en Inngest,
- * para que la interfaz muestre la cola completa de inmediato sin esperar al worker.
+ * Deja en cola los formatos que le tocan al proyecto en la etapa en que va.
+ * Con `soloFaltantes` (al avanzar de etapa) no vuelve a llenar los que ya
+ * están listos, para no reemplazar lo que el equipo trabajó. Devuelve los que
+ * quedaron en cola, o null si la idea no está aprobada o el proyecto no existe.
  */
-export async function prepararFormatosIdea({ proyectoId, ideacionId }: { proyectoId: string; ideacionId: string }) {
+export async function prepararFormatosIdea({
+  proyectoId,
+  ideacionId,
+  soloFaltantes = false,
+}: {
+  proyectoId: string;
+  ideacionId: string;
+  soloFaltantes?: boolean;
+}): Promise<string[] | null> {
   const insumos = await obtenerInsumosFormatos({ proyectoId, ideacionId });
-  if (!insumos) throw new Error("Proyecto no encontrado");
-  const { formatos } = formatosDelProyecto(
-    datosFormatos(insumos.proyecto, insumos.perfil),
-    insumos.perfil,
-    new Set((await originalesSubidos()).keys()),
-  );
-  const ids = formatos.map((f) => f.id);
-  await prepararFormatos({ proyectoId, ideacionId, formatos: ids });
+  if (!insumos) return null;
+  const { formatos, aplicables } = await planFormatos(insumos.proyecto, insumos.perfil);
+  const listos = new Set(soloFaltantes ? (await listarFormatos(proyectoId)).filter((f) => f.estado === "listo").map((f) => f.formato) : []);
+  const ids = formatos.map((f) => f.id).filter((id) => !listos.has(id));
+  await prepararFormatos({ proyectoId, ideacionId, formatos: ids, aplicables });
   return ids;
 }

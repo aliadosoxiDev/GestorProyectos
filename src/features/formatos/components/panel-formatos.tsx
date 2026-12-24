@@ -6,17 +6,16 @@ import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import type { FormatoLlenado } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { FORMATOS, ordenarFormatos, type FormatoDiferido, type IdFormato } from "../domain/catalogo";
+import { FORMATOS, ordenarFormatos, type IdFormato } from "../domain/catalogo";
 import { formatosEnProceso } from "../domain/estados";
+import { nombreFormato as nombreDe, type FormatoPorLlenar } from "../domain/vista";
 import { LlenarFormatos, RehacerFormato } from "./llenar-formatos";
 
 type FormatoConDocumento = FormatoLlenado & { documento: { id: string; nombre: string } | null };
 
-const nombreDe = (id: string) => FORMATOS[id as IdFormato]?.nombre ?? id;
-
 /**
- * Los formatos de la ART que Hugo llena con la idea aprobada para empezar el
- * expediente: muestra en vivo cuál está diligenciando, el avance total, cuáles
+ * Los formatos de la ART que Hugo llena para el expediente, cada uno en su
+ * etapa: muestra en vivo cuál está diligenciando, el avance total, cuáles
  * quedaron completos y cuáles son borradores con datos por conseguir.
  */
 export function PanelFormatos({
@@ -24,13 +23,16 @@ export function PanelFormatos({
   formatos,
   diferidos,
   ideaAprobada,
+  porLlenar,
   arrancando = false,
   certificadosAparte = false,
 }: {
   proyectoId: string;
   formatos: FormatoConDocumento[];
-  diferidos: FormatoDiferido[];
+  diferidos: FormatoPorLlenar[];
   ideaAprobada: boolean;
+  /** Si en la etapa actual hay formatos por llenar. */
+  porLlenar: boolean;
   arrancando?: boolean;
   /** Los certificados de la entidad van en la sección Certificados, no aquí. */
   certificadosAparte?: boolean;
@@ -40,8 +42,8 @@ export function PanelFormatos({
       <div className="flex items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
         <OrbeHugo className="mt-0.5 size-4 shrink-0" />
         <p>
-          Cuando apruebes la idea, Hugo llena con ella los formatos de la ART que aplican al proyecto (plantilla MGA, matriz de riesgos
-          {certificadosAparte ? " y carta" : ", carta y certificados"}) y los deja en el expediente.
+          Cuando apruebes la idea, Hugo llena los primeros formatos de la ART que aplican al proyecto y los deja en el expediente. La matriz
+          de riesgos, la plantilla MGA y la carta las llena más adelante, cuando el proyecto tenga los datos.
           {certificadosAparte && " Los certificados de la entidad se redactan en la sección Certificados."}
         </p>
       </div>
@@ -64,13 +66,13 @@ export function PanelFormatos({
       ? `Hugo está diligenciando ${nombreDe(llenando[0].formato)}…`
       : llenando.length > 1
         ? `Hugo está diligenciando ${llenando.length} formatos a la vez…`
-        : "Hugo está preparando los formatos con la idea aprobada…";
+        : "Hugo está preparando los formatos…";
 
   const porcentaje =
     total > 0 ? Math.min(100, Math.max(8, Math.round(((terminados + Math.max(1, llenando.length) * 0.35) / total) * 100))) : 12;
 
   // El llenado general solo arranca la cola. Después, cada formato se reintenta por separado para no rehacer los que ya están listos.
-  const permitirLlenar = !activo && total === 0;
+  const permitirLlenar = !activo && total === 0 && porLlenar;
 
   return (
     <div className={cn(CLASE_TARJETA_HUGO, "space-y-4 p-5")}>
@@ -139,10 +141,12 @@ export function PanelFormatos({
         ) : (
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {total === 0
-              ? "Hugo todavía no ha llenado los formatos con la idea aprobada."
+              ? porLlenar
+                ? "Hugo todavía no ha llenado los formatos de esta etapa."
+                : "En esta etapa no hay formatos por llenar."
               : listos === total
                 ? `${completos} ${completos === 1 ? "completo" : "completos"} y ${borradores} ${borradores === 1 ? "borrador" : "borradores"} con datos por conseguir. Están en el expediente.`
-                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes reintentar los que fallaron o volver a llenar todo.`}
+                : `${listos} de ${total} formatos quedaron listos en el expediente. Puedes reintentar los que fallaron.`}
           </p>
         )}
       </div>
@@ -162,9 +166,11 @@ export function PanelFormatos({
             {diferidos.map((d) => (
               <li key={d.nombre} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <CircleDashed size={14} className="mt-0.5 shrink-0 text-slate-400" />
-                <span>
+                <span className="min-w-0 flex-1">
                   <span className="font-medium">{d.nombre}.</span> {d.motivo}
+                  {d.error && <span className="block text-xs text-slate-500 dark:text-slate-400">El último intento falló. {d.error}</span>}
                 </span>
+                {d.formato && !activo && <RehacerFormato proyectoId={proyectoId} formato={d.formato} modo="adelantar" />}
               </li>
             ))}
           </ul>
@@ -198,7 +204,7 @@ function FilaFormato({ proyectoId, formato, activo }: { proyectoId: string; form
         </div>
         {(puedeRehacer || formato.documento) && (
           <div className="flex shrink-0 items-center gap-1.5">
-            {puedeRehacer && <RehacerFormato proyectoId={proyectoId} formato={formato.formato} reintentar={reintentar} />}
+            {puedeRehacer && <RehacerFormato proyectoId={proyectoId} formato={formato.formato} modo={reintentar ? "reintentar" : "rehacer"} />}
             {formato.documento && (
               <a
                 href={`/api/proyectos/${proyectoId}/documentos/${formato.documento.id}`}

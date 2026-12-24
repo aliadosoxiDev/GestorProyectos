@@ -1,11 +1,13 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { formatosLlenados } from "@/db/schema";
 
 /**
- * Deja en cola un formato puntual del proyecto para volver a llenarlo sin tocar
- * los demás. Conserva su documento actual hasta que el nuevo lo reemplace.
+ * Deja en cola un formato puntual del proyecto sin tocar los demás: uno que se
+ * vuelve a llenar o uno que se pide antes de su etapa. Conserva su documento
+ * actual hasta que el nuevo lo reemplace. Quien llama comprueba que el formato
+ * aplique al proyecto.
  */
 export async function encolarFormato({
   proyectoId,
@@ -16,16 +18,17 @@ export async function encolarFormato({
   formato: string;
   ideacionId: string;
 }) {
-  const [fila] = await db
-    .update(formatosLlenados)
-    .set({
-      ideacionId,
-      estado: "pendiente",
-      error: null,
-      finalizadoEn: null,
-      updatedAt: sql`now()`,
-    })
-    .where(and(eq(formatosLlenados.proyectoId, proyectoId), eq(formatosLlenados.formato, formato)))
-    .returning({ formato: formatosLlenados.formato });
-  return fila ?? null;
+  await db
+    .insert(formatosLlenados)
+    .values({ proyectoId, formato, ideacionId })
+    .onConflictDoUpdate({
+      target: [formatosLlenados.proyectoId, formatosLlenados.formato],
+      set: {
+        ideacionId,
+        estado: "pendiente",
+        error: null,
+        finalizadoEn: null,
+        updatedAt: sql`now()`,
+      },
+    });
 }

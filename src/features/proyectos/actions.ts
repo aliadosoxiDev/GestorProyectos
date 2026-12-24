@@ -10,7 +10,7 @@ import { carpetaGenerados } from "@/features/conversaciones/documentos";
 import { fotografiarModeloMga } from "@/features/mga/server/armar-modelo-mga";
 import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
-import { documentoRegistrado, entrevistaSolicitada, nombreCortoSolicitado } from "@/inngest/events";
+import { documentoRegistrado, entrevistaSolicitada, formatosSolicitados, nombreCortoSolicitado } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, listarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
@@ -62,6 +62,12 @@ export async function actualizarProyecto(
 
   const proyecto = await guardarProyecto(id, parsed.data);
   if (!proyecto) throw new Error("Proyecto no encontrado, ya no se puede corregir desde el asistente o le falta la idea aprobada");
+  if (parsed.data.estado === "expediente") {
+    // Hugo llena los formatos de Estructuración. Si el aviso no sale, se piden desde Formatos.
+    await inngest
+      .send(formatosSolicitados.create({ proyectoId: id }))
+      .catch((err: unknown) => console.error("actualizarProyecto: no se pudo pedir el llenado de formatos:", err));
+  }
   return { id: proyecto.id };
 }
 

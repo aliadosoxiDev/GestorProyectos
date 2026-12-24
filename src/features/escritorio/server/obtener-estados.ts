@@ -6,8 +6,7 @@ import { paqueteEnProceso } from "@/features/certificados/domain/estados";
 import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad";
 import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server/obtener-analisis";
 import { pasosDelProyecto } from "@/features/evaluaciones/domain/pasos";
-import { estadoPasoFormatos, formatosArrancando } from "@/features/formatos/domain/estados";
-import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
+import { estadoPasoFormatos } from "@/features/formatos/domain/estados";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { estadoPasoIdea } from "@/features/ideacion/domain/estados";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
@@ -32,23 +31,18 @@ import {
   estadoObservaciones,
   type EstadoEscritorio,
 } from "../domain/estados";
-import { listarFormatosPagina, obtenerFormulacionPagina } from "./consultas-pagina";
+import { obtenerFormatosPagina, obtenerFormulacionPagina } from "./consultas-pagina";
 
 type Piezas = Record<string, EstadoEscritorio>;
 
 /** Cómo se calcula cada carpeta: el estado de sus piezas, o el suyo si abre directo. Una pieza ausente no aplica al proyecto. */
 const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEscritorio | Piezas>> = {
   async idea(proyecto) {
-    const [ideacion, aprobada, formatos] = await Promise.all([
-      obtenerUltimaIdeacion(proyecto.id),
-      obtenerIdeaAprobada(proyecto.id),
-      listarFormatosPagina(proyecto.id),
-    ]);
-    const arrancando = formatosArrancando(ideacion?.estado === "aprobada" ? ideacion : null, formatos);
+    const [ideacion, formatos] = await Promise.all([obtenerUltimaIdeacion(proyecto.id), obtenerFormatosPagina(proyecto)]);
     return {
       ficha: estadoPasoIdea(ideacion),
       ...(proyecto.modalidad && { elegibilidad: estadoElegibilidad(revisarElegibilidad(proyecto).veredicto) }),
-      formatos: estadoPasoFormatos(Boolean(aprobada), formatos, undefined, arrancando),
+      formatos: estadoPasoFormatos(formatos.ideaAprobada, formatos.formatos, undefined, formatos.arrancando, formatos.porLlenar),
     };
   },
   async expediente(proyecto) {

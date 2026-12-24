@@ -11,7 +11,7 @@ import { leerLote, planearLotes, verificarPlan } from "@/features/evaluaciones/s
 import { huellaEvaluacion } from "@/features/evaluaciones/server/huella";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
-import { evaluacionRevisada, evaluacionSolicitada } from "../events";
+import { evaluacionRevisada, evaluacionSolicitada, formatosSolicitados } from "../events";
 
 /** Lotes que se leen a la vez: los independientes no esperan uno tras otro, sin saturar al proveedor. */
 const LOTES_EN_PARALELO = 5;
@@ -148,6 +148,8 @@ export const evaluarCompletitudFn = inngest.createFunction(
           revisorId: revision.data.revisorId,
         }),
       );
+      // Ya en Formulación, Hugo llena la plantilla MGA.
+      if (revision.data.aprobada) await step.sendEvent("llenar-formatos", formatosSolicitados.create({ proyectoId }));
     }
 
     return { evaluacionId, revisada: Boolean(revision) };

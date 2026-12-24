@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PerfilIdea } from "@/db/schema";
 import { INDICE_PRUEBA } from "@test/fixtures/indice-referencia";
 import { esOriginalDe, FORMATOS, formatosDelProyecto, ordenarFormatos, type DatosFormatos } from "../domain/catalogo";
+import type { MomentoFormato } from "../domain/momentos";
 import { GUIAS } from "./guias";
 
 const perfil = (texto = "Estudiantes de secundaria de colegios públicos") =>
@@ -19,8 +20,8 @@ const base: DatosFormatos = {
 
 const documentoPorId = (id: string) => INDICE_PRUEBA.documentos.find((d) => d.id === id) ?? null;
 const SIN_SUBIDOS = new Set<string>();
-const ids = (datos: Partial<DatosFormatos>, p = perfil(), subidos = SIN_SUBIDOS) =>
-  formatosDelProyecto({ ...base, ...datos }, p, subidos).formatos.map((f) => f.id);
+const ids = (datos: Partial<DatosFormatos>, p = perfil(), subidos = SIN_SUBIDOS, momento: MomentoFormato = "documento_aprobado") =>
+  formatosDelProyecto({ ...base, ...datos }, p, subidos, momento).formatos.map((f) => f.id);
 
 describe("FORMATOS", () => {
   it("cada formato está en la biblioteca de referencia, con la misma extensión y con su guía", () => {
@@ -37,7 +38,7 @@ describe("FORMATOS", () => {
 
 describe("formatosDelProyecto", () => {
   it("sin opción de vinculación deja la carta para después con su motivo", () => {
-    const { formatos, diferidos } = formatosDelProyecto(base, perfil(), SIN_SUBIDOS);
+    const { formatos, diferidos } = formatosDelProyecto(base, perfil(), SIN_SUBIDOS, "documento_aprobado");
     expect(formatos.map((f) => f.id)).toEqual([
       "plantilla-requerimientos-mga",
       "anexo-8-matriz-riesgos",
@@ -45,6 +46,21 @@ describe("formatosDelProyecto", () => {
       "certificado-planeacion-municipal",
     ]);
     expect(diferidos).toEqual([expect.objectContaining({ nombre: "Carta de presentación" })]);
+  });
+
+  it("llena cada formato en su etapa y deja los demás para después", () => {
+    const dotacion = { modalidad: "oxi_reconstruccion", fase: "factibilidad", lineaInversion: "educacion", tipoIntervencion: "dotacion" } as const;
+    const subidos = new Set(["anexo-10-oxi-r-carta-factibilidad"]);
+    const en = (momento: MomentoFormato) => ids(dotacion, perfil(), subidos, momento);
+    const diagnosticos = ["encuesta-diagnostico-dotacion-ie", "cuadros-diagnostico-educacion"];
+    expect(en("ideacion")).toEqual(diagnosticos);
+    expect(en("estructuracion")).toEqual(["anexo-8-matriz-riesgos", ...diagnosticos]);
+    expect(en("formulacion")).toEqual(["plantilla-requerimientos-mga", "anexo-8-matriz-riesgos", ...diagnosticos]);
+    expect(en("documento_aprobado")).toContain("anexo-10-oxi-r-carta-factibilidad");
+
+    const plan = formatosDelProyecto({ ...base, ...dotacion }, perfil(), subidos, "ideacion");
+    expect(plan.diferidos.map((d) => d.formato)).toEqual(["anexo-10-oxi-r-carta-factibilidad", "plantilla-requerimientos-mga", "anexo-8-matriz-riesgos"]);
+    expect(plan.aplicables).toHaveLength(5);
   });
 
   it("elige la carta por fase y opción", () => {
@@ -59,7 +75,7 @@ describe("formatosDelProyecto", () => {
     expect(ids({ modalidad: "oxi_reconstruccion" }, perfil(), subidos)).toContain("anexo-9-oxi-r-carta-prefactibilidad");
     expect(ids({ modalidad: "oxi_reconstruccion", fase: "factibilidad" }, perfil(), subidos)).toContain("anexo-10-oxi-r-carta-factibilidad");
 
-    const { formatos, diferidos } = formatosDelProyecto({ ...base, modalidad: "oxi_reconstruccion" }, perfil(), SIN_SUBIDOS);
+    const { formatos, diferidos } = formatosDelProyecto({ ...base, modalidad: "oxi_reconstruccion" }, perfil(), SIN_SUBIDOS, "documento_aprobado");
     expect(formatos.some((f) => f.entregable === "carta")).toBe(false);
     expect(diferidos).toEqual([expect.objectContaining({ motivo: expect.stringContaining("Anexo 9") })]);
   });
