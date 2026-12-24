@@ -102,7 +102,7 @@ export const LECTORES: Record<UsoReferencia, string> = {
   ideador: "Ideación",
 };
 
-const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".docx": "Word", ".txt": "Texto", ".md": "Texto" };
+const FORMATOS: Record<string, string> = { ".pdf": "PDF", ".xlsx": "Excel", ".xlsm": "Excel", ".docx": "Word", ".txt": "Texto", ".md": "Texto" };
 
 export function formatoDe(archivo: string) {
   const extension = archivo.slice(archivo.lastIndexOf(".")).toLowerCase();

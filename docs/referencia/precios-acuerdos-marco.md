@@ -13,7 +13,8 @@ su catálogo en Excel y el Anexo 3 de regiones y zonas de entrega.
   mobiliario de enfermería. Cada ítem es un **ambiente** (aula, laboratorio, biblioteca o comedor
   completo, con su composición), un **conjunto** o un **producto** suelto.
 - Un precio por proveedor (24 en total), región y zona. Es el **precio techo antes de IVA**, con
-  transporte, entrega e instalación incluidos. La minuta lo redondea al peso.
+  transporte, entrega e instalación incluidos. Se guarda con decimales, como lo usa el simulador, y
+  la consulta lo muestra al peso.
 - La región propia de cada departamento (1 a 7) y la zona de entrega de cada municipio en su región
   y en la Región 8 Nacional (zona 1 ciudades principales, 2 intermedias, 3 de difícil acceso). Bogotá
   suma la región SED, que solo tiene el segmento 6.
@@ -30,6 +31,42 @@ municipio**. Ahí un proveedor que está en su región y en la nacional cuenta u
 precio. El presupuestador toma la mediana de esa fila, sin IVA, con la fecha de actualización del
 catálogo. El precio pasa el mismo cotejo de evidencia que los leídos en internet
 (`features/presupuesto/server/cotejar-precios.ts`).
+
+## El simulador
+
+Colombia Compra publica en el minisitio un simulador en Excel con macros. `cotizarSimulador`
+(`src/features/proyectos/server/herramienta-simulador.ts`), en los chats del proyecto, hace la misma
+cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
+
+**La cuenta** (`src/lib/ai/herramientas/simulador-acuerdo-marco.ts`), tomada de las macros de la versión 15:
+
+1. Una cotización es de un segmento y una región. Hugo separa el pedido por segmento y cotiza en
+   cada región que sirve a todos los municipios: la propia y la Región 8 Nacional.
+2. Solo compiten los proveedores que ofrecen **todos** los ítems en todas las zonas del pedido. Gana
+   el de menor total. No es el más barato de cada ítem ni un promedio.
+3. Los gravámenes se cargan dividiendo: precio / (1 - porcentaje). Es el «Precio Máximo».
+4. El IVA es el 19 % del subtotal. Cada paso se redondea a centavos.
+
+El presupuestador sigue tomando la mediana de cada ítem, que da otra cifra.
+
+**El archivo** (`src/lib/documentos/llenar-simulador.ts`). Sale del simulador vacío que el equipo sube a la
+Biblioteca: un `.xlsm` con «dotacion escolar» en el nombre, el más reciente. Hugo conserva las macros y llena:
+
+- `SolCotizacion`, con una entrega por municipio o sede.
+- `ResumenCotizacion`, con precios, IVA y total por entrega, como los deja la macro. Agrega el
+  proveedor y el total de todas las entregas, que el simulador solo calcula en una hoja oculta. Así se
+  lee en Google Sheets y en Excel en el navegador, que no ejecutan macros.
+- `L3`, la hoja oculta de las listas desplegables, para el segmento y la región cotizados.
+
+Los valores los calcula Hugo. Para la cotización oficial hay que abrirlo en Excel de escritorio, habilitar
+las macros y oprimir el botón que la genera, que reescribe el resumen. La hoja `Cotizacion` queda vacía hasta
+entonces. El total de las entregas toma el IVA sobre la suma de los subtotales y puede diferir en
+centavos de la suma de los totales. Los datos de la entidad que no se conocen quedan vacíos y Hugo los nombra,
+porque ese botón los exige.
+
+Si el archivo trae otros precios, otra zona para un municipio u otra forma, no se llena y Hugo lo
+dice: hay que actualizar el catálogo. La versión 15, del 19 de noviembre de 2026, trae los mismos
+precios que el catálogo de febrero.
 
 ## Actualizar
 

@@ -129,8 +129,8 @@ function leerCatalogo(datos: Buffer) {
       const v = fila[esperado.length + i];
       if (v == null || v === 0) return [];
       if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`Precio inválido en ${limpiar(fila[0])}`);
-      // La minuta redondea los precios del catálogo al entero más cercano.
-      return [[i, Math.round(v)] as [number, number]];
+      // Con decimales, como los usa el simulador: redondeados, su total no cuadra al multiplicar por la cantidad.
+      return [[i, Math.round(v * 1e4) / 1e4] as [number, number]];
     });
     if (!valores.length) continue;
     const porZona = item.precios[region] ??= {};

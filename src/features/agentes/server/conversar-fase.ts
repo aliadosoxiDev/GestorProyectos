@@ -24,6 +24,7 @@ import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
+import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/proyectos/server/herramienta-simulador";
 import { vaConTarjeta } from "../domain/propuestas";
 import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
@@ -219,6 +220,7 @@ export async function responderEnFase({
     sugerirRespuestas: puedeIdear ? sugerirConIdear : sugerirRespuestas,
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
+    ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas }),
     ...herramientas,
     ...(conCodigo && {
       ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }),
@@ -243,7 +245,7 @@ export async function responderEnFase({
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {
       model: elegido.modelo,
-      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
+      instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
       tools: todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],

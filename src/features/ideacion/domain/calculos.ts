@@ -5,7 +5,7 @@ type Documento = { nombre: string; versionId: string };
 type Llamada = { toolName: string; input?: unknown; output?: unknown };
 
 /** Herramientas que cuentan y suman en código. */
-const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular", "ejecutarCodigo"]);
+const CALCULAN = new Set(["calcularTablasExpediente", "cruzarTablasExpediente", "calcular", "ejecutarCodigo", "cotizarSimulador"]);
 const MAX_CIFRAS_CALCULO = 300;
 /** Cálculos que se guardan por idea: los más recientes. */
 export const MAX_CALCULOS = 60;

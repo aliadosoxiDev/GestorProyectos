@@ -32,3 +32,8 @@ it("entrega cada ítem con precios ordenados y su mediana", () => {
   expect(texto).toContain("antes de IVA");
   expect(texto).toMatch(/\| Región 1 \| Zona 1 \| \d+ \| [\d.]+ \| [\d.]+ \| [\d.]+ \|/);
 });
+
+it("con una palabra que el catálogo no usa, busca por las demás del nombre", () => {
+  expect(buscarItems("aula bachillerato secundaria")[0]?.codigo).toBe("102");
+  expect(buscarItems("excavadora hidráulica")).toEqual([]);
+});

@@ -130,3 +130,9 @@ it("distingue la búsqueda en hilos de una consulta externa", () => {
   expect(frasesDeTrabajo({ pasos, paginas: [] })).toEqual(["Buscó en otros chats «población»"]);
   expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("1 búsqueda en otros chats");
 });
+
+it("cuenta el catálogo del acuerdo marco como consulta de precios, no de internet", () => {
+  const pasos = pasosDeLlamadas([{ toolName: "consultar_acuerdo_marco", input: { consulta: "aula primaria", municipio: "Apía" } }]);
+  expect(resumenTrabajoMensaje({ pasos, paginas: [] })).toBe("1 consulta de precios");
+  expect(frasesDeTrabajo({ pasos, paginas: [] })[0]).toMatch(/^Consultó precios en «Acuerdo marco/);
+});

@@ -186,6 +186,8 @@ export type OpcionHilo = { etiqueta: string; mensaje: string; accion?: "idear" }
 export type PasoHugo =
   /** Buscó en internet. */
   | { tipo: "web"; consulta: string }
+  /** Consultó un catálogo de precios que trae la app: acuerdo marco o precios unitarios. */
+  | { tipo: "precios"; consulta: string }
   /** Leyó una página o un PDF de internet. */
   | { tipo: "pagina"; url: string }
   | { tipo: "hilos"; consulta: string }

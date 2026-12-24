@@ -96,6 +96,9 @@ quedan fuera tanto del resumen como de la búsqueda.
   documento o en una serie, y `calcularTablasExpediente` cuenta y suma sus filas en código (ver
   `docs/arquitectura/expediente-en-el-contexto.md`). `cruzarTablasExpediente` empareja dos cuadros y
   nombra las filas que no aparecen en el otro.
+- `cotizarSimulador` (`proyectos/server/herramienta-simulador.ts`) cotiza cantidades de dotación escolar
+  con la cuenta del simulador de Colombia Compra y entrega el archivo oficial con la solicitud llena
+  (ver [Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#el-simulador)).
 - `ejecutarCodigo` (`proyectos/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
   expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`
   (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.

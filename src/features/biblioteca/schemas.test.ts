@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinoSubidaSchema, filtroBibliotecaSchema, hrefBiblioteca, hrefDocumentoBiblioteca, paginaDocumentoSchema, usosSchema } from "./schemas";
+import { archivoBibliotecaSchema, destinoSubidaSchema, filtroBibliotecaSchema, hrefBiblioteca, hrefDocumentoBiblioteca, paginaDocumentoSchema, tipoBiblioteca, usosSchema } from "./schemas";
 
 describe("filtros y rutas de la biblioteca", () => {
   it("acepta carpeta, vista y orden válidos e ignora valores desconocidos", () => {
@@ -57,4 +57,13 @@ describe("quién lee un documento", () => {
     expect(usosSchema.parse(["formulador", "evaluador", "formulador"])).toEqual(["evaluador", "formulador", "chat"]);
     expect(usosSchema.safeParse(["chat"]).success).toBe(false);
   });
+});
+
+it("admite el simulador .xlsm aunque el navegador no reconozca su tipo", () => {
+  for (const tipo of ["", "application/vnd.ms-excel.sheet.macroenabled.12"]) {
+    const mimeType = tipoBiblioteca("simulador.XLSM", tipo);
+    expect(archivoBibliotecaSchema.safeParse({ nombre: "simulador.XLSM", mimeType, tamanoBytes: 1 }).success).toBe(true);
+  }
+  expect(tipoBiblioteca("nota.md", "")).toBe("text/markdown");
+  expect(tipoBiblioteca("acta.pdf", "application/pdf")).toBe("application/pdf");
 });

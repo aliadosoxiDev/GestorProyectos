@@ -45,22 +45,29 @@ export function buscarItems(consulta: string): Item[] {
   if (codigo) return acuerdo.items.filter((i) => i.codigo === codigo);
   const buscadas = palabras(consulta).filter((p) => !vacias.has(p)).map(raiz);
   if (!buscadas.length) return [];
-  return acuerdo.items.flatMap((item) => {
+  const puntuados = acuerdo.items.map((item) => {
     const nombre = palabras(item.nombre).map(raiz);
     const resto = palabras(`${item.detalle} ${item.segmento}`).map(raiz);
     const enNombre = buscadas.filter((b) => nombre.some((p) => p.startsWith(b))).length;
-    const todas = buscadas.every((b) => nombre.some((p) => p.startsWith(b)) || resto.some((p) => p.startsWith(b)));
-    return todas ? [{ item, enNombre }] : [];
-  }).sort((a, b) => b.enNombre - a.enNombre || a.item.nombre.length - b.item.nombre.length).map((r) => r.item);
+    const total = buscadas.filter((b) => nombre.some((p) => p.startsWith(b)) || resto.some((p) => p.startsWith(b))).length;
+    return { item, enNombre, total };
+  });
+  let elegidos = puntuados.filter((r) => r.total === buscadas.length);
+  // Una palabra que el catálogo no usa ("aula bachillerato secundaria") no debe dejar la consulta vacía: valen los nombres con más palabras, al menos dos.
+  if (!elegidos.length) {
+    const mejor = Math.max(...puntuados.map((r) => r.enNombre));
+    if (mejor >= 2) elegidos = puntuados.filter((r) => r.enNombre === mejor);
+  }
+  return elegidos.sort((a, b) => b.enNombre - a.enNombre || a.item.nombre.length - b.item.nombre.length).map((r) => r.item);
 }
 
 const fila = (region: string, zona: string, valores: number[]) =>
   `| ${region} | ${zona} | ${valores.length} | ${miles(valores[0])} | ${miles(mediana(valores))} | ${miles(valores.at(-1)!)} |`;
 
-/** Ofertas por proveedor. Quien está en su región y en la nacional cuenta una vez, con su menor precio. */
+/** Ofertas por proveedor, al peso como en la minuta. Quien está en su región y en la nacional cuenta una vez, con su menor precio. */
 function porProveedor(ofertas: number[][]) {
   const menores = new Map<number, number>();
-  for (const [proveedor, valor] of ofertas) menores.set(proveedor, Math.min(valor, menores.get(proveedor) ?? Infinity));
+  for (const [proveedor, valor] of ofertas) menores.set(proveedor, Math.min(Math.round(valor), menores.get(proveedor) ?? Infinity));
   return [...menores.values()].sort((a, b) => a - b);
 }
 

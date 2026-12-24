@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { prepararSubidaBiblioteca, registrarDocumentoBiblioteca, type DuplicadoBiblioteca } from "../actions";
 import { CATEGORIAS } from "../domain/categorias";
-import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, type DestinoSubida } from "../schemas";
+import { ACEPTA_BIBLIOTECA, archivoBibliotecaSchema, hrefDocumentoBiblioteca, tipoBiblioteca, type DestinoSubida } from "../schemas";
 
 type ElementoSubida = {
   clave: string;
@@ -22,12 +22,6 @@ type ElementoSubida = {
   error: string | null;
   duplicado: DuplicadoBiblioteca | null;
 };
-
-/** Algunos navegadores no reconocen `.md` y lo entregan sin tipo. */
-function tipoDe(archivo: File) {
-  if (archivo.type) return archivo.type;
-  return archivo.name.toLowerCase().endsWith(".md") ? "text/markdown" : "";
-}
 
 function tamanoLegible(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -41,7 +35,7 @@ async function huellaDe(archivo: File): Promise<string | undefined> {
 }
 
 function validarElemento(archivo: File): ElementoSubida {
-  const mimeType = tipoDe(archivo);
+  const mimeType = tipoBiblioteca(archivo.name, archivo.type);
   const validacion = archivoBibliotecaSchema.safeParse({
     nombre: archivo.name,
     mimeType,

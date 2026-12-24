@@ -32,14 +32,17 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
   switch (l.toolName) {
     case "consultar_inversion_publica":
     case "consultar_unspsc":
-    case "consultar_acuerdo_marco":
-    case "consultar_precios_unitarios":
     case "consultar_honorarios":
     case "consultar_datos_abiertos":
     case "web_search":
     case "buscar_web": {
       const consulta = descripcionBusqueda(l.toolName, l.input);
       return consulta ? [{ tipo: "web", consulta }] : [];
+    }
+    case "consultar_acuerdo_marco":
+    case "consultar_precios_unitarios": {
+      const consulta = descripcionBusqueda(l.toolName, l.input);
+      return consulta ? [{ tipo: "precios", consulta }] : [];
     }
     case "leer_pagina": {
       const url = texto(campo(l.input, "url"));
@@ -105,6 +108,8 @@ function pasoDeLlamada(l: LlamadaHerramienta): PasoHugo[] {
       const ok = l.output === undefined ? null : !campo(l.output, "error");
       return proposito && codigo ? [{ tipo: "codigo", proposito, codigo, ok }] : [];
     }
+    case "cotizarSimulador":
+      return [{ tipo: "calculo", etiquetas: ["Cotización en el simulador de dotaciones escolares"] }];
     case "revisarDrive":
       return [{ tipo: "drive", archivo: texto(campo(l.input, "archivo")) }];
     case "queFalta": {
@@ -122,6 +127,8 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
     switch (p.tipo) {
       case "web":
         return `Buscó en internet «${p.consulta}»`;
+      case "precios":
+        return `Consultó precios en «${p.consulta}»`;
       case "pagina":
         return `Leyó ${trabajo.paginas.find((x) => claveUrl(x.url) === claveUrl(p.url))?.titulo ?? p.url}`;
       case "hilos":
@@ -166,6 +173,7 @@ export function frasesDeTrabajo(trabajo: TrabajoMensaje): string[] {
 export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
   const contar = (tipos: PasoHugo["tipo"][]) => trabajo.pasos.filter((p) => tipos.includes(p.tipo)).length;
   const web = contar(["web"]);
+  const precios = contar(["precios"]);
   const paginas = contar(["pagina"]);
   const hilos = contar(["hilos"]);
   const biblioteca = contar(["biblioteca", "referencia"]);
@@ -177,6 +185,7 @@ export function resumenTrabajoMensaje(trabajo: TrabajoMensaje): string {
     expediente > 0 ? `${expediente} ${expediente === 1 ? "documento leído" : "documentos leídos"} del expediente` : null,
     enExpediente > 0 ? `${enExpediente} ${enExpediente === 1 ? "búsqueda" : "búsquedas"} en el expediente` : null,
     web > 0 ? `${web} ${web === 1 ? "búsqueda" : "búsquedas"} en internet` : null,
+    precios > 0 ? `${precios} ${precios === 1 ? "consulta" : "consultas"} de precios` : null,
     paginas > 0 ? `${paginas} ${paginas === 1 ? "página leída" : "páginas leídas"}` : null,
     hilos > 0 ? `${hilos} ${hilos === 1 ? "búsqueda" : "búsquedas"} en otros chats` : null,
     biblioteca > 0 ? `${biblioteca} ${biblioteca === 1 ? "consulta" : "consultas"} a la biblioteca` : null,

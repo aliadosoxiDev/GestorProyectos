@@ -18,6 +18,7 @@ import { herramientasReferencia } from "@/features/referencia/server/herramienta
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
 import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/proyectos/server/herramientas-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
+import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/proyectos/server/herramienta-simulador";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
@@ -313,6 +314,7 @@ export async function responderEnHilo({
     comparar_precios: herramientaCompararPrecios(paginas),
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
+    ...anotandoCalculos(herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas }), anotar),
     ...anotandoCalculos(herramientasLecturaExpediente(expediente), anotar),
     ...(conCodigo &&
       anotandoCalculos(
@@ -362,7 +364,7 @@ export async function responderEnHilo({
   mensajes.push({ role: "user", content: conCodigo ? `${RECORDATORIO_TURNO}\n${RECORDATORIO_CODIGO}` : RECORDATORIO_TURNO });
 
   return propagateAttributes({ traceName: "conversar-idea", sessionId: proyecto.id, tags: ["ideador"] }, async (): Promise<SalidaHilo> => {
-    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`;
+    const instrucciones = `${INSTRUCCIONES}\n\n${estado}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`;
     const comunes = {
       model: elegido.modelo,
       instructions: instrucciones,

@@ -1,0 +1,55 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const { obtenerIndice, descargarOriginal, subirArchivo } = vi.hoisted(() => ({ obtenerIndice: vi.fn(), descargarOriginal: vi.fn(), subirArchivo: vi.fn() }));
+vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice }));
+vi.mock("@/features/referencia/server/descarga-original", () => ({ descargarOriginal }));
+vi.mock("@/lib/storage", () => ({ subirArchivo }));
+
+import { herramientaSimulador } from "./herramienta-simulador";
+
+const PROYECTO = "11111111-1111-4111-8111-111111111111";
+const agregarDescargas = vi.fn();
+const correr = (entrada: object) =>
+  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas }).cotizarSimulador.execute!({ gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
+const entregas = [
+  { municipio: "Pereira", direccion: "Sede cocina", items: [{ codigo: "466", cantidad: 10 }] },
+  { municipio: "Apía", direccion: "Sede aulas", items: [{ codigo: "101", cantidad: 2 }] },
+];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  descargarOriginal.mockResolvedValue(new Uint8Array(readFileSync("test/fixtures/simulador-dotaciones-reducido.xlsm")));
+  obtenerIndice.mockResolvedValue({ documentos: [{ titulo: "Simulador", archivo: "014. 228.dotacion_escolar3g_v15_19-11-2026.xlsm" }] });
+});
+
+it("cotiza sin tocar la biblioteca y suma los segmentos", async () => {
+  const r = await correr({ entregas });
+  const segmentos = r.segmentos as { cotizacion: { total: number } }[];
+  expect(segmentos).toHaveLength(2);
+  expect(r.total).toBeCloseTo(segmentos.reduce((t, s) => t + s.cotizacion.total, 0), 2);
+  expect(obtenerIndice).not.toHaveBeenCalled();
+});
+
+it("entrega un simulador por segmento, cada entrega con su dirección, y dice qué falta", async () => {
+  const r = await correr({ entregas, archivo: { entidad: "Gobernación de Risaralda" } });
+  expect(agregarDescargas.mock.calls[0][0].map((a: { archivo: string }) => a.archivo.slice(37))).toEqual([
+    "simulador-dotacion-escolar-segmento-4.xlsm", "simulador-dotacion-escolar-segmento-1.xlsm",
+  ]);
+  expect(r.faltanEnElArchivo).toContain("correo de contacto");
+  expect(r.faltanEnElArchivo).not.toContain("dirección de cada entrega");
+});
+
+it("sin el simulador en la biblioteca, cotiza y pide subirlo", async () => {
+  obtenerIndice.mockResolvedValue({ documentos: [] });
+  expect(await correr({ entregas, archivo: {} })).toMatchObject({ total: expect.any(Number), avisoArchivo: expect.stringContaining("Biblioteca") });
+  expect(subirArchivo).not.toHaveBeenCalled();
+});
+
+it("explica el error de un código que no existe", async () => {
+  expect(await correr({ entregas: [{ municipio: "Apía", items: [{ codigo: "999", cantidad: 1 }] }] })).toMatchObject({ error: expect.stringContaining("999") });
+});
+
+it("avisa que las estampillas ya van en el total", async () => {
+  expect(await correr({ entregas, gravamenes: [{ nombre: "Pro cultura", porcentaje: 0.02 }] })).toMatchObject({ gravamenes: expect.stringMatching(/Ya incluidos.*Pro cultura 2 %/) });
+});

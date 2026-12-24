@@ -3,6 +3,7 @@ import type { FaseProyecto, Modalidad, OpcionVinculacion, UsoReferencia } from "
 import { FASES } from "@/features/catalogos/fases";
 import { MODALIDADES } from "@/features/catalogos/modalidades";
 import { OPCIONES } from "@/features/catalogos/opciones-vinculacion";
+import { extensionArchivo, MIME_POR_EXTENSION_HOJA } from "@/lib/hojas-calculo";
 import { ORDEN_CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "./domain/categorias";
 
 /** Los formatos por los que se puede filtrar la lista. */
@@ -95,13 +96,22 @@ export function hrefDocumentoBiblioteca(id: string, filtro: FiltroBiblioteca = {
 export const TIPOS_BIBLIOTECA = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  MIME_POR_EXTENSION_HOJA.xlsx,
+  // El simulador de Colombia Compra, que Hugo entrega lleno, es un libro con macros.
+  MIME_POR_EXTENSION_HOJA.xlsm,
   "text/plain",
   "text/markdown",
 ] as const;
 
 /** Lo que admite el selector de archivos. */
-export const ACEPTA_BIBLIOTECA = ".pdf,.docx,.xlsx,.txt,.md";
+export const ACEPTA_BIBLIOTECA = ".pdf,.docx,.xlsx,.xlsm,.txt,.md";
+
+/** Algunos navegadores entregan `.md` y `.xlsm` sin tipo, o el de `.xlsm` con otras mayúsculas: lo decide la extensión. */
+export function tipoBiblioteca(nombre: string, tipo: string): string {
+  const extension = extensionArchivo(nombre);
+  if (extension === "xlsm") return MIME_POR_EXTENSION_HOJA.xlsm;
+  return tipo || (extension === "md" ? "text/markdown" : "");
+}
 
 /** El mismo límite del bucket que el expediente. */
 export const MAX_TAMANO_BIBLIOTECA = 50 * 1024 * 1024;
