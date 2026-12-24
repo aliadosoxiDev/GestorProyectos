@@ -16,7 +16,7 @@ async function libroConFormato(hoja: string) {
   zip.file("_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
   zip.file("xl/workbook.xml", `<workbook ${NS}><sheets><sheet name="Lista" sheetId="1" r:id="rId1"/></sheets></workbook>`);
   zip.file("xl/_rels/workbook.xml.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${rel}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
-  zip.file("xl/styles.xml", `<styleSheet ${NS}><fonts><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFC00000"/><name val="Arial"/></font></fonts><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC000"/></patternFill></fill></fills><borders><border/><border><left/><right style="medium"><color rgb="FF112233"/></right></border></borders><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="2" borderId="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="4"/><xf numFmtId="14"/></cellXfs></styleSheet>`);
+  zip.file("xl/styles.xml", `<styleSheet ${NS}><fonts><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="12"/><color rgb="FFC00000"/><name val="Arial"/></font></fonts><fills><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFC000"/></patternFill></fill></fills><borders><border/><border><left/><right style="medium"><color rgb="FF112233"/></right></border></borders><cellXfs><xf fontId="0" fillId="0" borderId="0"/><xf fontId="1" fillId="2" borderId="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="4"/><xf numFmtId="14"/><xf fillId="2"/></cellXfs></styleSheet>`);
   zip.file("xl/sharedStrings.xml", `<sst ${NS}><si><t>Requisito</t></si><si><r><t xml:space="preserve">Ver </t></r><r><rPr><b/><color rgb="FF0000FF"/></rPr><t>&lt;Anexo&gt;</t></r></si></sst>`);
   zip.file("xl/worksheets/sheet1.xml", `<worksheet ${NS}>${hoja}</worksheet>`);
   return zip.generateAsync({ type: "uint8array" });
@@ -82,7 +82,7 @@ describe("paginaHtmlLibro", () => {
     libro.Workbook = { Sheets: [{ Hidden: 0 }, { Hidden: 0 }, { Hidden: 2 }] };
     const html = await paginaHtmlLibro(new Uint8Array(XLSX.write(libro, { type: "buffer", bookType: "xlsx" })), { titulo: "x" });
 
-    expect(html.match(/<label /g)).toHaveLength(2);
+    expect(html.match(/<label for="h\d+"/g)).toHaveLength(2);
     expect(html).not.toContain("Interna");
     expect(html).toContain("Fila 2000<");
     expect(html).not.toContain("Fila 2001<");
@@ -105,6 +105,21 @@ describe("paginaHtmlLibro", () => {
     const html = await paginaHtmlLibro(new Uint8Array(xls), { titulo: "x" });
     expect(html).toContain('<th scope="col">A</th>');
     expect(html).toContain("<td");
+  });
+});
+
+describe("zoom del visor", () => {
+  it("abre en 100 % y ajusta cada hoja al ancho con cortes propios", async () => {
+    const html = await paginaHtmlLibro(
+      await libroConFormato('<cols><col min="1" max="1" width="200" customWidth="1"/></cols><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="Z1" s="4"/></row></sheetData>'),
+      { titulo: "x" },
+    );
+    // La columna Z solo tiene relleno: se dibuja, pero no cuenta para el ajuste.
+    expect(html).toContain('<th scope="col">Z</th>');
+    expect(html).toMatch(/id="z100"[^>]* checked/);
+    expect(html).toContain("#z50:checked~main table{zoom:0.5}");
+    // 46 px de números + 1.400 de la columna + 20 de la barra.
+    expect(html).toContain("@media (max-width:1465px){#zajustar:checked~main>#p0>table{zoom:0.95}}");
   });
 });
 

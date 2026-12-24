@@ -53,7 +53,8 @@ firmada. Los Word y las hojas de cálculo se convierten a HTML sin scripts, porq
 
 Las hojas de cálculo (`src/lib/documentos/vista-xlsx.ts`) se dibujan como en Excel: letras y números
 fijos, pestañas, paneles inmovilizados, anchos, colores, bordes, celdas combinadas, texto con
-formato, notas e imágenes. Los números salen con el formato de Colombia. No se dibujan gráficos,
+formato, notas e imágenes. Junto a las pestañas hay un zoom de 100, 75 y 50 %, y otro que ajusta
+la hoja al ancho del visor. Los números salen con el formato de Colombia. No se dibujan gráficos,
 formato condicional ni estilos de tabla, y los `.xls`, `.xlsb`, `.ods` y CSV salen con la cuadrícula pero sin colores.
 Se muestran hasta 2.000 filas por hoja, o menos si la página se acerca al límite de respuesta de
 Vercel, y la hoja avisa que está recortada. La miniatura de la tarjeta usa el mismo dibujo con la

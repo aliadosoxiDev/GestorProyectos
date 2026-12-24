@@ -25,7 +25,7 @@ import { escaparHtml } from "./vista-docx";
  * altos, colores, bordes, texto enriquecido e imágenes. SheetJS da los valores y
  * las celdas combinadas. El formato, que SheetJS descarta, se lee del paquete.
  *
- * Es HTML sin scripts, por la CSP del visor: las pestañas son botones de opción.
+ * Es HTML sin scripts, por la CSP del visor: las pestañas y el zoom son botones de opción.
  * No dibuja gráficos ni aplica formato condicional. Los .xls, .xlsb, .ods y CSV
  * salen con la misma cuadrícula, sin colores ni fuentes.
  */
@@ -292,14 +292,20 @@ function altoDe(hoja: Hoja, f: number) {
   return Math.round(fila?.alto ?? hoja.altoBase);
 }
 
-/** Última fila y columna con algo que ver: valor, relleno, borde, combinación o imagen. */
+/**
+ * Última fila y columna con algo que ver: valor, relleno, borde, combinación o
+ * imagen. `columnaContenido` no cuenta el relleno solo: hay plantillas que pintan
+ * de gris decenas de columnas vacías a la derecha, y no son parte del ancho útil.
+ */
 function limites(hoja: Hoja, formatos: FormatoCelda[]) {
   let fila = 0;
   let columna = 0;
-  const incluir = (f: number, c: number) => {
+  let columnaContenido = 0;
+  const incluir = (f: number, c: number, soloRelleno = false) => {
     if (f >= MAX_FILAS || c >= MAX_COLUMNAS) return;
     fila = Math.max(fila, f);
     columna = Math.max(columna, c);
+    if (!soloRelleno) columnaContenido = Math.max(columnaContenido, c);
   };
   for (const ref of Object.keys(hoja.celdas)) {
     if (ref.startsWith("!") || hoja.celdas[ref].v === undefined) continue;
@@ -308,13 +314,14 @@ function limites(hoja: Hoja, formatos: FormatoCelda[]) {
   }
   for (const [ref, i] of hoja.formatos) {
     const formato = formatos[i];
-    if (!formato || (!formato.fondo && Object.keys(formato.bordes).length === 0)) continue;
+    const conBorde = formato && Object.keys(formato.bordes).length > 0;
+    if (!formato || (!formato.fondo && !conBorde)) continue;
     const [f, c] = ref.split(",").map(Number);
-    incluir(f, c);
+    incluir(f, c, !conBorde);
   }
   for (const m of hoja.celdas["!merges"] ?? []) incluir(m.e.r, m.e.c);
   for (const i of hoja.imagenes) incluir(i.fila, i.columna);
-  return { fila, columna };
+  return { fila, columna, columnaContenido };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -378,9 +385,9 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
   for (let f = 0; f < Math.min(Math.max(usado.fila + 6, MIN_FILAS), MAX_FILAS); f++) {
     if (altoDe(hoja, f) > 0) filas.push(f);
   }
+  const anchoUsado = columnas.filter((c) => c <= usado.columnaContenido).reduce((s, c) => s + anchoDe(hoja, c), ANCHO_NUMEROS);
   let escala = 1;
   if (marco) {
-    const anchoUsado = columnas.filter((c) => c <= usado.columna).reduce((s, c) => s + anchoDe(hoja, c), ANCHO_NUMEROS);
     escala = Math.min(1, Math.max(MIN_ESCALA_MINIATURA, marco.ancho / anchoUsado));
     recortarAlMarco(columnas, (c) => anchoDe(hoja, c), marco.ancho / escala);
     recortarAlMarco(filas, (f) => altoDe(hoja, f), marco.alto / escala);
@@ -586,7 +593,8 @@ function tablaDeHoja(hoja: Hoja, formatos: FormatoCelda[], estilos: HojaDeEstilo
   const ancho = ANCHO_NUMEROS + sumar(columnas);
   const grupo = `<colgroup><col style="width:${ANCHO_NUMEROS}px">${columnas.map((c) => `<col style="width:${anchos.get(c)}px">`).join("")}</colgroup>`;
   const clases = hoja.cuadricula ? "" : ' class="lisa"';
-  return `<table${clases} style="width:${ancho}px${escala < 1 ? `;zoom:${escala.toFixed(3)}` : ""}">${grupo}<thead>${cabecera}${fijas}</thead><tbody>${cuerpo.join("")}</tbody></table>${aviso}`;
+  const html = `<table${clases} style="width:${ancho}px${escala < 1 ? `;zoom:${escala.toFixed(3)}` : ""}">${grupo}<thead>${cabecera}${fijas}</thead><tbody>${cuerpo.join("")}</tbody></table>${aviso}`;
+  return { html, anchoUsado };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -608,18 +616,54 @@ td img { position: absolute; max-width: none; }
 .g { display: inline-block; writing-mode: vertical-rl; }
 .nota { position: absolute; top: 0; right: 0; border: 3px solid; border-color: #dc2626 #dc2626 transparent transparent; }`;
 
+/** Niveles fijos de zoom del visor. Abre en 100 %, como Excel. */
+const NIVELES_ZOOM = [100, 75, 50];
+
+/**
+ * «Ajustar» sin scripts: CSS no divide el ancho del visor por el de la hoja en
+ * todos los navegadores, así que cada hoja lleva sus cortes de 5 en 5 %.
+ */
+function ajusteAlAncho(i: number, anchoUsado: number) {
+  const margen = 20; // Barra de desplazamiento vertical.
+  const reglas: string[] = [];
+  for (let pct = 95; pct >= 30; pct -= 5) {
+    const desde = Math.ceil((anchoUsado * (pct + 5)) / 100) + margen;
+    reglas.push(`@media (max-width:${desde - 1}px){#zajustar:checked~main>#p${i}>table{zoom:${pct / 100}}}`);
+  }
+  return reglas.join("\n");
+}
+
 function paginaDeHojas(titulo: string, hojas: Hoja[], formatos: FormatoCelda[]) {
   const estilos = new HojaDeEstilos();
   // Primero las hojas pequeñas: lo que no gastan queda para las grandes, que son las que se recortan.
   const paneles: string[] = [];
+  const ajustes: string[] = [];
   let disponible = MAX_HTML;
   const porTamano = hojas.map((hoja, i) => ({ hoja, i, celdas: Object.keys(hoja.celdas).length })).sort((x, y) => x.celdas - y.celdas);
   porTamano.forEach(({ hoja, i }, hechas) => {
-    const html = tablaDeHoja(hoja, formatos, estilos, disponible / (hojas.length - hechas));
+    const { html, anchoUsado } = tablaDeHoja(hoja, formatos, estilos, disponible / (hojas.length - hechas));
     disponible -= html.length;
+    ajustes[i] = ajusteAlAncho(i, anchoUsado);
     paneles[i] = `<section id="p${i}" tabindex="0" aria-label="${escaparHtml(hoja.nombre)}">${html}</section>`;
   });
   const botones = hojas.map((_, i) => `<input type="radio" name="hoja" id="h${i}"${i === 0 ? " checked" : ""}>`).join("");
+  const opcionesZoom = [
+    ...NIVELES_ZOOM.map((n) => ({ id: `z${n}`, texto: `${n} %`, titulo: `Zoom al ${n} %` })),
+    { id: "zajustar", texto: "Ajustar", titulo: "Ajustar al ancho" },
+  ];
+  const botonesZoom = opcionesZoom
+    .map((o, i) => `<input type="radio" name="zoom" id="${o.id}" aria-label="${o.titulo}"${i === 0 ? " checked" : ""}>`)
+    .join("");
+  const zoom = opcionesZoom.map((o) => `<label for="${o.id}" title="${o.titulo}">${o.texto}</label>`).join("");
+  const seleccionZoom = [
+    ...opcionesZoom.map(
+      (o) =>
+        `#${o.id}:checked~footer [for=${o.id}]{background:#fff;color:#0f172a;font-weight:600}` +
+        `#${o.id}:focus-visible~footer [for=${o.id}]{outline:2px solid #2563eb;outline-offset:-2px}`,
+    ),
+    ...NIVELES_ZOOM.filter((n) => n !== 100).map((n) => `#z${n}:checked~main table{zoom:${n / 100}}`),
+    ...ajustes,
+  ].join("\n");
   const pestanas = hojas
     .map((h, i) => `<label for="h${i}"${h.colorPestana ? ` style="--pestana:${h.colorPestana}"` : ""}>${escaparHtml(h.nombre)}</label>`)
     .join("");
@@ -627,8 +671,8 @@ function paginaDeHojas(titulo: string, hojas: Hoja[], formatos: FormatoCelda[]) 
     .map(
       (_, i) =>
         `#h${i}:checked~main>#p${i}{display:block}` +
-        `#h${i}:checked~nav>[for=h${i}]{background:#fff;color:#0f172a;font-weight:600;box-shadow:inset 0 -3px var(--pestana,#1a7f4b)}` +
-        `#h${i}:focus-visible~nav>[for=h${i}]{outline:2px solid #2563eb;outline-offset:-2px}`,
+        `#h${i}:checked~footer [for=h${i}]{background:#fff;color:#0f172a;font-weight:600;box-shadow:inset 0 -3px var(--pestana,#1a7f4b)}` +
+        `#h${i}:focus-visible~footer [for=h${i}]{outline:2px solid #2563eb;outline-offset:-2px}`,
     )
     .join("\n");
 
@@ -643,13 +687,18 @@ main { flex: 1; min-height: 0; }
 section { display: none; height: 100%; overflow: auto; outline: none; background: #fff; }
 ${estilosDeTabla(formatos)}
 .aviso { position: sticky; left: 0; width: fit-content; margin: 0; padding: 12px 16px; font: 12px/1.5 system-ui, sans-serif; color: #475569; }
-nav { display: flex; flex: none; overflow-x: auto; border-top: 1px solid #cbd0d6; background: #f3f4f6; scrollbar-width: thin; }
+footer { display: flex; flex: none; border-top: 1px solid #cbd0d6; background: #f3f4f6; }
+nav { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.zoom { display: flex; flex: none; border-left: 1px solid #cbd0d6; }
+.zoom label { padding: 9px 11px; }
+.zoom label:last-child { border-right: 0; }
 label { flex: none; padding: 9px 16px; border-right: 1px solid #d9dde2; box-shadow: inset 0 -3px var(--pestana, transparent); font: 12px/1.2 system-ui, sans-serif; color: #475569; white-space: nowrap; cursor: pointer; }
 label:hover { background: #e8ebef; }
 ${seleccion}
+${seleccionZoom}
 ${estilos.css()}
-@media print { html, body { height: auto; } body { display: block; } section { height: auto; overflow: visible; } nav { display: none; } }
-</style></head><body>${botones}<main>${paneles.join("")}</main><nav aria-label="Hojas del libro">${pestanas}</nav></body></html>`;
+@media print { html, body { height: auto; } body { display: block; } section { height: auto; overflow: visible; } footer { display: none; } }
+</style></head><body>${botones}${botonesZoom}<main>${paneles.join("")}</main><footer><nav aria-label="Hojas del libro">${pestanas}</nav><div class="zoom" role="group" aria-label="Zoom">${zoom}</div></footer></body></html>`;
 }
 
 /** Lee las hojas visibles, o solo la primera, con su formato si el archivo lo trae. */
@@ -684,7 +733,7 @@ function leerCsv(texto: string, filas: number) {
 
 function cuerpoMiniatura(hoja: Hoja, formatos: FormatoCelda[], marco: Marco) {
   const estilos = new HojaDeEstilos();
-  const tabla = tablaDeHoja(hoja, formatos, estilos, MAX_HTML, marco);
+  const { html: tabla } = tablaDeHoja(hoja, formatos, estilos, MAX_HTML, marco);
   return `<style>${estilosDeTabla(formatos)}\n${estilos.css()}</style>${tabla}`;
 }
 
