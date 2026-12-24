@@ -140,7 +140,8 @@ Caldas y en Huila. La elegibilidad revisa cada municipio en su departamento, y c
 departamento las huellas de evaluación y formulación no cambian.
 
 Certificados, formatos y presupuesto todavía trabajan solo con el departamento principal y lo avisan
-en su página (`aviso-varios-departamentos.tsx`).
+en su página (`aviso-varios-departamentos.tsx`). Lo que falta está en
+[el plan](../planes/2026-12-varios-departamentos.md).
 
 ## Llenar el formulario con el expediente
 
@@ -148,7 +149,8 @@ En *Nuevo proyecto* se puede subir el expediente antes de llenar nada. Hugo lee 
 llena lo que encuentra: nombre, BPIN, descripción, ubicación, entidad, contribuyente y, si hay
 señales claras, la clasificación normativa. Cada campo que llena muestra de qué documento salió y
 deja de estar marcado al editarlo. Hugo no sobrescribe lo que escribió la persona: si encuentra
-otro valor lo propone en la tarjeta. Los archivos pasan al expediente al crear el proyecto. Detalle
+otro valor lo propone en la tarjeta. Una entidad nacional (ART, ministerios, DNP) no se toma como
+beneficiaria. Los archivos pasan al expediente al crear el proyecto. Detalle
 técnico en [la decisión](../decisiones/2026-12-lectura-expediente-en-route-handler.md).
 
 Esa primera lectura abre hasta 30 documentos, elegidos por su nombre. En la conversación, Hugo ve la
