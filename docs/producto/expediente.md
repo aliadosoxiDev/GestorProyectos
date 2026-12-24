@@ -53,8 +53,9 @@ grupos:
 - **Tratan un tema relacionado:** alguna palabra coincide por un concepto cercano, como «agua» al
   buscar «acueducto».
 
-Empieza abierto el primer grupo que tenga resultados. Los dos de contenido van por relevancia y
-muestran el pedazo del texto donde está la coincidencia. No es una búsqueda semántica: los conceptos
+Empieza abierto el primer grupo que tenga resultados. Los dos de contenido van por relevancia, con las
+hojas de cálculo al final porque suelen coincidir por una celda suelta, y muestran el pedazo del
+texto con la coincidencia en negrita. No es una búsqueda semántica: los conceptos
 cercanos son una lista fija. Los archivos sin extracción solo se encuentran por nombre.
 Los filtros de formato, municipio y cobertura se combinan.
 La cobertura de la última evaluación solo aparece en las versiones que participaron.

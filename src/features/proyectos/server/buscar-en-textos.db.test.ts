@@ -20,7 +20,8 @@ describe("buscarEnTextos contra Postgres", () => {
     await documento(id, "Acueducto urbano");
     await documento((await crearProyecto()).id, "Acueducto veredal de otro proyecto");
 
-    expect(await buscarEnTextos(id, "acueducto veredal")).toEqual([
+    const resultados = await buscarEnTextos(id, "acueducto veredal");
+    expect(resultados.map((r) => ({ ...r, extracto: r.extracto.map((t) => t.texto).join("") }))).toEqual([
       { id: frase, relacionado: false, extracto: "Estudio del Acueducto Veredal de Apía" },
       { id: sueltas, relacionado: false, extracto: "La red veredal depende de los acueductos" },
       { id: relacionado, relacionado: true, extracto: "Mejoramiento del sistema de agua veredal" },

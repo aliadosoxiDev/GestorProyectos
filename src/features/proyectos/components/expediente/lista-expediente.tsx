@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { agruparExpediente, normalizarNombre } from "../../domain/organizar-expediente";
 import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
-import { extensionArchivo } from "@/lib/hojas-calculo";
+import { esHojaDeCalculo, extensionArchivo } from "@/lib/hojas-calculo";
 import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import type { CoincidenciaTexto, DocumentoVisor } from "@/features/proyectos/types";
+import type { CoincidenciaTexto, DocumentoVisor, TrozoExtracto } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
@@ -104,10 +104,11 @@ export function ListaExpediente({
   const buscandoTexto = consulta.trim() !== "";
   const porNombre = new Set(clave ? filtrados.filter((d) => normalizarNombre(d.nombre).includes(clave)) : []);
   const porId = new Map(filtrados.map((d) => [d.id, d]));
+  // Las hojas de cálculo van después: suelen coincidir por una celda suelta.
   const porTexto = (relacionado: boolean) => busqueda.coincidencias.flatMap((c) => {
     const d = porId.get(c.id);
     return d && c.relacionado === relacionado && !porNombre.has(d) ? [d] : [];
-  });
+  }).sort((a, b) => Number(esHojaDeCalculo(null, a.nombre)) - Number(esHojaDeCalculo(null, b.nombre)));
   const extractos = new Map(busqueda.coincidencias.map((c) => [c.id, c.extracto]));
   const grupos = buscandoTexto
     ? [
@@ -231,7 +232,7 @@ function GrupoDocumentos({
   categoria: string;
   documentos: DocumentoVisor[];
   /** Al buscar, dónde coincide el texto de cada documento. */
-  extractos: Map<string, string>;
+  extractos: Map<string, TrozoExtracto[]>;
   abiertoAlInicio: boolean;
   onAbrir: (documentoId: string) => void;
 }) {
@@ -291,7 +292,7 @@ function GrupoDocumentos({
 }
 
 function FilaDocumento({ proyectoId, documento: d, extracto, onAbrir }: {
-  proyectoId: string; documento: DocumentoVisor; extracto?: string; onAbrir: () => void;
+  proyectoId: string; documento: DocumentoVisor; extracto?: TrozoExtracto[]; onAbrir: () => void;
 }) {
   const { pendiente, quitar } = useQuitarDocumento({ proyectoId, documentoId: d.id, nombre: d.nombre });
 
@@ -307,7 +308,11 @@ function FilaDocumento({ proyectoId, documento: d, extracto, onAbrir }: {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-slate-900 dark:text-slate-100" title={d.nombre}>{d.nombre}</span>
             {extracto ? (
-              <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{extracto}</span>
+              <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                {extracto.map((t, i) => t.coincide
+                  ? <mark key={i} className="bg-transparent font-semibold text-slate-900 dark:text-slate-100">{t.texto}</mark>
+                  : t.texto)}
+              </span>
             ) : d.esReferencia ? (
               <span className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <BookOpen size={12} className="mt-0.5 shrink-0" aria-hidden />
