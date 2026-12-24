@@ -16,6 +16,7 @@ import { usePantallaCompletaHugo } from "@/features/conversaciones/components/ca
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { BotonIrAlFinal, useSeguirHilo } from "@/features/conversaciones/components/seguir-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
@@ -121,7 +122,6 @@ export function AgenteFase({
   const [error, setError] = useState<string | null>(null);
   const [pulso, setPulso] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [modelo, setModelo] = useState(modelos[0]?.id);
   const [esfuerzo, setEsfuerzo] = useState<Esfuerzo>(esfuerzoPorDefecto(modelos[0]?.esfuerzos ?? []));
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
@@ -155,18 +155,15 @@ export function AgenteFase({
     return () => registrarReceptor(null);
   }, [registrarReceptor, deLaEtapa]);
 
-  // El hilo arranca y sigue al final, como una conversación.
-  const firma = `${activoId}:${items.length}:${enviando ?? ""}`;
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [firma]);
+  // El hilo arranca al final y baja con la respuesta, salvo que la persona suba a leer.
+  const { scrollRef, contenidoRef, hayMas, seguir } = useSeguirHilo(elegido ?? "principal");
 
   /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
   const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
     const escrito = texto;
     setError(null);
     if (limpiar) setTexto("");
+    if (mostrar) seguir("pregunta");
     iniciar(async () => {
       setEnviando(mostrar);
       try {
@@ -275,7 +272,7 @@ export function AgenteFase({
         {sinMensajes ? (
           <Bienvenida fase={fase} deLaEtapa={deLaEtapa} cerrado={cerrado} hiloAparte={hiloNuevo} grande={hero} />
         ) : (
-          <div className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
+          <div ref={contenidoRef} className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
             {items.map((item) => (
               <EntradaHiloFase
                 key={item.id}
@@ -294,6 +291,7 @@ export function AgenteFase({
           </div>
         )}
       </div>
+      <BotonIrAlFinal visible={hayMas} onClick={() => seguir("final")} />
 
         <div
           className={cn(

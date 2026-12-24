@@ -19,6 +19,7 @@ import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { conNota, resolverRespuestas } from "../domain/preguntas";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO } from "@/features/conversaciones/components/piezas-hilo";
+import { BotonIrAlFinal, useSeguirHilo } from "@/features/conversaciones/components/seguir-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";
 import { ideacionReintentable } from "../domain/estados";
@@ -139,7 +140,6 @@ export function AgenteIdeacion({
   const esfuerzos = (modelos.find((m) => m.id === modelo) ?? modelos[0])?.esfuerzos ?? [];
   const esfuerzoVigente = esfuerzos.includes(esfuerzo) ? esfuerzo : esfuerzoInicial(esfuerzos);
   const eleccion = { modelo, esfuerzo: esfuerzoVigente };
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   // Lo que se envía desde la ficha o con **Pedirle a Hugo** llega al compositor.
   const espacio = useEspacioProyecto();
@@ -165,18 +165,16 @@ export function AgenteIdeacion({
     return () => registrarReceptor(null);
   }, [registrarReceptor, editable]);
 
-  // El hilo arranca y sigue al final, como una conversación.
-  const firma = `${activoId}:${items.length}:${ultima?.estado ?? ""}:${ultima?.traza.length ?? 0}:${enviando ?? ""}`;
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [firma]);
+  // El hilo arranca al final y baja con la respuesta, salvo que la persona suba a leer.
+  const { scrollRef, contenidoRef, hayMas, seguir } = useSeguirHilo(elegido ?? "principal");
 
   /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
   const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null) => {
     const escrito = texto;
     setError(null);
     if (limpiar) setTexto("");
+    if (mostrar) seguir("pregunta");
+    else if (enVuelo) seguir("final");
     iniciar(async () => {
       setEnviando(mostrar);
       setRespuestasEnVuelo(enVuelo);
@@ -351,7 +349,7 @@ export function AgenteIdeacion({
         {vacio ? (
           <Bienvenida editable={editable} hiloAparte={!hilo.principal} grande={hero} />
         ) : (
-          <div className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
+          <div ref={contenidoRef} className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
             {items.map((item) => (
               <EntradaHilo
                 key={item.id}
@@ -379,6 +377,7 @@ export function AgenteIdeacion({
           </div>
         )}
       </div>
+      <BotonIrAlFinal visible={hayMas} onClick={() => seguir("final")} />
 
       {modo === "cerrado" ? (
         <p className={cn("border-t border-slate-200/80 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400", MARGEN_HILO)}>
