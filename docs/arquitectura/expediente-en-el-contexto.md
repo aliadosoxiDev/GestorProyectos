@@ -235,6 +235,12 @@ entre 30 y 500 ms por búsqueda. Frente a la búsqueda en memoria anterior, en 1
 Una consulta sin términos (solo palabras de menos de tres letras o vacías) no devuelve nada. En
 memoria podía devolver los fragmentos con la frase literal.
 
+El buscador de la página del Expediente usa el mismo índice con `buscarEnTextos`
+(`src/features/proyectos/server/buscar-en-textos.ts`), pero lista documentos y no fragmentos:
+`buscarDocumentosIndice` exige todas las palabras en un fragmento, literales o por su grupo, y
+ordena con `ts_rank_cd`. Le suma la frase literal sobre el texto completo (`buscarContenido`), que
+cubre las palabras a medio escribir, los textos sin indexar y el interior de las hojas enormes.
+
 ## Turno sin texto
 
 Los hilos del proyecto (`obtenerContextoFase`) y el ideador cargan el

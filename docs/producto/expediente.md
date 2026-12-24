@@ -44,10 +44,18 @@ no da pistas queda en «Sin clasificar», aparte de «Otros». Un documento que 
 carpeta de Drive se cuenta como «por decidir» en su grupo, que empieza abierto.
 
 La búsqueda por nombre ignora tildes y separadores. Con tres caracteres o más busca también
-en el texto extraído de la versión vigente, al dejar de escribir. Los resultados se separan entre
-los que coinciden por el nombre y los que lo mencionan en su contenido. Si hay de los primeros, los
-segundos empiezan plegados. Se busca la frase literal sin distinguir mayúsculas
-ni acentos en las vocales. Los archivos sin extracción solo se encuentran por nombre.
+en el texto extraído de la versión vigente, al dejar de escribir. Los resultados salen en tres
+grupos:
+
+- **Coinciden por el nombre.**
+- **Lo mencionan en su contenido:** traen la frase literal, aunque la última palabra esté a medio
+  escribir, o todas las palabras en un mismo fragmento, en cualquier orden y en singular o plural.
+- **Tratan un tema relacionado:** alguna palabra coincide por un concepto cercano, como «agua» al
+  buscar «acueducto».
+
+Empieza abierto el primer grupo que tenga resultados. Los dos de contenido van por relevancia y
+muestran el pedazo del texto donde está la coincidencia. No es una búsqueda semántica: los conceptos
+cercanos son una lista fija. Los archivos sin extracción solo se encuentran por nombre.
 Los filtros de formato, municipio y cobertura se combinan.
 La cobertura de la última evaluación solo aparece en las versiones que participaron.
 

@@ -66,3 +66,12 @@ export type DriveExpediente = {
     omitidos: ArchivoOmitidoDrive[];
   } | null;
 };
+
+/** Un documento encontrado por su texto en el buscador del Expediente. */
+export type CoincidenciaTexto = {
+  id: string;
+  /** No trae todas las palabras buscadas: alguna coincide por un concepto relacionado. */
+  relacionado: boolean;
+  /** El pedazo del texto donde está la coincidencia. */
+  extracto: string;
+};

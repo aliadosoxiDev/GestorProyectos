@@ -19,7 +19,6 @@ import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyect
 import { cambiarColorProyecto as guardarColor } from "./data/cambiar-color-proyecto";
 import { cambiarEstadoProyecto } from "./data/cambiar-estado-proyecto";
 import { cambiarTipologia as guardarTipologia } from "./data/cambiar-tipologia";
-import { buscarContenido } from "./data/buscar-contenido";
 import { crearDocumento } from "./data/crear-documento";
 import { documentoConHuella } from "./data/documento-con-huella";
 import { crearVersionDocumento } from "./data/crear-version-documento";
@@ -30,6 +29,7 @@ import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
 import { obtenerProyecto } from "./data/obtener-proyecto";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
 import { copiandoPorPrimeraVez, conversionDrive, idCarpetaDeEnlace } from "./domain/drive";
+import { buscarEnTextos } from "./server/buscar-en-textos";
 import { documentosExpediente } from "./server/documentos-expediente";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
 import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
@@ -474,7 +474,7 @@ export async function solicitarEntrevista(turno: Turno) {
 
 export async function buscarTextoExpediente(proyectoId: string, consulta: string) {
   await requireUser();
-  return buscarContenido(z.uuid().parse(proyectoId), z.string().trim().min(2).max(120).parse(consulta));
+  return buscarEnTextos(z.uuid().parse(proyectoId), z.string().trim().min(2).max(120).parse(consulta));
 }
 
 export async function clasificarPendientes(proyectoId: string) {

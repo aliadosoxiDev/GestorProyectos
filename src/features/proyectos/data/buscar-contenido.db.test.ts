@@ -12,7 +12,7 @@ describe("buscarContenido", () => {
     for (const { versionId } of [doc, otro]) {
       await guardarTextoDocumento({ versionId, texto: "Diagnóstico de Apía", version: 3, estado: "texto", paginas: 1, sha256: "a".repeat(64) });
     }
-    expect(await buscarContenido(proyecto.id, "APIA")).toEqual([doc.id]);
+    expect(await buscarContenido(proyecto.id, "APIA")).toEqual([{ id: doc.id, texto: "Diagnóstico de Apía" }]);
     expect(await buscarContenido(proyecto.id, "Di%")).toEqual([]);
     await crearVersionDocumento({
       proyectoId: proyecto.id, documentoId: doc.id, origen: "manual", creadaPor: null,

@@ -14,7 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { CoincidenciaTexto, DocumentoVisor } from "@/features/proyectos/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
@@ -44,9 +44,9 @@ const ESPERA_BUSQUEDA_MS = 400;
 /** Con menos letras casi todos los documentos coinciden. Con tres ya sirven siglas como MGA o APU. */
 const MINIMO_BUSQUEDA_TEXTO = 3;
 
-type ResultadoTexto = { consulta: string; ids: Set<string> | null };
+type ResultadoTexto = { consulta: string; coincidencias: CoincidenciaTexto[] | null };
 
-/** Los documentos cuyo texto contiene la consulta. Espera a que la persona deje de escribir. */
+/** Los documentos cuyo texto coincide con la consulta, por relevancia. Espera a que la persona deje de escribir. */
 function useBusquedaEnTexto(proyectoId: string, consulta: string) {
   const [resultado, setResultado] = useState<ResultadoTexto | null>(null);
   const activa = consulta.length >= MINIMO_BUSQUEDA_TEXTO;
@@ -56,8 +56,8 @@ function useBusquedaEnTexto(proyectoId: string, consulta: string) {
     let vigente = true;
     const espera = setTimeout(() => {
       buscarTextoExpediente(proyectoId, consulta).then(
-        (ids) => vigente && setResultado({ consulta, ids: new Set(ids) }),
-        () => vigente && setResultado({ consulta, ids: null }),
+        (coincidencias) => vigente && setResultado({ consulta, coincidencias }),
+        () => vigente && setResultado({ consulta, coincidencias: null }),
       );
     }, ESPERA_BUSQUEDA_MS);
     return () => {
@@ -67,7 +67,7 @@ function useBusquedaEnTexto(proyectoId: string, consulta: string) {
   }, [activa, consulta, proyectoId]);
 
   const actual = activa && resultado?.consulta === consulta ? resultado : null;
-  return { ids: actual?.ids ?? null, buscando: activa && !actual, error: actual !== null && actual.ids === null };
+  return { coincidencias: actual?.coincidencias ?? [], buscando: activa && !actual, error: actual !== null && actual.coincidencias === null };
 }
 
 /**
@@ -103,10 +103,17 @@ export function ListaExpediente({
   // Al buscar importa por qué salió cada archivo: primero los que coinciden por el nombre.
   const buscandoTexto = consulta.trim() !== "";
   const porNombre = new Set(clave ? filtrados.filter((d) => normalizarNombre(d.nombre).includes(clave)) : []);
+  const porId = new Map(filtrados.map((d) => [d.id, d]));
+  const porTexto = (relacionado: boolean) => busqueda.coincidencias.flatMap((c) => {
+    const d = porId.get(c.id);
+    return d && c.relacionado === relacionado && !porNombre.has(d) ? [d] : [];
+  });
+  const extractos = new Map(busqueda.coincidencias.map((c) => [c.id, c.extracto]));
   const grupos = buscandoTexto
     ? [
         { categoria: "Coinciden por el nombre", documentos: [...porNombre] },
-        { categoria: "Lo mencionan en su contenido", documentos: filtrados.filter((d) => !porNombre.has(d) && busqueda.ids?.has(d.id)) },
+        { categoria: "Lo mencionan en su contenido", documentos: porTexto(false) },
+        { categoria: "Tratan un tema relacionado", documentos: porTexto(true) },
       ].filter((g) => g.documentos.length > 0)
     : agruparExpediente(filtrados);
   const enOrden = grupos.flatMap((g) => g.documentos);
@@ -190,6 +197,7 @@ export function ListaExpediente({
               proyectoId={proyectoId}
               categoria={g.categoria}
               documentos={g.documentos}
+              extractos={extractos}
               abiertoAlInicio={i === 0 || (filtrando && !buscandoTexto) || documentos.length <= MAXIMO_TODO_ABIERTO}
               onAbrir={setAbierto}
             />
@@ -215,12 +223,15 @@ function GrupoDocumentos({
   proyectoId,
   categoria,
   documentos,
+  extractos,
   abiertoAlInicio,
   onAbrir,
 }: {
   proyectoId: string;
   categoria: string;
   documentos: DocumentoVisor[];
+  /** Al buscar, dónde coincide el texto de cada documento. */
+  extractos: Map<string, string>;
   abiertoAlInicio: boolean;
   onAbrir: (documentoId: string) => void;
 }) {
@@ -265,7 +276,7 @@ function GrupoDocumentos({
         <>
           <ul className="px-1.5 py-1.5">
             {mostrados.map((d) => (
-              <FilaDocumento key={d.id} proyectoId={proyectoId} documento={d} onAbrir={() => onAbrir(d.id)} />
+              <FilaDocumento key={d.id} proyectoId={proyectoId} documento={d} extracto={extractos.get(d.id)} onAbrir={() => onAbrir(d.id)} />
             ))}
           </ul>
           {mostrados.length < documentos.length && (
@@ -279,7 +290,9 @@ function GrupoDocumentos({
   );
 }
 
-function FilaDocumento({ proyectoId, documento: d, onAbrir }: { proyectoId: string; documento: DocumentoVisor; onAbrir: () => void }) {
+function FilaDocumento({ proyectoId, documento: d, extracto, onAbrir }: {
+  proyectoId: string; documento: DocumentoVisor; extracto?: string; onAbrir: () => void;
+}) {
   const { pendiente, quitar } = useQuitarDocumento({ proyectoId, documentoId: d.id, nombre: d.nombre });
 
   return (
@@ -293,7 +306,9 @@ function FilaDocumento({ proyectoId, documento: d, onAbrir }: { proyectoId: stri
           <IconoDocumento nombre={d.nombre} className="mt-0.5" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm text-slate-900 dark:text-slate-100" title={d.nombre}>{d.nombre}</span>
-            {d.esReferencia ? (
+            {extracto ? (
+              <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{extracto}</span>
+            ) : d.esReferencia ? (
               <span className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <BookOpen size={12} className="mt-0.5 shrink-0" aria-hidden />
                 Documento de la biblioteca de referencia. Hugo ya lo conoce y no lo cuenta como soporte, puedes quitarlo.
