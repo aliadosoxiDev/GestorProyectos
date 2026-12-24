@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, Loader2, MessagesSquare, Sparkles } from "lucide-react";
 import type { Hilo, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { ErrorAgente } from "@/components/hugo/agente-hugo";
@@ -122,9 +122,11 @@ export function AgenteIdeacion({
 
   const [texto, setTexto] = useState("");
   const [elecciones, setElecciones] = useState<Record<string, string>>({});
-  const [enviando, setEnviando] = useState<string | null>(null);
+  // Optimista: se quita en el mismo pintado en que llega el hilo actualizado. Con
+  // un estado normal, el hilo quedaba vacío un instante entre lo uno y lo otro.
+  const [enviando, setEnviando] = useOptimistic<string | null>(null);
   // Las respuestas a las preguntas de Hugo se ven en su sitio mientras se envían, no como burbuja aparte.
-  const [respuestasEnVuelo, setRespuestasEnVuelo] = useState<RespuestaIdea[] | null>(null);
+  const [respuestasEnVuelo, setRespuestasEnVuelo] = useOptimistic<RespuestaIdea[] | null>(null);
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Logos, fotos o soportes que el equipo adjunta desde el + del compositor: van al expediente.
@@ -170,23 +172,21 @@ export function AgenteIdeacion({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [firma]);
 
-  /** Envía y, si sale bien, limpia el compositor. Con `limpiar` en false conserva lo que se estaba escribiendo. */
+  /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
   const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true, enVuelo: RespuestaIdea[] | null = null) => {
+    const escrito = texto;
     setError(null);
-    setEnviando(mostrar);
-    setRespuestasEnVuelo(enVuelo);
+    if (limpiar) setTexto("");
     iniciar(async () => {
+      setEnviando(mostrar);
+      setRespuestasEnVuelo(enVuelo);
       try {
         await accion();
-        if (limpiar) {
-          setTexto("");
-          setElecciones({});
-        }
+        // Después de un await hay que volver a entrar a la transición.
+        if (limpiar) startTransition(() => setElecciones({}));
       } catch (err) {
+        if (limpiar) setTexto((prev) => (prev.trim() ? `${escrito}\n${prev}` : escrito));
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
-      } finally {
-        setEnviando(null);
-        setRespuestasEnVuelo(null);
       }
     });
   };

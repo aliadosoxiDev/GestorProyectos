@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
 import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
@@ -114,7 +114,9 @@ export function AgenteFase({
   const lanzando = accionEnCamino(mensajes);
 
   const [texto, setTexto] = useState("");
-  const [enviando, setEnviando] = useState<string | null>(null);
+  // Optimista: se quita en el mismo pintado en que llega el hilo actualizado. Con
+  // un estado normal, el hilo quedaba vacío un instante entre lo uno y lo otro.
+  const [enviando, setEnviando] = useOptimistic<string | null>(null);
   const [pendiente, iniciar] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [pulso, setPulso] = useState(false);
@@ -160,18 +162,18 @@ export function AgenteFase({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [firma]);
 
-  /** Envía y, si sale bien, limpia el compositor. Con `limpiar` en false conserva lo que se estaba escribiendo. */
+  /** Envía y vacía el compositor. Si falla, lo escrito vuelve. Con `limpiar` en false conserva lo que se estaba escribiendo. */
   const ejecutar = (mostrar: string | null, accion: () => Promise<unknown>, limpiar = true) => {
+    const escrito = texto;
     setError(null);
-    setEnviando(mostrar);
+    if (limpiar) setTexto("");
     iniciar(async () => {
+      setEnviando(mostrar);
       try {
         await accion();
-        if (limpiar) setTexto("");
       } catch (err) {
+        if (limpiar) setTexto((prev) => (prev.trim() ? `${escrito}\n${prev}` : escrito));
         setError(err instanceof Error ? err.message : "No se pudo enviar. Intenta de nuevo.");
-      } finally {
-        setEnviando(null);
       }
     });
   };
@@ -205,20 +207,16 @@ export function AgenteFase({
   };
 
   /** Confirma la propuesta de Hugo: se lanza con quien confirmó como responsable. Conserva lo que se estaba escribiendo. */
-  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const [confirmando, setConfirmando] = useOptimistic<string | null>(null);
   const confirmar = (mensajeId: string) => {
     if (pendiente) return;
-    setConfirmando(mensajeId);
     ejecutar(
       null,
       async () => {
-        try {
-          const hiloId = mensajes.find((m) => m.id === mensajeId)?.hiloId;
-          const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase: faseDe(hiloId), mensajeId });
-          if (resultado?.error) throw new Error(resultado.error);
-        } finally {
-          setConfirmando(null);
-        }
+        setConfirmando(mensajeId);
+        const hiloId = mensajes.find((m) => m.id === mensajeId)?.hiloId;
+        const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase: faseDe(hiloId), mensajeId });
+        if (resultado?.error) throw new Error(resultado.error);
       },
       false,
     );
