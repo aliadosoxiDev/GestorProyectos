@@ -165,19 +165,24 @@ export function camposTerminados(parcial: object | undefined, entregados: Readon
  */
 export const MAX_ARCHIVOS_LECTURA = 30;
 
-/** Puntos por palabras del nombre del archivo, ya en minúsculas y sin tildes. */
+/** Versiones de un mismo documento que se leen antes de darles cupo a los demás documentos. */
+const MAX_VERSIONES_LECTURA = 3;
+
+/** Puntos por palabras del nombre del archivo, según `claveNombre`. */
 const PISTAS_NOMBRE: [RegExp, number][] = [
-  [/\bmga\b/, 10],
+  // Sin límite de palabra a un lado: la MGA exporta la ficha como `BPINMGA2023….pdf`.
+  [/\bmga|mga\b/, 10],
   [/\bdocumento tecnico\b|\bdoc tecnico\b|\bdt\b/, 8],
   [/\bficha\b/, 6],
   [/\bpresupuesto\b/, 5],
   [/\bcarta\b|\bcartas\b|\boficio\b/, 4],
   [/\bcertificado\b|\bcertificacion\b|\baval\b|\bconcepto\b/, 4],
   [/\bconvenio\b|\bacuerdo\b|\bfiducia\b/, 3],
-  [/\bbpin\b|\bperfil\b|\bproyecto\b/, 3],
+  [/\bbpin|bpin\b|\bperfil\b|\bproyecto\b/, 3],
   [/\bestudio\b|\bdiagnostico\b|\bjustificacion\b|\bformulacion\b/, 2],
   [/\bcronograma\b|\bresumen\b/, 2],
   [/\bplano\b|\bplanos\b|\bfoto\b|\bfotos\b|\bregistro fotografico\b|\bapu\b|\bmemoria de calculo\b/, -3],
+  [/\bborrado\b|\bborrar\b|\beliminacion\b|\bcargados por error\b/, -12],
   [/\bleer\b|\bleeme\b|\breadme\b|\bcopia\b/, -5],
 ];
 
@@ -189,21 +194,87 @@ function puntosTipo(mimeType: string): number | null {
   return 1;
 }
 
+/** Nombre sin extensión y listo para comparar, con los números separados de las letras ("feb27" → "feb 27"). */
+const claveNombre = (nombre: string) =>
+  claveComparacion(nombre.replace(/\.[a-z0-9]{2,5}$/i, ""))
+    .replace(/([a-z])(\d)/g, "$1 $2")
+    .replace(/(\d)([a-z])/g, "$1 $2");
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MES =
+  "(ene|enero|feb|febrero|mar|marzo|abr|abril|may|mayo|jun|junio|jul|julio|ago|agosto|sep|sept|septiembre|oct|octubre|nov|noviembre|dic|diciembre)";
+const FECHA_NUMERICA = /\b(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b/;
+const DIA_MES = new RegExp(`\\b(\\d{1,2}) (?:de )?${MES}\\b`);
+const MES_DIA = new RegExp(`\\b${MES} (\\d{1,2})\\b`);
+const SOLO_MES = new RegExp(`\\b${MES}\\b`);
+const ANIO = /\b20\d{2}\b/;
+
+/** Lo que tienen en común los nombres de las versiones de un documento: sin fechas, códigos largos ni "final" o "ajustado". */
+function serieDocumento(clave: string): string {
+  const serie = clave
+    .replace(new RegExp(`${FECHA_NUMERICA.source}( \\d{4}\\b)?`, "g"), " ")
+    .replace(new RegExp(DIA_MES, "g"), " ")
+    .replace(new RegExp(MES_DIA, "g"), " ")
+    .replace(new RegExp(SOLO_MES, "g"), " ")
+    .replace(/\b(?:v|r|version|rev) \d+\b/g, " ")
+    .replace(/\b(?:20\d{2}|\d{6,}|final|ajustado|ajustada|version)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return serie || clave;
+}
+
+/** Fecha del nombre como número comparable (20250310), o null si no trae. Sin año, se supone `anioSupuesto`. */
+function fechaNombre(clave: string, anioSupuesto: number): number | null {
+  const completa = clave.match(FECHA_NUMERICA);
+  if (completa) return Number(completa.slice(1, 4).join(""));
+  const diaMes = clave.match(DIA_MES);
+  const mesDia = clave.match(MES_DIA);
+  const mes = diaMes?.[2] ?? mesDia?.[1] ?? clave.match(SOLO_MES)?.[1];
+  const anio = clave.match(ANIO)?.[0];
+  if (!mes && !anio) return null;
+  const dia = Number(diaMes?.[1] ?? mesDia?.[2] ?? 0);
+  return Number(anio ?? anioSupuesto) * 10_000 + (mes ? MESES.indexOf(mes.slice(0, 3)) + 1 : 0) * 100 + dia;
+}
+
+type Candidato = { clave: string; tipo: string; indice: number };
+
+/** Las versiones que sobran de cada documento: las más antiguas según la fecha o el número del nombre. */
+function versionesSobrantes(candidatos: readonly Candidato[]): Set<number> {
+  const anios = candidatos.flatMap(({ clave }) => {
+    const anio = clave.match(FECHA_NUMERICA)?.[1] ?? clave.match(ANIO)?.[0];
+    return anio ? [Number(anio)] : [];
+  });
+  const anioSupuesto = anios.reduce((mayor, anio) => Math.max(mayor, anio), 0);
+  const series = Map.groupBy(candidatos, (c) => `${c.tipo}/${serieDocumento(c.clave)}`);
+  return new Set(
+    [...series.values()].flatMap((versiones) =>
+      versiones
+        .map((v) => ({ ...v, fecha: fechaNombre(v.clave, anioSupuesto) ?? -1 }))
+        .sort((a, b) => b.fecha - a.fecha || b.clave.localeCompare(a.clave, "es", { numeric: true }) || a.indice - b.indice)
+        .slice(MAX_VERSIONES_LECTURA)
+        .map((v) => v.indice),
+    ),
+  );
+}
+
 /**
  * Los archivos que Hugo lee, del más útil al menos útil, hasta
  * `MAX_ARCHIVOS_LECTURA`. Ordena por pistas en el nombre y por tipo. Con
- * empate, conserva el orden en que se subieron.
+ * empate, conserva el orden en que se subieron. De un documento con muchas
+ * versiones van primero las más recientes y las demás solo si sobra cupo.
  */
 export function archivosParaLectura<T extends { nombre: string; mimeType: string }>(archivos: readonly T[]): T[] {
-  return archivos
+  const candidatos = archivos
     .flatMap((archivo, indice) => {
       const tipo = puntosTipo(archivo.mimeType);
       if (tipo === null) return [];
-      const clave = claveComparacion(archivo.nombre);
+      const clave = claveNombre(archivo.nombre);
       const puntos = PISTAS_NOMBRE.reduce((total, [patron, valor]) => (patron.test(clave) ? total + valor : total), tipo);
-      return [{ archivo, indice, puntos }];
-    })
-    .sort((a, b) => b.puntos - a.puntos || a.indice - b.indice)
+      return [{ archivo, indice, puntos, clave, tipo: archivo.mimeType }];
+    });
+  const sobrantes = versionesSobrantes(candidatos);
+  return candidatos
+    .sort((a, b) => Number(sobrantes.has(a.indice)) - Number(sobrantes.has(b.indice)) || b.puntos - a.puntos || a.indice - b.indice)
     .slice(0, MAX_ARCHIVOS_LECTURA)
     .map((c) => c.archivo);
 }

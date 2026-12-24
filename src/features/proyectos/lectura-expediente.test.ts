@@ -93,4 +93,35 @@ describe("archivosParaLectura", () => {
     expect(elegidos[0].nombre).toBe("ficha mga.pdf");
     expect(elegidos[1].nombre).toBe("anexo 0.pdf");
   });
+
+  it("reconoce la ficha que exporta la MGA y no la confunde con una solicitud de borrado", () => {
+    const cartas = Array.from({ length: MAX_ARCHIVOS_LECTURA }, (_, i) => pdf(`Carta ${i}.pdf`));
+    const elegidos = archivosParaLectura([...cartas, pdf("SOLICITUD MGA BORRADO DE ARCHIVOS.pdf"), pdf("BPINMGA20230214000118.pdf")]).map((a) => a.nombre);
+    expect(elegidos[0]).toBe("BPINMGA20230214000118.pdf");
+    expect(elegidos).not.toContain("SOLICITUD MGA BORRADO DE ARCHIVOS.pdf");
+  });
+
+  it("de un documento con muchas versiones lee primero las más recientes", () => {
+    const elegidos = archivosParaLectura([
+      pdf("Documento tecnico Eje Ajustado 11feb2024.pdf"),
+      pdf("Documento tecnico 27 feb Eje.pdf"),
+      pdf("DOCUMENTO TECNICO EJE 3 DE JULIO.pdf"),
+      pdf("Documento tecnico Eje_NOV_2024 - 29 nov.pdf"),
+      pdf("Documento tecnico 10 Marzo Eje Final 2025.pdf"),
+      pdf("Carta SURA.pdf"),
+    ]).map((a) => a.nombre);
+    expect(elegidos).toEqual([
+      "Documento tecnico 27 feb Eje.pdf",
+      "DOCUMENTO TECNICO EJE 3 DE JULIO.pdf",
+      "Documento tecnico 10 Marzo Eje Final 2025.pdf",
+      "Carta SURA.pdf",
+      "Documento tecnico Eje Ajustado 11feb2024.pdf",
+      "Documento tecnico Eje_NOV_2024 - 29 nov.pdf",
+    ]);
+  });
+
+  it("sin fecha, toma como más reciente la versión con el número mayor", () => {
+    const fichas = ["1694020230214000118", "14564320230214000118", "11181920230214000118", "14212520230214000118"].map((n) => pdf(`Ficha_Viabilidad_${n}.pdf`));
+    expect(archivosParaLectura(fichas).at(-1)?.nombre).toBe("Ficha_Viabilidad_1694020230214000118.pdf");
+  });
 });

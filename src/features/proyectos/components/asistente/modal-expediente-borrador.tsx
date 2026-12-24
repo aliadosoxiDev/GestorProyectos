@@ -46,6 +46,7 @@ export function ModalExpedienteBorrador({
   estadoLectura,
   sinTexto,
   erroresSubida,
+  avisosSubida,
   propuestas,
   onUsarPropuesta,
   onDescartarPropuesta,
@@ -75,6 +76,7 @@ export function ModalExpedienteBorrador({
   estadoLectura: string | null;
   sinTexto: string[];
   erroresSubida: string[];
+  avisosSubida: string[];
   propuestas: Propuesta[];
   onUsarPropuesta: (propuesta: Propuesta) => void;
   onDescartarPropuesta: (propuesta: Propuesta) => void;
@@ -354,6 +356,17 @@ export function ModalExpedienteBorrador({
               <OrbeHugo className="mt-0.5 size-3.5 shrink-0" />
               <span>Sin texto para Hugo (escaneos o imágenes): {sinTexto.join(", ")}. Igual pasan al expediente.</span>
             </p>
+          )}
+
+          {avisosSubida.length > 0 && (
+            <div className="space-y-1 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-300">
+              {avisosSubida.map((a) => (
+                <p key={a} className="flex items-start gap-1.5">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                  <span>{a}</span>
+                </p>
+              ))}
+            </div>
           )}
 
           {erroresSubida.length > 0 && (

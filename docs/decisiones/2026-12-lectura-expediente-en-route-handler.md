@@ -29,7 +29,9 @@ regla "trabajo con IA o largo → Inngest", junto con [el chat](2026-12-chat-en-
   escaneos se avisan y se saltan. El modelo es el `lector`.
 - **Expedientes grandes**: Hugo lee como máximo 30 archivos, elegidos por `archivosParaLectura`
   (`src/features/proyectos/lectura-expediente.ts`) según pistas del nombre (MGA, documento
-  técnico, cartas, presupuesto) y el tipo, sin imágenes. Los descarga y extrae de a cuatro.
+  técnico, cartas, presupuesto) y el tipo, sin imágenes. De un documento con muchas versiones van
+  primero las tres más recientes según la fecha o el número del nombre, y las demás solo si sobra
+  cupo. A una fecha sin año se le supone el último año que aparece en los nombres. Los descarga y extrae de a cuatro.
   Todos los archivos pasan igual al expediente. La subida va de a seis archivos y
   `adjuntarBorrador` recibe tandas de 25.
 - **Campo a campo**: el esquema de salida sigue el orden de `CAMPOS_LECTURA`. Un campo se da por

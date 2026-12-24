@@ -97,6 +97,8 @@ export function LectorExpediente({
   const [estado, setEstado] = useState<Estado>({ fase: "inactivo" });
   const [sinTexto, setSinTexto] = useState<string[]>([]);
   const [erroresSubida, setErroresSubida] = useState<string[]>([]);
+  /** Archivos que sí se subieron, pero incompletos. */
+  const [avisosSubida, setAvisosSubida] = useState<string[]>([]);
   const [arrastrando, setArrastrando] = useState(false);
   const [modalInterno, setModalInterno] = useState(false);
   const [abiertoDrive, setAbiertoDrive] = useState(false);
@@ -141,6 +143,7 @@ export function LectorExpediente({
     const elegidos = seleccion.filter((a) => !esDeSistema(a.name));
     if (elegidos.length === 0 || ocupado) return;
     setErroresSubida([]);
+    setAvisosSubida([]);
     onLeyendo(true);
     borradorRef.current ??= crypto.randomUUID();
     const borradorId = borradorRef.current;
@@ -185,7 +188,8 @@ export function LectorExpediente({
       return;
     }
     const subidos = resultados.filter((a) => a !== null);
-    setErroresSubida([...fallos, ...avisos]);
+    setErroresSubida(fallos);
+    setAvisosSubida(avisos);
 
     const todos = [...archivos, ...subidos];
     onArchivos(todos);
@@ -357,6 +361,7 @@ export function LectorExpediente({
       estadoLectura={estadoLectura}
       sinTexto={sinTexto}
       erroresSubida={erroresSubida}
+      avisosSubida={avisosSubida}
       propuestas={propuestas}
       onUsarPropuesta={onUsarPropuesta}
       onDescartarPropuesta={onDescartarPropuesta}
@@ -963,6 +968,12 @@ export function LectorExpediente({
           <span>Sin texto para Hugo (escaneos o imágenes): {sinTexto.join(", ")}. Igual pasan al expediente.</span>
         </p>
       )}
+      {avisosSubida.map((a) => (
+        <p key={a} className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+          <AlertTriangle size={14} className="mt-px shrink-0" />
+          <span>{a}</span>
+        </p>
+      ))}
       {erroresSubida.map((e) => (
         <p key={e} className="text-xs text-red-600 dark:text-red-400">
           {e}
