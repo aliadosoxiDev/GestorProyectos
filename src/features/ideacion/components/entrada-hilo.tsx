@@ -251,7 +251,7 @@ export function EntradaHilo({
           {(mensaje.validacion || (mensaje.edicion && mensaje.edicion.length > 0 && !item.deshecha)) && (
             <AccesosEscritorio proyectoId={proyectoId} lugares={FICHA} />
           )}
-          {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
+          {item.vigente && !item.deshecha && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
               {mensaje.opciones.map((o) => (
                 <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o)} className={CHIP}>

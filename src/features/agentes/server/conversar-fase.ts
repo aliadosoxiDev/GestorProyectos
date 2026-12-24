@@ -26,7 +26,7 @@ import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-do
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { vaConTarjeta } from "../domain/propuestas";
-import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
+import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
 const MAX_BUSQUEDAS = 4;
@@ -74,9 +74,6 @@ export const REGLAS_COMUNES = `Cómo trabajas:
 ${REGLA_BREVEDAD}
 
 Escribe en español de Colombia, ágil, propositivo, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
-
-/** Las herramientas que acompañan la respuesta: lo que Hugo escribió antes de llamarlas es para el equipo, aunque sea corto. */
-const ACOMPANAN: ReadonlySet<string> = new Set(["sugerirRespuestas", "anotarHallazgos"]);
 
 /** Las mismas herramientas, que además avisan cada llamada con su resultado apenas termina. */
 function avisando(herramientas: ToolSet, avisar: (llamada: LlamadaHerramienta) => void): ToolSet {
@@ -307,7 +304,7 @@ export async function responderEnFase({
     const turno = streamText({
       ...comunes,
       messages: mensajes,
-      stopWhen: isStepCount(MAX_PASOS),
+      stopWhen: [isStepCount(MAX_PASOS), ({ steps }) => contestoYSugirio(steps.at(-1))],
       prepareStep: ({ stepNumber }) => (stepNumber >= MAX_PASOS - 1 ? { toolChoice: "none" as const } : {}),
       onChunk: async ({ chunk }) => {
         if (chunk.type === "text-delta") {
@@ -340,7 +337,8 @@ export async function responderEnFase({
 
     const fin = await turno.finishReason;
     if (fin === "length") throw new RespuestaFaseCortadaError();
-    if (fin !== "stop" || (await turno.rawFinishReason) === "pause_turn") {
+    const termino = fin === "stop" || (fin === "tool-calls" && contestoYSugirio((await turno.steps).at(-1)));
+    if (!termino || (await turno.rawFinishReason) === "pause_turn") {
       throw new Error(`El turno en el hilo de ${fase} terminó con finishReason=${fin}`);
     }
     for (const s of await turno.sources) if (s.sourceType === "url" && !paginas.has(s.url)) paginas.set(s.url, s.title ?? null);

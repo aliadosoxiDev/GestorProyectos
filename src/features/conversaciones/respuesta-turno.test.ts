@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LARGO_MINIMO_RESPUESTA, respuestaDelTurno } from "./respuesta-turno";
+import { contestoYSugirio, LARGO_MINIMO_RESPUESTA, respuestaDelTurno } from "./respuesta-turno";
 
 const LARGA = `Confirmo el cambio a OXI-R. ${"El Anexo 1 admite la dotación con su componente de apropiación. ".repeat(6)}`.trim();
 
@@ -68,5 +68,26 @@ describe("respuesta del turno", () => {
     turno.herramienta();
     turno.escribir(`Lanzo la nueva versión.CIERRE ${LARGA}`);
     expect(turno.texto()).toBe(`${LARGA}\n\nLanzo la nueva versión.`);
+  });
+});
+
+describe("contestoYSugirio", () => {
+  const paso = (text: string, nombres: string[], resultados = nombres.length) => ({
+    text,
+    toolCalls: nombres.map((toolName) => ({ toolName })),
+    toolResults: Array.from({ length: resultados }, () => ({})),
+  });
+
+  it("cierra el turno si contestó y dejó los botones en el mismo paso", () => {
+    expect(contestoYSugirio(paso("Cambié el nombre.", ["sugerirRespuestas"]))).toBe(true);
+    expect(contestoYSugirio(paso("Encontré dos datos.", ["anotarHallazgos", "sugerirRespuestas"]))).toBe(true);
+  });
+
+  it("sigue si falta la respuesta, si queda trabajo o si la llamada falló", () => {
+    expect(contestoYSugirio(undefined)).toBe(false);
+    expect(contestoYSugirio(paso(" ", ["sugerirRespuestas"]))).toBe(false);
+    expect(contestoYSugirio(paso("Voy a cambiarlo.", ["editarFicha", "sugerirRespuestas"]))).toBe(false);
+    expect(contestoYSugirio(paso("Anoto el dato.", ["anotarHallazgos"]))).toBe(false);
+    expect(contestoYSugirio(paso("Cambié el nombre.", ["sugerirRespuestas"], 0))).toBe(false);
   });
 });

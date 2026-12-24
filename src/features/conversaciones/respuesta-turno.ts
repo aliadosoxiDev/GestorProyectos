@@ -8,6 +8,20 @@ export const LARGO_MINIMO_RESPUESTA = 280;
 /** Qué parte del texto anterior tiene que volver a salir para tomar el nuevo como otra redacción de lo mismo. */
 const PARTE_REPETIDA = 0.5;
 
+/** Las herramientas que acompañan la respuesta: lo que Hugo escribió antes de llamarlas es para el equipo, aunque sea corto. */
+export const ACOMPANAN: ReadonlySet<string> = new Set(["sugerirRespuestas", "anotarHallazgos"]);
+
+/**
+ * Si Hugo ya terminó el turno: en un mismo paso contestó y dejó los botones.
+ * Sin este corte, el modelo recibe el resultado de la herramienta, tiene que
+ * escribir otra vez y le agrega a la respuesta una frase de relleno ("dime
+ * cuál prefieres"). Si una llamada falló, sigue, para que la corrija.
+ */
+export function contestoYSugirio(paso: { text: string; toolCalls: readonly { toolName: string }[]; toolResults: readonly unknown[] } | undefined): boolean {
+  if (!paso?.text.trim() || paso.toolResults.length < paso.toolCalls.length) return false;
+  return paso.toolCalls.some((l) => l.toolName === "sugerirRespuestas") && paso.toolCalls.every((l) => ACOMPANAN.has(l.toolName));
+}
+
 /** Los pares de palabras seguidas de un texto, sin signos ni formato. */
 function pares(texto: string): Set<string> {
   const palabras = texto.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];

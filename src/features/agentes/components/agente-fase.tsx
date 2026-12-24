@@ -727,7 +727,7 @@ function EntradaHiloFase({
           />
         ))}
       <AccesosEscritorio proyectoId={proyectoId} lugares={accesosDelMensaje(mensaje)} />
-      {item.vigente && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
+      {item.vigente && !mensaje.deshecha && onOpcion && mensaje.opciones && mensaje.opciones.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
           {mensaje.opciones.map((o) => (
             <button key={o.etiqueta} type="button" title={o.mensaje} onClick={() => onOpcion(o.mensaje)} className={CHIP}>
