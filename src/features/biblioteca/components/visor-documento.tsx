@@ -2,7 +2,7 @@
 
 import { CargaDocumento } from "@/components/ui/skeleton";
 import { EyeIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BloqueDocumento } from "@/components/documentos/bloque-documento";
 import { GlideSelect } from "@/components/ui/glide-select";
 import { RubberSegment } from "@/components/ui/rubber-segment";
@@ -12,13 +12,27 @@ import type { ArchivoBiblioteca } from "../server/biblioteca";
 /**
  * Visor amplio del documento: abre en el archivo original (PDF nativo o
  * Word/Excel convertido a vista previa) y permite cambiar al texto extraído
- * que leen los agentes. Se monta con `key` por archivo.
+ * que leen los agentes. Se monta con `key` por archivo y página.
  */
-export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBiblioteca; bloques: Bloque[] }) {
+export function VisorDocumento({
+  archivo,
+  bloques,
+  pagina,
+}: {
+  archivo: ArchivoBiblioteca;
+  bloques: Bloque[];
+  /** Página en la que abre, en el PDF y en el texto. */
+  pagina?: number;
+}) {
   const [modo, setModo] = useState<"original" | "texto">("original");
   const [cargandoOriginal, setCargandoOriginal] = useState(true);
   const [seccionActiva, setSeccionActiva] = useState("");
   const contenedor = useRef<HTMLDivElement>(null);
+
+  const irAPagina = (numero: number, behavior: ScrollBehavior = "auto") => {
+    const marca = contenedor.current?.querySelector<HTMLElement>(`[data-pagina="${numero}"]`);
+    if (marca) contenedor.current?.scrollTo({ top: marca.offsetTop - 12, behavior });
+  };
 
   const seccionesOpciones = useMemo(
     () =>
@@ -37,10 +51,12 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
   const irASeccion = (id: string) => {
     setSeccionActiva(id);
     const sec = archivo.secciones.find((s) => s.id === id);
-    if (!sec || !contenedor.current) return;
-    const marca = contenedor.current.querySelector<HTMLElement>(`[data-pagina="${sec.paginas[0]}"]`);
-    if (marca) contenedor.current.scrollTo({ top: marca.offsetTop - 12, behavior: "smooth" });
+    if (sec) irAPagina(sec.paginas[0], "smooth");
   };
+
+  useEffect(() => {
+    if (modo === "texto" && pagina) irAPagina(pagina);
+  }, [modo, pagina]);
 
   return (
     <section className="flex h-[76svh] min-h-[32rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-[#121824]">
@@ -89,7 +105,7 @@ export function VisorDocumento({ archivo, bloques }: { archivo: ArchivoBibliotec
         <div className="relative min-h-0 flex-1 bg-white">
           {cargandoOriginal && <CargaDocumento etiqueta="Cargando vista previa" />}
           <iframe
-            src={`/api/referencia/${archivo.id}/vista?v=${archivo.versionVista}`}
+            src={`/api/referencia/${archivo.id}/vista?v=${archivo.versionVista}${pagina && archivo.extension === ".pdf" ? `#page=${pagina}` : ""}`}
             title={`Original de ${archivo.titulo}`}
             onLoad={() => setCargandoOriginal(false)}
             className="h-full w-full bg-white"

@@ -1,8 +1,8 @@
 import "server-only";
 import { consultaBM25 } from "@/lib/ai/recuperacion";
+import { extracto } from "@/lib/extracto";
 import { buscarContenido } from "../data/buscar-contenido";
 import { buscarDocumentosIndice } from "../data/buscar-documentos-indice";
-import { extracto } from "../domain/extracto";
 import type { CoincidenciaTexto } from "../types";
 
 /**

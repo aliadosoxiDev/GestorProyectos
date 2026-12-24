@@ -26,6 +26,7 @@ import {
   tituloDeArchivo,
   type ErroresBiblioteca,
 } from "./schemas";
+import { buscarEnTextosBiblioteca } from "./server/buscar-en-textos";
 import { slugDe, slugLibre } from "./slug";
 
 /**
@@ -215,4 +216,10 @@ export async function sincronizarBiblioteca(fuente?: Fuente): Promise<{ ok: true
   }
   refresh();
   return { ok: true };
+}
+
+/** Busca dentro del texto de los archivos. La usa cualquiera con sesión, como la pantalla. */
+export async function buscarTextoBiblioteca(consulta: string) {
+  await requireUser();
+  return buscarEnTextosBiblioteca(z.string().trim().min(2).max(200).parse(consulta));
 }

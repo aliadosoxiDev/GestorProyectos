@@ -1,4 +1,5 @@
-import type { TrozoExtracto } from "../types";
+/** Un pedazo de un extracto. `coincide` si es lo que se buscó. */
+export type TrozoExtracto = { texto: string; coincide: boolean };
 
 /** Letras de un extracto: unas dos líneas de la lista. */
 const LARGO = 180;

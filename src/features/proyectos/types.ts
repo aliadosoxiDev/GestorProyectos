@@ -1,6 +1,7 @@
 import type { ArchivoOmitidoDrive, EstadoCarpetaDrive, EstadoTexto, OrigenDocumento } from "@/db/schema";
 import type { listarProyectos } from "./data/listar-proyectos";
 import type { obtenerProyecto } from "./data/obtener-proyecto";
+import type { TrozoExtracto } from "@/lib/extracto";
 
 /** Solo tipos: los imports de arriba se borran al compilar y no arrastran código de servidor. */
 export type ProyectoDetalle = NonNullable<Awaited<ReturnType<typeof obtenerProyecto>>>;
@@ -66,9 +67,6 @@ export type DriveExpediente = {
     omitidos: ArchivoOmitidoDrive[];
   } | null;
 };
-
-/** Un pedazo de un extracto. `coincide` si es lo que se buscó. */
-export type TrozoExtracto = { texto: string; coincide: boolean };
 
 /** Un documento encontrado por su texto en el buscador del Expediente. */
 export type CoincidenciaTexto = {

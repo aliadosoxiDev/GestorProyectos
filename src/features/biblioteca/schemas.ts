@@ -82,8 +82,11 @@ export function hrefBiblioteca(filtro: FiltroBiblioteca = {}) {
   return query ? `/biblioteca?${query}` : "/biblioteca";
 }
 
-export function hrefDocumentoBiblioteca(id: string, filtro: FiltroBiblioteca = {}) {
-  const query = queryDeFiltro(filtro);
+/** Página en la que abre el documento, al llegar desde un resultado de búsqueda. */
+export const paginaDocumentoSchema = z.coerce.number().int().positive().max(100_000).optional().catch(undefined);
+
+export function hrefDocumentoBiblioteca(id: string, filtro: FiltroBiblioteca = {}, pagina?: number | null) {
+  const query = [queryDeFiltro(filtro), pagina ? `pagina=${pagina}` : ""].filter(Boolean).join("&");
   const base = `/biblioteca/${encodeURIComponent(id)}`;
   return query ? `${base}?${query}` : base;
 }

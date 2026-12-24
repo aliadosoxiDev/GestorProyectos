@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinoSubidaSchema, filtroBibliotecaSchema, hrefBiblioteca, hrefDocumentoBiblioteca, usosSchema } from "./schemas";
+import { destinoSubidaSchema, filtroBibliotecaSchema, hrefBiblioteca, hrefDocumentoBiblioteca, paginaDocumentoSchema, usosSchema } from "./schemas";
 
 describe("filtros y rutas de la biblioteca", () => {
   it("acepta carpeta, vista y orden válidos e ignora valores desconocidos", () => {
@@ -37,6 +37,9 @@ describe("filtros y rutas de la biblioteca", () => {
     expect(hrefDocumentoBiblioteca("anexo-1", { categoria: "normativa", orden: "desc" })).toBe(
       "/biblioteca/anexo-1?categoria=normativa&orden=desc",
     );
+    expect(hrefDocumentoBiblioteca("anexo-1", { q: "agua" }, 12)).toBe("/biblioteca/anexo-1?q=agua&pagina=12");
+    expect(paginaDocumentoSchema.parse("12")).toBe(12);
+    expect(paginaDocumentoSchema.parse("x")).toBeUndefined();
   });
 });
 

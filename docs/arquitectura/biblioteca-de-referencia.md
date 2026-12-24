@@ -29,6 +29,21 @@ caché de seis horas para los totales que usa Hugo. Los conjuntos de inversión 
 abren directamente en Datos Abiertos. Las fichas no generan copias en el índice documental.
 El expediente y las páginas web consultadas para un proyecto conservan su contexto de acceso.
 
+## Buscar dentro de los documentos
+
+Desde tres letras, el buscador de Documentos también mira el texto extraído, dentro de la carpeta y
+los filtros elegidos. Separa los que coinciden por el nombre o la descripción, los que lo mencionan
+en su contenido y los que tratan un tema relacionado (por los grupos de conceptos de Hugo). Cada
+resultado muestra el fragmento con lo buscado en negrita y abre el visor en esa página si es un PDF.
+Las hojas de cálculo van al final de cada grupo de contenido.
+
+`buscarEnTextosBiblioteca` (`src/features/biblioteca/server/buscar-en-textos.ts`) guarda el índice
+en la memoria del servidor, no en una tabla como el expediente: son decenas de archivos que cambian
+poco. La primera búsqueda de cada instancia lee e indexa todos los textos, y las siguientes solo los
+que cambiaron. Usa el fragmentado y el puntaje de Hugo (`src/lib/ai/recuperacion.ts`), y como en el
+índice del expediente, de una pestaña de Excel de más de 300.000 caracteres solo entra el comienzo.
+Los productos del DNP, por ejemplo, no se encuentran fila por fila.
+
 ## De dónde llega cada documento
 
 - **La ART.** La función de Inngest `sincronizar-biblioteca-art`

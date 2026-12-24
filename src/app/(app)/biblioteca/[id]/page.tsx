@@ -5,7 +5,7 @@ import { DetalleDocumento } from "@/features/biblioteca/components/detalle-docum
 import { CATEGORIAS_DE_APRENDIZAJE } from "@/features/biblioteca/domain/categorias";
 import { AprenderDeDocumento } from "@/features/criterios/components/aprender-de-documento";
 import { fuenteDeDocumento } from "@/features/criterios/domain/fuente";
-import { filtroBibliotecaSchema } from "@/features/biblioteca/schemas";
+import { filtroBibliotecaSchema, paginaDocumentoSchema } from "@/features/biblioteca/schemas";
 import { prepararDetalleBiblioteca } from "@/features/biblioteca/server/biblioteca";
 import { requireUser } from "@/lib/auth";
 
@@ -18,7 +18,8 @@ async function Contenido({
 }) {
   const usuario = await requireUser();
   const { id } = await params;
-  const filtro = filtroBibliotecaSchema.parse(await searchParams);
+  const crudos = await searchParams;
+  const filtro = filtroBibliotecaSchema.parse(crudos);
   const detalle = await prepararDetalleBiblioteca(id);
   if (!detalle) notFound();
 
@@ -30,6 +31,7 @@ async function Contenido({
       archivo={detalle.archivo}
       bloques={detalle.bloques}
       filtro={filtro}
+      pagina={paginaDocumentoSchema.parse(crudos.pagina)}
       admin={usuario.admin}
       acciones={
         usuario.admin && aprendible ? (

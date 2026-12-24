@@ -17,6 +17,7 @@ import { guardarDocumentoSincronizado } from "./guardar-documento-sincronizado";
 import { listarSeccionesBiblioteca } from "@/features/referencia/data/listar-secciones-biblioteca";
 import { obtenerTextosSecciones } from "@/features/referencia/data/obtener-textos-secciones";
 import { guardarSeccionesBiblioteca, guardarTextoBiblioteca, type TextoBiblioteca } from "./guardar-texto-biblioteca";
+import { listarVersionesTexto } from "./listar-versiones-texto";
 import { listarSinSecciones } from "./listar-sin-secciones";
 import { listarDocumentosFuente } from "./listar-documentos-fuente";
 import { listarProyectosBiblioteca } from "./listar-proyectos-biblioteca";
@@ -531,5 +532,19 @@ describe("documentos de la biblioteca contra Postgres", () => {
 
     await eliminarDocumentoBiblioteca(slug);
     expect(await listarSeccionesBiblioteca()).toEqual([]);
+  });
+});
+
+describe("versiones de los textos para el buscador", () => {
+  it("lista solo los que tienen texto y cambia la versión al extraerlo de otro archivo", async () => {
+    const doc = await insertar(`version-${crypto.randomUUID()}`);
+    const version = async () => (await listarVersionesTexto()).find((v) => v.id === doc.id)?.version;
+    expect(await version()).toBeUndefined();
+
+    await guardarTexto(doc.id, { estado: "texto", versionExtraccion: 3, paginas: 1, texto: "uno", tokens: 1, sha256: "a" });
+    const primera = await version();
+    expect(primera).toBeDefined();
+    await guardarTexto(doc.id, { estado: "texto", versionExtraccion: 3, paginas: 1, texto: "dos", tokens: 1, sha256: "b" });
+    expect(await version()).not.toBe(primera);
   });
 });

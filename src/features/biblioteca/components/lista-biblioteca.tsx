@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useBusquedaEnTexto } from "@/components/estado/busqueda-en-texto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RubberSegment } from "@/components/ui/rubber-segment";
+import { buscarTextoBiblioteca } from "../actions";
 import { CATEGORIAS, esCategoriaDeProyecto, type CategoriaBiblioteca } from "../domain/categorias";
 import {
   FORMATOS_FILTRO,
@@ -34,6 +36,7 @@ import { FormularioDocumento } from "./formulario-documento";
 import { PanelConsultas, TarjetasFuentes } from "./fuentes-hugo";
 import { NuevaCarpetaProyecto } from "./nueva-carpeta-proyecto";
 import { RaizBiblioteca } from "./raiz-biblioteca";
+import { ResultadosBusqueda } from "./resultados-busqueda";
 import { SelectorBiblioteca } from "./selector-biblioteca";
 import { TarjetaArchivoDrive, TarjetaCarpetaDrive, type CarpetaDrive } from "./tarjeta-archivo-drive";
 import { VistaListaDrive } from "./vista-lista-drive";
@@ -224,6 +227,7 @@ export function ListaBiblioteca({
   }, [grupos]);
 
   const termino = normalizar(busqueda.trim());
+  const enTexto = useBusquedaEnTexto(seccion ? "" : busqueda.trim(), buscarTextoBiblioteca);
 
   const gruposFiltrados = useMemo(
     () =>
@@ -301,6 +305,19 @@ export function ListaBiblioteca({
     });
   }, [proyecto, conSubcarpetas, archivosDeCarpeta, orden]);
 
+  /** Donde busca el buscador: la carpeta abierta y los filtros, sin mirar lo escrito. */
+  const archivosEnAlcance = useMemo(
+    () =>
+      grupos
+        .flatMap((g) => g.archivos)
+        .filter(
+          (a) =>
+            (!categoria || a.categoria === categoria) && (!proyecto || a.proyecto === proyecto) && (formato === "todos" || a.formato === formato),
+        )
+        .sort((a, b) => comparar(a.titulo, b.titulo)),
+    [grupos, categoria, proyecto, formato],
+  );
+
   /** Los proyectos que ya tienen subcarpeta, para sugerirlos al editar un archivo. */
   const proyectosConocidos = useMemo(
     () =>
@@ -323,7 +340,6 @@ export function ListaBiblioteca({
     );
     return termino.split(/\s+/).every((palabra) => texto.includes(palabra));
   });
-  const soloFuentes = fuentesVisibles.length > 0 && !archivosVisibles.length && !carpetasVisibles.length;
   const sinArchivosEnFiltro = hayFiltroServidor && grupos.every((g) => g.archivos.length === 0);
   const enCarpetaVacia =
     Boolean(categoria) && !hayFiltroEnArchivos && archivosVisibles.length === 0 && carpetasVisibles.length === 0;
@@ -346,6 +362,24 @@ export function ListaBiblioteca({
 
   const infoCarpetaActual = categoria ? CATEGORIAS[categoria] : null;
   const mostrarCarpetaEnArchivo = !categoria;
+
+  const sinCoincidencias = (
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        No hay archivos que coincidan con tu búsqueda en esta ubicación.
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">
+        {categoria && (
+          <Button type="button" variant="outline" size="sm" onClick={() => irA({})}>
+            Buscar en toda la biblioteca
+          </Button>
+        )}
+        <Button type="button" variant="outline" size="sm" onClick={() => irA({ ver: "todos" }, true)}>
+          Ver todos los archivos
+        </Button>
+      </div>
+    </div>
+  );
 
   const pestanas = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -418,42 +452,45 @@ export function ListaBiblioteca({
               )}
             </nav>
 
-            <div
-              role="group"
-              aria-label="Diseño de vista"
-              className="inline-flex h-9 shrink-0 items-center rounded-full border border-slate-300/80 bg-white p-0.5 shadow-2xs dark:border-white/15 dark:bg-[#121824]"
-            >
-              <button
-                type="button"
-                aria-pressed={vista === "lista"}
-                title="Vista de lista"
-                onClick={() => cambiarVista({ vista: "lista" })}
-                className={`inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  vista === "lista"
-                    ? "bg-blue-50 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                }`}
+            {/* Los resultados de una búsqueda van siempre en lista, con su extracto. */}
+            {!termino && (
+              <div
+                role="group"
+                aria-label="Diseño de vista"
+                className="inline-flex h-9 shrink-0 items-center rounded-full border border-slate-300/80 bg-white p-0.5 shadow-2xs dark:border-white/15 dark:bg-[#121824]"
               >
-                {vista === "lista" && <CheckIcon className="size-3.5" />}
-                <ListIcon className="size-4" />
-                <span className="sr-only">Lista</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={vista === "cuadricula"}
-                title="Vista de cuadrícula"
-                onClick={() => cambiarVista({ vista: "cuadricula" })}
-                className={`inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
-                  vista === "cuadricula"
-                    ? "bg-blue-50 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                }`}
-              >
-                {vista === "cuadricula" && <CheckIcon className="size-3.5" />}
-                <LayoutGridIcon className="size-4" />
-                <span className="sr-only">Cuadrícula</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={vista === "lista"}
+                  title="Vista de lista"
+                  onClick={() => cambiarVista({ vista: "lista" })}
+                  className={`inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                    vista === "lista"
+                      ? "bg-blue-50 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  {vista === "lista" && <CheckIcon className="size-3.5" />}
+                  <ListIcon className="size-4" />
+                  <span className="sr-only">Lista</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={vista === "cuadricula"}
+                  title="Vista de cuadrícula"
+                  onClick={() => cambiarVista({ vista: "cuadricula" })}
+                  className={`inline-flex h-full cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors ${
+                    vista === "cuadricula"
+                      ? "bg-blue-50 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  {vista === "cuadricula" && <CheckIcon className="size-3.5" />}
+                  <LayoutGridIcon className="size-4" />
+                  <span className="sr-only">Cuadrícula</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -489,7 +526,7 @@ export function ListaBiblioteca({
 
       {enRaiz ? (
         <RaizBiblioteca carpetas={carpetasVisibles} archivos={archivosVisibles} filtro={filtro} onVerTodos={() => irA({ ver: "todos" })} />
-      ) : soloFuentes ? null : sinArchivosEnFiltro ? (
+      ) : sinArchivosEnFiltro ? (
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
           <p className="text-sm text-slate-500 dark:text-slate-400">Ningún archivo aplica a este filtro.</p>
           <Button type="button" variant="outline" size="sm" onClick={() => irA({ ver: "todos" }, true)}>
@@ -506,22 +543,19 @@ export function ListaBiblioteca({
               : "Sube un archivo y Hugo lo ubica en la carpeta que le corresponde."}
           </p>
         </div>
+      ) : termino ? (
+        <ResultadosBusqueda
+          archivos={archivosEnAlcance}
+          coincideFicha={(a) => coincideBusqueda(a, termino)}
+          busqueda={enTexto}
+          filtro={filtro}
+          admin={admin}
+          vacio={fuentesVisibles.length > 0 ? null : sinCoincidencias}
+          onEditar={abrirEdicion}
+          onRetirado={() => router.refresh()}
+        />
       ) : archivosVisibles.length === 0 && carpetasVisibles.length === 0 ? (
-        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#121824]">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            No hay archivos que coincidan con tu búsqueda en esta ubicación.
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            {categoria && (
-              <Button type="button" variant="outline" size="sm" onClick={() => irA({})}>
-                Buscar en toda la biblioteca
-              </Button>
-            )}
-            <Button type="button" variant="outline" size="sm" onClick={() => irA({ ver: "todos" }, true)}>
-              Ver todos los archivos
-            </Button>
-          </div>
-        </div>
+        sinCoincidencias
       ) : vista === "lista" ? (
         <VistaListaDrive
           carpetas={carpetasVisibles}

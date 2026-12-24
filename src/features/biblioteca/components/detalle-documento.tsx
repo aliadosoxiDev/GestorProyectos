@@ -30,12 +30,15 @@ export function DetalleDocumento({
   archivo,
   bloques,
   filtro,
+  pagina,
   admin,
   acciones,
 }: {
   archivo: ArchivoBiblioteca;
   bloques: Bloque[];
   filtro: FiltroBiblioteca;
+  /** Dónde abrir el visor. */
+  pagina?: number;
   /** Puede editar y retirar los archivos subidos desde la app. */
   admin: boolean;
   /** Acciones de otras features sobre el documento (como pedir a Hugo que aprenda de él). */
@@ -227,7 +230,7 @@ export function DetalleDocumento({
         </div>
       )}
 
-      <VisorDocumento key={archivo.id} archivo={archivo} bloques={bloques} />
+      <VisorDocumento key={`${archivo.id}-${pagina}`} archivo={archivo} bloques={bloques} pagina={pagina} />
     </div>
   );
 }

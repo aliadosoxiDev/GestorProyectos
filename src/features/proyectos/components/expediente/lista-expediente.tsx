@@ -2,7 +2,7 @@
 
 import { BookOpen, ChevronRight, Download, EllipsisVerticalIcon, Loader2, Search, SlidersHorizontal, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { agruparExpediente, normalizarNombre } from "../../domain/organizar-expediente";
 import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
 import { esHojaDeCalculo, extensionArchivo } from "@/lib/hojas-calculo";
@@ -14,7 +14,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import type { CoincidenciaTexto, DocumentoVisor, TrozoExtracto } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { TrozoExtracto } from "@/lib/extracto";
+import { ExtractoMarcado } from "@/components/documentos/extracto-marcado";
+import { useBusquedaEnTexto } from "@/components/estado/busqueda-en-texto";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
@@ -38,38 +41,6 @@ const MAXIMO_TODO_ABIERTO = 12;
 /** Archivos de un grupo que se muestran antes de pedir el resto. */
 const ARCHIVOS_POR_GRUPO = 100;
 
-/** Espera desde la última tecla antes de buscar dentro de los documentos. */
-const ESPERA_BUSQUEDA_MS = 400;
-
-/** Con menos letras casi todos los documentos coinciden. Con tres ya sirven siglas como MGA o APU. */
-const MINIMO_BUSQUEDA_TEXTO = 3;
-
-type ResultadoTexto = { consulta: string; coincidencias: CoincidenciaTexto[] | null };
-
-/** Los documentos cuyo texto coincide con la consulta, por relevancia. Espera a que la persona deje de escribir. */
-function useBusquedaEnTexto(proyectoId: string, consulta: string) {
-  const [resultado, setResultado] = useState<ResultadoTexto | null>(null);
-  const activa = consulta.length >= MINIMO_BUSQUEDA_TEXTO;
-
-  useEffect(() => {
-    if (!activa) return;
-    let vigente = true;
-    const espera = setTimeout(() => {
-      buscarTextoExpediente(proyectoId, consulta).then(
-        (coincidencias) => vigente && setResultado({ consulta, coincidencias }),
-        () => vigente && setResultado({ consulta, coincidencias: null }),
-      );
-    }, ESPERA_BUSQUEDA_MS);
-    return () => {
-      vigente = false;
-      clearTimeout(espera);
-    };
-  }, [activa, consulta, proyectoId]);
-
-  const actual = activa && resultado?.consulta === consulta ? resultado : null;
-  return { coincidencias: actual?.coincidencias ?? [], buscando: activa && !actual, error: actual !== null && actual.coincidencias === null };
-}
-
 /**
  * Los documentos del expediente, agrupados por categoría. Al hacer clic en
  * cualquiera se abre el visor, que recorre los documentos en el orden de la lista.
@@ -89,7 +60,8 @@ export function ListaExpediente({
   const [formato, setFormato] = useState("");
   const [estado, setEstado] = useState("");
   const [abierto, setAbierto] = useState<string | null>(null);
-  const busqueda = useBusquedaEnTexto(proyectoId, consulta.trim());
+  const buscarTexto = useCallback((texto: string) => buscarTextoExpediente(proyectoId, texto), [proyectoId]);
+  const busqueda = useBusquedaEnTexto(consulta.trim(), buscarTexto);
 
   const clave = normalizarNombre(consulta);
   const municipios = new Set(documentos.flatMap((d) => d.ficha?.municipios ?? []));
@@ -309,9 +281,7 @@ function FilaDocumento({ proyectoId, documento: d, extracto, onAbrir }: {
             <span className="block truncate text-sm text-slate-900 dark:text-slate-100" title={d.nombre}>{d.nombre}</span>
             {extracto ? (
               <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
-                {extracto.map((t, i) => t.coincide
-                  ? <mark key={i} className="bg-transparent font-semibold text-slate-900 dark:text-slate-100">{t.texto}</mark>
-                  : t.texto)}
+                <ExtractoMarcado trozos={extracto} />
               </span>
             ) : d.esReferencia ? (
               <span className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">

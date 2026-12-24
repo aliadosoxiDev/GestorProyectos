@@ -338,17 +338,21 @@ export function puntuar(fragmentos: readonly FragmentoPuntuable[], consulta: Con
 /** Candidatos que pasan al reordenamiento por embeddings. */
 export const MAX_CANDIDATOS = 24;
 
-function candidatos(tramos: Indice, consulta: string) {
-  const q = consultaBM25(consulta);
+/** Las estadísticas de un índice en memoria para una consulta. */
+export function estadisticasDe(tramos: Indice, q: ConsultaBM25): EstadisticasCorpus {
   const cuantos = (tiene: (t: Indice[number]) => boolean) => tramos.filter(tiene).length;
-  const estadisticas: EstadisticasCorpus = {
+  return {
     fragmentos: tramos.length,
     promedio: tramos.reduce((s, t) => s + t.largo, 0) / Math.max(1, tramos.length),
     df: new Map(q.palabras.map((p) => [p, cuantos((t) => t.frecuencias.has(p))])),
     dfConcepto: new Map(q.conceptos.map(({ concepto: c }) => [c, cuantos((t) => t.temas.has(c))])),
     dfPar: new Map(q.pares.map((par) => [par, cuantos((t) => t.contiguos.has(par))])),
   };
-  return puntuar(tramos.map((t) => ({ ...t, exacto: Boolean(q.frase) && t.contenido.includes(q.frase) })), q, estadisticas);
+}
+
+function candidatos(tramos: Indice, consulta: string) {
+  const q = consultaBM25(consulta);
+  return puntuar(tramos.map((t) => ({ ...t, exacto: Boolean(q.frase) && t.contenido.includes(q.frase) })), q, estadisticasDe(tramos, q));
 }
 
 export function recuperarLocal(indice: Indice, consulta: string, max: number) {
