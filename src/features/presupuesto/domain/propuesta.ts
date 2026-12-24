@@ -8,6 +8,7 @@ import type {
   Presupuesto,
 } from "@/db/schema";
 import { TARIFA_IVA } from "./calculo";
+import { repartirPorMunicipio } from "./reparto-municipios";
 
 /**
  * Lo que propone el agente presupuestador y cómo se vuelve presupuesto. El
@@ -43,10 +44,14 @@ const partidaPropuestaSchema = z.object({
     .boolean()
     .describe("true si la cantidad sale de los productos de la ficha o de un supuesto tuyo, y no de estudios, diseños ni un presupuesto recibido."),
   referenciaCantidad: referencia("la cantidad"),
-  porMunicipio: z
-    .array(z.object({ municipio: z.string(), cantidad: z.number() }))
+  tablaPorMunicipio: z
+    .object({
+      documento: z.string().describe("Nombre exacto del archivo."),
+      columnaMunicipio: z.string().describe("Encabezado de la columna con el municipio."),
+      columnaCantidad: z.string().nullable().describe("Encabezado de la columna con las unidades de este ítem. null si es una por fila."),
+    })
     .nullable()
-    .describe("Cuántas unidades van a cada municipio, si el expediente lo dice o se puede contar por sede. Deben sumar la cantidad. null si no se sabe: no repartas a ojo."),
+    .describe("La tabla del expediente que dice cuántas unidades van a cada municipio o sede. No cuentes tú: el código suma. null si no hay."),
   valorUnitario: z
     .number()
     .nullable()
@@ -226,12 +231,15 @@ export function presupuestoDePropuesta(
   {
     anterior,
     documentos,
+    textos = [],
     fecha,
     nuevoId,
   }: {
     anterior: Presupuesto | null;
     /** Nombres de los documentos del expediente: solo lo que cita uno de ellos es del expediente. */
     documentos: readonly string[];
+    /** Su texto extraído, para contar en código lo que va a cada municipio. */
+    textos?: readonly { nombre: string; texto: string | null }[];
     fecha: string;
     nuevoId: () => string;
   },
@@ -246,9 +254,7 @@ export function presupuestoDePropuesta(
       nombre: c.nombre.trim() || "Sin nombre",
       partidas: c.partidas.map((p): PartidaPresupuesto => {
         const cantidad = noNegativo(p.cantidad);
-        const porMunicipio = (p.porMunicipio ?? [])
-          .map((m) => ({ municipio: m.municipio.trim(), cantidad: m.cantidad }))
-          .filter((m) => m.municipio && Number.isFinite(m.cantidad) && m.cantidad > 0);
+        const porMunicipio = repartirPorMunicipio(textos, p.tablaPorMunicipio, cantidad);
         const conDocumento = !p.cantidadEstimada && ctx.delExpediente(p.referenciaCantidad);
         const valorUnitario = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
         return {
@@ -261,7 +267,7 @@ export function presupuestoDePropuesta(
           cantidad,
           cantidadEstimada: cantidad !== null && !conDocumento,
           fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),
-          ...(porMunicipio.length > 0 && { porMunicipio }),
+          ...(porMunicipio && { porMunicipio }),
           fuenteCantidad: cantidad === null ? null : fuenteCifra(conDocumento ? "expediente" : "calculado", p.referenciaCantidad, fecha),
         };
       }),

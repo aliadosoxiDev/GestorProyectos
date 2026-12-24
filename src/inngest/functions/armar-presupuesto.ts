@@ -78,6 +78,7 @@ export const armarPresupuestoFn = inngest.createFunction(
           presupuestoDePropuesta(resultado.propuesta, {
             anterior: insumos.anterior,
             documentos: insumos.documentos.map((d) => d.nombre),
+            textos: insumos.documentos.map((d) => ({ nombre: d.nombre, texto: d.texto?.texto ?? null })),
             fecha,
             nuevoId: randomUUID,
           }),

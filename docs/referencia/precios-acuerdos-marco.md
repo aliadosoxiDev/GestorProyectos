@@ -60,8 +60,9 @@ hace esa misma cuenta con todas las partidas del acuerdo marco:
 - Se cotiza justo antes de guardar, con las cantidades del equipo. Un precio del expediente, del equipo
   o estimado no se toca. Si el equipo cambia una cantidad después, hay que volver a armar para cotizar
   otra vez.
-- Las cantidades por municipio salen del reparto entre sitios o, si no hay, de lo que diga el
-  expediente (`porMunicipio`). Si el precio cambia por zona, el valor unitario es el promedio ponderado.
+- Las cantidades por municipio salen del reparto entre sitios o, si no hay, de una
+  tabla del expediente: Hugo señala el archivo y las columnas y el código cuenta (`porMunicipio`). Solo
+  vale si suma la cantidad de la partida. Si el precio cambia por zona, el valor unitario es el promedio ponderado.
 - Sin ese reparto se cotiza solo en las regiones que cobran lo mismo en todos los municipios. En
   Risaralda, Pereira, Dosquebradas y Santa Rosa de Cabal son zona 1 y los demás zona 2.
 - Lo que no se puede cotizar conserva la referencia y queda en las observaciones, con el motivo.

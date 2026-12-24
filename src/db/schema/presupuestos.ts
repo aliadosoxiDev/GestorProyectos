@@ -34,7 +34,7 @@ export type FuenteCifra = {
  */
 export type PartidaPresupuesto = {
   distribucion?: { sitioId: string; cantidad: number }[];
-  /** Cuántas unidades van a cada municipio, si el expediente lo dice. Las de los sitios (`distribucion`) mandan. */
+  /** Cuántas unidades van a cada municipio, contadas en una tabla del expediente. Las de los sitios (`distribucion`) mandan. */
   porMunicipio?: { municipio: string; cantidad: number }[];
   /** Ítem del Acuerdo Marco Dotaciones Escolares III del que sale el precio: con él se cotiza en el simulador. */
   codigoAcuerdo?: string;
