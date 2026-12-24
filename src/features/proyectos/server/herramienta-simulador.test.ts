@@ -11,7 +11,7 @@ import { herramientaSimulador } from "./herramienta-simulador";
 const PROYECTO = "11111111-1111-4111-8111-111111111111";
 const agregarDescargas = vi.fn();
 const correr = (entrada: object) =>
-  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas }).cotizarSimulador.execute!({ gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
+  herramientaSimulador({ proyectoId: PROYECTO, agregarDescargas }).cotizarSimulador.execute!({ origenCantidades: "las_dio_el_equipo", gravamenes: [], ...entrada } as never, { toolCallId: "1", messages: [] } as never) as unknown as Promise<Record<string, unknown>>;
 const entregas = [
   { municipio: "Pereira", direccion: "Sede cocina", items: [{ codigo: "466", cantidad: 10 }] },
   { municipio: "Apía", direccion: "Sede aulas", items: [{ codigo: "101", cantidad: 2 }] },
@@ -52,4 +52,10 @@ it("explica el error de un código que no existe", async () => {
 
 it("avisa que las estampillas ya van en el total", async () => {
   expect(await correr({ entregas, gravamenes: [{ nombre: "Pro cultura", porcentaje: 0.02 }] })).toMatchObject({ gravamenes: expect.stringMatching(/Ya incluidos.*Pro cultura 2 %/) });
+});
+
+it("no cotiza cantidades que el equipo no dio ni confirmó", async () => {
+  const r = await correr({ entregas, origenCantidades: "sin_confirmar", archivo: {} });
+  expect(r).toEqual({ error: expect.stringContaining("Pregúntale") });
+  expect(subirArchivo).not.toHaveBeenCalled();
 });

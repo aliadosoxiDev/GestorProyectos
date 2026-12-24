@@ -16,12 +16,15 @@ const MAX_PROVEEDORES = 5;
 export const REGLA_SIMULADOR =
   "Si te piden cotizar o cuánto vale una cantidad de mobiliario, menaje o dotación escolar en un municipio, llama siempre a cotizarSimulador antes de responder. No multipliques los precios de consultar_acuerdo_marco ni contestes con su mínimo, mediana o máximo: esa herramienta solo te da el código. cotizarSimulador hace la misma cuenta del simulador de Dotaciones Escolares III de Colombia Compra Eficiente. Busca antes los códigos con consultar_acuerdo_marco y revisa que la composición corresponda a lo que pide el proyecto. " +
   "El simulador elige un solo proveedor por segmento y región, el de menor total entre los que ofrecen todo el pedido. Di siempre la región, el proveedor, el subtotal, el IVA y el total, y si otra región sale distinta. La Región 8 Nacional sirve a todos los municipios del país: las dos regiones son válidas y el equipo elige. Las estampillas que pases ya quedan dentro de los precios, el subtotal y el total: no las sumes otra vez. No uses esa cifra como promedio ni como cotización firmada: es el valor de referencia del acuerdo marco. " +
-  "Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades salen del expediente o del equipo, no las supongas. " +
+  "Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades las da el equipo. Si no las dio, pregúntale cuántas y de qué ítem antes de cotizar. Si encontraste en el expediente una cifra que podría servir, propónla en la pregunta con su documento y lo que cuenta exactamente: una sede, un mueble o un equipo no son un aula. Solo cotiza con cifras del expediente si el equipo pidió tomarlas de ahí o ya confirmó la que propusiste. " +
   "Si el equipo pide llenar, armar, descargar o que le des el simulador, manda siempre archivo, aunque sea {}: sin ese campo no se genera nada. Si solo pregunta cuánto vale, no lo mandes. Los datos de la entidad, del contacto y de la entrega van solo si los leíste en el expediente o te los dio el equipo: un municipio, un horario o una fecha supuestos quedarían en un formato oficial. Los demás déjalos vacíos, nombra todos los de faltanEnElArchivo, sin omitir ninguno. El archivo trae la solicitud y la hoja ResumenCotizacion con precios, IVA y total, y se lee en Excel o en Google Sheets sin oprimir nada. Los valores los calcula Hugo, no la macro: para la cotización oficial alguien debe abrirlo en Excel de escritorio, habilitar las macros y oprimir el botón que la genera. " +
   "Este cálculo no cambia el presupuesto del proyecto.";
 
 const texto = (max: number) => z.string().trim().max(max).optional();
 const entrada = z.object({
+  origenCantidades: z
+    .enum(["las_dio_el_equipo", "el_equipo_pidio_tomarlas_del_expediente", "sin_confirmar"])
+    .describe("De dónde salen las cantidades. las_dio_el_equipo: están en un mensaje del equipo o confirmó las que propusiste. sin_confirmar: las encontraste, dedujiste o supusiste tú."),
   entregas: z
     .array(
       z.object({
@@ -93,7 +96,10 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
         "Cotiza cantidades del Acuerdo Marco Dotaciones Escolares III con la cuenta del simulador de Colombia Compra Eficiente, por segmento y región, con gravámenes e IVA. " +
         "Con archivo entrega además el simulador oficial (.xlsm) con la solicitud y el resumen de precios llenos, uno por segmento.",
       inputSchema: entrada,
-      execute: async ({ entregas, gravamenes, region, archivo }) => {
+      execute: async ({ origenCantidades, entregas, gravamenes, region, archivo }) => {
+        if (origenCantidades === "sin_confirmar") {
+          return { error: "No se cotizó: el equipo no ha dado ni confirmado las cantidades. Pregúntale cuántas unidades de qué ítem. Si viste una cifra en el expediente, propónla con su documento y di qué cuenta exactamente." };
+        }
         const porcentaje = gravamenes.reduce((t, g) => t + g.porcentaje, 0);
         let resultados: ReturnType<typeof cotizarSimulador>;
         try {

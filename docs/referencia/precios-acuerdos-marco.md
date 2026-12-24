@@ -47,6 +47,9 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 3. Los gravámenes se cargan dividiendo: precio / (1 - porcentaje). Es el «Precio Máximo».
 4. El IVA es el 19 % del subtotal. Cada paso se redondea a centavos.
 
+Hugo declara de dónde salen las cantidades (`origenCantidades`). Si el equipo no las dio, no las confirmó ni
+pidió tomarlas del expediente, la herramienta no cotiza y Hugo pregunta.
+
 El presupuestador sigue tomando la mediana de cada ítem, que da otra cifra.
 
 **El archivo** (`src/lib/documentos/llenar-simulador.ts`). Sale del simulador vacío que el equipo sube a la
