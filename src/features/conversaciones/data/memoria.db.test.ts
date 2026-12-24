@@ -7,6 +7,7 @@ import { buscarHilos } from "./buscar-hilos";
 import { guardarMemoria } from "./guardar-memoria";
 import { leerMemoria } from "./leer-memoria";
 import { marcarFalloMemoria } from "./marcar-fallo-memoria";
+import { obtenerHiloDeMensaje } from "./obtener-hilo-de-mensaje";
 import { obtenerTurno } from "./obtener-turno";
 import { MAX_RESUMEN } from "../schemas";
 import { resumirTurno } from "../server/resumir-turno";
@@ -88,6 +89,23 @@ it("acorta el resumen que no cabe en vez de perder el turno", async () => {
   await resumirTurno(proyectoId, hilo.id, pregunta);
   expect(generar).toHaveBeenCalledTimes(3);
   expect((await leerMemoria(proyectoId)).resumen).toBe("Meta 50\nEl equipo aclaró que son sedes");
+});
+
+it("al deshacer un cambio de Hugo lo anota sin borrar nada ni llamar al modelo", async () => {
+  const creadoPor = await crearUsuario();
+  const { id: proyectoId } = await crearProyecto();
+  const hilo = await asegurarHiloPrincipal({ proyectoId, creadoPor, fase: "formulacion" });
+  const [pregunta, respuesta] = [crypto.randomUUID(), crypto.randomUUID()];
+  await db.insert(mensajesFase).values({ id: pregunta, hiloId: hilo.id, de: "equipo", texto: "Acorta el nombre", autor: creadoPor });
+  await db.insert(mensajesFase).values({ id: respuesta, hiloId: hilo.id, de: "hugo", texto: "Lo acorté", respondeA: pregunta });
+  expect(await obtenerHiloDeMensaje(respuesta)).toBe(hilo.id);
+  expect(await obtenerTurno(proyectoId, hilo.id, pregunta)).toMatchObject({ alDeshacer: false });
+
+  await guardarMemoria({ ...(await leerMemoria(proyectoId)), resumen: "Meta 50\nNombre acortado" });
+  generar.mockReset();
+  await resumirTurno(proyectoId, hilo.id, respuesta);
+  expect(generar).not.toHaveBeenCalled();
+  expect((await leerMemoria(proyectoId)).resumen).toMatch(/^Meta 50\nNombre acortado\n.+ \| El equipo deshizo lo que Hugo cambió por el pedido «Acorta el nombre»/);
 });
 
 it("conserva el aviso de un turno perdido hasta que el equipo guarda", async () => {

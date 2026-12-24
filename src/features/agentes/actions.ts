@@ -10,6 +10,7 @@ import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilo
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
 import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
+import { avisarEdicionDeshecha } from "@/inngest/edicion-deshecha";
 import { faseMensaje, formulacionEditada } from "@/inngest/events";
 import { requireUser } from "@/lib/auth";
 import { canalHiloFase } from "./canal";
@@ -137,6 +138,7 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
     );
   }
 
+  await avisarEdicionDeshecha(proyectoId, mensajeId);
   const formulaciones = [...new Set(deshecho.revertidas.flatMap((e) => (e.tipo === "capitulo" ? [e.formulacionId] : [])))];
   if (formulaciones.length > 0) {
     await inngest.send(formulaciones.map((formulacionId) => formulacionEditada.create({ formulacionId })));

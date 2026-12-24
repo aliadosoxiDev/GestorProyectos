@@ -9,6 +9,7 @@ import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
 import { canalCorridaIdea, canalHiloIdea } from "./canal";
 import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
+import { avisarEdicionDeshecha } from "@/inngest/edicion-deshecha";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
@@ -311,6 +312,7 @@ export async function deshacerEdicion(input: z.input<typeof deshacerEdicionSchem
   const resultado = await deshacerEdicionIdea({ ideacionId, mensajeId, usuarioId: usuario.id });
   if (resultado === "reemplazada") throw new Error("Esos textos ya cambiaron después. Dile a Hugo cómo deben quedar.");
   if (resultado === "no-aplica") throw new Error("Este cambio ya no se puede deshacer. Espera a que Hugo conteste o pídele el cambio.");
+  await avisarEdicionDeshecha(ideacion.proyectoId, mensajeId);
   refresh();
 }
 
