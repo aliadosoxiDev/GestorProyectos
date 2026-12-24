@@ -47,7 +47,11 @@ al comenzar la generación de la idea, el presupuesto con su cronograma y el doc
 La evaluación de requisitos y los validadores mantienen sus criterios independientes.
 
 Tras guardar una respuesta en un hilo, Inngest procesa `hilos/turno-guardado` en segundo plano.
-El modelo lector actualiza el resumen con los acuerdos, motivos y pendientes del turno.
+El modelo lector propone qué líneas del resumen agregar, cambiar o quitar por ese turno, y el código las
+aplica (`src/features/conversaciones/domain/cambios-memoria.ts`). Cada cambio debe citar una frase del
+turno. Lo que no se nombra queda igual. Si no cabe en 4.000 caracteres, primero se abrevian líneas sin
+perder cifras y después se quitan las menos importantes, solo hasta que quepa. Lo recién agregado no se toca.
+Si aun así falla, el panel avisa la fecha del turno que no entró. El aviso se quita al guardar desde el panel.
 Puede tardar en aparecer. El control de revisión de `memoria_proyecto` evita sobrescribir una edición
 simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
 

@@ -1,18 +1,19 @@
 "use client";
 
-import { BookOpenText } from "lucide-react";
+import { BookOpenText, TriangleAlert } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatoFechaHoraCorta } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { consultarMemoria, editarMemoria } from "../actions";
 import type { Memoria } from "../schemas";
 
 export function MemoriaProyecto({ proyectoId, className }: { proyectoId: string; className?: string }) {
   const [abierto, abrir] = useState(false);
-  const [datos, cambiar] = useState<Memoria | null>(null);
+  const [datos, cambiar] = useState<(Memoria & { falloEn: Date | null }) | null>(null);
   const [error, avisar] = useState("");
   const [pendiente, iniciar] = useTransition();
 
@@ -79,6 +80,12 @@ export function MemoriaProyecto({ proyectoId, className }: { proyectoId: string;
         <div className="space-y-4 overflow-y-auto p-4">
           {datos ? (
             <>
+              {datos.falloEn && (
+                <p role="status" className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>Hugo no pudo agregar a la memoria un turno cerca del {formatoFechaHoraCorta(datos.falloEn)}. Si ahí se acordó algo, escríbelo en el resumen. Al guardar, este aviso se quita.</span>
+                </p>
+              )}
               <label className="block space-y-1.5 font-medium">
                 Instrucciones para Hugo
                 <Textarea value={datos.instrucciones} disabled={pendiente} maxLength={3000} rows={4}

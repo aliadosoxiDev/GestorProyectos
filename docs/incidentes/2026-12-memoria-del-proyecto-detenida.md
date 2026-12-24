@@ -25,7 +25,32 @@ perdía el turno. Como el resumen anterior seguía casi lleno, el turno siguient
    de origen de cada punto, pide 3.000 caracteres en vez de 3.500 y prohíbe responder con preguntas o
    notas.
 
-## Mediciones
+3. **Volvió a pasar en producción** el 2026-12-23: con la memoria en 3.966 caracteres, DeepSeek devolvió el
+   mismo texto de 5.550 en los dos acortes, y el reintento quedó en 4.839. Desde entonces el modelo no
+   reescribe el resumen: propone cambios por línea y el código los aplica. Lo recién agregado no se puede
+   borrar al acortar, y si todo falla el panel Memoria lo avisa (`fallo_en` en `memoria_proyecto`).
+
+## Mediciones del arreglo por líneas
+
+DeepSeek V4.1 Flash en DeepInfra, sobre esa misma memoria y turnos escritos para la prueba, 12 corridas por caso:
+
+| Turno | Resultado |
+|---|---|
+| Tres decisiones del equipo | Entraron las tres en 12 de 12 |
+| Una decisión y un pendiente cerrado | Entró la decisión en 10 de 12. Una corrida la omitió y otra se pasó por 37 caracteres |
+| Consulta sin acuerdos | La memoria quedó idéntica en 12 de 12 |
+| Decisión con la memoria vacía | Entró en 12 de 12 |
+
+La memoria tenía 40 cifras distintas. La mediana conservada fue de 38 a 40, y en el peor caso 31. Un turno que
+hay que acortar tarda de 6 a 14 segundos, en segundo plano. Con una memoria de 5.550 caracteres, que la app no
+permite guardar, falló en 4 de 12.
+
+Al medir se vio que sin exigir la cita el modelo reescribía la memoria en turnos que no decían nada, y que sin
+proteger lo nuevo borraba al acortar la decisión que acababa de entrar.
+
+## Mediciones de los prompts anteriores
+
+Ya no se usan. Quedan porque muestran el efecto del razonamiento en el tope de salida.
 
 Contra DeepInfra con `deepseek-ai/DeepSeek-V4.1-Flash-1017`, los prompts del código, tope de 3.000
 tokens y datos inventados y repetitivos. No se probó con conversaciones reales ni con Qwen.
@@ -57,14 +82,13 @@ plano. No se ha medido si esa es la diferencia: hay que medir cada llamada, no e
 
 ## Riesgos abiertos
 
-- **Una negativa se guardaría como memoria.** En una prueba intermedia, con la entrada cortada a media
-  frase, DeepSeek contestó "No puedo generar el resumen acortado". El código solo revisa que el texto
-  termine y quepa. Con el prompt actual no pasó en 48 intentos, pero nada lo impide.
-- **Al unir muchos puntos todavía se pierden fechas**, como muestra la tabla.
-- **El fallo sigue sin verse en la app.** Si dos acortes no bastan, solo queda el error en Inngest.
+- **Con la memoria llena siempre se pierde algo.** Quitar líneas de detalle es parte del acorte. Lo que se
+  quita sigue en los hilos y Hugo lo encuentra con `buscarHilos`.
+- **La salida del modelo a veces no es JSON válido.** Se vio en 1 de 72 corridas. Inngest reintenta una vez.
+- **El aviso guarda solo el último fallo**, no una lista de turnos perdidos.
 
 ## Cómo verificarlo
 
-`src/features/conversaciones/data/memoria.db.test.ts` cubre el acorte y que un fallo no toque lo
-guardado, con el modelo simulado. En Inngest, `actualizar-memoria` no debe fallar con "El resumen de la
-memoria sigue sin caber" ni con "El resumen de la memoria llegó incompleto".
+`src/features/conversaciones/data/memoria.db.test.ts` cubre el acorte, el aviso y que un fallo no toque lo
+guardado, con el modelo simulado. `domain/cambios-memoria.test.ts` cubre cómo se aplican los cambios. En Inngest, `actualizar-memoria` no debe fallar con "El resumen de la
+memoria sigue sin caber".

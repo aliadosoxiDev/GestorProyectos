@@ -6,12 +6,13 @@ import { asegurarHiloPrincipal } from "./asegurar-hilo-principal";
 import { buscarHilos } from "./buscar-hilos";
 import { guardarMemoria } from "./guardar-memoria";
 import { leerMemoria } from "./leer-memoria";
+import { marcarFalloMemoria } from "./marcar-fallo-memoria";
 import { obtenerTurno } from "./obtener-turno";
 import { MAX_RESUMEN } from "../schemas";
 import { resumirTurno } from "../server/resumir-turno";
 
 const generar = vi.hoisted(() => vi.fn());
-vi.mock("ai", () => ({ generateText: generar }));
+vi.mock("ai", () => ({ generateText: generar, Output: { object: (o: unknown) => o } }));
 vi.mock("@/lib/ai/models", () => ({ modelo: async () => "lector" }));
 
 it("conserva las instrucciones y protege las correcciones simultáneas", async () => {
@@ -51,7 +52,7 @@ it("busca entre fases sin mezclar el hilo actual, proyectos ajenos ni consultas 
   expect(resultados.map((r) => r.fase).sort()).toEqual(["estructuracion", "ideacion"]);
   expect(await buscarHilos(proyectoId, actual.id, "0%")).toHaveLength(1);
   expect(await obtenerTurno(otro.id, idea.id, pregunta.id)).toBeNull();
-  generar.mockResolvedValueOnce({ text: "Meta rural del 50%", finishReason: "stop" });
+  generar.mockResolvedValueOnce({ output: { cambios: [{ cita: "Acordamos 50% rural", accion: "agregar", linea: 0, texto: "Meta rural del 50%" }] } });
   await resumirTurno(proyectoId, idea.id, pregunta.id);
   expect(JSON.parse(generar.mock.calls[0][0].prompt).turno).toMatchObject({ equipo: pregunta.texto, hugo: "Entendido" });
   expect((await leerMemoria(proyectoId)).resumen).toBe("Meta rural del 50%");
@@ -65,16 +66,33 @@ it("acorta el resumen que no cabe en vez de perder el turno", async () => {
   const pregunta = crypto.randomUUID();
   await db.insert(mensajesFase).values({ id: pregunta, hiloId: hilo.id, de: "equipo", texto: "Son sedes, no puntos", autor: creadoPor });
   await db.insert(mensajesFase).values({ id: crypto.randomUUID(), hiloId: hilo.id, de: "hugo", texto: "Corregido", respondeA: pregunta });
-  const largo = "x".repeat(MAX_RESUMEN + 1);
-
-  generar.mockReset();
-  generar.mockResolvedValueOnce({ text: largo, finishReason: "stop" }).mockResolvedValueOnce({ text: "Son sedes", finishReason: "stop" });
-  await resumirTurno(proyectoId, hilo.id, pregunta);
-  expect(JSON.parse(generar.mock.calls[1][0].prompt)).toEqual({ caracteresActuales: largo.length, resumen: largo });
-  expect((await leerMemoria(proyectoId)).resumen).toBe("Son sedes");
+  const detalle = "x".repeat(MAX_RESUMEN - 20);
+  await guardarMemoria({ ...(await leerMemoria(proyectoId)), resumen: `Meta 50\n${detalle}` });
+  const turno = { output: { cambios: [{ cita: "Son sedes, no puntos", accion: "agregar", linea: 1, texto: "El equipo aclaró que son sedes" }] } };
 
   // Si no logra acortarlo, falla sin tocar lo guardado.
-  generar.mockResolvedValue({ text: largo, finishReason: "stop" });
+  generar.mockReset();
+  generar.mockResolvedValueOnce(turno).mockResolvedValue({ output: { abreviar: [], quitar: [] } });
   await expect(resumirTurno(proyectoId, hilo.id, pregunta)).rejects.toThrow("sigue sin caber");
-  expect((await leerMemoria(proyectoId)).resumen).toBe("Son sedes");
+  expect((await leerMemoria(proyectoId)).resumen).toBe(`Meta 50\n${detalle}`);
+
+  // Quita líneas solo desde el segundo intento.
+  generar.mockReset();
+  generar.mockResolvedValueOnce(turno).mockResolvedValue({ output: { abreviar: [], quitar: [3] } });
+  await resumirTurno(proyectoId, hilo.id, pregunta);
+  expect(generar).toHaveBeenCalledTimes(3);
+  expect((await leerMemoria(proyectoId)).resumen).toBe("Meta 50\nEl equipo aclaró que son sedes");
+});
+
+it("conserva el aviso de un turno perdido hasta que el equipo guarda", async () => {
+  const { id } = await crearProyecto();
+  await marcarFalloMemoria(id);
+  const fallida = await leerMemoria(id);
+  expect(fallida.falloEn).toBeInstanceOf(Date);
+  await marcarFalloMemoria(id);
+  expect(await leerMemoria(id)).toMatchObject({ revision: fallida.revision });
+  await guardarMemoria({ ...fallida, resumen: "Otro turno" });
+  expect((await leerMemoria(id)).falloEn).not.toBeNull();
+  await guardarMemoria(await leerMemoria(id), { descartarFallo: true });
+  expect(await leerMemoria(id)).toMatchObject({ resumen: "Otro turno", falloEn: null });
 });

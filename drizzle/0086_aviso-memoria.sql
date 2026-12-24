@@ -1,0 +1,1 @@
+ALTER TABLE "memoria_proyecto" ADD COLUMN "fallo_en" timestamp with time zone;

@@ -5,5 +5,5 @@ import { memoriaProyecto } from "@/db/schema";
 
 export async function leerMemoria(proyectoId: string) {
   const [fila] = await db.select().from(memoriaProyecto).where(eq(memoriaProyecto.proyectoId, proyectoId));
-  return fila ?? { proyectoId, revision: 0, instrucciones: "", resumen: "" };
+  return fila ?? { proyectoId, revision: 0, instrucciones: "", resumen: "", falloEn: null };
 }

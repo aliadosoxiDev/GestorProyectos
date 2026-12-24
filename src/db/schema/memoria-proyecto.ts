@@ -1,4 +1,4 @@
-import { integer, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { proyectos } from "./proyectos";
 
 export const memoriaProyecto = pgTable("memoria_proyecto", {
@@ -6,4 +6,6 @@ export const memoriaProyecto = pgTable("memoria_proyecto", {
   instrucciones: text("instrucciones").notNull().default(""),
   resumen: text("resumen").notNull().default(""),
   revision: integer("revision").notNull().default(1),
+  /** Cuándo falló por última vez sumar un turno. El equipo lo descarta al guardar desde el panel. */
+  falloEn: timestamp("fallo_en", { withTimezone: true }),
 }).enableRLS();

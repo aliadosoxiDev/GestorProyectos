@@ -13,5 +13,5 @@ export async function consultarMemoria(proyectoId: string) {
 
 export async function editarMemoria(datos: Memoria) {
   await requireUser();
-  return guardarMemoria(memoriaSchema.parse(datos));
+  return guardarMemoria(memoriaSchema.parse(datos), { descartarFallo: true });
 }
