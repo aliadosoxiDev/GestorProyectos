@@ -136,7 +136,7 @@ bloquea, y junta en una observación lo que se repite por elemento:
 
 | Comprobación | Severidad |
 |---|---|
-| Sin participantes, ninguno beneficiario, o alguno sin interés o sin contribución | media |
+| Sin participantes, ninguno beneficiario, alguno sin interés o sin contribución, o falta la entidad territorial, el ministerio, la ART o el DNP | media |
 | Objetivo general sin indicador, proyecto sin indicador de gestión, o alguno de ellos sin meta o sin fuente de verificación | media |
 | Una característica de la población pasa de la población objetivo | media |
 | Población sin caracterizar, ningún riesgo de producto o de actividad, riesgo sin supuesto, sin análisis técnico, sin factores de localización, sitio sin coordenadas | baja |

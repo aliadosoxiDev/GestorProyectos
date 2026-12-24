@@ -58,6 +58,7 @@ export type CodigoCoherencia =
   | "sin_participantes"
   | "sin_beneficiario"
   | "participante_incompleto"
+  | "faltan_participantes"
   | "sin_indicador_objetivo"
   | "sin_indicador_gestion"
   | "seguimiento_incompleto"
@@ -404,6 +405,16 @@ function programacion({ programacion: prog, preparacion: prep, identificacion: i
   return resultado;
 }
 
+/** Quiénes están en todas las MGA aprobadas que revisamos y cómo se reconocen en el nombre de la entidad. */
+const PARTICIPANTES_FIJOS: [string, RegExp][] = [
+  ["la entidad territorial", /\b(alcaldia|municipio|gobernacion|distrito|departamento (de|del) )/],
+  ["el ministerio del sector", /\bmin(isterio|[a-z]+)\b/],
+  ["la Agencia de Renovación del Territorio (ART)", /\bart\b|renovacion del territorio/],
+  ["el Departamento Nacional de Planeación (DNP)", /\bdnp\b|nacional de planeacion|planeacion nacional/],
+];
+
+const sinTildes = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
 /** Unos nombres entre comillas, a lo sumo tres, y cuántos más hay. */
 const nombrar = (nombres: string[]) => `${nombres.slice(0, 3).map((n) => `"${n}"`).join(", ")}${nombres.length > 3 ? ` y ${nombres.length - 3} más` : ""}`;
 
@@ -423,11 +434,16 @@ function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
 
   if (ident.participantes.length === 0) {
     resultado.push(
-      obs("sin_participantes", "media", "El modelo no tiene participantes.", "Agregar la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la ART y el DNP, con su interés y su contribución."),
+      obs("sin_participantes", "media", "El modelo no tiene participantes.", "Agregar la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la Agencia de Renovación del Territorio (ART) y el Departamento Nacional de Planeación (DNP), con su interés y su contribución."),
     );
   } else {
     if (!ident.participantes.some((p) => p.posicion === "beneficiario")) {
       resultado.push(obs("sin_beneficiario", "media", "Ningún participante es beneficiario.", "Agregar la comunidad que recibe el proyecto como beneficiaria."));
+    }
+    const entidades = ident.participantes.map((p) => sinTildes(p.entidad));
+    const faltan = PARTICIPANTES_FIJOS.filter(([, patron]) => !entidades.some((e) => patron.test(e))).map(([nombre]) => nombre);
+    if (faltan.length > 0) {
+      resultado.push(obs("faltan_participantes", "media", `Entre los participantes no está ${faltan.join(", ni ")}.`, "Agregar cada uno con su interés y su contribución."));
     }
     const incompletos = ident.participantes.filter((p) => !p.interes || !p.contribucion);
     if (incompletos.length > 0) {

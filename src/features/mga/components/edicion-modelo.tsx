@@ -46,7 +46,11 @@ export function EdicionModelo({ proyectoId, editable, children, soportes }: { so
   return (
     <ContextoEdicion value={{ proyectoId, editable, correr, soportes }}>
       {error && (
-        <div className="flex items-start justify-between gap-2">
+        // Fijo en la pantalla: el panel es largo y el cambio que falló puede estar lejos del inicio.
+        <div
+          role="alert"
+          className="fixed right-6 bottom-6 z-40 flex max-w-md items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-white/10 dark:bg-[#121824]"
+        >
           <ErrorAgente>{error}</ErrorAgente>
           <button type="button" onClick={() => setError(null)} aria-label="Cerrar el aviso" className="cursor-pointer text-slate-400 hover:text-slate-600">
             <X size={14} />

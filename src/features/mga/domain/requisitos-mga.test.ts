@@ -38,7 +38,7 @@ describe("lo que pide la MGA", () => {
     expect(cambiado.identificacion.participantes.at(-1)).toEqual({
       id: nuevos[0], actor: "Municipal", entidad: "Alcaldía", posicion: "cooperante", interes: "Mejorar las aulas", contribucion: "Recibe y mantiene",
     });
-    expect(operar(cambiado, [{ op: "quitar", id: nuevos[0] }]).modelo.identificacion.participantes).toHaveLength(1);
+    expect(operar(cambiado, [{ op: "quitar", id: nuevos[0] }]).modelo.identificacion.participantes).toEqual(anterior().identificacion.participantes);
     expect(intentar(modelo, [{ op: "cambiarParticipante", id: nuevos[0], entidad: " " }])).toHaveProperty("error");
   });
 

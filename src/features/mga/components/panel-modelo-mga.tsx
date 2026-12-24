@@ -423,11 +423,11 @@ function Arbol({ titulo, arbol, nodos }: { titulo: string; arbol: "causas" | "ef
   );
 }
 
-/** Las coordenadas que escribió una persona, "5.297, -75.883". Null borra. Undefined si no se entienden. */
+/** Las coordenadas que escribió una persona, "5.297, -75.883", también con coma decimal. Null borra. Undefined si no se entienden. */
 function leerCoordenadas(texto: string): { latitud: number; longitud: number } | null | undefined {
   if (!texto.trim()) return null;
-  const numeros = texto.match(/-?\d+(?:\.\d+)?/g);
-  return numeros?.length === 2 ? { latitud: Number(numeros[0]), longitud: Number(numeros[1]) } : undefined;
+  const numeros = texto.match(/-?\d+(?:[.,]\d+)?/g)?.map((n) => Number(n.replace(",", ".")));
+  return numeros?.length === 2 ? { latitud: numeros[0], longitud: numeros[1] } : undefined;
 }
 
 function Coordenadas({ sitio }: { sitio: SitioMga }) {
@@ -436,7 +436,7 @@ function Coordenadas({ sitio }: { sitio: SitioMga }) {
       texto={sitio.coordenadas?.join(", ") ?? ""}
       prefijo="Coordenadas"
       vacio="Sin coordenadas"
-      etiqueta="las coordenadas, con punto decimal: latitud, longitud"
+      etiqueta="las coordenadas: latitud, longitud"
       operacion={(texto) => {
         const coordenadas = leerCoordenadas(texto);
         return coordenadas === undefined ? null : { op: "cambiarSitio", id: sitio.id, coordenadas };

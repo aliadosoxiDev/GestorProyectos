@@ -22,6 +22,11 @@ const producto: ProductoMga = {
   actividades: [{ id: "a1", nombre: "Comprar mobiliario", etapa: "inversion", cronogramaId: "cr1" }],
 };
 
+/** Los que están en toda MGA, además de la comunidad. */
+const FIJOS: ModeloMga["identificacion"]["participantes"] = ["Alcaldía de Pijao", "MinEducación", "ART", "DNP"].map((entidad, i) => ({
+  id: `fijo-${i}`, actor: "Nacional", entidad, posicion: "cooperante", interes: "Interés", contribucion: "Contribución",
+}));
+
 /** Una preparación sin observaciones: la alternativa elegida, un riesgo mitigado y quién opera con su costo. */
 const preparacionCompleta = (): Omit<ModeloMga["preparacion"], "productos"> => ({
   necesidades: [],
@@ -50,7 +55,7 @@ function modelo(
         { id: "c2", texto: "Mobiliario dañado", padreId: "c1" },
       ],
       efectos: [],
-      participantes: [{ id: "pa", actor: "Otro", entidad: "Estudiantes", posicion: "beneficiario", interes: "Estudiar", contribucion: "Cuidar" }],
+      participantes: [{ id: "pa", actor: "Otro", entidad: "Estudiantes", posicion: "beneficiario", interes: "Estudiar", contribucion: "Cuidar" }, ...FIJOS],
       indicadoresObjetivo: [{ id: "io", codigoDnp: null, nombre: "Permanencia", unidad: null, meta: dato(1), verificacion: "Informe" }],
       poblacion: { descripcion: "Estudiantes", afectada: dato(500), objetivo: dato(400), caracteristicas: [{ id: "k", categoria: "Femenino", valor: dato(200) }] },
       objetivoGeneral: "Reducir la deserción",
@@ -166,10 +171,22 @@ describe("lo que pide la MGA", () => {
   it("junta en una observación lo que se repite por elemento", () => {
     const m = modelo();
     m.preparacion.riesgos = m.preparacion.riesgos.map((r) => ({ ...r, supuesto: "" }));
-    m.identificacion.participantes = [{ id: "pa", actor: "Municipal", entidad: "Alcaldía", posicion: "cooperante", interes: "Mejorar", contribucion: "" }];
+    m.identificacion.participantes = [{ id: "pa", actor: "Municipal", entidad: "Alcaldía", posicion: "cooperante", interes: "Mejorar", contribucion: "" }, ...FIJOS.slice(1)];
     const observaciones = revisarCoherencia(m, contexto);
     expect(observaciones.map((o) => o.codigo)).toEqual(["sin_beneficiario", "participante_incompleto", "riesgo_sin_supuesto"]);
     expect(observaciones[2].detalle).toBe('Falta el supuesto de "Retraso", "Alza", "Sin oferentes".');
+  });
+
+  it("dice cuáles de los participantes fijos faltan", () => {
+    const con = (...entidades: string[]) => {
+      const m = modelo();
+      m.identificacion.participantes = entidades.map((entidad, i) => ({ ...FIJOS[0], id: `e${i}`, entidad, posicion: "beneficiario" }));
+      return revisarCoherencia(m, contexto).map((o) => o.detalle);
+    };
+    expect(con("Alcaldía de Pijao", "Café del Eje S.A.S.")).toEqual(["Entre los participantes no está el ministerio del sector, ni la Agencia de Renovación del Territorio (ART), ni el Departamento Nacional de Planeación (DNP)."]);
+    // El DNP es un departamento, pero no la entidad territorial.
+    expect(con("Departamento Nacional de Planeación", "Ministerio de Educación", "Agencia de Renovación del Territorio (ART)")).toEqual(["Entre los participantes no está la entidad territorial."]);
+    expect(con("Departamento del Quindío", "Mineducación", "ART", "DNP")).toEqual([]);
   });
 
   it("marca el indicador sin meta y la característica mayor que la población objetivo", () => {

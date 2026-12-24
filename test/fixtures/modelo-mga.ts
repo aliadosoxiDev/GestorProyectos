@@ -17,6 +17,10 @@ export function modeloCoherente(): ModeloMga {
       efectos: [{ id: "efecto", texto: "Deserción", padreId: null }],
       participantes: [
         { id: "comunidad", actor: "Otro", entidad: "Comunidad educativa", posicion: "beneficiario", interes: "Estudiar en aulas dotadas", contribucion: "Cuidar el mobiliario" },
+        { id: "alcaldia", actor: "Municipal", entidad: "Alcaldía de Mistrató", posicion: "cooperante", interes: "Mejorar las aulas", contribucion: "Recibir y mantener" },
+        { id: "ministerio", actor: "Nacional", entidad: "Ministerio de Educación Nacional", posicion: "cooperante", interes: "Cobertura", contribucion: "Concepto técnico" },
+        { id: "art", actor: "Nacional", entidad: "Agencia de Renovación del Territorio", posicion: "cooperante", interes: "Inversión en ZOMAC", contribucion: "Revisar el proyecto" },
+        { id: "dnp", actor: "Nacional", entidad: "Departamento Nacional de Planeación", posicion: "cooperante", interes: "Inversión viable", contribucion: "Control posterior" },
       ],
       poblacion: { descripcion: "Estudiantes", afectada: confirmado(120), objetivo: confirmado(100), caracteristicas: [{ id: "femenino", categoria: "Femenino", valor: confirmado(52) }] },
       objetivoGeneral: "Ambientes escolares adecuados",
