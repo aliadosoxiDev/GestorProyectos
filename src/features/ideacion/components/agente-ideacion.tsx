@@ -18,7 +18,7 @@ import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloAct
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { conNota, resolverRespuestas } from "../domain/preguntas";
-import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, MARGEN_COMPOSITOR, MARGEN_HILO } from "@/features/conversaciones/components/piezas-hilo";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";
 import { ideacionReintentable } from "../domain/estados";
@@ -344,6 +344,7 @@ export function AgenteIdeacion({
         className={cn(
           "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-4",
           MARGEN_HILO,
+          !vacio && modo !== "cerrado" && "pb-14",
           hero && "flex flex-col items-center justify-end pb-5",
         )}
       >
@@ -399,6 +400,7 @@ export function AgenteIdeacion({
         <div
           className={cn(
             MARGEN_COMPOSITOR,
+            !vacio && DESVANECIDO_HILO,
             hero
               ? "flex flex-1 flex-col items-center justify-start pt-1 pb-6"
               : cn("pt-1 pb-3", completo && "pt-2 pb-5"),
@@ -406,7 +408,7 @@ export function AgenteIdeacion({
         >
           {/* Vacío en pantalla completa, los atajos bajan debajo del compositor.
               Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
-          <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-4xl")}>
+          <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-[58rem]")}>
             <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
               {modo === "revision" && (
                 <button

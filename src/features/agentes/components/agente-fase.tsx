@@ -15,7 +15,7 @@ import { ThoughtLine } from "@/components/ui/thought-line";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
-import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, MARGEN_COMPOSITOR, MARGEN_HILO, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
@@ -270,6 +270,7 @@ export function AgenteFase({
         className={cn(
           "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-4",
           MARGEN_HILO,
+          !sinMensajes && "pb-14",
           hero && "flex flex-col items-center justify-end pb-5",
         )}
       >
@@ -299,6 +300,7 @@ export function AgenteFase({
         <div
           className={cn(
             MARGEN_COMPOSITOR,
+            !sinMensajes && DESVANECIDO_HILO,
             hero
               ? "flex flex-1 flex-col items-center justify-start pt-1 pb-6"
               : cn("pt-1 pb-3", completo && "pt-2 pb-5"),
@@ -306,7 +308,7 @@ export function AgenteFase({
         >
           {/* Vacío en pantalla completa, lo de la etapa baja debajo del compositor.
               Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
-          <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-4xl")}>
+          <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-[58rem]")}>
             {etapa.texto && <LineaEtapa texto={etapa.texto} trabajando={etapa.trabajando} centrada={hero} className={cn(hero && "order-4")} />}
 
             {(etapa.revision || atajos.length > 0) && (

@@ -16,6 +16,9 @@ export const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in
 export const MARGEN_HILO = "px-[clamp(1rem,6%,4rem)]";
 /** El del compositor, algo menor: su borde sobresale un poco del texto del hilo. */
 export const MARGEN_COMPOSITOR = "px-[clamp(0.75rem,4.5%,3rem)]";
+/** Desvanece el hilo al llegar al compositor, para que no se corte en seco sobre los atajos. Deja libre la barra de scroll. */
+export const DESVANECIDO_HILO =
+  "relative before:pointer-events-none before:absolute before:bottom-[calc(100%-1px)] before:left-0 before:right-3 before:h-16 before:bg-linear-to-t before:from-white before:from-30% before:to-transparent dark:before:from-[#0d0e12]";
 
 /** Botón pequeño para respuestas sugeridas y atajos del compositor. */
 export const CHIP =
