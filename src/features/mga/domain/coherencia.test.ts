@@ -177,6 +177,12 @@ describe("lo que pide la MGA", () => {
     expect(observaciones[2].detalle).toBe('Falta el supuesto de "Retraso", "Alza", "Sin oferentes".');
   });
 
+  it("avisa los participantes con datos por confirmar", () => {
+    const m = modelo();
+    m.identificacion.participantes[1] = { ...FIJOS[0], contribucion: "Recibe la dotación. Contrapartida por confirmar." };
+    expect(revisarCoherencia(m, contexto).map((o) => o.detalle)).toEqual(['Hay datos por confirmar de "Alcaldía de Pijao".']);
+  });
+
   it("dice cuáles de los participantes fijos faltan", () => {
     const con = (...entidades: string[]) => {
       const m = modelo();

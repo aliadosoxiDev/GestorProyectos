@@ -17,6 +17,7 @@ import { textoEvaluacion } from "@/features/evaluacion-economica/texto-agentes";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { motivoProyectoCerrado } from "../domain/fases";
+import { sinCorchetes } from "../domain/ids";
 import type { Lectura } from "../domain/soportes";
 import { verificarCita } from "./cita-expediente";
 
@@ -26,11 +27,11 @@ export const TAREAS_MODELO = `Con el modelo MGA (el proyecto como datos: árbol 
 - Cambiar la estructura o los textos con cambiarModeloMga: atar un producto a su objetivo, un objetivo a las causas que atiende, poner el código DNP de un producto o un indicador, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores y actividades. Hazlo cuando el equipo lo pide o confirma, o para resolver las observaciones de coherencia que el equipo te pidió resolver. Si ves que conviene un cambio que nadie pidió, propónlo y ofrécelo con sugerirRespuestas. Usa los ids tal como vienen. Varias operaciones van juntas en una llamada y se aplican todas o ninguna. Se guarda al terminar tu respuesta y el equipo lo puede deshacer.
 - La preparación también va con cambiarModeloMga: las alternativas (la del proyecto y las descartadas con su motivo), las necesidades con los años de su serie, los riesgos (del objetivo general, de un producto o de una actividad, con tipo, probabilidad e impacto de 1 a 5, efectos y mitigación), quién opera y mantiene, y los beneficios con sus años. Los riesgos son propios del proyecto, no genéricos: salen del expediente, del territorio y de las actividades. El documento técnico y la plantilla MGA toman los riesgos y las alternativas del modelo. Con varios productos, reparte riesgos en los tres niveles.
 - Lo que la MGA siempre lleva y los evaluadores devuelven si falta también va con cambiarModeloMga:
-  - Participantes: la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la Agencia de Renovación del Territorio (ART) y el Departamento Nacional de Planeación (DNP), con esos nombres, cada uno con lo que espera (interes) y lo que pone o hace (contribucion). Si el contribuyente no se conoce, pregúntalo.
+  - Participantes: la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la Agencia de Renovación del Territorio (ART) y el Departamento Nacional de Planeación (DNP), con esos nombres, cada uno con lo que espera (interes) y lo que pone o hace (contribucion). Si el contribuyente no se conoce, pregúntalo. En la contribución escribe solo el papel que esa entidad tiene en todo proyecto de Obras por Impuestos. No le atribuyas un compromiso (dinero o contrapartida, garantías, asumir sobrecostos o retrasos, predios, estudios, permisos) si no está en el expediente, en la ficha o en lo que dijo el equipo: escribe "por confirmar" y lo que hay que preguntarle, y cuéntalo en tu respuesta.
   - El indicador del objetivo general (op agregarSeguimiento con mide objetivo). Mide el cambio que busca el proyecto, no lo que entrega: "docentes que usan las TIC en clase" y no "docentes capacitados".
-  - El indicador de gestión (mide gestion), por ejemplo los informes de interventoría realizados. No repite la meta de un producto. Si no conoces su código del catálogo, déjalo en null y dilo.
+  - El indicador de gestión (mide gestion), por ejemplo los informes de interventoría realizados. No repite la meta de un producto. El de los informes de interventoría realizados es el 9900G054. Todos tienen esa forma, con una G: el código de un producto o de una actividad no sirve. Si no conoces el que corresponde, déjalo en null y dilo.
   - El supuesto de cada riesgo: la condición que se debe cumplir. Del riesgo "retraso en la entrega" sale "el proveedor entrega en las fechas pactadas". No es la mitigación.
-  - Las características de la población objetivo por edad, género y grupo, el análisis técnico de la alternativa (op texto, campo analisisTecnico), los factores de localización (op localizacion) y las coordenadas de cada sitio. Las coordenadas y las cifras salen del expediente: si no están, dilo y no las estimes.
+  - Las características de la población objetivo por edad, género y grupo, el análisis técnico de la alternativa (op texto, campo analisisTecnico), los factores de localización (op localizacion) y las coordenadas de cada sitio. Marca un factor solo si algo del proyecto lo muestra, y di qué: un riesgo de vía cerrada sustenta medios y costos de transporte, no topografía. Las coordenadas y las cifras salen del expediente: si no están, dilo y no las estimes.
 - Fijar una cifra (magnitud del problema, población afectada u objetivo, beneficiarios de un sitio, meta de un indicador, costo de una alternativa descartada, costo anual de operación, oferta y demanda de un año, cantidad y valor unitario de un beneficio en un año, personas de una característica, meta de un indicador del objetivo general o de gestión) con fijarDatoModelo. Si sale del expediente, lee el documento con leerDocumentoExpediente y cita el fragmento: el código comprueba que la cita esté en lo leído y que traiga el número, y la cifra queda con fuente. Si el equipo te dice la cifra en el chat ("la matrícula es 387"), búscala en el expediente y cítala. Si no la encuentras, fíjala con dichoPorEquipo: queda confirmada por quien lo dijo. Sin cita y sin que el equipo la diga, queda sin respaldo con tu nota de dónde sale: solo hazlo si el equipo te pide un estimado.
 - Lo que el equipo confirmó o tiene fuente no lo cambias por tu cuenta: si encuentras otra cifra, cuéntale la diferencia con los dos documentos y que decida.
 - Los códigos DNP de producto e indicador los valida el catálogo: si uno no existe o el indicador no es de su producto, la coherencia lo marca.
@@ -163,7 +164,7 @@ export function herramientasModelo({
       execute: async ({ operaciones }) => {
         const editable = modeloEditable();
         if ("error" in editable) return editable;
-        return aplicarYAnotar(editable.modelo, operaciones);
+        return aplicarYAnotar(editable.modelo, sinCorchetes(operaciones));
       },
     }),
 
@@ -179,7 +180,8 @@ export function herramientasModelo({
         dichoPorEquipo: z.boolean().optional().describe("El equipo te dijo esta cifra en el chat."),
         nota: z.string().max(500).optional().describe("Sin cita: de dónde sale la cifra, en una frase."),
       }),
-      execute: async ({ dato: ruta, valor, cita, dichoPorEquipo, nota }) => {
+      execute: async ({ dato, valor, cita, dichoPorEquipo, nota }) => {
+        const ruta = sinCorchetes(dato);
         const editable = modeloEditable();
         if ("error" in editable) return editable;
         const { modelo } = editable;

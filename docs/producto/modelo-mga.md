@@ -136,12 +136,14 @@ bloquea, y junta en una observación lo que se repite por elemento:
 
 | Comprobación | Severidad |
 |---|---|
-| Sin participantes, ninguno beneficiario, alguno sin interés o sin contribución, o falta la entidad territorial, el ministerio, la ART o el DNP | media |
+| Sin participantes, ninguno beneficiario, alguno sin interés o sin contribución, con datos por confirmar, o falta la entidad territorial, el ministerio, la ART o el DNP | media |
 | Objetivo general sin indicador, proyecto sin indicador de gestión, o alguno de ellos sin meta o sin fuente de verificación | media |
 | Una característica de la población pasa de la población objetivo | media |
 | Población sin caracterizar, ningún riesgo de producto o de actividad, riesgo sin supuesto, sin análisis técnico, sin factores de localización, sitio sin coordenadas | baja |
 
-Las coordenadas van en grados decimales y las operaciones rechazan las que no son de Colombia.
+Las coordenadas van en grados decimales y las operaciones rechazan las que no son de Colombia. También
+rechazan un código de indicador de gestión sin la forma del catálogo (9900G054). Hugo no le atribuye a
+un participante compromisos sin fuente: los deja por confirmar.
 
 Que las fuentes sumen el valor total del proyecto no es una observación de coherencia: lo revisa el
 control de [evaluación y financiación](#evaluación-económica-y-programación), que calcula el presupuesto.

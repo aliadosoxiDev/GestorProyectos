@@ -60,6 +60,13 @@ describe("lo que pide la MGA", () => {
     expect(quitados.programacion.indicadoresGestion).toEqual([]);
   });
 
+  it("rechaza un código de gestión que no tiene la forma del catálogo", () => {
+    const agregar = (codigoDnp: string | null) => intentar(anterior(), [{ op: "agregarSeguimiento", mide: "gestion", nombre: "Informes", codigoDnp, unidad: null, verificacion: "" }]);
+    expect(agregar("000000531")).toEqual({ error: expect.stringContaining("9900G054") });
+    for (const bueno of ["9900G054", "2200G0010", null]) expect(agregar(bueno)).not.toHaveProperty("error");
+    expect(intentar(modeloCoherente(), [{ op: "cambiarSeguimiento", id: "gestion", codigoDnp: "531" }])).toHaveProperty("error");
+  });
+
   it("solo acepta coordenadas de Colombia", () => {
     expect([enColombia(5.297, -75.883), enColombia(12.58, -81.7), enColombia(5.297, 75.883), enColombia(-75.883, 5.297), enColombia(715.17, -74.7)]).toEqual([true, true, false, false, false]);
     expect(intentar(modeloCoherente(), [{ op: "cambiarSitio", id: "sitio", coordenadas: { latitud: 5.297, longitud: 75.883 } }])).toEqual({ error: expect.stringContaining("no son de Colombia") });

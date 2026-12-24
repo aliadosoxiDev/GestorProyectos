@@ -88,7 +88,9 @@ Si la población comparable fuera 67, el beneficio por periodo bajaría $30.281.
 - **Contrastar dos casos.** Las cinco son de costo-beneficio y sin costo de operación. Falta una MGA
   con operación y otra de costo-eficiencia.
 - **Costo de cada actividad.** La MGA lo pide y el cronograma no dice qué partidas ejecuta cada una.
-- **Catálogo de indicadores de gestión.** Hugo guarda el código, pero nada comprueba que exista.
+- **Catálogo de indicadores de gestión.** El código tiene que tener la forma del catálogo, pero nada
+  comprueba que exista. El catálogo (1.888 códigos) está como documento en la biblioteca y se puede
+  cargar a la base como el de productos.
 - **Vigencia de las cotizaciones.** `FuenteCifra.fecha` es la fecha de consulta y no la de
   vencimiento de la oferta. En Santa Rosa el DNP encontró vencidas dos de tres.
 - **Una cifra en varios anexos.** Es la entrega 2 del plan y sigue siendo la mejora de mayor efecto.

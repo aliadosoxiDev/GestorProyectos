@@ -59,6 +59,7 @@ export type CodigoCoherencia =
   | "sin_beneficiario"
   | "participante_incompleto"
   | "faltan_participantes"
+  | "participante_por_confirmar"
   | "sin_indicador_objetivo"
   | "sin_indicador_gestion"
   | "seguimiento_incompleto"
@@ -451,6 +452,13 @@ function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
         obs("participante_incompleto", "media", `Falta el interés o la contribución de ${nombrar(incompletos.map((p) => p.entidad))}.`, "Decir qué espera cada uno del proyecto y qué pone o hace.", incompletos[0].id),
       );
     }
+  }
+
+  const porConfirmar = ident.participantes.filter((p) => /por (confirmar|definir)/i.test(`${p.entidad} ${p.interes} ${p.contribucion}`));
+  if (porConfirmar.length > 0) {
+    resultado.push(
+      obs("participante_por_confirmar", "media", `Hay datos por confirmar de ${nombrar(porConfirmar.map((p) => p.entidad))}.`, "Preguntarle a cada uno qué aporta y a qué se compromete, y escribirlo.", porConfirmar[0].id),
+    );
   }
 
   const delObjetivo = ident.indicadoresObjetivo ?? [];

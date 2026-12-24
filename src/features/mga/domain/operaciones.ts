@@ -464,6 +464,16 @@ function revisarNivelRiesgo(modelo: ModeloMga, nivel: RiesgoMga["nivel"], refId:
   return null;
 }
 
+/**
+ * Que un código de indicador de gestión tenga la forma de su catálogo (9900G054,
+ * 2200G0010). Ese catálogo no está en la base para saber si existe, pero sí se
+ * descarta el de otro: Hugo tomó de la biblioteca el de una actividad.
+ */
+function revisarCodigoGestion(codigo: string | null | undefined): string | null {
+  if (!codigo?.trim() || /^\d{4}G\d{3,4}$/.test(codigo.trim())) return null;
+  return `El código ${codigo.trim()} no es de un indicador de gestión: son como 9900G054. Si no lo conoces, déjalo vacío.`;
+}
+
 /** Que las coordenadas sean de Colombia: en las MGA radicadas aparecen sin el signo o con la coma corrida. */
 function revisarCoordenadas(c: Coordenadas | null | undefined): string | null {
   if (!c || enColombia(c.latitud, c.longitud)) return null;
@@ -673,6 +683,8 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
     case "agregarSeguimiento": {
       const nombre = limpio(op.nombre);
       if (!nombre) return vacio("El nombre del indicador");
+      const codigoMalo = revisarCodigoGestion(op.codigoDnp);
+      if (codigoMalo) return { error: codigoMalo };
       const id = nuevoId();
       const indicador: IndicadorSeguimientoMga = {
         id,
@@ -696,6 +708,8 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         if (!nombre) return vacio("El nombre del indicador");
         i.nombre = nombre;
       }
+      const codigoMalo = revisarCodigoGestion(op.codigoDnp);
+      if (codigoMalo) return { error: codigoMalo };
       if (op.codigoDnp !== undefined) i.codigoDnp = opcional(op.codigoDnp) ?? null;
       if (op.unidad !== undefined) i.unidad = opcional(op.unidad) ?? null;
       if (op.verificacion !== undefined) i.verificacion = limpio(op.verificacion);

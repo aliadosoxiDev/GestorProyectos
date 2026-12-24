@@ -55,6 +55,7 @@ const CAPITULO: Record<CodigoCoherencia, string> = {
   sin_beneficiario: "involucrados",
   participante_incompleto: "involucrados",
   faltan_participantes: "involucrados",
+  participante_por_confirmar: "involucrados",
   sin_indicador_objetivo: "resultados",
   sin_indicador_gestion: "resultados",
   seguimiento_incompleto: "resultados",
