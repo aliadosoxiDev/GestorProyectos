@@ -10,33 +10,24 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ProveedorCabeceraHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { MemoriaProyecto } from "@/features/conversaciones/components/memoria-proyecto";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import type { IdEtapa } from "@/features/proyectos/domain/etapas";
 import { cn } from "@/lib/utils";
 import { ConsultasAnteriores } from "./consultas-anteriores";
-
-const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
-  ideacion: "Ideación",
-  estructuracion: "Estructuración",
-  formulacion: "Formulación",
-};
 
 const BOTON_CABECERA =
   "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
 
 /**
- * El panel de Hugo del proyecto: sus hilos, los mismos en todas las etapas. No depende de la carpeta abierta, así que moverse
- * por el escritorio no cambia de conversación. Desde la cabecera se ven, de
+ * El panel de Hugo del proyecto: sus hilos, los mismos en todas las etapas. No
+ * depende de la carpeta abierta, así que moverse por el escritorio no cambia de
+ * conversación. Desde la cabecera se ven, de
  * solo lectura, las consultas anteriores de la persona.
  */
 export function PanelHugoProyecto({
   proyectoId,
-  etapa,
   tieneConsultas,
   children,
 }: {
   proyectoId: string;
-  /** La etapa en que va el proyecto. */
-  etapa: IdEtapa;
   /** La persona tiene conversaciones del antiguo chat de Consultas en el proyecto. */
   tieneConsultas: boolean;
   /** Los hilos con que se trabaja ahora. */
@@ -129,7 +120,7 @@ export function PanelHugoProyecto({
       >
         <div className="@container relative flex h-12 shrink-0 items-center gap-2 border-b border-slate-100 px-4 dark:border-white/10">
           <h2 className="min-w-0 shrink-0">
-            <MarcaHugo subtitulo={ETIQUETA_ETAPA[etapa]} />
+            <MarcaHugo />
           </h2>
           {/* Aquí pone su selector de chats el hilo que se ve. */}
           <div ref={setLugarSelector} className="flex min-w-0 flex-1 items-center gap-1 pl-1" />

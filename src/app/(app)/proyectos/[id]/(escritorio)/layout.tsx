@@ -157,7 +157,6 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
             <PanelHugoProyecto
               key={proyecto.id}
               proyectoId={proyecto.id}
-              etapa={actual.id}
               tieneConsultas={consultas.length > 0}
             >
               {actual.id === "ideacion" ? (

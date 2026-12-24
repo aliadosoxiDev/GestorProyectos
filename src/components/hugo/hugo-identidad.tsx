@@ -56,11 +56,9 @@ export function HaloHugo({
 export function MarcaHugo({
   className,
   orbeClassName,
-  subtitulo,
 }: {
   className?: string;
   orbeClassName?: string;
-  subtitulo?: string;
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
@@ -68,7 +66,7 @@ export function MarcaHugo({
       <span className="flex flex-col items-start justify-center leading-none">
         <StrokeText
           text="Hugo"
-          fontSize={subtitulo ? 15 : 16}
+          fontSize={16}
           fontWeight={600}
           letterSpacing={0}
           strokeWidth={0.6}
@@ -77,12 +75,6 @@ export function MarcaHugo({
           hoverRedraw
           style={{ width: "var(--stroke-text-width)" }}
         />
-        {/* Ancho cero para no ensanchar la columna: así el porcentaje se mide sobre "Hugo" y el subtítulo arranca en la "u". */}
-        {subtitulo && (
-          <span className="font-editorial -mt-0.5 ml-[29%] w-0 whitespace-nowrap text-[10px] leading-none font-normal tracking-[-0.01em] text-slate-500 dark:text-slate-400">
-            {subtitulo}
-          </span>
-        )}
       </span>
     </span>
   );
