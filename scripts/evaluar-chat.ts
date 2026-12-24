@@ -5,7 +5,7 @@
  *
  * `casos.json` trae el proyecto y las preguntas (formato en
  * `scripts/calificar-respuesta.ts` y ejemplo en `docs/operaciones/eval-chat.md`).
- * Cada pregunta abre un hilo nuevo, con las mismas instrucciones, contexto,
+ * Cada pregunta abre un hilo nuevo (o sigue uno, si trae `previos`), con las mismas instrucciones, contexto,
  * herramientas y pasos que la app (`responderEnFase` con el agente del
  * proyecto, o `responderEnHilo` sobre la última idea con perfil en
  * `--fase ideacion`), sin guardar mensajes. Reporta si la respuesta trae lo esperado,
@@ -33,7 +33,7 @@ import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/o
 import { responderEnHilo } from "../src/features/ideacion/server/conversar";
 import { documentosCitados, separarAvisoSinConsulta } from "../src/features/expediente/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
-import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
+import { calificar, casosChat, type Calificacion, type PreguntaChat } from "./calificar-respuesta";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -61,6 +61,8 @@ if (
   console.error("Uso: pnpm eval:chat <casos.json> [--n 1] [--fase estructuracion|formulacion|ideacion] [--modelo id] [--esfuerzo medium] [--solo id] [--salida reporte.json]");
   process.exit(2);
 }
+
+type MensajePrevio = PreguntaChat["previos"][number];
 
 type Llamada = { herramienta: string; entrada: unknown; caracteresResultado: number };
 
@@ -96,7 +98,7 @@ async function main() {
       const inicio = Date.now();
       let corrida: Corrida;
       try {
-        const salida = await responder.turno(p.pregunta);
+        const salida = await responder.turno([...p.previos, { de: "equipo", texto: p.pregunta }]);
         const { medicion } = salida;
         const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
         corrida = {
@@ -145,7 +147,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
   console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
   return {
     documentos,
-    turno: (pregunta: string) => {
+    turno: (historial: MensajePrevio[]) => {
       // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
       const registro = registroAccion();
       return responderEnFase({
@@ -156,7 +158,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         contexto: criterios ? `${textoContexto}\n\n${criterios}` : textoContexto,
         herramientas: herramientasProyecto(contexto, registro, registroEdiciones(), null),
         accion: registro.actual,
-        historial: [{ de: "equipo", texto: pregunta }],
+        historial,
         documentos,
         expediente: contexto.documentos,
         eleccion: { modelo: values.modelo, esfuerzo },
@@ -179,7 +181,7 @@ async function turnoDeIdeacion(proyectoId: string) {
   console.log(`${proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ideación sobre la idea ${ideacion.id} (${ideacion.estado}).`);
   return {
     documentos,
-    turno: (pregunta: string) =>
+    turno: (historial: MensajePrevio[]) =>
       responderEnHilo({
         hiloId: crypto.randomUUID(),
         proyecto,
@@ -192,7 +194,7 @@ async function turnoDeIdeacion(proyectoId: string) {
         respuestas: ideacion.respuestas,
         documentos,
         expediente,
-        historial: [{ de: "equipo", texto: pregunta }],
+        historial,
         anteriores,
         criterios,
         eleccion: { modelo: values.modelo, esfuerzo },

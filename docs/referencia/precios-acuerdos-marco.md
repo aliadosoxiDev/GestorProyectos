@@ -54,6 +54,10 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 Hugo declara de dónde salen las cantidades (`origenCantidades`). Si el equipo no las dio, no las confirmó ni
 pidió tomarlas del expediente, la herramienta no cotiza y Hugo pregunta.
 
+Si el equipo cambia una cotización que ya tenía ("¿y si son 25?"), Hugo manda sus datos en `anterior`.
+La herramienta conserva esa región, calcula la diferencia con IVA y avisa si el pedido nuevo perdió un
+ítem. Otra región solo se usa si el equipo la pide.
+
 ### En el presupuesto
 
 Al armar el presupuesto, `cotizarAcuerdoMarco` (`src/features/presupuesto/server/cotizar-acuerdo-marco.ts`)

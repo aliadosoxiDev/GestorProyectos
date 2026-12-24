@@ -14,8 +14,12 @@ export const casosChat = z.object({
       z.object({
         id: z.string().min(1),
         pregunta: z.string().min(1),
+        /** Lo que ya se había hablado en el mismo chat, para medir si Hugo sigue el hilo. */
+        previos: z.array(z.object({ de: z.enum(["equipo", "hugo"]), texto: z.string().min(1) })).default([]),
         /** Lo que una respuesta correcta debe traer: cifras, nombres de sedes o municipios. */
         debeIncluir: z.array(esperado).default([]),
+        /** Lo que debe estar en los primeros `INICIO_RESPUESTA` caracteres: la respuesta, antes del detalle. */
+        alInicio: z.array(esperado).default([]),
         /** Lo que delata un error conocido, como "en blanco" para tablas que sí tienen datos. */
         noDebeIncluir: z.array(z.string().min(1)).default([]),
         /** Qué se quiere medir y de dónde sale la respuesta correcta, para quien lea el reporte. */
@@ -51,11 +55,23 @@ export type Calificacion = {
   sobrantes: string[];
 };
 
-export function calificar(respuesta: string, pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir">): Calificacion {
-  const faltantes = pregunta.debeIncluir
+/** Hasta dónde llega el inicio de una respuesta: el primer párrafo y poco más. */
+export const INICIO_RESPUESTA = 400;
+
+const ausentes = (texto: string, esperados: PreguntaChat["debeIncluir"]) =>
+  esperados
     .map((e) => (Array.isArray(e) ? e : [e]))
-    .filter((formas) => !formas.some((f) => contieneTermino(respuesta, f)))
+    .filter((formas) => !formas.some((f) => contieneTermino(texto, f)))
     .map((formas) => formas.join(" o "));
+
+export function calificar(
+  respuesta: string,
+  pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir"> & Partial<Pick<PreguntaChat, "alInicio">>,
+): Calificacion {
+  const faltantes = [
+    ...ausentes(respuesta, pregunta.debeIncluir),
+    ...ausentes(respuesta.slice(0, INICIO_RESPUESTA), pregunta.alInicio ?? []).map((f) => `al inicio: ${f}`),
+  ];
   const sobrantes = pregunta.noDebeIncluir.filter((p) => contieneTermino(respuesta, p));
   return { correcta: faltantes.length === 0 && sobrantes.length === 0, faltantes, sobrantes };
 }

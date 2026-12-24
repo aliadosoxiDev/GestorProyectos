@@ -16,6 +16,7 @@ const MAX_PROVEEDORES = 5;
 export const REGLA_SIMULADOR =
   "Si te piden cotizar o cuánto vale una cantidad de mobiliario, menaje o dotación escolar en un municipio, llama siempre a cotizarSimulador antes de responder. No multipliques los precios de consultar_acuerdo_marco ni contestes con su mínimo, mediana o máximo: esa herramienta solo te da el código. cotizarSimulador hace la misma cuenta del simulador de Dotaciones Escolares III de Colombia Compra Eficiente. Busca antes los códigos con consultar_acuerdo_marco y revisa que la composición corresponda a lo que pide el proyecto. " +
   "El simulador elige un solo proveedor por segmento y región, el de menor total entre los que ofrecen todo el pedido. Di siempre la región, el proveedor, el subtotal, el IVA y el total. Por defecto cotiza en la región del departamento, y en la Región 8 Nacional, que sirve a todo el país, solo si allí nadie ofrece todo el pedido. Di también el total de la otra región y cuántos proveedores compiten en cada una, sin recomendar cambiarla solo por precio: el equipo elige. No expliques por qué una región sale más barata: la herramienta no trae la causa. Las estampillas que pases ya quedan dentro de los precios, el subtotal y el total: no las sumes otra vez. No uses esa cifra como promedio ni como cotización firmada: es el valor de referencia del acuerdo marco. " +
+  "Si en este chat o en otro ya se cotizó y el equipo cambia algo (\"¿y si son 25?\", \"con 5 más\", \"¿y en la otra región?\"), cambia solo eso: repite en entregas todos los demás ítems y municipios, y manda anterior con la región, el total y los ítems de esa cotización. La herramienta conserva la región y calcula la diferencia. Empieza la respuesta con el nuevo total y la diferencia de comparacion, en una frase, y deja la otra región para después, en una línea. No calcules tú la diferencia ni el costo de lo que se agregó. " +
   "Agrupa las cantidades por municipio, salvo que el equipo pida una entrega por sede. Las cantidades las da el equipo. Si no las dio, pregúntale cuántas y de qué ítem antes de cotizar. Si encontraste en el expediente una cifra que podría servir, propónla en la pregunta con su documento y lo que cuenta exactamente: una sede, un mueble o un equipo no son un aula. Solo cotiza con cifras del expediente si el equipo pidió tomarlas de ahí o ya confirmó la que propusiste. " +
   "Si el equipo pide llenar, armar, descargar o que le des el simulador, manda siempre archivo, aunque sea {}: sin ese campo no se genera nada. Si solo pregunta cuánto vale, no lo mandes. Los datos de la entidad, del contacto y de la entrega van solo si los leíste en el expediente o te los dio el equipo: un municipio, un horario o una fecha supuestos quedarían en un formato oficial. Los demás déjalos vacíos, nombra todos los de faltanEnElArchivo, sin omitir ninguno. El archivo trae la solicitud y la hoja ResumenCotizacion con precios, IVA y total, y se lee en Excel o en Google Sheets sin oprimir nada. Los valores los calcula Hugo, no la macro: para la cotización oficial alguien debe abrirlo en Excel de escritorio, habilitar las macros y oprimir el botón que la genera. " +
   "Este cálculo no cambia el presupuesto del proyecto.";
@@ -45,7 +46,15 @@ const entrada = z.object({
     .max(8)
     .default([])
     .describe("Estampillas de la entidad compradora, solo si el equipo o el expediente las dan."),
-  region: texto(40).describe('Solo si el equipo elige una, por ejemplo "Región 1". Sin ella se cotiza en la del departamento.'),
+  region: texto(40).describe('Solo si el equipo elige una, por ejemplo "Región 1". Sin ella se cotiza en la de anterior o, si no hay, en la del departamento.'),
+  anterior: z
+    .object({
+      region: z.string().trim().min(1).max(40).describe("La región de la que salió ese total"),
+      total: z.number().positive().describe("El total con IVA que se le dio al equipo"),
+      items: z.array(z.object({ codigo: z.string().regex(/^\d{3}$/), cantidad: z.number().int().positive() })).min(1).max(60).describe("Todos los ítems que tenía, con su cantidad"),
+    })
+    .optional()
+    .describe("Obligatorio si el equipo cambia una cotización que ya se le dio: los datos de esa cotización, como están en el chat."),
   archivo: z
     .object({
       entidad: texto(200), direccionEntidad: texto(200), municipioEntidad: texto(80), comprador: texto(150), contacto: texto(150),
@@ -62,6 +71,31 @@ const resumen = (c: CotizacionSimulador) => ({
   proveedoresConTodo: c.proveedores.length,
   otrosProveedores: c.proveedores.filter((p) => p.nombre !== c.proveedor).slice(0, MAX_PROVEEDORES),
 });
+
+/** "Región 8 Nacional" y "Región 8 - Nacional" son la misma: manda el número. */
+const numeroRegion = (region: string) => region.match(/\d+/)?.[0] ?? region.trim().toLowerCase();
+
+type Anterior = NonNullable<z.infer<typeof entrada>["anterior"]>;
+
+/** El cambio frente a la cotización que el equipo ya tenía, y los ítems de ella que el pedido nuevo no trae. */
+function comparar(anterior: Anterior, elegidas: readonly CotizacionSimulador[]) {
+  const total = Math.round(elegidas.reduce((t, c) => t + c.total, 0) * 100) / 100;
+  const diferencia = Math.round((total - anterior.total) * 100) / 100;
+  const regiones = [...new Set(elegidas.map((c) => c.region))];
+  const pedidos = new Set(elegidas.flatMap((c) => c.entregas.flatMap((e) => e.lineas.map((l) => l.codigo))));
+  const ausentes = anterior.items.filter((i) => !pedidos.has(i.codigo));
+  return {
+    totalAnterior: anterior.total, totalNuevo: total, diferenciaConIva: diferencia,
+    porcentaje: `${((diferencia / anterior.total) * 100).toFixed(1).replace(".", ",")} %`,
+    region: regiones.join(" y "),
+    ...(regiones.some((r) => numeroRegion(r) !== numeroRegion(anterior.region)) && {
+      aviso: `No es la misma región: la anterior era en ${anterior.region}. La diferencia mezcla el cambio de región con el del pedido. Dilo.`,
+    }),
+    ...(ausentes.length > 0 && {
+      itemsQueYaNoEstan: `El pedido nuevo no trae ${ausentes.map((i) => `el ítem ${i.codigo} (${i.cantidad})`).join(", ")}, que sí estaba. Si el equipo no pidió quitarlo, vuelve a cotizar con él antes de responder.`,
+    }),
+  };
+}
 
 /** Los ítems sumados por zona, que es lo que cambia el precio, y el subtotal de cada entrega. Línea por línea no cabe con muchas sedes. */
 function detalle(c: CotizacionSimulador) {
@@ -96,7 +130,7 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
         "Cotiza cantidades del Acuerdo Marco Dotaciones Escolares III con la cuenta del simulador de Colombia Compra Eficiente, por segmento y región, con gravámenes e IVA. " +
         "Con archivo entrega además el simulador oficial (.xlsm) con la solicitud y el resumen de precios llenos, uno por segmento.",
       inputSchema: entrada,
-      execute: async ({ origenCantidades, entregas, gravamenes, region, archivo }) => {
+      execute: async ({ origenCantidades, entregas, gravamenes, region: pedida, anterior, archivo }) => {
         if (origenCantidades === "sin_confirmar") {
           return { error: "No se cotizó: el equipo no ha dado ni confirmado las cantidades. Pregúntale cuántas unidades de qué ítem. Si viste una cifra en el expediente, propónla con su documento y di qué cuenta exactamente." };
         }
@@ -107,7 +141,10 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
         } catch (error) {
           return { error: error instanceof Error ? error.message : "No se pudo cotizar" };
         }
-        const elegidas = resultados.map((r) => (region ? r.cotizaciones.find((c) => c.region === region) : r.cotizaciones[0]));
+        // Un cambio sobre lo ya cotizado se queda en su región: en otra, la diferencia no dice nada.
+        const region = pedida || anterior?.region;
+        const elegidas = resultados.map((r) => (region ? r.cotizaciones.find((c) => numeroRegion(c.region) === numeroRegion(region)) : r.cotizaciones[0]));
+        const completas = elegidas.filter((c) => c !== undefined);
         const segmentos = resultados.map((r, i) => {
           const elegida = elegidas[i];
           return {
@@ -121,12 +158,14 @@ export function herramientaSimulador({ proyectoId, agregarDescargas }: { proyect
         });
         const base = {
           fuente: "Simulador de Dotaciones Escolares III, Colombia Compra Eficiente (CCE-SNG-AMP-001-2024)",
+          // Primero, para que la respuesta empiece por el cambio.
+          ...(anterior && completas.length === elegidas.length && { comparacion: comparar(anterior, completas) }),
           segmentos,
           gravamenes: gravamenes.length
             ? `Ya incluidos en precios, subtotal, IVA y total: ${gravamenes.map((g) => `${g.nombre} ${Number((g.porcentaje * 100).toFixed(2))} %`).join(", ")}. No los sumes otra vez.`
             : "Ninguno: la cotización va sin estampillas.",
           // Cada segmento es otra cotización: el total del pedido solo existe si todos se pudieron cotizar.
-          ...(elegidas.every((c) => c !== undefined) && { total: Math.round(elegidas.reduce((t, c) => t + c!.total, 0) * 100) / 100 }),
+          ...(completas.length === elegidas.length && { total: Math.round(completas.reduce((t, c) => t + c.total, 0) * 100) / 100 }),
         };
         if (!archivo) return base;
 

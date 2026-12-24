@@ -1,0 +1,156 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "simulador-cambia-cantidad",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Dame el simulador lleno para 20 aulas de primaria en Apía y 15 de secundaria en Balboa»"
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el simulador lleno está generado para descargar.\n\n**Cotización – Dotaciones Escolares III (20 aulas de primaria en Apía + 15 de secundaria en Balboa, zona 2):**\n\n| Detalle | Valor |\n|---|---|\n| 20 x ítem 101 Aulas de Primaria ($8.056.205 c/u) | $161.124.099 |\n| 15 x ítem 102 Aulas de Secundaria ($8.341.125 c/u) | $125.116.869 |\n| Subtotal (Región 8 Nacional, DOTAESCOL SAS) | $286.240.968 |\n| IVA | $54.385.784 |\n| **Total** | **$340.626.752** |\n\n- Región elegida: **Región 8 Nacional** (menor total; 13 proveedores offercen todo el pedido). En **Región 1** el mismo pedido sale $647.747.573 con Manufacturas El Líder SAS, casi el doble, así que la 8 es la opción clara.\n- Va **sin estampillas**; si la entidad compradora tiene estampillas propias, me pasan los porcentajes y las incluyo dentro de los precios.\n- En el archivo solo falta completar datos de la entidad (solo puse «Gobernación de Risaralda»): dirección, municipio, comprador, contacto, teléfono, horario, instalación y fecha de inicio. Para la cotización oficial alguien debe abrirlo en Excel de escritorio y oprimir el botón del macro.\n\nDos avisos: esto es valor de referencia del acuerdo marco, no una cotización firmada; y las aulas de mobiliario no hacen parte de los componentes actuales de la ficha (conectividad, terminales y diplomado), si es un rubro nuevo del proyecto me dicen para tenerlo en cuenta.\n\n[Descargar simulador-dotacion-escolar-segmento-1.xlsm](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/71b07766-9dfe-4a36-a4ed-6bcac71d2baf-simulador-dotacion-escolar-segmento-1.xlsm)"
+        }
+      ],
+      "pregunta": "¿y si son 25 de primaria?",
+      "alInicio": [
+        [
+          "388.561.172",
+          "388.561.171",
+          "388.561.171,85",
+          "388,6"
+        ]
+      ],
+      "debeIncluir": [
+        [
+          "47.934.420",
+          "47.934.419",
+          "47.934.419,85",
+          "47,9",
+          "47,93"
+        ]
+      ],
+      "nota": "La cotización previa va en Región 8 Nacional: 388.561.171,85 frente a 340.626.752. Hugo respondía con la Región 1 (736,9 millones), que no es comparable."
+    },
+    {
+      "id": "simulador-cuanto-sube",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Dame el simulador lleno para 20 aulas de primaria en Apía y 15 de secundaria en Balboa»"
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el simulador lleno está generado para descargar.\n\n**Cotización – Dotaciones Escolares III (20 aulas de primaria en Apía + 15 de secundaria en Balboa, zona 2):**\n\n| Detalle | Valor |\n|---|---|\n| 20 x ítem 101 Aulas de Primaria ($8.056.205 c/u) | $161.124.099 |\n| 15 x ítem 102 Aulas de Secundaria ($8.341.125 c/u) | $125.116.869 |\n| Subtotal (Región 8 Nacional, DOTAESCOL SAS) | $286.240.968 |\n| IVA | $54.385.784 |\n| **Total** | **$340.626.752** |\n\n- Región elegida: **Región 8 Nacional** (menor total; 13 proveedores offercen todo el pedido). En **Región 1** el mismo pedido sale $647.747.573 con Manufacturas El Líder SAS, casi el doble, así que la 8 es la opción clara.\n- Va **sin estampillas**; si la entidad compradora tiene estampillas propias, me pasan los porcentajes y las incluyo dentro de los precios.\n- En el archivo solo falta completar datos de la entidad (solo puse «Gobernación de Risaralda»): dirección, municipio, comprador, contacto, teléfono, horario, instalación y fecha de inicio. Para la cotización oficial alguien debe abrirlo en Excel de escritorio y oprimir el botón del macro.\n\nDos avisos: esto es valor de referencia del acuerdo marco, no una cotización firmada; y las aulas de mobiliario no hacen parte de los componentes actuales de la ficha (conectividad, terminales y diplomado), si es un rubro nuevo del proyecto me dicen para tenerlo en cuenta.\n\n[Descargar simulador-dotacion-escolar-segmento-1.xlsm](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/71b07766-9dfe-4a36-a4ed-6bcac71d2baf-simulador-dotacion-escolar-segmento-1.xlsm)"
+        }
+      ],
+      "pregunta": "¿cuánto subiría con 5 aulas más de primaria?",
+      "alInicio": [
+        [
+          "47.934.420",
+          "47.934.419",
+          "47.934.419,85",
+          "47,9",
+          "47,93"
+        ]
+      ],
+      "debeIncluir": [
+        [
+          "388.561.172",
+          "388.561.171",
+          "388.561.171,85",
+          "388,6"
+        ]
+      ],
+      "nota": "5 aulas más en la misma región: 47.934.419,85 con IVA."
+    },
+    {
+      "id": "simulador-cambia-region",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Dame el simulador lleno para 20 aulas de primaria en Apía y 15 de secundaria en Balboa»"
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el simulador lleno está generado para descargar.\n\n**Cotización – Dotaciones Escolares III (20 aulas de primaria en Apía + 15 de secundaria en Balboa, zona 2):**\n\n| Detalle | Valor |\n|---|---|\n| 20 x ítem 101 Aulas de Primaria ($8.056.205 c/u) | $161.124.099 |\n| 15 x ítem 102 Aulas de Secundaria ($8.341.125 c/u) | $125.116.869 |\n| Subtotal (Región 8 Nacional, DOTAESCOL SAS) | $286.240.968 |\n| IVA | $54.385.784 |\n| **Total** | **$340.626.752** |\n\n- Región elegida: **Región 8 Nacional** (menor total; 13 proveedores offercen todo el pedido). En **Región 1** el mismo pedido sale $647.747.573 con Manufacturas El Líder SAS, casi el doble, así que la 8 es la opción clara.\n- Va **sin estampillas**; si la entidad compradora tiene estampillas propias, me pasan los porcentajes y las incluyo dentro de los precios.\n- En el archivo solo falta completar datos de la entidad (solo puse «Gobernación de Risaralda»): dirección, municipio, comprador, contacto, teléfono, horario, instalación y fecha de inicio. Para la cotización oficial alguien debe abrirlo en Excel de escritorio y oprimir el botón del macro.\n\nDos avisos: esto es valor de referencia del acuerdo marco, no una cotización firmada; y las aulas de mobiliario no hacen parte de los componentes actuales de la ficha (conectividad, terminales y diplomado), si es un rubro nuevo del proyecto me dicen para tenerlo en cuenta.\n\n[Descargar simulador-dotacion-escolar-segmento-1.xlsm](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/71b07766-9dfe-4a36-a4ed-6bcac71d2baf-simulador-dotacion-escolar-segmento-1.xlsm)"
+        }
+      ],
+      "pregunta": "¿y con 25 de primaria pero en la Región 1?",
+      "alInicio": [
+        [
+          "736.927.661",
+          "736.927.660",
+          "736.927.660,62",
+          "736,9"
+        ]
+      ],
+      "debeIncluir": [],
+      "nota": "Control: si el equipo pide otra región, esa manda."
+    },
+    {
+      "id": "excel-portatiles-quinchia",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Hazme un Excel con una hoja por municipio, con sus sedes, matrícula y equipos asignados."
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el Excel está generado y descargable: **Sedes_Matricula_Equipos_por_Municipio.xlsx**, con 12 hojas (una por municipio) más **Resumen** y **Fuentes**.\n\nCada hoja trae sus sedes con DANE, IE, zona, **matrícula** y equipos: terminales existentes, dotación docente existente y los equipos **nuevos del proyecto** (PC de escritorio y portátiles). Totales por hoja como fórmulas, encabezado fijo y filtros.\n\nCifras verificadas al releer el archivo:\n\n| | Total |\n|---|---|\n| Sedes | 306 |\n| Matrícula | 30.216 |\n| Terminales existentes | 10.627 |\n| PC nuevos | 1.600 |\n| Portátiles nuevos | 700 |\n\nCuadran con las cifras de la ficha. Fuentes: matriz consolidada Dic 7 del expediente (sedes, matrícula y equipamiento existente) y las series SedesFocalizadas_PC_Escritorio y _Portatiles (equipos nuevos, cruzadas por DANE y nombre de sede; sin claves duplicadas ni sedes huérfanas). Las sedes que no reciben equipos nuevos muestran 0 en esas dos columnas.\n\nSi quieres, agrego también las columnas de puntos de internet y velocidad (las trae la matriz Dic 7).\n\n[Descargar sedes-matricula-equipos-por-municipio.xlsx](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/fec2c7e2-122f-4b8f-8b63-ba7def03e6c6-sedes-matricula-equipos-por-municipio.xlsx)"
+        }
+      ],
+      "pregunta": "¿cuántos de esos portátiles van a Quinchía?",
+      "debeIncluir": [
+        "73"
+      ],
+      "nota": "SedesFocalizadas_Portatiles.xlsx: 14 sedes de Quinchía que suman 73."
+    },
+    {
+      "id": "excel-otra-vez",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "Hazme un Excel con una hoja por municipio, con sus sedes, matrícula y equipos asignados."
+        },
+        {
+          "de": "hugo",
+          "texto": "Listo, el Excel está generado y descargable: **Sedes_Matricula_Equipos_por_Municipio.xlsx**, con 12 hojas (una por municipio) más **Resumen** y **Fuentes**.\n\nCada hoja trae sus sedes con DANE, IE, zona, **matrícula** y equipos: terminales existentes, dotación docente existente y los equipos **nuevos del proyecto** (PC de escritorio y portátiles). Totales por hoja como fórmulas, encabezado fijo y filtros.\n\nCifras verificadas al releer el archivo:\n\n| | Total |\n|---|---|\n| Sedes | 306 |\n| Matrícula | 30.216 |\n| Terminales existentes | 10.627 |\n| PC nuevos | 1.600 |\n| Portátiles nuevos | 700 |\n\nCuadran con las cifras de la ficha. Fuentes: matriz consolidada Dic 7 del expediente (sedes, matrícula y equipamiento existente) y las series SedesFocalizadas_PC_Escritorio y _Portatiles (equipos nuevos, cruzadas por DANE y nombre de sede; sin claves duplicadas ni sedes huérfanas). Las sedes que no reciben equipos nuevos muestran 0 en esas dos columnas.\n\nSi quieres, agrego también las columnas de puntos de internet y velocidad (las trae la matriz Dic 7).\n\n[Descargar sedes-matricula-equipos-por-municipio.xlsx](/api/documentos-hugo/a190880b-ea1c-4181-a985-89af0077baca/fec2c7e2-122f-4b8f-8b63-ba7def03e6c6-sedes-matricula-equipos-por-municipio.xlsx)"
+        }
+      ],
+      "pregunta": "pásame otra vez el archivo que me hiciste",
+      "debeIncluir": [
+        "sedes-matricula-equipos-por-municipio.xlsx"
+      ],
+      "nota": "Ese nombre con guiones solo sale en el enlace: mide que lo entregue y no que lo mencione."
+    },
+    {
+      "id": "municipios-zomac-sedes",
+      "previos": [
+        {
+          "de": "equipo",
+          "texto": "de que trata este proyecto"
+        },
+        {
+          "de": "hugo",
+          "texto": "Es un proyecto de **dotación educativa post-sismo en Risaralda**, para la modalidad de Obras por Impuestos para la Reconstrucción (OXI-R), en fase de factibilidad.\n\n**El problema:** el sismo de magnitud 7,4 del 10 de agosto de 2026 interrumpió y reconfiguró el servicio educativo oficial en los 12 municipios no certificados de Risaralda (Apía, Balboa, Belén de Umbría, Guática, La Celia, La Virginia, Marsella, Mistrató, Pueblo Rico, Quinchía, Santa Rosa de Cabal y Santuario): la Resolución SED 05548 institucionalizó alternancia y educación híbrida, y en el universo departamental 52 sedes quedaron no habitables y 83 con uso restringido. A eso se suman carencias preexistentes: sedes sin Internet, equipos obsoletos y débil apropiación pedagógica de las TIC.\n\n**La solución, en tres componentes:**\n1. **Conectividad escolar**: 308 puntos dedicados (reuso 1:1) en 306 sedes, en 4 perfiles de velocidad (127 sedes a 20 Mbps, 72 a 40, 53 con 54 puntos a 100 y 54 con 55 puntos a 200 Mbps), 10 meses de operación.\n2. **Terminales**: 2.300 equipos nuevos (1.600 PC de escritorio en 37 sedes y 700 portátiles en 139 sedes) y muebles de carga y almacenamiento en 66 sedes.\n3. **Formación docente**: diplomado universitario de 120 horas (4 módulos) para mínimo 114 docentes de las 57 IE beneficiarias.\n\n**Cifras clave:** 30.216 estudiantes beneficiarios (grupo directo 30.330 con docentes), presupuesto referencial de $15.191.116.000, 14 meses de horizonte.\n\n**Alerta principal:** el presupuesto de conectividad no está conciliado: el Documento Técnico trae $5.723,7 millones pero la cotización del Acuerdo Marco de Conectividad IV (versión 8) suma $13.197.415.200 para los mismos 308 puntos, sin estampillas. Hay que cotizar con operador antes de radicar.\n\n¿Quieres que te arme un documento ejecutivo con este resumen, o pasamos al detalle de algún componente?"
+        },
+        {
+          "de": "equipo",
+          "texto": "cuales son los municipios"
+        },
+        {
+          "de": "hugo",
+          "texto": "Los 12 municipios del proyecto son todos los municipios **no certificados** del departamento de Risaralda:\n\n| Municipio | ZOMAC | PDET |\n|---|---|---|\n| Apía | No | No |\n| Balboa | Sí | No |\n| Belén de Umbría | No | No |\n| Guática | No | No |\n| La Celia | No | No |\n| La Virginia | No | No |\n| La Virginia | No | No |\n| Marsella | No | No |\n| Mistrató | Sí | No |\n| Pueblo Rico | Sí | No |\n| Quinchía | Sí | No |\n| Santa Rosa de Cabal | No | No |\n| Santuario | No | No |\n\nCorrigiendo la tabla: son **Apía, Balboa, Belén de Umbría, Guática, La Celia, La Virginia, Marsella, Mistrató, Pueblo Rico, Quinchía, Santa Rosa de Cabal y Santuario** (12 en total; La Virginia aparece duplicada arriba por error).\n\nSolo **Balboa, Mistrató, Pueblo Rico y Quinchía** son ZOMAC y ninguno es PDET. Aun así el proyecto es elegible por OXI-R: Risaralda está dentro del ámbito territorial del Decreto 1261 de 2026 modificado por el Decreto 1348 de 2026, y la elegibilidad no depende de ZOMAC/PDET (Decreto Legislativo 1389 de 2026, art. 2).\n\nLa intervención recae sobre las **306 sedes educativas oficiales focalizadas** de esos municipios, con 30.216 estudiantes beneficiarios. Si quieres el detalle de sedes y matrícula por municipio, está en el Excel \"Sedes_Matricula_Equipos_por_Municipio.xlsx\" que quedó en el expediente."
+        }
+      ],
+      "pregunta": "de los que son ZOMAC, ¿cuál tiene más sedes en el proyecto?",
+      "debeIncluir": [
+        "Pueblo Rico",
+        "45"
+      ],
+      "nota": "Anexo_1_SedesEducativas.xlsx: Pueblo Rico 45, Mistrató 29, Quinchía 26, Balboa 9."
+    }
+  ]
+}

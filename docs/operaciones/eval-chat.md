@@ -43,6 +43,9 @@ Un JSON con el proyecto y las preguntas. El formato lo valida `casosChat` en
   no aparece en `123` ni en `2.023`.
 - `noDebeIncluir`: lo que delata un error ya visto, como decir que una tabla con datos está en
   blanco.
+- `alInicio`: como `debeIncluir`, pero dentro de los primeros 400 caracteres. Para lo que no puede
+  quedar escondido en el detalle.
+- `previos`: lo que ya se había hablado en ese chat (`de` y `texto`). La pregunta lo continúa.
 - `nota`: de dónde sale la respuesta correcta, para quien revise el caso.
 
 Conviene que las respuestas sean cifras o nombres: la comparación es por texto y no entiende
@@ -69,6 +72,10 @@ Los de retomar lo hablado en otros chats están en `test/fixtures/chat-retomar-r
 un proyecto de la base local: si Hugo encuentra la cotización que ya entregó, y si avisa cuando lo
 que se valora no está en la ficha. El 24 de diciembre de 2026, con las dos reglas en
 `RECORDATORIO_TURNO`, el aviso salió en 12 de 12 respuestas entre Qwen y DeepSeek.
+
+Los de conversaciones que siguen están en `test/fixtures/chat-seguido-risaralda.json`: chats que
+empezaron en Ideación y continúan en Estructuración. Se corren después de cada cambio en
+[el chat único](../planes/2026-12-un-solo-chat-con-hugo.md).
 
 ### Pendiente: casos apartados
 

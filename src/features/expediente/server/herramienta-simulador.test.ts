@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { obtenerIndice, descargarOriginal, subirArchivo } = vi.hoisted(() => ({ obtenerIndice: vi.fn(), descargarOriginal: vi.fn(), subirArchivo: vi.fn() }));
 vi.mock("@/features/referencia/server/indice", () => ({ obtenerIndice }));
@@ -58,4 +58,32 @@ it("no cotiza cantidades que el equipo no dio ni confirmó", async () => {
   const r = await correr({ entregas, origenCantidades: "sin_confirmar", archivo: {} });
   expect(r).toEqual({ error: expect.stringContaining("Pregúntale") });
   expect(subirArchivo).not.toHaveBeenCalled();
+});
+
+describe("sobre una cotización anterior", () => {
+  const aulas = (primaria: number) => [
+    { municipio: "Apía", departamento: "Risaralda", items: [{ codigo: "101", cantidad: primaria }] },
+    { municipio: "Balboa", departamento: "Risaralda", items: [{ codigo: "102", cantidad: 15 }] },
+  ];
+  const items = [{ codigo: "101", cantidad: 20 }, { codigo: "102", cantidad: 15 }];
+  const cotizada = async (region: string) => ({ region, total: (await correr({ entregas: aulas(20), region })).total as number, items });
+
+  it("conserva la región, aunque no se escriba igual, y calcula la diferencia", async () => {
+    const anterior = await cotizada("Región 8 Nacional");
+    const r = await correr({ entregas: aulas(25), anterior });
+    expect(r.comparacion).toEqual({
+      totalAnterior: anterior.total, totalNuevo: r.total, diferenciaConIva: expect.closeTo((r.total as number) - anterior.total, 2),
+      porcentaje: "14,1 %", region: "Región 8 - Nacional",
+    });
+  });
+
+  it("si el equipo pide otra región, esa manda y avisa que no son comparables", async () => {
+    const r = await correr({ entregas: aulas(25), anterior: await cotizada("Región 8 Nacional"), region: "Región 1" });
+    expect(r.comparacion).toMatchObject({ region: "Región 1", aviso: expect.stringContaining("Región 8 Nacional") });
+  });
+
+  it("avisa si el pedido nuevo perdió un ítem", async () => {
+    const r = await correr({ entregas: aulas(25).slice(0, 1), anterior: await cotizada("Región 8 Nacional") });
+    expect(r.comparacion).toMatchObject({ itemsQueYaNoEstan: expect.stringContaining("102 (15)") });
+  });
 });

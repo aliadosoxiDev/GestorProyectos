@@ -24,6 +24,12 @@ describe("calificar", () => {
     expect(calificar("Son 23 sedes. Guatica tiene datos.", pregunta)).toEqual({ correcta: true, faltantes: [], sobrantes: [] });
   });
 
+  it("exige al inicio lo que no puede quedar en el detalle", () => {
+    const caso = { debeIncluir: [], noDebeIncluir: [], alInicio: ["388"] };
+    expect(calificar("Son 388 millones.", caso).correcta).toBe(true);
+    expect(calificar(`${"a ".repeat(300)}388`, caso).faltantes).toEqual(["al inicio: 388"]);
+  });
+
   it("nombra lo que falta y lo que sobra", () => {
     expect(calificar("Son 22 sedes y las tablas están en blanco.", pregunta)).toEqual({
       correcta: false,
