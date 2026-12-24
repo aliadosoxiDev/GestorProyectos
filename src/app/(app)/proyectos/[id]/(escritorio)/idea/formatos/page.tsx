@@ -8,7 +8,7 @@ import { originalesSubidos } from "@/features/formatos/server/originales";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 

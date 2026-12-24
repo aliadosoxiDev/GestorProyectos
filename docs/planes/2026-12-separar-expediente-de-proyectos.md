@@ -1,6 +1,6 @@
 # Separar el expediente de la feature `proyectos`
 
-**Estado:** propuesto el 2026-12-23. Sin empezar.
+**Estado:** en curso.
 
 ## Por qué
 
@@ -43,7 +43,7 @@ que exista un expediente.
 ## Dependencias que hay que cortar antes
 
 Un análisis de los imports muestra que, con ese reparto, `expediente` solo volvería a `proyectos` por
-`actions.ts`, `schemas.ts`, `types.ts` y `components/seccion-etapa.tsx`. En las acciones hay además
+`actions.ts`, `schemas.ts`, `types.ts` y el componente `SeccionEtapa`. En las acciones hay además
 dos consultas del proyecto.
 
 1. **`SeccionEtapa`** solo usa `CabeceraFija` y no sabe de proyectos. Pasa a `src/components/layout/`.

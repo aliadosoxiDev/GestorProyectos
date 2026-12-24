@@ -7,7 +7,7 @@ import { PanelEvaluacion } from "@/features/evaluaciones/components/panel-evalua
 import { evaluacionEnProceso } from "@/features/evaluaciones/domain/estados";
 import { cambiosDeLaEvaluacion, evaluacionDesactualizada } from "@/features/evaluaciones/domain/pasos";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 

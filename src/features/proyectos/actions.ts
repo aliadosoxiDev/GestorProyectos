@@ -36,7 +36,7 @@ import { asegurarAccesoCarpetaDrive } from "./server/google-drive-oauth";
 import { crearProyecto as insertarProyecto } from "./data/crear-proyecto";
 import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento";
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
-import { proyectoExiste } from "./data/proyecto-existe";
+import { proyectoExiste } from "@/db/proyecto-existe";
 import { pasaPorAsistente, puedeMover, radicacionAlMover } from "./domain/estados";
 import {
   archivoBorradorSchema,

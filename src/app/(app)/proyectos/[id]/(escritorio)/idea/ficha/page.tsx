@@ -6,7 +6,7 @@ import { listarMensajesIdeacion } from "@/features/ideacion/data/listar-mensajes
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";

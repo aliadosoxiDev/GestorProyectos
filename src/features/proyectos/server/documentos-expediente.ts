@@ -1,14 +1,25 @@
 import "server-only";
+import type { DocumentoExpediente } from "@/db/expediente";
+import type { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
 import { clasificacionDisponible as puedeClasificar } from "./clasificacion-disponible";
 import { enlaceCarpeta } from "../domain/drive";
-import type { DocumentoVisor, DriveExpediente, ProyectoDetalle } from "../types";
+import type { DocumentoVisor, DriveExpediente } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";
 
 export const clasificacionDisponible = puedeClasificar();
 
+/** Lo que se necesita del proyecto para listar su expediente. Lo cumple el detalle del proyecto. */
+type ConExpediente = {
+  documentos: readonly DocumentoExpediente[];
+  /** Documentos de Drive cuyo archivo ya no está en la carpeta. */
+  eliminadosEnDrive: readonly string[];
+  /** La última evaluación primero, con las versiones que leyó. */
+  evaluaciones: readonly { versiones: readonly { versionId: string; cobertura: DocumentoVisor["cobertura"] }[] }[];
+};
+
 /** Documentos del expediente listos para el visor. Marca los que vienen de la biblioteca de referencia. */
-export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[] {
+export function documentosExpediente(proyecto: ConExpediente): DocumentoVisor[] {
   const cobertura = new Map(proyecto.evaluaciones[0]?.versiones.map((v) => [v.versionId, v.cobertura]));
   const eliminados = new Set(proyecto.eliminadosEnDrive);
   return proyecto.documentos.map((documento) => ({
@@ -28,7 +39,7 @@ export function documentosExpediente(proyecto: ProyectoDetalle): DocumentoVisor[
 }
 
 /** La carpeta de Drive del proyecto y el correo con que se comparte, para la tarjeta del expediente. */
-export function driveExpediente(proyecto: ProyectoDetalle): DriveExpediente {
+export function driveExpediente(proyecto: { carpetaDrive: Awaited<ReturnType<typeof obtenerCarpetaDrive>> }): DriveExpediente {
   const c = proyecto.carpetaDrive;
   return {
     correo: correoCuentaServicio(),

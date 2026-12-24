@@ -8,7 +8,7 @@ import { PanelCertificados } from "@/features/certificados/components/panel-cert
 import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Certificados" };

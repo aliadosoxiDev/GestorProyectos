@@ -1,4 +1,4 @@
-import type { ArchivoOmitidoDrive, EstadoCarpetaDrive, EstadoTexto, OrigenDocumento } from "@/db/schema";
+import type { ArchivoOmitidoDrive, EstadoCarpetaDrive, EstadoTexto, evaluacionVersiones, FichaDocumento, OrigenDocumento } from "@/db/schema";
 import type { listarProyectos } from "./data/listar-proyectos";
 import type { obtenerProyecto } from "./data/obtener-proyecto";
 import type { TrozoExtracto } from "@/lib/extracto";
@@ -16,11 +16,11 @@ export type DocumentoVisor = {
   mimeType: string;
   tamanoBytes: number;
   esReferencia?: boolean;
-  ficha?: ProyectoDetalle["documentos"][number]["ficha"];
+  ficha?: FichaDocumento | null;
   estadoTexto?: EstadoTexto;
   /** Identifica la versión vigente sin fijar el visor a una versión histórica. */
   versionActualId?: string;
-  cobertura?: ProyectoDetalle["evaluaciones"][number]["versiones"][number]["cobertura"];
+  cobertura?: (typeof evaluacionVersiones.$inferSelect)["cobertura"];
   /** De dónde viene. Sin él, se trata como subido a mano. */
   origen?: OrigenDocumento;
   /** Viene de Drive y su archivo ya no está en la carpeta: el equipo decide si lo conserva. */

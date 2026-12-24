@@ -6,7 +6,7 @@ import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 

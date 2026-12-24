@@ -2,7 +2,7 @@
 
 import { Loader2, Upload } from "lucide-react";
 import { useState } from "react";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import type { DocumentoVisor, DriveExpediente } from "@/features/proyectos/types";
 import { BotonAgregar } from "./boton-agregar";
 import { ListaExpediente } from "./lista-expediente";

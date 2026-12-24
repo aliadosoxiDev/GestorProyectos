@@ -3,7 +3,7 @@ import { SinEmpezar } from "@/features/escritorio/components/sin-empezar";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { hoyEnColombia } from "@/features/presupuesto/domain/fecha";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
 import { ObservacionesRadicacion } from "@/features/radicacion/components/observaciones-radicacion";
 import { listarObservaciones } from "@/features/radicacion/data/listar-observaciones";

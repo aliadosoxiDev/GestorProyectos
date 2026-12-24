@@ -4,7 +4,7 @@ import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { obtenerFormulacionPagina } from "@/features/escritorio/server/consultas-pagina";
 import { PanelFormulacion } from "@/features/formulacion/components/panel-formulacion";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 

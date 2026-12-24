@@ -1,4 +1,4 @@
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar, rutaEscritorio, type IdCarpeta } from "@/features/proyectos/domain/escritorio";
 import type { ProyectoDetalle } from "@/features/proyectos/types";
 import type { PiezaConEstado } from "../server/obtener-estados";

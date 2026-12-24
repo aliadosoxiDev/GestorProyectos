@@ -6,7 +6,7 @@ import { PanelPresupuesto } from "@/features/presupuesto/components/panel-presup
 import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { SeccionEtapa } from "@/features/proyectos/components/seccion-etapa";
+import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
 import { requireUser } from "@/lib/auth";
 
