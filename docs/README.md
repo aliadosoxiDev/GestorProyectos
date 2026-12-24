@@ -100,6 +100,7 @@ se crea con su primer documento.
 - [2026-12 Revisión de la estructura: OxI, OxI-R y MGA, con plan por prioridades](planes/2026-12-revision-estructura-oxi-mga.md)
 - [2026-12 Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local](planes/2026-12-hugo-ejecuta-codigo.md)
 - [2026-12 Hugo en expedientes grandes: respaldo de lo que afirma, datos estructurados y memoria](planes/2026-12-hugo-en-expedientes-grandes.md)
+- [2026-12 Separar el expediente de la feature `proyectos`](planes/2026-12-separar-expediente-de-proyectos.md)
 
 ### Incidentes
 

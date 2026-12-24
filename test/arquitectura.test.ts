@@ -125,6 +125,19 @@ const ACCIONES_PUBLICAS: Record<string, ReadonlySet<string>> = {
   "src/features/auth/actions.ts": new Set(["entrar", "registrarse", "recuperarContrasena"]),
 };
 
+/**
+ * Route handlers sin sesión de usuario: los de autenticación y el de Inngest,
+ * que valida la firma de cada llamada. Cualquier otro método HTTP exportado en
+ * un `route.ts` debe llamar a `requireUser()`.
+ */
+const RUTAS_SIN_SESION: ReadonlySet<string> = new Set([
+  "src/app/auth/callback/route.ts",
+  "src/app/auth/confirm/route.ts",
+  "src/app/auth/signout/route.ts",
+  "src/app/api/inngest/route.ts",
+]);
+const METODOS_HTTP = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+
 /** Archivos `.ts`/`.tsx` permitidos dentro de `src/app/` (solo rutas y convenciones de Next.js). */
 const ARCHIVOS_DE_RUTA = new Set([
   "page.tsx",
@@ -215,8 +228,16 @@ function resolverArchivo(desde: string, especificador: string): string | null {
   return null;
 }
 
-const fuenteDe = (archivo: string) =>
-  ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
+/** Cada archivo se analiza una sola vez: varias reglas recorren todo `src/`. */
+const FUENTES = new Map<string, ts.SourceFile>();
+function fuenteDe(archivo: string): ts.SourceFile {
+  let fuente = FUENTES.get(archivo);
+  if (!fuente) {
+    fuente = ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
+    FUENTES.set(archivo, fuente);
+  }
+  return fuente;
+}
 
 /**
  * Todas las formas de cargar un módulo, en orden de aparición: `import`,
@@ -264,6 +285,86 @@ function imports(archivo: string): Import[] {
   };
   visitar(fuenteDe(archivo));
   return lista;
+}
+
+type Funcion = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction;
+
+const esFuncion = (nodo: ts.Node | undefined): nodo is Funcion =>
+  nodo !== undefined && (ts.isFunctionDeclaration(nodo) || ts.isFunctionExpression(nodo) || ts.isArrowFunction(nodo));
+
+/**
+ * Lo que un módulo exporta en ejecución, con su función si se puede leer: `export
+ * function`, `export const x = async () => …`, `export { x }` y `export default`.
+ * Una exportación cuya función no está a la vista (reexportada, desestructurada o
+ * envuelta en otra llamada) sale con null, para que quien revisa la rechace.
+ */
+function exportaciones(fuente: ts.SourceFile): { nombre: string; funcion: Funcion | null }[] {
+  const locales = new Map<string, Funcion>();
+  for (const s of fuente.statements) {
+    if (ts.isFunctionDeclaration(s) && s.name && s.body) locales.set(s.name.text, s);
+    if (!ts.isVariableStatement(s)) continue;
+    for (const d of s.declarationList.declarations) {
+      if (ts.isIdentifier(d.name) && esFuncion(d.initializer)) locales.set(d.name.text, d.initializer);
+    }
+  }
+  const nombres = (n: ts.BindingName): string[] =>
+    ts.isIdentifier(n) ? [n.text] : n.elements.flatMap((e) => (ts.isBindingElement(e) ? nombres(e.name) : []));
+  const local = (nombre: string) => ({ nombre, funcion: locales.get(nombre) ?? null });
+
+  return fuente.statements.flatMap((s) => {
+    if (ts.isExportAssignment(s)) {
+      if (ts.isIdentifier(s.expression)) return [{ ...local(s.expression.text), nombre: "default" }];
+      return [{ nombre: "default", funcion: esFuncion(s.expression) ? s.expression : null }];
+    }
+    if (ts.isExportDeclaration(s)) {
+      if (s.isTypeOnly) return [];
+      if (!s.exportClause || !ts.isNamedExports(s.exportClause)) return [{ nombre: "*", funcion: null }];
+      return s.exportClause.elements
+        .filter((e) => !e.isTypeOnly)
+        .map((e) => ({
+          nombre: e.name.text,
+          funcion: s.moduleSpecifier ? null : (locales.get((e.propertyName ?? e.name).text) ?? null),
+        }));
+    }
+    const exportado = ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!exportado) return [];
+    // Sin cuerpo es una firma de sobrecarga: la implementación sale aparte.
+    if (ts.isFunctionDeclaration(s)) return s.body ? [{ nombre: s.name?.text ?? "default", funcion: s }] : [];
+    if (ts.isVariableStatement(s)) return s.declarationList.declarations.flatMap((d) => nombres(d.name)).map(local);
+    return [];
+  });
+}
+
+/**
+ * True si la función espera `requireUser()` en su propio cuerpo. No cuenta un
+ * comentario, una llamada sin `await` (no detiene nada) ni la de una función
+ * interna, que puede no ejecutarse.
+ */
+function validaSesion(funcion: Funcion | null): boolean {
+  const visitar = (nodo: ts.Node): boolean => {
+    if (ts.isFunctionLike(nodo)) return false;
+    if (
+      ts.isAwaitExpression(nodo) &&
+      ts.isCallExpression(nodo.expression) &&
+      ts.isIdentifier(nodo.expression.expression) &&
+      nodo.expression.expression.text === "requireUser"
+    ) {
+      return true;
+    }
+    return ts.forEachChild(nodo, visitar) ?? false;
+  };
+  return funcion?.body ? visitar(funcion.body) : false;
+}
+
+const exportadasSinSesion = (fuente: ts.SourceFile): string[] =>
+  exportaciones(fuente).filter((e) => !validaSesion(e.funcion)).map((e) => e.nombre);
+
+/** True si el archivo tiene la directiva "use server", al inicio o dentro de una función. */
+function usaDirectivaServidor(fuente: ts.SourceFile): boolean {
+  const visitar = (nodo: ts.Node): boolean =>
+    (ts.isExpressionStatement(nodo) && ts.isStringLiteral(nodo.expression) && nodo.expression.text === "use server") ||
+    (ts.forEachChild(nodo, visitar) ?? false);
+  return visitar(fuente);
 }
 
 /**
@@ -546,22 +647,67 @@ describe("arquitectura", () => {
 
   it("cada Server Action exportada llama a requireUser()", () => {
     const acciones = DE_FEATURES.filter((a) => a.endsWith("/actions.ts"));
-    const sinSesion = acciones.flatMap((archivo) => {
-      const rutaRel = rel(archivo);
-      const publicas = ACCIONES_PUBLICAS[rutaRel];
-      const fuente = ts.createSourceFile(archivo, readFileSync(archivo, "utf8"), ts.ScriptTarget.Latest, true);
-      return fuente.statements
-        .filter(ts.isFunctionDeclaration)
-        .filter((f) => f.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
-        .filter((f) => !publicas?.has(f.name?.text ?? ""))
-        .filter((f) => !f.body?.getText().includes("requireUser("))
-        .map((f) => `${rutaRel}: ${f.name?.text}`);
-    });
+    const sinSesion = acciones.flatMap((archivo) =>
+      exportadasSinSesion(fuenteDe(archivo))
+        .filter((nombre) => !ACCIONES_PUBLICAS[rel(archivo)]?.has(nombre))
+        .map((nombre) => `${rel(archivo)}: ${nombre}`),
+    );
     expect(acciones.length).toBeGreaterThan(0);
     expect(sinSesion).toEqual([]);
   });
 
+  it("las Server Actions solo se declaran en el actions.ts de una feature", () => {
+    // En otro archivo quedarían fuera de la regla anterior.
+    const fuera = TODOS.filter((a) => !/^src\/features\/[^/]+\/actions\.ts$/.test(rel(a)))
+      .filter((a) => usaDirectivaServidor(fuenteDe(a)))
+      .map(rel);
+    expect(fuera).toEqual([]);
+  });
+
+  it("cada método de un route handler llama a requireUser()", () => {
+    const rutas = TODOS.filter((a) => /^src\/app\/(.+\/)?route\.ts$/.test(rel(a)));
+    const sinSesion = rutas
+      .filter((a) => !RUTAS_SIN_SESION.has(rel(a)))
+      .flatMap((archivo) =>
+        exportadasSinSesion(fuenteDe(archivo))
+          .filter((nombre) => METODOS_HTTP.has(nombre) || nombre === "*")
+          .map((nombre) => `${rel(archivo)}: ${nombre}`),
+      );
+    expect(sinSesion).toEqual([]);
+    expect([...RUTAS_SIN_SESION].filter((r) => !rutas.map(rel).includes(r))).toEqual([]);
+  });
+
   it("no hay archivos barril en features", () => {
     expect(DE_FEATURES.filter((a) => /\/index\.tsx?$/.test(a)).map(rel)).toEqual([]);
+  });
+});
+
+describe("detección de exportaciones sin sesión", () => {
+  const revisar = (codigo: string) =>
+    exportadasSinSesion(ts.createSourceFile("prueba.ts", codigo, ts.ScriptTarget.Latest, true));
+
+  it.each([
+    ["función", "export async function a() { await requireUser(); }"],
+    ["flecha", "export const a = async () => { const u = await requireUser(); return u; };"],
+    ["flecha sin llaves", "export const a = async () => (await requireUser()).id;"],
+    ["exportada aparte", "async function a() { await requireUser(); }\nexport { a as b };"],
+    ["por defecto", "export default async function () { await requireUser(); }"],
+    ["solo tipos", "type T = string;\nexport type { T };\nexport type U = T;"],
+  ])("acepta: %s", (_caso, codigo) => {
+    expect(revisar(codigo)).toEqual([]);
+  });
+
+  it.each([
+    ["flecha sin sesión", "export const a = async () => 1;", ["a"]],
+    ["un método sí y otro no", "export async function GET() { await requireUser(); }\nexport async function POST() {}", ["POST"]],
+    ["solo en un comentario", "export async function a() { /* await requireUser() */ }", ["a"]],
+    ["sin await", "export async function a() { requireUser(); }", ["a"]],
+    ["en una función interna", "export async function a() { const f = async () => { await requireUser(); }; }", ["a"]],
+    ["exportada aparte", "const a = async () => 1;\nexport { a as b };", ["b"]],
+    ["reexportada", 'export { a } from "./otro";\nexport * from "./mas";', ["a", "*"]],
+    ["envuelta", "export const a = envolver(async () => { await requireUser(); });", ["a"]],
+    ["desestructurada", "export const { GET, POST } = servir();", ["GET", "POST"]],
+  ])("rechaza: %s", (_caso, codigo, esperado) => {
+    expect(revisar(codigo)).toEqual(esperado);
   });
 });
