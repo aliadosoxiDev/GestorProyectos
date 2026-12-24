@@ -5,6 +5,19 @@ import type { PreciosEncontrados } from "../domain/propuesta";
 
 type PrecioLeido = PreciosEncontrados["precios"][number] & { evidencia: string | null; serie?: Serie | null };
 
+/**
+ * Los identificadores como los escribe el modelo. DeepSeek a veces quita el
+ * «E-» de la evidencia, le pega el texto del ítem o deja el id entre
+ * corchetes, y el precio se perdía sin aviso. Solo se arregla el formato: el
+ * cotejo sigue exigiendo que el fragmento exista y traiga el monto.
+ */
+export function limpiarIdentificadores<T extends PrecioLeido>(precios: T[]): T[] {
+  return precios.map((p) => {
+    const huella = p.evidencia?.match(/(?<![0-9a-f])[0-9a-f]{12}(?![0-9a-f])/)?.[0];
+    return { ...p, id: p.id.trim().replace(/^\[(.*)\]$/, "$1"), evidencia: huella ? `E-${huella}` : p.evidencia };
+  });
+}
+
 /** El monto debe aparecer completo en el fragmento, antes de descontar el IVA. */
 export function cotejarPrecios(precios: PrecioLeido[], lecturas: Map<string, Fragmento[]>, nativas: Set<string>) {
   return precios.flatMap((precio) => {

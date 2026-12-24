@@ -4,7 +4,7 @@ import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-i
 import risaralda from "../../../../contenido/precios-unitarios/risaralda.json";
 import { herramientasBusqueda, type RegistroBusquedaLocal } from "@/lib/ai/herramientas/busqueda-local";
 import { PAGINA_SECOP_II } from "@/lib/ai/herramientas/honorarios";
-import { cotejarPrecios } from "./cotejar-precios";
+import { cotejarPrecios, limpiarIdentificadores } from "./cotejar-precios";
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/ai/herramientas/datos-abiertos", () => ({
@@ -21,6 +21,13 @@ const lecturas = new Map([[url, [{ evidencia: "E-1", pagina: 42, texto: "Aula | 
 it("enlaza la página leída y rechaza cifras parciales y referencias ajenas", () => {
   const precios = [precio, { ...precio, valor: 319 }, { ...precio, evidencia: "E-2" }, { ...precio, url: url + "x" }];
   expect(cotejarPrecios(precios, lecturas, new Set())).toEqual([{ ...precio, url: url + "#page=42" }]);
+});
+
+it("arregla el formato de los identificadores sin inventar evidencia", () => {
+  const evidencias = ["E-a4fb869725a6", "a4fb869725a6", "[E-a4fb869725a6]", "E-a4fb869725a6 | Mueble | 1.126.131", "E-1", null];
+  expect(limpiarIdentificadores(evidencias.map((evidencia) => ({ ...precio, id: "[1]", evidencia }))).map((p) => [p.id, p.evidencia])).toEqual([
+    ...Array.from({ length: 4 }, () => ["1", "E-a4fb869725a6"]), ["1", "E-1"], ["1", null],
+  ]);
 });
 
 it("admite fuentes nativas sin atribuirles una lectura inventada", () => {

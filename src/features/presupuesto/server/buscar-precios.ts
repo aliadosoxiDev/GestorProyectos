@@ -4,7 +4,7 @@ import { generateText, isStepCount, Output, type ModelMessage } from "ai";
 import { z } from "zod";
 import { referenciasMercado } from "./referencias-mercado";
 import { ACUERDO_MARCO, codigoDelTexto } from "@/lib/ai/herramientas/acuerdos-marco";
-import { cotejarPrecios } from "./cotejar-precios";
+import { cotejarPrecios, limpiarIdentificadores } from "./cotejar-precios";
 import type { Proyecto } from "@/db/schema";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
@@ -141,7 +141,7 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
       throw new Error(`La lista de precios terminó con finishReason=${salida.finishReason}`);
     }
 
-    const cotejados = cotejarPrecios(salida.output.precios, web.registro.lecturas, nativas);
+    const cotejados = cotejarPrecios(limpiarIdentificadores(salida.output.precios), web.registro.lecturas, nativas);
     const { precios, observaciones } = referenciasMercado(pendientes, cotejados);
     // El ítem del acuerdo marco sale del fragmento que se citó: con él se cotiza después en el simulador.
     const conCodigo = precios.map((p) => {
