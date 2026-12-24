@@ -30,7 +30,8 @@ municipio da el mínimo, la mediana y el máximo, y suma una fila con **todas la
 municipio**. Ahí un proveedor que está en su región y en la nacional cuenta una vez, con su menor
 precio. El presupuestador toma primero la mediana de esa fila, sin IVA, con la fecha de actualización del
 catálogo, y al guardar la cambia por el precio del simulador (ver [En el presupuesto](#en-el-presupuesto)). El precio pasa el mismo cotejo de evidencia que los leídos en internet
-(`features/presupuesto/server/cotejar-precios.ts`).
+(`features/presupuesto/server/cotejar-precios.ts`), que antes corrige el formato del identificador
+([incidente](../incidentes/2026-12-precios-perdidos-por-el-identificador.md)).
 
 ## El simulador
 
@@ -44,7 +45,7 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
    cada región que sirve a todos los municipios: la del departamento y la Región 8 Nacional. Usa la
    del departamento aunque cueste más, y la nacional solo si allí nadie ofrece todo el pedido o los
    municipios son de regiones distintas. Siempre muestra el total de la otra. No conocemos una norma
-   que obligue a una de las dos.
+   que obligue a una de las dos, y Hugo no explica por qué una sale más barata: el catálogo no lo dice.
 2. Solo compiten los proveedores que ofrecen **todos** los ítems en todas las zonas del pedido. Gana
    el de menor total. No es el más barato de cada ítem ni un promedio.
 3. Los gravámenes se cargan dividiendo: precio / (1 - porcentaje). Es el «Precio Máximo».

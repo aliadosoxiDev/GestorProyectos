@@ -58,6 +58,22 @@ nueva parte de la pendiente y la reemplaza, así que nunca hay que aprobar dos. 
 los criterios después de una propuesta, esa propuesta ya no se puede aprobar (pisaría la
 edición) y la pantalla ofrece volver a leer el proyecto.
 
+## Lo que escribe el equipo
+
+Un administrador también puede escribir o corregir los criterios a mano en `/criterios/<linea>`, sin leer
+un proyecto. Sirve para lo que se decide en una reunión. Valen desde el siguiente mensaje o corrida, sin
+deploy, pero no cambian lo que ya está hecho. Los de cada entorno son independientes.
+
+- Cada viñeta dice su fuente: quién lo dijo y cuándo, o «criterio de trabajo del equipo» si nadie de
+  la firma lo ha confirmado.
+- Si vale para una parte de la línea, la viñeta lo dice («En dotación de mobiliario escolar…»), porque
+  llega a todos los proyectos de la línea.
+- Una sección vacía se borra: el texto va completo a los agentes.
+
+Así se cargaron en Educación pública los de dotación de mobiliario de la reunión del 21 de diciembre
+de 2026: sedes completas, sin mezclar mobiliario viejo y nuevo, solo sedes en funcionamiento, y las de
+concepto distinto entre fuentes aparte, por confirmar con la Secretaría de Educación.
+
 ## Quién los recibe
 
 Las corridas los leen al empezar, junto con las preferencias del equipo

@@ -332,7 +332,8 @@ del mensaje: una etiqueta corta para el botón y el mensaje completo que se le m
 muestran bajo su última respuesta y, al tocarlas, van por `escribirAHugo` como si se hubieran
 escrito, sin borrar lo que haya en el compositor. Antes de que haya una idea, una opción puede llevar
 `accion: "idear"`: al tocarla se lanza la ideación con su mensaje como indicaciones. Un ajuste no
-lleva opciones. `limpiarOpciones`
+lleva opciones. Con la idea en revisión se descarta la que la da por aprobada (`daPorAprobada`), porque al
+tocarla el equipo se lo afirmaría a Hugo. `limpiarOpciones`
 descarta las vacías, las repetidas y las que no caben en un botón o en un mensaje.
 
 Al contestar, Hugo relee completos los 40 mensajes más recientes de su hilo, con lo que cambió en la ficha y

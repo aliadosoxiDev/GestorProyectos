@@ -120,6 +120,7 @@ se crea con su primer documento.
 - [2026-12 Al crear un proyecto, Hugo dijo que no tenía acceso a la carpeta de Drive: la entrevista no podía abrir archivos](incidentes/2026-12-entrevista-sin-acceso-a-los-archivos.md)
 - [2026-12 En el chat de Ideación, Hugo recibió un correo cortado, no vio la carpeta de Drive y cruzó mal dos cuadros](incidentes/2026-12-mensaje-cortado-y-cruce-a-ojo-en-ideacion.md)
 - [2026-12 El validador de ideas daba por buenas cifras y fuentes que nadie había comprobado](incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md)
+- [2026-12 Al armar el presupuesto con DeepSeek, algunos precios se perdían sin aviso y las cantidades por municipio salían mal](incidentes/2026-12-precios-perdidos-por-el-identificador.md)
 
 ### Archivo
 

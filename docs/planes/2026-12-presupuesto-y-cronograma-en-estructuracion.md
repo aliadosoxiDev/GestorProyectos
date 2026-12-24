@@ -162,3 +162,17 @@ Reglas:
 - Los porcentajes de la estructura de costos cuando el manual de la modalidad no los fija.
 - Si un precio `calculado` puede ir a radicación o siempre necesita cotización o certificado.
 - Si pasar a evaluación exige un presupuesto sin partidas pendientes o solo lo advierte.
+- Por qué el equipo cotiza la dotación en la región del departamento y no en la Nacional, si el ministerio
+  lo exige y si las estampillas del 8,5 % aplican en Obras por Impuestos.
+- Qué ítem del acuerdo marco sirve para guardar portátiles. El equipo usó el 160 y el 152, y el catálogo no
+  tiene un gabinete de carga.
+
+## Pendiente de la reunión del 21 de diciembre
+
+La dotación ya se cotiza con la cuenta del simulador (ver
+[Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#en-el-presupuesto)). Falta:
+
+1. Viáticos y desplazamientos de gerencia e interventoría a todos los municipios. El campo existe, pero Hugo
+   no busca ni calcula el valor. Sin una tarifa con fuente, queda por confirmar.
+2. La matriz de riesgos que sustenta el rubro contingente (Anexo 7).
+3. Que el equipo elija la región del simulador en cada proyecto y se respete al volver a armar.

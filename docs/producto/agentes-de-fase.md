@@ -86,9 +86,8 @@ quedan fuera tanto del resumen como de la búsqueda.
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
   línea con sus variantes. Con cientos de archivos Hugo ve de qué está hecho el expediente y
   busca el dato en vez de abrir archivos por el nombre.
-- Una respuesta que cita un documento del expediente sin haber usado en el turno ninguna
-  herramienta del expediente lleva al final un aviso: contestó con el inventario y la cifra puede no
-  salir del documento (`avisoSinConsulta` en `proyectos/domain/citas-expediente.ts`).
+- Una respuesta que cita un documento del expediente que Hugo no abrió en el turno lleva al final un
+  aviso con su nombre: la cifra puede no salir de ahí (`avisoSinConsulta` en `proyectos/domain/citas-expediente.ts`).
 - `leerDocumentoExpediente` (`proyectos/server/leer-documento-expediente.ts`) acepta el nombre sin
   tildes, mayúsculas ni extensión. Si una parte del nombre coincide con varios documentos no abre
   ninguno: devuelve los candidatos.

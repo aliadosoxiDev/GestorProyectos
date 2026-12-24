@@ -33,9 +33,10 @@ consultado en el turno lleva un aviso** (`avisoSinConsulta` en
 `src/features/proyectos/domain/citas-expediente.ts`, aplicado en `responderEnFase` y en
 `responderEnHilo` de Ideación). Consultar un documento no respalda la cita de otro: cuenta como
 consultado el documento que nombra la salida de una herramienta del expediente (`titulo`,
-`documento`, `sinTablas`, `sinFilas`), no los `pendientes` ni los que no tienen texto. Si Hugo no
-consultó nada, el aviso es el general. Si consultó otros, nombra los que citó sin abrir. Consultar
-solo la biblioteca no cuenta. En Ideación no avisa de los documentos que ya son fuentes del perfil
+`documento`, `sinTablas`, `sinFilas`), no los `pendientes` ni los que no tienen texto. El aviso
+nombra los que citó sin abrir, para no poner en duda lo que sí salió de una herramienta, como una
+cotización. Consultar solo la biblioteca no cuenta. El catálogo que devolvió
+`consultar_acuerdo_marco` sí, aunque el equipo tenga una copia en el expediente. En Ideación no avisa de los documentos que ya son fuentes del perfil
 con que empezó el turno: esas cifras las coteja el validador (ver
 [producto/ideacion.md](../producto/ideacion.md)). `documentosCitados` reconoce el nombre entre
 corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su extensión.
@@ -136,6 +137,11 @@ Devuelve:
 - `sinCoincidencia`: filas de A que no aparecen en B, con las de la misma institución en `parecidas`.
 - `sinCoincidenciaEnA`: filas de B que no aparecen en A. Va siempre, porque Hugo pone cualquiera de
   los dos cuadros primero.
+
+Un libro puede tener otra hoja con columnas parecidas. Si alguna tabla del documento tiene las columnas
+pedidas con su nombre exacto, `tablasDelCuadro` deja fuera las que solo se parecen y las nombra en
+`tablasExcluidas`. Si ninguna lo tiene exacto, entran las parecidas. Existe porque en el seguimiento de la UNGRD la
+hoja del inventario de archivos tiene «Sedes vinculadas», y sus 149 filas se cruzaron como sedes.
 
 Si falta una columna, el error trae los encabezados y pide repetir la llamada. El cruce es por nombre:
 si los dos cuadros traen un código común (el DANE de la sede), Hugo tiene la instrucción de cruzar por
