@@ -51,11 +51,11 @@ describe("avisoSinConsulta", () => {
   const llamada = (toolName: string, output?: unknown) => ({ toolName, output });
 
   it("avisa solo si citó el expediente sin consultarlo", () => {
-    expect(avisoSinConsulta(inventada, [], documentos)).toBe(AVISO_SIN_CONSULTA);
+    expect(avisoSinConsulta(inventada, [], documentos)).toContain(documentos[0]);
     const calculo = llamada("calcularTablasExpediente", { documentos: [{ documento: documentos[0], tablas: [] }] });
     expect(avisoSinConsulta(inventada, [calculo], documentos)).toBeNull();
     // Consultar solo la biblioteca no cuenta como leer el expediente.
-    expect(avisoSinConsulta(inventada, [llamada("buscarEnReferencia")], documentos)).toBe(AVISO_SIN_CONSULTA);
+    expect(avisoSinConsulta(inventada, [llamada("buscarEnReferencia")], documentos)).toContain(documentos[0]);
     expect(avisoSinConsulta("Sin citas.", [], documentos)).toBeNull();
   });
 
@@ -81,6 +81,15 @@ describe("avisoSinConsulta", () => {
       expect(separarAvisoSinConsulta(`${inventada}\n\n${aviso}`)).toEqual({ respuesta: inventada, conAviso: true });
     }
     expect(separarAvisoSinConsulta(inventada)).toEqual({ respuesta: inventada, conAviso: false });
+  });
+
+  it("no avisa del catálogo que devolvió la consulta de precios", () => {
+    const catalogo = "Muebles/007.-catalogo-_dotacion_escolar_iii_gen_v7_0.xlsx";
+    const precios = llamada("consultar_acuerdo_marco", { url: "https://www.colombiacompra.gov.co/uploads/007.-catalogo-_dotacion_escolar_iii_gen_v7_0.xlsx" });
+    const cita = "Vale $ 1.684.551 [007.-catalogo-_dotacion_escolar_iii_gen_v7_0.xlsx].";
+    expect(avisoSinConsulta(cita, [precios], [catalogo])).toBeNull();
+    expect(avisoSinConsulta(cita, [], [catalogo])).toContain(catalogo);
+    expect(avisoSinConsulta(`${cita} ${inventada}`, [precios], [catalogo, ...documentos])).toContain(documentos[0]);
   });
 
   it("no avisa de los documentos que ya respaldan lo que Hugo tiene a la vista", () => {

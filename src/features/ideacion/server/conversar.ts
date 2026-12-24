@@ -29,7 +29,7 @@ import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-preci
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import { esRespuestaCortada } from "@/lib/ai/respuesta-cortada";
-import { limpiarOpciones, pideAprobar } from "@/features/conversaciones/conversacion";
+import { daPorAprobada, limpiarOpciones, pideAprobar } from "@/features/conversaciones/conversacion";
 import { textoHistoria, type VersionEnCadena } from "../conversacion";
 import { urlsEnTexto, type CambioPedido } from "../domain/edicion";
 import { textoDecisiones } from "../domain/preguntas";
@@ -346,7 +346,7 @@ export async function responderEnHilo({
 
   // El estado de la idea va al final, fuera del caché: puede cambiar entre turnos.
   const estado = editable
-    ? "La idea está en revisión: puedes cambiar la ficha con editarFicha."
+    ? "La idea está en revisión, todavía sin aprobar: puedes cambiar la ficha con editarFicha. Ninguna opción puede decir que ya está aprobada."
     : "La idea ya está aprobada: no cambies la ficha. Un cambio va como ajuste a otra versión.";
 
   // Dos puntos de caché: el contexto (igual en todos los turnos) y el último
@@ -452,7 +452,7 @@ export async function responderEnHilo({
       messages: [
         ...mensajes,
         ...(await trabajoTurno.responseMessages),
-        { role: "user", content: textoTrabajo ? PEDIDO_CIERRE : PEDIDO_RESPUESTA },
+        { role: "user", content: `${textoTrabajo ? PEDIDO_CIERRE : PEDIDO_RESPUESTA}\n\n${estado}` },
       ],
       toolChoice: "none",
       output: Output.object<CierreHilo | RespuestaHilo>({ schema: textoTrabajo ? cierreHiloSchema : respuestaHiloSchema }),
@@ -500,7 +500,7 @@ export async function responderEnHilo({
       tipo: ajuste ? "ajuste" : "respuesta",
       texto,
       ajuste,
-      opciones: limpiarOpciones(salida.opciones).filter((o) => !pideAprobar(o)),
+      opciones: limpiarOpciones(salida.opciones).filter((o) => !pideAprobar(o) && !(editable && daPorAprobada(o))),
       ficha: final.cambios.length > 0 || final.validacion ? { perfil: final.perfil, cambios: final.cambios } : null,
       validacion: final.validacion,
       perfilValidado: final.perfilValidado,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
-import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES, pideAprobar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
+import { conOpcionIdear, daPorAprobada, limpiarOpciones, MAX_OPCIONES, pideAprobar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
@@ -248,5 +248,15 @@ describe("opciones que lanzan algo", () => {
   it("reconoce una opción de aprobar, que Hugo no puede hacer", () => {
     expect(pideAprobar({ etiqueta: "Aprobar y pasar a Estructuración", mensaje: "Aprobamos la idea" })).toBe(true);
     expect(pideAprobar({ etiqueta: "Quitar la salvedad", mensaje: "Quita la salvedad" })).toBe(false);
+  });
+
+  it("reconoce una opción que da la idea por aprobada", () => {
+    const da = (mensaje: string) => daPorAprobada({ etiqueta: "Pasar a Estructuración", mensaje });
+    expect(da("La idea está aprobada y sin observaciones graves: ¿qué sigue para pasar a Estructuración?")).toBe(true);
+    expect(da("Ya aprobamos la idea, arma el presupuesto")).toBe(true);
+    expect(da("Con la idea aprobada, dime qué sigue")).toBe(true);
+    expect(da("¿Qué falta para aprobar la idea?")).toBe(false);
+    expect(da("La idea no está aprobada, dime qué falta")).toBe(false);
+    expect(da("Dime qué sigue cuando la idea esté aprobada")).toBe(false);
   });
 });

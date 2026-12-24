@@ -11,7 +11,7 @@ export const HERRAMIENTAS_EXPEDIENTE: ReadonlySet<string> = new Set([
   "ejecutarCodigo",
 ]);
 
-/** Lo que se agrega a una respuesta que cita documentos del expediente sin haberlos consultado en el turno. */
+/** El aviso de antes, que no nombraba los documentos. Sigue en mensajes guardados: `separarAvisoSinConsulta` lo reconoce. */
 export const AVISO_SIN_CONSULTA =
   "Respondí con el inventario del expediente, sin abrir los documentos en este turno. Si necesitas una cifra o un dato exacto, pídeme que lo verifique en el documento.";
 
@@ -117,6 +117,19 @@ export function documentosConsultados(llamadas: readonly Llamada[], documentos: 
 }
 
 /**
+ * El archivo que devolvió la consulta de precios del acuerdo marco. El equipo
+ * suele tener el mismo catálogo en el expediente: citarlo está respaldado.
+ */
+function catalogosConsultados(llamadas: readonly Llamada[]): Set<string> {
+  return new Set(
+    llamadas.flatMap(({ toolName, output }) => {
+      const url = toolName === "consultar_acuerdo_marco" && output && typeof output === "object" && "url" in output ? output.url : null;
+      return typeof url === "string" ? [normalizarNombre(url.split("/").at(-1)!)] : [];
+    }),
+  );
+}
+
+/**
  * Los documentos que la respuesta cita y que ninguna herramienta del
  * expediente devolvió en el turno, sin contar los `conocidos` (los que ya
  * respaldan el perfil o el dictamen que Hugo tiene a la vista). Consultar un
@@ -130,14 +143,17 @@ export function documentosSinRespaldo(
 ): string[] {
   const vistos = new Set<string>(conocidos.map((d) => normalizarNombre(sinExtension(d))));
   for (const l of llamadas) if (HERRAMIENTAS_EXPEDIENTE.has(l.toolName)) nombresEnSalida(l.output, "", vistos);
-  return documentosCitados(texto, documentos).filter((d) => !vistos.has(normalizarNombre(sinExtension(d))));
+  const catalogos = catalogosConsultados(llamadas);
+  return documentosCitados(texto, documentos).filter(
+    (d) => !vistos.has(normalizarNombre(sinExtension(d))) && !catalogos.has(normalizarNombre(d.split("/").at(-1)!)),
+  );
 }
 
 /**
  * El aviso que lleva una respuesta que cita documentos del expediente que no
  * consultó en el turno, o null. Consultar solo la biblioteca no cuenta como
- * leer el expediente. Si consultó otros documentos, el aviso nombra los que
- * citó sin abrir.
+ * leer el expediente. Nombra los que citó sin abrir, para no poner en duda lo
+ * que sí salió de una herramienta, como una cotización.
  */
 export function avisoSinConsulta(
   texto: string,
@@ -147,11 +163,10 @@ export function avisoSinConsulta(
 ): string | null {
   const sinRespaldo = documentosSinRespaldo(texto, llamadas, documentos, conocidos);
   if (!sinRespaldo.length) return null;
-  if (!llamadas.some((l) => HERRAMIENTAS_EXPEDIENTE.has(l.toolName))) return AVISO_SIN_CONSULTA;
   return `${INICIO_AVISO_PARCIAL} ${sinRespaldo.join(", ")}. Si necesitas una cifra exacta de ahí, pídeme que la verifique en el documento.`;
 }
 
-/** Cómo empieza el aviso cuando Hugo consultó el expediente pero citó otros documentos sin abrirlos. */
+/** Cómo empieza el aviso. */
 const INICIO_AVISO_PARCIAL = "Cité sin abrirlos en este turno:";
 
 /** La respuesta sin el aviso de `avisoSinConsulta` y si lo llevaba, para medirla. */

@@ -29,6 +29,13 @@ const MAX_ETIQUETA = 60;
 export const pideAprobar = ({ etiqueta }: OpcionHilo) => /^(aprobar|aprobamos|apruebo|aprueba)(?=\s|$)/i.test(etiqueta.trim());
 
 /**
+ * Una opción que da la idea por aprobada. Con la idea en revisión es falsa: al
+ * tocarla, el equipo se lo afirmaría a Hugo en su propio mensaje.
+ */
+export const daPorAprobada = ({ etiqueta, mensaje }: OpcionHilo) =>
+  /(?<!\bno )(?<!\bno se )\b(?:est[aá]|fue|qued[oó]|aprobamos|aprob[oó]|idea|ficha)(?: ya)?(?: (?:aprobada|la (?:idea|ficha)))(?![\p{L}])/iu.test(`${etiqueta}. ${mensaje}`);
+
+/**
  * Si Hugo le dice al equipo que pulse Idear y no dejó el botón, se agrega: sin
  * él, el equipo pegaba el texto en el chat y lo enviaba como mensaje.
  */
