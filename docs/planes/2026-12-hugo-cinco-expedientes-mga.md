@@ -4,6 +4,8 @@ Propuesta del 21 de diciembre de 2026. Empezaría por **reconstruir el recorrido
 
 El primer entregable sería una vista de revisión con dos casos de prueba. En Córdoba, Hugo debe poder explicar y comprobar una corrección de precio. En Segovia, debe mostrar una diferencia de cinco niños en una sede y pedir el soporte que permita resolverla. Ambos casos se pueden ensayar con archivos reducidos antes de cambiar el proceso de formulación.
 
+**Para retomar:** lo hecho está en [Avance](#avance-al-23-de-diciembre-de-2026), lo que sigue, en orden, en [Cómo retomar](#cómo-retomar) y lo que mostraron las pruebas con Qwen y DeepSeek en [Pruebas de Hugo](#pruebas-de-hugo).
+
 ## Alcance y uso de las fuentes
 
 Se revisaron los cinco BPIN de la carpeta externos. Se compararon los cinco PDF BPINMGA con una selección de documentos técnicos, presupuestos, hojas de cálculo, cadenas de valor, observaciones y respuestas. La carpeta propia de conectividad queda fuera de la muestra. Las referencias de página cuentan desde la primera hoja del PDF. Los importes son pesos colombianos. En Excel se consultaron valores guardados y fórmulas de total, sin recalcular los libros.
@@ -83,6 +85,10 @@ Si la población comparable fuera 67, el beneficio por periodo bajaría $30.281.
 - **Preguntas del evaluador.** El validador del documento técnico revisa la prosa con las preguntas
   del evaluador que el código no puede comprobar (ver [Qué preguntan los evaluadores](#qué-preguntan-los-evaluadores)).
 
+- **Participantes completos y sin compromisos inventados.** Salió de las pruebas con Hugo. La
+  coherencia dice si falta la entidad territorial, el ministerio, la ART o el DNP y si algo quedó por
+  confirmar.
+
 **Pendiente en la MGA**
 
 - **Contrastar dos casos.** Las cinco son de costo-beneficio y sin costo de operación. Falta una MGA
@@ -120,6 +126,94 @@ viabilidad con preguntas casi fijas. Lo que más se repite en los cinco:
 Tres reglas que parecían claras no se programaron, porque una MGA aprobada las contradice: que el
 déficit baje a cero con el proyecto, que dos bienes no repitan la misma demanda y que el gravamen
 nunca vaya como actividad.
+
+## Qué trae cada MGA, campo por campo
+
+Leídas completas las cinco, salvo parte del estudio de necesidades y de la cadena de valor del Eje.
+
+| Campo | Lo que traen |
+|---|---|
+| Participantes | De 6 a 12, siempre con interés y contribución: ART, DNP, ministerio, municipio, departamento, contribuyente y comunidad. San Rafael nombra al contribuyente real después de una observación |
+| Indicador del objetivo general | En las cinco, con meta, tipo de fuente y fuente de verificación. El Eje trae nueve |
+| Indicador de gestión | 9900G054 informes de interventoría realizados (Córdoba, 8). 1100G073 informes de seguimiento de las interventorías (San Rafael, 10). 0600G136 informes de interventoría revisados (Segovia, 8). 9900G019 convenios suscritos (Santa Rosa, 1). 0700G042 y 0700G028 (Eje) |
+| Riesgos | En los tres niveles: objetivo general, producto y actividad |
+| Supuestos | Uno por riesgo y redactado en positivo en Córdoba, Santa Rosa y San Rafael. El Eje y Segovia copiaron la mitigación, y esa práctica no se imita |
+| Población | Las características suman la población objetivo en cada clasificación |
+| Localización | Análisis técnico, factores de la lista cerrada y coordenadas por sitio, en grados o en MAGNA-SIRGAS origen nacional |
+| Evaluación | Costos evitados a las familias o en vehículos. RPC de 0,80, y 0,77 en maquinaria |
+
+El modelo solo recibe coordenadas en grados decimales. Las que vengan en MAGNA-SIRGAS hay que
+convertirlas antes.
+
+**Errores que llegaron a la versión final.** Muestran qué conviene comprobar en código:
+
+- El problema central del Eje dice Pensilvania donde el resto del documento dice Palestina.
+- La latitud de Segovia es 715,1798812. Una sede de Córdoba tiene longitud -71,95, dentro del
+  rango de Colombia pero lejos de Córdoba: la comprobación actual no la detecta.
+- San Rafael usa 354.600 y 365.400 vehículos para el mismo beneficio.
+- Segovia da 25, 42, 67 y 72 niños según la sección, y escribe la magnitud como meta.
+
+## Pruebas de Hugo
+
+El 23 de diciembre se probó en local con un proyecto inventado: un modelo MGA anterior, sin los campos
+nuevos y sin expediente. Los datos de prueba se borraron.
+
+- **Panel, en el navegador.** Abre un modelo anterior sin errores y guarda los campos nuevos. El aviso
+  de error salía fuera de la pantalla y ahora queda fijo.
+- **Qwen, desde el chat de la app.** Tres turnos, con el guardado incluido.
+- **DeepSeek V4.1 en DeepInfra, sin pasar por la app.** 26 corridas del agente, sin guardar. Con el
+  pedido detallado tardó de 13 a 21 segundos, y con «Resuelve lo que marca la coherencia», de 28 a 47.
+
+| Lo que hizo Hugo | Modelo | Qué se cambió |
+|---|---|---|
+| Dio por completos los participantes con solo el contribuyente | Qwen | La coherencia nombra los que faltan |
+| Escribió «Agencia Renovatoria de Territorios» | Qwen | Los nombres oficiales van en la observación y en las instrucciones |
+| Atribuyó compromisos sin fuente: asumir sobrecostos, poner contrapartida | DeepSeek | Los deja por confirmar, y la coherencia lo avisa. No se repitió en 21 corridas |
+| Marcó factores de localización sin sustento | DeepSeek | Solo los que algo del proyecto muestra |
+| Usó como código de gestión el 000000531, que en la biblioteca es de una actividad de otro catálogo | DeepSeek | Se rechaza lo que no tenga la forma 9900G054 |
+| Copió los ids con corchetes y la operación falló | DeepSeek | Se quitan antes de aplicar |
+
+**Lo que sigue impreciso.** El papel general de cada entidad cambia entre corridas: a veces la alcaldía
+presenta el proyecto, cuando lo presenta el contribuyente con Aliados Oxi, y la viabilidad la dan el
+ministerio, la ART o el DNP según la corrida.
+
+**Cómo repetirla.** Sembrar en la base local un proyecto en Formulación con el modelo de
+`test/fixtures/modelo-mga.ts` sin los campos nuevos, y borrarlo al terminar. Después se arma el turno
+como en `scripts/evaluar-chat.ts`, con dos diferencias: se guarda el registro de ediciones para leer
+`ediciones.modelo(proyectoId)` y revisarlo con `revisarCoherencia`, y se pasa un autor a
+`herramientasProyecto` para que lo dicho por el equipo quede confirmado. `pnpm eval:chat` solo califica
+el texto de la respuesta y no ve cómo quedó el modelo. Para usar DeepSeek sin cambiar `.env.local`, el
+proveedor va después de `con-entorno.ts`, que pisa las variables anteriores:
+
+```bash
+tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra tsx --conditions=react-server <script>
+```
+
+El script de esta prueba no quedó en el repositorio. Si se va a repetir, conviene agregarlo como un
+eval del modelo MGA.
+
+## Cómo retomar
+
+En este orden:
+
+1. **Papel de cada entidad.** Pedirle a Paula una frase oficial para la entidad territorial, el
+   contribuyente, el ministerio, la ART y el DNP, y dejarla fija en código. Está listo cuando Hugo
+   escribe lo mismo en todas las corridas.
+2. **Excel de la MGA y documento técnico con un proyecto real.** Los campos nuevos solo están
+   cubiertos por pruebas automáticas. Generar los dos y revisar las hojas Objetivos, Localización,
+   Análisis técnico y Participantes contra el modelo. Tampoco se ha corrido el validador con las
+   preguntas del evaluador.
+3. **Vigencia de las cotizaciones.** Guardar hasta cuándo vale cada oferta y avisar si vence antes de
+   radicar.
+4. **Una cifra en varios anexos.** Entrega 2 del [plan](#plan-de-entrega). Es la de mayor efecto y la
+   más grande. El caso para empezar es el de 25 y 30 niños de Segovia.
+5. **Catálogo de indicadores de gestión.** Cargarlo a la base desde el documento de la biblioteca para
+   comprobar que el código existe y que Hugo lo pueda buscar.
+6. **Respuesta a observaciones punto por punto**, con el documento y la página de cada corrección.
+   Entrega 5 del plan.
+
+También faltan las dudas para Paula de [Qué subir a la biblioteca](#qué-subir-a-la-biblioteca), y subir
+esos documentos.
 
 ## Qué subir a la biblioteca
 
