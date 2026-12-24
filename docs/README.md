@@ -101,7 +101,6 @@ se crea con su primer documento.
 - [2026-12 Revisión de la estructura: OxI, OxI-R y MGA, con plan por prioridades](planes/2026-12-revision-estructura-oxi-mga.md)
 - [2026-12 Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local](planes/2026-12-hugo-ejecuta-codigo.md)
 - [2026-12 Hugo en expedientes grandes: respaldo de lo que afirma, datos estructurados y memoria](planes/2026-12-hugo-en-expedientes-grandes.md)
-- [2026-12 Separar el expediente de la feature `proyectos`](planes/2026-12-separar-expediente-de-proyectos.md)
 
 ### Incidentes
 
@@ -128,3 +127,4 @@ se crea con su primer documento.
 - [2026-12 Investigación, evidencias y precios en Hugo](archivo/2026-12-investigacion-y-precios.md)
 - [2026-12 Expediente que no cabe en una llamada: priorizar y descartar la referencia](archivo/2026-12-expediente-que-no-cabe.md)
 - [2026-12 Expediente sincronizado desde Google Drive](archivo/2026-12-expediente-desde-google-drive.md)
+- [2026-12 Separar el expediente de la feature `proyectos`](archivo/2026-12-separar-expediente-de-proyectos.md)

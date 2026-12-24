@@ -1,6 +1,10 @@
 # Separar el expediente de la feature `proyectos`
 
-**Estado:** en curso.
+**Estado:** hecho el 2026-12-23 en seis commits. Falta la prueba manual con sesión iniciada.
+
+Diferencias con lo planeado: `indexar-texto.ts` se movió con `data/` porque dos de sus tests lo usan,
+`lector-expediente` y `modal-expediente-borrador` pasaron a la carpeta del asistente, y también se quitó
+la dependencia de `chat` con `radicacion`, que ya no se usaba.
 
 ## Por qué
 

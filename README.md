@@ -23,6 +23,7 @@ src/
   db/
     index.ts                Cliente Drizzle
     expediente.ts           Consultas del expediente vigente que comparten los `data/` de varias features
+    proyecto-existe.ts      La consultan las acciones de `proyectos/` y de `expediente/`
     schema/                 Un archivo por entidad + relaciones.ts; index.ts los reúne
   features/<nombre>/
     actions.ts              Server Actions ("use server"): validan sesión y entrada, orquestan
@@ -70,6 +71,11 @@ Ideación en `mensajes_hilo`, atados a una versión de la idea (`ideacion/mensaj
 y los de Estructuración y Formulación en `mensajes_fase` (`agentes/mensajes.ts`). Las
 operaciones de edición y revisión de una idea, y los hallazgos que se suman a su informe,
 siguen en `ideacion/`.
+
+`src/features/expediente/` reúne los documentos de cada proyecto: versiones, texto extraído, índice
+de búsqueda, las herramientas con que los agentes los leen y la carpeta de Google Drive. No depende
+de `proyectos/`, que es la que lo usa. El asistente de creación se queda en `proyectos/` aunque lea
+archivos, porque llena el formulario antes de que exista un expediente.
 
 `src/features/catalogos/` reúne las listas fijas de la normativa y del territorio: modalidades,
 opciones de vinculación, fases, líneas de inversión, tipologías, tipos de intervención, orígenes,

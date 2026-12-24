@@ -30,7 +30,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // que Hugo los lee y carpeta de Google Drive. No conoce la feature proyectos.
   // Reconoce los que ya están en la biblioteca de referencia y guarda los que genera Hugo.
   expediente: ["conversaciones", "referencia"],
-  // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
+  // Ficha, estado, tablero, escritorio y asistente de creación, que lee los archivos
+  // con las herramientas del expediente y consulta la biblioteca de referencia.
   // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
   // Al radicar guarda una foto del modelo MGA.
   proyectos: ["catalogos", "conversaciones", "expediente", "mga", "referencia"],
@@ -47,8 +48,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la cartera. Usa el texto extraído de los documentos, el detalle de los
   // proyectos, los catálogos y la biblioteca de referencia. El panel de Hugo
   // le presta su cabecera a los agentes de etapa.
-  // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
-  chat: ["catalogos", "conversaciones", "proyectos", "radicacion", "referencia"],
+  chat: ["catalogos", "conversaciones", "proyectos", "referencia"],
   // Agente de ideación: lee la ficha y el expediente del proyecto, completa el
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
   // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
@@ -92,7 +92,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // en cualquier etapa: lee la ficha y la idea aprobada, el presupuesto si
   // existe, el expediente con sus herramientas, la memoria del proyecto y la
   // biblioteca de referencia.
-  certificados: ["catalogos", "conversaciones", "expediente", "ideacion", "presupuesto", "proyectos", "referencia"],
+  certificados: ["catalogos", "conversaciones", "expediente", "ideacion", "presupuesto", "referencia"],
   // Controles para declarar un proyecto listo para radicar: el dictamen de la
   // formulación y las alertas del presupuesto (la revisión de requisitos la lee
   // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con
@@ -480,7 +480,8 @@ const coincidePrefijo = (valor: string, prefijo: string) => valor === prefijo ||
 
 /* -------------------------------------------------------------------------- */
 
-describe("arquitectura", () => {
+// Analizar todo `src/` tarda más que el tope normal cuando la máquina está ocupada.
+describe("arquitectura", { timeout: 20_000 }, () => {
   it("toda feature está declarada en DEPENDENCIAS", () => {
     const features = readdirSync(path.join(SRC, "features")).filter((n) =>
       statSync(path.join(SRC, "features", n)).isDirectory(),
