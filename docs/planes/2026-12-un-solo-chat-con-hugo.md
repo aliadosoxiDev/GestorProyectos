@@ -4,7 +4,7 @@ Propuesta del 24 de diciembre de 2026. Desarrolla la fase E3 de
 [Escritorio del proyecto](2026-12-escritorio-del-proyecto.md) y completa la C5 de
 [Hugo conversacional](2026-12-hugo-conversacional.md), que juntó Consultas, Estructuración y
 Formulación pero dejó aparte el hilo del ideador. La fase U1 está hecha y falta probarla con el equipo.
-U2 y U3 no están implementadas.
+De U2 está hecha la primera parte. U3 no está implementada.
 
 ## Meta
 
@@ -89,6 +89,12 @@ actualiza y volver a Ideación no esconde mensajes.
 **Después de U1 se prueba** con dos o tres personas del equipo en un proyecto real, antes de U2.
 
 ## Fase U2: un solo motor
+
+Va en dos partes. **La primera está hecha**: Ideación contesta con `responderEnFase`, sin la segunda
+llamada, y el ajuste, las opciones y los hallazgos salen de herramientas
+(`features/agentes/server/conversar-idea.ts`). Los mensajes, los eventos y la pantalla no cambiaron. Con
+DeepSeek acertó 27 de 27 decisiones (el motor anterior, 26 de 27) y 18 de 18 datos, igual que antes.
+Falta la segunda: lo de esta lista que toca la base, las tarjetas y la pantalla.
 
 - Migración: `mensajes_fase` gana `ideacion_id`, opcional. Los mensajes nuevos de Ideación se escriben
   ahí y los viejos se siguen leyendo de `mensajes_hilo`.

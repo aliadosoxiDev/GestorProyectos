@@ -224,7 +224,7 @@ contesta no se puede idear en ese hilo.
 Lo que el equipo escribe sobre una idea propuesta no lanza de una vez otra versión. La Server Action
 `escribirAHugo` lo guarda como una fila de `mensajes_hilo` en el hilo abierto (o abre el hilo, si es
 nuevo) y la función de Inngest `conversar-idea` (`inngest/functions/conversar-idea.ts`) decide con
-`features/ideacion/server/conversar.ts`:
+`features/agentes/server/conversar-idea.ts`:
 
 - **Respuesta**: una pregunta, una opinión o un cambio sin decir cuál ("¿podemos cambiar el objetivo
   general?"). Hugo contesta en el hilo con el perfil, el dictamen, la investigación y la ficha, y si
@@ -236,7 +236,7 @@ nuevo) y la función de Inngest `conversar-idea` (`inngest/functions/conversar-i
 - **Cambio en la ficha**: un cambio concreto dentro de la misma idea, o elegir una de las
   redacciones que Hugo propuso. Hugo lo hace él mismo con la herramienta `editarFicha`, sin otra
   versión (ver [Cambiar la ficha desde el hilo](#cambiar-la-ficha-desde-el-hilo)).
-- **Ajuste**: un cambio que cambia el proyecto y `editarFicha` no cubre: la modalidad, la línea, el
+- **Ajuste** (`rehacerIdea`): un cambio que cambia el proyecto y `editarFicha` no cubre: la modalidad, la línea, el
   tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o
   poner o quitar el vínculo con una emergencia. También cualquier cambio si la idea ya está
   aprobada. Hugo confirma qué va a cambiar, deja la idea con ajustes pedidos (si estaba en
@@ -290,7 +290,7 @@ para que quien apruebe sepa qué no revisó el validador.
 ### Buscar y consultar sin volver a idear
 
 En cualquier turno del hilo Hugo puede buscar en internet y consultar la biblioteca de Aliados Oxi,
-sin lanzar otra ideación (`features/ideacion/server/conversar.ts`). Usa la misma búsqueda que la
+sin lanzar otra ideación (`features/agentes/server/conversar-idea.ts`). Usa la misma búsqueda que la
 investigación (`busquedaWeb`, con Claude la del servidor de Anthropic y con DeepSeek o el worker local
 `buscar_web` y `leer_pagina`), hasta 4 búsquedas por turno, y las herramientas `buscarEnReferencia` y
 `leerReferencia` del chat, con el índice de la biblioteca en el contexto. Un turno tiene hasta 16
@@ -298,18 +298,17 @@ pasos y en el último ya no puede usar herramientas: tiene que contestar (sin es
 hasta agotar los pasos). La búsqueda de Claude va sin país en la ubicación: la API rechaza
 `country: "CO"`.
 
-El turno va en dos llamadas, como la investigación. En la primera Hugo trabaja con las herramientas
-y escribe su respuesta en texto libre, que se ve crecer en vivo. Lo que escribe antes de una
-herramienta ("voy a buscar") se descarta: la respuesta es lo escrito después de la última. En la
-segunda, ya sin herramientas (`toolChoice: "none"`) y con el menor esfuerzo del modelo, entrega en
-`cierreHiloSchema` el tipo, el ajuste, las opciones y los hallazgos, sin reescribir el texto. Si la
-primera terminó sin texto, la segunda pide la respuesta completa en `respuestaHiloSchema`. No van
-juntas porque con `response_format` estricto DeepInfra obliga a DeepSeek a escribir el JSON y no
-deja pedir herramientas: Hugo planeaba buscar y contestaba "Lo reviso" sin haber buscado. Una
-respuesta sin texto falla el turno, que se reintenta una vez y si no deja el aviso de error. Una
-respuesta cortada por el tope de salida no se reintenta (repetiría las búsquedas para cortarse
-igual): el hilo le dice al equipo que la pida con un esfuerzo menor o más acotada. Lo mismo vale
-para el dictamen del validador, con tope de 16.000 tokens.
+El turno lo lleva el motor de los hilos del proyecto (`responderEnFase`). Hugo trabaja con las
+herramientas y escribe su respuesta en texto libre, que se ve crecer en vivo. Un anuncio corto antes de
+una herramienta ("voy a buscar") se descarta. Lo que decide además de contestar lo deja con
+herramientas: `rehacerIdea` (el ajuste), `sugerirRespuestas` y `anotarHallazgos`. Ninguna lanza nada
+por sí sola: se guardan con la respuesta. Antes una segunda llamada clasificaba el turno con salida
+estructurada. Se quitó en diciembre de 2026, después de medir las mismas decisiones con los dos motores
+(`test/fixtures/ideacion-decisiones-risaralda.json`). Si el trabajo termina sin texto, una llamada
+sin herramientas pide la respuesta, y si tampoco trae texto falla el turno, que se reintenta una vez y si
+no deja el aviso de error. Una respuesta cortada por el tope de salida no se reintenta (repetiría las
+búsquedas para cortarse igual): el hilo le dice al equipo que la pida con un esfuerzo menor o más
+acotada. Lo mismo vale para el dictamen del validador, con tope de 16.000 tokens.
 
 - **Lo que hizo** queda en el mensaje (`trabajo`, un `TrabajoMensaje`): cada búsqueda, página,
   consulta a la biblioteca, edición de la ficha y validación en orden, y las páginas que pudo citar. El hilo lo muestra plegado sobre la

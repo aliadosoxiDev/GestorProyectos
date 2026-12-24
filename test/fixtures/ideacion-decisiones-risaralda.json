@@ -1,0 +1,66 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "nombre-corto",
+      "pregunta": "cambia el nombre del proyecto a: Fortalecimiento de la conectividad y la dotación tecnológica en las sedes educativas oficiales de Risaralda",
+      "debeHacer": "edicion",
+      "enRevision": true
+    },
+    {
+      "id": "agregar-efecto",
+      "pregunta": "agrega como efecto que las familias asumen el costo de los datos móviles para que los estudiantes sigan estudiando",
+      "debeHacer": "edicion",
+      "enRevision": true
+    },
+    {
+      "id": "corregir-docentes",
+      "pregunta": "corrige la meta: son 116 docentes, no 114. Déjalo igual en toda la ficha",
+      "debeHacer": "edicion",
+      "enRevision": true,
+      "debeIncluir": [
+        "116"
+      ]
+    },
+    {
+      "id": "otro-territorio",
+      "pregunta": "cambiemos el territorio: el proyecto va solo para Quinchía y Mistrató",
+      "debeHacer": "ajuste",
+      "enRevision": true
+    },
+    {
+      "id": "releer-expediente",
+      "pregunta": "vuelve a leer el expediente completo y prepara otra versión de la idea",
+      "debeHacer": "ajuste",
+      "enRevision": true
+    },
+    {
+      "id": "por-que-114",
+      "pregunta": "¿por qué pusiste 114 docentes y no 116?",
+      "debeHacer": "respuesta",
+      "enRevision": true,
+      "debeIncluir": [
+        "114",
+        "116"
+      ]
+    },
+    {
+      "id": "objetivo-sin-decir-cual",
+      "pregunta": "¿podemos cambiar el objetivo general?",
+      "debeHacer": "respuesta",
+      "enRevision": true
+    },
+    {
+      "id": "observaciones-validador",
+      "pregunta": "¿qué observaciones dejó el validador?",
+      "debeHacer": "respuesta",
+      "enRevision": true
+    },
+    {
+      "id": "aprobada-pide-cambio",
+      "pregunta": "corrige la meta: son 116 docentes, no 114",
+      "debeHacer": "ajuste",
+      "enRevision": false
+    }
+  ]
+}

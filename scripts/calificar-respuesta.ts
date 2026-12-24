@@ -22,6 +22,10 @@ export const casosChat = z.object({
         alInicio: z.array(esperado).default([]),
         /** Lo que delata un error conocido, como "en blanco" para tablas que sí tienen datos. */
         noDebeIncluir: z.array(z.string().min(1)).default([]),
+        /** En Ideación, qué debe hacer Hugo: solo contestar, cambiar la ficha o rehacer la idea. */
+        debeHacer: z.enum(["respuesta", "edicion", "ajuste"]).optional(),
+        /** En Ideación, mide como si la idea siguiera en revisión aunque ya esté aprobada. No cambia nada guardado. */
+        enRevision: z.boolean().default(false),
         /** Qué se quiere medir y de dónde sale la respuesta correcta, para quien lea el reporte. */
         nota: z.string().optional(),
       }),
@@ -66,11 +70,13 @@ const ausentes = (texto: string, esperados: PreguntaChat["debeIncluir"]) =>
 
 export function calificar(
   respuesta: string,
-  pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir"> & Partial<Pick<PreguntaChat, "alInicio">>,
+  pregunta: Pick<PreguntaChat, "debeIncluir" | "noDebeIncluir"> & Partial<Pick<PreguntaChat, "alInicio" | "debeHacer">>,
+  hecho?: PreguntaChat["debeHacer"],
 ): Calificacion {
   const faltantes = [
     ...ausentes(respuesta, pregunta.debeIncluir),
     ...ausentes(respuesta.slice(0, INICIO_RESPUESTA), pregunta.alInicio ?? []).map((f) => `al inicio: ${f}`),
+    ...(pregunta.debeHacer && pregunta.debeHacer !== hecho ? [`hacer ${pregunta.debeHacer} (hizo ${hecho ?? "nada"})`] : []),
   ];
   const sobrantes = pregunta.noDebeIncluir.filter((p) => contieneTermino(respuesta, p));
   return { correcta: faltantes.length === 0 && sobrantes.length === 0, faltantes, sobrantes };

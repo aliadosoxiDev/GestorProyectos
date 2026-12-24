@@ -75,6 +75,27 @@ ${REGLA_BREVEDAD}
 
 Escribe en español de Colombia, ágil, propositivo, breve y directo, como un colega. Puedes usar Markdown sencillo (negritas, listas y tablas). Tu último mensaje del turno es la respuesta que lee el equipo, tal cual.`;
 
+/** Las herramientas que acompañan la respuesta: lo que Hugo escribió antes de llamarlas es para el equipo, aunque sea corto. */
+const ACOMPANAN: ReadonlySet<string> = new Set(["sugerirRespuestas", "anotarHallazgos"]);
+
+/** Las mismas herramientas, que además avisan cada llamada con su resultado apenas termina. */
+function avisando(herramientas: ToolSet, avisar: (llamada: LlamadaHerramienta) => void): ToolSet {
+  return Object.fromEntries(
+    Object.entries(herramientas).map(([toolName, h]) => {
+      const ejecutar = h.execute;
+      if (!ejecutar) return [toolName, h];
+      return [toolName, {
+        ...h,
+        execute: async (...args: Parameters<typeof ejecutar>) => {
+          const output = await ejecutar(...args);
+          avisar({ toolName, input: args[0], output });
+          return output;
+        },
+      }];
+    }),
+  ) as ToolSet;
+}
+
 /** Lo que Hugo deja hecho en un turno: su respuesta, lo que buscó, las respuestas sugeridas y la acción, si dejó una. */
 export type SalidaFase = {
   texto: string;
@@ -126,9 +147,9 @@ export function registroAccion() {
 }
 
 /**
- * Contesta el último mensaje del equipo en un hilo de Estructuración o
- * Formulación. El agente del proyecto pone sus instrucciones, su contexto y
- * sus herramientas, las mismas en los hilos de las dos etapas. El motor pone lo común: internet, biblioteca, cuentas,
+ * Contesta el último mensaje del equipo en un hilo de cualquier etapa. El
+ * agente del proyecto (o el de la idea, en `conversar-idea.ts`) pone sus instrucciones, su contexto y
+ * sus herramientas. El motor pone lo común: internet, biblioteca, cuentas,
  * respuestas sugeridas, la respuesta en vivo y el corte si el equipo la detiene.
  */
 export async function responderEnFase({
@@ -141,12 +162,14 @@ export async function responderEnFase({
   accion,
   historial,
   documentos = [],
+  conocidos = [],
   expediente,
   puedeIdear = false,
   eleccion,
   pantalla = "",
   alEscribir,
   alTrabajar,
+  alLlamar,
   abortSignal,
 }: {
   /** La etapa en que está el proyecto: nombra la traza. En Ideación, una pregunta de antes de idear. */
@@ -157,14 +180,16 @@ export async function responderEnFase({
   instrucciones: string;
   /** El proyecto como lo lee Hugo, con lo de la etapa del hilo primero. */
   contexto: string;
-  /** Las herramientas sobre el proyecto (leer el expediente, cambiar en su sitio, lanzar o proponer acciones). */
-  herramientas: ToolSet;
+  /** Las herramientas sobre el proyecto (leer el expediente, cambiar en su sitio, lanzar o proponer acciones). Como función, reciben las páginas consultadas hasta ese momento del turno. */
+  herramientas: ToolSet | ((turno: { paginas: () => ReadonlyMap<string, string | null> }) => ToolSet);
   /** Dónde anotan las herramientas de acción lo que Hugo dejó listo. */
   accion: () => AccionMensajeFase | null;
   /** Lo que se habló en el hilo hasta el mensaje que contesta. */
   historial: { de: MensajeFase["de"]; texto: string }[];
   /** Los nombres de los documentos del expediente: una respuesta que cita uno sin haberlo consultado lleva un aviso. */
   documentos?: readonly string[];
+  /** Documentos que puede citar sin abrirlos en este turno: los que ya respaldan la idea. */
+  conocidos?: readonly string[];
   /** Los documentos con sus archivos, para ejecutar código sobre ellos. Sin él, Hugo no tiene ejecutarCodigo. */
   expediente?: readonly DocumentoConMetadatos[];
   /** Todavía no hay idea: una respuesta sugerida puede lanzar la ideación. */
@@ -176,6 +201,8 @@ export async function responderEnFase({
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe lo que Hugo lleva hecho, como frases, cada vez que pide una herramienta. */
   alTrabajar?: (pasos: string[]) => Promise<void>;
+  /** Recibe cada llamada con su resultado apenas termina, mientras el turno sigue. */
+  alLlamar?: (llamada: LlamadaHerramienta) => void;
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
   const [elegido, memoria] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId)]);
@@ -210,6 +237,15 @@ export async function responderEnFase({
   const descargas = documentosDelTurno({ proyectoId: proyecto.id });
   // Piloto: en los hilos de Ideación y Estructuración, y solo donde haya Docker con la imagen.
   const conCodigo = fase !== "formulacion" && expediente && hayEjecutorCodigo();
+  const propias =
+    typeof herramientas === "function"
+      ? herramientas({
+          paginas: () => {
+            anotarPaginas();
+            return paginas;
+          },
+        })
+      : herramientas;
   const todas: ToolSet = {
     ...descargas.herramientas,
     buscarHilos: memoria.buscarHilos,
@@ -221,7 +257,7 @@ export async function responderEnFase({
     ...herramientaQueFalta(proyecto.id),
     ...herramientaDrive(proyecto.id),
     ...herramientaSimulador({ proyectoId: proyecto.id, agregarDescargas: descargas.agregarDescargas }),
-    ...herramientas,
+    ...propias,
     ...(conCodigo && {
       ejecutarCodigo: herramientaCodigo({ proyectoId: proyecto.id, documentos: expediente, agregarDescargas: descargas.agregarDescargas }),
     }),
@@ -246,7 +282,7 @@ export async function responderEnFase({
     const comunes = {
       model: elegido.modelo,
       instructions: `${instrucciones}\n\n${REGLAS_COMUNES}\n\n${REGLAS_MEMORIA}\n\n${REGLAS_DOCUMENTOS}\n\n${REGLA_SIMULADOR}${conCodigo ? `\n\n${REGLA_CODIGO}` : ""}`,
-      tools: todas,
+      tools: alLlamar ? avisando(todas, alLlamar) : todas,
       abortSignal,
       maxOutputTokens: MAX_SALIDA_CON_DOCUMENTOS[elegido.esfuerzo],
       reasoning: elegido.esfuerzo,
@@ -266,7 +302,7 @@ export async function responderEnFase({
     const enCurso: LlamadaHerramienta[] = [];
     // La respuesta al equipo: lo que escribe antes de una herramienta se
     // descarta si es un anuncio ("voy a buscar") y se conserva si ya contesta.
-    // Sugerir respuestas suele ir al final: lo escrito antes se conserva siempre.
+    // Las de `ACOMPANAN` suelen ir al final: lo escrito antes se conserva siempre.
     const respuesta = respuestaDelTurno();
     const turno = streamText({
       ...comunes,
@@ -283,7 +319,7 @@ export async function responderEnFase({
           return;
         }
         if (chunk.type !== "tool-call") return;
-        if (chunk.toolName === "sugerirRespuestas") {
+        if (ACOMPANAN.has(chunk.toolName)) {
           respuesta.acompanar();
           return;
         }
@@ -342,7 +378,7 @@ export async function responderEnFase({
     const pasos = await turno.steps;
     const llamadas = pasos.flatMap(llamadasDelPaso);
     // Hugo ve el inventario del expediente, no su texto: una cita sin consultarlo no salió del documento.
-    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos) : null;
+    const aviso = texto ? avisoSinConsulta(texto, llamadas, documentos, conocidos) : null;
     if (aviso) texto = `${texto}\n\n${aviso}`;
     texto = descargas.conDescargas(texto);
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.

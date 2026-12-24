@@ -73,53 +73,6 @@ export const deshacerEdicionSchema = z.object({
   mensajeId: z.uuid(),
 });
 
-/**
- * Cómo contesta Hugo en el hilo: responde o lanza otra versión. Los cambios a
- * la ficha no van aquí: los hace con la herramienta `editarFicha` durante el turno.
- */
-export const respuestaHiloSchema = z.object({
-  tipo: z
-    .enum(["respuesta", "ajuste"])
-    .describe(
-      "ajuste si el equipo pide un cambio que cambia el proyecto y no se puede hacer con editarFicha. respuesta en todo lo demás, también cuando ya cambiaste la ficha con editarFicha.",
-    ),
-  texto: z.string().describe("Lo que Hugo le dice al equipo."),
-  ajuste: z
-    .string()
-    .nullable()
-    .describe("Si es ajuste, la instrucción completa para rehacer el perfil, entendible sin la conversación. null si es respuesta o edicion."),
-  opciones: z
-    .array(
-      z.object({
-        etiqueta: z.string().describe("Texto corto del botón, de hasta 6 palabras. Por ejemplo «Usar la versión 2»."),
-        mensaje: z
-          .string()
-          .describe("Lo que el equipo te manda al tocar el botón, completo y entendible solo. Por ejemplo «Usa esta redacción para el objetivo general: ...»."),
-      }),
-    )
-    .nullable()
-    .describe("Hasta 3 respuestas que el equipo puede mandarte con un clic cuando hay un siguiente paso claro. null si no lo hay o si es ajuste."),
-  hallazgos: z
-    .array(
-      z.object({
-        dato: z.string().describe("El dato concreto, en una frase, con su cifra y su fecha si la tiene."),
-        url: z.string().describe("URL exacta de la página de donde sale, tal como apareció en tus búsquedas."),
-      }),
-    )
-    .nullable()
-    .describe("Datos nuevos que encontraste en internet en este turno y que sirven a la idea, cada uno con su URL. null si no buscaste o no encontraste nada con fuente."),
-});
-
-export type RespuestaHilo = z.infer<typeof respuestaHiloSchema>;
-
-/**
- * El cierre de un turno cuando Hugo ya escribió su respuesta en texto libre:
- * todo menos el texto, que queda tal como lo escribió.
- */
-export const cierreHiloSchema = respuestaHiloSchema.omit({ texto: true });
-
-export type CierreHilo = z.infer<typeof cierreHiloSchema>;
-
 const textoCompleto = z.string().describe("El texto final y completo, listo para quedar en la ficha.");
 
 /** Una operación de `editarFicha`. Lo que no cumple la plantilla lo rechaza el código (`aplicarOperaciones`). */

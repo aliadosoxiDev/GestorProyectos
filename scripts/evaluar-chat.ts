@@ -7,7 +7,7 @@
  * `scripts/calificar-respuesta.ts` y ejemplo en `docs/operaciones/eval-chat.md`).
  * Cada pregunta abre un hilo nuevo (o sigue uno, si trae `previos`), con las mismas instrucciones, contexto,
  * herramientas y pasos que la app (`responderEnFase` con el agente del
- * proyecto, o `responderEnHilo` sobre la última idea con perfil en
+ * proyecto, o `responderSobreIdea` sobre la última idea con perfil en
  * `--fase ideacion`), sin guardar mensajes. Reporta si la respuesta trae lo esperado,
  * los segundos, los pasos, si llegó al tope, las herramientas que usó y los
  * tokens.
@@ -30,7 +30,7 @@ import { registroAccion, responderEnFase } from "../src/features/agentes/server/
 import { criteriosParaProyecto } from "../src/features/criterios/server/contexto";
 import { listarIdeaciones } from "../src/features/ideacion/data/listar-ideaciones";
 import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/obtener-contexto-conversacion-idea";
-import { responderEnHilo } from "../src/features/ideacion/server/conversar";
+import { responderSobreIdea } from "../src/features/agentes/server/conversar-idea";
 import { documentosCitados, separarAvisoSinConsulta } from "../src/features/expediente/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion, type PreguntaChat } from "./calificar-respuesta";
@@ -78,6 +78,8 @@ type Corrida = Calificacion & {
   respuesta: string;
   /** Documentos del expediente que la respuesta cita sin haber consultado el expediente: la respuesta lleva el aviso. */
   citasSinConsulta?: string[];
+  /** En Ideación: contestó, cambió la ficha o pidió rehacer la idea. */
+  hecho?: PreguntaChat["debeHacer"];
   error?: string;
 };
 
@@ -98,11 +100,12 @@ async function main() {
       const inicio = Date.now();
       let corrida: Corrida;
       try {
-        const salida = await responder.turno([...p.previos, { de: "equipo", texto: p.pregunta }]);
+        const salida = await responder.turno([...p.previos, { de: "equipo", texto: p.pregunta }], p);
         const { medicion } = salida;
         const { respuesta, conAviso } = separarAvisoSinConsulta(salida.texto);
         corrida = {
-          ...calificar(respuesta, p),
+          ...calificar(respuesta, p, salida.hecho),
+          hecho: salida.hecho,
           pregunta: p.id,
           corrida: i,
           modelo: medicion.modelo,
@@ -147,10 +150,10 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
   console.log(`${contexto.proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ${fase}.`);
   return {
     documentos,
-    turno: (historial: MensajePrevio[]) => {
+    turno: async (historial: MensajePrevio[]) => {
       // Cada corrida con sus registros: lo que Hugo deja listo o edita no pasa a la siguiente.
       const registro = registroAccion();
-      return responderEnFase({
+      const salida = await responderEnFase({
         hiloId: crypto.randomUUID(),
         fase,
         proyecto: contexto.proyecto,
@@ -163,6 +166,7 @@ async function turnoDeFase(proyectoId: string, fase: FaseAgente) {
         expediente: contexto.documentos,
         eleccion: { modelo: values.modelo, esfuerzo },
       });
+      return { ...salida, hecho: undefined };
     },
   };
 }
@@ -181,12 +185,12 @@ async function turnoDeIdeacion(proyectoId: string) {
   console.log(`${proyecto.nombre}\n${documentos.length} documentos en el expediente. Hilo de ideación sobre la idea ${ideacion.id} (${ideacion.estado}).`);
   return {
     documentos,
-    turno: (historial: MensajePrevio[]) =>
-      responderEnHilo({
+    turno: async (historial: MensajePrevio[], pregunta: PreguntaChat) => {
+      const salida = await responderSobreIdea({
         hiloId: crypto.randomUUID(),
         proyecto,
         perfil: ideacion.perfil,
-        editable: ideacion.estado === "esperando_revision",
+        editable: pregunta.enRevision || ideacion.estado === "esperando_revision",
         validacion: ideacion.validacion,
         perfilValidado: ideacion.perfilValidado,
         calculos: ideacion.calculos,
@@ -198,7 +202,10 @@ async function turnoDeIdeacion(proyectoId: string) {
         anteriores,
         criterios,
         eleccion: { modelo: values.modelo, esfuerzo },
-      }),
+      });
+      const hecho = salida.ajuste ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
+      return { ...salida, hecho };
+    },
   };
 }
 

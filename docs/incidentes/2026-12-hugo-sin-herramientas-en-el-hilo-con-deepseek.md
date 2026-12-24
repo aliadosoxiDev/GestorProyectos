@@ -62,7 +62,7 @@ El equipo preguntó en el hilo de una idea "¿no era mejor hacerlo OXI-R por lo 
 
 ## Causa
 
-`features/ideacion/server/conversar.ts` llamaba a `streamText` con `tools` y con
+El motor del hilo de la idea (`conversar.ts` de Ideación, ya retirado) llamaba a `streamText` con `tools` y con
 `output: Output.object({ schema: respuestaHiloSchema })` a la vez. El proveedor de DeepInfra está
 creado con `supportsStructuredOutputs: true` (`lib/ai/models.ts`), así que cada paso manda
 `response_format` con el esquema JSON estricto. DeepInfra restringe la generación a ese esquema y
@@ -91,7 +91,8 @@ Después, la segunda llamada dejó de reescribir el texto: el de la primera se p
 segunda solo entrega el tipo, el ajuste, las opciones y los hallazgos, con el menor esfuerzo. Así
 el turno no paga dos veces la respuesta ni espera a la segunda llamada para mostrarla.
 
-El comportamiento vigente está en [Ideación](../producto/ideacion.md#buscar-y-consultar-sin-volver-a-idear).
+La segunda llamada ya no existe: el tipo, el ajuste, las opciones y los hallazgos salen de herramientas
+en la única llamada del turno. El comportamiento vigente está en [Ideación](../producto/ideacion.md#buscar-y-consultar-sin-volver-a-idear).
 
 ## Relacionado en la misma sesión
 

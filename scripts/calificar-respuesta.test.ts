@@ -30,6 +30,12 @@ describe("calificar", () => {
     expect(calificar(`${"a ".repeat(300)}388`, caso).faltantes).toEqual(["al inicio: 388"]);
   });
 
+  it("exige lo que Hugo debía hacer", () => {
+    const caso = { debeIncluir: [], noDebeIncluir: [], debeHacer: "edicion" as const };
+    expect(calificar("Listo.", caso, "edicion").correcta).toBe(true);
+    expect(calificar("Listo.", caso, "ajuste").faltantes).toEqual(["hacer edicion (hizo ajuste)"]);
+  });
+
   it("nombra lo que falta y lo que sobra", () => {
     expect(calificar("Son 22 sedes y las tablas están en blanco.", pregunta)).toEqual({
       correcta: false,

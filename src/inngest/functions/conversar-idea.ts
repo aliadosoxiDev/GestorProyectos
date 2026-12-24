@@ -11,19 +11,14 @@ import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
 import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "@/features/ideacion/data/obtener-ultimo-mensaje-hilo";
 import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
-import {
-  MENSAJE_RESPUESTA_CORTADA,
-  RespuestaHiloCortadaError,
-  responderEnHilo,
-  type SalidaHilo,
-} from "@/features/ideacion/server/conversar";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
 import { obtenerContextoSinIdea } from "@/features/ideacion/data/obtener-contexto-sin-idea";
 import { contextoSinIdea, herramientasLecturaExpediente, INSTRUCCIONES_SIN_IDEA } from "@/features/ideacion/server/consultar-sin-idea";
-import { RespuestaFaseCortadaError, responderEnFase } from "@/features/agentes/server/conversar-fase";
+import { MENSAJE_RESPUESTA_CORTADA_FASE, RespuestaFaseCortadaError, responderEnFase } from "@/features/agentes/server/conversar-fase";
+import { responderSobreIdea, type SalidaHilo } from "@/features/agentes/server/conversar-idea";
 import { soloComunes } from "@/features/agentes/trabajo";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { inngest } from "../client";
@@ -110,7 +105,7 @@ async function responderSinIdea({
     }).catch((err: unknown) => {
       if (detencion.signal.aborted) return null;
       // Con el mismo hilo y el mismo esfuerzo volvería a cortarse.
-      if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(MENSAJE_RESPUESTA_CORTADA);
+      if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(MENSAJE_RESPUESTA_CORTADA_FASE);
       throw err;
     });
     if (!salida) {
@@ -167,7 +162,7 @@ export const conversarIdeaFn = inngest.createFunction(
           id: crypto.randomUUID(),
           de: "hugo",
           // El corte trae su propio aviso: qué pasó y cómo pedirlo para que quepa.
-          texto: error.message === MENSAJE_RESPUESTA_CORTADA ? MENSAJE_RESPUESTA_CORTADA : "No pude contestar este mensaje. Escríbelo de nuevo.",
+          texto: error.message === MENSAJE_RESPUESTA_CORTADA_FASE ? MENSAJE_RESPUESTA_CORTADA_FASE : "No pude contestar este mensaje. Escríbelo de nuevo.",
           en: new Date().toISOString(),
           autor: null,
           respondeA: mensajeId,
@@ -215,7 +210,7 @@ export const conversarIdeaFn = inngest.createFunction(
 
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
-        const salida = await responderEnHilo({
+        const salida = await responderSobreIdea({
           hiloId,
           proyecto,
           perfil: ideacion.perfil,
@@ -239,7 +234,7 @@ export const conversarIdeaFn = inngest.createFunction(
         }).catch((err: unknown) => {
           if (detencion.signal.aborted) return null;
           // Con el mismo hilo y el mismo esfuerzo volvería a cortarse.
-          if (err instanceof RespuestaHiloCortadaError) throw new NonRetriableError(err.message);
+          if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(err.message);
           throw err;
         });
         if (!salida) {

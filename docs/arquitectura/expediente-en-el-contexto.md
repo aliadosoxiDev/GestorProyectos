@@ -30,8 +30,8 @@ Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre 
 totales de la matriz de 4 perfiles en un solo paso, sin herramientas, con pestaña y filas, y la
 matrícula era otra. Por eso **una respuesta que cita un documento del expediente sin haberlo
 consultado en el turno lleva un aviso** (`avisoSinConsulta` en
-`src/features/expediente/domain/citas-expediente.ts`, aplicado en `responderEnFase` y en
-`responderEnHilo` de Ideación). Consultar un documento no respalda la cita de otro: cuenta como
+`src/features/expediente/domain/citas-expediente.ts`, aplicado en `responderEnFase`,
+el motor de todos los hilos). Consultar un documento no respalda la cita de otro: cuenta como
 consultado el documento que nombra la salida de una herramienta del expediente (`titulo`,
 `documento`, `sinTablas`, `sinFilas`), no los `pendientes` ni los que no tienen texto. El aviso
 nombra los que citó sin abrir, para no poner en duda lo que sí salió de una herramienta, como una

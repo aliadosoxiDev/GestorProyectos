@@ -28,7 +28,7 @@ type Validar = (perfil: PerfilIdea) => Promise<ValidacionIdea>;
  *   por turno: es la llamada más cara.
  *
  * Si la idea no está en revisión (ya se aprobó), las dos se niegan y el cambio
- * va como ajuste.
+ * pide otra versión con `rehacerIdea`.
  */
 export function herramientasFicha({
   perfil,
@@ -51,7 +51,7 @@ export function herramientasFicha({
   let perfilValidado: PerfilIdea | null = null;
 
   const noEditable = {
-    error: "La idea ya no está en revisión (se aprobó): la ficha no se cambia aquí. Si el equipo quiere el cambio, contesta con tipo ajuste.",
+    error: "La idea ya no está en revisión (se aprobó): la ficha no se cambia aquí. Si el equipo quiere el cambio, llama a rehacerIdea.",
   };
 
   const editarFicha = tool({

@@ -8,7 +8,7 @@ romper la pregunta de ayer.
 Cada pregunta abre un hilo nuevo con las mismas instrucciones, contexto, herramientas y pasos
 que la app (`responderEnFase` en `src/features/agentes/server/conversar-fase.ts`, con el agente
 de `src/features/agentes/server/agente-proyecto.ts`). Con `--fase ideacion` el hilo es el de
-Ideación (`responderEnHilo` en `src/features/ideacion/server/conversar.ts`) sobre la última idea
+Ideación (`responderSobreIdea` en `src/features/agentes/server/conversar-idea.ts`) sobre la última idea
 del proyecto que tiene perfil, con su dictamen, su investigación y las decisiones del equipo. No guarda mensajes ni cambia el proyecto:
 lo que Hugo edita o deja listo se guarda con su respuesta en la app, y el eval no la guarda.
 Abrir un documento sin texto lo extrae y lo guarda, igual que en la app.
@@ -46,6 +46,8 @@ Un JSON con el proyecto y las preguntas. El formato lo valida `casosChat` en
 - `alInicio`: como `debeIncluir`, pero dentro de los primeros 400 caracteres. Para lo que no puede
   quedar escondido en el detalle.
 - `previos`: lo que ya se había hablado en ese chat (`de` y `texto`). La pregunta lo continúa.
+- `debeHacer`: en Ideación, `respuesta`, `edicion` (cambia la ficha) o `ajuste` (rehace la idea).
+- `enRevision`: en Ideación, mide como si la idea siguiera en revisión aunque ya esté aprobada.
 - `nota`: de dónde sale la respuesta correcta, para quien revise el caso.
 
 Conviene que las respuestas sean cifras o nombres: la comparación es por texto y no entiende
@@ -76,6 +78,9 @@ que se valora no está en la ficha. El 24 de diciembre de 2026, con las dos regl
 Los de conversaciones que siguen están en `test/fixtures/chat-seguido-risaralda.json`: chats que
 empezaron en Ideación y continúan en Estructuración. Se corren después de cada cambio en
 [el chat único](../planes/2026-12-un-solo-chat-con-hugo.md).
+
+`test/fixtures/ideacion-decisiones-risaralda.json` mide qué decide Hugo sobre una idea: contestar,
+cambiar la ficha o rehacerla. Se corre con `--fase ideacion` antes y después de tocar sus instrucciones.
 
 ### Pendiente: casos apartados
 
