@@ -10,6 +10,7 @@ describe("mensajeEncontrado", () => {
     const { mensaje, archivos } = mensajeEncontrado(texto, "simulador");
     expect(mensaje).toContain("Ojo: no hace parte de la ficha.");
     expect(mensaje).not.toContain("/api/");
+    expect(mensaje).toContain(`En este chat todavía no está: llama a entregarArchivo con ${ARCHIVO}`);
     expect(archivos).toEqual([ARCHIVO]);
   });
 
@@ -18,5 +19,10 @@ describe("mensajeEncontrado", () => {
     expect(r).toMatchObject({ recortado: true, archivos: [ARCHIVO] });
     expect(r.mensaje).toContain("META RURAL");
     expect(r.mensaje).toHaveLength(MAX_MENSAJE_ENCONTRADO);
+  });
+
+  it("sin la frase exacta, recorta donde se juntan más de sus palabras", () => {
+    const texto = `simulador ${"a ".repeat(4000)}aulas de Apía en el simulador ${"b ".repeat(4000)}`;
+    expect(mensajeEncontrado(texto, "simulador aulas Apia").mensaje).toContain("aulas de Apía en el simulador");
   });
 });

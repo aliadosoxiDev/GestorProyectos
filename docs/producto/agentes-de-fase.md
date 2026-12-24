@@ -61,8 +61,10 @@ Puede tardar en aparecer. El control de revisión de `memoria_proyecto` evita so
 simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
 
 Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en los chats qué acordamos
-sobre población rural». La herramienta `buscarHilos` busca texto literal sin distinguir mayúsculas
-y trae hasta ocho mensajes recientes de otros hilos del mismo proyecto, incluso anteriores a la
+sobre población rural». La herramienta `buscarHilos` encuentra la frase literal y también los
+mensajes que traen más de la mitad de sus palabras, en cualquier orden y sin tildes ni plurales
+(`features/conversaciones/domain/palabras-busqueda.ts`). No reconoce sinónimos. Trae hasta ocho
+mensajes, primero los que más coinciden, de otros hilos del mismo proyecto, incluso anteriores a la
 primera actualización del resumen. Del hilo abierto trae solo lo anterior a los 40 mensajes que Hugo ya
 relee completos (`MAX_MENSAJES_RELEIDOS`). Cada mensaje va entero hasta 3.000 caracteres, con el nombre del
 chat, la fecha en hora de Colombia y los archivos que entregó, que Hugo puede volver a ofrecer con

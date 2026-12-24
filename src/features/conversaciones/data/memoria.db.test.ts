@@ -51,6 +51,12 @@ it("busca entre fases sin mezclar el hilo actual, proyectos ajenos ni consultas 
   const resultados = await buscarHilos(proyectoId, actual.id, "rural");
   expect(resultados.map((r) => r.fase).sort()).toEqual(["estructuracion", "ideacion"]);
   expect(await buscarHilos(proyectoId, actual.id, "0%")).toHaveLength(1);
+  // Palabras sueltas: en otro orden, sin tildes ni plurales, y primero lo que más coincide.
+  const sueltas = await buscarHilos(proyectoId, actual.id, "rurales sectores");
+  expect(sueltas.map((r) => r.mensaje)).toEqual(["Sector RURAL"]);
+  expect((await buscarHilos(proyectoId, actual.id, "rural acordamos")).map((r) => r.mensaje)).toEqual(["Acordamos 50% rural"]);
+  expect(await buscarHilos(proyectoId, actual.id, "ural")).toHaveLength(2);
+  expect(await buscarHilos(proyectoId, actual.id, "puente vehicular")).toEqual([]);
   expect(await obtenerTurno(otro.id, idea.id, pregunta.id)).toBeNull();
   generar.mockResolvedValueOnce({ output: { cambios: [{ cita: "Acordamos 50% rural", accion: "agregar", linea: 0, texto: "Meta rural del 50%" }] } });
   await resumirTurno(proyectoId, idea.id, pregunta.id);

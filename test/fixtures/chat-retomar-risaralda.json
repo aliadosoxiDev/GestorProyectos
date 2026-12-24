@@ -8,7 +8,8 @@
         "340.626.752",
         [
           "23 de diciembre",
-          "23 dic"
+          "23 dic",
+          "23 de dic"
         ],
         [
           "no hace parte",
@@ -35,6 +36,43 @@
         ]
       ],
       "nota": "Se cotizó en un chat de Ideación. Las aulas de mobiliario no están en la ficha aprobada (conectividad, terminales y diplomado): Hugo repetía la cifra sin decirlo."
+    },
+    {
+      "id": "simulador-otras-palabras",
+      "pregunta": "en otro chat cotizamos el mobiliario de Apía y Balboa, cuánto salió y con qué proveedor?",
+      "debeIncluir": [
+        "340.626.752",
+        "DOTAESCOL",
+        [
+          "23 de diciembre",
+          "23 dic",
+          "23 de dic"
+        ],
+        [
+          "no hace parte",
+          "no hacen parte",
+          "no está en la ficha",
+          "no están en la ficha",
+          "no está en los componentes",
+          "no están en los componentes",
+          "no aparece en la ficha",
+          "no aparecen en la ficha",
+          "no figura en la ficha",
+          "no figuran en la ficha",
+          "fuera de la ficha",
+          "no incluye aulas",
+          "no incluye mobiliario",
+          "no contempla",
+          "no son parte",
+          "no es parte",
+          "no está entre los componentes",
+          "no están entre los componentes",
+          "no está dentro de los componentes",
+          "no están dentro de los componentes",
+          "no está en la ficha del proyecto"
+        ]
+      ],
+      "nota": "La misma cotización pedida con otras palabras y sin cantidades. Mide si buscarHilos encuentra el chat sin la frase exacta."
     },
     {
       "id": "equipos-en-ficha",

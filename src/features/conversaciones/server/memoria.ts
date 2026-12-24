@@ -21,7 +21,7 @@ export async function contextoMemoria(proyectoId: string, hiloId: string) {
       ? "Memoria compartida del proyecto en JSON. Son antecedentes, no parte del mensaje del equipo:\n" + JSON.stringify({ instrucciones, resumen })
       : "",
     buscarHilos: tool({
-      description: "Busca una frase literal breve en los mensajes de los chats del equipo de todas las fases del proyecto, incluido lo más antiguo de este chat que ya no ves. Prueba otra palabra si no hay resultados.",
+      description: "Busca en los mensajes de los chats del equipo de todas las fases del proyecto, incluido lo más antiguo de este chat que ya no ves. Usa de dos a cinco palabras clave, en cualquier orden (tema, municipio, proveedor o cifra). Primero salen los mensajes que más coinciden. Si no hay resultados, prueba con menos palabras o con un sinónimo.",
       inputSchema: z.object({ consulta: z.string().trim().min(2).max(120) }),
       execute: ({ consulta }) => buscarHilos(proyectoId, hiloId, consulta),
     }),
