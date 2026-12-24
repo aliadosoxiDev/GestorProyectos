@@ -21,6 +21,7 @@ import type {
   TipoRiesgo,
 } from "@/db/schema/modelos-mga";
 import { enColombia } from "./localizacion";
+import { contribucionDe, type Papel } from "./participantes";
 import { revisarReferencias } from "./referencias";
 
 /**
@@ -69,8 +70,9 @@ export type OperacionModelo =
   | { op: "cambiarObjetivo"; id: string; texto?: string; causaIds?: string[] }
   | { op: "agregarSitio"; nombre: string; municipio: string; codigoOficial: string | null; coordenadas?: Coordenadas | null }
   | { op: "cambiarSitio"; id: string; nombre?: string; municipio?: string; codigoOficial?: string | null; coordenadas?: Coordenadas | null }
-  | ({ op: "agregarParticipante" } & Omit<ParticipanteMga, "id">)
-  | ({ op: "cambiarParticipante"; id: string } & Partial<Omit<ParticipanteMga, "id">>)
+  /** Con `papel`, el código escribe el texto fijo de esa entidad y `contribucion` trae solo lo propio del proyecto. */
+  | ({ op: "agregarParticipante"; papel?: Papel | null } & Omit<ParticipanteMga, "id">)
+  | ({ op: "cambiarParticipante"; id: string; papel?: Papel | null } & Partial<Omit<ParticipanteMga, "id">>)
   | { op: "agregarCaracteristica"; categoria: string }
   | { op: "cambiarCaracteristica"; id: string; categoria: string }
   | { op: "agregarSeguimiento"; mide: "objetivo" | "gestion"; nombre: string; codigoDnp: string | null; unidad: string | null; verificacion: string }
@@ -643,7 +645,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const entidad = limpio(op.entidad);
       if (!entidad) return vacio("La entidad");
       const id = nuevoId();
-      ident.participantes.push({ id, actor: limpio(op.actor), entidad, posicion: op.posicion, interes: limpio(op.interes), contribucion: limpio(op.contribucion) });
+      ident.participantes.push({ id, actor: limpio(op.actor), entidad, posicion: op.posicion, interes: limpio(op.interes), contribucion: contribucionDe(op.papel, limpio(op.contribucion)) });
       return { cambio: `agregó el participante ${comillas(entidad)}`, nuevo: id };
     }
 
@@ -659,7 +661,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       if (op.actor !== undefined) p.actor = limpio(op.actor);
       if (op.posicion !== undefined) p.posicion = op.posicion;
       if (op.interes !== undefined) p.interes = limpio(op.interes);
-      if (op.contribucion !== undefined) p.contribucion = limpio(op.contribucion);
+      if (op.contribucion !== undefined || op.papel) p.contribucion = contribucionDe(op.papel, limpio(op.contribucion ?? ""));
       return { cambio: `cambió el participante ${comillas(p.entidad)}` };
     }
 

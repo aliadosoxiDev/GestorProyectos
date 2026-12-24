@@ -161,7 +161,7 @@ nuevos y sin expediente. Los datos de prueba se borraron.
 - **Panel, en el navegador.** Abre un modelo anterior sin errores y guarda los campos nuevos. El aviso
   de error salía fuera de la pantalla y ahora queda fijo.
 - **Qwen, desde el chat de la app.** Tres turnos, con el guardado incluido.
-- **DeepSeek V4.1 en DeepInfra, sin pasar por la app.** 26 corridas del agente, sin guardar. Con el
+- **DeepSeek V4.1 en DeepInfra, sin pasar por la app.** 40 corridas del agente, sin guardar. Con el
   pedido detallado tardó de 13 a 21 segundos, y con «Resuelve lo que marca la coherencia», de 28 a 47.
 
 | Lo que hizo Hugo | Modelo | Qué se cambió |
@@ -173,9 +173,18 @@ nuevos y sin expediente. Los datos de prueba se borraron.
 | Usó como código de gestión el 000000531, que en la biblioteca es de una actividad de otro catálogo | DeepSeek | Se rechaza lo que no tenga la forma 9900G054 |
 | Copió los ids con corchetes y la operación falló | DeepSeek | Se quitan antes de aplicar |
 
-**Lo que sigue impreciso.** El papel general de cada entidad cambia entre corridas: a veces la alcaldía
-presenta el proyecto, cuando lo presenta el contribuyente con Aliados Oxi, y la viabilidad la dan el
-ministerio, la ART o el DNP según la corrida.
+**El papel de cada entidad** cambiaba entre corridas. Quedó fijo en código, con la MGA del Eje Cafetero
+como base y las otras para completar, porque al Eje le observaron que no decía las funciones de cada
+entidad. Las MGA no coinciden en dos puntos:
+
+- **Quién formula o presenta.** El contribuyente en San Rafael, y el municipio formula en Segovia y Santa
+  Rosa. El texto fijo no lo dice.
+- **Quién da la viabilidad.** El DNP en Santa Rosa, y la entidad del sector en San Rafael y Segovia. El
+  texto fijo sigue a las dos últimas.
+
+En las siete corridas finales los seis participantes salieron con su texto fijo. Quedan dos límites: un
+modelo que ya tiene participantes no cambia hasta que se le pida a Hugo, y la plantilla de Excel llenada
+sin modelo MGA todavía la redacta Hugo.
 
 **Cómo repetirla.** Sembrar en la base local un proyecto en Formulación con el modelo de
 `test/fixtures/modelo-mga.ts` sin los campos nuevos, y borrarlo al terminar. Después se arma el turno
@@ -196,9 +205,8 @@ eval del modelo MGA.
 
 En este orden:
 
-1. **Papel de cada entidad.** Pedirle a Paula una frase oficial para la entidad territorial, el
-   contribuyente, el ministerio, la ART y el DNP, y dejarla fija en código. Está listo cuando Hugo
-   escribe lo mismo en todas las corridas.
+1. **Papel de cada entidad.** Ya está fijo en `src/features/mga/domain/participantes.ts`. Falta que Paula
+   revise los seis textos.
 2. **Excel de la MGA y documento técnico con un proyecto real.** Los campos nuevos solo están
    cubiertos por pruebas automáticas. Generar los dos y revisar las hojas Objetivos, Localización,
    Análisis técnico y Participantes contra el modelo. Tampoco se ha corrido el validador con las

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ModeloMga, TipoRiesgo } from "@/db/schema/modelos-mga";
 import { FACTORES_LOCALIZACION } from "./domain/localizacion";
+import { CLAVES_PAPEL } from "./domain/participantes";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 
 const citaSchema = z.object({
@@ -211,6 +212,11 @@ const textoLargo = z.string().max(2000);
 const tipoFuente = z.enum(["oxi", "entidad_territorial", "otra"]);
 const actor = z.enum(["Nacional", "Departamental", "Municipal", "Otro"]);
 const posicion = z.enum(["cooperante", "beneficiario", "oponente", "perjudicado"]);
+const papel = z
+  .enum(CLAVES_PAPEL)
+  .nullable()
+  .optional()
+  .describe("Qué es en Obras por Impuestos: sector (ministerio o entidad del sector), art, dnp, contribuyente, territorial (alcaldía o gobernación) o comunidad. El código escribe su papel fijo al comienzo de la contribución. null si no es ninguna.");
 const coordenadas = z
   .object({ latitud: z.number(), longitud: z.number() })
   .nullable()
@@ -236,7 +242,8 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
     entidad: z.string().max(200),
     posicion,
     interes: textoCorto.describe("Qué espera del proyecto."),
-    contribucion: textoCorto.describe("Qué pone o hace en el proyecto."),
+    papel,
+    contribucion: textoCorto.describe("Con papel, solo lo propio de este proyecto que tenga soporte o esté por confirmar, o vacío. Sin papel, qué pone o hace en el proyecto."),
   }),
   z.object({
     op: z.literal("cambiarParticipante"),
@@ -245,7 +252,8 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
     entidad: z.string().max(200).optional(),
     posicion: posicion.optional(),
     interes: textoCorto.optional(),
-    contribucion: textoCorto.optional(),
+    papel,
+    contribucion: textoCorto.optional().describe("Reemplaza la que había. Con papel, solo lo propio de este proyecto."),
   }),
   z.object({ op: z.literal("agregarCaracteristica"), categoria: z.string().max(200).describe("Un grupo de la población objetivo: Femenino, 6 a 11 años, Víctimas.") }),
   z.object({ op: z.literal("cambiarCaracteristica"), id, categoria: z.string().max(200) }),

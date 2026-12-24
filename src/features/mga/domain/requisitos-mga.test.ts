@@ -7,6 +7,7 @@ import { textoModelo } from "../texto-agentes";
 import { armarModelo } from "./armado";
 import { enColombia } from "./localizacion";
 import { datoEn, type OperacionModelo } from "./operaciones";
+import { PAPELES } from "./participantes";
 
 /** Participantes, características, indicadores del objetivo y de gestión, supuestos, análisis técnico y localización. */
 
@@ -40,6 +41,23 @@ describe("lo que pide la MGA", () => {
     });
     expect(operar(cambiado, [{ op: "quitar", id: nuevos[0] }]).modelo.identificacion.participantes).toEqual(anterior().identificacion.participantes);
     expect(intentar(modelo, [{ op: "cambiarParticipante", id: nuevos[0], entidad: " " }])).toHaveProperty("error");
+  });
+
+  it("escribe el papel fijo de la entidad y después lo propio del proyecto", () => {
+    const art = { op: "agregarParticipante", actor: "Nacional", entidad: "ART", posicion: "cooperante", interes: "Cerrar brechas" } as const;
+    const { modelo, nuevos } = operar(anterior(), [
+      { ...art, papel: "art", contribucion: "" },
+      { ...art, papel: "contribuyente", contribucion: `${PAPELES.contribuyente} Monto por confirmar.` },
+      { ...art, papel: null, contribucion: "Apoya" },
+    ]);
+    const contribuciones = (m: ModeloMga) => nuevos.map((id) => m.identificacion.participantes.find((p) => p.id === id)?.contribucion);
+    expect(contribuciones(modelo)).toEqual([PAPELES.art, `${PAPELES.contribuyente} Monto por confirmar.`, "Apoya"]);
+    const cambiado = operar(modelo, [
+      { op: "cambiarParticipante", id: nuevos[0], interes: "Otro" },
+      { op: "cambiarParticipante", id: nuevos[1], contribucion: "Lo que escriba el equipo" },
+      { op: "cambiarParticipante", id: nuevos[2], papel: "dnp" },
+    ]).modelo;
+    expect(contribuciones(cambiado)).toEqual([PAPELES.art, "Lo que escriba el equipo", PAPELES.dnp]);
   });
 
   it("agrega indicadores a un modelo anterior, fija su meta y los quita", () => {

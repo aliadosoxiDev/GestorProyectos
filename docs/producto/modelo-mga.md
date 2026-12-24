@@ -145,6 +145,10 @@ Las coordenadas van en grados decimales y las operaciones rechazan las que no so
 rechazan un código de indicador de gestión sin la forma del catálogo (9900G054). Hugo no le atribuye a
 un participante compromisos sin fuente: los deja por confirmar.
 
+Lo que cada entidad hace en todo proyecto (ministerio, ART, DNP, contribuyente, entidad territorial y
+comunidad) es un texto fijo de `src/features/mga/domain/participantes.ts`. Hugo dice qué papel tiene el
+participante y agrega solo lo propio del proyecto. El equipo puede reescribirlo en el panel.
+
 Que las fuentes sumen el valor total del proyecto no es una observación de coherencia: lo revisa el
 control de [evaluación y financiación](#evaluación-económica-y-programación), que calcula el presupuesto.
 
