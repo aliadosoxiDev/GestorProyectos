@@ -6,9 +6,10 @@ import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { coincideFiltroMetrica, type FiltroMetrica } from "../domain/metricas";
 import type { ProyectoResumen } from "../types";
 import { CarpetasProyectos } from "./carpetas-proyectos";
-import { coincideFiltroMetrica, MetricasProyectos, type FiltroMetrica } from "./metricas-proyectos";
+import { MetricasProyectos } from "./metricas-proyectos";
 import { SelectorVista, type VistaProyectos as ModoVista } from "./selector-vista";
 import { TableroProyectos } from "./tablero-proyectos";
 

@@ -7,8 +7,9 @@ import { ChatHugo } from "./chat-hugo";
 import type { OpcionModelo } from "@/lib/esfuerzos";
 
 /**
- * Hugo en la página de inicio: un botón flotante que abre el chat de cartera
- * en un panel lateral, para que el tablero conserve todo su ancho. El panel
+ * Hugo en la página de inicio: un botón en la cabecera que abre el chat de
+ * cartera en un panel lateral flotante. El botón no flota para no tapar las
+ * tarjetas del tablero, que conserva todo su ancho. El panel
  * se monta al abrirlo la primera vez y después solo se oculta: una respuesta
  * en curso sigue llegando aunque se cierre.
  */
@@ -47,12 +48,12 @@ export function ChatFlotante({ modelos }: { modelos: OpcionModelo[] }) {
         // Oculto mientras el panel está abierto: fuera del orden de tabulación.
         inert={abierto}
         className={cn(
-          "fixed right-6 bottom-6 z-30 flex items-center gap-x-2.5 rounded-full border border-slate-200 bg-white py-2 pr-4 pl-2 text-sm font-medium text-slate-900 shadow-[0_12px_32px_rgb(15_23_42/0.12)] transition-[opacity,translate] duration-200 hover:bg-slate-50 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:shadow-[0_12px_32px_rgb(0_0_0/0.35)] dark:hover:bg-[#1e2432]",
-          abierto && "pointer-events-none translate-y-2 opacity-0",
+          "flex h-9 items-center gap-x-2 rounded-full border border-slate-200 bg-white px-1.5 text-sm font-medium text-slate-900 transition-[opacity,background-color] duration-200 outline-none hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring sm:pr-4 dark:border-white/15 dark:bg-[#151923] dark:text-slate-100 dark:hover:bg-[#1e2432]",
+          abierto && "pointer-events-none opacity-0",
         )}
       >
-        <OrbeHugo className="size-7" />
-        Pregúntale a Hugo
+        <OrbeHugo className="size-6" />
+        <span className="sr-only sm:not-sr-only">Pregúntale a Hugo</span>
       </button>
 
       {/*

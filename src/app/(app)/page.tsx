@@ -43,14 +43,10 @@ async function ChatCartera() {
 function Cargando({ carpetas = false }: { carpetas?: boolean }) {
   return (
     <>
-      <div role="status" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div role="status" className="flex flex-wrap gap-2">
         <span className="sr-only">Cargando proyectos</span>
-        {[1, 2, 3, 4].map((i) => (
-          <PanelCarga key={i} className="flex h-[108px] flex-col justify-between rounded-lg p-3.5">
-            <Skeleton className="h-3.5 w-3/4" />
-            <Skeleton className="h-6 w-12" />
-            <Skeleton className="h-3 w-2/3" />
-          </PanelCarga>
+        {["w-52", "w-40", "w-28"].map((ancho) => (
+          <Skeleton key={ancho} className={`h-10 rounded-lg ${ancho}`} />
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -92,23 +88,25 @@ function Cargando({ carpetas = false }: { carpetas?: boolean }) {
 export default function InicioPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">
           <FoldText text="Proyectos" hoverRefold refoldRadius={60} />
         </h1>
-        <Link
-          href="/proyectos/nuevo"
-          className="boton-marca group flex items-center gap-2 py-2 pr-5 pl-4 text-sm font-semibold transition-opacity hover:opacity-90"
-        >
-          <PlusIcon aria-hidden="true" strokeWidth={3} className="size-5 shrink-0 transition-transform duration-200 group-hover:rotate-90" />
-          Nuevo proyecto
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Suspense>
+            <ChatCartera />
+          </Suspense>
+          <Link
+            href="/proyectos/nuevo"
+            className="boton-marca group flex items-center gap-2 py-2 pr-5 pl-4 text-sm font-semibold whitespace-nowrap transition-opacity hover:opacity-90"
+          >
+            <PlusIcon aria-hidden="true" strokeWidth={3} className="size-5 shrink-0 transition-transform duration-200 group-hover:rotate-90" />
+            Nuevo proyecto
+          </Link>
+        </div>
       </div>
       <Suspense fallback={<Cargando />}>
         <Proyectos searchParams={searchParams} />
-      </Suspense>
-      <Suspense>
-        <ChatCartera />
       </Suspense>
     </div>
   );

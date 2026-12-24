@@ -1,152 +1,66 @@
 "use client";
 
-import { CheckCircle2, FolderKanban, Send, UserCheck } from "lucide-react";
-import type { EstadoProyecto } from "@/db/schema";
+import { coincideFiltroMetrica, type FiltroMetrica } from "../domain/metricas";
 import type { ProyectoResumen } from "../types";
 
-export type FiltroMetrica = "activos" | "revision" | "radicados" | "decididos";
-
-const CERRADOS: readonly EstadoProyecto[] = ["aprobado", "rechazado"];
-const RADICADOS: readonly EstadoProyecto[] = ["radicado", ...CERRADOS];
-
-export function coincideFiltroMetrica(proyecto: ProyectoResumen, filtro: FiltroMetrica): boolean {
-  switch (filtro) {
-    case "activos":
-      return !CERRADOS.includes(proyecto.estado);
-    case "revision":
-      return proyecto.estado === "en_revision";
-    case "radicados":
-      return RADICADOS.includes(proyecto.estado);
-    case "decididos":
-      return CERRADOS.includes(proyecto.estado);
-  }
-}
-
-/** Cifras de cabecera del tablero, calculadas sobre la misma lista que pinta las columnas. */
+/**
+ * Franja de cifras sobre el tablero. Cada una filtra la vista al pulsarla.
+ * Va primero lo que espera a una persona, y la tasa de aprobación solo
+ * aparece cuando ya hay proyectos decididos.
+ */
 export function MetricasProyectos({
   proyectos,
-  filtroActivo = null,
+  filtroActivo,
   onSeleccionarFiltro,
 }: {
   proyectos: ProyectoResumen[];
-  filtroActivo?: FiltroMetrica | null;
-  onSeleccionarFiltro?: (filtro: FiltroMetrica | null) => void;
+  filtroActivo: FiltroMetrica | null;
+  onSeleccionarFiltro: (filtro: FiltroMetrica | null) => void;
 }) {
-  const cuenta = (estados: readonly EstadoProyecto[]) => proyectos.filter((p) => estados.includes(p.estado)).length;
+  const cuenta = (filtro: FiltroMetrica) => proyectos.filter((p) => coincideFiltroMetrica(p, filtro)).length;
 
-  const activos = proyectos.length - cuenta(CERRADOS);
-  const porRevisar = cuenta(["en_revision"]);
-  const radicados = cuenta(RADICADOS);
-  const aprobados = cuenta(["aprobado"]);
-  const decididos = cuenta(CERRADOS);
+  const porRevisar = cuenta("revision");
+  const decididos = cuenta("decididos");
+  const aprobados = proyectos.filter((p) => p.estado === "aprobado").length;
 
-  const metricas = [
-    {
-      id: "activos" as const,
-      titulo: "Proyectos activos",
-      valor: String(activos),
-      detalle: `${proyectos.length} en total`,
-      Icono: FolderKanban,
-      destacada: false,
-      sinDatos: false,
-    },
-    {
-      id: "revision" as const,
-      titulo: "Esperan revisión humana",
-      valor: String(porRevisar),
-      detalle: porRevisar > 0 ? "Evaluaciones listas para aprobar" : "Nada pendiente",
-      Icono: UserCheck,
-      destacada: porRevisar > 0,
-      sinDatos: false,
-    },
-    {
-      id: "radicados" as const,
-      titulo: "Radicados",
-      valor: String(radicados),
-      detalle: `${cuenta(["listo"])} listos para radicar`,
-      Icono: Send,
-      destacada: false,
-      sinDatos: false,
-    },
-    {
-      id: "decididos" as const,
-      titulo: "Tasa de aprobación",
-      valor: decididos > 0 ? `${Math.round((aprobados / decididos) * 100)} %` : "Sin cierres",
-      detalle: decididos > 0 ? `${aprobados} de ${decididos} decididos` : "Ningún proyecto decidido aún",
-      Icono: CheckCircle2,
-      destacada: false,
-      sinDatos: decididos === 0,
-    },
+  const metricas: { id: FiltroMetrica; titulo: string; valor: string; detalle?: string; destacada?: boolean }[] = [
+    { id: "revision", titulo: "Esperan revisión humana", valor: String(porRevisar), destacada: porRevisar > 0 },
+    { id: "activos", titulo: "Proyectos activos", valor: String(cuenta("activos")) },
+    { id: "radicados", titulo: "Radicados", valor: String(cuenta("radicados")) },
   ];
+  if (decididos > 0) {
+    metricas.push({
+      id: "decididos",
+      titulo: "Tasa de aprobación",
+      valor: `${Math.round((aprobados / decididos) * 100)} %`,
+      detalle: `${aprobados} de ${decididos}`,
+    });
+  }
 
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {metricas.map(({ id, titulo, valor, detalle, Icono, destacada, sinDatos }) => {
+    <div role="group" aria-label="Cifras de los proyectos" className="flex flex-wrap gap-2">
+      {metricas.map(({ id, titulo, valor, detalle, destacada }) => {
         const activo = filtroActivo === id;
-        const interactiva = Boolean(onSeleccionarFiltro);
-        const tonoTarjeta = activo
+        const tono = activo
           ? "border-azul-marca bg-blue-50/50 ring-2 ring-azul-marca/15 dark:border-azul-claro-marca dark:bg-azul-claro-marca/10 dark:ring-azul-claro-marca/20"
           : destacada
-            ? "border-amber-300/80 bg-amber-50/40 hover:border-amber-400 dark:border-amber-500/35 dark:bg-amber-500/[0.06] dark:hover:border-amber-400/50"
+            ? "border-amber-300/80 bg-amber-50/60 hover:border-amber-400 dark:border-amber-500/35 dark:bg-amber-500/[0.06] dark:hover:border-amber-400/50"
             : "border-slate-200 bg-white hover:border-slate-300 dark:border-white/10 dark:bg-[#121824] dark:hover:border-white/20";
-
-        const contenido = (
-          <>
-            <dt className="flex w-full items-center justify-between gap-2 text-[13px] font-medium text-slate-600 dark:text-slate-300">
-              <span className="flex items-center gap-1.5 truncate">
-                {destacada && <span className="size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />}
-                {titulo}
-              </span>
-              <Icono
-                className={`size-4 shrink-0 ${
-                  activo
-                    ? "text-azul-marca dark:text-azul-claro-marca"
-                    : destacada
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-slate-400 dark:text-slate-500"
-                }`}
-                aria-hidden
-              />
-            </dt>
-            <dd
-              className={`mt-1.5 tabular-nums ${
-                sinDatos
-                  ? "text-lg font-medium text-slate-500 dark:text-slate-400"
-                  : "text-2xl font-semibold text-slate-900 dark:text-slate-100"
-              }`}
-            >
-              {valor}
-            </dd>
-            <dd className="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="truncate">{detalle}</span>
-              {activo && (
-                <span className="shrink-0 font-medium text-azul-marca dark:text-azul-claro-marca">Filtrado</span>
-              )}
-            </dd>
-          </>
-        );
-
-        if (!interactiva) {
-          return (
-            <div key={id} className={`rounded-lg border p-3.5 transition-colors ${tonoTarjeta}`}>
-              {contenido}
-            </div>
-          );
-        }
-
         return (
-          <div key={id}>
-            <button
-              type="button"
-              aria-pressed={activo}
-              onClick={() => onSeleccionarFiltro?.(activo ? null : id)}
-              className={`flex h-full w-full flex-col rounded-lg border p-3.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring ${tonoTarjeta}`}
-            >
-              {contenido}
-            </button>
-          </div>
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activo}
+            onClick={() => onSeleccionarFiltro(activo ? null : id)}
+            className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring ${tono}`}
+          >
+            {destacada && <span className="size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />}
+            <span className="text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">{valor}</span>
+            <span className="font-medium text-slate-600 dark:text-slate-300">{titulo}</span>
+            {detalle && <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">{detalle}</span>}
+          </button>
         );
       })}
-    </dl>
+    </div>
   );
 }
