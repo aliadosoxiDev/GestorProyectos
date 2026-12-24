@@ -65,6 +65,11 @@ perfil en vez de repetirla (los 10.627 equipos existentes salen del documento t�
 perfil aprobado los cita al análisis de conveniencia) y si detecta que el documento técnico da
 114 docentes en un lado y 116 en otro.
 
+Los de retomar lo hablado en otros chats están en `test/fixtures/chat-retomar-risaralda.json`, sobre
+un proyecto de la base local: si Hugo encuentra la cotización que ya entregó, y si avisa cuando lo
+que se valora no está en la ficha. El 24 de diciembre de 2026, con las dos reglas en
+`RECORDATORIO_TURNO`, el aviso salió en 12 de 12 respuestas entre Qwen y DeepSeek.
+
 ### Pendiente: casos apartados
 
 Todos los casos son del expediente de Risaralda, el mismo con el que se ajustaron las
@@ -81,6 +86,14 @@ la de Postgres con la de memoria sobre las preguntas de los mismos casos, sin mo
 ```bash
 pnpm eval:chat casos.json                          # base de datos de .env.local
 CONFIRMAR_PRODUCCION=si pnpm eval:chat:prod casos.json   # el expediente de producción
+```
+
+El archivo de entorno manda sobre las variables de la terminal. Para medir en local con el modelo
+de producción, el proveedor se fija después de cargarlo:
+
+```bash
+npx tsx scripts/con-entorno.ts .env.local no-produccion env IA_PROVEEDOR=deepinfra \
+  npx tsx --conditions=react-server scripts/evaluar-chat.ts casos.json
 ```
 
 Opciones:

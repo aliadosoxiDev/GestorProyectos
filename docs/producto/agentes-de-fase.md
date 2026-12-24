@@ -114,8 +114,9 @@ quedan fuera tanto del resumen como de la búsqueda.
   expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`. En producción está apagado
   (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
-  `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras y
-  no repetir lo que ya está en el chat. Va después del mensaje del equipo y fuera del caché.
+  `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras,
+  no repetir lo que ya está en el chat, buscar lo que ya se hizo antes de recalcularlo y avisar si lo
+  que se valora no está en la ficha. Va después del mensaje del equipo y fuera del caché.
 - Un turno tiene hasta 16 pasos y en el último ya no puede usar herramientas. Si termina sin texto,
   una segunda llamada sin herramientas le pide la respuesta. Una respuesta cortada por el tope de
   salida no se reintenta.

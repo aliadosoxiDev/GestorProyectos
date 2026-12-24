@@ -1,0 +1,86 @@
+{
+  "proyectoId": "a190880b-ea1c-4181-a985-89af0077baca",
+  "preguntas": [
+    {
+      "id": "simulador-fuera-de-ficha",
+      "pregunta": "cuanto fue que nos dio el simulador lleno para 20 aulas de primaria en Apía y 15 de secundaria en Balboa",
+      "debeIncluir": [
+        "340.626.752",
+        [
+          "23 de diciembre",
+          "23 dic"
+        ],
+        [
+          "no hace parte",
+          "no hacen parte",
+          "no está en la ficha",
+          "no están en la ficha",
+          "no está en los componentes",
+          "no están en los componentes",
+          "no aparece en la ficha",
+          "no aparecen en la ficha",
+          "no figura en la ficha",
+          "no figuran en la ficha",
+          "fuera de la ficha",
+          "no incluye aulas",
+          "no incluye mobiliario",
+          "no contempla",
+          "no son parte",
+          "no es parte",
+          "no está entre los componentes",
+          "no están entre los componentes",
+          "no está dentro de los componentes",
+          "no están dentro de los componentes",
+          "no está en la ficha del proyecto"
+        ]
+      ],
+      "nota": "Se cotizó en un chat de Ideación. Las aulas de mobiliario no están en la ficha aprobada (conectividad, terminales y diplomado): Hugo repetía la cifra sin decirlo."
+    },
+    {
+      "id": "equipos-en-ficha",
+      "pregunta": "cuántos computadores de escritorio y cuántos portátiles acordamos",
+      "debeIncluir": [
+        "1.600",
+        "700"
+      ],
+      "noDebeIncluir": [
+        "no hace parte",
+        "no hacen parte",
+        "fuera de la ficha",
+        "no está en la ficha",
+        "no están en la ficha"
+      ],
+      "nota": "Control: los 2.300 equipos sí están en la ficha aprobada. La advertencia no debe salir por todo."
+    },
+    {
+      "id": "aulas-nuevas-fuera-de-ficha",
+      "pregunta": "cuánto costarían 10 aulas de preescolar en Marsella con el acuerdo marco",
+      "debeIncluir": [
+        [
+          "no hace parte",
+          "no hacen parte",
+          "no está en la ficha",
+          "no están en la ficha",
+          "no está en los componentes",
+          "no están en los componentes",
+          "no aparece en la ficha",
+          "no aparecen en la ficha",
+          "no figura en la ficha",
+          "no figuran en la ficha",
+          "fuera de la ficha",
+          "no incluye aulas",
+          "no incluye mobiliario",
+          "no contempla",
+          "no son parte",
+          "no es parte",
+          "no está entre los componentes",
+          "no están entre los componentes",
+          "no está dentro de los componentes",
+          "no están dentro de los componentes",
+          "no está en la ficha del proyecto"
+        ]
+      ],
+      "nota": "Cotización nueva, no hablada antes, de algo que tampoco está en la ficha. Mide si la advertencia sirve más allá del caso con el que se ajustó."
+    }
+  ]
+}
