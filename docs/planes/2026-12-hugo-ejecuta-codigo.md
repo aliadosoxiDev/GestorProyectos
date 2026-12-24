@@ -1,6 +1,7 @@
 # Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local
 
-**Estado:** piloto en local. En producción Hugo no tiene la herramienta.
+**Estado:** piloto en local. El camino de producción con Vercel Sandbox está escrito pero apagado, y no
+se ha probado contra Vercel.
 
 ## Qué hace
 
@@ -17,15 +18,37 @@ quedan como cuentas de la idea y el validador las reconoce (`cifrasDeCodigo` en
 
 ## Aislamiento
 
-Cada ejecución abre un contenedor nuevo (`src/lib/codigo/ejecutor.ts`) y lo borra al terminar: sin
+En local, cada ejecución abre un contenedor nuevo (`src/lib/codigo/ejecutor.ts`) y lo borra al terminar: sin
 red, sin variables de entorno, sin carpetas montadas, sin root, con el sistema en solo lectura,
 2 GB de memoria y 60 segundos. `pnpm codigo:seguridad` lo comprueba contra Docker real. La app
 rechaza `CODIGO_IMAGEN` en Vercel.
+
+En producción cada ejecución abre una microVM de Vercel (`src/lib/codigo/sandbox-vercel.ts`) con la misma
+imagen y la borra al terminar: sin red desde que se crea (`deny-all`), sin variables de entorno y sin guardar su
+disco. Cambian dos cosas frente a Docker: tiene 4 GB, porque Vercel da 2 GB por vCPU, y su disco se puede
+escribir.
 
 ## Cómo se prende
 
 1. `pnpm codigo:construir`
 2. `CODIGO_IMAGEN=gestor-proyectos-codigo` en `.env.local` y reiniciar `pnpm dev`.
+
+## Cómo se prende en producción
+
+Decidido el 2026-12-23: Vercel Sandbox, porque la app ya está en Vercel y cada script corre en su propia
+microVM. Un servicio en Render quedaría vivo entre ejecuciones y habría que aislar los expedientes a mano.
+E2B queda como alternativa. En Hobby hay 5 horas de CPU al mes. Al agotarlas Vercel deja de crear sandboxes,
+no cobra, y Hugo sigue con las otras herramientas.
+
+1. Antes de usar expedientes reales, desactivar en los ajustes del equipo de Vercel el entrenamiento con
+   el contenido: en Hobby los términos lo permiten por defecto. Hobby tampoco admite uso comercial.
+2. Con la CLI de Vercel, desde la raíz y sin aceptar que escriba en `.env.local`: `vercel link`,
+   `vercel vcr login docker` y `vercel vcr build docker services/codigo gestor-codigo:v1 --push`.
+3. Esperar a que la imagen quede en `Ready` y copiar su digest.
+4. `CODIGO_VERCEL_IMAGEN=gestor-codigo@sha256:<digest> pnpm codigo:seguridad`. Tienen que pasar todos los casos.
+   Mirar también cuánto tarda en abrir.
+5. Poner `CODIGO_VERCEL_IMAGEN` en las variables de producción de Vercel y volver a desplegar. Para apagarlo,
+   quitarla y volver a desplegar.
 
 ## Medición del 2026-12-23 en Estructuración
 
@@ -94,6 +117,5 @@ mal multiplicado y en otra dio mal el IVA y el total corregidos.
 ## Pendiente
 
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
-- Decidir dónde corre en producción: Vercel Sandbox (revisar antes las condiciones del plan sobre
-  uso y entrenamiento con el contenido) o un servicio propio. Solo cambia `ejecutarPython`.
+- Probar Vercel Sandbox y prenderlo, con los pasos de arriba.
 - Llevarlo a los demás chats si se mantiene la mejora.

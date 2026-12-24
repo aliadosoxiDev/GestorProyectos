@@ -2,15 +2,15 @@ import "server-only";
 import { spawn } from "node:child_process";
 import { z } from "zod";
 import { env } from "@/env";
+import { MAX_RESPUESTA, SandboxNoDisponibleError } from "./sandbox";
+
+export { SandboxNoDisponibleError };
 
 /** Segundos que puede correr un script. */
 export const LIMITE_SEGUNDOS = 60;
 
-/** Margen para abrir el contenedor, copiar los archivos y recalcular los Excel (hasta 25 s), además de lo que corre el script. */
+/** Margen para abrir el sandbox, copiar los archivos y recalcular los Excel (hasta 25 s), además de lo que corre el script. */
 const MARGEN_MS = 55_000;
-
-/** Lo más que se lee del contenedor: tres archivos de 10 MB en base64 y el texto. */
-const MAX_RESPUESTA = 45 * 1024 * 1024;
 
 const resultadoSchema = z.object({
   estado: z.enum(["ok", "error", "tiempo"]),
@@ -22,14 +22,11 @@ const resultadoSchema = z.object({
 
 export type ResultadoCodigo = Omit<z.infer<typeof resultadoSchema>, "archivos"> & { archivos: { nombre: string; bytes: Uint8Array }[] };
 
-/** El contenedor no abrió o murió antes de responder (sin Docker, sin imagen, sin memoria). */
-export class SandboxNoDisponibleError extends Error {}
-
-/** Si hay dónde ejecutar código. Es un piloto local: en un despliegue nunca. */
-export const hayEjecutorCodigo = () => Boolean(env.CODIGO_IMAGEN);
+/** Si hay dónde ejecutar código: Docker en local o Vercel Sandbox en producción. */
+export const hayEjecutorCodigo = () => Boolean(env.CODIGO_VERCEL_IMAGEN ?? env.CODIGO_IMAGEN);
 
 /**
- * Las restricciones de cada ejecución. El código lo escribe un modelo que lee
+ * Las restricciones de cada ejecución en Docker. El código lo escribe un modelo que lee
  * documentos de terceros: sin red no puede sacar nada, y no recibe variables
  * de entorno, volúmenes ni el socket de Docker.
  */
@@ -49,26 +46,13 @@ export function argumentosDocker(nombre: string, imagen: string): string[] {
   ];
 }
 
-/**
- * Corre un script de Python en un contenedor nuevo que se borra al terminar.
- * Un script que falla o se pasa de tiempo es un resultado, no una excepción:
- * Hugo lee el error y lo corrige.
- */
-export async function ejecutarPython(
-  { codigo, archivos, limiteSegundos = LIMITE_SEGUNDOS }: { codigo: string; archivos: { nombre: string; bytes: Uint8Array }[]; limiteSegundos?: number },
-  cancelar?: AbortSignal,
-): Promise<ResultadoCodigo> {
-  if (!env.CODIGO_IMAGEN) throw new SandboxNoDisponibleError("Falta CODIGO_IMAGEN");
-  cancelar?.throwIfAborted();
+function correrEnDocker(
+  solicitud: string,
+  { imagen, limiteMs, cancelar }: { imagen: string; limiteMs: number; cancelar?: AbortSignal },
+): Promise<string> {
   const nombre = `hugo-codigo-${crypto.randomUUID()}`;
-  const solicitud = JSON.stringify({
-    codigo,
-    limiteSegundos,
-    archivos: Object.fromEntries(archivos.map((a) => [a.nombre, Buffer.from(a.bytes).toString("base64")])),
-  });
-
-  const crudo = await new Promise<string>((resolve, reject) => {
-    const proceso = spawn("docker", argumentosDocker(nombre, env.CODIGO_IMAGEN!), { stdio: ["pipe", "pipe", "pipe"] });
+  return new Promise<string>((resolve, reject) => {
+    const proceso = spawn("docker", argumentosDocker(nombre, imagen), { stdio: ["pipe", "pipe", "pipe"] });
     const trozos: Buffer[] = [];
     let recibido = 0;
     let errores = "";
@@ -80,7 +64,7 @@ export async function ejecutarPython(
       spawn("docker", ["kill", nombre], { stdio: "ignore" }).on("error", () => {});
       proceso.kill();
     };
-    const reloj = setTimeout(() => detener(new SandboxNoDisponibleError("El contenedor no respondió a tiempo")), limiteSegundos * 1000 + MARGEN_MS);
+    const reloj = setTimeout(() => detener(new SandboxNoDisponibleError("El contenedor no respondió a tiempo")), limiteMs);
     const alCancelar = () => detener(cancelar?.reason instanceof Error ? cancelar.reason : new Error("Ejecución cancelada"));
     cancelar?.addEventListener("abort", alCancelar, { once: true });
     const soltar = () => {
@@ -110,12 +94,42 @@ export async function ejecutarPython(
     proceso.stdin.on("error", () => {});
     proceso.stdin.end(solicitud);
   });
+}
+
+/**
+ * Corre un script de Python en un sandbox nuevo que se borra al terminar.
+ * Un script que falla o se pasa de tiempo es un resultado, no una excepción:
+ * Hugo lee el error y lo corrige.
+ */
+export async function ejecutarPython(
+  { codigo, archivos, limiteSegundos = LIMITE_SEGUNDOS }: { codigo: string; archivos: { nombre: string; bytes: Uint8Array }[]; limiteSegundos?: number },
+  cancelar?: AbortSignal,
+): Promise<ResultadoCodigo> {
+  cancelar?.throwIfAborted();
+  const solicitud = JSON.stringify({
+    codigo,
+    limiteSegundos,
+    archivos: Object.fromEntries(archivos.map((a) => [a.nombre, Buffer.from(a.bytes).toString("base64")])),
+  });
+
+  const limiteMs = limiteSegundos * 1000 + MARGEN_MS;
+
+  let crudo: string;
+  if (env.CODIGO_VERCEL_IMAGEN) {
+    // Se carga aquí para que en local no haga falta el SDK de Vercel.
+    const { correrEnVercel } = await import("./sandbox-vercel");
+    crudo = await correrEnVercel(solicitud, { imagen: env.CODIGO_VERCEL_IMAGEN, limiteMs, cancelar });
+  } else if (env.CODIGO_IMAGEN) {
+    crudo = await correrEnDocker(solicitud, { imagen: env.CODIGO_IMAGEN, limiteMs, cancelar });
+  } else {
+    throw new SandboxNoDisponibleError("Falta CODIGO_IMAGEN o CODIGO_VERCEL_IMAGEN");
+  }
 
   let leido: z.infer<typeof resultadoSchema>;
   try {
     leido = resultadoSchema.parse(JSON.parse(crudo));
   } catch {
-    throw new SandboxNoDisponibleError("El contenedor devolvió una respuesta que no se pudo leer");
+    throw new SandboxNoDisponibleError("El sandbox devolvió una respuesta que no se pudo leer");
   }
   return {
     ...leido,

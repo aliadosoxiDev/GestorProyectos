@@ -44,9 +44,12 @@ const schema = z.object({
   LATEX_URL: z.url().optional(),
   LATEX_TOKEN: z.string().optional(),
 
-  // Imagen de Docker donde Hugo ejecuta Python (`pnpm codigo:construir`). Piloto solo local:
-  // sin ella, Hugo no tiene la herramienta ejecutarCodigo.
+  // Imagen de Docker donde Hugo ejecuta Python (`pnpm codigo:construir`). Solo local.
+  // Sin esta ni la siguiente, Hugo no tiene la herramienta ejecutarCodigo.
   CODIGO_IMAGEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().regex(/^[a-z0-9][a-z0-9._/:-]*$/).optional()),
+  // La misma imagen en el registro de Vercel, para ejecutar en Vercel Sandbox. Va fijada por
+  // digest para que nadie la cambie sin un despliegue. Tiene prioridad sobre CODIGO_IMAGEN.
+  CODIGO_VERCEL_IMAGEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().regex(/^[a-z0-9][a-z0-9._/-]*@sha256:[a-f0-9]{64}$/, "Debe ser repositorio@sha256:<digest>").optional()),
 
   // Google Drive: JSON de la cuenta de servicio con que se leen las carpetas que el equipo
   // comparte (ver docs/operaciones/google-drive.md). Sin ella no se pueden vincular carpetas.
@@ -78,7 +81,7 @@ const schema = z.object({
     ctx.addIssue({ code: "custom", path: ["DEEPINFRA_API_KEY"], message: "Obligatoria con IA_PROVEEDOR=deepinfra" });
   }
   if (v.CODIGO_IMAGEN && process.env.VERCEL) {
-    ctx.addIssue({ code: "custom", path: ["CODIGO_IMAGEN"], message: "El sandbox de Docker no se usa en despliegues" });
+    ctx.addIssue({ code: "custom", path: ["CODIGO_IMAGEN"], message: "El sandbox de Docker no se usa en despliegues: usa CODIGO_VERCEL_IMAGEN" });
   }
   if (v.IA_PROVEEDOR === "local") {
     if (!v.IA_LOCAL_URL) {

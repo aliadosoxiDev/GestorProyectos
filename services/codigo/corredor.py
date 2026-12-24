@@ -1,4 +1,4 @@
-"""Corre un script de Hugo dentro del contenedor desechable.
+"""Corre un script de Hugo dentro del sandbox desechable.
 
 Entrada (stdin): {"codigo": "...", "limiteSegundos": 60, "archivos": {"matriz.xlsx": "<base64>"}}
 Salida (stdout): {"estado": "ok" | "error" | "tiempo", "salida": "...", "error": "...",
@@ -6,7 +6,7 @@ Salida (stdout): {"estado": "ok" | "error" | "tiempo", "salida": "...", "error":
 
 Los archivos quedan en expediente/ y lo que el script deje en salida/ vuelve.
 Un Excel cuyas fórmulas no dan los valores guardados no se entrega: se vería bien y cambiaría al abrirlo.
-El aislamiento (sin red, sin privilegios, memoria y procesos) lo pone `docker run`.
+El aislamiento (sin red, sin privilegios, memoria y procesos) lo pone quien lo abre: `docker run` o la microVM de Vercel.
 """
 
 import base64

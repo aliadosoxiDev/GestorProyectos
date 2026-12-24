@@ -103,7 +103,7 @@ quedan fuera tanto del resumen como de la búsqueda.
   con la cuenta del simulador de Colombia Compra y entrega el archivo oficial con la solicitud llena
   (ver [Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#el-simulador)).
 - `ejecutarCodigo` (`proyectos/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
-  expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`
+  expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`. En producción está apagado
   (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en
   `conversaciones/reglas-respuesta.ts`): cruzar con la herramienta, contestar en menos de 300 palabras y
