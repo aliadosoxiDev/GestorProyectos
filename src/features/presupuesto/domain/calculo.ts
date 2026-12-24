@@ -28,6 +28,20 @@ export const partidaIncompleta = (p: PartidaPresupuesto) => p.valorUnitario === 
 export const equipoIncompleto = (e: EquipoCosteado) =>
   e.integrantes.length === 0 || e.factorMultiplicador === null || e.integrantes.some((i) => i.valorMensual === null || i.meses === null);
 
+/**
+ * Le falta una cifra que cambia el total: el precio o la cantidad de un ítem,
+ * el costeo de la gerencia o la interventoría, las pólizas o la fiducia.
+ */
+export function presupuestoIncompleto(presupuesto: Presupuesto): boolean {
+  const { componentes, gerencia, interventoria, polizas, encargoFiduciario: fiducia } = presupuesto;
+  return (
+    componentes.some((c) => c.partidas.some(partidaIncompleta)) ||
+    [gerencia, interventoria].some((e) => e !== null && equipoIncompleto(e)) ||
+    (polizas !== null && polizas.valor === null) ||
+    (fiducia !== null && (fiducia.valorMensual === null || fiducia.meses === null))
+  );
+}
+
 /** IVA = valor unitario × 19 % y total = (valor unitario + IVA) × cantidad + flete. */
 export function calcularPartida(partida: PartidaPresupuesto): PartidaCalculada {
   const unitario = valor(partida.valorUnitario);

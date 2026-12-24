@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertTriangle, CalendarRange, Info, Loader2, Sparkles, Table2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, Info, Loader2, ShieldAlert, Sparkles, Table2 } from "lucide-react";
 import type { EquipoCosteado, FaseProyecto, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { alertasPresupuesto, type AlertaPresupuesto } from "../domain/alertas";
@@ -12,6 +12,7 @@ import { BotonArmarPresupuesto } from "./boton-armar";
 import { CeldaCifra } from "./celda-cifra";
 import { CronogramaProyecto } from "./cronograma-proyecto";
 import { DescargasPresupuesto } from "./descargas";
+import { MatrizRiesgos } from "./matriz-riesgos";
 import { LeyendaOrigen, OrigenCifra } from "./origen-cifra";
 import { cifrasEstimadas, motivoPorEstimados } from "../domain/estimados";
 
@@ -400,6 +401,7 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
       <DescargasPresupuesto
         proyectoId={proyecto.id}
         conCronograma={cronograma.actividades.length > 0}
+        conRiesgos={!!presupuesto.riesgos}
         bloqueoCertificado={motivoPorEstimados(presupuesto, "generar el certificado de precios")}
       />
 
@@ -440,6 +442,12 @@ export function PanelPresupuesto({ proyecto, vista }: { proyecto: Proyecto; vist
           </p>
         )}
       </Seccion>
+
+      {presupuesto.riesgos && (
+        <Seccion icono={<ShieldAlert size={15} className="text-slate-500" />} titulo="Riesgos que sustentan el contingente">
+          <MatrizRiesgos presupuesto={presupuesto} />
+        </Seccion>
+      )}
 
       <Seccion icono={<CalendarRange size={15} className="text-slate-500" />} titulo="Cronograma">
         <CronogramaProyecto cronograma={cronograma} />

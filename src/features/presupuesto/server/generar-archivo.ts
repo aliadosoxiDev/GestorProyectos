@@ -7,6 +7,7 @@ import { hoyEnColombia } from "../domain/fecha";
 import { certificadoPreciosUnitarios } from "./certificado";
 import { libroCronograma } from "./excel-cronograma";
 import { libroPresupuesto } from "./excel-presupuesto";
+import { libroRiesgos } from "./excel-riesgos";
 
 const TIPOS_MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -30,7 +31,7 @@ function nombreArchivo(archivo: ArchivoPresupuesto, proyecto: Pick<Proyecto, "no
 /** Arma el archivo desde los datos guardados. Null si todavía no hay presupuesto o cronograma. */
 export async function generarArchivoPresupuesto(
   archivo: ArchivoPresupuesto,
-  proyecto: Pick<Proyecto, "nombre" | "departamento" | "municipios">,
+  proyecto: Pick<Proyecto, "nombre" | "departamento" | "municipios" | "opcion" | "lineaInversion">,
   fila: Pick<FilaPresupuesto, "presupuesto" | "cronograma">,
 ) {
   const { plantilla: id, extension } = ARCHIVOS_PRESUPUESTO[archivo];
@@ -38,6 +39,9 @@ export async function generarArchivoPresupuesto(
   if (archivo === "cronograma") {
     if (!fila.cronograma) return null;
     bytes = await libroCronograma(await plantilla(id), { cronograma: fila.cronograma });
+  } else if (archivo === "riesgos") {
+    if (!fila.presupuesto?.riesgos) return null;
+    bytes = await libroRiesgos(await plantilla(id), { proyecto, presupuesto: fila.presupuesto, fecha: hoyEnColombia() });
   } else {
     if (!fila.presupuesto) return null;
     bytes =

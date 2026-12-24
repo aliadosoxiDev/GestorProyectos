@@ -20,6 +20,11 @@ import { descargarDocumento } from "@/lib/storage";
 import type { InsumosPresupuesto } from "../data/obtener-insumos-presupuesto";
 import { propuestaPresupuestoSchema } from "../domain/propuesta";
 import { propuestaCronogramaSchema } from "../domain/propuesta-cronograma";
+import { codigoDeBase, propuestaRiesgosSchema } from "../domain/propuesta-riesgos";
+import { calcularPresupuesto, TOPE_CONTINGENTE } from "../domain/calculo";
+import { pesos } from "../domain/pesos";
+import { basesContingente, EVENTOS_CONTINGENTE, FAMILIAS_CONTINGENTE, type BaseContingente } from "../domain/riesgos";
+import { textoPresupuesto } from "../texto-agentes";
 
 /**
  * Lo que lee el presupuestador de la biblioteca: la norma de la modalidad (el
@@ -195,14 +200,17 @@ async function contextoPresupuesto(insumos: InsumosPresupuesto, preferencias: st
 /** Una llamada con salida estructurada sobre el contexto común. */
 async function llamar<T>(
   contexto: ContextoPresupuesto,
-  { pedido, schema, funcion }: { pedido: string; schema: z.ZodType<T>; funcion: string },
+  { pedido, schema, funcion, reasoning }: { pedido: string; schema: z.ZodType<T>; funcion: string; reasoning?: "medium" },
 ) {
   const resultado = await generateText({
     model: await modelo("presupuestador"),
     instructions: INSTRUCCIONES,
     messages: [{ role: "user", content: [...contexto.partes, { type: "text", text: pedido }] }],
     output: Output.object({ schema }),
-    maxOutputTokens: 32_000,
+    // Lo que razona también cuenta como salida: la matriz de riesgos llegó a gastar 27.000.
+    // Más de 48.000 no alcanzan a salir en los 300 s de la función.
+    maxOutputTokens: reasoning ? 48_000 : 32_000,
+    ...(reasoning && { reasoning }),
     providerOptions: opcionesAnthropic({ effort: "high" }),
     telemetry: { functionId: funcion },
   }).catch((err: unknown) => {
@@ -257,5 +265,53 @@ export async function proponerCronograma(insumos: InsumosPresupuesto, presupuest
       funcion: "agente-cronograma",
     });
     return { propuesta: salida, usage };
+  });
+}
+
+/** Las reglas de la cartilla del Anexo 7 de OXI-R, con los eventos fijos y las cifras que se pueden usar. */
+function pedidoRiesgos(presupuesto: Presupuesto, cronograma: Cronograma, proyecto: Proyecto, bases: readonly BaseContingente[]): string {
+  const tope = calcularPresupuesto(presupuesto).costosDirectos * TOPE_CONTINGENTE;
+  const eventos = EVENTOS_CONTINGENTE.map((e) => `- ${e.id} (familia ${e.familia}, ${FAMILIAS_CONTINGENTE[e.familia].nombre}): ${e.nombre}.`);
+  const cifras = bases.map((b, i) => `- ${codigoDeBase(i)}: ${b.etiqueta}, ${b.valor === null ? "sin valor todavía" : `${pesos(b.valor)}${b.medida === "mes" ? " por mes" : ""}`}${b.soloEn ? `. Solo para la familia ${b.soloEn}` : ""}`);
+  return `=== PRESUPUESTO Y CRONOGRAMA YA ARMADOS ===
+${textoPresupuesto({ presupuesto: { ...presupuesto, riesgos: undefined }, cronograma, opcion: proyecto.opcion, fase: proyecto.fase })}
+
+=== MATRIZ DE RIESGOS DEL RUBRO CONTINGENTE (ANEXO 7 DE OXI-R) ===
+Eventos, los fija el anexo:
+${eventos.join("\n")}
+
+Cifras del presupuesto que puedes usar:
+${cifras.join("\n")}
+
+Valora los 18 eventos y estima el costo eventual de las familias. Reglas del anexo:
+- no_aplica: el evento no corresponde a este proyecto. En una dotación sin obra no aplican los del sitio, el subsuelo, las redes ni el daño a la obra.
+- cubierto: el efecto ya está previsto en el presupuesto, un contrato o una póliza. Di qué lo cubre, y solo si de verdad está en el presupuesto o en el expediente. El rubro contingente no cuenta como cobertura: es lo que esta matriz sustenta.
+- contingente: hay un posible efecto adicional sin cubrir. Lleva probabilidad (baja es excepcional, media es posible por las condiciones del proyecto, alta es esperable por antecedentes), impacto (bajo es un ajuste limitado, medio afecta un componente o el plazo, alto compromete la continuidad), la razón, la acción preventiva y su responsable.
+- ajuste_disenos tiene rubro propio: solo no_aplica o cubierto.
+- Un solo costo eventual por familia, y solo en las familias con algún evento a contingente. Estima el efecto conjunto de sus eventos y nada más lo que no está cubierto.
+- Cada sumando es una cifra de la lista por una cantidad: una fracción si está en pesos, o meses adicionales si es por mes. No hagas la cuenta: la hace el código. Usa la cifra más específica: la TRM solo sobre los equipos importados, el salario mínimo solo sobre el personal, el IPC solo sobre los servicios que lo admiten. Nunca un aumento a todo el presupuesto.
+- MONTO solo si el valor lo trae un documento del expediente, con su nombre exacto.
+- No repitas una consecuencia en dos familias. Los meses adicionales de gerencia e interventoría van solo en equipos, y los de la fiducia solo en fiducia, con la misma prolongación y coherentes con el cronograma.
+- La suma de las familias no puede pasar de ${pesos(tope)}, el ${TOPE_CONTINGENTE * 100} % de los costos directos. Llega al valor con supuestos razonables para este proyecto, sin repartir el tope.
+- Habla solo de los bienes, servicios y lugares de este presupuesto y de este expediente. Los ejemplos de la biblioteca son de otros proyectos: si aquí no hay una compra expuesta al dólar o un servicio que se ajuste con el IPC, esos eventos son no_aplica.
+- En base escribe solo el código, así: {"base": "B3", "cantidad": 0.05, "supuesto": "La cotización pierde vigencia y el proveedor actualiza el precio", "referencia": null}.
+- El tratamiento y el costo tienen que coincidir: si estimas un costo para una familia, al menos uno de sus eventos va a contingente. Los meses que ya paga el presupuesto no cubren una prolongación, y una dedicación parcial tampoco.
+- Sé breve: la razón y la acción, una frase cada una de máximo 25 palabras. En observaciones, máximo tres, solo lo que el equipo debe confirmar, sin resumir la matriz y sin los códigos B1, B2: el equipo no los ve.
+- Son supuestos sobre el futuro: no digas que un evento ya ocurrió ni afirmes hechos del territorio (grupos armados, deslizamientos, estado de las sedes) que el expediente no traiga. Dilos como posibilidad.`;
+}
+
+/** Con el presupuesto y el cronograma ya armados, propone la matriz que sustenta el contingente. */
+export async function proponerRiesgos(insumos: InsumosPresupuesto, presupuesto: Presupuesto, cronograma: Cronograma, preferencias = "") {
+  const contexto = await contextoPresupuesto(insumos, preferencias);
+  const bases = basesContingente(presupuesto);
+  return propagateAttributes({ traceName: "valorar-riesgos", sessionId: insumos.proyecto.id, tags: ["presupuestador"] }, async () => {
+    const { salida, usage } = await llamar(contexto, {
+      pedido: pedidoRiesgos(presupuesto, cronograma, insumos.proyecto, bases),
+      schema: propuestaRiesgosSchema,
+      funcion: "agente-riesgos-contingente",
+      // DeepSeek no razona si no se le pide, y sin razonar dejaba la matriz vacía.
+      reasoning: "medium",
+    });
+    return { propuesta: salida, bases, usage };
   });
 }

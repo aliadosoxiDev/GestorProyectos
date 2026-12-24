@@ -4,6 +4,7 @@ import { cifrasEstimadas } from "./estimados";
 import { finDe, mesesDe, resumenCronograma, SEMANAS_EN_PLANTILLA } from "./cronograma";
 import { pesos, porcentaje } from "./pesos";
 import { leerRangoCosto } from "./rango-costo";
+import { resultadoContingente } from "./riesgos";
 
 /**
  * Lo que el código revisa del presupuesto y el cronograma sin llamar al
@@ -24,6 +25,8 @@ export type CodigoAlerta =
   | "cantidad_estimada"
   | "cifras_estimadas"
   | "contingente_excede"
+  | "matriz_incompleta"
+  | "contingente_sin_sustento"
   | "falta_gerencia"
   | "falta_interventoria"
   | "equipo_incompleto"
@@ -68,6 +71,7 @@ export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
     ...auditarPartidas(datos.presupuesto),
     ...alertasTransversales(datos.presupuesto),
     ...alertasEstructura(datos, calculado),
+    ...alertasContingente(datos.presupuesto),
     ...alertasRango(datos, calculado),
     ...alertasCronograma(datos),
   ];
@@ -223,6 +227,27 @@ function alertasEstructura({ presupuesto, opcion }: DatosAlertas, calculado: Pre
   }
 
   return alertas;
+}
+
+/** Diferencia entre el contingente y su matriz que solo es redondeo: media décima de punto. */
+const MARGEN_CONTINGENTE = 0.0005;
+
+/** El contingente se sustenta con la matriz de riesgos (Anexo 7 de OXI-R), si el presupuesto la lleva. */
+function alertasContingente(presupuesto: Presupuesto): AlertaPresupuesto[] {
+  const matriz = resultadoContingente(presupuesto);
+  if (!matriz) return [];
+  if (matriz.faltantes.length > 0) {
+    return [{ codigo: "matriz_incompleta", severidad: "media", mensaje: `La matriz de riesgos del contingente está incompleta. ${matriz.faltantes.slice(0, 3).join(" ")}` }];
+  }
+  if (matriz.sobreDirectos === null || Math.abs(matriz.sobreDirectos - presupuesto.porcentajeContingente) <= MARGEN_CONTINGENTE) return [];
+  const sustenta = `La matriz de riesgos sustenta un contingente del ${porcentaje(matriz.sobreDirectos)} de los costos directos y el presupuesto lleva el ${porcentaje(presupuesto.porcentajeContingente)}.`;
+  return [
+    {
+      codigo: "contingente_sin_sustento",
+      severidad: "media",
+      mensaje: matriz.sobreDirectos > TOPE_CONTINGENTE ? `${sustenta} El máximo es el ${porcentaje(TOPE_CONTINGENTE)}: revisa los supuestos.` : `${sustenta} Deben coincidir.`,
+    },
+  ];
 }
 
 function alertasRango({ costoEstimado }: DatosAlertas, calculado: PresupuestoCalculado): AlertaPresupuesto[] {

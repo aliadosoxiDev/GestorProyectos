@@ -12,7 +12,8 @@ import { guardarFormatoLlenado } from "../data/guardar-formato-llenado";
 import { llenarConIdea } from "./agente-llenador";
 import { escribirDocx, parrafosDocx, textoParrafos } from "@/lib/documentos/docx";
 import { originalesSubidos } from "./originales";
-import { escribirXlsx, filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
+import { escribirXlsx } from "@/lib/documentos/escribir-xlsx";
+import { filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
 
 const TIPOS_MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

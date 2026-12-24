@@ -85,6 +85,37 @@ export type EquipoCosteado = {
   fuente: FuenteCifra | null;
 };
 
+/** Qué se hace con un evento de la matriz de riesgos del rubro contingente (Anexo 7 de OXI-R). */
+export type TratamientoRiesgo = "no_aplica" | "cubierto" | "contingente";
+
+/** Nivel de probabilidad o de impacto: 1 bajo, 2 medio, 3 alto. */
+export type NivelContingente = 1 | 2 | 3;
+
+/** Un evento valorado. El evento y su familia los fija el Anexo 7 (`features/presupuesto/domain/riesgos.ts`). */
+export type EventoValorado = {
+  id: string;
+  tratamiento: TratamientoRiesgo;
+  /** Solo si el tratamiento es `contingente`. */
+  probabilidad: NivelContingente | null;
+  impacto: NivelContingente | null;
+  /** Qué lo cubre, o la razón con su acción preventiva y su responsable. */
+  razon: string;
+};
+
+/**
+ * Un sumando del costo eventual de una familia: una cifra del presupuesto por
+ * una cantidad. `base` es la clave de esa cifra (`partida:<id>`,
+ * `mes:interventoria`...), así el valor cambia con el presupuesto. Con base
+ * `monto`, `cantidad` son pesos que trae un documento del expediente.
+ */
+export type SumandoContingente = { base: string; cantidad: number; supuesto: string };
+
+/** La matriz de riesgos que sustenta el rubro contingente. Solo guarda supuestos: los valores los calcula el código. */
+export type MatrizContingente = {
+  eventos: EventoValorado[];
+  costos: { familia: string; sumandos: SumandoContingente[] }[];
+};
+
 /**
  * El presupuesto con la estructura de la plantilla de Aliados Oxi
  * (`15. Plantilla Presupuesto.xlsx`): componentes, costos transversales y
@@ -103,6 +134,8 @@ export type Presupuesto = {
   porcentajeContingente: number;
   /** De dónde sale el porcentaje: si lo fijó el equipo, volver a armar no lo cambia. */
   fuenteContingente: FuenteCifra | null;
+  /** La matriz del Anexo 7 que sustenta el contingente. Solo en Reconstrucción. */
+  riesgos?: MatrizContingente;
   /**
    * Ítems que el equipo quitó: Hugo no los vuelve a proponer al volver a
    * armar. Se reconocen por id o por concepto dentro de su componente. Sin el

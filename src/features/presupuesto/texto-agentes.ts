@@ -1,9 +1,10 @@
 import type { Cronograma, EquipoCosteado, FaseProyecto, FuenteCifra, OpcionVinculacion, Presupuesto } from "@/db/schema";
 import { alertasPresupuesto } from "./domain/alertas";
-import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, TARIFA_GMF, type EquipoCalculado } from "./domain/calculo";
+import { calcularPresupuesto, equipoIncompleto, partidaIncompleta, presupuestoIncompleto, TARIFA_GMF, type EquipoCalculado } from "./domain/calculo";
 import { ETAPAS, ETAPAS_CRONOGRAMA } from "./domain/catalogo";
 import { finDe, mesDe, resumenCronograma } from "./domain/cronograma";
 import { pesos, pesosEnLetras, porcentaje } from "./domain/pesos";
+import { EVENTOS_CONTINGENTE, FAMILIAS_CONTINGENTE, resultadoContingente } from "./domain/riesgos";
 
 /**
  * El presupuesto y el cronograma de Estructuración como los leen el evaluador
@@ -42,20 +43,6 @@ const total = (valor: number, incompleto: boolean) => (incompleto ? "por confirm
 
 export const plural = (n: number, singular: string, varios: string) => `${n} ${n === 1 ? singular : varios}`;
 
-/**
- * Le falta una cifra que cambia el total: el precio o la cantidad de un ítem,
- * el costeo de la gerencia o la interventoría, las pólizas o la fiducia.
- */
-export function presupuestoIncompleto(presupuesto: Presupuesto): boolean {
-  const { componentes, gerencia, interventoria, polizas, encargoFiduciario: fiducia } = presupuesto;
-  return (
-    componentes.some((c) => c.partidas.some(partidaIncompleta)) ||
-    [gerencia, interventoria].some((e) => e !== null && equipoIncompleto(e)) ||
-    (polizas !== null && polizas.valor === null) ||
-    (fiducia !== null && (fiducia.valorMensual === null || fiducia.meses === null))
-  );
-}
-
 /** Duración del proyecto en meses según el cronograma. Null si no hay actividades. */
 export function duracionDelCronograma(cronograma: Cronograma | null): number | null {
   return cronograma ? (resumenCronograma(cronograma).proyecto?.meses ?? null) : null;
@@ -69,6 +56,23 @@ function lineasEquipo(nombre: string, equipo: EquipoCosteado, calculado: EquipoC
         `  - ${i.rol} (${porcentaje(i.dedicacion)} de dedicación, ${i.meses ?? "sin"} meses, ${cifra(i.valorMensual)} al mes, origen: ${origenCifra(i.fuente)}). Perfil: ${i.perfil}`,
     ),
     `  - Gastos logísticos: ${pesos(calculado.logisticos)}.`,
+  ];
+}
+
+/** Los riesgos que sustentan el contingente: solo los eventos a contingente y la cuenta de cada familia. */
+function lineasRiesgos(presupuesto: Presupuesto): string[] {
+  const resultado = resultadoContingente(presupuesto);
+  if (!resultado) return [];
+  const valorados = new Map(presupuesto.riesgos!.eventos.map((e) => [e.id, e]));
+  const eventos = EVENTOS_CONTINGENTE.flatMap((evento) => {
+    const e = valorados.get(evento.id);
+    return e?.tratamiento === "contingente" ? [`- ${evento.nombre}. ${e.razon}`] : [];
+  });
+  return [
+    "",
+    "Matriz de riesgos que sustenta el rubro contingente (Anexo 7), eventos a contingente:",
+    ...(eventos.length > 0 ? eventos : ["- Ninguno."]),
+    ...resultado.familias.map((f) => `- Costo eventual de ${FAMILIAS_CONTINGENTE[f.familia].nombre}: ${cifra(f.valor)}. ${f.detalle}`),
   ];
 }
 
@@ -130,6 +134,8 @@ export function textoPresupuesto(datos: DatosPresupuestoAgentes): string {
     `Total costos transversales: ${total(calculado.subtotalTransversales, totalIncompleto)}${participacion(calculado.subtotalTransversales)}.`,
     `Gastos financieros: el ${porcentaje(TARIFA_GMF)} del subtotal general.`,
   );
+
+  lineas.push(...lineasRiesgos(presupuesto));
 
   const alertas = alertasPresupuesto({
     presupuesto,

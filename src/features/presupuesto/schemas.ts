@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { Cronograma, Presupuesto } from "@/db/schema";
+import type { Cronograma, MatrizContingente, Presupuesto, TratamientoRiesgo } from "@/db/schema";
+import { FAMILIAS_CONTINGENTE, IDS_EVENTO, TRATAMIENTOS } from "./domain/riesgos";
 import { ETAPAS_CRONOGRAMA, ORIGENES_CIFRA } from "./domain/catalogo";
 
 /**
@@ -60,6 +61,26 @@ export const equipoSchema = z.object({
   fuente: fuenteCifraSchema.nullable(),
 });
 
+const nivelContingente = z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable();
+
+export const matrizContingenteSchema = z.object({
+  eventos: z.array(
+    z.object({
+      id: z.enum(IDS_EVENTO),
+      tratamiento: z.enum(Object.keys(TRATAMIENTOS) as [TratamientoRiesgo, ...TratamientoRiesgo[]]),
+      probabilidad: nivelContingente,
+      impacto: nivelContingente,
+      razon: z.string(),
+    }),
+  ),
+  costos: z.array(
+    z.object({
+      familia: z.enum(Object.keys(FAMILIAS_CONTINGENTE) as [string, ...string[]]),
+      sumandos: z.array(z.object({ base: texto, cantidad: valor.positive(), supuesto: z.string() })),
+    }),
+  ),
+}) satisfies z.ZodType<MatrizContingente>;
+
 export const presupuestoSchema = z
   .object({
     componentes: z.array(componenteSchema),
@@ -69,6 +90,7 @@ export const presupuestoSchema = z
     encargoFiduciario: z.object({ valorMensual: valor.nullable(), meses: valor.nullable(), fuente: fuenteCifraSchema.nullable() }).nullable(),
     porcentajeContingente: fraccion,
     fuenteContingente: fuenteCifraSchema.nullable(),
+    riesgos: matrizContingenteSchema.optional(),
     quitadas: z.array(z.object({ id, concepto: z.string(), componenteId: id.optional() })).optional(),
   })
   .superRefine((p, ctx) => {

@@ -8,6 +8,7 @@ export const ARCHIVOS_PRESUPUESTO = {
   presupuesto: { etiqueta: "Presupuesto", plantilla: "plantilla-presupuesto", extension: "xlsx" },
   cronograma: { etiqueta: "Cronograma", plantilla: "plantilla-cronograma", extension: "xlsx" },
   certificado: { etiqueta: "Certificado de precios unitarios", plantilla: "certificado-precios-unitarios", extension: "docx" },
+  riesgos: { etiqueta: "Matriz de riesgos", plantilla: "anexo-7-oxi-r-matriz-riesgos-rubro-contingente", extension: "xlsx" },
 } as const;
 
 export type ArchivoPresupuesto = keyof typeof ARCHIVOS_PRESUPUESTO;

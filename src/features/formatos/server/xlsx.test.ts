@@ -1,7 +1,8 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
-import { escribirCeldaXml, escribirXlsx, filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
+import { escribirCeldaXml, escribirXlsx } from "@/lib/documentos/escribir-xlsx";
+import { filtrarEscrituras, hojasFaltantes, textoCuadricula } from "./xlsx";
 
 const HOJA = `<worksheet><sheetData><row r="2" spans="1:3"><c r="A2" s="4" t="s"><v>0</v></c><c r="C2" s="7"/></row><row r="5"/></sheetData></worksheet>`;
 

@@ -59,7 +59,7 @@ de costos y certificado de precios unitarios.
 
 ## Cómo se escribe sin dañar el formato
 
-- **Excel** (`server/xlsx.ts`): se lee con SheetJS y se escribe editando el XML de cada hoja, porque
+- **Excel** (`server/xlsx.ts` lee y filtra, `src/lib/documentos/escribir-xlsx.ts` escribe): se lee con SheetJS y se escribe editando el XML de cada hoja, porque
   SheetJS Community no conserva los estilos al guardar. Solo se escribe en celdas vacías, en
   marcadores (`<...>`, `……`, `XXX`) o en los rangos de datos de ejemplo que declara el formato. Nunca
   sobre una fórmula ni un rótulo. Una celda combinada se escribe en la primera. El libro queda

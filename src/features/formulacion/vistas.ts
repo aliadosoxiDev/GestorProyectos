@@ -11,11 +11,11 @@ import type {
 import type { Dato, InstrumentoAlineacion, ModeloMga, NodoArbolMga, ParticipanteMga } from "@/db/schema/modelos-mga";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
-import { calcularPresupuesto } from "@/features/presupuesto/domain/calculo";
+import { calcularPresupuesto, presupuestoIncompleto } from "@/features/presupuesto/domain/calculo";
 import { costosDeCadena } from "@/features/presupuesto/domain/costos-cadena";
 import { pesos, pesosEnLetras, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { evaluarProyecto, type EvaluacionCalculada } from "@/features/evaluacion-economica/domain/flujo";
-import { duracionDelCronograma, plural, presupuestoIncompleto } from "@/features/presupuesto/texto-agentes";
+import { duracionDelCronograma, plural } from "@/features/presupuesto/texto-agentes";
 import { partidasIncompletas, tablaCronograma, tablasPresupuesto } from "./presupuesto";
 import type { SalidaGrupo } from "./schemas";
 

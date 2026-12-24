@@ -170,9 +170,9 @@ Reglas:
 ## Pendiente de la reunión del 21 de diciembre
 
 La dotación ya se cotiza con la cuenta del simulador (ver
-[Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#en-el-presupuesto)). Falta:
+[Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#en-el-presupuesto)) y el contingente se
+sustenta con la [matriz de riesgos](../producto/riesgos-del-contingente.md) del Anexo 7. Falta:
 
 1. Viáticos y desplazamientos de gerencia e interventoría a todos los municipios. El campo existe, pero Hugo
    no busca ni calcula el valor. Sin una tarifa con fuente, queda por confirmar.
-2. La matriz de riesgos que sustenta el rubro contingente (Anexo 7).
-3. Que el equipo elija la región del simulador en cada proyecto y se respete al volver a armar.
+2. Que el equipo elija la región del simulador en cada proyecto y se respete al volver a armar.

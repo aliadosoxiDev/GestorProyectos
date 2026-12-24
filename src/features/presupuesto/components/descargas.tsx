@@ -11,14 +11,19 @@ import { PEDIDO_ESTIMADOS } from "../domain/estimados";
 export function DescargasPresupuesto({
   proyectoId,
   conCronograma,
+  conRiesgos,
   bloqueoCertificado = null,
 }: {
   proyectoId: string;
   conCronograma: boolean;
+  /** Si el presupuesto lleva la matriz del rubro contingente (Reconstrucción). */
+  conRiesgos: boolean;
   /** Por qué el certificado todavía no sale (estimados sin confirmar), o null. */
   bloqueoCertificado?: string | null;
 }) {
-  const archivos = (Object.keys(ARCHIVOS_PRESUPUESTO) as ArchivoPresupuesto[]).filter((a) => a !== "cronograma" || conCronograma);
+  const archivos = (Object.keys(ARCHIVOS_PRESUPUESTO) as ArchivoPresupuesto[]).filter(
+    (a) => (a !== "cronograma" || conCronograma) && (a !== "riesgos" || conRiesgos),
+  );
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -35,7 +40,7 @@ export function DescargasPresupuesto({
             </a>
           ),
         )}
-        <span className="text-xs text-slate-500 dark:text-slate-400">Con las plantillas de Aliados Oxi y lo último que se guardó.</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">Con las plantillas vigentes y lo último que se guardó.</span>
       </div>
       {bloqueoCertificado && <LineaBloqueo bloqueo={{ motivo: bloqueoCertificado, pedido: PEDIDO_ESTIMADOS }} />}
     </div>

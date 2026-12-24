@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EquipoCosteado, FuenteCifra, Presupuesto } from "@/db/schema";
+import { sustentarContingente } from "./riesgos";
 import { esQuitada } from "./conservar-ediciones";
 
 /**
@@ -96,13 +97,22 @@ export function cifraDe(presupuesto: Presupuesto, edicion: EdicionEstimable): { 
   }
 }
 
-/** El presupuesto con el cambio aplicado, o null si lo que se quiere cambiar ya no está. */
+/**
+ * El presupuesto con el cambio aplicado, o null si lo que se quiere cambiar ya
+ * no está. Si el contingente sale de la matriz de riesgos, se vuelve a calcular
+ * con las cifras nuevas.
+ */
 export function aplicarEdicion(
   presupuesto: Presupuesto,
   edicion: EdicionCifra,
   fuente: FuenteCifra | null,
   nuevoId: () => string = () => crypto.randomUUID(),
 ): Presupuesto | null {
+  const cambiado = cambiarCifra(presupuesto, edicion, fuente, nuevoId);
+  return cambiado && edicion.campo !== "contingente" ? sustentarContingente(cambiado) : cambiado;
+}
+
+function cambiarCifra(presupuesto: Presupuesto, edicion: EdicionCifra, fuente: FuenteCifra | null, nuevoId: () => string): Presupuesto | null {
   switch (edicion.campo) {
     case "partida_iva": {
       // El IVA es parte del precio: el precio queda como del equipo, que lo revisó.

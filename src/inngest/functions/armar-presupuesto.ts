@@ -14,13 +14,16 @@ import { obtenerInsumosPresupuesto } from "@/features/presupuesto/data/obtener-i
 import { obtenerPresupuesto } from "@/features/presupuesto/data/obtener-presupuesto";
 import {
   aplicarPrecios,
+  citaDelExpediente,
   preciosPendientes,
   presupuestoDePropuesta,
   reutilizarPreciosCalculados,
 } from "@/features/presupuesto/domain/propuesta";
 import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/domain/propuesta-cronograma";
 import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
-import { proponerCronograma, proponerPresupuesto } from "@/features/presupuesto/server/agente-presupuestador";
+import { matrizDePropuesta, observacionesDeRiesgos } from "@/features/presupuesto/domain/propuesta-riesgos";
+import { sustentarContingente } from "@/features/presupuesto/domain/riesgos";
+import { proponerCronograma, proponerPresupuesto, proponerRiesgos } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
 import { cotizarAcuerdoMarco } from "@/features/presupuesto/server/cotizar-acuerdo-marco";
 import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
@@ -39,7 +42,8 @@ const INTENTOS_GUARDADO = 3;
  *   el cronograma con los componentes y los precios que faltan buscados en
  *   internet, por lotes → meses de gerencia, interventoría y fiducia desde el
  *   cronograma → la dotación escolar cotizada con la cuenta del simulador de
- *   Colombia Compra → guardado sin pisar lo que escribió el equipo.
+ *   Colombia Compra → en Reconstrucción, la matriz de riesgos que sustenta el
+ *   contingente (Anexo 7) → guardado sin pisar lo que escribió el equipo.
  *
  * Las cuentas no las hace el modelo: el presupuesto solo guarda insumos y
  * `features/presupuesto/domain/calculo.ts` saca los totales.
@@ -161,35 +165,69 @@ export const armarPresupuestoFn = inngest.createFunction(
         : []),
     ];
 
-    const guardado = await step.run("guardar-presupuesto", async () => {
+    /** Lo de Hugo con lo que dejó el equipo, cotizado con el simulador. */
+    const conLoDelEquipo = async () => {
       const valido = presupuestoSchema.parse(presupuesto);
       const cronogramaValido = cronogramaSchema.parse(propuestaCronograma.cronograma);
-      const usos = [propuesto.usage, propuestaCronograma.usage, ...buscados.map((b) => b?.usage ?? { entrada: 0, salida: 0 })];
+      const sitios = (await obtenerModeloMga(proyectoId))?.modelo?.sitios ?? [];
+      const lugar = { ...propuesto.lugar, municipioDeSitio: new Map(sitios.map((s) => [s.id, s.municipio])) };
+      const actual = await obtenerPresupuesto(proyectoId);
+      // Los meses vacíos se llenan con el cronograma que queda, con lo que el equipo haya cambiado.
+      const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
+      const nuevo = completarMeses(valido, cronograma);
+      // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
+      const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo;
+      // El simulador va al final: el proveedor depende de todo el pedido, con las cantidades que dejó el equipo.
+      return { actual, cronograma, cotizado: cotizarAcuerdoMarco(conservado, lugar) };
+    };
+
+    // La matriz sustenta el contingente, pero no vale perder el presupuesto por ella: si falla, se dice y se sigue.
+    const valoracion = await step
+      .run("valorar-riesgos", async () => {
+        const insumos = await obtenerInsumosPresupuesto(proyectoId);
+        if (!insumos) throw new NonRetriableError(`Proyecto ${proyectoId} no existe`);
+        // El Anexo 7 es de OXI-R. La modalidad ordinaria no lo pide.
+        if (insumos.proyecto.modalidad !== "oxi_reconstruccion") return null;
+        try {
+          const { cotizado, cronograma } = await conLoDelEquipo();
+          const { propuesta, bases, usage } = await proponerRiesgos(insumos, cotizado.presupuesto, cronograma, indicaciones);
+          const delExpediente = citaDelExpediente(insumos.documentos.map((d) => d.nombre));
+          const matriz = matrizDePropuesta(propuesta, { bases, delExpediente });
+          return { matriz, observaciones: observacionesDeRiesgos(propuesta, matriz), usage };
+        } finally {
+          await flushTelemetria();
+        }
+      })
+      .catch((err: unknown) => {
+        console.error("armar-presupuesto: no se pudo valorar los riesgos:", err);
+        return {
+          matriz: null,
+          observaciones: ["No se pudo armar la matriz de riesgos del contingente. Vuelve a armar el presupuesto para intentarlo otra vez."],
+          usage: { entrada: 0, salida: 0 },
+        };
+      });
+
+    const guardado = await step.run("guardar-presupuesto", async () => {
+      const usos = [propuesto.usage, propuestaCronograma.usage, valoracion?.usage ?? { entrada: 0, salida: 0 }, ...buscados.map((b) => b?.usage ?? { entrada: 0, salida: 0 })];
       const corrida = {
         modelo: propuesto.modelo,
         tokensEntrada: usos.reduce((t, u) => t + u.entrada, 0),
         tokensSalida: usos.reduce((t, u) => t + u.salida, 0),
         documentosOmitidos: propuesto.omitidos,
       };
-      const sitios = (await obtenerModeloMga(proyectoId))?.modelo?.sitios ?? [];
-      const lugar = { ...propuesto.lugar, municipioDeSitio: new Map(sitios.map((s) => [s.id, s.municipio])) };
       // Si el equipo guardó mientras Hugo trabajaba, se vuelve a leer y se respeta su cambio.
       for (let intento = 0; intento < INTENTOS_GUARDADO; intento++) {
-        const actual = await obtenerPresupuesto(proyectoId);
-        // Los meses vacíos se llenan con el cronograma que queda, con lo que el equipo haya cambiado.
-        const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
-        const nuevo = completarMeses(valido, cronograma);
-        // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
-        const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo;
-        // El simulador va al final: el proveedor depende de todo el pedido, con las cantidades que dejó el equipo.
-        const cotizado = cotizarAcuerdoMarco(conservado, lugar);
+        const { actual, cronograma, cotizado } = await conLoDelEquipo();
+        // Si la matriz falló, sigue la anterior con las cifras nuevas.
+        const riesgos = valoracion ? (valoracion.matriz ?? actual?.presupuesto?.riesgos) : undefined;
+        const final = sustentarContingente({ ...cotizado.presupuesto, ...(riesgos && { riesgos }) });
         const guardado = await guardarPresupuesto({
           proyectoId,
-          presupuesto: cotizado.presupuesto,
+          presupuesto: final,
           cronograma,
           version: actual?.version ?? 0,
           editadoPor: null,
-          corrida: { ...corrida, observaciones: [...observaciones, ...cotizado.observaciones] },
+          corrida: { ...corrida, observaciones: [...observaciones, ...cotizado.observaciones, ...(valoracion?.observaciones ?? [])] },
         });
         if (guardado.guardado) {
           return { version: guardado.version, pendientes: pendientes.length, buscados: buscados.reduce((t, b) => t + (b?.busquedas ?? 0), 0) };
