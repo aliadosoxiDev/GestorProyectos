@@ -205,7 +205,7 @@ Los puertos 563xx, 3033, 8890 y 8891 no chocan con otros proyectos locales (543x
   para un modelo, los contratos con Realtime, Storage o el navegador y las utilidades
   genéricas se quedan en la raíz de la feature. Por ejemplo, `presupuesto/texto-agentes.ts`
   (cómo leen el presupuesto los agentes), `agentes/trabajo.ts` (los pasos de Hugo que ve
-  la interfaz), `proyectos/canal-drive.ts` (el canal del popup de OAuth) y
+  la interfaz), `expediente/canal-drive.ts` (el canal del popup de OAuth) y
   `biblioteca/slug.ts` (utilidad genérica).
 - **Sesión en el punto de entrada.** Las páginas, route handlers y cada Server Action
   llaman a `requireUser()` antes de usar `data/`. Los módulos de `data/` no validan

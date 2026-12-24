@@ -11,9 +11,9 @@ import { expedienteBuscable, type ExpedienteBuscable } from "./leer-documento-ex
 
 vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
-vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
-vi.mock("@/features/expediente/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
-vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarVersion: vi.fn(async () => 1) }));
+vi.mock("../data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn(async () => []) }));
+vi.mock("../data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn(async () => null) }));
+vi.mock("./indexar-texto", () => ({ indexarVersion: vi.fn(async () => 1) }));
 vi.mock("@/lib/ai/recuperacion", async (original) => {
   const modulo = await original<typeof import("@/lib/ai/recuperacion")>();
   return { ...modulo, buscadorDe: vi.fn(modulo.buscadorDe) };

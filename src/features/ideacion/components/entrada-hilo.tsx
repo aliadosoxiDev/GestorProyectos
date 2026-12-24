@@ -5,7 +5,7 @@ import type { CambioPerfil, EventoIdea, OpcionHilo, RespuestaIdea } from "@/db/s
 import { AvisoAgente } from "@/components/hugo/agente-hugo";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { cn } from "@/lib/utils";
-import { FuentesExpediente } from "@/features/proyectos/components/expediente/fuentes-expediente";
+import { FuentesExpediente } from "@/features/expediente/components/fuentes-expediente";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { etiquetaCambio } from "../domain/edicion";
 import { enumerar } from "@/lib/formato";

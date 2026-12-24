@@ -29,7 +29,7 @@ import { AvanceEtapas } from "@/features/proyectos/components/avance-etapas";
 import { MarcoEscritorio } from "@/features/proyectos/components/marco-escritorio";
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
-import { FuentesExpedienteProvider } from "@/features/proyectos/components/expediente/fuentes-expediente";
+import { FuentesExpedienteProvider } from "@/features/expediente/components/fuentes-expediente";
 import { copiandoPorPrimeraVez } from "@/features/expediente/domain/drive";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { etapaDe } from "@/features/proyectos/domain/etapas";

@@ -15,7 +15,8 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogC
 import { Button } from "@/components/ui/button";
 import { Step, Stepper } from "@/components/ui/stepper";
 import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
-import { actualizarProyecto, adjuntarBorrador, crearProyecto, estadoExpedienteDrive, vincularCarpetaDrive } from "../actions";
+import { actualizarProyecto, adjuntarBorrador, crearProyecto, estadoExpedienteDrive } from "../actions";
+import { vincularCarpetaDrive } from "@/features/expediente/actions";
 import { claveCatalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { entidadesDe, municipiosDe } from "@/features/catalogos/divipola";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
@@ -45,7 +46,7 @@ import { PasoExpediente } from "./asistente/paso-expediente";
 import { PasoUbicacion } from "./asistente/paso-ubicacion";
 import { cambiosVisualesFicha, useReproduccionFicha, type CampoFicha } from "./asistente/reproduccion-ficha";
 import { ResumenProyecto } from "./asistente/resumen-proyecto";
-import { LectorExpediente, type ArchivoLeido, type Propuesta } from "@/features/proyectos/components/expediente/lector-expediente";
+import { LectorExpediente, type ArchivoLeido, type Propuesta } from "./asistente/lector-expediente";
 
 const PASO_EXPEDIENTE = 3;
 

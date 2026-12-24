@@ -3,7 +3,7 @@ import { createSign } from "node:crypto";
 import { z } from "zod";
 import { env } from "@/env";
 import { enParalelo } from "@/lib/en-paralelo";
-import { TIPO_CARPETA, type ArchivoEnDrive } from "@/features/expediente/domain/drive";
+import { TIPO_CARPETA, type ArchivoEnDrive } from "../domain/drive";
 
 /**
  * Cliente mínimo de la API de Google Drive (v3) con la cuenta de servicio del

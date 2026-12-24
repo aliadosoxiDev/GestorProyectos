@@ -3,9 +3,9 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { clasificacionDisponible } from "./clasificacion-disponible";
 import { modeloPorId, nombreModelo, muestreoDeterminista } from "@/lib/ai/models";
-import { CATEGORIAS_EXPEDIENTE } from "@/features/expediente/domain/organizar-expediente";
-import { guardarFichaDocumento } from "@/features/expediente/data/guardar-ficha-documento";
-import { obtenerParaClasificar } from "@/features/expediente/data/obtener-para-clasificar";
+import { CATEGORIAS_EXPEDIENTE } from "../domain/organizar-expediente";
+import { guardarFichaDocumento } from "../data/guardar-ficha-documento";
+import { obtenerParaClasificar } from "../data/obtener-para-clasificar";
 
 const esquema = z.object({
   categoria: z.enum(CATEGORIAS_EXPEDIENTE),

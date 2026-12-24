@@ -6,7 +6,7 @@ import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
-import { FuentesExpediente } from "@/features/proyectos/components/expediente/fuentes-expediente";
+import { FuentesExpediente } from "@/features/expediente/components/fuentes-expediente";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
@@ -20,7 +20,7 @@ import { SelectorHilos } from "@/features/conversaciones/components/selector-hil
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
 import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
+import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/expediente/components/adjuntar-al-expediente";
 import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";

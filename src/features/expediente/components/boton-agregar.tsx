@@ -10,8 +10,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
-import { ACEPTA_DOCUMENTOS } from "@/features/expediente/domain/archivos-admitidos";
+import { IconoDrive } from "./icono-drive";
+import { ACEPTA_DOCUMENTOS } from "../domain/archivos-admitidos";
 import type { VinculoDrive } from "./tarjeta-drive";
 import type { Subida } from "./use-subir-documentos";
 

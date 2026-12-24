@@ -3,7 +3,7 @@
 import { Trash2Icon } from "lucide-react";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { eliminarDocumento } from "@/features/proyectos/actions";
+import { eliminarDocumento } from "../actions";
 
 /** Pide confirmación y quita un documento del expediente. */
 export function useQuitarDocumento({ proyectoId, documentoId, nombre, onQuitado }: Parameters<typeof QuitarDocumento>[0]) {

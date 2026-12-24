@@ -3,9 +3,9 @@ import {
   claveFragmento, consultaBM25, MAX_CANDIDATOS, puntuar, reordenar,
   type FragmentoPuntuable, type Vectorizar,
 } from "@/lib/ai/recuperacion";
-import { candidatosFragmentos } from "@/features/expediente/data/candidatos-fragmentos";
-import { estadisticasFragmentos } from "@/features/expediente/data/estadisticas-fragmentos";
-import { textosFragmentos } from "@/features/expediente/data/textos-fragmentos";
+import { candidatosFragmentos } from "../data/candidatos-fragmentos";
+import { estadisticasFragmentos } from "../data/estadisticas-fragmentos";
+import { textosFragmentos } from "../data/textos-fragmentos";
 
 /** Una versión del expediente con su texto indexado en `fragmentos_documento`. */
 export type VersionIndexada = { versionId: string; documento: string; titulo: string; huella: string };

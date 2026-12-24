@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useState, useTransition } from "react";
-import { decidirDocumentoEliminadoEnDrive } from "@/features/proyectos/actions";
+import { decidirDocumentoEliminadoEnDrive } from "../actions";
 
 /**
  * Aviso de un documento cuyo archivo ya no está en la carpeta de Drive, con

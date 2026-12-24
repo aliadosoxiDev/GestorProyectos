@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { crearDocumentoConVersion, crearProyecto } from "@test/db/fixtures";
-import { guardarTextoDocumento } from "@/features/expediente/data/guardar-texto-documento";
+import { guardarTextoDocumento } from "../data/guardar-texto-documento";
 import { buscarEnTextos } from "./buscar-en-textos";
-import { indexarTexto } from "@/features/expediente/server/indexar-texto";
+import { indexarTexto } from "./indexar-texto";
 
 async function documento(proyectoId: string, texto: string, indexar = true) {
   const doc = await crearDocumentoConVersion(proyectoId);

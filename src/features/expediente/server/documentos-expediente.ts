@@ -1,9 +1,9 @@
 import "server-only";
 import type { DocumentoExpediente } from "@/db/expediente";
-import type { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
+import type { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
 import { clasificacionDisponible as puedeClasificar } from "./clasificacion-disponible";
-import { enlaceCarpeta } from "@/features/expediente/domain/drive";
-import type { DocumentoVisor, DriveExpediente } from "@/features/expediente/types";
+import { enlaceCarpeta } from "../domain/drive";
+import type { DocumentoVisor, DriveExpediente } from "../types";
 import { correoCuentaServicio } from "./google-drive";
 import { pickerDriveDisponible } from "./google-drive-oauth";
 

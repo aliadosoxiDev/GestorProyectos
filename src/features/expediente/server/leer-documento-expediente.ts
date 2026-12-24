@@ -6,11 +6,11 @@ import { CARACTERES_POR_LECTURA, lecturaDeParte, leerTramo, type Lectura } from 
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { VERSION_INDICE, type TextoConsultable } from "@/lib/ai/recuperacion";
 import { descargarDocumento } from "@/lib/storage";
-import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
-import { textosDeVersiones } from "@/features/expediente/data/textos-de-versiones";
-import { tramoDeTexto } from "@/features/expediente/data/tramo-de-texto";
+import { normalizarNombre } from "../domain/organizar-expediente";
+import { textosDeVersiones } from "../data/textos-de-versiones";
+import { tramoDeTexto } from "../data/tramo-de-texto";
 import type { VersionIndexada } from "./buscar-fragmentos";
-import { indexarVersion } from "@/features/expediente/server/indexar-texto";
+import { indexarVersion } from "./indexar-texto";
 import { entradasExpediente } from "./textos-expediente";
 
 /** Un documento del expediente con los metadatos de su texto: lo que un turno carga. El texto se lee aparte. */

@@ -4,7 +4,7 @@ import { MIME_CAPA } from "@/lib/capas-mapa";
 import { validarArchivo } from "./subir-al-expediente";
 import { empaquetarCapas, recordarRuta } from "./empaquetar-capas";
 
-vi.mock("@/features/proyectos/actions", () => ({ prepararSubida: vi.fn(), registrarDocumento: vi.fn() }));
+vi.mock("../actions", () => ({ prepararSubida: vi.fn(), registrarDocumento: vi.fn() }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: vi.fn() }));
 
 const archivo = (nombre: string, contenido = nombre) => new File([contenido], nombre);

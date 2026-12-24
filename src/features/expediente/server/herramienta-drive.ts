@@ -3,10 +3,10 @@ import { tool } from "ai";
 import { z } from "zod";
 import { inngest } from "@/inngest/client";
 import { carpetaDriveSincronizacion } from "@/inngest/events";
-import { listarArchivosDrive } from "@/features/expediente/data/listar-archivos-drive";
-import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
-import { planSincronizacion } from "@/features/expediente/domain/drive";
-import { buscarArchivoDrive, listaCorta } from "@/features/expediente/domain/estado-drive";
+import { listarArchivosDrive } from "../data/listar-archivos-drive";
+import { obtenerCarpetaDrive } from "../data/obtener-carpeta-drive";
+import { planSincronizacion } from "../domain/drive";
+import { buscarArchivoDrive, listaCorta } from "../domain/estado-drive";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./google-drive";
 
 /** Cómo usa Hugo `revisarDrive`: va en las instrucciones de cada chat de proyecto. */

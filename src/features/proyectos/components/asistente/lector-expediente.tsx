@@ -4,16 +4,17 @@ import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "reac
 import { z } from "zod";
 import { AlertTriangle, Check, FileUpIcon, FolderUp, Loader2, Plus, X } from "lucide-react";
 import { HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { inspeccionarCarpetaDrive, prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
+import { prepararSubidaBorrador, quitarArchivoBorrador } from "@/features/proyectos/actions";
+import { inspeccionarCarpetaDrive } from "@/features/expediente/actions";
 import { enlaceCarpeta } from "@/features/expediente/domain/drive";
-import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
+import { useGoogleDrivePicker } from "@/features/expediente/hooks/use-google-drive-picker";
 import { archivosParaLectura, type CampoLectura, type EventoLectura, type ValorLectura } from "@/features/proyectos/lectura-expediente";
 import { AVISO_VERSION_NUEVA, esVersionObsoleta } from "@/lib/version-obsoleta";
 import { enParalelo } from "@/lib/en-paralelo";
@@ -23,8 +24,8 @@ import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { esDeSistema } from "@/features/expediente/domain/archivos-ignorados";
 import { ModalExpedienteBorrador } from "./modal-expediente-borrador";
-import { empaquetarCapas } from "./empaquetar-capas";
-import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "./use-subir-documentos";
+import { empaquetarCapas } from "@/features/expediente/components/empaquetar-capas";
+import { archivosSoltados, SUBIDAS_SIMULTANEAS } from "@/features/expediente/components/use-subir-documentos";
 
 export type ArchivoLeido = z.infer<typeof archivoLeidoSchema>;
 

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
-import { ExpedienteProyecto } from "@/features/proyectos/components/expediente/expediente-proyecto";
+import { ExpedienteProyecto } from "@/features/expediente/components/expediente-proyecto";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
 import { clasificacionDisponible, documentosExpediente, driveExpediente } from "@/features/expediente/server/documentos-expediente";
 import { requireUser } from "@/lib/auth";

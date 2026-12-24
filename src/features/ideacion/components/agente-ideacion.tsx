@@ -11,7 +11,7 @@ import { useAutoVistaPreviaHugo, useVistaPreviaHugo } from "@/components/hugo/vi
 import { PromptBar } from "@/components/ui/prompt-bar";
 import { usePantallaCompletaHugo } from "@/features/conversaciones/components/cabecera-hugo";
 import { useEspacioProyecto, usePantallaProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/proyectos/components/expediente/adjuntar-al-expediente";
+import { conAdjuntos, FUENTE_ADJUNTAR, useAdjuntarAlExpediente } from "@/features/expediente/components/adjuntar-al-expediente";
 import { cn } from "@/lib/utils";
 import { cancelarIdea, deshacerEdicion, detenerRespuestaHugo, escribirAHugo, responderPreguntasIdea, revisarIdea, solicitarIdea } from "../actions";
 import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloActual, type IdeacionHilo, type ModoCompositor } from "../hilo";

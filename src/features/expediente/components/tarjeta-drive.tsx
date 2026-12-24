@@ -3,21 +3,15 @@
 import { AlertTriangle, EllipsisVerticalIcon, ExternalLink, Loader2, Pause, Play, RefreshCw, Unlink } from "lucide-react";
 import { useState, useTransition } from "react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "./icono-drive";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import {
-  desvincularCarpetaDrive,
-  pausarCarpetaDrive,
-  sincronizarCarpetaDrive,
-  vincularCarpetaDrive,
-  type ResultadoDrive,
-} from "@/features/proyectos/actions";
-import { enlaceCarpeta } from "@/features/expediente/domain/drive";
-import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
-import type { DriveExpediente } from "@/features/expediente/types";
+import { desvincularCarpetaDrive, pausarCarpetaDrive, sincronizarCarpetaDrive, vincularCarpetaDrive, type ResultadoDrive } from "../actions";
+import { enlaceCarpeta } from "../domain/drive";
+import { useGoogleDrivePicker } from "../hooks/use-google-drive-picker";
+import type { DriveExpediente } from "../types";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 

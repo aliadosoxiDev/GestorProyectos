@@ -1,8 +1,8 @@
 import { Loader2 } from "lucide-react";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import type { DocumentoVisor } from "@/features/expediente/types";
-import { SubirDocumentos } from "@/features/proyectos/components/expediente/subir-documentos";
+import { SubirDocumentos } from "@/features/expediente/components/subir-documentos";
 import { ListaDocumentos } from "./lista-documentos";
 
 export function PasoExpediente({

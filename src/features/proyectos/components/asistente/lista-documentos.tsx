@@ -6,9 +6,9 @@ import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import type { DocumentoVisor } from "@/features/expediente/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
-import { QuitarDocumento } from "@/features/proyectos/components/expediente/quitar-documento";
-import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
+import { QuitarDocumento } from "@/features/expediente/components/quitar-documento";
+import { VisorDocumentoModal } from "@/features/expediente/components/visor-documento-modal";
 
 export function ListaDocumentos({
   proyectoId,

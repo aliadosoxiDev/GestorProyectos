@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import type { PromptBarFuente } from "@/components/ui/prompt-bar";
-import { ACEPTA_DOCUMENTOS } from "@/features/expediente/domain/archivos-admitidos";
-import { esDeSistema } from "@/features/expediente/domain/archivos-ignorados";
+import { ACEPTA_DOCUMENTOS } from "../domain/archivos-admitidos";
+import { esDeSistema } from "../domain/archivos-ignorados";
 import { empaquetarCapas } from "./empaquetar-capas";
 import { subirAlExpediente } from "./subir-al-expediente";
 

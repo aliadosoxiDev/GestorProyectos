@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";

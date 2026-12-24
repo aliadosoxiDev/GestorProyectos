@@ -3,8 +3,8 @@
 import { BookOpen, ChevronRight, Download, EllipsisVerticalIcon, Loader2, Search, SlidersHorizontal, Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { agruparExpediente, normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
-import { buscarTextoExpediente, clasificarPendientes } from "../../actions";
+import { agruparExpediente, normalizarNombre } from "../domain/organizar-expediente";
+import { buscarTextoExpediente, clasificarPendientes } from "../actions";
 import { esHojaDeCalculo, extensionArchivo } from "@/lib/hojas-calculo";
 import { BOTON_AGENTE } from "@/components/hugo/agente-hugo";
 import { useRefrescoPeriodico } from "@/components/estado/auto-refresco";
@@ -14,12 +14,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { GlideSelect } from "@/components/ui/glide-select";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import type { DocumentoVisor } from "@/features/expediente/types";
+import type { DocumentoVisor } from "../types";
 import type { TrozoExtracto } from "@/lib/extracto";
 import { ExtractoMarcado } from "@/components/documentos/extracto-marcado";
 import { useBusquedaEnTexto } from "@/components/estado/busqueda-en-texto";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "./icono-drive";
 import { DecisionEliminadoDrive } from "./decision-eliminado-drive";
 import { useQuitarDocumento } from "./quitar-documento";
 import { VisorDocumentoModal } from "./visor-documento-modal";

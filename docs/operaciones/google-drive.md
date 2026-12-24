@@ -71,7 +71,7 @@ Sin estas variables, la interfaz conserva el flujo manual de pegar el enlace. Si
 en el Picker una carpeta donde solo es lector y Google no le permite compartirla, el gestor muestra
 el correo de la cuenta de servicio con el enlace precargado para pedir el acceso. El módulo OAuth
 vive en `src/features/expediente/server/google-drive-oauth.ts` y el hook cliente en
-`src/features/proyectos/hooks/use-google-drive-picker.ts`.
+`src/features/expediente/hooks/use-google-drive-picker.ts`.
 
 ## Rotar la clave
 

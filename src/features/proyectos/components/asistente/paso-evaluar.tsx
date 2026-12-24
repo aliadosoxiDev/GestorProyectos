@@ -1,5 +1,5 @@
 import { FileCheck2, Loader2, Sparkles } from "lucide-react";
-import { IconoDrive } from "@/features/proyectos/components/icono-drive";
+import { IconoDrive } from "@/features/expediente/components/icono-drive";
 import { textoMunicipios } from "@/features/catalogos/divipola";
 import { columnaDe } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
