@@ -269,7 +269,7 @@ export function LectorExpediente({
     const procesar = (evento: EventoLectura) => {
       switch (evento.tipo) {
         case "leyendo":
-          setEstado({ fase: "leyendo", texto: `Leyendo ${evento.archivo}, ${evento.indice} de ${evento.total}` });
+          setEstado({ fase: "leyendo", texto: `Leyendo ${evento.indice} de ${evento.total}: ${evento.archivo}` });
           break;
         case "sin-texto":
           setSinTexto((s) => [...s, evento.archivo]);
@@ -423,6 +423,7 @@ export function LectorExpediente({
                     working
                     glyph="none"
                     showTimer
+                    unaLinea
                     collapsible={false}
                     fontSize={12}
                     className="text-slate-700 dark:text-slate-200"
@@ -612,11 +613,16 @@ export function LectorExpediente({
             </div>
           )}
 
-          {(sinTexto.length > 0 || erroresSubida.length > 0) && (
+          {(sinTexto.length > 0 || avisosSubida.length > 0 || erroresSubida.length > 0) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {sinTexto.length > 0 && (
                 <span>
                   {sinTexto.length === 1 ? "1 archivo sin texto legible." : `${sinTexto.length} archivos sin texto legible.`}
+                </span>
+              )}
+              {avisosSubida.length > 0 && (
+                <span className="text-amber-800 dark:text-amber-300">
+                  {avisosSubida.length === 1 ? "1 capa de mapa incompleta." : `${avisosSubida.length} capas de mapa incompletas.`}
                 </span>
               )}
               {erroresSubida.length > 0 && (
@@ -933,6 +939,7 @@ export function LectorExpediente({
             working
             glyph="none"
             showTimer
+            unaLinea
             collapsible={false}
             fontSize={13}
             className="text-slate-700 dark:text-slate-200"

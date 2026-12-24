@@ -100,6 +100,29 @@
   display: inline-block;
 }
 
+/* En una sola línea: el texto largo se corta con puntos suspensivos y el
+   cronómetro queda siempre a su lado. */
+.thought-line[data-una-linea] {
+  min-width: 0;
+}
+
+.thought-line[data-una-linea] .thought-line__label {
+  grid-template-columns: minmax(0, max-content);
+}
+
+.thought-line[data-una-linea] .thought-line__text {
+  overflow: hidden;
+}
+
+.thought-line[data-una-linea] .thought-line__breath {
+  display: block;
+  overflow: hidden;
+  /* Aire para que el recorte no se coma las colas de la g y la p. */
+  padding-block: 0.15em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .thought-line[data-working] .thought-line__breath[data-shimmer] {
   background: linear-gradient(
     100deg,

@@ -94,6 +94,8 @@ export type ThoughtLineProps = {
   /** Segundos transcurridos, si los controla quien lo usa. */
   elapsed?: number;
   showTimer?: boolean;
+  /** Corta la etiqueta larga con puntos suspensivos en vez de bajarla de línea. El texto completo sale al pasar el cursor. */
+  unaLinea?: boolean;
   onSettle?: (segundos: number) => void;
   className?: string;
   style?: CSSProperties;
@@ -123,6 +125,7 @@ export function ThoughtLine({
   settleAfter = 0,
   elapsed,
   showTimer = true,
+  unaLinea = false,
   onSettle,
   className = "",
   style,
@@ -316,6 +319,8 @@ export function ThoughtLine({
       className={`thought-line${className ? ` ${className}` : ""}`}
       data-working={isWorking ? "" : undefined}
       data-open={open && hasTrace ? "" : undefined}
+      data-una-linea={unaLinea ? "" : undefined}
+      title={unaLinea && isWorking ? label : undefined}
       style={
         {
           "--tl-font": `${fontSize}px`,

@@ -120,7 +120,7 @@ export function ModalExpedienteBorrador({
           if (!deshabilitado) onSoltar(e.dataTransfer);
         }}
       >
-        <DialogHeader className="relative isolate overflow-hidden pr-12">
+        <DialogHeader className="relative isolate shrink-0 overflow-hidden pr-12">
           <HaloHugo className="opacity-35 dark:opacity-75" />
           <div className="flex flex-wrap items-center gap-2">
             <MarcaHugo />
@@ -141,7 +141,7 @@ export function ModalExpedienteBorrador({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 border-b border-border bg-slate-50/70 px-4 py-3 dark:bg-white/[0.02]">
+        <div className="shrink-0 space-y-3 border-b border-border bg-slate-50/70 px-4 py-3 dark:bg-white/[0.02]">
           <div className="flex flex-wrap items-center gap-2">
             <label
               className={cn(
@@ -428,7 +428,7 @@ export function ModalExpedienteBorrador({
             {estadoLectura ? (
               <div className="flex items-center gap-2">
                 <OrbeHugo className="size-3.5 shrink-0" />
-                <ThoughtLine label={estadoLectura} working glyph="none" showTimer collapsible={false} fontSize={12} className="text-foreground" />
+                <ThoughtLine label={estadoLectura} working glyph="none" showTimer unaLinea collapsible={false} fontSize={12} className="text-foreground" />
               </div>
             ) : (
               <span className="text-xs text-muted-foreground">PDF, Word, Excel, texto o capas de mapa (shapefile). Máximo 50 MB por archivo.</span>
