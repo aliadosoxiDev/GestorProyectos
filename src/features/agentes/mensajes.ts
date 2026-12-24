@@ -1,5 +1,6 @@
-import type { AccionFase, DatosMensajeFase, FilaMensajeFase, MensajeFase } from "@/db/schema";
-import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
+import type { AccionFase, DatosMensajeFase, FilaMensajeFase, MensajeFase, MensajeHilo } from "@/db/schema";
+import { ESPERA_RESPUESTA_HUGO_MS, MAX_MENSAJES_RELEIDOS } from "@/features/conversaciones/conversacion";
+import { mensajesParaHugo } from "@/features/ideacion/conversacion";
 import { notaDeEdicion } from "./domain/edicion";
 import { esperaConfirmacion } from "./domain/propuestas";
 
@@ -17,9 +18,29 @@ export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
   };
 }
 
+/**
+ * Un mensaje de Ideación, para releerlo cuando la conversación sigue en otra
+ * etapa. Lo que cambió en la ficha y sobre qué versión se escribió van en el
+ * texto: desde aquí ya no se deshace ni se lanza.
+ */
+export function mensajeIdeaAFase(mensaje: MensajeHilo, ideaAprobadaId: string | null): MensajeFase {
+  const [{ texto }] = mensajesParaHugo([mensaje], ideaAprobadaId, new Map());
+  return {
+    id: mensaje.id,
+    hiloId: mensaje.hiloId,
+    de: mensaje.de,
+    texto,
+    en: mensaje.en,
+    autor: mensaje.autor,
+    respondeA: mensaje.respondeA ?? null,
+    etapa: "ideacion",
+    ...(mensaje.error ? { error: true } : {}),
+  };
+}
+
 /** Lo que va a la columna `datos`: lo que no tiene columna propia. */
 export function datosDeMensajeFase(mensaje: MensajeFase): DatosMensajeFase {
-  const { opciones, trabajo, accion, edicion, deshecha, error } = mensaje;
+  const { opciones, trabajo, accion, edicion, deshecha, error, etapa } = mensaje;
   return {
     ...(opciones ? { opciones } : {}),
     ...(trabajo ? { trabajo } : {}),
@@ -27,6 +48,7 @@ export function datosDeMensajeFase(mensaje: MensajeFase): DatosMensajeFase {
     ...(edicion ? { edicion } : {}),
     ...(deshecha ? { deshecha } : {}),
     ...(error ? { error } : {}),
+    ...(etapa ? { etapa } : {}),
   };
 }
 
@@ -91,8 +113,8 @@ export function notaDeAccion(m: MensajeFase): string | null {
   return `(Hugo dejó lista la acción de ${propuesta} y ${hecha}.)`;
 }
 
-/** Mensajes que Hugo relee al contestar: bastan para seguir el hilo sin inflar el contexto. */
-export const MAX_HISTORIAL_FASE = 40;
+/** Mensajes que Hugo relee al contestar. */
+export const MAX_HISTORIAL_FASE = MAX_MENSAJES_RELEIDOS;
 
 /** Lo que se habló en el hilo hasta el mensaje que Hugo contesta, como lo lee él. */
 export function historialParaHugo(mensajes: readonly MensajeFase[]): { de: MensajeFase["de"]; texto: string }[] {

@@ -62,8 +62,8 @@ Sin cambios en la base de datos ni en los agentes. Lo que se decidió al hacerla
 - **Las carpetas y sus rutas** están en `features/proyectos/domain/escritorio.ts`. El estado de cada
   una se calcula en una feature nueva, `features/escritorio/`, porque necesita las reglas de casi
   todas y `proyectos` no puede depender de ellas.
-- **Los hilos de la idea** de un proyecto que ya avanzó se consultan desde la cabecera de Hugo y no
-  desde la carpeta Idea.
+- **Los hilos de la idea** de un proyecto que ya avanzó se consultaban desde la cabecera de Hugo. Desde
+  la fase U1 de [Un solo chat con Hugo](2026-12-un-solo-chat-con-hugo.md) son los mismos del proyecto.
 - **La ficha del proyecto** sigue arriba del escritorio, y se pliega al entrar a una carpeta.
 
 **Condición de cierre:** todo lo que hoy se puede hacer en las cuatro páginas se puede hacer desde
@@ -88,8 +88,8 @@ falta. Además de la carpeta se manda el documento abierto, porque la tapa.
 
 Estructuración y Formulación ya comparten hilos. Queda aparte el ideador, con sus mensajes en
 `mensajes_hilo`, atados a una versión de la idea. Esta fase decide si esos hilos aparecen en la
-misma lista o si se unifican las tablas. Se decide después de usar E1 y E2, porque puede bastar
-con lo primero.
+misma lista o si se unifican las tablas. El plan detallado, por fases y con una prueba con el equipo
+después de la primera, está en [Un solo chat con Hugo](2026-12-un-solo-chat-con-hugo.md).
 
 ## Fase E4: subcarpetas del expediente
 

@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo, type CalculoIdea, type MensajeIdea, type PerfilIdea, type ValidacionIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
+import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensaje-hilo";
 import { datosDeMensaje } from "@/features/ideacion/mensajes-hilo";
 import { sinIdeaPropuesta } from "@/features/ideacion/domain/estados";
 
@@ -56,12 +57,7 @@ export async function agregarMensajeHilo({
     const [hilo] = await tx.select({ id: hilos.id }).from(hilos).where(eq(hilos.id, hiloId)).for("update");
     if (!hilo) return "descartado";
 
-    const [ultimo] = await tx
-      .select({ id: mensajesHilo.id, de: mensajesHilo.de, en: mensajesHilo.createdAt })
-      .from(mensajesHilo)
-      .where(eq(mensajesHilo.hiloId, hiloId))
-      .orderBy(desc(mensajesHilo.createdAt), desc(mensajesHilo.id))
-      .limit(1);
+    const ultimo = await ultimoMensajeDeHilo(tx, hiloId);
 
     if (mensaje.de === "equipo") {
       const contestando = ultimo?.de === "equipo" && ultimo.en.getTime() > Date.now() - ESPERA_RESPUESTA_HUGO_MS;

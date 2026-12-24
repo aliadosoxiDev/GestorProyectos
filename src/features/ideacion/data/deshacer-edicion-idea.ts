@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, ideaciones, mensajesHilo } from "@/db/schema";
 import { revertirEdicion } from "../domain/edicion";
@@ -39,7 +39,7 @@ export async function deshacerEdicionIdea({
       .select({ mensaje: mensajesHilo })
       .from(mensajesHilo)
       .innerJoin(hilos, eq(hilos.id, mensajesHilo.hiloId))
-      .where(and(eq(hilos.proyectoId, fila.proyectoId), eq(hilos.fase, "ideacion")))
+      .where(eq(hilos.proyectoId, fila.proyectoId))
       .orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id));
     const mensajes = delProyecto.map((f) => filaAMensaje(f.mensaje));
     if (mensajesPendientes(mensajes).length > 0) return "no-aplica";

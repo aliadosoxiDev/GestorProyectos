@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
-import { faseHilo } from "./enums";
+import { faseHilo, type FaseHilo } from "./enums";
 import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
 import type { OpcionHilo, PasoHugo } from "./ideaciones";
@@ -150,14 +150,16 @@ export type MensajeFase = {
   deshecha?: { en: string; por: string };
   /** Hugo no pudo responder. */
   error?: boolean;
+  /** La etapa del proyecto cuando se escribió: un hilo sigue de una etapa a la otra. Los de antes no la traen. */
+  etapa?: FaseHilo;
 };
 
 /** Lo que guarda un mensaje de fase además de las columnas propias. */
-export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "error">;
+export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "error" | "etapa">;
 
 /**
- * Un mensaje de un hilo de Estructuración o Formulación. Va aparte de
- * `mensajes_hilo` porque esos hilos no cuelgan de una versión de la idea:
+ * Un mensaje escrito en Estructuración o Formulación, en un hilo de cualquier
+ * etapa. Va aparte de `mensajes_hilo` porque no cuelga de una versión de la idea:
  * trabajan sobre la evaluación, el presupuesto y el documento técnico vigentes.
  */
 export const mensajesFase = pgTable(

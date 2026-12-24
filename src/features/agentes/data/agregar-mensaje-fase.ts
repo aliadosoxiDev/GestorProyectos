@@ -1,7 +1,8 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type EdicionFase, type MensajeFase } from "@/db/schema";
+import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensaje-hilo";
 import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
@@ -24,12 +25,7 @@ export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregad
     const [hilo] = await tx.select({ id: hilos.id }).from(hilos).where(eq(hilos.id, mensaje.hiloId)).for("update");
     if (!hilo) return "descartado";
 
-    const [ultimo] = await tx
-      .select({ id: mensajesFase.id, de: mensajesFase.de, en: mensajesFase.createdAt })
-      .from(mensajesFase)
-      .where(eq(mensajesFase.hiloId, mensaje.hiloId))
-      .orderBy(desc(mensajesFase.createdAt), desc(mensajesFase.id))
-      .limit(1);
+    const ultimo = await ultimoMensajeDeHilo(tx, mensaje.hiloId);
 
     if (mensaje.de === "equipo") {
       if (esperaRespuesta(ultimo)) return "descartado";

@@ -8,7 +8,7 @@ import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-
 import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
 import { cambiosVigentes, registroEdiciones } from "@/features/agentes/domain/edicion";
-import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
+import { motivoProyectoCerrado, type FaseAgente } from "@/features/agentes/domain/fases";
 import { esperaConfirmacion, seLanzaAlGuardar } from "@/features/agentes/domain/propuestas";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
 import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "@/features/agentes/server/agente-proyecto";
@@ -65,7 +65,7 @@ export const conversarFaseFn = inngest.createFunction(
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     retries: 1,
     onFailure: async ({ event, error }) => {
-      const { hiloId, mensajeId } = event.data.event.data as { hiloId: string; mensajeId: string };
+      const { fase, hiloId, mensajeId } = event.data.event.data as { fase: FaseAgente; hiloId: string; mensajeId: string };
       // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
       await agregarMensajeFase({
         id: crypto.randomUUID(),
@@ -76,6 +76,7 @@ export const conversarFaseFn = inngest.createFunction(
         autor: null,
         respondeA: mensajeId,
         error: true,
+        etapa: fase,
       });
     },
   },
@@ -170,6 +171,7 @@ export const conversarFaseFn = inngest.createFunction(
           en: new Date().toISOString(),
           autor: null,
           respondeA: mensajeId,
+          etapa: fase,
           ...(salida.opciones.length > 0 ? { opciones: salida.opciones } : {}),
           ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
           ...(accion ? { accion } : {}),

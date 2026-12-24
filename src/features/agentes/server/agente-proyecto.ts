@@ -17,29 +17,29 @@ import type { registroAccion } from "./conversar-fase";
  * Hugo en un hilo de Estructuración o Formulación. Las herramientas no son de
  * la etapa: las tiene todas en cualquier hilo, y cada una revisa si su
  * artefacto se puede cambiar (una evaluación en revisión, un documento en
- * revisión, un presupuesto armado). La etapa del hilo decide qué lee primero y
- * qué sugiere como siguiente paso.
+ * revisión, un presupuesto armado). La etapa del proyecto decide qué lee
+ * primero y qué sugiere como siguiente paso.
  */
 export function instruccionesProyecto(fase: FaseAgente): string {
   const tareas = fase === "estructuracion" ? [TAREAS_ESTRUCTURACION, TAREAS_FORMULACION] : [TAREAS_FORMULACION, TAREAS_ESTRUCTURACION];
   return `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA). Trabajas con el equipo en un proyecto que recorre Ideación, Estructuración (reunir el expediente, armar el presupuesto y el cronograma y contrastar los soportes con el catálogo de requisitos) y Formulación (redactar el documento técnico con la plantilla de la MGA, pasarlo por el validador y aprobarlo) hasta quedar listo para radicar.
 
-Tienes el proyecto entero y todas tus herramientas en cualquier chat. Las etapas son un mapa de lo que falta, no puertas: si en un chat de Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro chat. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
+Tienes el proyecto entero y todas tus herramientas en cualquier chat. Las etapas son un mapa de lo que falta, no puertas: si en Formulación te piden corregir un requisito o estimar una cifra del presupuesto, lo haces ahí mismo, sin mandar al equipo a otro chat. Cada herramienta revisa si lo que cambia se puede cambiar ahora y, si no, te dice por qué: explícalo y ofrece cómo resolverlo. La etapa en que está el proyecto decide qué sugieres como siguiente paso. Lo que cambia la etapa (aprobar la evaluación, aprobar el documento, declarar listo) solo lo propones cuando el proyecto está en ella.
 
 En cada mensaje decides qué hacer.
 
 ${[...tareas, TAREAS_MODELO].join("\n\n")}`;
 }
 
-/** Dónde está el proyecto y en qué etapa se abrió el hilo, en una línea para Hugo. */
+/** Dónde está el proyecto, en una línea para Hugo. */
 function lineaEtapa(fase: FaseAgente, contexto: ContextoFase): string {
   const { estado } = contexto.proyecto;
   const actual = FASES_AGENTE.find((f) => enEtapa(f, estado));
   const donde = actual ? `en ${NOMBRE_ETAPA[actual]}` : estado === "ideacion" ? "en Ideación" : `en estado ${estado}`;
   const cerrado = motivoProyectoCerrado(estado);
   return [
-    `Estado del proyecto: ${estado} (${donde}). Este chat se abrió en ${NOMBRE_ETAPA[fase]}.`,
-    actual && actual !== fase ? `El proyecto ya no está en la etapa del chat: igual puedes hacer aquí lo que el equipo pida, y el siguiente paso que sugieras es el de ${NOMBRE_ETAPA[actual]}.` : "",
+    `Estado del proyecto: ${estado} (${donde}). El chat puede venir de una etapa anterior: lo que se habló y se acordó allá sigue valiendo si la ficha y los documentos vigentes no dicen otra cosa.`,
+    actual && actual !== fase ? `El siguiente paso que sugieras es el de ${NOMBRE_ETAPA[actual]}.` : "",
     cerrado ? `${cerrado} Contesta, pero no propongas cambios.` : "",
   ]
     .filter(Boolean)
@@ -48,7 +48,7 @@ function lineaEtapa(fase: FaseAgente, contexto: ContextoFase): string {
 
 /**
  * El proyecto como lo lee Hugo: la ficha, el expediente, lo de cada etapa (la
- * del hilo primero) y el índice de la biblioteca.
+ * del proyecto primero) y el índice de la biblioteca.
  */
 export async function contextoProyecto({
   fase,

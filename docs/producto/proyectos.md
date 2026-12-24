@@ -65,17 +65,17 @@ Cada carpeta dice en qué va, primero lo que hay que atender y luego lo que est�
 (`features/escritorio/`). La de una etapa que no ha llegado se puede abrir y dice qué falta para
 empezar.
 
-La **etapa** decide con qué hilos se habla, no qué se puede ver. La cabecera la muestra como línea
+La **etapa** decide qué contexto lee Hugo primero y qué sugiere, no qué se puede ver. La cabecera la muestra como línea
 de avance, junto a la ruta de la carpeta abierta (`features/proyectos/domain/etapas.ts`):
 
-| Etapa | Estados | Hilos |
+| Etapa | Estados | Quién contesta |
 |---|---|---|
-| Ideación | `ideacion` | Los del ideador |
-| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Los del proyecto |
-| Formulación | `en_formulacion` y los posteriores | Los del proyecto |
+| Ideación | `ideacion` | El ideador |
+| Estructuración | `expediente`, `en_evaluacion`, `en_revision` | Hugo con todas sus herramientas |
+| Formulación | `en_formulacion` y los posteriores | Hugo con todas sus herramientas |
 
-Moverse entre carpetas no cambia de conversación. Cuando el proyecto pasa de Ideación, los hilos de
-la idea se consultan desde el bombillo en la cabecera de Hugo. Al aprobar la idea, su clasificación
+Moverse entre carpetas no cambia de conversación, y cambiar de etapa tampoco: el chat principal sigue
+siendo el mismo, con lo de antes arriba (ver [El hilo](agentes-de-fase.md#el-hilo)). Al aprobar la idea, su clasificación
 llega precargada al pasar a Estructuración (ver [Ideación](ideacion.md)).
 
 Cada mensaje a Hugo lleva la carpeta o el documento abierto, y así entiende "corrige esto"

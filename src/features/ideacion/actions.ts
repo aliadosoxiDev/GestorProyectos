@@ -51,7 +51,7 @@ async function resolverHilo({
   if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase: "ideacion", creadoPor: usuarioId })).id;
   if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase: "ideacion", titulo: tituloDeHilo(texto), creadoPor: usuarioId });
   const hilo = await obtenerHilo(hiloId);
-  if (hilo?.proyectoId !== proyectoId || hilo.fase !== "ideacion") throw new Error("Ese chat no es de este proyecto");
+  if (hilo?.proyectoId !== proyectoId) throw new Error("Ese chat no es de este proyecto");
   return hilo.id;
 }
 

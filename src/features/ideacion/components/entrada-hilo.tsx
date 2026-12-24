@@ -265,6 +265,19 @@ export function EntradaHilo({
       );
     }
 
+    case "posterior": {
+      // Lo de otra etapa se lee aquí como registro: sus propuestas y cambios se manejan allá.
+      const { mensaje } = item;
+      if (mensaje.de === "equipo") return <BurbujaEquipo texto={mensaje.texto} etiqueta={item.propio ? "Tú" : "Equipo"} en={item.en} />;
+      if (mensaje.error) return <AvisoAgente tono="alerta">{mensaje.texto}</AvisoAgente>;
+      return (
+        <MensajeHugo>
+          <MarkdownIA>{mensaje.texto}</MarkdownIA>
+          <FuentesExpediente texto={mensaje.texto} />
+        </MensajeHugo>
+      );
+    }
+
     case "pensando":
       // Antes de idear, Hugo contesta en el canal del hilo: todavía no hay una idea.
       return <RespuestaEnVivo canalId={item.ideacionId ?? item.hiloId} mensajeId={item.mensajeId} />;

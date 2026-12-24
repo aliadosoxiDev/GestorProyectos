@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AgenteFase } from "@/features/agentes/components/agente-fase";
 import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { cambiosVigentes } from "@/features/agentes/domain/edicion";
-import { FASES_AGENTE, motivoProyectoCerrado } from "@/features/agentes/domain/fases";
+import { motivoProyectoCerrado } from "@/features/agentes/domain/fases";
 import { resumenEstructuracion, resumenFormulacion } from "@/features/agentes/etapa";
 import { resultadosEnEtapa } from "@/features/evaluaciones/domain/exigencia";
 import { PanelHugoProyecto } from "@/features/chat/components/panel-hugo-proyecto";
@@ -38,7 +38,7 @@ import { requireUser } from "@/lib/auth";
 
 /**
  * Marco del proyecto: los hilos con Hugo a la izquierda y el escritorio, con
- * sus carpetas, a la derecha. Qué hilos se ven depende del estado del proyecto
+ * sus carpetas, a la derecha. Qué puede hacer Hugo depende del estado del proyecto
  * y no de la carpeta abierta.
  */
 async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proyectos/[id]">["params"]; children: React.ReactNode }) {
@@ -55,20 +55,17 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
     formatos,
     formulacion,
     presupuesto,
-    hilosProyecto,
     mensajesProyecto,
     consultas,
   ] = await Promise.all([
     obtenerProyectoPagina(id),
     modelosElegibles(),
     listarIdeaciones(id),
-    listarHilos(id, "ideacion"),
+    listarHilos(id),
     listarMensajesHilos(id),
     listarFormatosPagina(id),
     obtenerFormulacionPagina(id),
     obtenerPresupuesto(id),
-    // Estructuración y Formulación comparten los hilos: un solo Hugo con todas sus herramientas.
-    listarHilos(id, FASES_AGENTE),
     listarMensajesProyecto(id),
     // Las consultas de cuando había chat de Consultas: privadas y de solo lectura.
     listarConversaciones(id, usuario.id),
@@ -87,7 +84,7 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
   const enEstructuracion = proyecto.estado === "expediente" || proyecto.estado === "en_evaluacion" || proyecto.estado === "en_revision";
   const enFormulacion = proyecto.estado === "en_formulacion";
   const cerrado = motivoProyectoCerrado(proyecto.estado) !== null;
-  // Pasada la ideación, Hugo sigue en los hilos del proyecto.
+  // Los hilos son los mismos en todas las etapas. Pasada la ideación, contesta con todas sus herramientas.
   const actual = etapaDe(proyecto.estado);
   const rutaFormatos = rutaEscritorio(proyecto.id, "idea", "formatos");
 
@@ -132,12 +129,12 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
       ideaciones={ideaciones}
       hilos={hilos}
       mensajes={mensajes}
+      posteriores={mensajesProyecto}
       usuarioId={usuario.id}
       editable={enIdeacion}
       accionFormatos={accionFormatos}
       onAprobar={aprobarIdea}
       modelos={modelos}
-      seguirEn={enIdeacion ? undefined : actual.titulo}
       expediente={{
         total: propios.length,
         pendientes: propios.filter((d) => !d.estadoTexto).length,
@@ -162,17 +159,17 @@ async function MarcoProyecto({ params, children }: { params: LayoutProps<"/proye
               proyectoId={proyecto.id}
               etapa={actual.id}
               tieneConsultas={consultas.length > 0}
-              hilosIdea={!enIdeacion && hilos.length > 0 ? hilosIdea : undefined}
             >
               {actual.id === "ideacion" ? (
                 hilosIdea
               ) : (
                 <AgenteFase
-                  key={actual.id}
                   proyectoId={proyecto.id}
                   fase={actual.id}
-                  hilos={hilosProyecto}
+                  hilos={hilos}
                   mensajes={mensajesProyecto}
+                  ideaciones={ideaciones}
+                  mensajesIdea={mensajes}
                   usuarioId={usuario.id}
                   deLaEtapa={enEstructuracion || enFormulacion}
                   cerrado={cerrado}

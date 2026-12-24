@@ -1,10 +1,10 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
-import { ideaciones, mensajesHilo, proyectos } from "@/db/schema";
+import { ideaciones, proyectos } from "@/db/schema";
 import { cadenaDeVersiones, type VersionAnterior } from "../conversacion";
-import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
+import { listarHistorialHilo } from "./listar-historial-hilo";
 
 /**
  * Lo que Hugo necesita para contestar en un hilo sobre una idea ya propuesta:
@@ -32,14 +32,14 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
   });
   if (!ideacion?.perfil) return null;
 
-  const [proyecto, delProyecto, docs, filas] = await Promise.all([
+  const [proyecto, delProyecto, docs, mensajes] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     db.query.ideaciones.findMany({
       where: eq(ideaciones.proyectoId, ideacion.proyectoId),
       columns: { id: true, basadaEn: true, estado: true, origen: true, indicaciones: true, comentarioRevision: true, perfil: true },
     }),
     expedienteConMetadatos(ideacion.proyectoId),
-    db.select().from(mensajesHilo).where(eq(mensajesHilo.hiloId, hiloId)).orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id)),
+    listarHistorialHilo(hiloId, ideacionId),
   ]);
   if (!proyecto) return null;
 
@@ -51,6 +51,6 @@ export async function obtenerContextoConversacionIdea(ideacionId: string, hiloId
     nombres: new Map(versiones.map((v) => [v.id, v.nombre])),
     documentos: docs.map((d) => d.nombre),
     expediente: docs,
-    mensajes: filas.map(filaAMensaje),
+    mensajes,
   };
 }

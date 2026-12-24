@@ -2,7 +2,7 @@
 
 import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { Check, Loader2, MessagesSquare, Sparkles } from "lucide-react";
-import type { Hilo, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
+import type { Hilo, MensajeFase, MensajeHilo, OpcionHilo, RespuestaIdea } from "@/db/schema";
 import { ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
@@ -59,20 +59,22 @@ export function AgenteIdeacion({
   ideaciones,
   hilos,
   mensajes,
+  posteriores,
   usuarioId,
   editable,
   accionFormatos,
   onAprobar,
   modelos,
-  seguirEn,
   expediente,
 }: {
   proyectoId: string;
   ideaciones: IdeacionHilo[];
-  /** Los hilos de ideación del proyecto: el principal primero. */
+  /** Los hilos del proyecto, de todas sus etapas. */
   hilos: Hilo[];
   /** Los mensajes de todos esos hilos, en orden. */
   mensajes: MensajeHilo[];
+  /** Lo escrito en esos hilos si el proyecto avanzó y volvió a Ideación. */
+  posteriores: MensajeFase[];
   usuarioId: string;
   editable: boolean;
   accionFormatos?: ReactNode;
@@ -80,14 +82,12 @@ export function AgenteIdeacion({
   onAprobar?: (input: { ideacionId: string; comentario?: string | null }) => Promise<unknown>;
   /** Los mismos modelos que ofrece el chat, con sus niveles de esfuerzo. */
   modelos: OpcionModelo[];
-  /** Con la ideación cerrada, el nombre de la etapa donde se sigue hablando con Hugo. */
-  seguirEn?: string;
   /** Cuántos documentos del expediente ya se pueden leer. */
   expediente: LecturaExpediente;
 }) {
   // El hilo abierto: null es el principal, que existe desde el primer envío. Un
   // id que todavía no está en `hilos` es uno nuevo que se crea al escribir.
-  const principal = hilos.find((h) => h.principal);
+  const principal = hilos.find((h) => h.principal && h.fase === "ideacion");
   const vistaPrevia = useVistaPreviaHugo();
   const pantalla = usePantallaProyecto();
   const [elegido, setElegido] = useState<string | null>(null);
@@ -101,12 +101,12 @@ export function AgenteIdeacion({
   const existente = hilos.find((h) => h.id === activoId);
   const hiloNuevo = activoId !== null && !existente;
   const hilo: HiloActual = useMemo(
-    () => ({ id: activoId, principal: elegido === null || Boolean(existente?.principal) }),
-    [activoId, elegido, existente?.principal],
+    () => ({ id: activoId, principal: elegido === null || (Boolean(existente?.principal) && existente?.fase === "ideacion") }),
+    [activoId, elegido, existente?.principal, existente?.fase],
   );
   const destino = { hiloId: activoId, hiloNuevo };
 
-  const items = useMemo(() => armarHilo({ ideaciones, mensajes, hilo, usuarioId }), [ideaciones, mensajes, hilo, usuarioId]);
+  const items = useMemo(() => armarHilo({ ideaciones, mensajes, posteriores, hilo, usuarioId }), [ideaciones, mensajes, posteriores, hilo, usuarioId]);
   const ultima = ideaciones.at(-1);
   const reintentar = ideacionReintentable(ultima);
   const delHilo = useMemo(() => mensajesDelHilo(mensajes, hilo), [mensajes, hilo]);
@@ -330,6 +330,7 @@ export function AgenteIdeacion({
       <AutoRefresco activo={avisoExpediente !== null && pendientes.length === 0} cadaMs={20_000} />
       <SelectorHilos
         hilos={hilos}
+        etiqueta={(h) => (h.fase === "ideacion" ? null : h.fase === "estructuracion" ? "Estructuración" : "Formulación")}
         activoId={activoId}
         hiloNuevo={hiloNuevo}
         ocupados={new Set(pendientes.map((m) => m.hiloId))}
@@ -382,18 +383,6 @@ export function AgenteIdeacion({
       {modo === "cerrado" ? (
         <p className={cn("border-t border-slate-200/80 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400", MARGEN_HILO)}>
           Etapa cerrada. El chat queda como registro de lo que se pidió y lo que hizo Hugo.
-          {seguirEn && (
-            <>
-              {" "}
-              <button
-                type="button"
-                onClick={() => espacio?.abrirPanelHugo()}
-                className="cursor-pointer font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
-              >
-                Seguir con Hugo en {seguirEn}
-              </button>
-            </>
-          )}
         </p>
       ) : (
         <div

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { Check, CircleAlert, Loader2, PencilLine, Sparkles, Undo2, X } from "lucide-react";
-import type { EdicionFase, Hilo, MensajeFase } from "@/db/schema";
+import type { EdicionFase, Hilo, MensajeFase, MensajeHilo } from "@/db/schema";
 import { AvisoAgente, ErrorAgente } from "@/components/hugo/agente-hugo";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { HaloHugo } from "@/components/hugo/hugo-identidad";
@@ -17,6 +17,11 @@ import { revisarEvaluacion } from "@/features/evaluaciones/actions";
 import { revisarFormulacion } from "@/features/formulacion/actions";
 import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, Hora, DESVANECIDO_HILO, MARGEN_COMPOSITOR, MARGEN_HILO, MensajeHugo } from "@/features/conversaciones/components/piezas-hilo";
 import { BotonIrAlFinal, useSeguirHilo } from "@/features/conversaciones/components/seguir-hilo";
+import { principalDelProyecto } from "@/features/conversaciones/hilos";
+import { detenerRespuestaHugo } from "@/features/ideacion/actions";
+import { EntradaHilo } from "@/features/ideacion/components/entrada-hilo";
+import type { IdeacionHilo } from "@/features/ideacion/hilo";
+import { mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
 import { AccesosEscritorio } from "@/features/proyectos/components/accesos-escritorio";
@@ -28,14 +33,16 @@ import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase,
 import { accesosDelMensaje } from "../domain/accesos";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa } from "../etapa";
-import { NOMBRE_AGENTE, NOMBRE_ETAPA, type FaseAgente } from "../domain/fases";
-import { armarHiloFase, mensajesDeHiloFase, modoFase, type ItemHiloFase } from "../hilo";
+import { NOMBRE_AGENTE, NOMBRE_FASE, type FaseAgente } from "../domain/fases";
+import { armarHiloProyecto, contestandoEnHilo, mensajesDeHiloFase, type ItemHiloFase, type ModoFase } from "../hilo";
 import { accionEnCamino, pendientesFase } from "../mensajes";
 import { codigoConError, codigoDePasos } from "@/features/conversaciones/components/codigo-hugo";
 import { frasesDeTrabajoFase, resumenTrabajoFase } from "../trabajo";
 import { RespuestaEnVivoFase } from "./respuesta-en-vivo-fase";
 import { TarjetaPropuesta } from "./tarjeta-propuesta";
 import { ESFUERZOS, esfuerzoPorDefecto, type Esfuerzo, type OpcionModelo } from "@/lib/esfuerzos";
+
+const SIN_ELECCIONES: Record<string, string> = {};
 
 const BIENVENIDA: Record<FaseAgente, string> = {
   estructuracion:
@@ -56,8 +63,7 @@ const PLACEHOLDER: Record<FaseAgente, string> = {
 };
 
 /**
- * El agente de Estructuración o de Formulación como un hilo, igual que el
- * ideador: lo que pidió el equipo, lo que leyó y buscó Hugo y lo que contestó o
+ * Hugo desde Estructuración en adelante, en el mismo hilo que viene de Ideación: lo que pidió el equipo, lo que leyó y buscó Hugo y lo que contestó o
  * lanzó, en orden. Un solo compositor abajo, con el estado de la etapa encima
  * y la decisión (aprobar o rechazar) a la mano cuando toca.
  */
@@ -66,6 +72,8 @@ export function AgenteFase({
   fase,
   hilos,
   mensajes,
+  ideaciones,
+  mensajesIdea,
   usuarioId,
   deLaEtapa,
   cerrado,
@@ -74,10 +82,13 @@ export function AgenteFase({
 }: {
   proyectoId: string;
   fase: FaseAgente;
-  /** Los hilos del proyecto de Estructuración y Formulación: los principales primero. */
+  /** Los hilos del proyecto, de todas sus etapas. */
   hilos: Hilo[];
-  /** Los mensajes de todos esos hilos, en orden. */
+  /** Lo escrito en esos hilos desde Estructuración, en orden. */
   mensajes: MensajeFase[];
+  /** Las corridas de la idea y lo que se habló en Ideación: el chat las conserva arriba. */
+  ideaciones: IdeacionHilo[];
+  mensajesIdea: MensajeHilo[];
   usuarioId: string;
   /** El proyecto está en la etapa de este agente: recibe los pedidos de **Pedirle a Hugo**. */
   deLaEtapa: boolean;
@@ -86,13 +97,9 @@ export function AgenteFase({
   modelos: OpcionModelo[];
   etapa: ResumenEtapa;
 }) {
-  // Un solo Hugo para las dos etapas: cada hilo recuerda en cuál se abrió, y el principal es el de la etapa que se ve.
-  const principal = hilos.find((h) => h.principal && h.fase === fase);
+  // Un solo Hugo en todo el proyecto: el chat principal sigue siendo el mismo al cambiar de etapa.
+  const principal = principalDelProyecto(hilos);
   const ordenados = useMemo(() => (principal ? [principal, ...hilos.filter((h) => h.id !== principal.id)] : hilos), [hilos, principal]);
-  const faseDe = (hiloId: string | null | undefined): FaseAgente => {
-    const f = hilos.find((h) => h.id === hiloId)?.fase;
-    return f === "estructuracion" || f === "formulacion" ? f : fase;
-  };
   const vistaPrevia = useVistaPreviaHugo();
   const pantalla = usePantallaProyecto();
   const [elegido, setElegido] = useState<string | null>(null);
@@ -105,12 +112,21 @@ export function AgenteFase({
     if (vistaPrevia?.lugar === "lado") vistaPrevia.cerrar();
   };
 
+  const faseHilo = existente?.fase ?? fase;
+  // Las corridas de antes de los hilos se ven en el principal de Ideación.
+  const principalIdea = Boolean(existente?.principal) && faseHilo === "ideacion";
+  const hilo = useMemo(() => ({ id: activoId, principal: principalIdea }), [activoId, principalIdea]);
   const delHilo = useMemo(() => mensajesDeHiloFase(mensajes, activoId), [mensajes, activoId]);
   const ultimoTextoHugo = delHilo.findLast((m) => m.de === "hugo" && !m.error)?.texto ?? null;
   useAutoVistaPreviaHugo(activoId ?? "principal", ultimoTextoHugo);
-  const items = useMemo(() => armarHiloFase({ mensajes: delHilo, usuarioId }), [delHilo, usuarioId]);
-  const modo = modoFase({ mensajes: delHilo });
-  const pendientes = pendientesFase(mensajes);
+  const items = useMemo(
+    () => armarHiloProyecto({ ideaciones, mensajesIdea, mensajes: delHilo, hilo, faseHilo, usuarioId }),
+    [ideaciones, mensajesIdea, delHilo, hilo, faseHilo, usuarioId],
+  );
+  // También espera lo que se preguntó en Ideación justo antes de pasar de etapa.
+  const contestando = contestandoEnHilo({ mensajesIdea, mensajes: delHilo, hilo });
+  const modo: ModoFase = contestando ? "pensando" : "conversar";
+  const pendientes = [...pendientesFase(mensajes), ...mensajesPendientes(mensajesIdea)];
   // Hugo dejó lista una acción y el código todavía no la lanza: se sigue refrescando hasta verla.
   const lanzando = accionEnCamino(mensajes);
 
@@ -186,7 +202,7 @@ export function AgenteFase({
     ejecutar(
       limpio,
       () =>
-        escribirAHugoEnFase({ proyectoId, fase: faseDe(activoId), hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente, pantalla }),
+        escribirAHugoEnFase({ proyectoId, hiloId: activoId, hiloNuevo, texto: limpio, modelo, esfuerzo: esfuerzoVigente, pantalla }),
       limpiar,
     );
   };
@@ -211,8 +227,7 @@ export function AgenteFase({
       null,
       async () => {
         setConfirmando(mensajeId);
-        const hiloId = mensajes.find((m) => m.id === mensajeId)?.hiloId;
-        const resultado = await confirmarPropuestaDeHugo({ proyectoId, fase: faseDe(hiloId), mensajeId });
+        const resultado = await confirmarPropuestaDeHugo({ proyectoId, mensajeId });
         if (resultado?.error) throw new Error(resultado.error);
       },
       false,
@@ -222,17 +237,16 @@ export function AgenteFase({
   /** Devuelve a como estaba lo que Hugo cambió con una respuesta. Conserva lo que se estaba escribiendo. */
   const deshacer = (mensajeId: string) => {
     if (pendiente) return;
-    ejecutar(null, () => deshacerCambioDeHugo({ proyectoId, fase: faseDe(mensajes.find((m) => m.id === mensajeId)?.hiloId), mensajeId }), false);
+    ejecutar(null, () => deshacerCambioDeHugo({ proyectoId, mensajeId }), false);
   };
 
-  const contestando = modo === "pensando" ? delHilo.at(-1) : undefined;
   const detener = () => {
     if (pendiente || !contestando) return;
     setError(null);
-    const { hiloId, id: mensajeId } = contestando;
+    const { hiloId, mensajeId, enIdeacion } = contestando;
     iniciar(async () => {
       try {
-        await detenerRespuestaEnFase({ hiloId, mensajeId });
+        await (enIdeacion ? detenerRespuestaHugo : detenerRespuestaEnFase)({ hiloId, mensajeId });
       } catch (err) {
         setError(err instanceof Error ? err.message : "No se pudo detener la respuesta.");
       }
@@ -240,7 +254,9 @@ export function AgenteFase({
   };
 
   const sinMensajes = items.length === 0 && !enviando;
-  const atajos = sinMensajes && modo === "conversar" ? etapa.atajos : [];
+  // Los atajos de la etapa sirven también en un chat que viene de otra, mientras no se haya escrito en esta.
+  const estrenaEtapa = delHilo.every((m) => (m.etapa ?? faseHilo) !== fase);
+  const atajos = estrenaEtapa && !enviando && modo === "conversar" ? etapa.atajos : [];
   // En pantalla completa el hilo va en una columna centrada
   // y, vacío, el compositor en el centro con la bienvenida encima.
   const completo = usePantallaCompletaHugo();
@@ -252,7 +268,7 @@ export function AgenteFase({
       <AutoRefresco activo={pendientes.length > 0 || lanzando || etapa.trabajando} cadaMs={lanzando ? 3000 : 5000} />
       <SelectorHilos
         hilos={ordenados}
-        etiqueta={(h) => (h.fase === fase ? null : NOMBRE_ETAPA[faseDe(h.id)])}
+        etiqueta={(h) => (h.id !== principal?.id && (h.principal || h.fase !== fase) ? NOMBRE_FASE[h.fase] : null)}
         activoId={activoId}
         hiloNuevo={hiloNuevo}
         ocupados={new Set(pendientes.map((m) => m.hiloId))}
@@ -273,20 +289,27 @@ export function AgenteFase({
           <Bienvenida fase={fase} deLaEtapa={deLaEtapa} cerrado={cerrado} hiloAparte={hiloNuevo} grande={hero} />
         ) : (
           <div ref={contenidoRef} className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
-            {items.map((item) => (
-              <EntradaHiloFase
-                key={item.id}
-                item={item}
-                proyectoId={proyectoId}
-                usuarioId={usuarioId}
-                onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
-                onDeshacer={!cerrado && !pendiente && modo === "conversar" ? deshacer : undefined}
-                onConfirmar={modo === "conversar" ? confirmar : undefined}
-                onAjustar={modo === "conversar" ? escribirPedido : undefined}
-                confirmando={confirmando}
-                revisionId={etapa.revision?.id ?? null}
-              />
-            ))}
+            {items.map((entrada) => {
+              if (entrada.origen === "etapa") return <CambioDeEtapa key={entrada.id} etapa={NOMBRE_FASE[entrada.etapa]} />;
+              if (entrada.origen === "idea") {
+                // Lo de Ideación queda como registro: sin botones para cambiar una idea ya aprobada.
+                return <EntradaHilo key={entrada.id} item={entrada.item} proyectoId={proyectoId} elecciones={SIN_ELECCIONES} respuestasEnVuelo={null} />;
+              }
+              return (
+                <EntradaHiloFase
+                  key={entrada.id}
+                  item={entrada.item}
+                  proyectoId={proyectoId}
+                  usuarioId={usuarioId}
+                  onOpcion={modo === "conversar" && !pendiente ? (m) => mandar(m, false) : undefined}
+                  onDeshacer={!cerrado && !pendiente && modo === "conversar" ? deshacer : undefined}
+                  onConfirmar={modo === "conversar" ? confirmar : undefined}
+                  onAjustar={modo === "conversar" ? escribirPedido : undefined}
+                  confirmando={confirmando}
+                  revisionId={etapa.revision?.id ?? null}
+                />
+              );
+            })}
             {enviando && <BurbujaEquipo texto={enviando} etiqueta="Tú" />}
           </div>
         )}
@@ -385,7 +408,7 @@ export function AgenteFase({
                 onEffortChange={(e) => {
                   if (esEtiqueta(e)) setEsfuerzo(ESFUERZOS[e]);
                 }}
-                busy={contestando !== undefined}
+                busy={contestando !== null}
                 onStop={detener}
                 disabled={modo === "pensando" || pendiente}
                 maxLength={3000}
@@ -396,6 +419,17 @@ export function AgenteFase({
           </div>
         </div>
     </div>
+  );
+}
+
+/** Dónde pasó el proyecto a otra etapa, dentro del mismo chat. */
+function CambioDeEtapa({ etapa }: { etapa: string }) {
+  return (
+    <p className="flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+      <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden />
+      <span>Desde aquí, en {etapa}</span>
+      <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden />
+    </p>
   );
 }
 

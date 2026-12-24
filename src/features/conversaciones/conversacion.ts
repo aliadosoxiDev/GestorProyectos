@@ -10,6 +10,12 @@ import type { OpcionHilo } from "@/db/schema";
  */
 export const ESPERA_RESPUESTA_HUGO_MS = 12 * 60 * 1000;
 
+/**
+ * Mensajes que Hugo relee completos de su hilo al contestar: bastan para
+ * seguirlo sin inflar el contexto. Lo anterior lo encuentra con `buscarHilos`.
+ */
+export const MAX_MENSAJES_RELEIDOS = 40;
+
 /** Largo máximo de un mensaje al hilo, escrito o sugerido por Hugo. */
 export const MAX_TEXTO_MENSAJE = 3000;
 

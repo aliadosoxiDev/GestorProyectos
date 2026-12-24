@@ -2,12 +2,10 @@ import { z } from "zod";
 import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { pantallaSchema } from "@/features/proyectos/pantalla";
-import { FASES_AGENTE } from "./domain/fases";
 
 /** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */
 export const mensajeFaseSchema = z.object({
   proyectoId: z.uuid(),
-  fase: z.enum(FASES_AGENTE),
   ...hiloDestinoSchema.shape,
   texto: z.string().trim().min(1, "Escribe algo").max(MAX_TEXTO_MENSAJE),
   ...eleccionModeloSchema.shape,
@@ -38,13 +36,11 @@ export const opcionConIdearSchema = opcionSugeridaSchema.extend({
 /** Deshacer lo que Hugo cambió en su sitio con una respuesta. */
 export const deshacerEdicionFaseSchema = z.object({
   proyectoId: z.uuid(),
-  fase: z.enum(FASES_AGENTE),
   mensajeId: z.uuid(),
 });
 
 /** Confirmar la propuesta que Hugo dejó como tarjeta en su respuesta. */
 export const confirmarPropuestaFaseSchema = z.object({
   proyectoId: z.uuid(),
-  fase: z.enum(FASES_AGENTE),
   mensajeId: z.uuid(),
 });

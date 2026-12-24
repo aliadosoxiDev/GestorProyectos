@@ -188,6 +188,9 @@ se ve en los demás.
 - Un hilo sigue de una versión de la idea a la siguiente: cada mensaje guarda la versión sobre la
   que se escribió (`mensajes_hilo.ideacion_id`), o ninguna si se escribió antes de idear. Si la
   conversación pasa a una versión ideada en otro hilo, el hilo lo marca con una línea.
+- Al pasar a Estructuración la conversación sigue en el mismo hilo (ver
+  [Agentes de fase](agentes-de-fase.md#el-hilo)). Si el proyecto vuelve a Ideación, lo escrito después
+  se ve en su sitio y Hugo lo relee marcado como de una etapa posterior.
 - Si Hugo está ideando o espera respuestas en otro hilo, el compositor lo dice y lleva a ese hilo.
   Las preguntas se responden donde Hugo las hizo.
 

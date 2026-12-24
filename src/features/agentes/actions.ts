@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { getClientSubscriptionToken } from "inngest/react";
 import { z } from "zod";
-import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
+import { asegurarHiloProyecto } from "@/features/conversaciones/data/asegurar-hilo-proyecto";
 import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
 import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
@@ -16,7 +16,7 @@ import { canalHiloFase } from "./canal";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
-import { motivoProyectoCerrado, type FaseAgente } from "./domain/fases";
+import { faseDelProyecto, motivoProyectoCerrado, type FaseAgente } from "./domain/fases";
 import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
 import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
 import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
@@ -25,30 +25,34 @@ import { lanzarAccionFase } from "./server/lanzar-accion";
 /** Hugo contesta en Inngest: estas acciones solo registran el mensaje y disparan el evento. */
 
 /**
- * El hilo de la fase donde se escribe: el principal si no se dice cuál (se
+ * El hilo donde se escribe: el principal del proyecto si no se dice cuál (se
  * crea la primera vez), uno nuevo que abre este envío con `texto` como título
- * o uno que ya existe, que tiene que ser del proyecto y de la fase.
+ * o uno que ya existe, que tiene que ser del proyecto. Vale uno abierto en otra
+ * etapa, también en Ideación: la conversación sigue donde iba.
  */
 async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloId: string | null; hiloNuevo: boolean; texto: string; usuarioId: string }) {
   const { proyectoId, fase, hiloId, hiloNuevo, texto, usuarioId } = datos;
-  if (!hiloId) return (await asegurarHiloPrincipal({ proyectoId, fase, creadoPor: usuarioId })).id;
+  if (!hiloId) return (await asegurarHiloProyecto({ proyectoId, fase, creadoPor: usuarioId })).id;
   if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase, titulo: tituloDeHilo(texto), creadoPor: usuarioId });
   const hilo = await obtenerHilo(hiloId);
-  if (hilo?.proyectoId !== proyectoId || hilo.fase !== fase) throw new Error("Ese chat no es de este proyecto");
+  if (hilo?.proyectoId !== proyectoId) throw new Error("Ese chat no es de este proyecto");
   return hilo.id;
 }
 
 /**
- * El equipo le escribe a Hugo en un hilo de Estructuración o Formulación, en
- * cualquier etapa del proyecto. Hugo contesta en Inngest y, si se lo piden,
+ * El equipo le escribe a Hugo en un hilo del proyecto, desde Estructuración en
+ * adelante. Hugo contesta en Inngest y, si se lo piden,
  * lanza la evaluación o propone con una tarjeta el presupuesto, la redacción o
  * un compromiso.
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
-  const { proyectoId, fase, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo, pantalla } = mensajeFaseSchema.parse(input);
+  const { proyectoId, hiloId: destino, hiloNuevo, texto, modelo, esfuerzo, pantalla } = mensajeFaseSchema.parse(input);
 
-  if (!(await obtenerEstadoProyecto(proyectoId))) throw new Error("Proyecto no encontrado");
+  const estado = await obtenerEstadoProyecto(proyectoId);
+  if (!estado) throw new Error("Proyecto no encontrado");
+  const fase = faseDelProyecto(estado);
+  if (!fase) throw new Error("El proyecto volvió a Ideación. Recarga la página para seguir con Hugo.");
 
   const hiloId = await resolverHilo({ proyectoId, fase, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
   const mensajeId = crypto.randomUUID();
@@ -60,6 +64,7 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
     en: new Date().toISOString(),
     autor: usuario.id,
     respondeA: null,
+    etapa: fase,
   });
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este chat");
 
@@ -148,7 +153,7 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
  */
 export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPropuestaFaseSchema>): Promise<{ error: string } | null> {
   const usuario = await requireUser();
-  const { proyectoId, fase, mensajeId } = confirmarPropuestaFaseSchema.parse(input);
+  const { proyectoId, mensajeId } = confirmarPropuestaFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   const cerrado = estado ? motivoProyectoCerrado(estado) : "Proyecto no encontrado.";
@@ -157,7 +162,7 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
     return { error: cerrado };
   }
 
-  const confirmada = await confirmarPropuestaFase({ proyectoId, fase, mensajeId, usuarioId: usuario.id });
+  const confirmada = await confirmarPropuestaFase({ proyectoId, mensajeId, usuarioId: usuario.id });
   if (confirmada.resultado !== "confirmada") {
     refresh();
     return {

@@ -1,4 +1,4 @@
-import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
+import type { EstadoIdeacion, EventoIdea, Ideacion, MensajeFase, MensajeHilo, MensajeIdea, PreguntaIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { hugoContestando } from "./conversacion";
 import { camposEditados } from "./domain/edicion";
 import { ideacionEnProceso, ideacionVencida, PASOS_EN_PROCESO, pasoEnCurso } from "./domain/estados";
@@ -75,6 +75,8 @@ export type ItemHilo =
       /** Es la última palabra del hilo: sus respuestas sugeridas siguen a la mano. */
       vigente: boolean;
     }
+  /** Lo escrito en el mismo hilo cuando el proyecto ya estaba en otra etapa. */
+  | { tipo: "posterior"; id: string; en: Date; mensaje: MensajeFase; propio: boolean }
   /** Hugo está contestando el último mensaje del equipo. */
   | { tipo: "pensando"; id: string; ideacionId: string | null; hiloId: string; mensajeId: string };
 
@@ -109,12 +111,15 @@ export function mensajesDelHilo<M extends MensajeHilo>(mensajes: readonly M[], h
 export function armarHilo({
   ideaciones,
   mensajes,
+  posteriores = [],
   hilo,
   usuarioId,
   ahora = new Date(),
 }: {
   ideaciones: IdeacionHilo[];
   mensajes: MensajeHilo[];
+  /** Los mensajes de las etapas siguientes, de todos los hilos. */
+  posteriores?: readonly MensajeFase[];
   hilo: HiloActual;
   usuarioId: string;
   ahora?: Date;
@@ -231,6 +236,11 @@ export function armarHilo({
         },
       ],
     });
+  }
+
+  for (const m of posteriores) {
+    if (m.hiloId !== hilo.id) continue;
+    entradas.push({ en: new Date(m.en), items: [{ tipo: "posterior", id: m.id, en: new Date(m.en), mensaje: m, propio: m.autor === usuarioId }] });
   }
 
   // Orden estable por fecha: lo que pasó a la vez queda como se agregó.

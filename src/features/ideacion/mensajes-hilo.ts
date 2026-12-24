@@ -1,4 +1,4 @@
-import type { DatosMensajeHilo, FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
+import type { DatosMensajeHilo, FilaMensajeFase, FilaMensajeHilo, MensajeHilo, MensajeIdea } from "@/db/schema";
 import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
 
 /*
@@ -20,6 +20,25 @@ export function filaAMensaje(fila: FilaMensajeHilo): MensajeHilo {
     en: fila.createdAt.toISOString(),
     autor: fila.autor,
     respondeA: fila.respondeA,
+  };
+}
+
+/**
+ * Un mensaje que se escribió en otra etapa, para que Hugo lo relea si el
+ * proyecto volvió a Ideación y la conversación sigue en el mismo hilo.
+ */
+export function mensajeDeOtraEtapa(fila: FilaMensajeFase, ideacionId: string | null): MensajeHilo {
+  return {
+    id: fila.id,
+    hiloId: fila.hiloId,
+    ideacionId,
+    de: fila.de,
+    texto: `[Cuando el proyecto estaba en una etapa posterior] ${fila.texto}`,
+    en: fila.createdAt.toISOString(),
+    autor: fila.autor,
+    respondeA: fila.respondeA,
+    ajuste: null,
+    ...(fila.datos.error ? { error: true } : {}),
   };
 }
 

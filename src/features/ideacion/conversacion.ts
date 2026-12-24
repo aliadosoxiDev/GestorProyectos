@@ -1,7 +1,7 @@
 import type { Ideacion, MensajeHilo, MensajeIdea } from "@/db/schema";
 import { etiquetaCambio } from "./domain/edicion";
 import { enumerar } from "@/lib/formato";
-import { ESPERA_RESPUESTA_HUGO_MS } from "@/features/conversaciones/conversacion";
+import { ESPERA_RESPUESTA_HUGO_MS, MAX_MENSAJES_RELEIDOS } from "@/features/conversaciones/conversacion";
 
 /** Si Hugo está contestando el último mensaje del equipo. */
 export function hugoContestando(conversacion: MensajeIdea[], ahora = new Date()) {
@@ -56,7 +56,7 @@ export type VersionAnterior = {
 };
 
 /** Tope de mensajes del hilo que relee Hugo: los más recientes. */
-export const MAX_MENSAJES_HILO = 40;
+export const MAX_MENSAJES_HILO = MAX_MENSAJES_RELEIDOS;
 /** Lo que lee el ideador de lo que se habló antes de la primera idea. */
 const MAX_MENSAJES_ANTES = 20;
 const MAX_RESPUESTA_ANTES = 4000;

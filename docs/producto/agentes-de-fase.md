@@ -12,13 +12,18 @@ en `features/agentes/`.
 En pantalla y en lo que escribe Hugo, los hilos se llaman **chats** ("Chats del equipo", "Nuevo
 chat", "Chat principal"). En el código, la base de datos y esta documentación siguen siendo hilos.
 
-- Estructuración y Formulación comparten **los hilos del proyecto**: las dos muestran la
-  misma lista en el selector de la cabecera del panel (`SelectorHilos`), con el hilo principal de la
-  etapa en que va el proyecto primero y, junto a los de la otra etapa, el nombre de la etapa en que se abrieron.
-  Un hilo nuevo queda en la etapa del proyecto. Cada hilo contesta con la etapa en que se abrió, que
-  solo decide qué contexto lee Hugo primero. Los hilos son del equipo: todos los ven y escriben en
-  ellos. Van en la tabla `hilos` con su fase y sus mensajes en `mensajes_fase`, aparte de
-  `mensajes_hilo` porque no cuelgan de una versión de la idea.
+- **Los hilos del proyecto son los mismos en todas las etapas.** El principal
+  (`principalDelProyecto`) se abre en Ideación y sigue siendo el mismo hasta el final. En los
+  proyectos de antes, que pueden tener uno por etapa, es el de la etapa más avanzada. Los demás
+  quedan en el selector (`SelectorHilos`) con el nombre de la etapa en que se abrieron, y en
+  cualquiera se puede seguir escribiendo. Los hilos son del equipo: todos los ven y escriben en ellos.
+- La etapa sale del estado del proyecto y no del hilo (`faseDelProyecto`). Decide qué contexto lee
+  Hugo primero y qué sugiere. Cada mensaje guarda en `datos.etapa` la suya, y el hilo marca con una
+  línea dónde cambió (`armarHiloProyecto`).
+- Lo escrito desde Estructuración va en `mensajes_fase`, y lo de Ideación, en `mensajes_hilo`, atado a
+  una versión de la idea. Un hilo puede tener de los dos: se juntan por fecha al mostrarlo y cuando
+  Hugo lo relee, y un mensaje solo entra si nadie espera respuesta en ninguna de las dos tablas
+  (`ultimoMensajeDeHilo`). Lo de Ideación se ve como registro, sin deshacer ni aprobar.
 - El componente es `AgenteFase` (`features/agentes/components/agente-fase.tsx`) y usa las mismas
   piezas que el ideador (`features/conversaciones/components/piezas-hilo.tsx`): burbujas del equipo,
   respuestas de Hugo en Markdown, la línea plegada con lo que hizo y las respuestas sugeridas bajo
@@ -55,10 +60,11 @@ Si aun así falla, el panel avisa la fecha del turno que no entró. El aviso se 
 Puede tardar en aparecer. El control de revisión de `memoria_proyecto` evita sobrescribir una edición
 simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y los documentos vigentes.
 
-Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en otros hilos qué acordamos
+Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en los chats qué acordamos
 sobre población rural». La herramienta `buscarHilos` busca texto literal sin distinguir mayúsculas
 y trae hasta ocho fragmentos recientes de otros hilos del mismo proyecto, incluso anteriores a la
-primera actualización del resumen. Vaciar el resumen conserva los mensajes. Las consultas
+primera actualización del resumen. Del hilo abierto trae solo lo anterior a los 40 mensajes que Hugo ya
+relee completos (`MAX_MENSAJES_RELEIDOS`). Vaciar el resumen conserva los mensajes. Las consultas
 anteriores de cada persona (de cuando el proyecto tenía chat de Consultas) y el chat de cartera
 quedan fuera tanto del resumen como de la búsqueda.
 

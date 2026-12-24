@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { HistoryIcon, LightbulbIcon, Maximize2Icon, Minimize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
+import { HistoryIcon, Maximize2Icon, Minimize2Icon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { ProveedorVistaPreviaHugo } from "@/components/hugo/vista-previa-hugo";
@@ -23,21 +23,15 @@ const ETIQUETA_ETAPA: Record<IdEtapa, string> = {
 const BOTON_CABECERA =
   "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
 
-/** Lo que tapa a los hilos del proyecto: los de la idea ya cerrada o las consultas de antes. */
-type Aparte = "idea" | "consultas";
-
 /**
- * El panel de Hugo del proyecto: los hilos de la etapa en que va, con Hugo y
- * todas sus herramientas. No depende de la carpeta abierta, así que moverse
- * por el escritorio no cambia de conversación. Desde la cabecera se consultan,
- * de solo lectura, los hilos de la idea cuando el proyecto ya avanzó y las
- * consultas anteriores de la persona.
+ * El panel de Hugo del proyecto: sus hilos, los mismos en todas las etapas. No depende de la carpeta abierta, así que moverse
+ * por el escritorio no cambia de conversación. Desde la cabecera se ven, de
+ * solo lectura, las consultas anteriores de la persona.
  */
 export function PanelHugoProyecto({
   proyectoId,
   etapa,
   tieneConsultas,
-  hilosIdea,
   children,
 }: {
   proyectoId: string;
@@ -45,8 +39,6 @@ export function PanelHugoProyecto({
   etapa: IdEtapa;
   /** La persona tiene conversaciones del antiguo chat de Consultas en el proyecto. */
   tieneConsultas: boolean;
-  /** Los hilos de Ideación, solo cuando el proyecto ya pasó de esa etapa. */
-  hilosIdea?: ReactNode;
   /** Los hilos con que se trabaja ahora. */
   children: ReactNode;
 }) {
@@ -60,13 +52,13 @@ export function PanelHugoProyecto({
     () => (abrirDocumento && cerrarDocumento ? { abierto: documento, abrir: abrirDocumento, cerrar: cerrarDocumento } : undefined),
     [documento, abrirDocumento, cerrarDocumento],
   );
-  // Lo aparte se abre en un llamado de Hugo: cuando una carpeta lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
+  // Las consultas se abren en un llamado de Hugo: cuando una carpeta lo vuelve a llamar (Pedirle a Hugo), vuelven los hilos.
   const llamado = espacio?.llamado ?? 0;
-  const [abierto, setAbierto] = useState<{ que: Aparte; en: number } | null>(null);
-  const aparte = abierto?.en === llamado ? abierto.que : null;
+  const [abierto, setAbierto] = useState<number | null>(null);
+  const enConsultas = abierto === llamado;
   const [lugarSelector, setLugarSelector] = useState<HTMLElement | null>(null);
-  const alternar = (que: Aparte) => {
-    setAbierto(aparte === que ? null : { que, en: llamado });
+  const alternarConsultas = () => {
+    setAbierto(enConsultas ? null : llamado);
     // Al lado del hilo, el documento es de la conversación que se deja. En el escritorio se queda.
     if (pantallaCompleta) cerrarDocumento?.();
   };
@@ -143,13 +135,8 @@ export function PanelHugoProyecto({
           <div ref={setLugarSelector} className="flex min-w-0 flex-1 items-center gap-1 pl-1" />
           <div className="flex shrink-0 items-center gap-1">
             <MemoriaProyecto key={proyectoId} proyectoId={proyectoId} />
-            {hilosIdea && (
-              <BotonAparte activo={aparte === "idea"} onClick={() => alternar("idea")} ver="Ver los chats de la idea">
-                <LightbulbIcon aria-hidden />
-              </BotonAparte>
-            )}
             {tieneConsultas && (
-              <BotonAparte activo={aparte === "consultas"} onClick={() => alternar("consultas")} ver="Ver tus consultas anteriores">
+              <BotonAparte activo={enConsultas} onClick={alternarConsultas} ver="Ver tus consultas anteriores">
                 <HistoryIcon aria-hidden />
               </BotonAparte>
             )}
@@ -194,17 +181,12 @@ export function PanelHugoProyecto({
           </div>
         </div>
 
-        {/* Los hilos no se desmontan al mirar lo aparte: una respuesta en curso sigue llegando. */}
+        {/* Los hilos no se desmontan al mirar las consultas: una respuesta en curso sigue llegando. */}
         <ProveedorVistaPreviaHugo pantallaCompleta={pantallaCompleta} escritorio={escritorio}>
-          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta} lugarSelector={aparte ? null : lugarSelector}>
-            <div className={cn("flex min-h-0 flex-1 flex-col", aparte && "hidden")}>{children}</div>
+          <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta} lugarSelector={enConsultas ? null : lugarSelector}>
+            <div className={cn("flex min-h-0 flex-1 flex-col", enConsultas && "hidden")}>{children}</div>
           </ProveedorCabeceraHugo>
-          {aparte === "idea" && (
-            <ProveedorCabeceraHugo pantallaCompleta={pantallaCompleta} lugarSelector={lugarSelector}>
-              <div className="flex min-h-0 flex-1 flex-col">{hilosIdea}</div>
-            </ProveedorCabeceraHugo>
-          )}
-          {aparte === "consultas" && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
+          {enConsultas && <ConsultasAnteriores proyectoId={proyectoId} pantallaCompleta={pantallaCompleta} />}
         </ProveedorVistaPreviaHugo>
       </section>
     </aside>

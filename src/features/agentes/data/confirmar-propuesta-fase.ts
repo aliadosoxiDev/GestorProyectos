@@ -1,8 +1,8 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { hilos, mensajesFase, type AccionMensajeFase } from "@/db/schema";
-import type { FaseAgente } from "../domain/fases";
+import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensaje-hilo";
 import { esperaConfirmacion } from "../domain/propuestas";
 import { filaAMensajeFase } from "../mensajes";
 
@@ -14,36 +14,29 @@ import { filaAMensajeFase } from "../mensajes";
  *
  * - `confirmada`: con la acción como quedó, lista para lanzar.
  * - `vencida`: el hilo siguió después de la propuesta.
- * - `no-aplica`: el mensaje no es de este proyecto y fase, no trae propuesta o ya la confirmaron.
+ * - `no-aplica`: el mensaje no es de este proyecto, no trae propuesta o ya la confirmaron.
  */
 export async function confirmarPropuestaFase({
   proyectoId,
-  fase,
   mensajeId,
   usuarioId,
 }: {
   proyectoId: string;
-  fase: FaseAgente;
   mensajeId: string;
   usuarioId: string;
 }): Promise<{ resultado: "confirmada"; accion: AccionMensajeFase } | { resultado: "vencida" | "no-aplica" }> {
   return db.transaction(async (tx) => {
     const [fila] = await tx
-      .select({ mensaje: mensajesFase, proyectoId: hilos.proyectoId, fase: hilos.fase })
+      .select({ mensaje: mensajesFase, proyectoId: hilos.proyectoId })
       .from(mensajesFase)
       .innerJoin(hilos, eq(hilos.id, mensajesFase.hiloId))
       .where(eq(mensajesFase.id, mensajeId))
       .for("update", { of: hilos });
-    if (fila?.proyectoId !== proyectoId || fila.fase !== fase) return { resultado: "no-aplica" };
+    if (fila?.proyectoId !== proyectoId) return { resultado: "no-aplica" };
     const mensaje = filaAMensajeFase(fila.mensaje);
     if (mensaje.de !== "hugo" || !mensaje.accion || !esperaConfirmacion(mensaje.accion)) return { resultado: "no-aplica" };
 
-    const [ultimo] = await tx
-      .select({ id: mensajesFase.id })
-      .from(mensajesFase)
-      .where(eq(mensajesFase.hiloId, mensaje.hiloId))
-      .orderBy(desc(mensajesFase.createdAt), desc(mensajesFase.id))
-      .limit(1);
+    const ultimo = await ultimoMensajeDeHilo(tx, mensaje.hiloId);
     if (ultimo?.id !== mensajeId) return { resultado: "vencida" };
 
     const accion: AccionMensajeFase = { ...mensaje.accion, confirmacion: { por: usuarioId, en: new Date().toISOString() } };

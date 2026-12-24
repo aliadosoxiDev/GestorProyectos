@@ -53,12 +53,11 @@ describe("confirmarPropuestaFase contra Postgres", () => {
     const { usuario, proyectoId, propuesta, mensaje } = await preparar();
     const otro = await crearProyecto({ estado: "en_formulacion" });
     const base = { mensajeId: propuesta.id, usuarioId: usuario };
-    expect((await confirmarPropuestaFase({ ...base, proyectoId: otro.id, fase: "formulacion" })).resultado).toBe("no-aplica");
-    expect((await confirmarPropuestaFase({ ...base, proyectoId, fase: "estructuracion" })).resultado).toBe("no-aplica");
+    expect((await confirmarPropuestaFase({ ...base, proyectoId: otro.id })).resultado).toBe("no-aplica");
 
     // El equipo escribió para ajustarla: la propuesta quedó atrás.
     expect(await agregarMensajeFase(mensaje("equipo", { texto: "Antes de redactar, ajusta las indicaciones." }))).toBe("agregado");
-    expect((await confirmarPropuestaFase({ ...base, proyectoId, fase: "formulacion" })).resultado).toBe("vencida");
+    expect((await confirmarPropuestaFase({ ...base, proyectoId })).resultado).toBe("vencida");
     const leida = (await listarMensajesFase(proyectoId, "formulacion")).find((m) => m.id === propuesta.id);
     expect(leida?.accion?.confirmacion).toBeNull();
   });
