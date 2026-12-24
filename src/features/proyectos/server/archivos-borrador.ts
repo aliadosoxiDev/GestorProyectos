@@ -1,7 +1,7 @@
 import "server-only";
 import { descargarDocumento } from "@/lib/storage";
 import { conversionDrive } from "@/features/expediente/domain/drive";
-import { descargarArchivoDrive, listarArchivosCarpeta } from "./google-drive";
+import { descargarArchivoDrive, listarArchivosCarpeta } from "@/features/expediente/server/google-drive";
 
 /**
  * Un archivo de un proyecto que todavía no existe: subido al borrador o en la

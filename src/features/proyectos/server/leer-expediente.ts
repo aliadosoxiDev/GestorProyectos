@@ -8,7 +8,7 @@ import { recortarTexto } from "@/lib/documentos/recortar-texto";
 import { FASES, FASES_PROYECTO } from "@/features/catalogos/fases";
 import { archivosParaLectura, camposTerminados, CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type EventoLectura } from "../lectura-expediente";
 import { archivosDeCarpeta, archivosSubidos } from "./archivos-borrador";
-import { ErrorDrive } from "./google-drive";
+import { ErrorDrive } from "@/features/expediente/server/google-drive";
 import { enParalelo } from "@/lib/en-paralelo";
 import { LINEAS_INVERSION, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES, MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";

@@ -3,7 +3,7 @@ import { generateText, isStepCount, NoObjectGeneratedError, Output, parsePartial
 import { modelo, muestreoDeterminista, opcionesAnthropic } from "@/lib/ai/models";
 import { respuestaDeSalida, salidaCortada, salidaHugoSchema, type Respuesta, type SalidaHugo, type Turno } from "../entrevista";
 import { archivosDeCarpeta, archivosSubidos, type FuenteBorrador } from "./archivos-borrador";
-import { ErrorDrive } from "./google-drive";
+import { ErrorDrive } from "@/features/expediente/server/google-drive";
 import { herramientasBorrador, inventarioBorrador } from "./herramientas-borrador";
 import { catalogosLectura } from "./leer-expediente";
 

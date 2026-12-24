@@ -1,6 +1,6 @@
 import { obtenerVersion } from "@/features/expediente/data/obtener-version";
 import { indexarVersion } from "@/features/expediente/server/indexar-texto";
-import { extraerYGuardar } from "@/features/proyectos/server/textos-expediente";
+import { extraerYGuardar } from "@/features/expediente/server/textos-expediente";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { descargarDocumento } from "@/lib/storage";
 import { inngest } from "../client";

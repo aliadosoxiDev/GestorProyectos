@@ -29,7 +29,7 @@ vercel env add GOOGLE_DRIVE_CREDENCIALES production
 
 Sin la variable, la tarjeta de Drive no aparece y el resto del expediente funciona igual. Con ella,
 la tarjeta muestra el correo de la cuenta (`client_email`) para que el equipo sepa con quién
-compartir. El cliente está en `src/features/proyectos/server/google-drive.ts`.
+compartir. El cliente está en `src/features/expediente/server/google-drive.ts`.
 
 ## Vincular una carpeta
 
@@ -70,7 +70,7 @@ GOOGLE_DRIVE_REDIRECT_URI=
 Sin estas variables, la interfaz conserva el flujo manual de pegar el enlace. Si un usuario elige
 en el Picker una carpeta donde solo es lector y Google no le permite compartirla, el gestor muestra
 el correo de la cuenta de servicio con el enlace precargado para pedir el acceso. El módulo OAuth
-vive en `src/features/proyectos/server/google-drive-oauth.ts` y el hook cliente en
+vive en `src/features/expediente/server/google-drive-oauth.ts` y el hook cliente en
 `src/features/proyectos/hooks/use-google-drive-picker.ts`.
 
 ## Rotar la clave

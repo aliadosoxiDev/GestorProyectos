@@ -6,8 +6,8 @@ import { z } from "zod";
 import type { AccionMensajeFase, MensajeFase, OpcionHilo, Proyecto, TrabajoFase } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
-import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/proyectos/server/herramientas-expediente";
-import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
+import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/expediente/server/herramientas-expediente";
+import { herramientaDrive, REGLA_DRIVE } from "@/features/expediente/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
@@ -22,9 +22,9 @@ import { avisoSinConsulta } from "@/features/expediente/domain/citas-expediente"
 import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
-import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
-import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
-import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/proyectos/server/herramienta-simulador";
+import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
+import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
+import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { vaConTarjeta } from "../domain/propuestas";
 import { respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 

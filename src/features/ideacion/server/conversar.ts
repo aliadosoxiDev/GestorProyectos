@@ -16,11 +16,11 @@ import type {
 } from "@/db/schema";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/reglas-respuesta";
-import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/proyectos/server/herramientas-expediente";
-import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/proyectos/server/herramienta-codigo";
-import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/proyectos/server/herramienta-simulador";
+import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/expediente/server/herramientas-expediente";
+import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
+import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
-import { herramientaDrive, REGLA_DRIVE } from "@/features/proyectos/server/herramienta-drive";
+import { herramientaDrive, REGLA_DRIVE } from "@/features/expediente/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
@@ -48,7 +48,7 @@ import { herramientasLecturaExpediente } from "./consultar-sin-idea";
 import { textoInventario } from "@/features/expediente/domain/inventario";
 import { calculosDeLlamadas, calculosVigentes, sumarCalculos } from "../domain/calculos";
 import { avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
-import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 
 /** Las mismas herramientas, que además anotan las cuentas que hacen para que el validador las reconozca. */
 function anotandoCalculos(herramientas: ToolSet, anotar: (llamada: LlamadaHerramienta) => void): ToolSet {

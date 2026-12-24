@@ -13,8 +13,8 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { expedienteConMetadatos } from "../src/db/expediente";
-import { buscarFragmentos } from "../src/features/proyectos/server/buscar-fragmentos";
-import { expedienteBuscable } from "../src/features/proyectos/server/leer-documento-expediente";
+import { buscarFragmentos } from "../src/features/expediente/server/buscar-fragmentos";
+import { expedienteBuscable } from "../src/features/expediente/server/leer-documento-expediente";
 import { buscadorDe, type Tramo } from "../src/lib/ai/recuperacion";
 import { casosChat } from "./calificar-respuesta";
 

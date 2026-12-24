@@ -77,7 +77,7 @@ quedan fuera tanto del resumen como de la búsqueda.
   `sugerirRespuestas`, con hasta 3 respuestas para el siguiente paso.
 - `queFalta` (`features/radicacion/server/herramienta-que-falta.ts`) trae lo pendiente del proyecto
   entero con su motivo y con quién lo resuelve (ver [Qué falta](#qué-falta)).
-- `revisarDrive` (`features/proyectos/server/herramienta-drive.ts`) compara en el momento la carpeta
+- `revisarDrive` (`features/expediente/server/herramienta-drive.ts`) compara en el momento la carpeta
   de Drive vinculada con el expediente: dice si un archivo está allí, qué falta por copiar y cuándo
   fue la última copia. Si falta algo y la carpeta no está pausada, adelanta la sincronización. La
   tiene Hugo en los chats de todas las etapas, también en Ideación.
@@ -88,7 +88,7 @@ quedan fuera tanto del resumen como de la búsqueda.
   busca el dato en vez de abrir archivos por el nombre.
 - Una respuesta que cita un documento del expediente que Hugo no abrió en el turno lleva al final un
   aviso con su nombre: la cifra puede no salir de ahí (`avisoSinConsulta` en `expediente/domain/citas-expediente.ts`).
-- `leerDocumentoExpediente` (`proyectos/server/leer-documento-expediente.ts`) acepta el nombre sin
+- `leerDocumentoExpediente` (`expediente/server/leer-documento-expediente.ts`) acepta el nombre sin
   tildes, mayúsculas ni extensión. Si una parte del nombre coincide con varios documentos no abre
   ninguno: devuelve los candidatos.
 - `buscarEnExpediente` arma el índice en la primera búsqueda del turno y lo reutiliza. Busca solo
@@ -99,10 +99,10 @@ quedan fuera tanto del resumen como de la búsqueda.
   documento o en una serie, y `calcularTablasExpediente` cuenta y suma sus filas en código (ver
   `docs/arquitectura/expediente-en-el-contexto.md`). `cruzarTablasExpediente` empareja dos cuadros y
   nombra las filas que no aparecen en el otro.
-- `cotizarSimulador` (`proyectos/server/herramienta-simulador.ts`) cotiza cantidades de dotación escolar
+- `cotizarSimulador` (`expediente/server/herramienta-simulador.ts`) cotiza cantidades de dotación escolar
   con la cuenta del simulador de Colombia Compra y entrega el archivo oficial con la solicitud llena
   (ver [Precios de acuerdos marco](../referencia/precios-acuerdos-marco.md#el-simulador)).
-- `ejecutarCodigo` (`proyectos/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
+- `ejecutarCodigo` (`expediente/server/herramienta-codigo.ts`) corre Python sobre copias de los archivos del
   expediente. Es un piloto: solo existe en los hilos de Ideación y Estructuración y en local, con `CODIGO_IMAGEN`. En producción está apagado
   (ver [el plan](../planes/2026-12-hugo-ejecuta-codigo.md)). El código se despliega en cada paso de la línea de trabajo.
 - Cada turno termina con un recordatorio del sistema (`RECORDATORIO_TURNO` en

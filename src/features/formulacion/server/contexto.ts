@@ -8,7 +8,7 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
-import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { entradasExpediente } from "@/features/expediente/server/textos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import {
   nombreReferencia,

@@ -9,8 +9,8 @@ import { normalizarNombre } from "@/features/expediente/domain/organizar-expedie
 import { encabezadosDe } from "@/features/expediente/domain/tablas";
 import { archivosParaLectura } from "../lectura-expediente";
 import type { FuenteBorrador } from "./archivos-borrador";
-import { documentosQueContienen, herramientaBuscarEnExpediente, herramientaCalcularTablas, herramientaTablasExpediente } from "./herramientas-expediente";
-import { documentoPorNombre, type ExpedienteBuscable } from "./leer-documento-expediente";
+import { documentosQueContienen, herramientaBuscarEnExpediente, herramientaCalcularTablas, herramientaTablasExpediente } from "@/features/expediente/server/herramientas-expediente";
+import { documentoPorNombre, type ExpedienteBuscable } from "@/features/expediente/server/leer-documento-expediente";
 
 /** Nombres que van en el contexto. Los demás se encuentran con `buscarArchivos`. */
 const MAX_LISTADOS = 300;

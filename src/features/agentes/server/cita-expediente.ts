@@ -1,7 +1,7 @@
 import "server-only";
 import type { CitaRespaldo } from "@/db/schema/modelos-mga";
 import { fragmentoTraeNumero } from "@/features/mga/domain/respaldo";
-import { documentoPorNombre } from "@/features/proyectos/server/leer-documento-expediente";
+import { documentoPorNombre } from "@/features/expediente/server/leer-documento-expediente";
 import type { ContextoFase } from "../data/obtener-contexto-fase";
 import { ubicarCita, type Lectura } from "../domain/soportes";
 

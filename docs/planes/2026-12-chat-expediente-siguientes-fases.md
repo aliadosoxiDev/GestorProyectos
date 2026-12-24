@@ -14,7 +14,7 @@ y se adapta a `data/` y `server/`.
 **Hecho.** Al registrar un documento, la función de Inngest `extraer-texto` extrae su texto con
 `src/lib/documentos/extraer-texto.ts` (`mammoth`, SheetJS y `unpdf`) y lo guarda en `textos_documento`.
 El chat y el evaluador lo leen de ahí con `entradasExpediente`
-(`src/features/proyectos/server/textos-expediente.ts`), y solo descargan de Storage los PDF e
+(`src/features/expediente/server/textos-expediente.ts`), y solo descargan de Storage los PDF e
 imágenes que van al modelo como archivo. Si el texto falta (documento anterior a este cambio, o la
 función aún no termina) o lo produjo una versión vieja del extractor, se extrae en ese momento y
 se guarda. Para volver a extraer todo después de mejorar un lector, se sube `VERSION_EXTRACCION`.

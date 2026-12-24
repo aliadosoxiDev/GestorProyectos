@@ -28,7 +28,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   catalogos: [],
   // Los documentos del proyecto: versiones, texto extraído, búsqueda, herramientas con
   // que Hugo los lee y carpeta de Google Drive. No conoce la feature proyectos.
-  expediente: [],
+  // Reconoce los que ya están en la biblioteca de referencia y guarda los que genera Hugo.
+  expediente: ["conversaciones", "referencia"],
   // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
   // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
   // Al radicar guarda una foto del modelo MGA.
@@ -65,7 +66,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Estructuración, y la coherencia del modelo entra en la validación. Al
   // aprobar el documento guarda una foto del modelo.
   // La elegibilidad del proyecto entra en la validación como observación del código.
-  formulacion: ["catalogos", "elegibilidad", "evaluacion-economica", "mga", "presupuesto", "proyectos", "referencia"],
+  formulacion: ["catalogos", "elegibilidad", "evaluacion-economica", "expediente", "mga", "presupuesto", "proyectos", "referencia"],
   // Formatos de la ART que Hugo llena con la idea aprobada: lee la idea y la
   // ficha de ideación y descarga los originales de la biblioteca de referencia.
   // Al aprobar la idea arma el modelo MGA. No llena los certificados que ya

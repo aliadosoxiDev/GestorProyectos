@@ -1,6 +1,6 @@
 import "server-only";
 import type { Requisito } from "@/db/schema";
-import { entradasExpediente, type DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import { entradasExpediente, type DocumentoConTexto } from "@/features/expediente/server/textos-expediente";
 import { aplicarLotes, type LecturaLotes } from "./lotes";
 import { compactarEntradas } from "../domain/libro-compacto";
 import { descargarDocumento } from "@/lib/storage";

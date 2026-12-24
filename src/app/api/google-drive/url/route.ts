@@ -7,7 +7,7 @@ import {
   COOKIE_ESTADO_DRIVE,
   pickerDriveDisponible,
   urlAutorizacionDrive,
-} from "@/features/proyectos/server/google-drive-oauth";
+} from "@/features/expediente/server/google-drive-oauth";
 
 export async function GET(request: Request) {
   await requireUser();

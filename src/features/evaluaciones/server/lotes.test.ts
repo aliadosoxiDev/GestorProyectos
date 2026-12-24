@@ -12,7 +12,7 @@ const { env, insumos, entradas, filas, tramos, generar, presupuesto } = vi.hoist
 vi.mock("@/env", () => ({ env }));
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
 vi.mock("@/lib/ai/models", () => ({ modelo: vi.fn(), muestreoDeterminista: () => ({}) }));
-vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: entradas }));
+vi.mock("@/features/expediente/server/textos-expediente", () => ({ entradasExpediente: entradas }));
 vi.mock("../data/obtener-insumos", () => ({ obtenerInsumos: insumos }));
 vi.mock("../data/textos-lote", () => ({ textosLote: filas }));
 vi.mock("@/features/expediente/data/tramos-de-lote", () => ({ tramosDeLote: tramos }));

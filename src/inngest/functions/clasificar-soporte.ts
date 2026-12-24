@@ -1,4 +1,4 @@
-import { clasificarSoporte } from "@/features/proyectos/server/clasificar-soporte";
+import { clasificarSoporte } from "@/features/expediente/server/clasificar-soporte";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
 import { clasificacionSolicitada } from "../events";

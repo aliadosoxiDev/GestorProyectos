@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { obtenerDocumentoProyecto } from "@/features/expediente/data/obtener-documento-proyecto";
-import { urlDescargaDocumento } from "@/features/proyectos/server/vista-documento";
+import { urlDescargaDocumento } from "@/features/expediente/server/vista-documento";
 import { requireUser } from "@/lib/auth";
 
 /** Descarga el archivo original de un documento del expediente. */

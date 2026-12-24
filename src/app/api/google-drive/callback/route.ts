@@ -6,7 +6,7 @@ import {
   COOKIE_ESTADO_DRIVE,
   COOKIE_TOKEN_DRIVE,
   respuestaPopupDrive,
-} from "@/features/proyectos/server/google-drive-oauth";
+} from "@/features/expediente/server/google-drive-oauth";
 
 export async function GET(request: Request) {
   const usuario = await requireUser();

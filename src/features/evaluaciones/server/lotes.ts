@@ -6,7 +6,7 @@ import { limitesParaLotes, type DocumentoEntrada } from "@/lib/ai/partes-documen
 import { muestrasExpediente } from "@/lib/ai/muestras-expediente";
 import { huellaTexto } from "@/lib/ai/recuperacion";
 import { descargarDocumento } from "@/lib/storage";
-import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { entradasExpediente } from "@/features/expediente/server/textos-expediente";
 import { VERSION_EXTRACCION } from "@/lib/documentos/extraer-texto";
 import { ExpedienteCambiadoError, insumosConTextos, textosVigentes } from "./textos-evaluacion";
 import { tramosDeLote } from "@/features/expediente/data/tramos-de-lote";

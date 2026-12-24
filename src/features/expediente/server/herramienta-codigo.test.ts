@@ -6,10 +6,10 @@ vi.mock("@/lib/storage", () => ({ descargarDocumento, subirArchivo }));
 vi.mock("@/features/expediente/data/textos-de-versiones", () => ({ textosDeVersiones: vi.fn() }));
 vi.mock("@/features/expediente/data/tramo-de-texto", () => ({ tramoDeTexto: vi.fn() }));
 vi.mock("@/features/expediente/server/indexar-texto", () => ({ indexarVersion: vi.fn() }));
-vi.mock("@/features/proyectos/server/textos-expediente", () => ({ entradasExpediente: vi.fn() }));
+vi.mock("./textos-expediente", () => ({ entradasExpediente: vi.fn() }));
 
 import { SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
-import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+import type { DocumentoConMetadatos } from "./leer-documento-expediente";
 import { herramientaCodigo } from "./herramienta-codigo";
 
 const PROYECTO = "11111111-1111-4111-8111-111111111111";

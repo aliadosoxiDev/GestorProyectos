@@ -2,7 +2,7 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { rutaArchivo, type ArchivoHugo } from "@/features/conversaciones/documentos";
-import { documentoPorNombre, expedienteBuscable, type DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
+import { documentoPorNombre, expedienteBuscable, type DocumentoConMetadatos } from "./leer-documento-expediente";
 import { ejecutarPython, LIMITE_SEGUNDOS, SandboxNoDisponibleError } from "@/lib/codigo/ejecutor";
 import { descargarDocumento, subirArchivo } from "@/lib/storage";
 

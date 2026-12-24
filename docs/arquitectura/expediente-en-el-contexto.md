@@ -3,7 +3,7 @@
 Los agentes que trabajan por lotes (el evaluador, el ideador, el presupuestador y el formulador)
 incluyen en el contexto inicial las partes del expediente que caben. Lo arma
 `partesDeExpediente` en `src/lib/ai/partes-documento.ts`, a partir de lo que prepara
-`entradasExpediente` en `src/features/proyectos/server/textos-expediente.ts`.
+`entradasExpediente` en `src/features/expediente/server/textos-expediente.ts`.
 
 ## Hugo en los hilos: inventario y herramientas
 
@@ -44,7 +44,7 @@ corchetes, sin extensión, tildes ni mayúsculas, o el nombre completo con su ex
 
 ## Consulta por tramos
 
-`src/features/proyectos/server/herramientas-expediente.ts` ofrece `buscarEnExpediente` y
+`src/features/expediente/server/herramientas-expediente.ts` ofrece `buscarEnExpediente` y
 `leerExpediente` sobre el texto guardado, y `leerDocumentoExpediente` para abrir un documento por
 su nombre. Los hilos leen con `leerDocumentoExpediente` desde la posición del resultado (ver
 `docs/producto/agentes-de-fase.md`). Quedan fuera los archivos sin
@@ -60,7 +60,7 @@ huella del texto.
 
 ## Tablas de formularios repetidos
 
-`leerTablasExpediente`, en `src/features/proyectos/server/herramientas-expediente.ts`, devuelve
+`leerTablasExpediente`, en `src/features/expediente/server/herramientas-expediente.ts`, devuelve
 todas las tablas que coinciden con un encabezado en los documentos cuyo nombre contiene una parte
 dada: uno solo o una serie entera, como las encuestas por municipio. La extrae `tablasCon` en
 `src/features/expediente/domain/tablas.ts`. Una tabla coincide si todas las palabras de la consulta
@@ -209,7 +209,7 @@ uno solo). Se puede cortar y volver a correr.
 
 ### Búsqueda en Postgres
 
-`buscarEnExpediente` busca con `buscarFragmentos` (`src/features/proyectos/server/buscar-fragmentos.ts`)
+`buscarEnExpediente` busca con `buscarFragmentos` (`src/features/expediente/server/buscar-fragmentos.ts`)
 cuando `expedienteBuscable` trae `indexadas`: todos los textos buscables del turno están indexados
 con la `VERSION_INDICE` vigente. Si falta alguno (el relleno no terminó o indexar falló),
 `completarIndice` los indexa en la primera búsqueda del turno, una sola vez, y la búsqueda sigue en
@@ -242,7 +242,7 @@ Una consulta sin términos (solo palabras de menos de tres letras o vacías) no 
 memoria podía devolver los fragmentos con la frase literal.
 
 El buscador de la página del Expediente usa el mismo índice con `buscarEnTextos`
-(`src/features/proyectos/server/buscar-en-textos.ts`), pero lista documentos y no fragmentos:
+(`src/features/expediente/server/buscar-en-textos.ts`), pero lista documentos y no fragmentos:
 `buscarDocumentosIndice` exige todas las palabras en un fragmento, literales o por su grupo, y
 ordena con `ts_rank_cd`. Le suma la frase literal sobre el texto completo (`buscarContenido`), que
 cubre las palabras a medio escribir, los textos sin indexar y el interior de las hojas enormes.
@@ -254,7 +254,7 @@ expediente con `expedienteConMetadatos` (`src/db/expediente.ts`): estado, versi�
 ficha, huella, `caracteres` e índice de cada texto, sin el texto. Con Risaralda, preparar el turno pasó de 730 ms, 77 MB de memoria y 58 MB leídos de
 Postgres a 6 ms, 2 MB y 0,1 MB (base local).
 
-`expedienteBuscable` (`src/features/proyectos/server/leer-documento-expediente.ts`) arma lo que
+`expedienteBuscable` (`src/features/expediente/server/leer-documento-expediente.ts`) arma lo que
 consultan las herramientas: las versiones buscables, los documentos sin texto, las versiones
 indexadas y dos lectores. Cada herramienta lee solo lo que pide:
 

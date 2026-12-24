@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Presupuesto, Requisito } from "@/db/schema";
-import type { DocumentoConTexto } from "@/features/proyectos/server/textos-expediente";
+import type { DocumentoConTexto } from "@/features/expediente/server/textos-expediente";
 import type { EntradaEvaluador } from "./agente-evaluador";
 
 // Sin entorno ni worker: el modelo es fijo y no se llama a la IA.

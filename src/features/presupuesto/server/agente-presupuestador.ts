@@ -11,7 +11,7 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
-import { entradasExpediente } from "@/features/proyectos/server/textos-expediente";
+import { entradasExpediente } from "@/features/expediente/server/textos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { partesDeReferencia, seleccionarReferencia } from "@/features/referencia/server/referencia";
 import { CACHE, CACHE_1H, modelo, nombreModelo, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/models";

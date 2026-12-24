@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { leerTokenCookieDrive } from "@/features/proyectos/server/google-drive-oauth";
+import { leerTokenCookieDrive } from "@/features/expediente/server/google-drive-oauth";
 
 export async function GET() {
   const usuario = await requireUser();

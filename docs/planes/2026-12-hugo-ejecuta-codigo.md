@@ -5,7 +5,7 @@ se ha probado contra Vercel.
 
 ## Qué hace
 
-`ejecutarCodigo` (`src/features/proyectos/server/herramienta-codigo.ts`) recibe un script de Python y los
+`ejecutarCodigo` (`src/features/expediente/server/herramienta-codigo.ts`) recibe un script de Python y los
 nombres de los archivos. Copia los originales del expediente, y de un PDF o un Word también el texto
 extraído, y devuelve lo que imprime el script o su error para que Hugo lo corrija. Un `.xlsx` que
 el script deje en `salida/` queda como descarga. `calcularTablasExpediente` y `cruzarTablasExpediente`

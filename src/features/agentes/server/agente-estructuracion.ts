@@ -17,8 +17,8 @@ import { corregirCifras } from "../domain/correcciones";
 import type { RegistroEdiciones } from "../domain/edicion";
 import { enEtapa, motivoProyectoCerrado } from "../domain/fases";
 import { cotejarSoportes, type Lectura } from "../domain/soportes";
-import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
+import { herramientasBusquedaExpediente } from "@/features/expediente/server/herramientas-expediente";
+import { expedienteBuscable, herramientaLeerDocumento } from "@/features/expediente/server/leer-documento-expediente";
 import { verificarCita } from "./cita-expediente";
 import type { registroAccion } from "./conversar-fase";
 

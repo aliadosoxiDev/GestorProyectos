@@ -36,7 +36,7 @@ catálogo, y al guardar la cambia por el precio del simulador (ver [En el presup
 ## El simulador
 
 Colombia Compra publica en el minisitio un simulador en Excel con macros. `cotizarSimulador`
-(`src/features/proyectos/server/herramienta-simulador.ts`), en los chats del proyecto, hace la misma
+(`src/features/expediente/server/herramienta-simulador.ts`), en los chats del proyecto, hace la misma
 cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 
 **La cuenta** (`src/lib/ai/herramientas/simulador-acuerdo-marco.ts`), tomada de las macros de la versión 15:

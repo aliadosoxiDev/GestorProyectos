@@ -1,8 +1,8 @@
 import "server-only";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, isStepCount, Output, type ModelMessage, type ToolSet } from "ai";
-import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
-import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
+import { herramientasBusquedaExpediente } from "@/features/expediente/server/herramientas-expediente";
+import { expedienteBuscable, herramientaLeerDocumento } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { modelo, nombreModelo, opcionesAnthropic } from "@/lib/ai/models";

@@ -3,8 +3,8 @@ import { listarCarpetasDriveActivas } from "@/features/expediente/data/listar-ca
 import { obtenerCarpetaDrive } from "@/features/expediente/data/obtener-carpeta-drive";
 import { actualizarArchivosDrive } from "@/features/expediente/data/actualizar-archivos-drive";
 import { terminarSincronizacionDrive } from "@/features/expediente/data/terminar-sincronizacion-drive";
-import { ErrorDrive } from "@/features/proyectos/server/google-drive";
-import { copiarArchivoDrive, planearSincronizacion } from "@/features/proyectos/server/sincronizar-drive";
+import { ErrorDrive } from "@/features/expediente/server/google-drive";
+import { copiarArchivoDrive, planearSincronizacion } from "@/features/expediente/server/sincronizar-drive";
 import type { ArchivoOmitidoDrive } from "@/db/schema";
 import { inngest } from "../client";
 import { carpetaDriveSincronizacion, documentoRegistrado } from "../events";

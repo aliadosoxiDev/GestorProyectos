@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { obtenerDocumentoConTexto } from "@/features/expediente/data/obtener-documento-con-texto";
-import { textoParaVisor } from "@/features/proyectos/server/vista-documento";
+import { textoParaVisor } from "@/features/expediente/server/vista-documento";
 import { requireUser } from "@/lib/auth";
 
 /** Devuelve el texto extraído de un documento del expediente para verlo en el visor. */

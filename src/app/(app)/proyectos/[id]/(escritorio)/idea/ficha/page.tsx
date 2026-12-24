@@ -8,7 +8,7 @@ import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-i
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
-import { documentosExpediente } from "@/features/proyectos/server/documentos-expediente";
+import { documentosExpediente } from "@/features/expediente/server/documentos-expediente";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { requireUser } from "@/lib/auth";
 

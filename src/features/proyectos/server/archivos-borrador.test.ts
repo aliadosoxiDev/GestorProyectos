@@ -1,10 +1,10 @@
 import "server-only";
 import { expect, it, vi } from "vitest";
 import { archivosDeCarpeta } from "./archivos-borrador";
-import { listarArchivosCarpeta } from "./google-drive";
+import { listarArchivosCarpeta } from "@/features/expediente/server/google-drive";
 
 vi.mock("@/lib/storage", () => ({ descargarDocumento: vi.fn() }));
-vi.mock("./google-drive", () => ({ listarArchivosCarpeta: vi.fn(), descargarArchivoDrive: vi.fn() }));
+vi.mock("@/features/expediente/server/google-drive", () => ({ listarArchivosCarpeta: vi.fn(), descargarArchivoDrive: vi.fn() }));
 
 const enDrive = (ruta: string, mimeType: string) => ({ id: ruta, ruta, mimeType, version: "1", md5: null, tamano: 10 });
 
