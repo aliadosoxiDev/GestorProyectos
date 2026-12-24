@@ -214,6 +214,19 @@ describe("cruzarTablasExpediente", () => {
     });
   });
 
+  it("no mezcla otra hoja del libro cuyas columnas solo se parecen", async () => {
+    const libro = {
+      ...cuadros[1],
+      texto: `## Hoja: Hoja1\n\nMUNICIPIO | SEDE | Estado\nAPIA | SE PRINCIPAL | Verde\n\n## Hoja: Documentos\n\nID | Municipio | Sedes vinculadas | Estado\nD1 | APIA | S001 | Verde\nD2 | QUINCHIA | S234 | Verde`,
+    };
+    const { cruzarTablasExpediente: cruzar } = herramientasExpediente({ ...enMemoria([cuadros[0], libro]), documentos: [] });
+    expect(await cruzar.execute!({ a: { ...b, filas: "Verde" }, b: a }, opciones)).toMatchObject({
+      filasA: 1, cruzan: { filas: 1 }, tablasExcluidas: [expect.stringContaining("Documentos")],
+    });
+    // Sin una hoja con el nombre exacto, la parecida sigue sirviendo.
+    expect(await cruzar.execute!({ a: { ...b, columnas: ["MUNICIPIO", "vinculadas"] }, b: a }, opciones)).toMatchObject({ filasA: 2 });
+  });
+
   it("si falta una columna trae los encabezados para volver a pedirlo", async () => {
     expect(await cruzarTablasExpediente.execute!({ a, b, mostrarDeB: ["Color"] }, opciones)).toMatchObject({
       cuadro: "b", encabezados: ["MUNICIPIO | SEDE | Estado"], siguiente: expect.stringContaining("vuelve a llamar"),

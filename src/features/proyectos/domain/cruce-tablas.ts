@@ -103,6 +103,22 @@ function filasDe(tablas: readonly TablaEnCeldas[], claves: string[], otras: stri
 }
 
 /**
+ * Las tablas de un documento que son el cuadro pedido. Si alguna tiene las
+ * columnas con su nombre exacto, las que solo se parecen son otra cosa: la hoja
+ * «Documentos» del seguimiento tiene «Sedes vinculadas», y sus 149 archivos
+ * entraron al cruce como si fueran sedes.
+ */
+export function tablasDelCuadro(tablas: readonly TablaEnCeldas[], columnas: readonly string[]) {
+  const exacta = (t: TablaEnCeldas) => {
+    const nombres = new Set(t.columnas.map(normalizarNombre));
+    return columnas.every((c) => nombres.has(normalizarNombre(c)));
+  };
+  if (!tablas.some(exacta)) return { tablas: [...tablas], excluidas: [] };
+  const parecida = (t: TablaEnCeldas) => !exacta(t) && columnas.every((c) => typeof columnaDe(t.columnas, c) === "number");
+  return { tablas: tablas.filter(exacta), excluidas: tablas.filter(parecida).map((t) => t.titulo) };
+}
+
+/**
  * Empareja en código las filas de un cuadro con las de otro por sus nombres, y
  * dice cuáles no aparecen. Hugo comparaba a ojo: de 19 sedes de una donación
  * avisó que faltaba una en el seguimiento y eran 10.

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { buscadorDe } from "@/lib/ai/recuperacion";
 import { normalizarNombre } from "../domain/organizar-expediente";
 import { calcularTabla, conFilas, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
-import { cruzarTablas } from "../domain/cruce-tablas";
+import { cruzarTablas, tablasDelCuadro } from "../domain/cruce-tablas";
 import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
 import { buscarFragmentos } from "./buscar-fragmentos";
 import {
@@ -435,8 +435,10 @@ export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
     execute: async ({ a, b, mostrarDeB, sumarDeA }) => {
       const [ladoA, ladoB] = await Promise.all([a, b].map(async (lado) => {
         const { elegidos, fuera, sinTexto } = await documentosConTexto(expediente, lado.documento);
-        const tablas = sinRepetir(elegidos.flatMap((e) => tablasEnCeldas(e.texto, lado.encabezado)));
-        return { textos: elegidos.map((e) => e.texto), documentos: elegidos.map((e) => e.nombre), fuera, sinTexto, tablas: lado.filas ? tablas.map((t) => conFilas(t, lado.filas!)) : tablas };
+        // Por documento: en una serie, cada archivo puede nombrar distinto sus columnas.
+        const cuadros = elegidos.map((e) => tablasDelCuadro(tablasEnCeldas(e.texto, lado.encabezado), lado.columnas));
+        const tablas = sinRepetir(cuadros.flatMap((c) => c.tablas));
+        return { excluidas: cuadros.flatMap((c) => c.excluidas), textos: elegidos.map((e) => e.texto), documentos: elegidos.map((e) => e.nombre), fuera, sinTexto, tablas: lado.filas ? tablas.map((t) => conFilas(t, lado.filas!)) : tablas };
       }));
       const vacio = [ladoA, ladoB].findIndex((l) => l.documentos.length === 0);
       if (vacio >= 0) {
@@ -444,6 +446,7 @@ export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
         return { cuadro: vacio === 0 ? "a" : "b", ...(lado.sinTexto.length ? avisoSinTexto(lado.sinTexto) : { error: "Ningún documento del expediente tiene ese nombre. Usa uno del inventario." }) };
       }
       const pendientes = [...ladoA.fuera, ...ladoB.fuera];
+      const tablasExcluidas = [...ladoA.excluidas, ...ladoB.excluidas];
       const cruce = cruzarTablas(ladoA.tablas, ladoB.tablas, { columnasA: a.columnas, columnasB: b.columnas, mostrarDeB, sumarDeA });
       if ("error" in cruce) {
         // Con solo el error, Hugo se rendía y comparaba los nombres él.
@@ -458,6 +461,10 @@ export function herramientaCruzarTablas(expediente: ExpedienteBuscable) {
         documentosA: ladoA.documentos,
         documentosB: ladoB.documentos,
         ...cruce,
+        ...(tablasExcluidas.length && {
+          tablasExcluidas,
+          avisoTablas: "Estas tablas del mismo documento no entraron: sus columnas solo se parecen a las pedidas. Si alguna es del cuadro, crúzala aparte con el nombre exacto de sus columnas.",
+        }),
         ...(pendientes.length && { pendientes, aviso: "Estos documentos no entraron en el cruce: usa un nombre más preciso." }),
         ...avisoSinTexto([...ladoA.sinTexto, ...ladoB.sinTexto]),
       };
