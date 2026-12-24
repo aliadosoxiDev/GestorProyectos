@@ -75,7 +75,9 @@ de severidad media o baja que empieza por "Criterio de la línea:". Nunca cambia
 entra a la carta a la entidad. Los criterios entran a la huella de la evaluación: si el equipo
 aprueba criterios nuevos, volver a evaluar tiene algo nuevo que leer.
 
-Un proyecto sin línea de inversión no recibe criterios.
+En ideación el proyecto casi nunca tiene línea de inversión, porque se fija al pasar a
+estructuración. Ahí vale la que propone su última idea. Sin ninguna de las dos no recibe criterios,
+así que la primera corrida de un proyecto sin línea va sin ellos.
 
 Si el evento a Inngest no sale al pedir el aprendizaje, la propuesta queda como fallida, para
 que la línea no se quede bloqueada con una propuesta en curso que nadie va a terminar.

@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { db } from "@/db";
+import { ideaciones, proyectos, type PerfilIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { aprobarPropuesta } from "./aprobar-propuesta";
 import { crearPropuesta } from "./crear-propuesta";
@@ -44,6 +47,26 @@ describe("criterios por línea contra Postgres", () => {
     expect(await obtenerCriteriosLinea("transporte")).toMatchObject({ contenido: "## Corregido por el equipo", revision: 1, fuentes: ["via-a"] });
     expect(await criteriosDeProyecto(proyecto.id)).toEqual({ linea: "transporte", contenido: "## Corregido por el equipo" });
     expect(await aprobarPropuesta({ id, contenido: "otra vez", revisadoPor: usuario })).toBe("no_pendiente");
+  });
+
+  it("en ideación, sin línea en el proyecto, vale la de la última idea con perfil", async () => {
+    const usuario = await crearUsuario();
+    await editarCriterios({ linea: "educacion", revision: 0, contenido: "## Dotar sedes completas", actualizadoPor: usuario });
+    const { id: proyectoId } = await crearProyecto();
+    await db.update(proyectos).set({ lineaInversion: null }).where(eq(proyectos.id, proyectoId));
+    expect(await criteriosDeProyecto(proyectoId)).toEqual({ linea: null, contenido: null });
+
+    const perfil = (lineaInversion: "educacion" | "transporte") => ({ clasificacion: { lineaInversion } }) as PerfilIdea;
+    await db.insert(ideaciones).values([
+      { proyectoId, estado: "rechazada", perfil: perfil("transporte"), createdAt: new Date("2026-12-01") },
+      { proyectoId, estado: "esperando_revision", perfil: perfil("educacion"), createdAt: new Date("2026-12-02") },
+      { proyectoId, createdAt: new Date("2026-12-03") },
+    ]);
+    expect(await criteriosDeProyecto(proyectoId)).toEqual({ linea: "educacion", contenido: "## Dotar sedes completas" });
+
+    const conLinea = await crearProyecto({ lineaInversion: "transporte" });
+    await db.insert(ideaciones).values({ proyectoId: conLinea.id, estado: "esperando_revision", perfil: perfil("educacion") });
+    expect(await criteriosDeProyecto(conLinea.id)).toEqual({ linea: "transporte", contenido: null });
   });
 
   it("la propuesta nueva reemplaza a la pendiente de la que partió", async () => {
