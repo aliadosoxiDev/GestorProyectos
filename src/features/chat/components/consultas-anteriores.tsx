@@ -3,6 +3,7 @@
 import { ArrowLeftIcon, LockIcon } from "lucide-react";
 import { useState } from "react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
+import { MARGEN_HILO } from "@/features/conversaciones/components/piezas-hilo";
 import { cn } from "@/lib/utils";
 import { abrirConversacion } from "../actions";
 import { MENSAJE_FALLIDO } from "../pasos";
@@ -52,8 +53,8 @@ export function ConsultasAnteriores({ proyectoId, pantallaCompleta }: { proyecto
         </button>
         <span className="ml-auto text-[11px] text-slate-400 dark:text-slate-500">Solo lectura</span>
       </div>
-      <div className="scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
-        <div className={cn("min-w-0 space-y-4 wrap-anywhere", pantallaCompleta && "mx-auto w-full max-w-4xl space-y-6 py-4")}>
+      <div className={cn("scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-4", MARGEN_HILO)}>
+        <div className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", pantallaCompleta && "space-y-6 py-4")}>
           {abierta.mensajes.map((m) => {
             const texto = textoDe(m);
             if (m.role === "user") {

@@ -12,6 +12,11 @@ const ETIQUETAS_ESFUERZO = Object.keys(ESFUERZOS) as EtiquetaEsfuerzo[];
 export const etiquetaDe = (esfuerzo: Esfuerzo) => ETIQUETAS_ESFUERZO.find((e) => ESFUERZOS[e] === esfuerzo)!;
 export const esEtiqueta = (texto: string): texto is EtiquetaEsfuerzo => texto in ESFUERZOS;
 
+/** Aire a los lados del hilo: crece con el ancho del panel y casi desaparece cuando es angosto. */
+export const MARGEN_HILO = "px-[clamp(1rem,6%,4rem)]";
+/** El del compositor, algo menor: su borde sobresale un poco del texto del hilo. */
+export const MARGEN_COMPOSITOR = "px-[clamp(0.75rem,4.5%,3rem)]";
+
 /** Botón pequeño para respuestas sugeridas y atajos del compositor. */
 export const CHIP =
   "inline-flex cursor-pointer items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-blue-500/40 dark:hover:bg-blue-500/15 dark:hover:text-blue-300";

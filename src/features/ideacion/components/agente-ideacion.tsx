@@ -18,7 +18,7 @@ import { armarHilo, corridaEnHilo, mensajesDelHilo, modoCompositor, type HiloAct
 import { TITULO_HILO_PRINCIPAL } from "@/features/conversaciones/hilos";
 import { ajusteEnCamino, mensajesPendientes } from "@/features/ideacion/mensajes-hilo";
 import { conNota, resolverRespuestas } from "../domain/preguntas";
-import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe } from "@/features/conversaciones/components/piezas-hilo";
+import { BurbujaEquipo, CHIP, esEtiqueta, etiquetaDe, MARGEN_COMPOSITOR, MARGEN_HILO } from "@/features/conversaciones/components/piezas-hilo";
 import { SelectorHilos } from "@/features/conversaciones/components/selector-hilos";
 import { EntradaHilo } from "./entrada-hilo";
 import { ideacionReintentable } from "../domain/estados";
@@ -342,14 +342,15 @@ export function AgenteIdeacion({
       <div
         ref={scrollRef}
         className={cn(
-          "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4",
+          "scroll-sutil min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-4",
+          MARGEN_HILO,
           hero && "flex flex-col items-center justify-end pb-5",
         )}
       >
         {vacio ? (
           <Bienvenida editable={editable} hiloAparte={!hilo.principal} grande={hero} />
         ) : (
-          <div className={cn("min-w-0 space-y-4 wrap-anywhere", completo && "mx-auto w-full max-w-4xl space-y-6 py-4")}>
+          <div className={cn("mx-auto w-full max-w-4xl min-w-0 space-y-4 wrap-anywhere", completo && "space-y-6 py-4")}>
             {items.map((item) => (
               <EntradaHilo
                 key={item.id}
@@ -379,7 +380,7 @@ export function AgenteIdeacion({
       </div>
 
       {modo === "cerrado" ? (
-        <p className="border-t border-slate-200/80 px-4 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400">
+        <p className={cn("border-t border-slate-200/80 py-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400", MARGEN_HILO)}>
           Etapa cerrada. El chat queda como registro de lo que se pidió y lo que hizo Hugo.
           {seguirEn && (
             <>
@@ -397,14 +398,15 @@ export function AgenteIdeacion({
       ) : (
         <div
           className={cn(
+            MARGEN_COMPOSITOR,
             hero
-              ? "flex flex-1 flex-col items-center justify-start px-3 pt-1 pb-6"
-              : cn("px-3 pt-1 pb-3", completo && "px-4 pt-2 pb-5"),
+              ? "flex flex-1 flex-col items-center justify-start pt-1 pb-6"
+              : cn("pt-1 pb-3", completo && "pt-2 pb-5"),
           )}
         >
           {/* Vacío en pantalla completa, los atajos bajan debajo del compositor.
               Se reordena con `order` para no volver a montar el compositor al mandar el primer mensaje. */}
-          <div className={cn("flex w-full flex-col gap-2", hero && "max-w-2xl", completo && !hero && "mx-auto max-w-4xl")}>
+          <div className={cn("mx-auto flex w-full flex-col gap-2", hero ? "max-w-2xl" : "max-w-4xl")}>
             <div className={cn("flex flex-wrap items-center gap-1.5", hero && "order-3 justify-center pt-2")}>
               {modo === "revision" && (
                 <button
