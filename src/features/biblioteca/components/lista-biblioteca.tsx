@@ -414,7 +414,7 @@ export function ListaBiblioteca({
           onChange={(e) => cambiarVista({ busqueda: e.target.value })}
           placeholder={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Busca un documento o tema"}
           aria-label={infoCarpetaActual ? `Buscar en ${proyecto ?? infoCarpetaActual.nombre}` : "Buscar en la biblioteca"}
-          className="h-12 rounded-full border-slate-200/90 bg-white pr-11 pl-11 text-base shadow-2xs md:text-base dark:border-white/15 dark:bg-[#121824] [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 rounded-full border-slate-200/90 bg-white pr-11 pl-11 text-base shadow-2xs transition-[border-color,box-shadow] focus-visible:border-slate-400 focus-visible:shadow-sm focus-visible:ring-0 md:text-base dark:border-white/15 dark:focus-visible:border-white/40 dark:bg-[#121824] [&::-webkit-search-cancel-button]:hidden"
         />
         {busqueda && (
           <button
