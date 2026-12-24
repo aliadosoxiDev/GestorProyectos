@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { listarVersionesDocumento } from "@/features/proyectos/data/listar-versiones-documento";
-import type { VersionVisor } from "@/features/proyectos/types";
+import type { VersionVisor } from "@/features/expediente/types";
 import { requireUser } from "@/lib/auth";
 
 /** Historial de versiones de un documento del expediente para el visor, la más reciente primero. */

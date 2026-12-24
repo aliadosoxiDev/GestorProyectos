@@ -4,7 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import type { EventoIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import type { FuenteResuelta } from "../domain/citas";
 import { coberturaAlDia } from "../domain/lectura";
 import { TARJETA_INTERNA } from "./estilos-perfil";

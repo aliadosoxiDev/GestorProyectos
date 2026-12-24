@@ -9,8 +9,8 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { ORIGENES_PROYECTO } from "@/features/catalogos/origenes";
 import { TIPOLOGIAS } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import type { CarpetaDriveBorrador } from "../../schemas";
-import type { DocumentoVisor } from "../../types";
+import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import type { DatosAsistente } from "./formulario";
 import { ListaDocumentos } from "./lista-documentos";
 

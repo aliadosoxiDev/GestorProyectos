@@ -6,7 +6,7 @@ import { leerMemoria } from "@/features/conversaciones/data/leer-memoria";
 import { perfilSinCitas } from "@/features/ideacion/domain/citas";
 import { textoFicha } from "@/features/ideacion/server/ficha";
 import { textoPresupuesto } from "@/features/presupuesto/texto-agentes";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { textoInventario } from "@/features/expediente/domain/inventario";
 import { herramientasBusquedaExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { expedienteBuscable, herramientaLeerDocumento } from "@/features/proyectos/server/leer-documento-expediente";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";

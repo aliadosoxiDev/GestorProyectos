@@ -121,7 +121,7 @@ revisiones, la carpeta o el acceso.
 La función de Inngest `sincronizar-carpeta-drive` (`src/inngest/functions/sincronizar-carpeta-drive.ts`)
 corre al vincular la carpeta, con «Sincronizar ahora» y cada hora para las carpetas activas
 (`programar-sincronizacion-drive`). Recorre la carpeta y sus subcarpetas con `files.list`, solo
-metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/proyectos/domain/drive.ts`):
+metadatos, y compara con `archivos_drive` (`planSincronizacion` en `features/expediente/domain/drive.ts`):
 
 | Cambio en Drive | Qué hace el gestor |
 |---|---|

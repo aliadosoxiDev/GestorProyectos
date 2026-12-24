@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
-import { fuentesCitadas } from "@/features/proyectos/domain/citas-expediente";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import { fuentesCitadas } from "@/features/expediente/domain/citas-expediente";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { VisorDocumentoModal } from "./visor-documento-modal";
 
 /** Un documento del expediente que se puede abrir desde una respuesta de Hugo. */

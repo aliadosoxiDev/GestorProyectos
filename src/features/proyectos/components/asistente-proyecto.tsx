@@ -23,10 +23,11 @@ import { buscarOpcion, claveComparacion, type CampoLectura, type ValorLectura } 
 import { entidadNacionalCompetente, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion";
-import { crearProyectoSchema, type CarpetaDriveBorrador } from "../schemas";
+import { crearProyectoSchema } from "../schemas";
+import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import { nombreTipologia, tipologiasDe, type Tipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
-import type { DocumentoVisor } from "../types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { enTandas } from "@/lib/en-paralelo";
 import {
   progresoFicha,

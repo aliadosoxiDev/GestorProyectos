@@ -11,7 +11,7 @@ import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { cn } from "@/lib/utils";
 import { quitarCitas, resolverFuentesIdea, type FuenteResuelta, type ReferenciaCitable } from "../domain/citas";
 import type { CampoEditable } from "../domain/edicion";

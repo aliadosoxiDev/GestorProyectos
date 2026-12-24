@@ -3,7 +3,7 @@ import { consultaBM25 } from "@/lib/ai/recuperacion";
 import { extracto } from "@/lib/extracto";
 import { buscarContenido } from "../data/buscar-contenido";
 import { buscarDocumentosIndice } from "../data/buscar-documentos-indice";
-import type { CoincidenciaTexto } from "../types";
+import type { CoincidenciaTexto } from "@/features/expediente/types";
 
 /**
  * La búsqueda por contenido del Expediente. Une la frase literal, que también

@@ -6,7 +6,7 @@ import { CLASE_TARJETA_HUGO, HaloHugo } from "@/components/hugo/hugo-identidad";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import type { Ideacion, MensajeHilo } from "@/db/schema";
 import { BotonAbrirHugo, useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { cn } from "@/lib/utils";
 import { solicitarIdea } from "../actions";
 import type { ReferenciaCitable } from "../domain/citas";

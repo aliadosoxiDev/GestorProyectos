@@ -1,6 +1,6 @@
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
-import { totalesDeTabla } from "@/features/proyectos/domain/calculo-tablas";
-import { todasEnCeldas } from "@/features/proyectos/domain/tablas";
+import { totalesDeTabla } from "@/features/expediente/domain/calculo-tablas";
+import { todasEnCeldas } from "@/features/expediente/domain/tablas";
 import { digitos, lecturas, lecturasDeDocumento } from "./lectura-numeros";
 
 /** Una fuente de la cita: su posición desde 1, como en [n], y el documento del expediente. */

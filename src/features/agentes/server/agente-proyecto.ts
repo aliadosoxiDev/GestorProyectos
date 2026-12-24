@@ -1,7 +1,7 @@
 import "server-only";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { textoFicha } from "@/features/ideacion/server/ficha";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { textoInventario } from "@/features/expediente/domain/inventario";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import type { ContextoFase } from "../data/obtener-contexto-fase";

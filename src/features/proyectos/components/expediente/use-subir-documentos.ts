@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { enParalelo } from "@/lib/en-paralelo";
 import { AVISO_VERSION_NUEVA, esVersionObsoleta } from "@/lib/version-obsoleta";
-import { esDeSistema } from "../../domain/archivos-ignorados";
+import { esDeSistema } from "@/features/expediente/domain/archivos-ignorados";
 import { empaquetarCapas, recordarRuta, type ArchivosEmpaquetados } from "./empaquetar-capas";
 import { huellaArchivo, subirDatosAlExpediente, validarArchivo } from "./subir-al-expediente";
 

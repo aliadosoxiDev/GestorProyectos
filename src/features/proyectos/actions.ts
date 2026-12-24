@@ -28,7 +28,7 @@ import { desvincularCarpetaDrive as quitarCarpetaDrive } from "./data/desvincula
 import { obtenerCarpetaDrive } from "./data/obtener-carpeta-drive";
 import { obtenerProyecto } from "./data/obtener-proyecto";
 import { vincularCarpetaDrive as guardarCarpetaDrive } from "./data/vincular-carpeta-drive";
-import { copiandoPorPrimeraVez, conversionDrive, idCarpetaDeEnlace } from "./domain/drive";
+import { copiandoPorPrimeraVez, conversionDrive, idCarpetaDeEnlace } from "@/features/expediente/domain/drive";
 import { buscarEnTextos } from "./server/buscar-en-textos";
 import { documentosExpediente } from "./server/documentos-expediente";
 import { correoCuentaServicio, ErrorDrive, listarArchivosCarpeta } from "./server/google-drive";
@@ -38,17 +38,9 @@ import { eliminarDocumento as borrarDocumento } from "./data/eliminar-documento"
 import { eliminarProyecto as borrarProyecto } from "./data/eliminar-proyecto";
 import { proyectoExiste } from "@/db/proyecto-existe";
 import { pasaPorAsistente, puedeMover, radicacionAlMover } from "./domain/estados";
-import {
-  archivoBorradorSchema,
-  archivoLeidoSchema,
-  cambiarTipologiaSchema,
-  type CarpetaDriveBorrador,
-  crearProyectoSchema,
-  datosRegistroSchema,
-  prepararSubidaSchema,
-  registrarDocumentoSchema,
-} from "./schemas";
-import type { DocumentoVisor } from "./types";
+import { archivoBorradorSchema, archivoLeidoSchema, cambiarTipologiaSchema, crearProyectoSchema, datosRegistroSchema } from "./schemas";
+import { type CarpetaDriveBorrador, prepararSubidaSchema, registrarDocumentoSchema } from "@/features/expediente/schemas";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { enParalelo } from "@/lib/en-paralelo";
 
 /**

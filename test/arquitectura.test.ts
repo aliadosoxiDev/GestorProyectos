@@ -26,15 +26,18 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // Listas fijas de la normativa y del territorio (modalidades, opciones, fases,
   // líneas de inversión, tipologías, DIVIPOLA). No depende de nadie.
   catalogos: [],
+  // Los documentos del proyecto: versiones, texto extraído, búsqueda, herramientas con
+  // que Hugo los lee y carpeta de Google Drive. No conoce la feature proyectos.
+  expediente: [],
   // Reconoce por su huella los documentos de la biblioteca subidos al expediente.
   // Al borrar un proyecto quita los documentos que Hugo generó en sus hilos.
   // Al radicar guarda una foto del modelo MGA.
-  proyectos: ["catalogos", "conversaciones", "mga", "referencia"],
+  proyectos: ["catalogos", "conversaciones", "expediente", "mga", "referencia"],
   referencia: [],
   // Verifica que el proyecto exista, reutiliza el tipo del detalle del proyecto,
   // el texto extraído de los documentos, los catálogos y la biblioteca de referencia.
   // Lee el presupuesto y el cronograma que se armaron en Estructuración.
-  evaluaciones: ["catalogos", "presupuesto", "proyectos", "referencia"],
+  evaluaciones: ["catalogos", "expediente", "presupuesto", "proyectos", "referencia"],
   // Hilos, mensajes, pasos de trabajo de Hugo y piezas de interfaz comunes a
   // los agentes y al panel de Hugo. No depende de nadie: la elección del modelo
   // vive en lib/ai.
@@ -49,7 +52,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // asistente con la clasificación propuesta y usa la biblioteca de referencia.
   // Hugo lee lo pendiente del proyecto con queFalta, de radicación.
   // Al aprobar la idea arma el modelo MGA.
-  ideacion: ["catalogos", "conversaciones", "mga", "proyectos", "radicacion", "referencia"],
+  ideacion: ["catalogos", "conversaciones", "expediente", "mga", "proyectos", "radicacion", "referencia"],
   // Edición del catálogo de requisitos: las listas de la ART por modalidad,
   // opción y fase, con los documentos de la biblioteca de donde salen.
   requisitos: ["catalogos", "referencia"],
@@ -73,13 +76,13 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // la plantilla, las alertas de los Anexos 13 y 23 y lo que el equipo corrigió.
   // El agente lee el expediente y la biblioteca de referencia como el formulador.
   // Reparte el total en los productos del modelo MGA, con los costos transversales en el principal.
-  presupuesto: ["catalogos", "mga", "proyectos", "referencia"],
+  presupuesto: ["catalogos", "expediente", "mga", "proyectos", "referencia"],
   // Hilos de los agentes de Estructuración y Formulación: reutilizan los hilos
   // y las piezas de conversación, leen la ficha de la idea, el expediente, la
   // evaluación, el presupuesto y el documento técnico, lanzan sus corridas y
   // leen lo pendiente del proyecto con queFalta, de radicación. Leen y cambian
   // el modelo MGA en su sitio.
-  agentes: ["catalogos", "conversaciones", "evaluacion-economica", "evaluaciones", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
+  agentes: ["catalogos", "conversaciones", "evaluacion-economica", "evaluaciones", "expediente", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion", "referencia"],
   // Lo que Hugo aprende de proyectos aprobados de cada línea de inversión, con
   // aprobación del equipo. Lee los proyectos, las listas y el Anexo 1 de la
   // biblioteca de referencia. Las corridas de los agentes lo reciben desde Inngest.
@@ -88,7 +91,7 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // en cualquier etapa: lee la ficha y la idea aprobada, el presupuesto si
   // existe, el expediente con sus herramientas, la memoria del proyecto y la
   // biblioteca de referencia.
-  certificados: ["catalogos", "conversaciones", "ideacion", "presupuesto", "proyectos", "referencia"],
+  certificados: ["catalogos", "conversaciones", "expediente", "ideacion", "presupuesto", "proyectos", "referencia"],
   // Controles para declarar un proyecto listo para radicar: el dictamen de la
   // formulación y las alertas del presupuesto (la revisión de requisitos la lee
   // de la base). Mueve el proyecto con el cambio de estado de proyectos. Con

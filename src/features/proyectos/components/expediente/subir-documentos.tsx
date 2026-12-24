@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FolderUp, Loader2, Upload } from "lucide-react";
-import { ACEPTA_DOCUMENTOS } from "../../domain/archivos-admitidos";
+import { ACEPTA_DOCUMENTOS } from "@/features/expediente/domain/archivos-admitidos";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useSubirDocumentos, type OpcionesSubida, type Subida } from "./use-subir-documentos";

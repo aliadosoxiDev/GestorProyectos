@@ -1,6 +1,6 @@
-import { calcularTabla } from "@/features/proyectos/domain/calculo-tablas";
-import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
-import { todasEnCeldas } from "@/features/proyectos/domain/tablas";
+import { calcularTabla } from "@/features/expediente/domain/calculo-tablas";
+import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
+import { todasEnCeldas } from "@/features/expediente/domain/tablas";
 
 /** La tabla del expediente de donde sale cuánto va a cada municipio, como la señala el modelo. */
 export type TablaReparto = { documento: string; columnaMunicipio: string; columnaCantidad: string | null };

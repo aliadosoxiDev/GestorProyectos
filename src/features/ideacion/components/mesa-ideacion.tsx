@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { DictamenValidador } from "@/components/hugo/dictamen-validador";
 import type { Ideacion, MensajeHilo, PerfilIdea, RespuestaIdea, ValidacionIdea } from "@/db/schema";
 import { useEspacioProyecto } from "@/features/proyectos/components/espacio-proyecto";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { cn } from "@/lib/utils";
 import type { ReferenciaCitable } from "../domain/citas";
 import { camposEditados } from "../domain/edicion";

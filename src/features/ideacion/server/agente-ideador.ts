@@ -14,8 +14,8 @@ import { CACHE_1H, opcionesAnthropic, presupuestoExpediente } from "@/lib/ai/mod
 import { CARACTERES_POR_TOKEN, errorDeContexto, partesDeExpediente } from "@/lib/ai/partes-documento";
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { descargarDocumento } from "@/lib/storage";
-import { documentosConsultados } from "@/features/proyectos/domain/citas-expediente";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { documentosConsultados } from "@/features/expediente/domain/citas-expediente";
+import { textoInventario } from "@/features/expediente/domain/inventario";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 import { conTextoGuardado, entradasExpediente } from "@/features/proyectos/server/textos-expediente";
 import { herramientasReferencia } from "@/features/referencia/server/herramientas-referencia";

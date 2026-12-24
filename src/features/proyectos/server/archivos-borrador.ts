@@ -1,6 +1,6 @@
 import "server-only";
 import { descargarDocumento } from "@/lib/storage";
-import { conversionDrive } from "../domain/drive";
+import { conversionDrive } from "@/features/expediente/domain/drive";
 import { descargarArchivoDrive, listarArchivosCarpeta } from "./google-drive";
 
 /**

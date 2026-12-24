@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import type { DocumentoVisor } from "../../types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
 import { QuitarDocumento } from "@/features/proyectos/components/expediente/quitar-documento";

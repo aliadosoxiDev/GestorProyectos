@@ -97,7 +97,7 @@ Documento técnico (`next.config.ts`).
 
 Al pie de cada respuesta de Hugo salen los archivos del expediente que cita, y cada uno abre el
 visor. Se reconocen por el nombre que escribe Hugo (`fuentesCitadas` en
-`src/features/proyectos/domain/citas-expediente.ts`). Si dos archivos se llaman igual en carpetas
+`src/features/expediente/domain/citas-expediente.ts`). Si dos archivos se llaman igual en carpetas
 distintas y la cita no dice la carpeta, no sale ninguno.
 
 Los certificados, las solicitudes de cotización y los formatos que escribió Hugo no son fuentes

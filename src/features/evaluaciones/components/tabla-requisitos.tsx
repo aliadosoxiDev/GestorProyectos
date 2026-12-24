@@ -6,7 +6,7 @@ import { EstadoBadge } from "@/components/estado/estado-badge";
 import { AnimatedList } from "@/components/ui/animated-list";
 import type { RespuestaComprobacion, Veredicto } from "@/db/schema";
 import { VisorDocumentoModal } from "@/features/proyectos/components/expediente/visor-documento-modal";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { FILTROS_REQUISITOS, pasaFiltro, type FiltroRequisitos as Filtro } from "../domain/filtro-requisitos";
 import { textoPendiente, type EnEtapa } from "../domain/exigencia";
 import type { EvaluacionDetalle } from "../types";

@@ -81,13 +81,13 @@ quedan fuera tanto del resumen como de la búsqueda.
   de Drive vinculada con el expediente: dice si un archivo está allí, qué falta por copiar y cuándo
   fue la última copia. Si falta algo y la carpeta no está pausada, adelanta la sincronización. La
   tiene Hugo en los chats de todas las etapas, también en Ideación.
-- El contexto no trae el texto del expediente sino su inventario (`proyectos/domain/inventario.ts`): los
+- El contexto no trae el texto del expediente sino su inventario (`expediente/domain/inventario.ts`): los
   documentos por categoría con el resumen y los municipios de la ficha de clasificación. Los
   archivos que solo cambian al final del nombre, como una encuesta por municipio, van en una
   línea con sus variantes. Con cientos de archivos Hugo ve de qué está hecho el expediente y
   busca el dato en vez de abrir archivos por el nombre.
 - Una respuesta que cita un documento del expediente que Hugo no abrió en el turno lleva al final un
-  aviso con su nombre: la cifra puede no salir de ahí (`avisoSinConsulta` en `proyectos/domain/citas-expediente.ts`).
+  aviso con su nombre: la cifra puede no salir de ahí (`avisoSinConsulta` en `expediente/domain/citas-expediente.ts`).
 - `leerDocumentoExpediente` (`proyectos/server/leer-documento-expediente.ts`) acepta el nombre sin
   tildes, mayúsculas ni extensión. Si una parte del nombre coincide con varios documentos no abre
   ninguno: devuelve los candidatos.

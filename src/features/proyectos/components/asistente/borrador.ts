@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { borradorVencido, DIAS_BORRADOR } from "../../domain/borradores";
 import { mensajeSchema, type Mensaje } from "../../entrevista";
-import { archivoLeidoSchema, camposProyectoSchema, carpetaDriveBorradorSchema, type CarpetaDriveBorrador } from "../../schemas";
+import { archivoLeidoSchema, camposProyectoSchema } from "../../schemas";
+import { carpetaDriveBorradorSchema, type CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import type { DatosAsistente, MarcasAsistente } from "./formulario";
 import type { Modo } from "./bienvenida";
 

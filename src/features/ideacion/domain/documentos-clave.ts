@@ -1,4 +1,4 @@
-import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
+import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 
 /** Lo que hace falta de un documento del expediente para elegirlo. */

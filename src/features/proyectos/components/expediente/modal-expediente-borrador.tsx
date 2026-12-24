@@ -10,10 +10,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input";
 import { ThoughtLine } from "@/components/ui/thought-line";
 import { IconoDrive } from "@/features/proyectos/components/icono-drive";
-import type { CarpetaDriveBorrador } from "@/features/proyectos/schemas";
+import type { CarpetaDriveBorrador } from "@/features/expediente/schemas";
 import { formatoTamano } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { ACEPTA_DOCUMENTOS } from "../../domain/archivos-admitidos";
+import { ACEPTA_DOCUMENTOS } from "@/features/expediente/domain/archivos-admitidos";
 import type { ArchivoLeido, Propuesta } from "./lector-expediente";
 
 /**

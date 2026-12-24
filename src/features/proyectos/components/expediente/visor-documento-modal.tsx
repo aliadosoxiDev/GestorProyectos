@@ -18,7 +18,7 @@ import { conVersionVista } from "@/lib/version-vista";
 import { MIME_CAPA } from "@/lib/capas-mapa";
 import { esHojaDeCalculo } from "@/lib/hojas-calculo";
 import { formatoTamano } from "@/lib/formato";
-import type { DocumentoVisor, TextoVisorDocumento } from "@/features/proyectos/types";
+import type { DocumentoVisor, TextoVisorDocumento } from "@/features/expediente/types";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
 import { SelectorVersion } from "./selector-version";
 

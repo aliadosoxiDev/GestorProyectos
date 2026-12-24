@@ -31,7 +31,7 @@ import { criteriosParaProyecto } from "../src/features/criterios/server/contexto
 import { listarIdeaciones } from "../src/features/ideacion/data/listar-ideaciones";
 import { obtenerContextoConversacionIdea } from "../src/features/ideacion/data/obtener-contexto-conversacion-idea";
 import { responderEnHilo } from "../src/features/ideacion/server/conversar";
-import { documentosCitados, separarAvisoSinConsulta } from "../src/features/proyectos/domain/citas-expediente";
+import { documentosCitados, separarAvisoSinConsulta } from "../src/features/expediente/domain/citas-expediente";
 import { ESFUERZOS, type Esfuerzo } from "../src/lib/esfuerzos";
 import { calificar, casosChat, type Calificacion } from "./calificar-respuesta";
 

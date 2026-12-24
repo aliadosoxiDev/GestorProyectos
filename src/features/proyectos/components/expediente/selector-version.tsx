@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatoTamano } from "@/lib/formato";
-import type { VersionVisor } from "@/features/proyectos/types";
+import type { VersionVisor } from "@/features/expediente/types";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 

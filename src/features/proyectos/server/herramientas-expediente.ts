@@ -2,10 +2,10 @@ import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
 import { buscadorDe } from "@/lib/ai/recuperacion";
-import { normalizarNombre } from "../domain/organizar-expediente";
-import { calcularTabla, conFilas, tieneFilasCon, type ResultadoCalculo } from "../domain/calculo-tablas";
-import { cruzarTablas, tablasDelCuadro } from "../domain/cruce-tablas";
-import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "../domain/tablas";
+import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
+import { calcularTabla, conFilas, tieneFilasCon, type ResultadoCalculo } from "@/features/expediente/domain/calculo-tablas";
+import { cruzarTablas, tablasDelCuadro } from "@/features/expediente/domain/cruce-tablas";
+import { encabezadosDe, tablasCon, tablasEnCeldas, type TablaEnCeldas } from "@/features/expediente/domain/tablas";
 import { buscarFragmentos } from "./buscar-fragmentos";
 import {
   AVISO_DE_HUGO, documentoPorNombre, herramientaLeerDocumento,

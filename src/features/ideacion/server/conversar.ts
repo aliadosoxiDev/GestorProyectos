@@ -45,9 +45,9 @@ import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/serve
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
 import { textoFicha } from "./ficha";
 import { herramientasLecturaExpediente } from "./consultar-sin-idea";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { textoInventario } from "@/features/expediente/domain/inventario";
 import { calculosDeLlamadas, calculosVigentes, sumarCalculos } from "../domain/calculos";
-import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
+import { avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
 import type { DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 
 /** Las mismas herramientas, que además anotan las cuentas que hacen para que el validador las reconozca. */

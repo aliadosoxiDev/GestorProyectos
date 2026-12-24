@@ -8,7 +8,7 @@ incluyen en el contexto inicial las partes del expediente que caben. Lo arma
 ## Hugo en los hilos: inventario y herramientas
 
 Hugo en los hilos del proyecto no recibe el texto de cada documento, sea cual sea el tamaño del
-expediente. Recibe el inventario por categoría (`src/features/proyectos/domain/inventario.ts`) y
+expediente. Recibe el inventario por categoría (`src/features/expediente/domain/inventario.ts`) y
 consulta con `buscarEnExpediente`, `leerExpediente`, `leerDocumentoExpediente`,
 `leerTablasExpediente` y `calcularTablasExpediente`. Repartir un presupuesto de contexto entre
 cientos de archivos dejaba unas pocas páginas de cada uno y cada turno mandaba cientos de miles
@@ -30,7 +30,7 @@ Con el inventario a la vista, Hugo puede contestar sin abrir nada. En diciembre 
 totales de la matriz de 4 perfiles en un solo paso, sin herramientas, con pestaña y filas, y la
 matrícula era otra. Por eso **una respuesta que cita un documento del expediente sin haberlo
 consultado en el turno lleva un aviso** (`avisoSinConsulta` en
-`src/features/proyectos/domain/citas-expediente.ts`, aplicado en `responderEnFase` y en
+`src/features/expediente/domain/citas-expediente.ts`, aplicado en `responderEnFase` y en
 `responderEnHilo` de Ideación). Consultar un documento no respalda la cita de otro: cuenta como
 consultado el documento que nombra la salida de una herramienta del expediente (`titulo`,
 `documento`, `sinTablas`, `sinFilas`), no los `pendientes` ni los que no tienen texto. El aviso
@@ -63,7 +63,7 @@ huella del texto.
 `leerTablasExpediente`, en `src/features/proyectos/server/herramientas-expediente.ts`, devuelve
 todas las tablas que coinciden con un encabezado en los documentos cuyo nombre contiene una parte
 dada: uno solo o una serie entera, como las encuestas por municipio. La extrae `tablasCon` en
-`src/features/proyectos/domain/tablas.ts`. Una tabla coincide si todas las palabras de la consulta
+`src/features/expediente/domain/tablas.ts`. Una tabla coincide si todas las palabras de la consulta
 están en ella o en las tres líneas que la presentan, que es donde un formulario pone la pregunta.
 Se quitan las filas vacías y se corta por filas una tabla de más de 8.000 caracteres, diciendo
 cuántas faltan. Con `filas` quedan el encabezado y las filas que contienen esas palabras: de la
@@ -93,7 +93,7 @@ blanco. Las tablas de velocidad de las 12 encuestas ocupan 21.000 caracteres con
 
 `calcularTablasExpediente` cuenta, suma y agrupa en código las filas de las mismas tablas que
 encuentra `leerTablasExpediente`, en un documento o una serie. Lo hace `calcularTabla` en
-`src/features/proyectos/domain/calculo-tablas.ts`. Las filas se eligen con `filas` (palabras en
+`src/features/expediente/domain/calculo-tablas.ts`. Las filas se eligen con `filas` (palabras en
 cualquier celda) o con `donde` (palabras completas en una columna: `{columna: "Nula", contiene:
 "X"}` cuenta las marcas de un formulario y `20` no coincide con `200`). Suma columnas, agrupa por
 una y lista los valores de una columna de las filas contadas (hasta 60). Las columnas se nombran
@@ -126,7 +126,7 @@ conteo en vez de sumar él.
 ## Cruce de dos cuadros
 
 `cruzarTablasExpediente` dice qué filas de un cuadro están en otro (las sedes de una donación contra
-las de un seguimiento). Lo hace `cruzarTablas` en `src/features/proyectos/domain/cruce-tablas.ts`, por
+las de un seguimiento). Lo hace `cruzarTablas` en `src/features/expediente/domain/cruce-tablas.ts`, por
 las columnas que identifican la fila, de lo general a lo particular. Compara sin tildes, mayúsculas ni
 palabras como IE, SE o Sede, acepta que un nombre contenga al otro y reconoce los escritos sin espacios.
 Devuelve:

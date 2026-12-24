@@ -8,7 +8,7 @@ la primera búsqueda. Eso era transferencia desde Postgres, memoria de la funci�
 con el expediente aunque la respuesta use dos documentos.
 
 Además, `leerTablasExpediente` y `calcularTablasExpediente` reconstruyen las tablas de un Excel
-a partir del texto aplanado con ` | ` (`tablasDe` en `src/features/proyectos/domain/tablas.ts`), y
+a partir del texto aplanado con ` | ` (`tablasDe` en `src/features/expediente/domain/tablas.ts`), y
 cada llamada vuelve a recorrer el documento completo. El archivo original tiene la estructura y
 los valores numéricos, que hoy se pierden.
 

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Proyecto } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
-import { textoInventario } from "@/features/proyectos/domain/inventario";
+import { textoInventario } from "@/features/expediente/domain/inventario";
 import { herramientasExpediente } from "@/features/proyectos/server/herramientas-expediente";
 import { expedienteBuscable, type DocumentoConMetadatos } from "@/features/proyectos/server/leer-documento-expediente";
 import { indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";

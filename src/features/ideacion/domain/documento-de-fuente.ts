@@ -1,5 +1,5 @@
 import type { FuenteIdea, ObservacionIdea } from "@/db/schema";
-import { normalizarNombre } from "@/features/proyectos/domain/organizar-expediente";
+import { normalizarNombre } from "@/features/expediente/domain/organizar-expediente";
 
 const sinExtension = (nombre: string) => nombre.replace(/\.[a-z0-9]{1,5}$/i, "");
 const sinCarpeta = (nombre: string) => nombre.split("/").at(-1) ?? nombre;

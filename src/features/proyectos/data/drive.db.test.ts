@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { expedienteVigente } from "@/db/expediente";
 import { archivosDrive, carpetasDrive, documentos } from "@/db/schema";
 import { citarVersion, crearEvaluacion, crearProyecto, crearUsuario } from "@test/db/fixtures";
-import { planSincronizacion } from "../domain/drive";
+import { planSincronizacion } from "@/features/expediente/domain/drive";
 import { actualizarArchivosDrive } from "./actualizar-archivos-drive";
 import { decidirEliminadoEnOrigen } from "./decidir-eliminado-en-origen";
 import { desvincularCarpetaDrive } from "./desvincular-carpeta-drive";

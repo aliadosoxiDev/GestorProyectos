@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { BookOpen, ExternalLink, FileText, Globe, Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { DocumentoVisor } from "@/features/proyectos/types";
+import type { DocumentoVisor } from "@/features/expediente/types";
 import { cn } from "@/lib/utils";
 import {
   quitarCitas,

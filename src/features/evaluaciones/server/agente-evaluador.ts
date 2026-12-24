@@ -1,5 +1,5 @@
 import "server-only";
-import { soportePrioritario } from "@/features/proyectos/domain/organizar-expediente";
+import { soportePrioritario } from "@/features/expediente/domain/organizar-expediente";
 import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, Output } from "ai";
 import type {

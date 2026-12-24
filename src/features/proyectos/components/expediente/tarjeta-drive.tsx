@@ -15,9 +15,9 @@ import {
   vincularCarpetaDrive,
   type ResultadoDrive,
 } from "@/features/proyectos/actions";
-import { enlaceCarpeta } from "../../domain/drive";
+import { enlaceCarpeta } from "@/features/expediente/domain/drive";
 import { useGoogleDrivePicker } from "@/features/proyectos/hooks/use-google-drive-picker";
-import type { DriveExpediente } from "@/features/proyectos/types";
+import type { DriveExpediente } from "@/features/expediente/types";
 
 const fecha = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Bogota" });
 

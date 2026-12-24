@@ -18,7 +18,7 @@ import { herramientaCompararPrecios } from "@/lib/ai/herramientas/comparar-preci
 import { herramientaCalcular } from "@/lib/ai/herramientas/calculadora";
 import { busquedaWeb, CACHE, opcionesAnthropic } from "@/lib/ai/models";
 import type { FaseHilo } from "@/db/schema";
-import { avisoSinConsulta } from "@/features/proyectos/domain/citas-expediente";
+import { avisoSinConsulta } from "@/features/expediente/domain/citas-expediente";
 import { opcionConIdearSchema, opcionSugeridaSchema } from "../schemas";
 import { frasesDeTrabajoFase, pasosDeLlamadasFase } from "../trabajo";
 import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";

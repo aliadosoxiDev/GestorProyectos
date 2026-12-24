@@ -30,7 +30,7 @@ import { MarcoEscritorio } from "@/features/proyectos/components/marco-escritori
 import { EspacioProyectoProvider } from "@/features/proyectos/components/espacio-proyecto";
 import { FichaProyecto } from "@/features/proyectos/components/ficha-proyecto";
 import { FuentesExpedienteProvider } from "@/features/proyectos/components/expediente/fuentes-expediente";
-import { copiandoPorPrimeraVez } from "@/features/proyectos/domain/drive";
+import { copiandoPorPrimeraVez } from "@/features/expediente/domain/drive";
 import { rutaEscritorio } from "@/features/proyectos/domain/escritorio";
 import { etapaDe } from "@/features/proyectos/domain/etapas";
 import { obtenerProyectoPagina } from "@/features/proyectos/server/obtener-proyecto-pagina";

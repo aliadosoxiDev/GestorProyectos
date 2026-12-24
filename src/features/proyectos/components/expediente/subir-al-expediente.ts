@@ -1,7 +1,7 @@
 import { prepararSubida, registrarDocumento } from "@/features/proyectos/actions";
-import { archivoSchema } from "@/features/proyectos/schemas";
+import { archivoSchema } from "@/features/expediente/schemas";
 import { createClient } from "@/lib/supabase/client";
-import { tipoDeArchivo } from "../../domain/archivos-admitidos";
+import { tipoDeArchivo } from "@/features/expediente/domain/archivos-admitidos";
 
 /**
  * SHA-256 del archivo en hexadecimal. Con él no se sube una copia de otro
