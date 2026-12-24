@@ -14,11 +14,12 @@ import { olvidarRutaActual } from "@/components/layout/volver";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Step, Stepper } from "@/components/ui/stepper";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, TipoIntervencion, TerritorioProyecto } from "@/db/schema";
 import { actualizarProyecto, adjuntarBorrador, crearProyecto, estadoExpedienteDrive } from "../actions";
 import { vincularCarpetaDrive } from "@/features/expediente/actions";
 import { claveCatalogo, type ClaveCatalogo } from "@/features/catalogos/catalogo";
 import { entidadesDe, municipiosDe } from "@/features/catalogos/divipola";
+import { textoCobertura } from "@/features/catalogos/territorios";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { buscarOpcion, claveComparacion, type CampoLectura, type ValorLectura } from "../lectura-expediente";
 import { entidadNacionalCompetente, lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -61,6 +62,7 @@ const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
   departamento: "Departamento",
   municipios: "Municipios",
   entidad: "Entidad beneficiaria",
+  otrosTerritorios: "Otros departamentos",
   contribuyente: "Contribuyente",
   modalidad: "Modalidad",
   opcion: "Opción de vinculación",
@@ -72,7 +74,11 @@ const ETIQUETAS_LECTURA: Record<CampoLectura, string> = {
 
 /** El valor de un campo como se lee en pantalla. */
 function textoValor(campo: CampoLectura, valor: ValorLectura): string {
-  if (Array.isArray(valor)) return valor.join(", ");
+  if (Array.isArray(valor)) {
+    return valor
+      .map((v) => (typeof v === "string" ? v : [textoCobertura(v), v.entidad].filter(Boolean).join(", ")))
+      .join(campo === "otrosTerritorios" ? ". " : ", ");
+  }
   switch (campo) {
     case "modalidad":
       return MODALIDADES_PROYECTO[valor as Modalidad]?.nombre ?? valor;
@@ -91,10 +97,10 @@ function textoValor(campo: CampoLectura, valor: ValorLectura): string {
   }
 }
 
-const estaVacio = (valor: string | string[] | null | undefined) => (Array.isArray(valor) ? valor.length === 0 : !valor?.trim());
+const estaVacio = (valor: string | readonly unknown[] | null | undefined) => (typeof valor === "string" ? !valor.trim() : !valor?.length);
 
-function mismoValor(actual: string | string[] | null | undefined, nuevo: ValorLectura) {
-  if (Array.isArray(actual) || Array.isArray(nuevo)) return JSON.stringify(actual) === JSON.stringify(nuevo);
+function mismoValor(actual: string | readonly unknown[] | null | undefined, nuevo: ValorLectura) {
+  if (typeof actual === "object" || typeof nuevo !== "string") return JSON.stringify(actual) === JSON.stringify(nuevo);
   return claveComparacion(actual ?? "") === claveComparacion(nuevo);
 }
 
@@ -132,13 +138,19 @@ function conValorDeHugo(
     case "departamento": {
       if (typeof valor !== "string") return null;
       const municipios = d.municipios.filter((m) => municipiosDe(valor).includes(m));
-      return { datos: conEntidadVigente({ ...d, departamento: valor, municipios }), otraEntidad };
+      const otrosTerritorios = d.otrosTerritorios.filter((t) => t.departamento !== valor);
+      return { datos: conEntidadVigente({ ...d, departamento: valor, municipios, otrosTerritorios }), otraEntidad };
     }
     case "municipios": {
       if (!Array.isArray(valor)) return null;
       const posibles = municipiosDe(d.departamento);
-      const municipios = valor.filter((m) => posibles.includes(m));
+      const municipios = valor.filter((m) => typeof m === "string" && posibles.includes(m)) as string[];
       return municipios.length > 0 ? { datos: conEntidadVigente({ ...d, municipios }), otraEntidad } : null;
+    }
+    case "otrosTerritorios": {
+      if (!Array.isArray(valor) || !d.departamento) return null;
+      const otrosTerritorios = (valor as TerritorioProyecto[]).filter((t) => t.departamento !== d.departamento);
+      return otrosTerritorios.length > 0 ? { datos: { ...d, otrosTerritorios }, otraEntidad } : null;
     }
     case "entidad": {
       if (typeof valor !== "string") return null;
@@ -518,6 +530,13 @@ function Asistente({
     limpiarErrores("departamento", "municipios");
   }
 
+  function cambiarOtrosTerritorios(otrosTerritorios: TerritorioProyecto[]) {
+    setAnimacionFicha(null);
+    setDatos((d) => ({ ...d, otrosTerritorios }));
+    quitarMarcas(["otrosTerritorios"]);
+    limpiarErrores("otrosTerritorios");
+  }
+
   function elegirEntidad(valor: string) {
     const otra = valor === OTRA_ENTIDAD;
     setOtraEntidad(otra);
@@ -683,6 +702,7 @@ function Asistente({
       marcas={marcas}
       cambiar={cambiar}
       cambiarUbicacion={cambiarUbicacion}
+      cambiarOtrosTerritorios={cambiarOtrosTerritorios}
       elegirEntidad={elegirEntidad}
       otraEntidad={otraEntidad}
       avisoEntidad={avisoEntidad}
@@ -690,7 +710,7 @@ function Asistente({
   );
   const nombreSugerido = !datos.nombre && conversando ? nombreEnConversacion(mensajes) : undefined;
   const mostrarLector = adjuntar || propuestas.length > 0;
-  const ubicacion = editar && ["entidad", "departamento", "municipios", "contribuyente"].includes(editar);
+  const ubicacion = editar && ["entidad", "departamento", "municipios", "otrosTerritorios", "contribuyente"].includes(editar);
 
   return (
     <div

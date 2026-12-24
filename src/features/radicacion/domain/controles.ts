@@ -1,3 +1,4 @@
+import { municipiosDelProyecto } from "@/features/catalogos/territorios";
 import type {
   Cronograma,
   EmisorObservacion,
@@ -11,6 +12,7 @@ import type {
   Modalidad,
   OpcionVinculacion,
   Presupuesto,
+  TerritorioProyecto,
 } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad";
@@ -93,6 +95,7 @@ export type InsumosRadicacion = {
     lineaInversion: LineaInversion | null;
     departamento: string | null;
     municipios: string[];
+    otrosTerritorios?: TerritorioProyecto[];
   };
   /** La formulación más reciente, o null si nunca se redactó. */
   formulacion: {
@@ -316,7 +319,7 @@ function controlModelo({ modelo, proyecto, presupuesto, catalogoDnp }: InsumosRa
       resuelve: "Una persona, con Armar el modelo en la sección Modelo MGA.",
     };
   }
-  const altas = revisarCoherencia(modelo, { municipios: proyecto.municipios, presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
+  const altas = revisarCoherencia(modelo, { municipios: municipiosDelProyecto(proyecto), presupuesto: presupuesto?.presupuesto ?? null, catalogo: catalogoDnp }).filter(
     (o) => o.severidad === "alta",
   );
   if (altas.length > 0) {

@@ -8,6 +8,7 @@ import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId, motivoSinEmpezar } from "@/features/proyectos/domain/escritorio";
+import { AvisoVariosDepartamentos } from "@/features/proyectos/components/aviso-varios-departamentos";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Presupuesto y cronograma" };
@@ -24,6 +25,7 @@ async function Presupuesto({ params }: { params: PageProps<"/proyectos/[id]/pres
 
   return (
     <SeccionEtapa id="presupuesto" titulo={titulo} descripcion={descripcion}>
+      <AvisoVariosDepartamentos proyecto={proyecto} que="El presupuesto cotiza la entrega en" />
       <AutoRefresco activo={fila?.estado === "armando"} />
       {motivo ? <SinEmpezar motivo={motivo} /> : <PanelPresupuesto proyecto={proyecto} vista={{ ...vista, fila }} />}
     </SeccionEtapa>

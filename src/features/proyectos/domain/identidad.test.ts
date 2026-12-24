@@ -30,3 +30,17 @@ describe("lineasIdentidad", () => {
     expect(lineasIdentidad({ ...BASE, municipios: ["Apía", "Balboa"] })).toContain("Municipios (2): Apía, Balboa");
   });
 });
+
+describe("varios departamentos", () => {
+  it("dice los municipios y la beneficiaria de cada uno", () => {
+    const texto = lineasIdentidad({
+      ...BASE,
+      municipios: ["Mistrató"],
+      otrosTerritorios: [{ departamento: "Caldas", municipios: ["Palestina"], entidad: null }],
+    }).join("\n");
+    expect(texto).toContain("Cubre 2 departamentos");
+    expect(texto).toContain("- Risaralda. Municipios: Mistrató. Beneficiaria: Gobernación de Risaralda");
+    expect(texto).toContain("- Caldas. Municipios: Palestina. Beneficiaria: aún no definida");
+    expect(texto).not.toContain("Municipio: Mistrató");
+  });
+});

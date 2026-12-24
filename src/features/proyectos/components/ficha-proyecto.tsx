@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { EstadoBadge } from "@/components/estado/estado-badge";
 import { formatoFechaCorta } from "@/lib/formato";
 import { colorDe } from "../domain/colores";
-import { textoMunicipios } from "@/features/catalogos/divipola";
+import { cubreVariosDepartamentos, territoriosDe, textoCobertura, textoEntidades } from "@/features/catalogos/territorios";
 import { estadoDentroDeEtapa } from "../domain/etapas";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { nombreTentativo } from "../domain/identidad";
@@ -23,11 +23,15 @@ import { TituloPlegable } from "./titulo-plegable";
 
 /** `pie` va debajo de la ficha y queda visible aunque se pliegue. */
 export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pie?: ReactNode }) {
-  const ubicacion = [textoMunicipios(proyecto.departamento, proyecto.municipios), proyecto.departamento].filter(Boolean).join(", ");
+  const ubicacion = textoCobertura(proyecto);
+  const varios = cubreVariosDepartamentos(proyecto);
+  const entidades = textoEntidades(proyecto);
   // Con varios municipios el texto los cuenta: el detalle los nombra al pasar el cursor.
-  const detalleUbicacion = proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
+  const detalleUbicacion = varios
+    ? territoriosDe(proyecto).map((t) => `${t.departamento}: ${t.municipios.join(", ") || "sin municipios elegidos"}`).join(". ")
+    : proyecto.municipios.length > 1 ? `Municipios: ${proyecto.municipios.join(", ")}` : "Ubicación";
   const datos: { icono: ReactNode; etiqueta: string; valor: ReactNode; detalle?: string }[] = [
-    ...(proyecto.entidad ? [{ icono: <Building2 size={13} />, etiqueta: "Entidad territorial beneficiaria", valor: proyecto.entidad }] : []),
+    ...(entidades ? [{ icono: <Building2 size={13} />, etiqueta: varios ? "Entidades beneficiarias" : "Entidad territorial beneficiaria", valor: entidades }] : []),
     ...(proyecto.contribuyente ? [{ icono: <Briefcase size={13} />, etiqueta: "Contribuyente", valor: proyecto.contribuyente }] : []),
     ...(proyecto.origen
       ? [

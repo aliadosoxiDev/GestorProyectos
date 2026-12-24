@@ -4,7 +4,7 @@ import { ESTILO_CAMPO_VIVO, OrbeViajero } from "@/components/hugo/orbe-viajero";
 import { Button } from "@/components/ui/button";
 import type { VistaEdicion } from "@/lib/reproduccion-edicion";
 import { cn } from "@/lib/utils";
-import { textoMunicipios } from "@/features/catalogos/divipola";
+import { cubreVariosDepartamentos, textoCobertura, textoEntidades } from "@/features/catalogos/territorios";
 import { columnaDe } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -21,7 +21,7 @@ const etiquetas: Record<CampoAsistente, string> = {
   formuladoPor: "Formuló", modalidad: "Modalidad", opcion: "Opción", fase: "Fase de presentación",
   lineaInversion: "Línea de inversión", tipoIntervencion: "Tipo de intervención", tipologia: "Tipología",
   bpin: "BPIN", entidad: "Entidad beneficiaria", contribuyente: "Contribuyente",
-  departamento: "Departamento", municipios: "Municipios",
+  departamento: "Departamento", municipios: "Municipios", otrosTerritorios: "Otros departamentos",
 };
 
 function etiquetaFuente(fuente: string | undefined): string | undefined {
@@ -104,7 +104,8 @@ export function ResumenProyecto({
   onEditarDatos: () => void;
 }) {
   const contenedorRef = useRef<HTMLElement>(null);
-  const ubicacion = [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
+  const ubicacion = textoCobertura(datos);
+  const varios = cubreVariosDepartamentos(datos);
   const [expandida, setExpandida] = useState(false);
   const datosProgreso = edicion && datosAntes ? datosVisiblesFicha(datos, datosAntes, edicion) : datos;
   const { completados, total, lista, pendientes } = progresoFicha(datosProgreso);
@@ -118,7 +119,7 @@ export function ResumenProyecto({
     ["lineaInversion", datos.lineaInversion && NOMBRES_LINEA_INVERSION[datos.lineaInversion]],
     ["tipoIntervencion", datos.tipoIntervencion && TIPOS_INTERVENCION[datos.tipoIntervencion].nombre],
     ["tipologia", datos.tipologia && TIPOLOGIAS[datos.tipologia].nombre],
-    ["bpin", datos.bpin], ["entidad", datos.entidad], ["contribuyente", datos.contribuyente],
+    ["bpin", datos.bpin], ["entidad", textoEntidades(datos)], ["contribuyente", datos.contribuyente],
     ["municipios", ubicacion],
   ];
 
@@ -222,7 +223,7 @@ export function ResumenProyecto({
             if (!visible) return null;
             return (
               <div key={campo} className="flex items-start gap-2 motion-safe:animate-in motion-safe:fade-in">
-                <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">{campo === "municipios" ? "Ubicación" : etiquetas[campo]}</dt>
+                <dt className="w-1/3 py-1 text-[13px] text-muted-foreground">{campo === "municipios" ? "Ubicación" : campo === "entidad" && varios ? "Entidades beneficiarias" : etiquetas[campo]}</dt>
                 <dd className="flex-1 py-1 font-medium">
                   <CampoFichaTexto campo={campo} edicion={edicion}>
                     {valor}

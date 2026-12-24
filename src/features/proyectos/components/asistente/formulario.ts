@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TipoIntervencion } from "@/db/schema";
+import type { FaseProyecto, LineaInversion, Modalidad, OpcionVinculacion, OrigenProyecto, Proyecto, TerritorioProyecto, TipoIntervencion } from "@/db/schema";
 import type { EstadoAsistente } from "../../domain/estados";
 import type { CampoLectura } from "../../lectura-expediente";
 import { camposProyectoSchema, exigirPorEtapa, tipologiaValida, crearProyectoSchema, EXIGIDOS_AL_ESTRUCTURAR } from "../../schemas";
@@ -8,9 +8,10 @@ import type { Tipologia } from "@/features/catalogos/tipologias";
 /** Origen, modalidad, opción, fase, línea, tipo de intervención y tipología empiezan vacíos: el esquema los exige al validar. */
 export type DatosAsistente = Omit<
   z.input<typeof crearProyectoSchema>,
-  "estado" | "origen" | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios"
+  "estado" | "origen" | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia" | "municipios" | "otrosTerritorios"
 > & {
   municipios: string[];
+  otrosTerritorios: TerritorioProyecto[];
   /** Ideación al crear. Estructuración al pasarlo de etapa (`datosParaEstructurar`). */
   estado: EstadoAsistente;
   origen: OrigenProyecto | "";
@@ -63,6 +64,7 @@ export const DATOS_VACIOS: DatosAsistente = {
   contribuyente: "",
   departamento: "",
   municipios: [],
+  otrosTerritorios: [],
   descripcion: "",
   modalidad: "",
   opcion: "",
@@ -75,7 +77,7 @@ export const DATOS_VACIOS: DatosAsistente = {
 /** Un proyecto en ideación, como lo guarda la BD. */
 export type ProyectoEnIdeacion = Pick<
   Proyecto,
-  | "nombre" | "bpin" | "entidad" | "contribuyente" | "departamento" | "municipios" | "descripcion" | "origen" | "formuladoPor"
+  | "nombre" | "bpin" | "entidad" | "contribuyente" | "departamento" | "municipios" | "otrosTerritorios" | "descripcion" | "origen" | "formuladoPor"
   | "modalidad" | "opcion" | "fase" | "lineaInversion" | "tipoIntervencion" | "tipologia"
 >;
 
@@ -94,6 +96,7 @@ export function datosParaEstructurar(p: ProyectoEnIdeacion): DatosAsistente {
     contribuyente: p.contribuyente ?? "",
     departamento: p.departamento ?? "",
     municipios: p.municipios,
+    otrosTerritorios: p.otrosTerritorios,
     descripcion: p.descripcion ?? "",
     modalidad: p.modalidad ?? "",
     opcion: p.opcion ?? "",

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { textoMunicipios } from "@/features/catalogos/divipola";
+import { textoCobertura, textoEntidades } from "@/features/catalogos/territorios";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
 import { MODALIDADES_PROYECTO } from "@/features/catalogos/modalidades";
@@ -74,7 +74,9 @@ export function textoVisualCampo(datos: DatosAsistente, campo: CampoFicha): stri
     case "tipologia":
       return datos.tipologia ? (TIPOLOGIAS[datos.tipologia]?.nombre ?? "") : "";
     case "municipios":
-      return [textoMunicipios(datos.departamento, datos.municipios), datos.departamento].filter(Boolean).join(", ");
+      return textoCobertura(datos);
+    case "entidad":
+      return textoEntidades(datos);
     default:
       return datos[campo] ?? "";
   }
@@ -111,6 +113,7 @@ export function datosVisiblesFicha(
     if (campo.campo === "municipios") {
       visibles.departamento = antes.departamento;
       visibles.municipios = antes.municipios;
+      visibles.otrosTerritorios = antes.otrosTerritorios;
     } else {
       (visibles as Record<string, unknown>)[campo.campo] = antes[campo.campo];
     }

@@ -11,7 +11,7 @@ import { modalidadCertificados } from "./modalidad-certificados";
  */
 export async function obtenerProyectoCertificados(proyectoId: string) {
   const [[fila], [docs]] = await Promise.all([
-    db.select({ id: proyectos.id, estado: proyectos.estado, modalidad: proyectos.modalidad, municipios: proyectos.municipios }).from(proyectos).where(eq(proyectos.id, proyectoId)),
+    db.select({ id: proyectos.id, estado: proyectos.estado, modalidad: proyectos.modalidad, municipios: proyectos.municipios, departamento: proyectos.departamento, otrosTerritorios: proyectos.otrosTerritorios }).from(proyectos).where(eq(proyectos.id, proyectoId)),
     db.select({ total: count() }).from(documentos).where(and(eq(documentos.proyectoId, proyectoId), isNull(documentos.eliminadoEn))),
   ]);
   if (!fila) return undefined;
@@ -20,6 +20,8 @@ export async function obtenerProyectoCertificados(proyectoId: string) {
     registrada: fila.modalidad,
     modalidad: await modalidadCertificados(fila),
     municipios: fila.municipios,
+    departamento: fila.departamento,
+    otrosTerritorios: fila.otrosTerritorios,
     documentos: docs?.total ?? 0,
   };
 }

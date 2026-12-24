@@ -84,3 +84,29 @@ describe("peorVeredicto", () => {
     expect(peorVeredicto(["sin_datos", "no_cumple", "cumple"])).toBe("no_cumple");
   });
 });
+
+describe("varios departamentos", () => {
+  const conOtro = (municipio: string, opcion: "fiducia" | "convenio") => ({
+    ...base,
+    modalidad: "oxi_tradicional" as const,
+    opcion,
+    departamento: "Risaralda",
+    municipios: ["Mistrató"],
+    otrosTerritorios: [{ departamento: "Caldas", municipios: [municipio], entidad: null }],
+  });
+
+  it("revisa cada municipio en su propio departamento", () => {
+    const e = revisarElegibilidad(conOtro("Manizales", "fiducia"));
+    expect(e.municipios.map((m) => m.municipio)).toEqual(["Mistrató (Risaralda)", "Manizales (Caldas)"]);
+    expect(e.municipios.map((m) => m.veredicto)).toEqual(["cumple", "por_confirmar"]);
+    expect(regla(conOtro("Manizales", "fiducia"), "territorio").veredicto).toBe("por_confirmar");
+  });
+
+  it("en Convenio basta un municipio focalizado en cualquiera de ellos", () => {
+    expect(regla(conOtro("Manizales", "convenio"), "territorio").veredicto).toBe("cumple");
+  });
+
+  it("no acepta un municipio de otro departamento", () => {
+    expect(regla(conOtro("Pereira", "convenio"), "territorio").veredicto).toBe("no_cumple");
+  });
+});

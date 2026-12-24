@@ -11,6 +11,7 @@ type Cambios = Pick<
   | "contribuyente"
   | "departamento"
   | "municipios"
+  | "otrosTerritorios"
   | "descripcion"
   | "modalidad"
   | "opcion"

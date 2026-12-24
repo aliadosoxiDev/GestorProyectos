@@ -3,6 +3,7 @@ import { cargarProyecto } from "@/features/escritorio/server/cargar-proyecto";
 import { obtenerFormatosPagina } from "@/features/escritorio/server/consultas-pagina";
 import { PanelFormatos } from "@/features/formatos/components/panel-formatos";
 import { certificadosEnSeccionPropia } from "@/features/formatos/domain/catalogo";
+import { AvisoVariosDepartamentos } from "@/features/proyectos/components/aviso-varios-departamentos";
 import { CargaEtapa } from "@/features/proyectos/components/carga-proyecto";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
 import { carpetaPorId } from "@/features/proyectos/domain/escritorio";
@@ -19,6 +20,7 @@ async function Formatos({ params }: { params: PageProps<"/proyectos/[id]/idea/fo
 
   return (
     <SeccionEtapa id="formatos" titulo={titulo} descripcion={descripcion}>
+      <AvisoVariosDepartamentos proyecto={proyecto} que="Los certificados y modelos de esta sección se llenan para" />
       <PanelFormatos
         proyectoId={proyecto.id}
         formatos={vista.formatos}

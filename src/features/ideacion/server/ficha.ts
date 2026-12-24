@@ -8,6 +8,7 @@ import { OPCIONES_VINCULACION } from "@/features/catalogos/opciones-vinculacion"
 import { textoOrigen } from "@/features/catalogos/origenes";
 import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { focalizacion, FUENTE_TERRITORIOS, textoFocalizacion, textoTablaTerritorios } from "@/features/catalogos/territorios-oxi";
+import { territoriosDe } from "@/features/catalogos/territorios";
 import { nombreTipologia } from "@/features/catalogos/tipologias";
 
 /**
@@ -27,13 +28,15 @@ export const TERRITORIOS_OXI = [
 ].join("\n");
 
 /** La focalización de los municipios que eligió el equipo, leída de la tabla. Nada si no eligió municipios. */
-function lineasFocalizacion({ departamento, municipios }: Proyecto): string[] {
-  if (!departamento || municipios.length === 0) return [];
+function lineasFocalizacion(p: Proyecto): string[] {
+  const territorios = territoriosDe(p);
+  const municipios = territorios.flatMap((t) => t.municipios.map((m) => ({ departamento: t.departamento, m })));
+  if (municipios.length === 0) return [];
   return [
     "Focalización según la tabla ZOMAC y PDET:",
-    ...municipios.map((m) => {
+    ...municipios.map(({ departamento, m }) => {
       const f = focalizacion(departamento, m);
-      return `- ${m}: ${f ? textoFocalizacion(f) : "no aparece en la DIVIPOLA de ese departamento"}`;
+      return `- ${m}${territorios.length > 1 ? ` (${departamento})` : ""}: ${f ? textoFocalizacion(f) : "no aparece en la DIVIPOLA de ese departamento"}`;
     }),
   ];
 }

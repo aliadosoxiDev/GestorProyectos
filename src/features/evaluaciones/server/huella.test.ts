@@ -158,4 +158,11 @@ describe("huellaEvaluacion", () => {
     indice.actual = INDICE_PRUEBA;
     expect(conRetiro).not.toBe(original);
   });
+
+  it("cambia al sumar otro departamento, pero no por la lista vacía", async () => {
+    const original = await huellaEvaluacion(base);
+    expect(await huellaEvaluacion({ ...base, proyecto: { ...proyecto, otrosTerritorios: [] } })).toBe(original);
+    const otrosTerritorios = [{ departamento: "Caldas", municipios: ["Palestina"], entidad: "Gobernación de Caldas" }];
+    expect(await huellaEvaluacion({ ...base, proyecto: { ...proyecto, otrosTerritorios } })).not.toBe(original);
+  });
 });

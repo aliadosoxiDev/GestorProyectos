@@ -128,9 +128,19 @@ asistente mientras se crea, antes de la primera evaluación.
 
 ## Cobertura
 
-Un proyecto cubre un departamento y, opcionalmente, varios de sus municipios (`municipios`, una
-lista). Por ejemplo, los 12 municipios no certificados de Risaralda. Con un solo municipio el
+Casi todos los proyectos cubren un departamento y, opcionalmente, varios de sus municipios
+(`municipios`, una lista). Por ejemplo, los 12 municipios no certificados de Risaralda. Con un solo municipio el
 asistente ofrece su alcaldía como beneficiaria. Con varios, solo la gobernación (o *Otra entidad*).
+
+Si cubre varios departamentos, los demás van en `otrosTerritorios`, cada uno con sus municipios y su
+entidad beneficiaria: una gobernación, una alcaldía o una institución, como un colegio. El principal
+sigue en `departamento`, `municipios` y `entidad`. Para leerlos todos se usa `territoriosDe`
+(`src/features/catalogos/territorios.ts`), nunca los nombres de municipio sueltos: Palestina está en
+Caldas y en Huila. La elegibilidad revisa cada municipio en su departamento, y con un solo
+departamento las huellas de evaluación y formulación no cambian.
+
+Certificados, formatos y presupuesto todavía trabajan solo con el departamento principal y lo avisan
+en su página (`aviso-varios-departamentos.tsx`).
 
 ## Llenar el formulario con el expediente
 

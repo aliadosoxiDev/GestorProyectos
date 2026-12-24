@@ -1,0 +1,1 @@
+ALTER TABLE "proyectos" ADD COLUMN "otros_territorios" jsonb DEFAULT '[]'::jsonb NOT NULL;

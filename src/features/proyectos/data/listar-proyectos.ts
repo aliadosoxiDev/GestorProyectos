@@ -114,6 +114,7 @@ export async function listarProyectos(ahora = new Date()) {
       entidad: proyectos.entidad,
       departamento: proyectos.departamento,
       municipios: proyectos.municipios,
+      otrosTerritorios: proyectos.otrosTerritorios,
       radicadoEn: proyectos.radicadoEn,
       modalidad: proyectos.modalidad,
       opcion: proyectos.opcion,

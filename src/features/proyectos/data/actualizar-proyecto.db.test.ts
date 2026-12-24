@@ -77,4 +77,14 @@ describe("actualizarProyecto contra Postgres", () => {
     const proyecto = await crearProyecto({ estado: "listo" });
     expect(await actualizarProyecto(proyecto.id, cambios("ideacion"))).toBeNull();
   });
+
+  it("guarda los demás departamentos con sus municipios y su entidad", async () => {
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    const otrosTerritorios = [{ departamento: "Caldas", municipios: ["Palestina"], entidad: "Gobernación de Caldas" }];
+    await actualizarProyecto(proyecto.id, { ...cambios("ideacion"), departamento: "Risaralda", otrosTerritorios });
+
+    const [guardado] = await db.select().from(proyectos).where(eq(proyectos.id, proyecto.id));
+    expect(proyecto.id).toBe(guardado.id);
+    expect(guardado.otrosTerritorios).toEqual(otrosTerritorios);
+  });
 });

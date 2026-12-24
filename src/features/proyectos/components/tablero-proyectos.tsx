@@ -24,6 +24,7 @@ import { moverProyecto } from "../actions";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { COLORES_PROYECTO, colorDe } from "../domain/colores";
 import { textoMunicipios } from "@/features/catalogos/divipola";
+import { cubreVariosDepartamentos } from "@/features/catalogos/territorios";
 import { EstadoBadge } from "@/components/estado/estado-badge";
 import { rutaEscritorio } from "../domain/escritorio";
 import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../domain/estados";
@@ -331,7 +332,9 @@ function Tarjeta({
   subestado?: boolean;
 }) {
   const tonos = COLORES_PROYECTO[colorDe(proyecto)];
-  const cobertura = textoMunicipios(proyecto.departamento, proyecto.municipios);
+  const varios = cubreVariosDepartamentos(proyecto);
+  // Con varios departamentos la tarjeta los cuenta: cuáles son y quién recibe en cada uno se ve en el detalle.
+  const cobertura = varios ? `${proyecto.otrosTerritorios.length + 1} departamentos` : textoMunicipios(proyecto.departamento, proyecto.municipios);
   const catalogo = catalogoDe(proyecto);
   const esperaRevision = proyecto.estado === "en_revision";
   const hugo = proyecto.actividadHugo;
@@ -418,9 +421,9 @@ function Tarjeta({
           />
         )}
       </div>
-      {(proyecto.entidad || cobertura) && (
+      {((proyecto.entidad && !varios) || cobertura) && (
         <p className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-          {proyecto.entidad && <span className="truncate">{proyecto.entidad}</span>}
+          {proyecto.entidad && !varios && <span className="truncate">{proyecto.entidad}</span>}
           {cobertura && <span>{cobertura}</span>}
         </p>
       )}

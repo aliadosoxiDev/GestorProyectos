@@ -1,7 +1,9 @@
 import { Info } from "lucide-react";
+import type { TerritorioProyecto } from "@/db/schema";
 import { entidadesDe, municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
 import { SelectorMunicipios } from "../selector-municipios";
 import { CampoSeleccion, CampoTexto, MarcaHugo } from "./campos";
+import { OtrosTerritorios } from "./otros-territorios";
 import { OTRA_ENTIDAD, type CamposAsistente, type DatosAsistente } from "./formulario";
 
 export function PasoUbicacion({
@@ -10,11 +12,13 @@ export function PasoUbicacion({
   marcas,
   cambiar,
   cambiarUbicacion,
+  cambiarOtrosTerritorios,
   elegirEntidad,
   otraEntidad,
   avisoEntidad,
 }: CamposAsistente & {
   cambiarUbicacion: (cambio: Pick<DatosAsistente, "departamento" | "municipios">) => void;
+  cambiarOtrosTerritorios: (territorios: TerritorioProyecto[]) => void;
   elegirEntidad: (valor: string) => void;
   otraEntidad: boolean;
   avisoEntidad: string | null;
@@ -24,7 +28,7 @@ export function PasoUbicacion({
       <div>
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Territorio y beneficiario</h2>
         <p className="text-xs text-muted-foreground">
-          El proyecto lo presenta el contribuyente con Aliados Oxi. Aquí va el territorio que cubre y la entidad territorial que se beneficia.
+          El proyecto lo presenta el contribuyente con Aliados Oxi. Aquí va el territorio que cubre y la entidad que se beneficia en cada departamento.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -32,7 +36,7 @@ export function PasoUbicacion({
           id="departamento"
           etiqueta="Departamento (opcional)"
           placeholder="Elige un departamento"
-          opciones={NOMBRES_DEPARTAMENTOS}
+          opciones={NOMBRES_DEPARTAMENTOS.filter((d) => !datos.otrosTerritorios.some((t) => t.departamento === d))}
           valor={datos.departamento}
           // Los municipios dependen del departamento: al cambiarlo se limpian.
           onCambio={(v) => v !== datos.departamento && cambiarUbicacion({ departamento: v, municipios: [] })}
@@ -80,13 +84,20 @@ export function PasoUbicacion({
         <CampoTexto
           id="entidad-otra"
           etiqueta="Nombre de la entidad"
-          placeholder="Ej. Ministerio de Vivienda o resguardo indígena"
+          placeholder="Ej. Institución educativa o resguardo indígena"
           valor={datos.entidad}
           onCambio={cambiar("entidad")}
           errores={errores.entidad}
           marca={marcas.entidad}
         />
       )}
+      <OtrosTerritorios
+        principal={datos.departamento ?? ""}
+        territorios={datos.otrosTerritorios}
+        onCambio={cambiarOtrosTerritorios}
+        errores={errores.otrosTerritorios}
+        marca={marcas.otrosTerritorios}
+      />
       <CampoTexto
         id="contribuyente"
         etiqueta="Contribuyente (opcional)"

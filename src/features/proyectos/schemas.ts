@@ -21,6 +21,22 @@ const enumOpcional = <const T extends readonly [string, ...string[]]>(valores: T
     .optional()
     .transform((v) => (v || null) as T[number] | null);
 
+/** Un departamento adicional con sus municipios y su entidad beneficiaria. */
+export const territorioSchema = z.object({
+  departamento: z.string().trim().refine((v) => NOMBRES_DEPARTAMENTOS.includes(v), "Elige el departamento de cada territorio"),
+  municipios: z
+    .array(z.string().trim().min(1).max(100))
+    .max(200)
+    .transform((v) => [...new Set(v)]),
+  entidad: z
+    .string()
+    .trim()
+    .max(200)
+    .nullable()
+    .transform((v) => v || null)
+    .refine((v) => v === null || v.length >= 3, "La entidad debe tener mínimo 3 caracteres"),
+});
+
 /**
  * Campos del proyecto sin las reglas que cruzan campos, para poder hacer `.pick()`.
  * La clasificación normativa y la entidad son opcionales aquí: cuáles se
@@ -51,6 +67,8 @@ export const camposProyectoSchema = z.object({
     .max(200)
     .optional()
     .transform((v) => [...new Set(v ?? [])]),
+  /** Los demás departamentos, si cubre más de uno. Cada uno con su entidad beneficiaria. */
+  otrosTerritorios: z.array(territorioSchema).max(NOMBRES_DEPARTAMENTOS.length).optional().transform((v) => v ?? []),
   /** En ideación es la necesidad o el problema que atiende, y se exige. */
   descripcion: opcional(5000),
   /** Define los requisitos sectoriales del Anexo 1 que se le exigen. */
@@ -120,6 +138,19 @@ export const datosRegistroSchema = camposProyectoSchema
     radicadoEn: fechaDia.refine((v) => v === null || v <= new Date().toISOString().slice(0, 10), "La radicación no puede ser en el futuro"),
   });
 
+/** Los departamentos adicionales no se repiten, sus municipios son suyos y fuera de ideación cada uno tiene entidad. */
+function revisarOtrosTerritorios(d: Pick<CamposProyecto, "estado" | "departamento" | "otrosTerritorios">, ctx: z.RefinementCtx) {
+  const error = (message: string) => ctx.addIssue({ code: "custom", path: ["otrosTerritorios"], message });
+  if (d.otrosTerritorios.length > 0 && !d.departamento) error("Elige primero el departamento principal");
+  const vistos = new Set([d.departamento]);
+  for (const t of d.otrosTerritorios) {
+    if (vistos.has(t.departamento)) error(`${t.departamento} está repetido`);
+    vistos.add(t.departamento);
+    if (!t.municipios.every((m) => municipiosDe(t.departamento).includes(m))) error(`Elige municipios de ${t.departamento}`);
+    if (d.estado !== "ideacion" && !t.entidad) error(`Escribe la entidad beneficiaria de ${t.departamento}`);
+  }
+}
+
 /**
  * Departamento y municipios salen del catálogo DIVIPOLA, y los municipios
  * deben ser de ese departamento. La línea de inversión debe admitirla la
@@ -128,6 +159,7 @@ export const datosRegistroSchema = camposProyectoSchema
  */
 export const crearProyectoSchema = camposProyectoSchema
   .superRefine(exigirPorEtapa(TODOS_LOS_EXIGIDOS))
+  .superRefine(revisarOtrosTerritorios)
   .refine((d) => d.municipios.every((m) => municipiosDe(d.departamento).includes(m)), {
     path: ["municipios"],
     message: "Elige municipios del departamento",

@@ -10,8 +10,7 @@ import type {
   OpcionVinculacion,
   Presupuesto,
   Requisito,
-  TipoIntervencion,
-} from "@/db/schema";
+  TipoIntervencion, TerritorioProyecto } from "@/db/schema";
 import {
   CACHE,
   CACHE_1H,
@@ -54,6 +53,7 @@ export type EntradaEvaluador = {
     contribuyente: string | null;
     municipios: string[];
     departamento: string | null;
+    otrosTerritorios?: TerritorioProyecto[];
     modalidad: Modalidad;
     opcion: OpcionVinculacion;
     fase: FaseProyecto;

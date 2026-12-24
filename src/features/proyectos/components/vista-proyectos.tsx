@@ -38,6 +38,7 @@ function coincideBusqueda(proyecto: ProyectoResumen, consulta: string): boolean 
     proyecto.entidad ?? "",
     proyecto.departamento ?? "",
     ...(proyecto.municipios ?? []),
+    ...(proyecto.otrosTerritorios ?? []).flatMap((t) => [t.departamento, t.entidad ?? "", ...t.municipios]),
   ];
   return campos.some((valor) => normalizar(valor).includes(termino));
 }

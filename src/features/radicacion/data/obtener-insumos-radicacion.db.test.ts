@@ -22,6 +22,7 @@ describe("obtenerInsumosRadicacion contra Postgres", () => {
         lineaInversion: null,
         departamento: null,
         municipios: [],
+        otrosTerritorios: [],
       },
       formulacion: null,
       evaluacion: null,

@@ -82,6 +82,7 @@ describe("crearProyectoSchema", () => {
       contribuyente: null,
       departamento: "Risaralda",
       municipios: ["Apía", "Balboa"],
+      otrosTerritorios: [],
       descripcion: null,
       modalidad: "oxi_tradicional",
       opcion: "convenio",
@@ -195,5 +196,31 @@ describe("datosRegistroSchema", () => {
     expect(datosRegistroSchema.parse({ nombre: "Nombre MGA", radicadoEn: "" }).radicadoEn).toBeNull();
     expect(datosRegistroSchema.safeParse({ nombre: "Nombre MGA", radicadoEn: "2026-13-40" }).success).toBe(false);
     expect(datosRegistroSchema.safeParse({ nombre: "Nombre MGA", radicadoEn: "2999-01-01" }).success).toBe(false);
+  });
+});
+
+describe("varios departamentos", () => {
+  const caldas = { departamento: "Caldas", municipios: ["Palestina"], entidad: "Gobernación de Caldas" };
+  const errores = (datos: object) => {
+    const r = crearProyectoSchema.safeParse({ ...BASE, departamento: "Risaralda", ...datos });
+    return r.success ? [] : (z.flattenError(r.error).fieldErrors as Record<string, string[]>).otrosTerritorios;
+  };
+
+  it("acepta otros departamentos con sus municipios y su entidad", () => {
+    expect(crearProyectoSchema.parse({ ...BASE, departamento: "Risaralda", otrosTerritorios: [caldas] }).otrosTerritorios).toEqual([caldas]);
+    expect(crearProyectoSchema.parse(BASE).otrosTerritorios).toEqual([]);
+  });
+
+  it("rechaza repetidos, municipios de otro departamento y un adicional sin principal", () => {
+    expect(errores({ otrosTerritorios: [caldas, caldas] })).toEqual(["Caldas está repetido"]);
+    expect(errores({ otrosTerritorios: [{ ...caldas, departamento: "Risaralda", municipios: [] }] })).toEqual(["Risaralda está repetido"]);
+    expect(errores({ otrosTerritorios: [{ ...caldas, municipios: ["Salento"] }] })).toEqual(["Elige municipios de Caldas"]);
+    expect(errores({ departamento: "", otrosTerritorios: [caldas] })).toEqual(["Elige primero el departamento principal"]);
+  });
+
+  it("exige la entidad de cada uno solo al estructurar", () => {
+    const sinEntidad = { otrosTerritorios: [{ ...caldas, entidad: "" }] };
+    expect(errores(sinEntidad)).toEqual(["Escribe la entidad beneficiaria de Caldas"]);
+    expect(errores({ ...sinEntidad, estado: "ideacion", descripcion: "Falta dotación en las sedes" })).toEqual([]);
   });
 });

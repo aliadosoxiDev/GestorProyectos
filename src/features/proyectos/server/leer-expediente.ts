@@ -39,11 +39,19 @@ const lecturaSchema = z.object({
     z.string(),
     "Resumen de 2 a 4 frases: qué se hace, dónde, para quién y qué problema atiende. Redáctalo con lo que dicen los documentos.",
   ),
-  departamento: conFuente(z.string(), "Departamento de Colombia donde se ejecuta."),
-  municipios: conFuente(z.array(z.string()), "Municipios donde se ejecuta. Null si es todo el departamento o no se dice."),
+  departamento: conFuente(z.string(), "Departamento de Colombia donde se ejecuta. Si son varios, el primero que nombra el proyecto."),
+  municipios: conFuente(z.array(z.string()), "Municipios de ese departamento donde se ejecuta. Null si es todo el departamento o no se dice."),
   entidad: conFuente(
     z.string(),
-    "Entidad territorial beneficiaria, escrita como 'Gobernación de <departamento>' o 'Alcaldía de <municipio>' si es una de ellas. Null si son varias o si solo aparece una entidad nacional.",
+    "Entidad beneficiaria en ese departamento: gobernación, alcaldía o institución que recibe el proyecto. Escríbela como 'Gobernación de <departamento>' o 'Alcaldía de <municipio>' si es una de ellas. Null si solo aparece una entidad nacional.",
+  ),
+  otrosTerritorios: conFuente(
+    z.array(z.object({
+      departamento: z.string(),
+      municipios: z.array(z.string()).describe("Municipios de este departamento. Vacío si no se dicen."),
+      entidad: z.string().nullable().describe("Entidad beneficiaria en este departamento. Null si no se dice."),
+    })),
+    "Los demás departamentos donde se ejecuta, si son varios. Null si es uno solo.",
   ),
   contribuyente: conFuente(z.string(), "Empresa contribuyente que financia el proyecto con su impuesto de renta."),
   modalidad: conFuente(z.enum(MODALIDADES), "Modalidad de Obras por Impuestos."),
@@ -52,7 +60,7 @@ const lecturaSchema = z.object({
   lineaInversion: conFuente(z.enum(LINEAS_INVERSION), "Línea de inversión."),
   tipoIntervencion: conFuente(z.enum(TIPOS), "Tipo de intervención."),
   tipologia: conFuente(z.enum(TIPOLOGIAS_IDS), "Tipología del Anexo 1, de la línea elegida. Null si la línea no tiene tipologías en la lista."),
-  dudas: z.array(z.string()).describe("Hasta tres contradicciones entre documentos, con los valores y fuentes respectivos. Si hay contradicción deja ese campo en null. También va aquí si hay varias entidades beneficiarias, con sus nombres. Si no hay nada de esto, devuelve una lista vacía."),
+  dudas: z.array(z.string()).describe("Hasta tres contradicciones entre documentos, con los valores y fuentes respectivos. Si hay contradicción deja ese campo en null. Si coinciden, devuelve una lista vacía. Tener varios departamentos o varias beneficiarias no es una contradicción."),
 });
 
 type Lectura = z.infer<typeof lecturaSchema>;
@@ -85,8 +93,9 @@ ${catalogosLectura}
 
 Reglas:
 - Usa solo lo que dicen los documentos. Si un dato no aparece, deja valor y fuente en null. Es mejor un campo vacío que uno inventado.
-- Nombre, BPIN, departamento, municipios, entidad y contribuyente deben aparecer escritos en el expediente.
-- Entidad es la gobernación, alcaldía u otra entidad del territorio que recibe el proyecto. No es la entidad nacional que lo presenta, revisa o aprueba (ART, ministerios, DNP), aunque una ficha la traiga como "Entidad". Si las beneficiarias son varias, deja entidad en null y nómbralas en dudas para que la persona elija.
+- Nombre, BPIN, departamento, municipios, entidades y contribuyente deben aparecer escritos en el expediente.
+- Si el proyecto se ejecuta en varios departamentos, el primero va en departamento, municipios y entidad, y cada uno de los demás en otrosTerritorios con sus propios municipios y su propia entidad. No mezcles en municipios los de otro departamento.
+- Entidad es quien recibe el proyecto en cada departamento: la gobernación, la alcaldía o una institución, como un colegio. No es la entidad nacional que lo presenta, revisa o aprueba (ART, ministerios, DNP), aunque una ficha la traiga como "Entidad". Si en un mismo departamento hay varias beneficiarias y ninguna las reúne, sepáralas con coma.
 - Línea de inversión, tipo de intervención y tipología puedes deducirlos del objeto del proyecto (qué se construye o se entrega). La tipología debe ser de la línea que elegiste.
 - Modalidad, opción y fase: llénalos solo si el expediente los menciona o hay una señal clara (p. ej. un convenio con la ART indica convenio, una fiducia indica fiducia, estudios y diseños de detalle indican factibilidad). Si dudas, null.
 - Fuente: nombre corto del documento y la página (los PDF traen marcas [Página N]). Una sola fuente por campo.

@@ -60,6 +60,8 @@ export async function huellaEvaluacion({
       contribuyente: proyecto.contribuyente,
       municipios: proyecto.municipios,
       departamento: proyecto.departamento,
+      // Solo si los hay: con un departamento la huella es la misma de siempre y no se repite la evaluación.
+      ...(proyecto.otrosTerritorios?.length ? { otrosTerritorios: proyecto.otrosTerritorios } : {}),
       modalidad: proyecto.modalidad,
       opcion: proyecto.opcion,
       fase: proyecto.fase,

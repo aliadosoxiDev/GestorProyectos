@@ -1,3 +1,4 @@
+import type { TerritorioProyecto } from "@/db/schema";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
 import { FASES } from "@/features/catalogos/fases";
 import { LINEAS_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -21,6 +22,7 @@ export const CAMPOS_LECTURA = [
   "departamento",
   "municipios",
   "entidad",
+  "otrosTerritorios",
   "contribuyente",
   "modalidad",
   "opcion",
@@ -32,8 +34,8 @@ export const CAMPOS_LECTURA = [
 
 export type CampoLectura = (typeof CAMPOS_LECTURA)[number];
 
-/** Valor ya normalizado de un campo: los municipios son una lista, el resto texto o un valor de catálogo. */
-export type ValorLectura = string | string[];
+/** Valor ya normalizado de un campo: los municipios y los otros territorios son listas, el resto texto o un valor de catálogo. */
+export type ValorLectura = string | string[] | TerritorioProyecto[];
 
 /** Líneas NDJSON que manda `POST /api/proyectos/leer-expediente`. */
 export type EventoLectura =
@@ -90,6 +92,43 @@ const deCatalogo = (posibles: readonly string[], valor: unknown) =>
 const ENTIDAD_NACIONAL =
   /^(la )?(ministerio|min(educacion|transporte|salud|vivienda|agricultura|ambiente|interior|tic|energia|cultura|deporte)|agencia (de renovacion|nacional)|art$|dnp$|departamento nacional|unidad nacional|presidencia de la republica)\b/;
 
+/** El texto de una entidad beneficiaria, o null si no sirve o es del orden nacional. */
+function entidadTerritorial(valor: unknown): string | null {
+  const entidad = textoLimpio(valor, 200);
+  if (!entidad || entidad.length < 3) return null;
+  return ENTIDAD_NACIONAL.test(claveComparacion(entidad)) ? null : entidad;
+}
+
+/** Los municipios del departamento que se reconocen en lo que escribió el modelo, sin repetir. */
+function municipiosReconocidos(departamento: string, valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const posibles = municipiosDe(departamento);
+  return [...new Set(valor.flatMap((m) => (typeof m === "string" ? (buscarOpcion(posibles, m) ?? []) : [])))];
+}
+
+/** Los departamentos adicionales que se reconocen, sin el principal ni repetidos. */
+function otrosTerritorios(principal: string | null, valor: unknown): TerritorioProyecto[] | null {
+  if (!principal || !Array.isArray(valor)) return null;
+  const vistos = new Set([principal]);
+  const territorios = valor.flatMap((entrada: unknown): TerritorioProyecto[] => {
+    if (!entrada || typeof entrada !== "object") return [];
+    const { departamento: escrito, municipios, entidad } = entrada as Record<string, unknown>;
+    const departamento = typeof escrito === "string" ? buscarOpcion(NOMBRES_DEPARTAMENTOS, escrito) : null;
+    if (!departamento || vistos.has(departamento)) return [];
+    vistos.add(departamento);
+    return [{ departamento, municipios: municipiosReconocidos(departamento, municipios), entidad: entidadTerritorial(entidad) }];
+  });
+  return territorios.length > 0 ? territorios : null;
+}
+
+/** Otros territorios como los escribe Hugo en la conversación: uno por línea, `departamento | municipios | entidad`. */
+export function territoriosEscritos(texto: string) {
+  return texto.split("\n").flatMap((linea) => {
+    const [departamento = "", municipios = "", entidad = ""] = linea.split("|").map((parte) => parte.trim());
+    return departamento ? [{ departamento, municipios: municipios.split(","), entidad }] : [];
+  });
+}
+
 /**
  * Ajusta lo que escribió el modelo a lo que acepta el formulario: catálogos,
  * DIVIPOLA, largo de los textos y BPIN solo numérico. Null si no sirve.
@@ -130,20 +169,13 @@ export function normalizarCampo(
     case "departamento":
       return typeof valor === "string" ? buscarOpcion(NOMBRES_DEPARTAMENTOS, valor) : null;
     case "municipios": {
-      if (!departamento || !Array.isArray(valor)) return null;
-      const posibles = municipiosDe(departamento);
-      const encontrados = valor
-        .filter((m): m is string => typeof m === "string")
-        .map((m) => buscarOpcion(posibles, m))
-        .filter((m): m is string => m !== null);
-      const unicos = [...new Set(encontrados)];
-      return unicos.length > 0 ? unicos : null;
+      const municipios = departamento ? municipiosReconocidos(departamento, valor) : [];
+      return municipios.length > 0 ? municipios : null;
     }
-    case "entidad": {
-      const entidad = textoLimpio(valor, 200);
-      if (!entidad || entidad.length < 3) return null;
-      return ENTIDAD_NACIONAL.test(claveComparacion(entidad)) ? null : entidad;
-    }
+    case "entidad":
+      return entidadTerritorial(valor);
+    case "otrosTerritorios":
+      return otrosTerritorios(departamento, valor);
     case "contribuyente": {
       const contribuyente = textoLimpio(valor, 200);
       return contribuyente && contribuyente.length >= 2 ? contribuyente : null;

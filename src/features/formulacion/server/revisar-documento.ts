@@ -1,4 +1,5 @@
 import "server-only";
+import { municipiosDelProyecto } from "@/features/catalogos/territorios";
 import type { DocumentoTecnico, ValidacionFormulacion } from "@/db/schema";
 import { obtenerProductosDnp } from "@/features/mga/data/obtener-productos-dnp";
 import { codigosDnp, revisarCoherencia } from "@/features/mga/domain/coherencia";
@@ -21,7 +22,7 @@ export const PROPORCION_REFERENCIA = 0.4;
 async function coherenciaDelModelo({ datos, proyecto }: InsumosFormulacion) {
   if (!datos.modelo) return [];
   const catalogo = await obtenerProductosDnp(codigosDnp(datos.modelo));
-  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: proyecto.municipios, presupuesto: datos.presupuesto, catalogo }));
+  return observacionesDelModelo(revisarCoherencia(datos.modelo, { municipios: municipiosDelProyecto(proyecto), presupuesto: datos.presupuesto, catalogo }));
 }
 
 /**

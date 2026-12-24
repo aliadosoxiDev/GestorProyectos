@@ -1,6 +1,7 @@
-import type { LineaInversion, Modalidad, OpcionVinculacion } from "@/db/schema";
+import type { LineaInversion, Modalidad, OpcionVinculacion, TerritorioProyecto } from "@/db/schema";
 import { municipiosDe } from "@/features/catalogos/divipola";
 import { lineasAdmitidas, NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
+import { cubreVariosDepartamentos, territoriosDe } from "@/features/catalogos/territorios";
 import { focalizacion, textoFocalizacion } from "@/features/catalogos/territorios-oxi";
 
 /**
@@ -42,6 +43,7 @@ export type ProyectoElegibilidad = {
   lineaInversion: LineaInversion | null;
   departamento: string | null;
   municipios: readonly string[];
+  otrosTerritorios?: readonly TerritorioProyecto[];
 };
 
 const GRAVEDAD: Record<VeredictoElegibilidad, number> = { cumple: 0, por_confirmar: 1, sin_datos: 2, no_cumple: 3 };
@@ -53,7 +55,7 @@ export function peorVeredicto(veredictos: readonly VeredictoElegibilidad[]): Ver
 
 export function revisarElegibilidad(proyecto: ProyectoElegibilidad): Elegibilidad {
   const sector = reglaSector(proyecto);
-  const { regla: territorio, municipios } = reglaTerritorio(proyecto);
+  const { regla: territorio, municipios } = cubreVariosDepartamentos(proyecto) ? reglaVariosTerritorios(proyecto) : reglaTerritorio(proyecto);
   const reglas = [sector, territorio];
   return { veredicto: peorVeredicto(reglas.map((r) => r.veredicto)), reglas, municipios };
 }
@@ -161,6 +163,37 @@ function reglaTerritorio(proyecto: ProyectoElegibilidad): { regla: ReglaElegibil
   const otros = municipios.filter((m) => m.veredicto !== "cumple").map((m) => m.municipio);
   return {
     regla: regla("por_confirmar", `${otros.join(", ")} no ${otros.length === 1 ? "es" : "son"} ZOMAC ni PDET. ${SUSTENTO_NO_FOCALIZADO[opcion]}`),
+    municipios,
+  };
+}
+
+/**
+ * Con varios departamentos cada uno se revisa por aparte y manda el más grave.
+ * En Convenio basta un municipio focalizado en cualquiera, como dentro de uno solo.
+ */
+function reglaVariosTerritorios(proyecto: ProyectoElegibilidad): { regla: ReglaElegibilidad; municipios: MunicipioElegible[] } {
+  const partes = territoriosDe(proyecto).map(({ departamento, municipios }) => ({
+    departamento,
+    ...reglaTerritorio({ ...proyecto, departamento, municipios, otrosTerritorios: [] }),
+  }));
+  const [primera] = partes;
+  if (!primera || !proyecto.modalidad || !proyecto.opcion) return reglaTerritorio(proyecto);
+
+  const municipios = partes.flatMap((p) => p.municipios.map((m) => ({ ...m, municipio: `${m.municipio} (${p.departamento})` })));
+  const ubicados = partes.every((p) => p.municipios.length > 0) && municipios.every((m) => m.veredicto !== "no_cumple");
+  if (proyecto.modalidad !== "oxi_reconstruccion" && proyecto.opcion === "convenio" && ubicados && municipios.some((m) => m.veredicto === "cumple")) {
+    const todos = municipios.every((m) => m.veredicto === "cumple");
+    const detalle = todos
+      ? "Todos los municipios son ZOMAC o PDET."
+      : "El proyecto se localiza en parte en municipios ZOMAC o PDET, como admite la opción Convenio.";
+    return { regla: { ...primera.regla, veredicto: "cumple", detalle }, municipios };
+  }
+  return {
+    regla: {
+      ...primera.regla,
+      veredicto: peorVeredicto(partes.map((p) => p.regla.veredicto)),
+      detalle: partes.map((p) => `${p.departamento}: ${p.regla.detalle}`).join(" "),
+    },
     municipios,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archivosParaLectura, buscarOpcion, camposTerminados, MAX_ARCHIVOS_LECTURA, normalizarCampo, type CampoLectura } from "./lectura-expediente";
+import { archivosParaLectura, buscarOpcion, camposTerminados, MAX_ARCHIVOS_LECTURA, normalizarCampo, territoriosEscritos, type CampoLectura } from "./lectura-expediente";
 
 const sinDepartamento = { departamento: null };
 
@@ -132,5 +132,36 @@ describe("archivosParaLectura", () => {
   it("sin fecha, toma como más reciente la versión con el número mayor", () => {
     const fichas = ["1694020230214000118", "14564320230214000118", "11181920230214000118", "14212520230214000118"].map((n) => pdf(`Ficha_Viabilidad_${n}.pdf`));
     expect(archivosParaLectura(fichas).at(-1)?.nombre).toBe("Ficha_Viabilidad_1694020230214000118.pdf");
+  });
+});
+
+describe("otrosTerritorios", () => {
+  it("ubica cada municipio en su departamento y deja fuera el principal, los repetidos y las entidades nacionales", () => {
+    const valor = normalizarCampo(
+      "otrosTerritorios",
+      [
+        { departamento: "RISARALDA", municipios: ["Mistrató"], entidad: null },
+        { departamento: "caldas", municipios: ["palestina", "Salento"], entidad: "Institución Educativa Monseñor Alfonso de los Ríos" },
+        { departamento: "Quindio", municipios: ["Salento"], entidad: "Agencia de Renovación del Territorio" },
+        { departamento: "Caldas", municipios: [], entidad: null },
+      ],
+      { departamento: "Risaralda" },
+    );
+    expect(valor).toEqual([
+      { departamento: "Caldas", municipios: ["Palestina"], entidad: "Institución Educativa Monseñor Alfonso de los Ríos" },
+      { departamento: "Quindío", municipios: ["Salento"], entidad: null },
+    ]);
+  });
+
+  it("sin departamento principal no hay otros", () => {
+    expect(normalizarCampo("otrosTerritorios", [{ departamento: "Caldas" }], sinDepartamento)).toBeNull();
+  });
+
+  it("lee los que escribe Hugo en la conversación, uno por línea", () => {
+    const escritos = territoriosEscritos("Caldas | Palestina, Manizales | Gobernación de Caldas\nQuindío | Salento |");
+    expect(normalizarCampo("otrosTerritorios", escritos, { departamento: "Risaralda" })).toEqual([
+      { departamento: "Caldas", municipios: ["Palestina", "Manizales"], entidad: "Gobernación de Caldas" },
+      { departamento: "Quindío", municipios: ["Salento"], entidad: null },
+    ]);
   });
 });

@@ -27,6 +27,7 @@ export async function obtenerCartera() {
       origen: true,
       formuladoPor: true,
       municipios: true,
+      otrosTerritorios: true,
       departamento: true,
       estado: true,
       modalidad: true,

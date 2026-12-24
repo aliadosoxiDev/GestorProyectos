@@ -1,7 +1,7 @@
 import { channel } from "inngest/realtime";
 import { z } from "zod";
 import { ORIGENES } from "@/features/catalogos/origenes";
-import { CAMPOS_LECTURA, normalizarCampo, type CampoLectura, type ValorLectura } from "./lectura-expediente";
+import { CAMPOS_LECTURA, normalizarCampo, territoriosEscritos, type CampoLectura, type ValorLectura } from "./lectura-expediente";
 
 export const mensajeSchema = z.object({
   autor: z.enum(["hugo", "usuario"]),
@@ -135,7 +135,8 @@ export function aplicarCambios(
       ? { valor: descripcion, sugerido: false }
       : cambios.find((c) => c.campo === campo);
     if (!cambio) continue;
-    const entrada = campo === "municipios" ? cambio.valor.split(",") : cambio.valor;
+    const entrada =
+      campo === "municipios" ? cambio.valor.split(",") : campo === "otrosTerritorios" ? territoriosEscritos(cambio.valor) : cambio.valor;
     const valor = normalizarCampo(campo, entrada, { departamento: departamento() });
     if (valor) aplicar(campo, valor, cambio.sugerido ? "Sugerencia de Hugo" : "Tu respuesta");
   }

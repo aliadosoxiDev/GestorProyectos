@@ -1,6 +1,15 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { colorProyecto, estadoProyecto, faseProyecto, lineaInversion, modalidad, opcionVinculacion, origenProyecto, tipoIntervencion } from "./enums";
+
+/** Un departamento que cubre el proyecto, con sus municipios y la entidad que recibe allí. */
+export type TerritorioProyecto = {
+  departamento: string;
+  /** Vacío si cubre todo el departamento o aún no se sabe. */
+  municipios: string[];
+  /** Gobernación, alcaldía, institución educativa... Null solo en ideación. */
+  entidad: string | null;
+};
 
 export const proyectos = pgTable(
   "proyectos",
@@ -20,6 +29,12 @@ export const proyectos = pgTable(
     departamento: text("departamento"),
     /** Municipios que cubre, todos del departamento. Vacío si el proyecto es de todo el departamento o no se eligió. */
     municipios: text("municipios").array().notNull().default([]),
+    /**
+     * Los demás departamentos, si cubre más de uno. El principal sigue en
+     * `departamento`, `municipios` y `entidad`. Para leerlos todos,
+     * `territoriosDe` (`features/catalogos/territorios.ts`).
+     */
+    otrosTerritorios: jsonb("otros_territorios").$type<TerritorioProyecto[]>().notNull().default([]),
     /**
      * Modalidad, opción y fase eligen el catálogo de requisitos (ver `catalogoDe`).
      * Null solo en ideación: la clasificación normativa se define al pasar a

@@ -9,6 +9,7 @@ import { listarCertificados } from "@/features/certificados/data/listar-certific
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
 import { SeccionEtapa } from "@/components/layout/seccion-etapa";
+import { AvisoVariosDepartamentos } from "@/features/proyectos/components/aviso-varios-departamentos";
 import { requireUser } from "@/lib/auth";
 
 export const metadata = { title: "Certificados" };
@@ -35,6 +36,7 @@ async function Certificados({ params }: { params: PageProps<"/proyectos/[id]/cer
       titulo="Certificados de la entidad territorial"
       descripcion="Los que firman la gobernación, sus secretarías, los alcaldes y las autoridades étnicas para radicar ante la ART, con el anexo y las solicitudes de cotización. Hugo los redacta con el expediente, sin importar la etapa, y los deja en él."
     >
+      <AvisoVariosDepartamentos proyecto={proyecto} que="Los certificados cubren" />
       {proyecto.enIdeacion ? (
         <ModalidadCertificados
           key={JSON.stringify([id, proyecto.registrada, proyecto.modalidad])}

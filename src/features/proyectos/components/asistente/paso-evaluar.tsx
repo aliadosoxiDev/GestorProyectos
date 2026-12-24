@@ -1,6 +1,6 @@
 import { FileCheck2, Loader2, Sparkles } from "lucide-react";
 import { IconoDrive } from "@/features/expediente/components/icono-drive";
-import { textoMunicipios } from "@/features/catalogos/divipola";
+import { textoCobertura, textoEntidades } from "@/features/catalogos/territorios";
 import { columnaDe } from "../../domain/estados";
 import { FASES_PROYECTO } from "@/features/catalogos/fases";
 import { NOMBRES_LINEA_INVERSION } from "@/features/catalogos/lineas-inversion";
@@ -46,9 +46,8 @@ export function PasoEvaluar({
         <div>
           <p className="text-base font-semibold text-slate-900 dark:text-slate-100">{datos.nombre}</p>
           <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-            <span>{datos.entidad}</span>
-            {textoMunicipios(datos.departamento, datos.municipios) && <span>{textoMunicipios(datos.departamento, datos.municipios)}</span>}
-            {datos.departamento && <span>{datos.departamento}</span>}
+            <span>{textoEntidades(datos)}</span>
+            {textoCobertura(datos) && <span>{textoCobertura(datos)}</span>}
             {datos.bpin?.trim() && <span>BPIN {datos.bpin.trim()}</span>}
           </p>
         </div>

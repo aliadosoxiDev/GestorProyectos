@@ -1,4 +1,6 @@
 import "server-only";
+import { cubreVariosDepartamentos } from "@/features/catalogos/territorios";
+import { lineasTerritorios } from "@/features/proyectos/domain/identidad";
 import { tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { Veredicto } from "@/db/schema";
@@ -67,6 +69,12 @@ function resultadoEvaluacion(p: ProyectoCartera): string {
   return `Última evaluación (${estado}, ${fecha(evaluacion.createdAt)}): cumplen ${n("cumple")} de ${evaluables} requisitos, ${n("parcial")} parciales, ${n("no_cumple")} no cumplen, ${n("no_aplica")} no aplican.`;
 }
 
+/** Quién recibe el proyecto y dónde. Con varios departamentos, cada uno con su entidad. */
+function beneficiaria(p: ProyectoCartera): string {
+  if (cubreVariosDepartamentos(p)) return lineasTerritorios(p).join("\n  ");
+  return `Beneficiaria: ${p.entidad ?? "aún no definida"}${ubicacion(p)}`;
+}
+
 function ubicacion(p: ProyectoCartera): string {
   const municipios =
     p.municipios.length === 0 ? "" : p.municipios.length === 1 ? `. Municipio: ${p.municipios[0]}` : `. Municipios (${p.municipios.length}): ${p.municipios.join(", ")}`;
@@ -93,7 +101,7 @@ function lineaDeProyecto(p: ProyectoCartera, hoy: Date): string {
       : `Documentos (${p.documentos.length}, el más reciente primero): ${nombres.join(", ")}${resto > 0 ? ` y ${resto} más (la lista completa con consultarProyecto)` : ""}.`;
   return [
     `- ${p.nombre}${p.bpin ? ` (BPIN ${p.bpin})` : " (sin BPIN, nombre tentativo)"}`,
-    `  Beneficiaria: ${p.entidad ?? "aún no definida"}${ubicacion(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
+    `  ${beneficiaria(p)}. Contribuyente: ${p.contribuyente ?? "aún no definido"}.${textoOrigen(p.origen, p.formuladoPor) ? ` Origen: ${textoOrigen(p.origen, p.formuladoPor)}.` : ""}`,
     `  Estado: ${estadoConEtapa(p.estado)}. ${p.modalidad && p.opcion && p.fase ? `Modalidad: ${MODALIDADES_PROYECTO[p.modalidad].nombre}, ${OPCIONES_VINCULACION[p.opcion].nombre}, ${FASES_PROYECTO[p.fase].nombre.toLowerCase()}.` : "Clasificación normativa aún sin definir."}${p.lineaInversion ? ` Línea de inversión: ${NOMBRES_LINEA_INVERSION[p.lineaInversion]}.` : ""}`,
     `  Creado ${fecha(p.createdAt)}, última actualización ${fecha(p.updatedAt)}.${radicacion(p, hoy)}`,
     `  ${documentos}`,

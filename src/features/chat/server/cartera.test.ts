@@ -34,6 +34,7 @@ function proyecto(datos: Partial<ProyectoCartera> = {}): ProyectoCartera {
     origen: null,
     formuladoPor: null,
     municipios: ["Dosquebradas"],
+    otrosTerritorios: [],
     departamento: "Risaralda",
     estado: "en_revision",
     modalidad: "oxi_tradicional",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TerritorioProyecto } from "@/db/schema";
 import { borradorVencido, DIAS_BORRADOR } from "../../domain/borradores";
 import { mensajeSchema, type Mensaje } from "../../entrevista";
 import { archivoLeidoSchema, camposProyectoSchema } from "../../schemas";
@@ -16,19 +17,27 @@ export type Borrador = {
   otraEntidad: boolean;
 };
 
+const territorios = z.array(z.object({ departamento: z.string(), municipios: z.array(z.string()), entidad: z.string().nullable() }));
+
 // Se valida sin transformar los campos opcionales vacíos en null. Todo
 // proyecto se crea en ideación: un borrador de cuando se elegía la etapa
 // vuelve a ella.
 const esquema = z.object({
   modo: z.enum(["idea", "expediente", "manual"]),
   datos: z.custom<DatosAsistente>((entrada) => {
-    const datos = z.record(z.string(), z.union([z.string(), z.array(z.string())])).safeParse(entrada).data;
+    const datos = z.record(z.string(), z.union([z.string(), z.array(z.string()), territorios])).safeParse(entrada).data;
     return datos && Array.isArray(datos.municipios) &&
     Object.entries(camposProyectoSchema.shape).every(([campo, tipo]) => {
       const valor = datos[campo];
+      // Falta en los borradores de cuando un proyecto cubría un solo departamento.
+      if (campo === "otrosTerritorios") return valor === undefined || territorios.safeParse(valor).success;
       return campo === "municipios" || typeof valor === "string" && (campo === "estado" || campo === "nombre" || campo === "entidad" || campo === "bpin" || valor === "" || tipo.safeParse(valor).success);
     });
-  }).transform((datos): DatosAsistente => ({ ...datos, estado: "ideacion" })),
+  }).transform((datos): DatosAsistente => ({
+    ...datos,
+    otrosTerritorios: (datos.otrosTerritorios as TerritorioProyecto[] | undefined) ?? [],
+    estado: "ideacion",
+  })),
   mensajes: z.array(mensajeSchema),
   marcas: z.record(z.string(), z.string()),
   archivos: z.array(archivoLeidoSchema),

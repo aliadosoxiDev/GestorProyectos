@@ -187,7 +187,7 @@ describe("paquete de certificados contra Postgres", () => {
       idea: null,
       presupuesto: null,
     });
-    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ registrada: proyecto.modalidad, enIdeacion: proyecto.estado === "ideacion", modalidad: proyecto.modalidad, municipios: proyecto.municipios, documentos: 0 });
+    expect(await obtenerProyectoCertificados(proyecto.id)).toEqual({ registrada: proyecto.modalidad, enIdeacion: proyecto.estado === "ideacion", modalidad: proyecto.modalidad, municipios: proyecto.municipios, departamento: proyecto.departamento, otrosTerritorios: [], documentos: 0 });
     expect(await obtenerProyectoCertificados(crypto.randomUUID())).toBeUndefined();
   });
 

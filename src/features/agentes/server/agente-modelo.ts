@@ -1,4 +1,5 @@
 import "server-only";
+import { municipiosDelProyecto } from "@/features/catalogos/territorios";
 import { randomUUID } from "node:crypto";
 import { tool } from "ai";
 import { z } from "zod";
@@ -46,7 +47,7 @@ const MAX_OPERACIONES = 25;
 async function coherenciaDe(modelo: ModeloMga, contexto: ContextoFase) {
   const catalogo = await obtenerProductosDnp(codigosDnp(modelo));
   return revisarCoherencia(modelo, {
-    municipios: contexto.proyecto.municipios,
+    municipios: municipiosDelProyecto(contexto.proyecto),
     presupuesto: contexto.presupuesto?.presupuesto ?? null,
     catalogo,
   });
