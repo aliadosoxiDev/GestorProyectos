@@ -3,13 +3,13 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parrafosDocx } from "@/lib/documentos/docx";
 import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
-import { descargarDocumento, subirArchivo } from "@/lib/storage";
+import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
 import { archivoHugo, enlaceDocumento, rutaArchivo } from "../documentos";
 import { docxHugo, trozosTexto } from "./docx-hugo";
 import { aplicarEdicion, documentosDelTurno, fuenteDocumento } from "./generar-documento";
 
-vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn() }));
+vi.mock("@/lib/storage", () => ({ subirArchivo: vi.fn(), descargarDocumento: vi.fn(), crearUrlDeDescarga: vi.fn() }));
 vi.mock("../data/listar-imagenes-expediente", () => ({ listarImagenesExpediente: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/env", () => ({ env: { LATEX_URL: "http://localhost:8891", LATEX_TOKEN: "prueba" } }));
 
@@ -41,6 +41,27 @@ const contenido = {
 };
 
 const conInstitucionales = async () => ({ logos: await leerLogosInstitucionales(), imagenes: new Map() });
+
+describe("entregarArchivo", () => {
+  const archivo = "71b07766-9dfe-4a36-a4ed-6bcac71d2baf-simulador.xlsm";
+  const pedir = async (turno: ReturnType<typeof documentosDelTurno>, nombre: string) =>
+    turno.entregarArchivo.execute!({ archivo: nombre }, { toolCallId: "1", messages: [], context: {} });
+
+  it("vuelve a ofrecer un archivo del proyecto que todavía existe", async () => {
+    vi.mocked(crearUrlDeDescarga).mockResolvedValueOnce("https://firma");
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    expect(await pedir(turno, archivo)).toMatchObject({ ok: true });
+    expect(turno.conDescargas("Aquí va.")).toBe(`Aquí va.\n\n[Descargar simulador.xlsm](/api/documentos-hugo/${PROYECTO}/${archivo})`);
+  });
+
+  it("no ofrece uno inventado ni uno que ya no está", async () => {
+    vi.mocked(crearUrlDeDescarga).mockRejectedValueOnce(new Error("no existe"));
+    const turno = documentosDelTurno({ proyectoId: PROYECTO });
+    expect(await pedir(turno, archivo)).toHaveProperty("error");
+    expect(await pedir(turno, "simulador.xlsm")).toHaveProperty("error");
+    expect(turno.hayDescargas()).toBe(false);
+  });
+});
 
 describe("documentos del turno", () => {
   it("escapa el contenido en LaTeX, conserva los párrafos e incluye membrete, ficha, nota y tablas", async () => {

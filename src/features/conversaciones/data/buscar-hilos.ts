@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { hilos, mensajesFase, mensajesHilo, type FaseHilo } from "@/db/schema";
 import { MAX_MENSAJES_RELEIDOS } from "@/features/conversaciones/conversacion";
 import { tituloVisible } from "@/features/conversaciones/hilos";
+import { mensajeEncontrado } from "@/features/conversaciones/hallazgo-hilo";
+import { formatoFechaHoraCorta } from "@/lib/formato";
 import { etapaDeMensajeFase } from "./etapa-mensaje";
 
 type Tabla = typeof mensajesFase | typeof mensajesHilo;
@@ -27,12 +29,17 @@ export async function buscarHilos(proyectoId: string, hiloActual: string, consul
     return db.select({
       fase: tabla === mensajesFase ? etapaDeMensajeFase : sql<FaseHilo>`'ideacion'`,
       titulo: hilos.titulo, principal: hilos.principal, hiloId: hilos.id, fecha: tabla.createdAt, de: tabla.de,
-      fragmento: sql<string>`substring(${tabla.texto} from greatest(1, ${posicion} - 250) for 800)`,
+      texto: tabla.texto,
     }).from(tabla).innerJoin(hilos, eq(tabla.hiloId, hilos.id))
       .where(and(eq(hilos.proyectoId, proyectoId), or(ne(hilos.id, hiloActual), desde ? lt(tabla.createdAt, desde) : undefined), sql`${posicion} > 0`))
       .orderBy(desc(tabla.createdAt)).limit(8);
   };
   const grupos = await Promise.all([buscar(mensajesHilo), buscar(mensajesFase)]);
   return grupos.flat().sort((a, b) => b.fecha.getTime() - a.fecha.getTime()).slice(0, 8)
-    .map(({ principal, ...r }) => ({ ...r, titulo: tituloVisible({ titulo: r.titulo, principal }) }));
+    .map(({ principal, titulo, texto, fecha, ...r }) => ({
+      ...r,
+      chat: tituloVisible({ titulo, principal }),
+      fecha: `${formatoFechaHoraCorta(fecha)} (hora de Colombia)`,
+      ...mensajeEncontrado(texto, consulta),
+    }));
 }

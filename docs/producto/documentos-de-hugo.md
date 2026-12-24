@@ -12,6 +12,7 @@ documentos en PDF (LaTeX) o Word (OOXML directo) cuando el equipo los pide. El c
 | `generarDocumento` | Arma el documento en uno o los dos formatos con el mismo contenido |
 | `editarDocumento` | Cambia un documento ya generado: Hugo solo escribe lo que cambia y sale un archivo nuevo |
 | `leerDocumentoGenerado` | Devuelve el contenido guardado, con las secciones numeradas, para cambiarlo con precisión |
+| `entregarArchivo` | Vuelve a ofrecer la descarga de un archivo de cualquier chat del proyecto, si todavía existe. Solo en los chats de un proyecto |
 
 Cada llamada guarda junto a los archivos un `.json` con el documento como lo escribió Hugo
 (`rutaFuente` en `features/conversaciones/documentos.ts`). Los formatos de una misma llamada

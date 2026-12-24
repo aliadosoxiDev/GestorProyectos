@@ -62,9 +62,11 @@ simultánea. Las instrucciones solo las cambia el equipo. Prevalecen la ficha y 
 
 Para consultar discusiones anteriores se le puede pedir a Hugo «Busca en los chats qué acordamos
 sobre población rural». La herramienta `buscarHilos` busca texto literal sin distinguir mayúsculas
-y trae hasta ocho fragmentos recientes de otros hilos del mismo proyecto, incluso anteriores a la
+y trae hasta ocho mensajes recientes de otros hilos del mismo proyecto, incluso anteriores a la
 primera actualización del resumen. Del hilo abierto trae solo lo anterior a los 40 mensajes que Hugo ya
-relee completos (`MAX_MENSAJES_RELEIDOS`). Vaciar el resumen conserva los mensajes. Las consultas
+relee completos (`MAX_MENSAJES_RELEIDOS`). Cada mensaje va entero hasta 3.000 caracteres, con el nombre del
+chat, la fecha en hora de Colombia y los archivos que entregó, que Hugo puede volver a ofrecer con
+`entregarArchivo` (`features/conversaciones/hallazgo-hilo.ts`). Vaciar el resumen conserva los mensajes. Las consultas
 anteriores de cada persona (de cuando el proyecto tenía chat de Consultas) y el chat de cartera
 quedan fuera tanto del resumen como de la búsqueda.
 

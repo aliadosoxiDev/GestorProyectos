@@ -6,10 +6,10 @@ import { buscarImagen, dimensionesImagen, logosDelExpediente, type ImagenDocumen
 import { leerLogosInstitucionales } from "@/lib/documentos/logo-aliados";
 import { escaparLatex } from "@/lib/latex";
 import { sinRayas } from "@/lib/texto";
-import { descargarDocumento, subirArchivo } from "@/lib/storage";
+import { crearUrlDeDescarga, descargarDocumento, subirArchivo } from "@/lib/storage";
 import type { Esfuerzo } from "@/lib/esfuerzos";
 import { listarImagenesExpediente } from "../data/listar-imagenes-expediente";
-import { archivoMencionado, descargasDelTurno, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
+import { archivoHugo, archivoMencionado, descargasDelTurno, nombreVisible, rutaArchivo, rutaFuente, type ArchivoHugo } from "../documentos";
 import {
   archivoDeLogo,
   docxHugo,
@@ -598,12 +598,29 @@ function limpiarDocumento(doc: FuenteGuardada): FuenteGuardada {
     },
   });
 
+  const entregarArchivo = tool({
+    description:
+      "Vuelve a entregar un archivo que ya generaste en cualquier chat del proyecto, sin rehacerlo: la descarga sale bajo tu respuesta. " +
+      "Úsala con un nombre de `archivos` de buscarHilos o de un enlace de descarga de este chat.",
+    inputSchema: z.object({ archivo: z.string().trim().min(1).describe("El nombre exacto del archivo, con su identificador al comienzo.") }),
+    execute: async ({ archivo }) => {
+      const datos = archivoHugo.safeParse({ carpeta, archivo: archivo.split("/").at(-1) });
+      if (!datos.success) return { error: "No reconozco ese archivo. Usa el nombre exacto que devuelve buscarHilos." };
+      // La firma falla si el archivo no está: así no se ofrece una descarga inventada.
+      const existe = await crearUrlDeDescarga(rutaArchivo(datos.data, usuarioId), nombreVisible(datos.data.archivo)).then(() => true, () => false);
+      if (!existe) return { error: "Ese archivo ya no está disponible en el proyecto. Ofrece generarlo de nuevo." };
+      descargas.agregar([datos.data]);
+      return { ok: true, aviso: "La descarga queda bajo tu respuesta. No escribas el enlace." };
+    },
+  });
+
   return {
     generarDocumento,
+    entregarArchivo,
     editarDocumento,
     leerDocumentoGenerado,
-    /** Las tres herramientas de documentos, para sumarlas al turno. */
-    herramientas: { generarDocumento, editarDocumento, leerDocumentoGenerado },
+    /** Las herramientas de documentos, para sumarlas al turno. Entregar uno de antes solo aplica a los chats de un proyecto, que se pueden buscar. */
+    herramientas: { generarDocumento, editarDocumento, leerDocumentoGenerado, ...("proyectoId" in destino ? { entregarArchivo } : {}) },
     hayDescargas: descargas.hay,
     /** Para otra herramienta del turno que entrega archivos (ejecutarCodigo). */
     agregarDescargas: descargas.agregar,

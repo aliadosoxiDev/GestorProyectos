@@ -76,7 +76,7 @@ describe("un chat que sigue de Ideación a las otras etapas, contra Postgres", (
     await db.insert(mensajesFase).values(filas(39, 200));
     expect(await buscarHilos(proyectoId, hiloId, "rural")).toEqual([]);
     await db.insert(mensajesFase).values(filas(1, 100));
-    expect(await buscarHilos(proyectoId, hiloId, "rural")).toMatchObject([{ fase: "ideacion", fragmento: "Meta rural del 50%" }]);
+    expect(await buscarHilos(proyectoId, hiloId, "rural")).toMatchObject([{ fase: "ideacion", mensaje: "Meta rural del 50%" }]);
     expect(await db.select().from(mensajesHilo)).toHaveLength(1);
   });
 });
