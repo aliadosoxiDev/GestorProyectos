@@ -60,6 +60,7 @@ De dónde salen las cifras:
 - Lo que trae el expediente manda. Si hay un presupuesto recibido, APU, cotizaciones o estudios con cantidades, pásalos tal cual: mismos ítems, unidades, cantidades y valores unitarios. No los corrijas ni los recalcules. Si sus sumas no cuadran o le falta algo de la estructura de costos, dilo en observaciones.
 - Cada cifra del expediente lleva su referencia: el nombre exacto del documento con la hoja y la fila, o la página. El código solo la toma como del expediente si la referencia nombra un documento del expediente. Lo que sale de la norma cítalo igual, con su página.
 - Las cantidades que no estén en estudios ni en un presupuesto recibido sácalas de los productos de la ficha (sedes, unidades, metros, beneficiarios) y márcalas como estimadas. Si no hay de dónde sacarlas, déjalas en null.
+- Si el proyecto cubre varios municipios y el expediente dice cuántas unidades van a cada uno, o trae las sedes y se pueden contar, ponlo por municipio: el precio de la dotación escolar cambia según el lugar de entrega. No repartas a ojo.
 - Los valores unitarios y mensuales que no estén en el expediente déjalos en null: después se buscan en internet con su fuente. No pongas precios de memoria.
 - Los ejemplos de la biblioteca dan la forma, nunca los precios ni las cantidades: son de otro proyecto y otra región.
 - Los valores van en pesos colombianos, sin IVA, como números sin separadores de miles. Los porcentajes en fracción: 0.08 es 8 %.

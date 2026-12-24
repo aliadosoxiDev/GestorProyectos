@@ -3,11 +3,13 @@ import { propagateAttributes } from "@langfuse/tracing";
 import { generateText, isStepCount, Output, type ModelMessage } from "ai";
 import { z } from "zod";
 import { referenciasMercado } from "./referencias-mercado";
+import { ACUERDO_MARCO, codigoDelTexto } from "@/lib/ai/herramientas/acuerdos-marco";
 import { cotejarPrecios } from "./cotejar-precios";
 import type { Proyecto } from "@/db/schema";
 import { lineasIdentidad } from "@/features/proyectos/domain/identidad";
 import { busquedaWeb, modelo, opcionesAnthropic } from "@/lib/ai/models";
-import { preciosEncontradosSchema, type PrecioPendiente, type PreciosEncontrados } from "../domain/propuesta";
+import { claveUrl } from "@/lib/url";
+import { preciosEncontradosSchema, type PrecioBuscado, type PrecioPendiente } from "../domain/propuesta";
 
 const preciosConEvidencia = preciosEncontradosSchema.extend({
   precios: z.array(preciosEncontradosSchema.shape.precios.element.extend({
@@ -33,7 +35,7 @@ const INSTRUCCIONES = `Eres el analista de precios de Aliados Oxi, firma que est
 Te dan una lista de ítems de un presupuesto y de cargos de los equipos de gerencia e interventoría que no tienen precio. Busca en internet un precio para cada uno, en pesos colombianos y lo más cercano posible al territorio del proyecto.
 
 Dónde buscar, en este orden:
-- Para dotación escolar (mobiliario, ambientes como aulas, laboratorios o bibliotecas, residencias, menaje y equipos de cocina, mobiliario administrativo o de enfermería) consulta consultar_acuerdo_marco con el municipio del proyecto antes que cualquier otra fuente. Toma la mediana de la fila Todas las ofertas del municipio o, si solo hay una región, la de esa región. Esos precios no incluyen IVA y su fecha es la de actualización del catálogo. Compara la composición del ítem del catálogo con la partida: un ambiente completo no es un mueble suelto.
+- Para dotación escolar (mobiliario, ambientes como aulas, laboratorios o bibliotecas, residencias, menaje y equipos de cocina, mobiliario administrativo o de enfermería) consulta consultar_acuerdo_marco con el municipio del proyecto antes que cualquier otra fuente. Toma la mediana de la fila Todas las ofertas del municipio o, si solo hay una región, la de esa región. Esos precios no incluyen IVA y su fecha es la de actualización del catálogo. Compara la composición del ítem del catálogo con la partida: un ambiente completo no es un mueble suelto. Ese precio es la referencia: después el código cotiza el pedido completo en el simulador con el ítem que elegiste, así que lo importante es acertar el ítem.
 - Para obra (preliminares, excavaciones, concretos, mampostería, acabados, cubiertas, hidrosanitarios, vías, drenajes, redes e instalaciones eléctricas) consulta consultar_precios_unitarios con el municipio del proyecto antes de buscar en internet. Si su departamento no tiene listado, úsalo como referencia regional con el departamento vecino que sí tenga. Compara la descripción y la unidad del ítem con la partida y revisa el análisis: son costo directo sin AIU ni transporte de materiales, con la vigencia que indica el listado. Entrégalos como sin IVA: el valor del APU va tal cual al presupuesto.
 - Otros listados oficiales de precios unitarios de la gobernación o del municipio, y los del INVÍAS o del sector.
 - Acuerdos marco y la Tienda Virtual del Estado Colombiano (Colombia Compra Eficiente) y procesos parecidos en SECOP.
@@ -60,7 +62,7 @@ const PEDIDO_PRECIOS =
   "Terminaste de buscar. Copia en evidencia el identificador E- sin corchetes del fragmento con el valor. Entrega los precios que encontraste: hasta cinco por ítem o cargo, la mejor referencia primero, con el id tal como venía en la lista, el valor como lo trae la página, si incluye IVA, la URL exacta y la fecha si la hay. Deja fuera lo que no encontraste con una página de tus búsquedas.";
 
 export type PreciosBuscados = {
-  precios: PreciosEncontrados["precios"];
+  precios: PrecioBuscado[];
   /** Páginas que trajo la búsqueda. Un precio con otra URL no se acepta. */
   fuentes: string[];
   observacionesMercado: string[];
@@ -141,6 +143,13 @@ export async function buscarPrecios(proyecto: Proyecto, pendientes: PrecioPendie
 
     const cotejados = cotejarPrecios(salida.output.precios, web.registro.lecturas, nativas);
     const { precios, observaciones } = referenciasMercado(pendientes, cotejados);
-    return { precios, observacionesMercado: observaciones, fuentes: [...fuentes], busquedas, usage };
+    // El ítem del acuerdo marco sale del fragmento que se citó: con él se cotiza después en el simulador.
+    const conCodigo = precios.map((p) => {
+      if (claveUrl(p.url) !== claveUrl(ACUERDO_MARCO.catalogo)) return p;
+      const fragmento = web.registro.lecturas.get(ACUERDO_MARCO.catalogo)?.find((f) => f.evidencia === p.evidencia);
+      const codigoAcuerdo = fragmento && codigoDelTexto(fragmento.texto);
+      return codigoAcuerdo ? { ...p, codigoAcuerdo } : p;
+    });
+    return { precios: conCodigo, observacionesMercado: observaciones, fuentes: [...fuentes], busquedas, usage };
   });
 }

@@ -14,6 +14,12 @@ import type { DocumentoWeb } from "./lectura-web";
 type Item = (typeof acuerdo.items)[number];
 type Tramo = { region: string; zona: number };
 
+/** De dónde salen los precios y de cuándo son. */
+export const ACUERDO_MARCO = { catalogo: acuerdo.catalogo, actualizacion: acuerdo.actualizacion };
+
+/** El código del ítem que describe un documento de `consultarAcuerdoMarco`. */
+export const codigoDelTexto = (documento: string) => documento.match(/Ítem (\d{3}) /)?.[1];
+
 const MAX_ITEMS = 6;
 const BOGOTA = "Bogotá, D.C.";
 const vacias = new Set(["de", "del", "la", "el", "los", "las", "y", "para", "en", "con", "a", "o", "x"]);

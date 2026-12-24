@@ -22,6 +22,9 @@ import { completarMeses, cronogramaDePropuesta } from "@/features/presupuesto/do
 import { cronogramaSchema, presupuestoSchema } from "@/features/presupuesto/schemas";
 import { proponerCronograma, proponerPresupuesto } from "@/features/presupuesto/server/agente-presupuestador";
 import { buscarPrecios, PRECIOS_POR_LOTE } from "@/features/presupuesto/server/buscar-precios";
+import { cotizarAcuerdoMarco } from "@/features/presupuesto/server/cotizar-acuerdo-marco";
+import { obtenerModeloMga } from "@/features/mga/data/obtener-modelo-mga";
+import { ACUERDO_MARCO } from "@/lib/ai/herramientas/acuerdos-marco";
 import { ExpedienteDemasiadoGrandeError } from "@/lib/ai/partes-documento";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { inngest } from "../client";
@@ -35,7 +38,8 @@ const INTENTOS_GUARDADO = 3;
  *   expediente y ficha → partidas con lo que trae el expediente → a la par,
  *   el cronograma con los componentes y los precios que faltan buscados en
  *   internet, por lotes → meses de gerencia, interventoría y fiducia desde el
- *   cronograma → guardado sin pisar lo que escribió el equipo.
+ *   cronograma → la dotación escolar cotizada con la cuenta del simulador de
+ *   Colombia Compra → guardado sin pisar lo que escribió el equipo.
  *
  * Las cuentas no las hace el modelo: el presupuesto solo guarda insumos y
  * `features/presupuesto/domain/calculo.ts` saca los totales.
@@ -77,9 +81,12 @@ export const armarPresupuestoFn = inngest.createFunction(
             fecha,
             nuevoId: randomUUID,
           }),
+          // Los del acuerdo marco de antes de cotizar con el simulador no guardaron su ítem: se buscan otra vez.
+          (p) => !p.codigoAcuerdo && !!p.fuentePrecio?.referencia?.startsWith(ACUERDO_MARCO.catalogo),
         );
         return {
           presupuesto,
+          lugar: { departamento: insumos.proyecto.departamento, municipios: insumos.proyecto.municipios },
           fecha,
           observaciones: resultado.propuesta.observaciones,
           modelo: resultado.modelo,
@@ -161,23 +168,27 @@ export const armarPresupuestoFn = inngest.createFunction(
         modelo: propuesto.modelo,
         tokensEntrada: usos.reduce((t, u) => t + u.entrada, 0),
         tokensSalida: usos.reduce((t, u) => t + u.salida, 0),
-        observaciones,
         documentosOmitidos: propuesto.omitidos,
       };
+      const sitios = (await obtenerModeloMga(proyectoId))?.modelo?.sitios ?? [];
+      const lugar = { ...propuesto.lugar, municipioDeSitio: new Map(sitios.map((s) => [s.id, s.municipio])) };
       // Si el equipo guardó mientras Hugo trabajaba, se vuelve a leer y se respeta su cambio.
       for (let intento = 0; intento < INTENTOS_GUARDADO; intento++) {
         const actual = await obtenerPresupuesto(proyectoId);
         // Los meses vacíos se llenan con el cronograma que queda, con lo que el equipo haya cambiado.
         const cronograma = conservarCronogramaDelEquipo(actual?.cronograma ?? null, cronogramaValido);
         const nuevo = completarMeses(valido, cronograma);
+        // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
+        const conservado = actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo;
+        // El simulador va al final: el proveedor depende de todo el pedido, con las cantidades que dejó el equipo.
+        const cotizado = cotizarAcuerdoMarco(conservado, lugar);
         const guardado = await guardarPresupuesto({
           proyectoId,
-          // Lo del equipo se queda, y los estimados que pidió, solo donde la corrida dejó el vacío.
-          presupuesto: actual?.presupuesto ? conservarEstimados(actual.presupuesto, conservarEdicionesDelEquipo(actual.presupuesto, nuevo)) : nuevo,
+          presupuesto: cotizado.presupuesto,
           cronograma,
           version: actual?.version ?? 0,
           editadoPor: null,
-          corrida,
+          corrida: { ...corrida, observaciones: [...observaciones, ...cotizado.observaciones] },
         });
         if (guardado.guardado) {
           return { version: guardado.version, pendientes: pendientes.length, buscados: buscados.reduce((t, b) => t + (b?.busquedas ?? 0), 0) };

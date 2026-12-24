@@ -33,6 +33,8 @@ export const partidaSchema = z.object({
   cantidad: valor.nullable(),
   cantidadEstimada: z.boolean(),
   distribucion: distribucionSchema.optional(),
+  porMunicipio: z.array(z.object({ municipio: texto, cantidad: valor.positive() })).optional(),
+  codigoAcuerdo: z.string().regex(/^\d{3}$/).optional(),
   fuentePrecio: fuenteCifraSchema.nullable(),
   fuenteCantidad: fuenteCifraSchema.nullable(),
 });

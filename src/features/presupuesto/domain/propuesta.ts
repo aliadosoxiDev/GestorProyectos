@@ -43,6 +43,10 @@ const partidaPropuestaSchema = z.object({
     .boolean()
     .describe("true si la cantidad sale de los productos de la ficha o de un supuesto tuyo, y no de estudios, diseños ni un presupuesto recibido."),
   referenciaCantidad: referencia("la cantidad"),
+  porMunicipio: z
+    .array(z.object({ municipio: z.string(), cantidad: z.number() }))
+    .nullable()
+    .describe("Cuántas unidades van a cada municipio, si el expediente lo dice o se puede contar por sede. Deben sumar la cantidad. null si no se sabe: no repartas a ojo."),
   valorUnitario: z
     .number()
     .nullable()
@@ -123,6 +127,9 @@ export const preciosEncontradosSchema = z.object({
 });
 
 export type PreciosEncontrados = z.infer<typeof preciosEncontradosSchema>;
+
+/** Un precio ya cotejado. El código del acuerdo marco lo pone el código, no el modelo. */
+export type PrecioBuscado = PreciosEncontrados["precios"][number] & { codigoAcuerdo?: string };
 
 /* -------------------------------------------------------------------------- */
 /*                          De la propuesta al presupuesto                    */
@@ -239,6 +246,9 @@ export function presupuestoDePropuesta(
       nombre: c.nombre.trim() || "Sin nombre",
       partidas: c.partidas.map((p): PartidaPresupuesto => {
         const cantidad = noNegativo(p.cantidad);
+        const porMunicipio = (p.porMunicipio ?? [])
+          .map((m) => ({ municipio: m.municipio.trim(), cantidad: m.cantidad }))
+          .filter((m) => m.municipio && Number.isFinite(m.cantidad) && m.cantidad > 0);
         const conDocumento = !p.cantidadEstimada && ctx.delExpediente(p.referenciaCantidad);
         const valorUnitario = ctx.delExpediente(p.referenciaPrecio) ? noNegativo(p.valorUnitario) : null;
         return {
@@ -251,6 +261,7 @@ export function presupuestoDePropuesta(
           cantidad,
           cantidadEstimada: cantidad !== null && !conDocumento,
           fuentePrecio: valorUnitario === null ? null : fuenteCifra("expediente", p.referenciaPrecio, fecha),
+          ...(porMunicipio.length > 0 && { porMunicipio }),
           fuenteCantidad: cantidad === null ? null : fuenteCifra(conDocumento ? "expediente" : "calculado", p.referenciaCantidad, fecha),
         };
       }),
@@ -290,11 +301,16 @@ const calculadoConValor = (f: FuenteCifra | null, valor: number | null) => f?.or
  * Al volver a armar, un precio que Hugo ya había buscado no se busca otra
  * vez: si el elemento sigue sin precio del expediente, recupera el anterior
  * con su página y su fecha. Lo que ahora sí trae el expediente lo reemplaza.
+ * `vencido` marca los que hay que volver a buscar.
  */
-export function reutilizarPreciosCalculados(anterior: Presupuesto | null, nuevo: Presupuesto): Presupuesto {
+export function reutilizarPreciosCalculados(
+  anterior: Presupuesto | null,
+  nuevo: Presupuesto,
+  vencido: (p: PartidaPresupuesto) => boolean = () => false,
+): Presupuesto {
   if (!anterior) return nuevo;
   const partidas = new Map(
-    anterior.componentes.flatMap((c) => c.partidas.filter((p) => calculadoConValor(p.fuentePrecio, p.valorUnitario)).map((p) => [p.id, p])),
+    anterior.componentes.flatMap((c) => c.partidas.filter((p) => calculadoConValor(p.fuentePrecio, p.valorUnitario) && !vencido(p)).map((p) => [p.id, p])),
   );
   const integrantes = (equipo: EquipoCosteado | null) =>
     new Map((equipo?.integrantes ?? []).filter((i) => calculadoConValor(i.fuente, i.valorMensual)).map((i) => [i.id, i]));
@@ -315,7 +331,7 @@ export function reutilizarPreciosCalculados(anterior: Presupuesto | null, nuevo:
       partidas: c.partidas.map((p) => {
         const previa = partidas.get(p.id);
         if (p.valorUnitario !== null || !previa) return p;
-        return { ...p, valorUnitario: previa.valorUnitario, aplicaIva: previa.aplicaIva, fuentePrecio: previa.fuentePrecio };
+        return { ...p, valorUnitario: previa.valorUnitario, aplicaIva: previa.aplicaIva, fuentePrecio: previa.fuentePrecio, ...(previa.codigoAcuerdo && { codigoAcuerdo: previa.codigoAcuerdo }) };
       }),
     })),
     gerencia: recuperarEquipo(nuevo.gerencia, integrantes(anterior.gerencia)),
@@ -362,11 +378,11 @@ export function preciosPendientes(presupuesto: Presupuesto): PrecioPendiente[] {
  */
 export function aplicarPrecios(
   presupuesto: Presupuesto,
-  encontrados: PreciosEncontrados["precios"],
+  encontrados: PrecioBuscado[],
   { fecha, verificada }: { fecha: string; verificada: (url: string) => boolean },
 ): { presupuesto: Presupuesto; descartados: number } {
   const pendientes = new Set(preciosPendientes(presupuesto).map((p) => p.id));
-  const validos = new Map<string, PreciosEncontrados["precios"][number]>();
+  const validos = new Map<string, PrecioBuscado>();
   let descartados = 0;
   for (const e of encontrados) {
     if (!pendientes.has(e.id) || validos.has(e.id) || !(Number.isFinite(e.valor) && e.valor > 0) || !verificada(e.url)) {
@@ -401,7 +417,7 @@ export function aplicarPrecios(
         partidas: c.partidas.map((p) => {
           const e = validos.get(p.id);
           if (!e || p.valorUnitario !== null) return p;
-          return { ...p, valorUnitario: sinIva(e.valor, e.incluyeIva, p.aplicaIva), fuentePrecio: fuenteDe(e) };
+          return { ...p, valorUnitario: sinIva(e.valor, e.incluyeIva, p.aplicaIva), fuentePrecio: fuenteDe(e), ...(e.codigoAcuerdo && { codigoAcuerdo: e.codigoAcuerdo }) };
         }),
       })),
       gerencia: conEquipo(presupuesto.gerencia),

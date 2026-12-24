@@ -28,8 +28,8 @@ para que el equipo lo abra y Hugo lo encuentre al buscar.
 devuelve hasta seis, cada uno con un identificador de evidencia. Por cada región que llega al
 municipio da el mínimo, la mediana y el máximo, y suma una fila con **todas las ofertas del
 municipio**. Ahí un proveedor que está en su región y en la nacional cuenta una vez, con su menor
-precio. El presupuestador toma la mediana de esa fila, sin IVA, con la fecha de actualización del
-catálogo. El precio pasa el mismo cotejo de evidencia que los leídos en internet
+precio. El presupuestador toma primero la mediana de esa fila, sin IVA, con la fecha de actualización del
+catálogo, y al guardar la cambia por el precio del simulador (ver [En el presupuesto](#en-el-presupuesto)). El precio pasa el mismo cotejo de evidencia que los leídos en internet
 (`features/presupuesto/server/cotejar-precios.ts`).
 
 ## El simulador
@@ -50,7 +50,21 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 Hugo declara de dónde salen las cantidades (`origenCantidades`). Si el equipo no las dio, no las confirmó ni
 pidió tomarlas del expediente, la herramienta no cotiza y Hugo pregunta.
 
-El presupuestador sigue tomando la mediana de cada ítem, que da otra cifra.
+### En el presupuesto
+
+Al armar el presupuesto, `cotizarAcuerdoMarco` (`src/features/presupuesto/server/cotizar-acuerdo-marco.ts`)
+hace esa misma cuenta con todas las partidas del acuerdo marco:
+
+- El ítem sale del fragmento del catálogo que citó Hugo y queda en `codigoAcuerdo`. El precio es el del
+  proveedor de menor total del segmento, en la región más barata, sin estampillas.
+- Se cotiza justo antes de guardar, con las cantidades del equipo. Un precio del expediente, del equipo
+  o estimado no se toca. Si el equipo cambia una cantidad después, hay que volver a armar para cotizar
+  otra vez.
+- Las cantidades por municipio salen del reparto entre sitios o, si no hay, de lo que diga el
+  expediente (`porMunicipio`). Si el precio cambia por zona, el valor unitario es el promedio ponderado.
+- Sin ese reparto se cotiza solo en las regiones que cobran lo mismo en todos los municipios. En
+  Risaralda, Pereira, Dosquebradas y Santa Rosa de Cabal son zona 1 y los demás zona 2.
+- Lo que no se puede cotizar conserva la referencia y queda en las observaciones, con el motivo.
 
 **El archivo** (`src/lib/documentos/llenar-simulador.ts`). Sale del simulador vacío que el equipo sube a la
 Biblioteca: un `.xlsm` con «dotacion escolar» en el nombre, el más reciente. Hugo conserva las macros y llena:

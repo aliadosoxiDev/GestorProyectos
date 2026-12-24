@@ -24,6 +24,7 @@ const partida = (datos: Partial<PropuestaPresupuesto["componentes"][number]["par
   cantidad: 10,
   cantidadEstimada: false,
   referenciaCantidad: "Estudio de necesidades.pdf, pág. 4",
+  porMunicipio: null,
   valorUnitario: 2_000_000,
   referenciaPrecio: "Cotización Tecnoandina.pdf, fila 3",
   aplicaIva: true,
@@ -172,4 +173,18 @@ describe("precios", () => {
     const conCotizacion = presupuestoDePropuesta(propuesta(), { anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador() });
     expect(reutilizarPreciosCalculados(anterior, conCotizacion).componentes[0].partidas[0].fuentePrecio?.origen).toBe("expediente");
   });
+});
+
+it("al volver a armar conserva el ítem del acuerdo marco y vuelve a buscar el precio vencido", () => {
+  const nuevo = presupuestoDePropuesta(propuesta({ componentes: [{ id: null, nombre: "Dotación", partidas: [partida({ valorUnitario: null, referenciaPrecio: null })] }] }), {
+    anterior: null, documentos: DOCUMENTOS, fecha: FECHA, nuevoId: generador(),
+  });
+  const [{ id }] = nuevo.componentes[0].partidas;
+  const { presupuesto: anterior } = aplicarPrecios(
+    nuevo,
+    [{ id, valor: 100, incluyeIva: false, url: "https://a.co", fecha: null, codigoAcuerdo: "101" }],
+    { fecha: FECHA, verificada: () => true },
+  );
+  expect(reutilizarPreciosCalculados(anterior, nuevo).componentes[0].partidas[0]).toMatchObject({ valorUnitario: 100, codigoAcuerdo: "101" });
+  expect(reutilizarPreciosCalculados(anterior, nuevo, () => true).componentes[0].partidas[0].valorUnitario).toBeNull();
 });
