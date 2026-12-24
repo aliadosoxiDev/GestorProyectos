@@ -12,7 +12,7 @@ const datos: DatosSimulador = {
   entidad: "Gobernación & Cía", telefono: "3000000000", fechaInicio: "2027-02-01", instalada: true,
   direcciones: ["Sede A", "Sede B"], gravamenes: [{ nombre: "Pro cultura", porcentaje: 0.02 }, { nombre: "Pro adulto mayor", porcentaje: 0.03 }],
 };
-const cotizar = () => cotizarSimulador([{ municipio: "Apía", lineas }, { municipio: "Santa Rosa de Cabal", lineas }], 0.05)[0].cotizaciones[0];
+const cotizar = () => cotizarSimulador([{ municipio: "Apía", lineas }, { municipio: "Santa Rosa de Cabal", lineas }], 0.05)[0].cotizaciones.find((c) => c.region === "Región 8 - Nacional")!;
 
 it("agrega un bloque por entrega y corre los gravámenes", async () => {
   const { bytes, version } = await llenarSimulador(plantilla, cotizar(), datos);

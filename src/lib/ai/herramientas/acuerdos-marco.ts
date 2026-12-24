@@ -20,6 +20,9 @@ export const ACUERDO_MARCO = { catalogo: acuerdo.catalogo, actualizacion: acuerd
 /** El código del ítem que describe un documento de `consultarAcuerdoMarco`. */
 export const codigoDelTexto = (documento: string) => documento.match(/Ítem (\d{3}) /)?.[1];
 
+/** Sirve a todos los municipios del país, además de la región de su departamento. */
+export const REGION_NACIONAL = "Región 8 - Nacional";
+
 const MAX_ITEMS = 6;
 const BOGOTA = "Bogotá, D.C.";
 const vacias = new Set(["de", "del", "la", "el", "los", "las", "y", "para", "en", "con", "a", "o", "x"]);
@@ -40,7 +43,7 @@ export function tramosDe(municipio: string, departamento?: string): { municipio:
   const zonas = (acuerdo.zonas as Record<string, Record<string, number[]>>)[encontrado.departamento]?.[encontrado.nombre];
   const region = (acuerdo.regiones as Record<string, number>)[encontrado.departamento];
   if (!zonas || !region) throw new Error(`El Anexo 3 del acuerdo no asigna zona de entrega a ${encontrado.nombre} (${encontrado.departamento})`);
-  const tramos = [{ region: `Región ${region}`, zona: zonas[0] }, { region: "Región 8 - Nacional", zona: zonas[1] }];
+  const tramos = [{ region: `Región ${region}`, zona: zonas[0] }, { region: REGION_NACIONAL, zona: zonas[1] }];
   if (encontrado.departamento === BOGOTA) tramos.push({ region: "Bogotá D.C.", zona: 1 });
   return { municipio: encontrado.nombre, departamento: encontrado.departamento, tramos };
 }

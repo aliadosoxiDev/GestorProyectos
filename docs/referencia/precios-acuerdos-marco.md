@@ -41,7 +41,10 @@ cuenta y, si el equipo lo pide, entrega ese archivo con la solicitud llena.
 **La cuenta** (`src/lib/ai/herramientas/simulador-acuerdo-marco.ts`), tomada de las macros de la versión 15:
 
 1. Una cotización es de un segmento y una región. Hugo separa el pedido por segmento y cotiza en
-   cada región que sirve a todos los municipios: la propia y la Región 8 Nacional.
+   cada región que sirve a todos los municipios: la del departamento y la Región 8 Nacional. Usa la
+   del departamento aunque cueste más, y la nacional solo si allí nadie ofrece todo el pedido o los
+   municipios son de regiones distintas. Siempre muestra el total de la otra. No conocemos una norma
+   que obligue a una de las dos.
 2. Solo compiten los proveedores que ofrecen **todos** los ítems en todas las zonas del pedido. Gana
    el de menor total. No es el más barato de cada ítem ni un promedio.
 3. Los gravámenes se cargan dividiendo: precio / (1 - porcentaje). Es el «Precio Máximo».
@@ -56,14 +59,14 @@ Al armar el presupuesto, `cotizarAcuerdoMarco` (`src/features/presupuesto/server
 hace esa misma cuenta con todas las partidas del acuerdo marco:
 
 - El ítem sale del fragmento del catálogo que citó Hugo y queda en `codigoAcuerdo`. El precio es el del
-  proveedor de menor total del segmento, en la región más barata, sin estampillas.
+  proveedor de menor total del segmento, en la región del departamento, sin estampillas.
 - Se cotiza justo antes de guardar, con las cantidades del equipo. Un precio del expediente, del equipo
   o estimado no se toca. Si el equipo cambia una cantidad después, hay que volver a armar para cotizar
   otra vez.
 - Las cantidades por municipio salen del reparto entre sitios o, si no hay, de una
   tabla del expediente: Hugo señala el archivo y las columnas y el código cuenta (`porMunicipio`). Solo
   vale si suma la cantidad de la partida. Si el precio cambia por zona, el valor unitario es el promedio ponderado.
-- Sin ese reparto se cotiza solo en las regiones que cobran lo mismo en todos los municipios. En
+- Sin ese reparto se cotiza solo si la región cobra lo mismo en todos los municipios. En
   Risaralda, Pereira, Dosquebradas y Santa Rosa de Cabal son zona 1 y los demás zona 2.
 - Lo que no se puede cotizar conserva la referencia y queda en las observaciones, con el motivo.
 

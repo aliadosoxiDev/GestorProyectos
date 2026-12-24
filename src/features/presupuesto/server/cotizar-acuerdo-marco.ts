@@ -1,7 +1,7 @@
 import "server-only";
 import type { PartidaPresupuesto, Presupuesto } from "@/db/schema";
 import { ACUERDO_MARCO, tramosDe } from "@/lib/ai/herramientas/acuerdos-marco";
-import { centavos, cotizarSimulador, type EntregaPedida } from "@/lib/ai/herramientas/simulador-acuerdo-marco";
+import { centavos, cotizarSimulador, type CotizacionSimulador, type EntregaPedida } from "@/lib/ai/herramientas/simulador-acuerdo-marco";
 import { pesos } from "../domain/pesos";
 
 type Lugar = {
@@ -13,6 +13,7 @@ type Lugar = {
 };
 type Reparto = { municipio: string; cantidad: number }[];
 
+const competencia = ({ proveedores: { length: n } }: CotizacionSimulador) => (n === 1 ? "1 proveedor que ofrece todo" : `${n} proveedores que ofrecen todo`);
 const SEGMENTO = /^\d+\.\s*/;
 const cotizable = (p: PartidaPresupuesto) =>
   !!p.codigoAcuerdo && p.valorUnitario !== null && p.fuentePrecio?.origen === "calculado" && p.cantidad !== null && Number.isInteger(p.cantidad) && p.cantidad > 0;
@@ -31,6 +32,7 @@ function repartoDe(p: PartidaPresupuesto, { municipioDeSitio, municipios }: Luga
  * Pone en las partidas del Acuerdo Marco Dotaciones Escolares III el precio
  * del simulador de Colombia Compra: por segmento, el del proveedor de menor
  * total entre los que ofrecen el pedido completo, no la mediana de cada ítem.
+ * La región es la del departamento, y la nacional solo si allí nadie ofrece todo.
  * Si el precio cambia por zona, el valor unitario es el promedio ponderado.
  * Se cotiza el presupuesto que se va a guardar, con las cantidades del equipo.
  * Lo que no se puede cotizar conserva su precio y queda dicho en las observaciones.
@@ -77,12 +79,18 @@ export function cotizarAcuerdoMarco(presupuesto: Presupuesto, lugar: Lugar): { p
       const codigos = new Set([...cotizaciones.flatMap((c) => c.entregas.flatMap((e) => e.lineas.map((l) => l.codigo)))]);
       const nombre = segmento.replace(SEGMENTO, "");
       const propias = pedido.filter((p) => codigos.has(p.partida.codigoAcuerdo!));
-      const elegida = cotizaciones.find((c) => propias.every((p) => p.repartida) || uniformes.has(c.region));
+      const [elegida, ...otras] = cotizaciones;
       if (!elegida) {
         const faltan = [...new Set(sinOferta.flatMap((s) => s.itemsSinOferta))];
         observaciones.push(
           `El segmento ${nombre} no se cotizó en el simulador de Colombia Compra: ningún proveedor ofrece todo el pedido${faltan.length ? ` (sin oferta en alguna región: ${faltan.join(", ")})` : ""}. Se dejan los precios de referencia anteriores.`,
         );
+        continue;
+      }
+      // La nacional puede cobrar igual en todos los municipios y la propia no: no se cambia de región por falta de reparto.
+      const porRepartir = uniformes.has(elegida.region) ? [] : propias.filter((p) => !p.repartida);
+      if (porRepartir.length) {
+        sinCotizar(propias.map((p) => p.partida.concepto), `En ${elegida.region} el precio cambia según el municipio y falta cuántas unidades van a cada uno.`);
         continue;
       }
       const precios = new Map(elegida.entregas.flatMap((e) => e.lineas.map((l) => [`${e.municipio}|${l.codigo}`, l.precio] as const)));
@@ -99,7 +107,12 @@ export function cotizarAcuerdoMarco(presupuesto: Presupuesto, lugar: Lugar): { p
         });
       }
       observaciones.push(
-        `${nombre} se cotizó con el simulador de Colombia Compra. El menor total es de ${elegida.proveedor} en ${elegida.region}: ${pesos(elegida.total)} con IVA y sin estampillas. Si la entidad cobra estampillas, hay que sumarlas.`,
+        [
+          `${nombre} se cotizó con el simulador de Colombia Compra en ${elegida.region}. El menor total es de ${elegida.proveedor}: ${pesos(elegida.total)} con IVA y sin estampillas, entre ${competencia(elegida)}.`,
+          ...sinOferta.map((s) => `En ${s.region} ningún proveedor ofrece todo el pedido.`),
+          ...otras.map((o) => `En ${o.region} el menor total es ${pesos(o.total)}, entre ${competencia(o)}.`),
+          "Si la entidad cobra estampillas, hay que sumarlas.",
+        ].join(" "),
       );
     }
   } catch (error) {

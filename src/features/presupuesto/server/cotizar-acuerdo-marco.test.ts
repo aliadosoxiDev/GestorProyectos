@@ -24,6 +24,9 @@ it("pone el total del simulador, con un solo proveedor para todo el pedido", () 
   expect(calcularPresupuesto(r.presupuesto).costosDirectos).toBeCloseTo(cotizaciones[0].total, 1);
   for (const p of partidasDe(r.presupuesto)) expect(p.fuentePrecio?.referencia).toContain(cotizaciones[0].proveedor);
   expect(r.observaciones).toHaveLength(1);
+  // Risaralda es Región 1. La nacional sale más barata y queda dicha, no elegida.
+  expect(partidasDe(r.presupuesto)[0].fuentePrecio?.referencia).toContain("Región 1");
+  expect(r.observaciones[0]).toMatch(/en Región 1\. .*En Región 8 - Nacional el menor total es/);
   expect(presupuestoSchema.safeParse(r.presupuesto).success).toBe(true);
 });
 

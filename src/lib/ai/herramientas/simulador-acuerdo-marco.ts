@@ -1,6 +1,6 @@
 import "server-only";
 import acuerdo from "../../../../contenido/acuerdos-marco/dotaciones-escolares-iii.json";
-import { tramosDe } from "./acuerdos-marco";
+import { REGION_NACIONAL, tramosDe } from "./acuerdos-marco";
 
 /**
  * La cuenta del simulador de Colombia Compra Eficiente para Dotaciones
@@ -112,8 +112,9 @@ function cotizarEnRegion(
 
 /**
  * Cotiza el pedido en cada región que sirve a todos sus municipios: la propia,
- * si la comparten, y la Región 8 Nacional. Las cotizaciones van de la de menor
- * total a la de mayor.
+ * si la comparten, y la Región 8 Nacional. Primero va la del departamento
+ * aunque cueste más: es la que se usa por defecto, y la nacional solo si allí
+ * nadie ofrece todo el pedido.
  */
 export function cotizarSimulador(entregas: readonly EntregaPedida[], gravamenes = 0): ResultadoSimulador[] {
   if (gravamenes < 0 || gravamenes >= 1) throw new Error("Los gravámenes van en fracción, entre 0 y 0.99");
@@ -131,6 +132,6 @@ export function cotizarSimulador(entregas: readonly EntregaPedida[], gravamenes 
       if ("proveedor" in r) cotizaciones.push(r);
       else sinOferta.push(r);
     }
-    return { segmento, cotizaciones: cotizaciones.sort((a, b) => a.total - b.total), sinOferta };
+    return { segmento, cotizaciones: cotizaciones.sort((a, b) => Number(a.region === REGION_NACIONAL) - Number(b.region === REGION_NACIONAL) || a.total - b.total), sinOferta };
   });
 }

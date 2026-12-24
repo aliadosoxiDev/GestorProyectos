@@ -3,10 +3,11 @@ import { cotizarSimulador } from "./simulador-acuerdo-marco";
 
 const aulas = (municipio: string, departamento = "Risaralda") => ({ municipio, departamento, lineas: [{ codigo: "101", cantidad: 7 }, { codigo: "102", cantidad: 16 }] });
 
-it("elige el proveedor de menor total entre los que ofrecen todo, en cada región", () => {
+it("elige el proveedor de menor total en cada región, con la del departamento primero aunque cueste más", () => {
   const [{ segmento, cotizaciones }] = cotizarSimulador([aulas("Apía"), aulas("Santa Rosa de Cabal")]);
   expect(segmento).toBe("1. Mobiliario Escolar");
-  expect(cotizaciones.map((c) => c.region)).toEqual(["Región 8 - Nacional", "Región 1"]);
+  expect(cotizaciones.map((c) => c.region)).toEqual(["Región 1", "Región 8 - Nacional"]);
+  expect(cotizaciones[0].total).toBeGreaterThan(cotizaciones[1].total);
   for (const c of cotizaciones) {
     expect(c.proveedores[0]).toEqual({ nombre: c.proveedor, total: c.total });
     expect(c.proveedores.map((p) => p.total)).toEqual(c.proveedores.map((p) => p.total).sort((a, b) => a - b));
