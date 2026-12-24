@@ -43,7 +43,7 @@ const lecturaSchema = z.object({
   municipios: conFuente(z.array(z.string()), "Municipios donde se ejecuta. Null si es todo el departamento o no se dice."),
   entidad: conFuente(
     z.string(),
-    "Entidad territorial beneficiaria, escrita como 'Gobernación de <departamento>' o 'Alcaldía de <municipio>' si es una de ellas.",
+    "Entidad territorial beneficiaria, escrita como 'Gobernación de <departamento>' o 'Alcaldía de <municipio>' si es una de ellas. Null si son varias o si solo aparece una entidad nacional.",
   ),
   contribuyente: conFuente(z.string(), "Empresa contribuyente que financia el proyecto con su impuesto de renta."),
   modalidad: conFuente(z.enum(MODALIDADES), "Modalidad de Obras por Impuestos."),
@@ -52,7 +52,7 @@ const lecturaSchema = z.object({
   lineaInversion: conFuente(z.enum(LINEAS_INVERSION), "Línea de inversión."),
   tipoIntervencion: conFuente(z.enum(TIPOS), "Tipo de intervención."),
   tipologia: conFuente(z.enum(TIPOLOGIAS_IDS), "Tipología del Anexo 1, de la línea elegida. Null si la línea no tiene tipologías en la lista."),
-  dudas: z.array(z.string()).describe("Hasta tres contradicciones entre documentos, con los valores y fuentes respectivos. Si hay contradicción deja ese campo en null. Si coinciden, devuelve una lista vacía."),
+  dudas: z.array(z.string()).describe("Hasta tres contradicciones entre documentos, con los valores y fuentes respectivos. Si hay contradicción deja ese campo en null. También va aquí si hay varias entidades beneficiarias, con sus nombres. Si no hay nada de esto, devuelve una lista vacía."),
 });
 
 type Lectura = z.infer<typeof lecturaSchema>;
@@ -86,6 +86,7 @@ ${catalogosLectura}
 Reglas:
 - Usa solo lo que dicen los documentos. Si un dato no aparece, deja valor y fuente en null. Es mejor un campo vacío que uno inventado.
 - Nombre, BPIN, departamento, municipios, entidad y contribuyente deben aparecer escritos en el expediente.
+- Entidad es la gobernación, alcaldía u otra entidad del territorio que recibe el proyecto. No es la entidad nacional que lo presenta, revisa o aprueba (ART, ministerios, DNP), aunque una ficha la traiga como "Entidad". Si las beneficiarias son varias, deja entidad en null y nómbralas en dudas para que la persona elija.
 - Línea de inversión, tipo de intervención y tipología puedes deducirlos del objeto del proyecto (qué se construye o se entrega). La tipología debe ser de la línea que elegiste.
 - Modalidad, opción y fase: llénalos solo si el expediente los menciona o hay una señal clara (p. ej. un convenio con la ART indica convenio, una fiducia indica fiducia, estudios y diseños de detalle indican factibilidad). Si dudas, null.
 - Fuente: nombre corto del documento y la página (los PDF traen marcas [Página N]). Una sola fuente por campo.

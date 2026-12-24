@@ -37,6 +37,15 @@ describe("normalizarCampo", () => {
     expect(normalizarCampo("bpin", "123", sinDepartamento)).toBeNull();
   });
 
+  it("no toma una entidad nacional como beneficiaria", () => {
+    for (const nacional of ["AGENCIA DE RENOVACIÓN DEL TERRITORIO", "Agencia de Renovación del Territorio (ART)", "ART", "Ministerio de Educación Nacional", "Departamento Nacional de Planeación"]) {
+      expect(normalizarCampo("entidad", nacional, sinDepartamento)).toBeNull();
+    }
+    for (const territorial of ["Gobernación de Caldas", "Alcaldía de Artavia", "Departamento de Caldas", "Resguardo Indígena Unificado"]) {
+      expect(normalizarCampo("entidad", territorial, sinDepartamento)).toBe(territorial);
+    }
+  });
+
   it("solo acepta valores de los catálogos", () => {
     expect(normalizarCampo("fase", "factibilidad", sinDepartamento)).toBe("factibilidad");
     expect(normalizarCampo("fase", "diseño", sinDepartamento)).toBeNull();

@@ -86,6 +86,10 @@ function textoLimpio(valor: unknown, max?: number): string | null {
 const deCatalogo = (posibles: readonly string[], valor: unknown) =>
   typeof valor === "string" && posibles.includes(valor) ? valor : null;
 
+/** Entidades del orden nacional: presentan o aprueban el proyecto, pero no son la entidad territorial que lo recibe. */
+const ENTIDAD_NACIONAL =
+  /^(la )?(ministerio|min(educacion|transporte|salud|vivienda|agricultura|ambiente|interior|tic|energia|cultura|deporte)|agencia (de renovacion|nacional)|art$|dnp$|departamento nacional|unidad nacional|presidencia de la republica)\b/;
+
 /**
  * Ajusta lo que escribió el modelo a lo que acepta el formulario: catálogos,
  * DIVIPOLA, largo de los textos y BPIN solo numérico. Null si no sirve.
@@ -137,7 +141,8 @@ export function normalizarCampo(
     }
     case "entidad": {
       const entidad = textoLimpio(valor, 200);
-      return entidad && entidad.length >= 3 ? entidad : null;
+      if (!entidad || entidad.length < 3) return null;
+      return ENTIDAD_NACIONAL.test(claveComparacion(entidad)) ? null : entidad;
     }
     case "contribuyente": {
       const contribuyente = textoLimpio(valor, 200);
