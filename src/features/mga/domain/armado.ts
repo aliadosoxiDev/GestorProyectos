@@ -310,6 +310,9 @@ const fijado = (d: Dato<unknown>) => d.respaldo.tipo !== "sin_respaldo";
  *   salen de ninguna fuente sino del equipo y de Hugo. Si había alternativas,
  *   la de la idea no se agrega otra vez.
  * - Los riesgos cuyo producto o actividad sigue.
+ * - Los participantes, las características de la población, los indicadores del
+ *   objetivo general y de gestión, el análisis técnico y los factores de
+ *   localización, que tampoco salen de ninguna fuente.
  * - La evaluación, las fuentes de financiación, la focalización y las metas
  *   por vigencia de los indicadores que siguen.
  *
@@ -373,7 +376,10 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
         ...ident.poblacion,
         afectada: fijado(previa.poblacion.afectada) ? previa.poblacion.afectada : ident.poblacion.afectada,
         objetivo: fijado(previa.poblacion.objetivo) ? previa.poblacion.objetivo : ident.poblacion.objetivo,
+        caracteristicas: previa.poblacion.caracteristicas,
       },
+      participantes: previa.participantes,
+      ...(previa.indicadoresObjetivo ? { indicadoresObjetivo: previa.indicadoresObjetivo } : {}),
       objetivosEspecificos,
     },
     sitios,
@@ -385,6 +391,8 @@ function conservarEdiciones(modelo: ModeloMga, anterior: ModeloMga, municipios: 
       riesgos,
       operacion: previaPrep.operacion,
       beneficios: previaPrep.beneficios,
+      ...(previaPrep.analisisTecnico !== undefined ? { analisisTecnico: previaPrep.analisisTecnico } : {}),
+      ...(previaPrep.factoresLocalizacion ? { factoresLocalizacion: previaPrep.factoresLocalizacion } : {}),
     },
     evaluacion: anterior.evaluacion,
     programacion: {

@@ -2,7 +2,7 @@
 
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import type { SeveridadObservacion } from "@/db/schema/ideaciones";
-import type { ModeloMga, NodoArbolMga, ProductoMga } from "@/db/schema/modelos-mga";
+import type { IndicadorSeguimientoMga, ModeloMga, NodoArbolMga, ParticipanteMga, ProductoMga, SitioMga } from "@/db/schema/modelos-mga";
 import { formatoFechaCorta } from "@/lib/formato";
 import type { ObservacionModelo } from "../domain/coherencia";
 import type { CostosCadena } from "../domain/costos-cadena";
@@ -37,6 +37,9 @@ const INSTRUMENTOS = {
   sectorial: "Política sectorial",
   reconstruccion: "Plan de reconstrucción",
 } as const;
+const ACTORES = ["Nacional", "Departamental", "Municipal", "Otro"] as const;
+const POSICIONES = { cooperante: "Cooperante", beneficiario: "Beneficiario", oponente: "Oponente", perjudicado: "Perjudicado" } as const;
+
 const enPesos = (valor: number | null) => (valor === null ? "Por confirmar" : `$ ${Math.round(valor).toLocaleString("es-CO")}`);
 const ETAPAS = { preinversion: "Preinversión", inversion: "Inversión", operacion: "Operación" } as const;
 
@@ -95,6 +98,7 @@ export function PanelModeloMga({ proyectoId, vista, costos, editable }: { proyec
         <PendientesModelo vista={vista} />
         <Coherencia observaciones={vista.coherencia} />
         <Identificacion modelo={modelo} />
+        <Participantes participantes={modelo.identificacion.participantes} />
         <Sitios modelo={modelo} municipios={vista.municipios} />
         <CadenaValor modelo={modelo} componentes={vista.componentes} costos={costos} />
         <PreparacionModelo modelo={modelo} />
@@ -204,6 +208,7 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
             ))}
           </ol>
         )}
+        <Seguimiento titulo="Indicadores del objetivo general" mide="objetivo" indicadores={modelo.identificacion.indicadoresObjetivo ?? []} />
         <AgregarTexto etiqueta="Agregar objetivo específico" operacion={(texto) => ({ op: "agregarObjetivo", texto, causaIds: [] })} />
       </div>
 
@@ -214,6 +219,26 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
         </p>
         <CifraModelo etiqueta="Afectada" ruta={{ dato: "poblacion_afectada" }} dato={poblacion.afectada} formato={{ tipo: "numero", sufijo: "personas" }} />
         <CifraModelo etiqueta="Objetivo" ruta={{ dato: "poblacion_objetivo" }} dato={poblacion.objetivo} formato={{ tipo: "numero", sufijo: "personas" }} />
+        {poblacion.caracteristicas.length > 0 && (
+          <ul className="space-y-1.5 pt-1">
+            {poblacion.caracteristicas.map((c) => (
+              <li key={c.id} className="text-sm text-slate-800 dark:text-slate-200">
+                <span className="flex items-start gap-1">
+                  <TextoEditable
+                    texto={c.categoria}
+                    vacio="Sin nombre"
+                    etiqueta="la característica"
+                    operacion={(categoria) => ({ op: "cambiarCaracteristica", id: c.id, categoria })}
+                    className="min-w-0 flex-1"
+                  />
+                  <BotonQuitar id={c.id} que={`la característica "${c.categoria}"`} />
+                </span>
+                <CifraModelo etiqueta="Personas" ruta={{ dato: "caracteristica", id: c.id }} dato={c.valor} formato={{ tipo: "numero", sufijo: "personas" }} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <AgregarTexto etiqueta="Agregar característica de la población" operacion={(categoria) => ({ op: "agregarCaracteristica", categoria })} />
       </div>
 
       <div className="space-y-1">
@@ -243,6 +268,111 @@ function Identificacion({ modelo }: { modelo: ModeloMga }) {
         )}
         <AgregarTexto etiqueta="Agregar alineación" operacion={(programa) => ({ op: "agregarAlineacion", instrumento: "municipal", programa, meta: null })} />
       </div>
+    </div>
+  );
+}
+
+/** Los indicadores del objetivo general o los de gestión, con su meta y su fuente de verificación. */
+function Seguimiento({ titulo, mide, indicadores }: { titulo: string; mide: "objetivo" | "gestion"; indicadores: IndicadorSeguimientoMga[] }) {
+  return (
+    <div className="space-y-1">
+      <p className={SUBTITULO}>{titulo}</p>
+      {indicadores.length === 0 ? (
+        <p className={VACIO}>Sin indicadores</p>
+      ) : (
+        <ul className="space-y-2">
+          {indicadores.map((i) => (
+            <li key={i.id} className="text-sm text-slate-800 dark:text-slate-200">
+              <span className="flex items-start gap-1">
+                <TextoEditable texto={i.nombre} vacio="Sin nombre" etiqueta="el nombre del indicador" operacion={(nombre) => ({ op: "cambiarSeguimiento", id: i.id, nombre })} className="min-w-0 flex-1" />
+                <BotonQuitar id={i.id} que={`el indicador "${i.nombre}"`} />
+              </span>
+              <span className={`flex flex-wrap gap-x-3 ${DETALLE}`}>
+                {mide === "gestion" && (
+                  <TextoEditable
+                    texto={i.codigoDnp ?? ""}
+                    prefijo="Código"
+                    vacio="Sin código"
+                    etiqueta="el código del indicador"
+                    operacion={(codigo) => ({ op: "cambiarSeguimiento", id: i.id, codigoDnp: codigo.trim() || null })}
+                  />
+                )}
+                <TextoEditable
+                  texto={i.unidad ?? ""}
+                  prefijo="Unidad"
+                  vacio="Sin unidad"
+                  etiqueta="la unidad del indicador"
+                  operacion={(unidad) => ({ op: "cambiarSeguimiento", id: i.id, unidad: unidad.trim() || null })}
+                />
+                <TextoEditable
+                  texto={i.verificacion}
+                  prefijo="Se verifica con"
+                  vacio="Sin fuente de verificación"
+                  etiqueta="la fuente de verificación"
+                  operacion={(verificacion) => ({ op: "cambiarSeguimiento", id: i.id, verificacion })}
+                />
+              </span>
+              <CifraModelo etiqueta="Meta" ruta={{ dato: "meta_seguimiento", id: i.id }} dato={i.meta} formato={{ tipo: "numero", sufijo: i.unidad ?? undefined }} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <AgregarTexto
+        etiqueta={mide === "objetivo" ? "Agregar indicador del objetivo general" : "Agregar indicador de gestión"}
+        operacion={(nombre) => ({ op: "agregarSeguimiento", mide, nombre, codigoDnp: null, unidad: null, verificacion: "" })}
+      />
+    </div>
+  );
+}
+
+function Participantes({ participantes }: { participantes: ParticipanteMga[] }) {
+  return (
+    <div className={`${TARJETA} space-y-3`}>
+      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Participantes</h3>
+      {participantes.length === 0 ? (
+        <p className={VACIO}>Sin participantes. La MGA pide el interés y la contribución de cada uno.</p>
+      ) : (
+        <ul className="space-y-3">
+          {participantes.map((p) => (
+            <li key={p.id} className="space-y-0.5 text-sm text-slate-800 dark:text-slate-200">
+              <span className="flex items-start gap-1">
+                <TextoEditable texto={p.entidad} vacio="Sin entidad" etiqueta="la entidad" operacion={(entidad) => ({ op: "cambiarParticipante", id: p.id, entidad })} className="min-w-0 flex-1 font-medium" />
+                <BotonQuitar id={p.id} que={`el participante "${p.entidad}"`} />
+              </span>
+              <span className={`flex flex-wrap gap-x-3 ${DETALLE}`}>
+                <SelectorSimple
+                  etiqueta="Actor"
+                  valor={p.actor}
+                  opciones={ACTORES.map((a) => ({ valor: a, texto: a }))}
+                  operacion={(actor) => ({ op: "cambiarParticipante", id: p.id, actor: actor as (typeof ACTORES)[number] })}
+                />
+                <SelectorSimple
+                  etiqueta="Posición"
+                  valor={p.posicion}
+                  opciones={Object.entries(POSICIONES).map(([valor, texto]) => ({ valor, texto }))}
+                  operacion={(posicion) => ({ op: "cambiarParticipante", id: p.id, posicion: posicion as ParticipanteMga["posicion"] })}
+                />
+              </span>
+              <span className={`block ${DETALLE}`}>
+                <TextoEditable texto={p.interes} prefijo="Interés:" vacio="Sin interés" etiqueta="el interés" operacion={(interes) => ({ op: "cambiarParticipante", id: p.id, interes })} />
+              </span>
+              <span className={`block ${DETALLE}`}>
+                <TextoEditable
+                  texto={p.contribucion}
+                  prefijo="Contribución:"
+                  vacio="Sin contribución"
+                  etiqueta="la contribución"
+                  operacion={(contribucion) => ({ op: "cambiarParticipante", id: p.id, contribucion })}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AgregarTexto
+        etiqueta="Agregar participante"
+        operacion={(entidad) => ({ op: "agregarParticipante", actor: "Otro", entidad, posicion: "cooperante", interes: "", contribucion: "" })}
+      />
     </div>
   );
 }
@@ -293,6 +423,28 @@ function Arbol({ titulo, arbol, nodos }: { titulo: string; arbol: "causas" | "ef
   );
 }
 
+/** Las coordenadas que escribió una persona, "5.297, -75.883". Null borra. Undefined si no se entienden. */
+function leerCoordenadas(texto: string): { latitud: number; longitud: number } | null | undefined {
+  if (!texto.trim()) return null;
+  const numeros = texto.match(/-?\d+(?:\.\d+)?/g);
+  return numeros?.length === 2 ? { latitud: Number(numeros[0]), longitud: Number(numeros[1]) } : undefined;
+}
+
+function Coordenadas({ sitio }: { sitio: SitioMga }) {
+  return (
+    <TextoEditable
+      texto={sitio.coordenadas?.join(", ") ?? ""}
+      prefijo="Coordenadas"
+      vacio="Sin coordenadas"
+      etiqueta="las coordenadas, con punto decimal: latitud, longitud"
+      operacion={(texto) => {
+        const coordenadas = leerCoordenadas(texto);
+        return coordenadas === undefined ? null : { op: "cambiarSitio", id: sitio.id, coordenadas };
+      }}
+    />
+  );
+}
+
 function Sitios({ modelo, municipios }: { modelo: ModeloMga; municipios: string[] }) {
   return (
     <div className={`${TARJETA} space-y-3`}>
@@ -307,7 +459,8 @@ function Sitios({ modelo, municipios }: { modelo: ModeloMga; municipios: string[
                 <span>
                   <TextoEditable texto={s.nombre} vacio="Sin nombre" etiqueta="el nombre del sitio" operacion={(nombre) => ({ op: "cambiarSitio", id: s.id, nombre })} />
                   {s.nombre !== s.municipio && <span className="text-slate-500 dark:text-slate-400">, {s.municipio}</span>}
-                  <span className={`ml-2 ${DETALLE}`}>
+                  <span className={`ml-2 inline-flex flex-wrap gap-x-3 ${DETALLE}`}>
+                    <Coordenadas sitio={s} />
                     <TextoEditable
                       texto={s.codigoOficial ?? ""}
                       prefijo="Código"
@@ -370,6 +523,7 @@ function CadenaValor({ modelo, componentes, costos }: { modelo: ModeloMga; compo
           )}
         </div>
       )}
+      <Seguimiento titulo="Indicadores de gestión" mide="gestion" indicadores={modelo.programacion.indicadoresGestion ?? []} />
       <AgregarTexto
         etiqueta="Agregar producto"
         operacion={(nombre) => ({ op: "agregarProducto", nombre, objetivoId: null, codigoDnp: null, unidad: null, sitioIds: [], componenteId: null })}

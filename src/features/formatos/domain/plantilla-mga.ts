@@ -1,5 +1,6 @@
 import type { Dato, ModeloMga, NodoArbolMga, ProductoMga, RiesgoMga } from "@/db/schema/modelos-mga";
 import type { CostosCadena } from "@/features/mga/domain/costos-cadena";
+import { FACTORES_LOCALIZACION } from "@/features/mga/domain/localizacion";
 import { fuenteEnTexto } from "@/features/mga/domain/respaldo";
 import { NOMBRE_TIPO_RIESGO } from "@/features/mga/domain/riesgos";
 
@@ -12,6 +13,11 @@ const INDIRECTOS = 2;
 const PARTICIPANTES = 8;
 const PRODUCTOS_POR_OBJETIVO = 3;
 const ACTIVIDADES_POR_PRODUCTO = 4;
+
+/** La hoja Localización: la primera fila de los factores y la de los sitios, que trae tres de ejemplo. */
+const PRIMER_FACTOR = 13;
+const PRIMER_SITIO = 31;
+const SITIOS_DE_EJEMPLO = 3;
 
 /** Las secciones de la hoja Riesgos: la primera fila y cuántas caben. */
 const SECCION_PROPOSITO = { primera: 5, filas: 9 };
@@ -152,13 +158,14 @@ function filasRiesgo({ primera, filas }: { primera: number; filas: number }, rie
 
 /**
  * Las celdas de la plantilla de requerimientos MGA que salen del modelo:
- * problemática, participantes, población, objetivos y cadena de valor
+ * problemática, participantes, población, objetivos con el indicador del
+ * general, cadena de valor, alternativa con su análisis técnico, localización
+ * y riesgos
  * (Fase 4 de `docs/planes/2026-12-modelo-central-mga.md`). Se escriben después
  * de las del llenador y pisan lo que él haya puesto en esas celdas, porque
  * el modelo manda. Una sección del modelo vacía no se escribe: queda lo del
- * llenador. Lo que el modelo no tiene (alineación con los planes, análisis
- * técnico, localización, indicadores del objetivo general) lo sigue llenando
- * Hugo con la idea.
+ * llenador. Lo que el modelo no tiene (los planes de desarrollo, la región)
+ * lo sigue llenando Hugo con la idea.
  *
  * La disposición es la de la plantilla de la ART (ver la guía en
  * `server/guias.ts`): la columna B de Objetivos y la A de Cadena de valor
@@ -206,6 +213,15 @@ export function celdasDelModelo(modelo: ModeloMga, costos: CostosCadena | null =
 
   // Objetivos: el general, y el específico de cada causa directa en el orden de las causas.
   if (identificacion.objetivoGeneral.trim()) celdas.push({ hoja: "Objetivos", celda: "C5", valor: identificacion.objetivoGeneral.trim() });
+  const mide = identificacion.indicadoresObjetivo?.[0];
+  if (mide) {
+    celdas.push(
+      { hoja: "Objetivos", celda: "B8", valor: mide.nombre },
+      { hoja: "Objetivos", celda: "C8", valor: mide.unidad ?? "" },
+      { hoja: "Objetivos", celda: "D8", valor: mide.meta.valor === null ? "" : numero(mide.meta.valor) },
+      { hoja: "Objetivos", celda: "F8", valor: mide.verificacion },
+    );
+  }
   const directas = identificacion.causas.filter((c) => c.padreId === null).slice(0, DIRECTOS);
   // El objetivo de cada casilla: el que atiende esa causa. Los que no atienden ninguna van en las casillas libres.
   const porCasilla = directas.map((causa) => identificacion.objetivosEspecificos.find((o) => o.causaIds.includes(causa.id)) ?? null);
@@ -243,6 +259,28 @@ export function celdasDelModelo(modelo: ModeloMga, costos: CostosCadena | null =
       { hoja: "Alternativa", celda: "C4", valor: elegida ? (otra?.nombre ?? "") : (alternativas[1]?.nombre ?? "") },
       { hoja: "Alternativa", celda: "D4", valor: "" },
     );
+  }
+
+  if (preparacion.analisisTecnico) celdas.push({ hoja: "Análisis técnico alternativa", celda: "B3", valor: preparacion.analisisTecnico });
+
+  // Localización: la X de cada factor y, si algún sitio tiene coordenadas, un renglón por sitio.
+  const factores = preparacion.factoresLocalizacion ?? [];
+  if (factores.length > 0) {
+    FACTORES_LOCALIZACION.forEach((f, i) => celdas.push({ hoja: "Localización", celda: `D${PRIMER_FACTOR + i}`, valor: factores.includes(f) ? "X" : "" }));
+  }
+  if (modelo.sitios.some((s) => s.coordenadas)) {
+    for (let i = 0; i < Math.max(modelo.sitios.length, SITIOS_DE_EJEMPLO); i++) {
+      const s = modelo.sitios[i];
+      const fila = PRIMER_SITIO + i;
+      // La región y el departamento (B y C) los pone el llenador. En un renglón que sobra se borran.
+      if (!s) celdas.push({ hoja: "Localización", celda: `B${fila}`, valor: "" }, { hoja: "Localización", celda: `C${fila}`, valor: "" });
+      celdas.push(
+        { hoja: "Localización", celda: `D${fila}`, valor: s?.municipio ?? "" },
+        { hoja: "Localización", celda: `G${fila}`, valor: s?.nombre ?? "" },
+        { hoja: "Localización", celda: `H${fila}`, valor: s?.coordenadas ? numero(s.coordenadas[0]) : "" },
+        { hoja: "Localización", celda: `I${fila}`, valor: s?.coordenadas ? numero(s.coordenadas[1]) : "" },
+      );
+    }
   }
 
   // Riesgos: los del objetivo general, de los tres primeros productos y de dos actividades.
@@ -292,6 +330,20 @@ export function sobrantesDelModelo(modelo: ModeloMga, costos: CostosCadena | nul
   const caracteristicas = identificacion.poblacion.caracteristicas.filter((c) => c.valor.valor !== null && filaCaracteristica(c.categoria) === null);
   if (caracteristicas.length > 0) {
     avisos.push(`Estas características de la población no tienen renglón en la hoja Población: ${caracteristicas.map((c) => c.categoria).join(", ")}.`);
+  }
+  const delObjetivo = identificacion.indicadoresObjetivo ?? [];
+  if (delObjetivo.length > 1) {
+    avisos.push(`El objetivo general tiene ${delObjetivo.length} indicadores y la hoja Objetivos trae uno. Agrega en la MGA Web: ${delObjetivo.slice(1).map((i) => i.nombre).join(", ")}.`);
+  }
+  const gestion = modelo.programacion.indicadoresGestion ?? [];
+  if (gestion.length > 0) {
+    avisos.push(`Agrega en la MGA Web los indicadores de gestión: ${gestion.map((i) => (i.codigoDnp ? `${i.nombre} (${i.codigoDnp})` : i.nombre)).join(", ")}.`);
+  }
+  if (preparacion.riesgos.some((r) => r.supuesto)) {
+    avisos.push("La plantilla no trae los supuestos. Pasa el de cada riesgo al resumen del proyecto en la MGA Web.");
+  }
+  if (modelo.sitios.length > 1 && modelo.sitios.some((s) => s.coordenadas)) {
+    avisos.push("Revisa en la hoja Localización la región y el departamento de cada sitio.");
   }
   if (preparacion.alternativas.length > 2) {
     avisos.push(`Hay ${preparacion.alternativas.length} alternativas y la hoja Alternativa trae dos. Las demás van directo en la MGA Web.`);

@@ -17,14 +17,14 @@ Una fila por proyecto en `modelos_mga` (`db/schema/modelos-mga.ts`), con el mode
 
 | Parte | Contenido |
 |---|---|
-| Identificación | Alineación con instrumentos de planeación, problema central y su magnitud, causas y efectos en dos niveles, participantes, población afectada y objetivo, objetivo general y objetivos específicos con las causas que atienden |
+| Identificación | Alineación con instrumentos de planeación, problema central y su magnitud, causas y efectos en dos niveles, participantes con su interés y su contribución, población afectada y objetivo con sus características, objetivo general con sus indicadores y objetivos específicos con las causas que atienden |
 | Sitios | Sedes o sitios de intervención con municipio, código oficial, coordenadas y beneficiarios |
 | Cadena de valor | Productos con el objetivo que atienden, el componente del presupuesto que los costea, sus sitios, indicadores y actividades |
-| Preparación | Alternativas (la del proyecto y las descartadas, con su motivo), necesidades con oferta y demanda por año, riesgos del objetivo general, de un producto o de una actividad, quién opera y mantiene con su costo anual, y beneficios, costos evitados o ingresos por año |
+| Preparación | Alternativas (la del proyecto y las descartadas, con su motivo), necesidades con oferta y demanda por año, riesgos del objetivo general, de un producto o de una actividad con su supuesto, análisis técnico y factores de localización, quién opera y mantiene con su costo anual, y beneficios, costos evitados o ingresos por año |
 | Evaluación | El método (costo-beneficio o costo-eficiencia), el año 0, el horizonte en años y el código de los parámetros del DNP con que se calcula |
-| Programación | Fuentes de financiación por vigencia con su aporte, categorías de focalización con sus beneficiarios y la meta de cada indicador por vigencia |
+| Programación | Fuentes de financiación por vigencia con su aporte, categorías de focalización con sus beneficiarios, la meta de cada indicador por vigencia e indicadores de gestión |
 
-Cada cifra (magnitud del problema, población, beneficiarios, metas, las de la preparación, el aporte de cada fuente y los beneficiarios de cada focalización) lleva su respaldo: **con
+Cada cifra (magnitud del problema, población, beneficiarios, metas, las de la preparación, el aporte de cada fuente, los beneficiarios de cada focalización, las personas de cada característica y las metas de los indicadores del objetivo general y de gestión) lleva su respaldo: **con
 fuente** (cita verificada a un documento del expediente), **confirmado** (lo fijó una persona) o
 **sin respaldo**. El panel lo muestra con un punto de color junto al dato.
 
@@ -48,6 +48,7 @@ del presupuesto: el modelo solo guarda el de las descartadas, para compararlas.
 | Alternativas | La de la idea aprobada, con el nombre de la idea, como la del proyecto |
 | Necesidades, riesgos, operación y beneficios | Ninguna fuente: empiezan vacíos y los llenan el equipo o Hugo |
 | Evaluación y programación | Ninguna fuente: empiezan sin fijar y vacías |
+| Participantes, características de la población, indicadores del objetivo general y de gestión, análisis técnico, factores de localización y coordenadas | Ninguna fuente: los llenan el equipo o Hugo, y volver a armar los conserva |
 
 Los textos llegan sin las referencias a fuentes del perfil ("[1]", "[1, 3]"), que en el modelo no llevan a ningún lado (`sinCitas`). Las relaciones solo se atan cuando no hay duda: un objetivo atiende la causa directa de su misma
 posición si hay tantos objetivos como causas directas, un producto atiende el objetivo de su
@@ -129,6 +130,19 @@ La programación también avisa y no bloquea:
 | Una categoría de focalización pasa de la población objetivo | media |
 | Fuente sin aporte, focalización sin beneficiarios | baja |
 
+Cuando el modelo ya tiene productos, se pide además lo que traen las MGA aprobadas que revisamos
+(ver [Cinco expedientes](../planes/2026-12-hugo-cinco-expedientes-mga.md)). También avisa y no
+bloquea, y junta en una observación lo que se repite por elemento:
+
+| Comprobación | Severidad |
+|---|---|
+| Sin participantes, ninguno beneficiario, o alguno sin interés o sin contribución | media |
+| Objetivo general sin indicador, proyecto sin indicador de gestión, o alguno de ellos sin meta o sin fuente de verificación | media |
+| Una característica de la población pasa de la población objetivo | media |
+| Población sin caracterizar, ningún riesgo de producto o de actividad, riesgo sin supuesto, sin análisis técnico, sin factores de localización, sitio sin coordenadas | baja |
+
+Las coordenadas van en grados decimales y las operaciones rechazan las que no son de Colombia.
+
 Que las fuentes sumen el valor total del proyecto no es una observación de coherencia: lo revisa el
 control de [evaluación y financiación](#evaluación-económica-y-programación), que calcula el presupuesto.
 
@@ -151,7 +165,7 @@ coherencia, y lo cambia con tres herramientas (`features/agentes/server/agente-m
 | Herramienta | Qué hace |
 |---|---|
 | `leerModeloMga` | El modelo como va en el turno, con los cambios que Hugo ya hizo |
-| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores, actividades, alternativas, necesidades, riesgos, operación y beneficios, y la evaluación, las fuentes, la focalización y las metas por vigencia |
+| `cambiarModeloMga` | Cambios de estructura y de texto: atar un producto a su objetivo o un objetivo a sus causas, códigos DNP, agregar o quitar causas, efectos, objetivos, sitios, productos, indicadores, actividades, alternativas, necesidades, riesgos, operación y beneficios, participantes, características de la población, indicadores del objetivo general y de gestión, análisis técnico, factores de localización y coordenadas, y la evaluación, las fuentes, la focalización y las metas por vigencia |
 | `fijarDatoModelo` | Fija una cifra con su respaldo |
 
 Las operaciones (`features/mga/domain/operaciones.ts`) son las mismas que usará el panel. Se
@@ -248,11 +262,13 @@ Un fallo al tomarla queda en el registro y no deshace el cambio de estado.
   de financiación por vigencia. Las dos tablas se resuelven con los datos al armar el PDF, como las
   demás.
 - **Plantilla de requerimientos MGA.** Al llenarla, el código escribe con el modelo las hojas de
-  problemática, participantes, población, objetivos, cadena de valor, alternativa y riesgos encima
+  problemática, participantes, población, objetivos con el indicador del general, cadena de valor,
+  alternativa, análisis técnico, localización y riesgos encima
   de lo que haya puesto Hugo (`features/formatos/domain/plantilla-mga.ts`). Lo que no cabe en las casillas de la
   plantilla va a los pendientes del formato. Ver [Formatos](formatos.md). La hoja Riesgos lleva los
   del objetivo general, los de los tres primeros productos de la cadena de valor y los de las dos
-  primeras actividades con riesgos. Las hojas de necesidades, de beneficios y de evaluación no se
+  primeras actividades con riesgos. Los indicadores de gestión y los supuestos no tienen casilla: salen
+  en los pendientes para pasarlos a la MGA Web. Las hojas de necesidades, de beneficios y de evaluación no se
   escriben todavía: no tenemos sus celdas verificadas contra el original de la ART.
 
 ## Evaluación económica y programación

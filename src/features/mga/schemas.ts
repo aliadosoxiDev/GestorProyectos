@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ModeloMga, TipoRiesgo } from "@/db/schema/modelos-mga";
+import { FACTORES_LOCALIZACION } from "./domain/localizacion";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 
 const citaSchema = z.object({
@@ -30,6 +31,13 @@ const nodoSchema = z.object({ id: z.string(), texto: z.string(), padreId: z.stri
 const tipoRiesgo = z.enum(Object.keys(NOMBRE_TIPO_RIESGO) as [TipoRiesgo, ...TipoRiesgo[]]);
 
 const escala = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]);
+
+const factorLocalizacion = z.enum(FACTORES_LOCALIZACION);
+
+/** Los indicadores del objetivo general y los de gestión. */
+const seguimientoSchema = z.array(
+  z.object({ id: z.string(), codigoDnp: z.string().nullable(), nombre: z.string(), unidad: z.string().nullable(), meta: dato(z.number()), verificacion: z.string() }),
+);
 
 /**
  * El modelo MGA tal como se guarda. Se valida antes de cada guardado, junto con
@@ -68,6 +76,7 @@ export const modeloMgaSchema = z.object({
       caracteristicas: z.array(z.object({ id: z.string(), categoria: z.string(), valor: dato(z.number().nonnegative()) })),
     }),
     objetivoGeneral: z.string(),
+    indicadoresObjetivo: seguimientoSchema.optional(),
     objetivosEspecificos: z.array(z.object({ id: z.string(), texto: z.string(), causaIds: z.array(z.string()) })),
   }),
   sitios: z.array(
@@ -142,6 +151,7 @@ export const modeloMgaSchema = z.object({
           impacto: escala,
           efectos: z.string(),
           mitigacion: z.string(),
+          supuesto: z.string().optional(),
         }),
       )
       .default([]),
@@ -157,6 +167,8 @@ export const modeloMgaSchema = z.object({
         }),
       )
       .default([]),
+    analisisTecnico: z.string().optional(),
+    factoresLocalizacion: z.array(factorLocalizacion).optional(),
   }),
   // Con valor por defecto: un modelo de antes de la fase 7 (una foto, un deshacer) no los trae.
   evaluacion: z
@@ -181,6 +193,7 @@ export const modeloMgaSchema = z.object({
         }),
       ),
       focalizacion: z.array(z.object({ id: z.string(), categoria: z.string(), beneficiarios: dato(z.number().nonnegative()) })),
+      indicadoresGestion: seguimientoSchema.optional(),
     })
     .default({ metasPorVigencia: [], fuentes: [], focalizacion: [] }),
 }) satisfies z.ZodType<ModeloMga, unknown>;
@@ -196,6 +209,13 @@ const nivelRiesgo = z.enum(["proposito", "componente", "actividad"]);
 const tipoBeneficio = z.enum(["beneficio", "costo_evitado", "ingreso"]);
 const textoLargo = z.string().max(2000);
 const tipoFuente = z.enum(["oxi", "entidad_territorial", "otra"]);
+const actor = z.enum(["Nacional", "Departamental", "Municipal", "Otro"]);
+const posicion = z.enum(["cooperante", "beneficiario", "oponente", "perjudicado"]);
+const coordenadas = z
+  .object({ latitud: z.number(), longitud: z.number() })
+  .nullable()
+  .describe("En grados decimales. En Colombia la longitud es negativa.");
+const supuesto = textoCorto.describe("El riesgo dicho como la condición que se debe cumplir (el proveedor entrega a tiempo). No es la mitigación.");
 
 /**
  * Los cambios de estructura y de texto del modelo (`OperacionModelo` sin
@@ -203,13 +223,49 @@ const tipoFuente = z.enum(["oxi", "entidad_territorial", "otra"]);
  * respaldo lo pone el servidor y no quien pide el cambio.
  */
 export const operacionEstructuralSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("texto"), campo: z.enum(["problema", "objetivoGeneral", "poblacion"]), texto: z.string().max(2000) }),
+  z.object({ op: z.literal("texto"), campo: z.enum(["problema", "objetivoGeneral", "poblacion", "analisisTecnico"]), texto: z.string().max(4000) }),
   z.object({ op: z.literal("agregarNodo"), arbol: z.enum(["causas", "efectos"]), texto: textoCorto, padreId: id.nullable() }),
   z.object({ op: z.literal("cambiarNodo"), id, texto: textoCorto.optional(), padreId: id.nullable().optional() }),
   z.object({ op: z.literal("agregarObjetivo"), texto: textoCorto, causaIds: z.array(id).max(30) }),
   z.object({ op: z.literal("cambiarObjetivo"), id, texto: textoCorto.optional(), causaIds: z.array(id).max(30).optional() }),
-  z.object({ op: z.literal("agregarSitio"), nombre: z.string().max(200), municipio: z.string().max(100), codigoOficial: opcionalTexto }),
-  z.object({ op: z.literal("cambiarSitio"), id, nombre: z.string().max(200).optional(), municipio: z.string().max(100).optional(), codigoOficial: opcionalTexto.optional() }),
+  z.object({ op: z.literal("agregarSitio"), nombre: z.string().max(200), municipio: z.string().max(100), codigoOficial: opcionalTexto, coordenadas: coordenadas.optional() }),
+  z.object({ op: z.literal("cambiarSitio"), id, nombre: z.string().max(200).optional(), municipio: z.string().max(100).optional(), codigoOficial: opcionalTexto.optional(), coordenadas: coordenadas.optional() }),
+  z.object({
+    op: z.literal("agregarParticipante"),
+    actor,
+    entidad: z.string().max(200),
+    posicion,
+    interes: textoCorto.describe("Qué espera del proyecto."),
+    contribucion: textoCorto.describe("Qué pone o hace en el proyecto."),
+  }),
+  z.object({
+    op: z.literal("cambiarParticipante"),
+    id,
+    actor: actor.optional(),
+    entidad: z.string().max(200).optional(),
+    posicion: posicion.optional(),
+    interes: textoCorto.optional(),
+    contribucion: textoCorto.optional(),
+  }),
+  z.object({ op: z.literal("agregarCaracteristica"), categoria: z.string().max(200).describe("Un grupo de la población objetivo: Femenino, 6 a 11 años, Víctimas.") }),
+  z.object({ op: z.literal("cambiarCaracteristica"), id, categoria: z.string().max(200) }),
+  z.object({
+    op: z.literal("agregarSeguimiento"),
+    mide: z.enum(["objetivo", "gestion"]).describe("objetivo: mide el objetivo general. gestion: mide cómo se ejecuta el proyecto."),
+    nombre: textoCorto,
+    codigoDnp: opcionalTexto,
+    unidad: opcionalTexto,
+    verificacion: textoCorto.describe("El documento con que se comprueba."),
+  }),
+  z.object({
+    op: z.literal("cambiarSeguimiento"),
+    id,
+    nombre: textoCorto.optional(),
+    codigoDnp: opcionalTexto.optional(),
+    unidad: opcionalTexto.optional(),
+    verificacion: textoCorto.optional(),
+  }),
+  z.object({ op: z.literal("localizacion"), factores: z.array(factorLocalizacion).max(FACTORES_LOCALIZACION.length).describe("Todos los que pesaron: reemplaza los que había.") }),
   z.object({
     op: z.literal("agregarProducto"),
     nombre: textoCorto,
@@ -249,6 +305,7 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
     impacto: escala,
     efectos: textoCorto,
     mitigacion: textoCorto,
+    supuesto: supuesto.optional(),
   }),
   z.object({
     op: z.literal("cambiarRiesgo"),
@@ -261,6 +318,7 @@ export const operacionEstructuralSchema = z.discriminatedUnion("op", [
     impacto: escala.optional(),
     efectos: textoCorto.optional(),
     mitigacion: textoCorto.optional(),
+    supuesto: supuesto.optional(),
   }),
   z.object({ op: z.literal("agregarAlternativa"), nombre: textoCorto, descripcion: textoLargo, motivo: textoCorto, seleccionada: z.boolean() }),
   z.object({ op: z.literal("cambiarAlternativa"), id, nombre: textoCorto.optional(), descripcion: textoLargo.optional(), motivo: textoCorto.optional(), seleccionada: z.boolean().optional() }),
@@ -309,6 +367,8 @@ export const rutaDatoSchema = z.discriminatedUnion("dato", [
   z.object({ dato: z.enum(["beneficio_cantidad", "beneficio_valor"]), id, anio }),
   z.object({ dato: z.literal("fuente"), id }),
   z.object({ dato: z.literal("focalizacion"), id }),
+  z.object({ dato: z.literal("caracteristica"), id }),
+  z.object({ dato: z.literal("meta_seguimiento"), id }),
 ]);
 
 /** El valor de una cifra: un número o, para la magnitud del problema, cantidad, unidad y año. */

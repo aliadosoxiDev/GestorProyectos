@@ -7,6 +7,14 @@ import { celdasDelModelo, sobrantesDelModelo } from "./plantilla-mga";
 
 const valorDe = (celdas: ReturnType<typeof celdasDelModelo>, hoja: string, celda: string) => celdas.find((c) => c.hoja === hoja && c.celda === celda)?.valor;
 
+/** El modelo sin lo que solo se pasa en la MGA Web, para mirar los demás avisos. */
+function sinAvisosWeb(): ModeloMga {
+  const modelo = modeloCoherente();
+  delete modelo.programacion.indicadoresGestion;
+  modelo.preparacion.riesgos = modelo.preparacion.riesgos.map((r) => ({ ...r, supuesto: undefined }));
+  return modelo;
+}
+
 function modeloConRamas(): ModeloMga {
   const modelo = modeloCoherente();
   modelo.identificacion.causas = [
@@ -80,6 +88,7 @@ describe("celdasDelModelo", () => {
   it("pone la alternativa elegida con su X y los riesgos en la sección de su nivel, y borra las filas que sobran", () => {
     const modelo = modeloCoherente();
     modelo.preparacion.alternativas.push({ ...modelo.preparacion.alternativas[0], id: "otra", nombre: "Reparar", seleccionada: false });
+    modelo.preparacion.riesgos = modelo.preparacion.riesgos.slice(0, 1);
     modelo.preparacion.riesgos.push({ ...modelo.preparacion.riesgos[0], id: "ra", nivel: "actividad", refId: "actividad", tipo: "costos", descripcion: "Alza de precios", probabilidad: 4, impacto: 2 });
     const celdas = celdasDelModelo(modelo);
     expect([valorDe(celdas, "Alternativa", "C3"), valorDe(celdas, "Alternativa", "D3"), valorDe(celdas, "Alternativa", "C4")]).toEqual(["Dotación nueva", "X", "Reparar"]);
@@ -107,7 +116,7 @@ describe("celdasDelModelo", () => {
   });
 
   it("pone los costos transversales después de las actividades del principal y avisa los que no caben", () => {
-    const modelo = modeloCoherente();
+    const modelo = sinAvisosWeb();
     const costos = costosDeCadena(modelo, presupuestoCompleto);
     const celdas = celdasDelModelo(modelo, costos);
     expect(["C3", "C4", "C5", "C6"].map((c) => valorDe(celdas, "Cadena de valor", c))).toEqual(["Entrega", "Realizar la gerencia del proyecto", "Realizar la interventoría", "Adquirir las pólizas"]);
@@ -120,9 +129,32 @@ describe("celdasDelModelo", () => {
     const avisos = sobrantesDelModelo(modelo);
     expect(avisos.some((a) => a.includes("4 actividades por producto"))).toBe(true);
     expect(avisos.some((a) => a.includes("Hinchas del Pereira"))).toBe(true);
-    expect(sobrantesDelModelo(modeloCoherente())).toEqual([]);
-    const conRiesgos = modeloCoherente();
+    expect(sobrantesDelModelo(sinAvisosWeb())).toEqual([]);
+    const conRiesgos = sinAvisosWeb();
     conRiesgos.preparacion.riesgos = Array.from({ length: 10 }, (_, i) => ({ ...conRiesgos.preparacion.riesgos[0], id: `r${i}` }));
     expect(sobrantesDelModelo(conRiesgos)).toEqual([expect.stringContaining("Un riesgo no cabe")]);
+  });
+
+  it("pone el indicador del objetivo general, el análisis técnico y la localización", () => {
+    const modelo = modeloCoherente();
+    const celdas = celdasDelModelo(modelo);
+    expect(["B8", "C8", "D8", "F8"].map((c) => valorDe(celdas, "Objetivos", c))).toEqual(["Estudiantes con puesto adecuado", "Porcentaje", "100", "Certificación de la Secretaría de Educación"]);
+    expect(valorDe(celdas, "Análisis técnico alternativa", "B3")).toContain("Pupitres unipersonales");
+    // D13 aspectos administrativos, D20 cercanía a la población objetivo, D25 medios y costos de transporte.
+    expect(["D13", "D20", "D25", "D26"].map((c) => valorDe(celdas, "Localización", c))).toEqual(["", "X", "X", ""]);
+    expect(["D31", "G31", "H31", "I31"].map((c) => valorDe(celdas, "Localización", c))).toEqual(["Mistrató", "IE Mistrató", "5.297", "-75.883"]);
+    expect(["B32", "D32", "I33"].map((c) => valorDe(celdas, "Localización", c))).toEqual(["", "", ""]);
+    expect(valorDe(celdas, "Localización", "B31")).toBeUndefined();
+  });
+
+  it("sin localización ni análisis en el modelo deja esas hojas al llenador, y avisa lo que va en la MGA Web", () => {
+    const modelo = modeloCoherente();
+    delete modelo.preparacion.analisisTecnico;
+    delete modelo.preparacion.factoresLocalizacion;
+    delete modelo.identificacion.indicadoresObjetivo;
+    modelo.sitios[0].coordenadas = null;
+    const celdas = celdasDelModelo(modelo);
+    expect(celdas.some((c) => c.hoja === "Localización" || c.hoja === "Análisis técnico alternativa" || (c.hoja === "Objetivos" && c.celda === "B8"))).toBe(false);
+    expect(sobrantesDelModelo(modelo)).toEqual([expect.stringContaining("Informes de interventoría realizados (9900G054)"), expect.stringContaining("supuestos")]);
   });
 });

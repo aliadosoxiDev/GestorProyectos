@@ -73,6 +73,16 @@ describe("alertasPresupuesto", () => {
     expect(alertasPresupuesto(datos())).toEqual([]);
   });
 
+  it("marca la partida que repite un costo que el presupuesto ya suma aparte", () => {
+    const con = (concepto: string, cambios: Partial<Presupuesto> = {}) =>
+      codigos(datos({ presupuesto: { ...presupuesto, ...cambios, componentes: [{ id: "c1", nombre: "Dotación TIC", partidas: [partida({ concepto })] }] } }));
+    for (const concepto of ["GMF 4x1000", "Gravamen a los movimientos financieros", "Comisión fiduciaria", "Interventoría técnica", "Gerencia del proyecto", "Rubro contingente"]) {
+      expect(con(concepto), concepto).toEqual(["transversal_duplicado"]);
+    }
+    for (const concepto of ["Plan de contingencia", "Tablero de 4 x 1000 mm", "Software de gerencia"]) expect(con(concepto), concepto).toEqual([]);
+    expect(con("Interventoría técnica", { interventoria: null })).not.toContain("transversal_duplicado");
+  });
+
   it("señala el ítem al que le falta precio o cantidad", () => {
     const sinCifras = { ...presupuesto, componentes: [{ id: "c1", nombre: "Dotación TIC", partidas: [partida({ valorUnitario: null, cantidad: null })] }] };
     const alertas = alertasPresupuesto(datos({ presupuesto: sinCifras, costoEstimado: null }));

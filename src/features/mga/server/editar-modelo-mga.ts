@@ -130,6 +130,14 @@ export function contextoDe(modelo: ModeloMga, ruta: RutaDato): (string | null | 
       const f = modelo.programacion.focalizacion.find((x) => x.id === ruta.id);
       return [f?.categoria, "beneficiarios"];
     }
+    case "caracteristica": {
+      const c = ident.poblacion.caracteristicas.find((x) => x.id === ruta.id);
+      return [c?.categoria, "población"];
+    }
+    case "meta_seguimiento": {
+      const i = [...(ident.indicadoresObjetivo ?? []), ...(modelo.programacion.indicadoresGestion ?? [])].find((x) => x.id === ruta.id);
+      return [i?.nombre, i?.unidad, "meta"];
+    }
   }
 }
 

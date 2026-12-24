@@ -54,7 +54,21 @@ export type CodigoCoherencia =
   | "fuente_sin_valor"
   | "metas_vigencia_no_cuadran"
   | "focalizacion_sin_cifra"
-  | "focalizacion_supera_objetivo";
+  | "focalizacion_supera_objetivo"
+  | "sin_participantes"
+  | "sin_beneficiario"
+  | "participante_incompleto"
+  | "sin_indicador_objetivo"
+  | "sin_indicador_gestion"
+  | "seguimiento_incompleto"
+  | "sin_caracteristicas"
+  | "caracteristica_supera_objetivo"
+  | "sin_riesgo_producto"
+  | "sin_riesgo_actividad"
+  | "riesgo_sin_supuesto"
+  | "sin_analisis_tecnico"
+  | "sin_factores_localizacion"
+  | "sitio_sin_coordenadas";
 
 /** Un producto del catálogo del DNP con sus indicadores, como lo consulta `obtenerProductosDnp`. */
 export type ProductoDnp = {
@@ -103,6 +117,7 @@ export function revisarCoherencia(modelo: ModeloMga, contexto: ContextoCoherenci
     ...poblacion(modelo),
     ...preparacion(modelo),
     ...programacion(modelo),
+    ...loQuePideLaMga(modelo),
   ];
   return observaciones.sort((a, b) => ORDEN[a.severidad] - ORDEN[b.severidad]);
 }
@@ -385,6 +400,103 @@ function programacion({ programacion: prog, preparacion: prep, identificacion: i
         ),
       );
     }
+  }
+  return resultado;
+}
+
+/** Unos nombres entre comillas, a lo sumo tres, y cuántos más hay. */
+const nombrar = (nombres: string[]) => `${nombres.slice(0, 3).map((n) => `"${n}"`).join(", ")}${nombres.length > 3 ? ` y ${nombres.length - 3} más` : ""}`;
+
+/**
+ * Lo que traen todas las MGA aprobadas que revisamos y los evaluadores
+ * observan cuando falta (`docs/planes/2026-12-hugo-cinco-expedientes-mga.md`):
+ * participantes con su interés y su contribución, indicadores del objetivo
+ * general y de gestión, características de la población, riesgos en los tres
+ * niveles con su supuesto, análisis técnico y localización. Solo se pide
+ * cuando ya hay productos, y avisa sin bloquear. Lo que se repite por
+ * elemento va en una sola observación, para no tapar las demás.
+ */
+function loQuePideLaMga(modelo: ModeloMga): ObservacionModelo[] {
+  const { identificacion: ident, preparacion: prep, programacion: prog, sitios } = modelo;
+  if (prep.productos.length === 0) return [];
+  const resultado: ObservacionModelo[] = [];
+
+  if (ident.participantes.length === 0) {
+    resultado.push(
+      obs("sin_participantes", "media", "El modelo no tiene participantes.", "Agregar la entidad territorial, la comunidad beneficiaria, el contribuyente, el ministerio del sector, la ART y el DNP, con su interés y su contribución."),
+    );
+  } else {
+    if (!ident.participantes.some((p) => p.posicion === "beneficiario")) {
+      resultado.push(obs("sin_beneficiario", "media", "Ningún participante es beneficiario.", "Agregar la comunidad que recibe el proyecto como beneficiaria."));
+    }
+    const incompletos = ident.participantes.filter((p) => !p.interes || !p.contribucion);
+    if (incompletos.length > 0) {
+      resultado.push(
+        obs("participante_incompleto", "media", `Falta el interés o la contribución de ${nombrar(incompletos.map((p) => p.entidad))}.`, "Decir qué espera cada uno del proyecto y qué pone o hace.", incompletos[0].id),
+      );
+    }
+  }
+
+  const delObjetivo = ident.indicadoresObjetivo ?? [];
+  const deGestion = prog.indicadoresGestion ?? [];
+  if (delObjetivo.length === 0) {
+    resultado.push(
+      obs("sin_indicador_objetivo", "media", "El objetivo general no tiene indicador.", "Agregar uno que mida el cambio que busca el proyecto y no lo que entrega, con su meta y su fuente de verificación."),
+    );
+  }
+  if (deGestion.length === 0) {
+    resultado.push(
+      obs("sin_indicador_gestion", "media", "El proyecto no tiene indicador de gestión.", "Agregar uno que mida cómo se ejecuta, por ejemplo los informes de interventoría realizados, con su meta."),
+    );
+  }
+  const sinMedir = [...delObjetivo, ...deGestion].filter((i) => i.meta.valor === null || !i.verificacion);
+  if (sinMedir.length > 0) {
+    resultado.push(
+      obs("seguimiento_incompleto", "media", `Falta la meta o la fuente de verificación de ${nombrar(sinMedir.map((i) => i.nombre))}.`, "Fijar la meta y el documento con que se comprueba.", sinMedir[0].id),
+    );
+  }
+
+  const { caracteristicas, objetivo } = ident.poblacion;
+  if (caracteristicas.length === 0) {
+    resultado.push(obs("sin_caracteristicas", "baja", "La población objetivo no está caracterizada.", "Agregar cuántas personas hay por edad, por género y por grupo étnico o población vulnerable, con su fuente."));
+  }
+  const pasadas = caracteristicas.filter((c) => c.valor.valor !== null && objetivo.valor !== null && c.valor.valor > objetivo.valor);
+  if (pasadas.length > 0) {
+    resultado.push(
+      obs("caracteristica_supera_objetivo", "media", `${nombrar(pasadas.map((c) => c.categoria))} pasa de la población objetivo (${cifra(objetivo.valor!)}).`, "Una característica es parte de la población objetivo. Revisar las dos cifras.", pasadas[0].id),
+    );
+  }
+
+  if (prep.riesgos.length > 0) {
+    if (!prep.riesgos.some((r) => r.nivel === "componente")) {
+      resultado.push(obs("sin_riesgo_producto", "baja", "Ningún riesgo es de un producto.", "Agregar al menos un riesgo de los productos."));
+    }
+    if (!prep.riesgos.some((r) => r.nivel === "actividad")) {
+      resultado.push(obs("sin_riesgo_actividad", "baja", "Ningún riesgo es de una actividad.", "Agregar al menos un riesgo de las actividades."));
+    }
+    const sinSupuesto = prep.riesgos.filter((r) => !r.supuesto);
+    if (sinSupuesto.length > 0) {
+      resultado.push(
+        obs(
+          "riesgo_sin_supuesto",
+          "baja",
+          `Falta el supuesto de ${nombrar(sinSupuesto.map((r) => r.descripcion))}.`,
+          "Escribir el riesgo como la condición que se debe cumplir. No es la mitigación.",
+          sinSupuesto[0].id,
+        ),
+      );
+    }
+  }
+
+  if (!prep.analisisTecnico) {
+    resultado.push(obs("sin_analisis_tecnico", "baja", "La alternativa no tiene análisis técnico.", "Describir qué se hace, con qué especificaciones y con qué norma técnica."));
+  }
+  if (!prep.factoresLocalizacion?.length) {
+    resultado.push(obs("sin_factores_localizacion", "baja", "No dice qué factores pesaron en la localización.", "Elegir los factores de la lista de la MGA."));
+  }
+  const sinCoordenadas = sitios.filter((s) => s.coordenadas === null);
+  if (sinCoordenadas.length > 0) {
+    resultado.push(obs("sitio_sin_coordenadas", "baja", `Faltan las coordenadas de ${nombrar(sinCoordenadas.map((s) => s.nombre))}.`, "Tomarlas de los estudios, en grados decimales.", sinCoordenadas[0].id));
   }
   return resultado;
 }

@@ -80,6 +80,21 @@ export type SitioMga = {
 
 export type IndicadorMga = { id: string; codigoDnp: string | null; nombre: string; unidad: string | null; meta: Dato<number> };
 
+/**
+ * Un indicador de seguimiento que no es de producto: el que mide el objetivo
+ * general o uno de gestión (informes de interventoría, convenios suscritos).
+ */
+export type IndicadorSeguimientoMga = {
+  id: string;
+  /** Código del catálogo del DNP. Lo llevan los de gestión. */
+  codigoDnp: string | null;
+  nombre: string;
+  unidad: string | null;
+  meta: Dato<number>;
+  /** El documento con que se comprueba. */
+  verificacion: string;
+};
+
 export type ActividadMga = {
   id: string;
   nombre: string;
@@ -143,7 +158,26 @@ export type RiesgoMga = {
   impacto: EscalaRiesgo;
   efectos: string;
   mitigacion: string;
+  /** El riesgo dicho como condición que se debe cumplir, para el resumen del proyecto de la MGA. */
+  supuesto?: string;
 };
+
+/** Los factores de localización de la MGA (sus nombres y su orden, en `features/mga/domain/localizacion.ts`). */
+export type FactorLocalizacion =
+  | "administrativos"
+  | "abastecimiento"
+  | "servicios_publicos"
+  | "impositiva"
+  | "genero"
+  | "orden_publico"
+  | "topografia"
+  | "poblacion"
+  | "comunicaciones"
+  | "terrenos"
+  | "mano_de_obra"
+  | "ambientales"
+  | "transporte"
+  | "otros";
 
 /**
  * Un bien o servicio del estudio de necesidades: cuánto se ofrece y cuánto se
@@ -239,6 +273,8 @@ export type ModeloMga = {
       caracteristicas: { id: string; categoria: string; valor: Dato<number> }[];
     };
     objetivoGeneral: string;
+    /** Sin el campo, ninguno: un modelo guardado antes no lo trae. */
+    indicadoresObjetivo?: IndicadorSeguimientoMga[];
     objetivosEspecificos: ObjetivoEspecificoMga[];
   };
   sitios: SitioMga[];
@@ -250,12 +286,18 @@ export type ModeloMga = {
     /** Null mientras nadie diga quién opera y mantiene lo que deja el proyecto. */
     operacion: OperacionMga | null;
     beneficios: BeneficioMga[];
+    /** Qué se hace en la alternativa elegida y con qué especificaciones, en palabras. */
+    analisisTecnico?: string;
+    /** Los factores que pesaron para elegir dónde se hace. */
+    factoresLocalizacion?: FactorLocalizacion[];
   };
   evaluacion: EvaluacionMga;
   programacion: {
     metasPorVigencia: MetaVigenciaMga[];
     fuentes: FuenteFinanciacionMga[];
     focalizacion: FocalizacionMga[];
+    /** Sin el campo, ninguno: un modelo guardado antes no lo trae. */
+    indicadoresGestion?: IndicadorSeguimientoMga[];
   };
 };
 

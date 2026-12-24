@@ -5,18 +5,22 @@ import type {
   Dato,
   EscalaRiesgo,
   EvaluacionMga,
+  FactorLocalizacion,
   FocalizacionMga,
   FuenteFinanciacionMga,
   IndicadorMga,
+  IndicadorSeguimientoMga,
   InstrumentoAlineacion,
   ModeloMga,
   NecesidadMga,
   NodoArbolMga,
+  ParticipanteMga,
   ProductoMga,
   Respaldo,
   RiesgoMga,
   TipoRiesgo,
 } from "@/db/schema/modelos-mga";
+import { enColombia } from "./localizacion";
 import { revisarReferencias } from "./referencias";
 
 /**
@@ -42,7 +46,11 @@ export type RutaDato =
   /** Lo que aporta una fuente de financiación en su vigencia. */
   | { dato: "fuente"; id: string }
   /** Los beneficiarios de una categoría de focalización. */
-  | { dato: "focalizacion"; id: string };
+  | { dato: "focalizacion"; id: string }
+  /** Cuántas personas de la población objetivo son de una característica. */
+  | { dato: "caracteristica"; id: string }
+  /** La meta de un indicador del objetivo general o de gestión. */
+  | { dato: "meta_seguimiento"; id: string };
 
 /** Las cifras clave: las que exige el control de radicación. Las de la preparación las revisa la coherencia. */
 const RUTAS_CLAVE = new Set<RutaDato["dato"]>(["magnitud", "poblacion_afectada", "poblacion_objetivo", "beneficiarios", "meta"]);
@@ -51,15 +59,24 @@ export const esCifraClave = (ruta: RutaDato) => RUTAS_CLAVE.has(ruta.dato);
 export type ValorMagnitud = { cantidad: number; unidad: string; anio: number };
 
 type Etapa = ActividadMga["etapa"];
+type Coordenadas = { latitud: number; longitud: number };
 
 export type OperacionModelo =
-  | { op: "texto"; campo: "problema" | "objetivoGeneral" | "poblacion"; texto: string }
+  | { op: "texto"; campo: "problema" | "objetivoGeneral" | "poblacion" | "analisisTecnico"; texto: string }
   | { op: "agregarNodo"; arbol: "causas" | "efectos"; texto: string; padreId: string | null }
   | { op: "cambiarNodo"; id: string; texto?: string; padreId?: string | null }
   | { op: "agregarObjetivo"; texto: string; causaIds: string[] }
   | { op: "cambiarObjetivo"; id: string; texto?: string; causaIds?: string[] }
-  | { op: "agregarSitio"; nombre: string; municipio: string; codigoOficial: string | null }
-  | { op: "cambiarSitio"; id: string; nombre?: string; municipio?: string; codigoOficial?: string | null }
+  | { op: "agregarSitio"; nombre: string; municipio: string; codigoOficial: string | null; coordenadas?: Coordenadas | null }
+  | { op: "cambiarSitio"; id: string; nombre?: string; municipio?: string; codigoOficial?: string | null; coordenadas?: Coordenadas | null }
+  | ({ op: "agregarParticipante" } & Omit<ParticipanteMga, "id">)
+  | ({ op: "cambiarParticipante"; id: string } & Partial<Omit<ParticipanteMga, "id">>)
+  | { op: "agregarCaracteristica"; categoria: string }
+  | { op: "cambiarCaracteristica"; id: string; categoria: string }
+  | { op: "agregarSeguimiento"; mide: "objetivo" | "gestion"; nombre: string; codigoDnp: string | null; unidad: string | null; verificacion: string }
+  | { op: "cambiarSeguimiento"; id: string; nombre?: string; codigoDnp?: string | null; unidad?: string | null; verificacion?: string }
+  /** Los factores de localización: reemplaza los que había. */
+  | { op: "localizacion"; factores: FactorLocalizacion[] }
   | {
       op: "agregarProducto";
       nombre: string;
@@ -96,6 +113,7 @@ export type OperacionModelo =
       impacto: EscalaRiesgo;
       efectos: string;
       mitigacion: string;
+      supuesto?: string;
     }
   | {
       op: "cambiarRiesgo";
@@ -108,6 +126,7 @@ export type OperacionModelo =
       impacto?: EscalaRiesgo;
       efectos?: string;
       mitigacion?: string;
+      supuesto?: string;
     }
   | { op: "agregarAlternativa"; nombre: string; descripcion: string; motivo: string; seleccionada: boolean }
   | { op: "cambiarAlternativa"; id: string; nombre?: string; descripcion?: string; motivo?: string; seleccionada?: boolean }
@@ -162,7 +181,13 @@ type Elemento =
   | { tipo: "necesidad"; necesidad: NecesidadMga }
   | { tipo: "beneficio"; beneficio: BeneficioMga }
   | { tipo: "fuente"; fuente: FuenteFinanciacionMga }
-  | { tipo: "focalizacion"; focalizacion: FocalizacionMga };
+  | { tipo: "focalizacion"; focalizacion: FocalizacionMga }
+  | { tipo: "participante"; participante: ParticipanteMga }
+  | { tipo: "caracteristica"; caracteristica: ModeloMga["identificacion"]["poblacion"]["caracteristicas"][number] }
+  | { tipo: "seguimiento"; indicador: IndicadorSeguimientoMga };
+
+/** Los indicadores del objetivo general y los de gestión. */
+const indicadoresSeguimiento = (modelo: ModeloMga) => [...(modelo.identificacion.indicadoresObjetivo ?? []), ...(modelo.programacion.indicadoresGestion ?? [])];
 
 function buscar(modelo: ModeloMga, id: string): Elemento | null {
   const { identificacion: ident, sitios, preparacion } = modelo;
@@ -195,6 +220,12 @@ function buscar(modelo: ModeloMga, id: string): Elemento | null {
   if (fuente) return { tipo: "fuente", fuente };
   const focalizacion = modelo.programacion.focalizacion.find((f) => f.id === id);
   if (focalizacion) return { tipo: "focalizacion", focalizacion };
+  const participante = ident.participantes.find((p) => p.id === id);
+  if (participante) return { tipo: "participante", participante };
+  const caracteristica = ident.poblacion.caracteristicas.find((c) => c.id === id);
+  if (caracteristica) return { tipo: "caracteristica", caracteristica };
+  const seguimiento = indicadoresSeguimiento(modelo).find((i) => i.id === id);
+  if (seguimiento) return { tipo: "seguimiento", indicador: seguimiento };
   return null;
 }
 
@@ -213,6 +244,9 @@ const NOMBRE_ELEMENTO: Record<Elemento["tipo"], string> = {
   beneficio: "el beneficio",
   fuente: "la fuente",
   focalizacion: "la categoría de focalización",
+  participante: "el participante",
+  caracteristica: "la característica de la población",
+  seguimiento: "el indicador",
 };
 
 function textoDe(e: Elemento): string {
@@ -244,6 +278,12 @@ function textoDe(e: Elemento): string {
       return `${e.fuente.entidad} en ${e.fuente.vigencia}`;
     case "focalizacion":
       return e.focalizacion.categoria;
+    case "participante":
+      return e.participante.entidad;
+    case "caracteristica":
+      return e.caracteristica.categoria;
+    case "seguimiento":
+      return e.indicador.nombre;
   }
 }
 
@@ -289,6 +329,14 @@ export function nombreDato(modelo: ModeloMga, ruta: RutaDato): string | null {
     case "focalizacion": {
       const e = buscar(modelo, ruta.id);
       return e?.tipo === "focalizacion" ? `los beneficiarios de la focalización ${comillas(e.focalizacion.categoria)}` : null;
+    }
+    case "caracteristica": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "caracteristica" ? `las personas de ${comillas(e.caracteristica.categoria)}` : null;
+    }
+    case "meta_seguimiento": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "seguimiento" ? `la meta de ${comillas(e.indicador.nombre)}` : null;
     }
   }
 }
@@ -337,6 +385,14 @@ export function datoEn(modelo: ModeloMga, ruta: RutaDato): Dato<number> | Dato<V
       const e = buscar(modelo, ruta.id);
       return e?.tipo === "focalizacion" ? e.focalizacion.beneficiarios : null;
     }
+    case "caracteristica": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "caracteristica" ? e.caracteristica.valor : null;
+    }
+    case "meta_seguimiento": {
+      const e = buscar(modelo, ruta.id);
+      return e?.tipo === "seguimiento" ? e.indicador.meta : null;
+    }
   }
 }
 
@@ -372,6 +428,8 @@ export function datosDelModelo(modelo: ModeloMga): CifraDelModelo[] {
     ),
     ...modelo.programacion.fuentes.map((f): RutaDato => ({ dato: "fuente", id: f.id })),
     ...modelo.programacion.focalizacion.map((f): RutaDato => ({ dato: "focalizacion", id: f.id })),
+    ...modelo.identificacion.poblacion.caracteristicas.map((c): RutaDato => ({ dato: "caracteristica", id: c.id })),
+    ...indicadoresSeguimiento(modelo).map((i): RutaDato => ({ dato: "meta_seguimiento", id: i.id })),
   ];
   return rutas.map((ruta) => ({ ruta, nombre: nombreDato(modelo, ruta)!, dato: datoEn(modelo, ruta)!, clave: esCifraClave(ruta) }));
 }
@@ -404,6 +462,12 @@ function revisarNivelRiesgo(modelo: ModeloMga, nivel: RiesgoMga["nivel"], refId:
   const esperado = nivel === "componente" ? "producto" : "actividad";
   if (e?.tipo !== esperado) return `Un riesgo ${NIVEL_RIESGO[nivel]} lleva en refId el id de ${esperado === "producto" ? "un producto" : "una actividad"} del modelo.`;
   return null;
+}
+
+/** Que las coordenadas sean de Colombia: en las MGA radicadas aparecen sin el signo o con la coma corrida. */
+function revisarCoordenadas(c: Coordenadas | null | undefined): string | null {
+  if (!c || enColombia(c.latitud, c.longitud)) return null;
+  return `Las coordenadas ${c.latitud}, ${c.longitud} no son de Colombia. Van en grados decimales, primero la latitud y con la longitud negativa.`;
 }
 
 /** El valor de una cifra dicho para el equipo. */
@@ -463,6 +527,10 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         ident.objetivoGeneral = texto;
         return { cambio: `cambió el objetivo general a ${comillas(texto)}` };
       }
+      if (op.campo === "analisisTecnico") {
+        modelo.preparacion.analisisTecnico = texto;
+        return { cambio: texto ? "cambió el análisis técnico de la alternativa" : "quitó el análisis técnico de la alternativa" };
+      }
       ident.poblacion.descripcion = texto;
       return { cambio: "cambió la descripción de la población" };
     }
@@ -519,13 +587,15 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       const nombre = limpio(op.nombre);
       const municipio = limpio(op.municipio);
       if (!nombre || !municipio) return vacio("El nombre y el municipio del sitio");
+      const problema = revisarCoordenadas(op.coordenadas);
+      if (problema) return { error: problema };
       const id = nuevoId();
       modelo.sitios.push({
         id,
         nombre,
         municipio,
         codigoOficial: opcional(op.codigoOficial) ?? null,
-        coordenadas: null,
+        coordenadas: op.coordenadas ? [op.coordenadas.latitud, op.coordenadas.longitud] : null,
         beneficiarios: { valor: null, respaldo: { tipo: "sin_respaldo", nota: null }, actualizadoPor: autor, actualizadoEn: en },
       });
       return { cambio: `agregó el sitio ${comillas(nombre)} en ${municipio}`, nuevo: id };
@@ -537,7 +607,8 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       if (e.sitio.afectacion && (
         (op.nombre !== undefined && limpio(op.nombre) !== e.sitio.nombre) ||
         (op.municipio !== undefined && limpio(op.municipio) !== e.sitio.municipio) ||
-        (op.codigoOficial !== undefined && (opcional(op.codigoOficial) ?? null) !== e.sitio.codigoOficial)
+        (op.codigoOficial !== undefined && (opcional(op.codigoOficial) ?? null) !== e.sitio.codigoOficial) ||
+        (op.coordenadas !== undefined && e.sitio.coordenadas !== null && (op.coordenadas?.latitud !== e.sitio.coordenadas[0] || op.coordenadas?.longitud !== e.sitio.coordenadas[1]))
       )) return { error: "Retira la acreditación de la afectación antes de cambiar la identidad del sitio." };
       if (op.nombre !== undefined) {
         const nombre = limpio(op.nombre);
@@ -550,8 +621,90 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         e.sitio.municipio = municipio;
       }
       if (op.codigoOficial !== undefined) e.sitio.codigoOficial = opcional(op.codigoOficial) ?? null;
+      if (op.coordenadas !== undefined) {
+        const problema = revisarCoordenadas(op.coordenadas);
+        if (problema) return { error: problema };
+        e.sitio.coordenadas = op.coordenadas ? [op.coordenadas.latitud, op.coordenadas.longitud] : null;
+      }
       return { cambio: `cambió el sitio ${comillas(e.sitio.nombre)}` };
     }
+
+    case "agregarParticipante": {
+      const entidad = limpio(op.entidad);
+      if (!entidad) return vacio("La entidad");
+      const id = nuevoId();
+      ident.participantes.push({ id, actor: limpio(op.actor), entidad, posicion: op.posicion, interes: limpio(op.interes), contribucion: limpio(op.contribucion) });
+      return { cambio: `agregó el participante ${comillas(entidad)}`, nuevo: id };
+    }
+
+    case "cambiarParticipante": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "participante") return noEsta(op.id, "un participante");
+      const p = e.participante;
+      if (op.entidad !== undefined) {
+        const entidad = limpio(op.entidad);
+        if (!entidad) return vacio("La entidad");
+        p.entidad = entidad;
+      }
+      if (op.actor !== undefined) p.actor = limpio(op.actor);
+      if (op.posicion !== undefined) p.posicion = op.posicion;
+      if (op.interes !== undefined) p.interes = limpio(op.interes);
+      if (op.contribucion !== undefined) p.contribucion = limpio(op.contribucion);
+      return { cambio: `cambió el participante ${comillas(p.entidad)}` };
+    }
+
+    case "agregarCaracteristica": {
+      const categoria = limpio(op.categoria);
+      if (!categoria) return vacio("La característica");
+      const id = nuevoId();
+      ident.poblacion.caracteristicas.push({ id, categoria, valor: vacioDato() });
+      return { cambio: `agregó la característica de la población ${comillas(categoria)}`, nuevo: id };
+    }
+
+    case "cambiarCaracteristica": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "caracteristica") return noEsta(op.id, "una característica de la población");
+      const categoria = limpio(op.categoria);
+      if (!categoria) return vacio("La característica");
+      e.caracteristica.categoria = categoria;
+      return { cambio: `cambió la característica de la población a ${comillas(categoria)}` };
+    }
+
+    case "agregarSeguimiento": {
+      const nombre = limpio(op.nombre);
+      if (!nombre) return vacio("El nombre del indicador");
+      const id = nuevoId();
+      const indicador: IndicadorSeguimientoMga = {
+        id,
+        codigoDnp: opcional(op.codigoDnp) ?? null,
+        nombre,
+        unidad: opcional(op.unidad) ?? null,
+        meta: vacioDato(),
+        verificacion: limpio(op.verificacion),
+      };
+      if (op.mide === "objetivo") ident.indicadoresObjetivo = [...(ident.indicadoresObjetivo ?? []), indicador];
+      else modelo.programacion.indicadoresGestion = [...(modelo.programacion.indicadoresGestion ?? []), indicador];
+      return { cambio: `agregó el indicador ${op.mide === "objetivo" ? "del objetivo general" : "de gestión"} ${comillas(nombre)}`, nuevo: id };
+    }
+
+    case "cambiarSeguimiento": {
+      const e = buscar(modelo, op.id);
+      if (e?.tipo !== "seguimiento") return noEsta(op.id, "un indicador del objetivo general ni de gestión");
+      const i = e.indicador;
+      if (op.nombre !== undefined) {
+        const nombre = limpio(op.nombre);
+        if (!nombre) return vacio("El nombre del indicador");
+        i.nombre = nombre;
+      }
+      if (op.codigoDnp !== undefined) i.codigoDnp = opcional(op.codigoDnp) ?? null;
+      if (op.unidad !== undefined) i.unidad = opcional(op.unidad) ?? null;
+      if (op.verificacion !== undefined) i.verificacion = limpio(op.verificacion);
+      return { cambio: `cambió el indicador ${comillas(i.nombre)}` };
+    }
+
+    case "localizacion":
+      modelo.preparacion.factoresLocalizacion = [...new Set(op.factores)];
+      return { cambio: op.factores.length > 0 ? "cambió los factores de localización" : "dejó la localización sin factores" };
 
     case "agregarProducto": {
       const nombre = limpio(op.nombre);
@@ -697,6 +850,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
         impacto: op.impacto,
         efectos: limpio(op.efectos),
         mitigacion: limpio(op.mitigacion),
+        ...(op.supuesto?.trim() ? { supuesto: limpio(op.supuesto) } : {}),
       });
       return { cambio: `agregó el riesgo ${comillas(descripcion)}`, nuevo: id };
     }
@@ -722,6 +876,7 @@ function aplicar(modelo: ModeloMga, op: OperacionModelo, { autor, nuevoId }: Aut
       if (op.impacto !== undefined) r.impacto = op.impacto;
       if (op.efectos !== undefined) r.efectos = limpio(op.efectos);
       if (op.mitigacion !== undefined) r.mitigacion = limpio(op.mitigacion);
+      if (op.supuesto !== undefined) r.supuesto = limpio(op.supuesto);
       return { cambio: `cambió el riesgo ${comillas(r.descripcion)}` };
     }
 
@@ -1047,6 +1202,16 @@ function quitar(modelo: ModeloMga, id: string): Paso {
       break;
     case "focalizacion":
       modelo.programacion.focalizacion = modelo.programacion.focalizacion.filter((f) => f.id !== id);
+      break;
+    case "participante":
+      ident.participantes = ident.participantes.filter((p) => p.id !== id);
+      break;
+    case "caracteristica":
+      ident.poblacion.caracteristicas = ident.poblacion.caracteristicas.filter((c) => c.id !== id);
+      break;
+    case "seguimiento":
+      ident.indicadoresObjetivo = ident.indicadoresObjetivo?.filter((i) => i.id !== id);
+      modelo.programacion.indicadoresGestion = modelo.programacion.indicadoresGestion?.filter((i) => i.id !== id);
       break;
   }
   return { cambio: `quitó ${NOMBRE_ELEMENTO[e.tipo]} ${texto}` };

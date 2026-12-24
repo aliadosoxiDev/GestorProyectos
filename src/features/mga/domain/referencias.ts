@@ -29,6 +29,8 @@ export function revisarReferencias(modelo: ModeloMga): string[] {
     ...preparacion.beneficios.map((b) => b.id),
     ...modelo.programacion.fuentes.map((f) => f.id),
     ...modelo.programacion.focalizacion.map((f) => f.id),
+    ...(identificacion.indicadoresObjetivo ?? []).map((i) => i.id),
+    ...(modelo.programacion.indicadoresGestion ?? []).map((i) => i.id),
   ];
   for (const id of ids) {
     if (vistos.has(id)) problemas.push(`El id ${id} está repetido.`);

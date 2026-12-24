@@ -41,7 +41,7 @@ describe("riesgos", () => {
       mitigacion: "Cotizar al firmar",
     };
     const { modelo, nuevos } = operar(m, [riesgo]);
-    expect(modelo.preparacion.riesgos).toHaveLength(2);
+    expect(modelo.preparacion.riesgos).toHaveLength(m.preparacion.riesgos.length + 1);
     expect(modelo.preparacion.riesgos.at(-1)).toMatchObject({ id: nuevos[0], nivel: "actividad", refId: "actividad", descripcion: "Alza de precios" });
 
     const mal = aplicarOperacionesModelo(m, [{ ...riesgo, refId: "producto" } as OperacionModelo], autoria());
@@ -59,10 +59,6 @@ describe("riesgos", () => {
 
   it("quitar un producto se lleva sus riesgos y los de sus actividades", () => {
     const m = modeloCoherente();
-    m.preparacion.riesgos.push(
-      { ...m.preparacion.riesgos[0], id: "rp", nivel: "componente", refId: "producto" },
-      { ...m.preparacion.riesgos[0], id: "ra", nivel: "actividad", refId: "actividad" },
-    );
     const { modelo, cambios } = operar(m, [{ op: "quitar", id: "producto" }]);
     expect(modelo.preparacion.riesgos.map((r) => r.id)).toEqual(["riesgo"]);
     expect(cambios[0]).toContain("con sus 2 riesgos");
@@ -134,6 +130,9 @@ describe("necesidades y beneficios", () => {
       "el costo anual de operación y mantenimiento",
       "la cantidad de «Reparaciones evitadas» en 2027",
       "el valor unitario de «Reparaciones evitadas» en 2027",
+      "las personas de «Femenino»",
+      "la meta de «Estudiantes con puesto adecuado»",
+      "la meta de «Informes de interventoría realizados»",
     ]);
   });
 

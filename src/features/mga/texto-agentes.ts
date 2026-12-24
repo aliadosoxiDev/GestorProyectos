@@ -1,6 +1,7 @@
-import type { Dato, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
+import type { Dato, IndicadorSeguimientoMga, ModeloMga, Respaldo } from "@/db/schema/modelos-mga";
 import { NOMBRE_TIPO_RIESGO } from "./domain/riesgos";
 import type { ObservacionModelo } from "./domain/coherencia";
+import { NOMBRE_FACTOR } from "./domain/localizacion";
 import type { CostosCadena } from "./domain/costos-cadena";
 import { NOMBRE_METODO, valorTexto, type ValorMagnitud } from "./domain/operaciones";
 
@@ -22,7 +23,16 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
   lineas.push("Efectos:", ...arbol(ident.efectos));
   lineas.push(`Población: ${ident.poblacion.descripcion || "(sin describir)"}`);
   lineas.push(`- Afectada: ${dato(ident.poblacion.afectada)}`, `- Objetivo: ${dato(ident.poblacion.objetivo)}`);
+  lineas.push("- Características de la población objetivo:");
+  if (ident.poblacion.caracteristicas.length === 0) lineas.push("  - (ninguna)");
+  for (const c of ident.poblacion.caracteristicas) lineas.push(`  - [${c.id}] ${c.categoria}: ${dato(c.valor)}`);
+  lineas.push("Participantes:");
+  if (ident.participantes.length === 0) lineas.push("- (ninguno)");
+  for (const p of ident.participantes) {
+    lineas.push(`- [${p.id}] ${p.entidad} (${p.actor}, ${p.posicion}). Interés: ${p.interes || "(sin interés)"}. Contribución: ${p.contribucion || "(sin contribución)"}`);
+  }
   lineas.push(`Objetivo general: ${ident.objetivoGeneral || "(sin objetivo general)"}`);
+  lineas.push("Indicadores del objetivo general:", ...textoSeguimiento(ident.indicadoresObjetivo));
   lineas.push("Objetivos específicos:");
   if (ident.objetivosEspecificos.length === 0) lineas.push("- (ninguno)");
   for (const o of ident.objetivosEspecificos) {
@@ -35,7 +45,7 @@ export function textoModelo(modelo: ModeloMga | null, observaciones: readonly Ob
   lineas.push("Sitios de intervención:");
   if (sitios.length === 0) lineas.push("- (ninguno)");
   for (const s of sitios) {
-    lineas.push(`- [${s.id}] ${s.nombre} (${s.municipio}${s.codigoOficial ? `, código ${s.codigoOficial}` : ""}). Beneficiarios: ${dato(s.beneficiarios)}`);
+    lineas.push(`- [${s.id}] ${s.nombre} (${s.municipio}${s.codigoOficial ? `, código ${s.codigoOficial}` : ""}${s.coordenadas ? `, coordenadas ${s.coordenadas.join(", ")}` : ", sin coordenadas"}). Beneficiarios: ${dato(s.beneficiarios)}`);
   }
 
   lineas.push("Cadena de valor:");
@@ -85,6 +95,9 @@ function textoPreparacion(prep: ModeloMga["preparacion"]): string[] {
     );
   }
 
+  lineas.push(`Análisis técnico de la alternativa: ${prep.analisisTecnico || "(sin análisis)"}`);
+  lineas.push(`Factores de localización: ${prep.factoresLocalizacion?.map((f) => NOMBRE_FACTOR[f]).join(", ") || "(ninguno)"}`);
+
   lineas.push("Necesidades (oferta y demanda por año, el déficit lo calcula el código):");
   if (prep.necesidades.length === 0) lineas.push("- (ninguna)");
   for (const n of prep.necesidades) {
@@ -100,7 +113,7 @@ function textoPreparacion(prep: ModeloMga["preparacion"]): string[] {
   for (const r of prep.riesgos) {
     const de = r.nivel === "proposito" ? "objetivo general" : `${r.nivel === "componente" ? "producto" : "actividad"} [${r.refId}]`;
     lineas.push(
-      `- [${r.id}] De ${de}. ${NOMBRE_TIPO_RIESGO[r.tipo]}: ${r.descripcion}. Probabilidad ${r.probabilidad}, impacto ${r.impacto}. Efectos: ${r.efectos || "(sin efectos)"}. Mitigación: ${r.mitigacion || "(sin mitigación)"}`,
+      `- [${r.id}] De ${de}. ${NOMBRE_TIPO_RIESGO[r.tipo]}: ${r.descripcion}. Probabilidad ${r.probabilidad}, impacto ${r.impacto}. Efectos: ${r.efectos || "(sin efectos)"}. Mitigación: ${r.mitigacion || "(sin mitigación)"}. Supuesto: ${r.supuesto || "(sin supuesto)"}`,
     );
   }
 
@@ -134,11 +147,19 @@ function textoProgramacion({ evaluacion: ev, programacion: prog, preparacion }: 
   lineas.push("Focalización:");
   if (prog.focalizacion.length === 0) lineas.push("- (ninguna)");
   for (const f of prog.focalizacion) lineas.push(`- [${f.id}] ${f.categoria}: ${dato(f.beneficiarios)}`);
+  lineas.push("Indicadores de gestión:", ...textoSeguimiento(prog.indicadoresGestion));
   const indicadores = new Map(preparacion.productos.flatMap((p) => p.indicadores.map((i) => [i.id, i.nombre])));
   lineas.push("Metas por vigencia:");
   if (prog.metasPorVigencia.length === 0) lineas.push("- (ninguna)");
   for (const m of prog.metasPorVigencia) lineas.push(`- Indicador [${m.indicadorId}] ${indicadores.get(m.indicadorId) ?? ""}, ${m.vigencia}: ${valorTexto(m.meta)}`);
   return lineas;
+}
+
+function textoSeguimiento(indicadores: IndicadorSeguimientoMga[] = []): string[] {
+  if (indicadores.length === 0) return ["- (ninguno)"];
+  return indicadores.map(
+    (i) => `- [${i.id}] ${i.nombre}${i.codigoDnp ? `, código ${i.codigoDnp}` : ""}. Unidad: ${i.unidad ?? "sin unidad"}. Meta: ${dato(i.meta)}. Fuente de verificación: ${i.verificacion || "(sin fuente)"}`,
+  );
 }
 
 const enPesos = (valor: number | null) => (valor === null ? "por confirmar" : `$ ${Math.round(valor).toLocaleString("es-CO")}`);

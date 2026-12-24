@@ -27,10 +27,14 @@ const preparacionCompleta = (): Omit<ModeloMga["preparacion"], "productos"> => (
   necesidades: [],
   alternativas: [{ id: "al1", nombre: "Dotación nueva", descripcion: "", seleccionada: true, costoInversion: dato(null), motivo: "" }],
   riesgos: [
-    { id: "r1", nivel: "proposito", refId: null, tipo: "calendario", descripcion: "Retraso", probabilidad: 2, impacto: 3, efectos: "Clases sin mobiliario", mitigacion: "Entregas por sede" },
+    { id: "r1", nivel: "proposito", refId: null, tipo: "calendario", descripcion: "Retraso", probabilidad: 2, impacto: 3, efectos: "Clases sin mobiliario", mitigacion: "Entregas por sede", supuesto: "Entrega a tiempo" },
+    { id: "r2", nivel: "componente", refId: "p1", tipo: "costos", descripcion: "Alza", probabilidad: 2, impacto: 3, efectos: "", mitigacion: "Precio fijo", supuesto: "Precios estables" },
+    { id: "r3", nivel: "actividad", refId: "a1", tipo: "mercado", descripcion: "Sin oferentes", probabilidad: 2, impacto: 3, efectos: "", mitigacion: "Sondeo", supuesto: "Hay oferentes" },
   ],
   operacion: { responsable: "Secretaría de Educación", descripcion: "", costoAnual: dato(0) },
   beneficios: [],
+  analisisTecnico: "Mobiliario con norma técnica",
+  factoresLocalizacion: ["poblacion"],
 });
 
 /** Un modelo coherente: cada pieza tiene lo que pide la cadena de valor. */
@@ -46,16 +50,17 @@ function modelo(
         { id: "c2", texto: "Mobiliario dañado", padreId: "c1" },
       ],
       efectos: [],
-      participantes: [],
-      poblacion: { descripcion: "Estudiantes", afectada: dato(500), objetivo: dato(400), caracteristicas: [] },
+      participantes: [{ id: "pa", actor: "Otro", entidad: "Estudiantes", posicion: "beneficiario", interes: "Estudiar", contribucion: "Cuidar" }],
+      indicadoresObjetivo: [{ id: "io", codigoDnp: null, nombre: "Permanencia", unidad: null, meta: dato(1), verificacion: "Informe" }],
+      poblacion: { descripcion: "Estudiantes", afectada: dato(500), objetivo: dato(400), caracteristicas: [{ id: "k", categoria: "Femenino", valor: dato(200) }] },
       objetivoGeneral: "Reducir la deserción",
       objetivosEspecificos: [{ id: "o1", texto: "Dotar las aulas", causaIds: ["c1"] }],
       ...cambios.ident,
     },
-    sitios: cambios.sitios ?? [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: null, beneficiarios: dato(400) }],
+    sitios: cambios.sitios ?? [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: [4.33, -75.7], beneficiarios: dato(400) }],
     preparacion: { productos: cambios.productos ?? [producto], ...preparacionCompleta(), ...cambios.preparacion },
     evaluacion: { metodo: null, anioInicio: null, horizonteAnios: null, parametros: null },
-    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [] },
+    programacion: { metasPorVigencia: [], fuentes: [], focalizacion: [], indicadoresGestion: [{ id: "ig", codigoDnp: null, nombre: "Informes de interventoría", unidad: null, meta: dato(1), verificacion: "Informe" }] },
   };
 }
 
@@ -103,8 +108,8 @@ describe("revisarCoherencia", () => {
 
   it("compara la población objetivo con la afectada y con los beneficiarios de los sitios", () => {
     const m = modelo({
-      ident: { poblacion: { descripcion: "", afectada: dato(300), objetivo: dato(400), caracteristicas: [] } },
-      sitios: [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: null, beneficiarios: dato(450) }],
+      ident: { poblacion: { descripcion: "", afectada: dato(300), objetivo: dato(400), caracteristicas: [{ id: "k", categoria: "Femenino", valor: dato(200) }] } },
+      sitios: [{ id: "s1", nombre: "IE Pijao", codigoOficial: null, municipio: "Pijao", coordenadas: [4.33, -75.7], beneficiarios: dato(450) }],
     });
     const observaciones = revisarCoherencia(m, contexto);
     expect(observaciones.map((o) => o.codigo)).toEqual(["objetivo_supera_afectada", "beneficiarios_superan_objetivo"]);
@@ -112,13 +117,66 @@ describe("revisarCoherencia", () => {
   });
 
   it("sin población objetivo lo marca y no compara", () => {
-    const m = modelo({ ident: { poblacion: { descripcion: "", afectada: dato(10), objetivo: dato(null), caracteristicas: [] } } });
+    const m = modelo({ ident: { poblacion: { descripcion: "", afectada: dato(10), objetivo: dato(null), caracteristicas: [{ id: "k", categoria: "Femenino", valor: dato(200) }] } } });
     expect(codigos(m)).toEqual(["sin_poblacion_objetivo"]);
   });
 
   it("ordena de la más grave a la más leve", () => {
     const m = modelo({ ident: { problema: { enunciado: "", magnitud: { ...dato(null), valor: null } } }, productos: [{ ...producto, indicadores: [] }] });
     expect(revisarCoherencia(m, contexto).map((o) => o.severidad)).toEqual(["alta", "media"]);
+  });
+});
+
+describe("lo que pide la MGA", () => {
+  /** Un modelo armado antes de que existieran estos campos. */
+  const anterior = () => {
+    const m = modelo({ ident: { participantes: [], indicadoresObjetivo: undefined, poblacion: { descripcion: "", afectada: dato(500), objetivo: dato(400), caracteristicas: [] } } });
+    m.sitios[0].coordenadas = null;
+    m.preparacion.riesgos = m.preparacion.riesgos.slice(0, 1).map((r) => ({ ...r, supuesto: undefined }));
+    m.preparacion.analisisTecnico = undefined;
+    m.preparacion.factoresLocalizacion = undefined;
+    m.programacion.indicadoresGestion = undefined;
+    return m;
+  };
+
+  it("avisa todo lo que falta en un modelo anterior y no bloquea", () => {
+    const observaciones = revisarCoherencia(anterior(), contexto);
+    expect(observaciones.map((o) => o.codigo)).toEqual([
+      "sin_participantes",
+      "sin_indicador_objetivo",
+      "sin_indicador_gestion",
+      "sin_caracteristicas",
+      "sin_riesgo_producto",
+      "sin_riesgo_actividad",
+      "riesgo_sin_supuesto",
+      "sin_analisis_tecnico",
+      "sin_factores_localizacion",
+      "sitio_sin_coordenadas",
+    ]);
+    expect(hayObservacionesAltas(observaciones)).toBe(false);
+  });
+
+  it("no lo pide mientras el modelo no tenga productos", () => {
+    const m = anterior();
+    m.preparacion.productos = [];
+    m.preparacion.riesgos = [];
+    expect(codigos(m, { ...contexto, presupuesto: null })).toEqual(["objetivo_sin_producto"]);
+  });
+
+  it("junta en una observación lo que se repite por elemento", () => {
+    const m = modelo();
+    m.preparacion.riesgos = m.preparacion.riesgos.map((r) => ({ ...r, supuesto: "" }));
+    m.identificacion.participantes = [{ id: "pa", actor: "Municipal", entidad: "Alcaldía", posicion: "cooperante", interes: "Mejorar", contribucion: "" }];
+    const observaciones = revisarCoherencia(m, contexto);
+    expect(observaciones.map((o) => o.codigo)).toEqual(["sin_beneficiario", "participante_incompleto", "riesgo_sin_supuesto"]);
+    expect(observaciones[2].detalle).toBe('Falta el supuesto de "Retraso", "Alza", "Sin oferentes".');
+  });
+
+  it("marca el indicador sin meta y la característica mayor que la población objetivo", () => {
+    const m = modelo();
+    m.programacion.indicadoresGestion![0].meta = dato(null);
+    m.identificacion.poblacion.caracteristicas[0].valor = dato(401);
+    expect(codigos(m)).toEqual(["seguimiento_incompleto", "caracteristica_supera_objetivo"]);
   });
 });
 

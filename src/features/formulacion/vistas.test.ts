@@ -56,6 +56,7 @@ describe("vistasDisponibles", () => {
 
   it("sin participantes ni alineación, esas no", () => {
     const m = modeloCoherente();
+    m.identificacion.participantes = [];
     expect(vistasDisponibles({ ...datos, modelo: m })).not.toContain("involucrados");
     expect(vistasDisponibles({ ...datos, modelo: m })).not.toContain("alineacion");
   });
@@ -68,6 +69,7 @@ describe("vistasDisponibles", () => {
 describe("tablasVista", () => {
   it("la matriz de riesgos va con nivel, tipo, probabilidad e impacto", () => {
     const m = modeloCompleto();
+    m.preparacion.riesgos = m.preparacion.riesgos.slice(0, 1);
     m.preparacion.riesgos.push({
       id: "r2",
       nivel: "actividad",
@@ -116,6 +118,18 @@ describe("tablasVista", () => {
     expect(sinCostos.filas).toEqual([["Renovar el mobiliario", "Sedes dotadas", "Sedes dotadas: 1 Número", "Entrega"]]);
   });
 
+  it("los indicadores del objetivo general y de gestión van en su propia tabla, si los hay", () => {
+    const tablas = tablasVista("productos", datos) as Tabla[];
+    expect(tablas[1].filas).toEqual([
+      ["Objetivo general", "Estudiantes con puesto adecuado", "Porcentaje", "100", "Certificación de la Secretaría de Educación"],
+      ["Gestión", "Informes de interventoría realizados (9900G054)", "Número", "8", "Informes de interventoría"],
+    ]);
+    const m = modeloCompleto();
+    delete m.identificacion.indicadoresObjetivo;
+    delete m.programacion.indicadoresGestion;
+    expect(tablasVista("productos", { ...datos, modelo: m })).toHaveLength(1);
+  });
+
   it("la población lleva la fuente de cada cifra", () => {
     const m = modeloCompleto();
     m.identificacion.poblacion.objetivo = {
@@ -128,11 +142,14 @@ describe("tablasVista", () => {
     expect(poblacion.filas).toEqual([
       ["Población afectada", "Por confirmar", "Por confirmar"],
       ["Población objetivo", "1.387", "Certificado de matrícula, pág. 2"],
+      ["Femenino", "52", "Confirmado por el equipo"],
     ]);
   });
 
   it("sin datos para la vista deja un párrafo y no una tabla vacía", () => {
-    expect(tablasVista("involucrados", { ...datos, modelo: modeloCoherente() })).toEqual([
+    const m = modeloCoherente();
+    m.identificacion.participantes = [];
+    expect(tablasVista("involucrados", { ...datos, modelo: m })).toEqual([
       { tipo: "parrafo", texto: "Por confirmar: el proyecto todavía no tiene datos para los involucrados." },
     ]);
   });

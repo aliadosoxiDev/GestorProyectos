@@ -35,7 +35,8 @@ export type CodigoAlerta =
   | "actividad_sin_componente"
   | "cronograma_excede_plantilla"
   | "equipo_excede_cronograma"
-  | "fiducia_excede_cronograma";
+  | "fiducia_excede_cronograma"
+  | "transversal_duplicado";
 
 export type AlertaPresupuesto = {
   codigo: CodigoAlerta;
@@ -65,6 +66,7 @@ export function alertasPresupuesto(datos: DatosAlertas): AlertaPresupuesto[] {
     ...alertasPartidas(datos),
     ...alertasEstimados(datos.presupuesto),
     ...auditarPartidas(datos.presupuesto),
+    ...alertasTransversales(datos.presupuesto),
     ...alertasEstructura(datos, calculado),
     ...alertasRango(datos, calculado),
     ...alertasCronograma(datos),
@@ -110,6 +112,38 @@ function auditarPartidas(presupuesto: Presupuesto): AlertaPresupuesto[] {
     });
   }
   return alertas;
+}
+
+/**
+ * Los costos que el presupuesto ya suma aparte y cómo se reconocen en el
+ * nombre de una partida. Contarlos otra vez fue una observación del ministerio
+ * en dos de los expedientes aprobados que revisamos.
+ */
+const TRANSVERSALES: { nombre: string; patron: RegExp; loCuenta: (p: Presupuesto) => boolean }[] = [
+  { nombre: "el gravamen a los movimientos financieros", patron: /\b(gmf|gravamen(es)? (a|de) (los )?movimientos financieros|(4|cuatro) ?(x|por) ?(1[. ]?000|mil)(?! ?(mm|cm|m|g|ml)\b))\b/, loCuenta: () => true },
+  { nombre: "el encargo fiduciario", patron: /\b(encargo fiduciario|fiducia|comision fiduciaria)\b/, loCuenta: (p) => p.encargoFiduciario !== null },
+  { nombre: "la interventoría", patron: /\binterventoria\b/, loCuenta: (p) => p.interventoria !== null },
+  { nombre: "la gerencia", patron: /\bgerencia (del|de) proyecto\b/, loCuenta: (p) => p.gerencia !== null },
+  { nombre: "el rubro contingente", patron: /\b(rubro )?contingentes?\b/, loCuenta: (p) => p.porcentajeContingente > 0 },
+];
+
+function alertasTransversales(presupuesto: Presupuesto): AlertaPresupuesto[] {
+  return presupuesto.componentes.flatMap((c) =>
+    c.partidas.flatMap((p) => {
+      const concepto = p.concepto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const repetido = TRANSVERSALES.find((t) => t.patron.test(concepto) && t.loCuenta(presupuesto));
+      if (!repetido) return [];
+      return [
+        {
+          codigo: "transversal_duplicado" as const,
+          severidad: "media" as const,
+          mensaje: `"${p.concepto}" parece repetir ${repetido.nombre}, que el presupuesto ya suma aparte. Quítalo de ${c.nombre} si es el mismo costo.`,
+          componenteId: c.id,
+          partidaId: p.id,
+        },
+      ];
+    }),
+  );
 }
 
 function alertasPartidas({ presupuesto, fase }: DatosAlertas): AlertaPresupuesto[] {

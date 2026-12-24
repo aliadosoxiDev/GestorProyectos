@@ -1,9 +1,10 @@
 "use client";
 
-import type { AlternativaMga, BeneficioMga, ModeloMga, NecesidadMga, RiesgoMga, TipoRiesgo } from "@/db/schema/modelos-mga";
+import type { AlternativaMga, BeneficioMga, FactorLocalizacion, ModeloMga, NecesidadMga, RiesgoMga, TipoRiesgo } from "@/db/schema/modelos-mga";
+import { FACTORES_LOCALIZACION, NOMBRE_FACTOR } from "../domain/localizacion";
 import { ID_OPERACION } from "../domain/operaciones";
 import { NOMBRE_TIPO_RIESGO } from "../domain/riesgos";
-import { AgregarTexto, BotonQuitar, CifraModelo, SelectorSimple, TextoEditable } from "./edicion-modelo";
+import { AgregarTexto, BotonQuitar, CifraModelo, EditorVinculos, SelectorSimple, TextoEditable } from "./edicion-modelo";
 import { DETALLE, SUBTITULO, TARJETA, VACIO } from "./estilos";
 
 const PROBABILIDAD = ["Raro", "Improbable", "Moderado", "Probable", "Casi seguro"] as const;
@@ -51,6 +52,7 @@ export function PreparacionModelo({ modelo }: { modelo: ModeloMga }) {
         <p className={DETALLE}>El documento técnico y la plantilla MGA toman de aquí las alternativas, los riesgos, la oferta y la demanda y la operación.</p>
       </div>
       <Alternativas alternativas={preparacion.alternativas} />
+      <Tecnico preparacion={preparacion} />
       <Necesidades necesidades={preparacion.necesidades} />
       <Riesgos modelo={modelo} />
       <Operacion operacion={preparacion.operacion} />
@@ -100,6 +102,38 @@ function Alternativas({ alternativas }: { alternativas: AlternativaMga[] }) {
         </ul>
       )}
       <AgregarTexto etiqueta="Agregar alternativa" operacion={(nombre) => ({ op: "agregarAlternativa", nombre, descripcion: "", motivo: "", seleccionada: false })} />
+    </section>
+  );
+}
+
+/** El análisis técnico de la alternativa del proyecto y los factores que pesaron en su localización. */
+function Tecnico({ preparacion }: { preparacion: ModeloMga["preparacion"] }) {
+  const factores = preparacion.factoresLocalizacion ?? [];
+  return (
+    <section className="space-y-2">
+      <div className="space-y-1">
+        <p className={SUBTITULO}>Análisis técnico</p>
+        <p className="text-sm text-slate-800 dark:text-slate-200">
+          <TextoEditable
+            texto={preparacion.analisisTecnico ?? ""}
+            vacio="Sin análisis técnico"
+            etiqueta="el análisis técnico"
+            multilinea
+            operacion={(texto) => ({ op: "texto", campo: "analisisTecnico", texto })}
+          />
+        </p>
+      </div>
+      <div className={`space-y-1 ${DETALLE}`}>
+        <p className={SUBTITULO}>Factores de localización</p>
+        <EditorVinculos
+          etiqueta="Factores que pesaron en la localización"
+          multiple
+          opciones={FACTORES_LOCALIZACION.map((f) => ({ id: f, texto: NOMBRE_FACTOR[f] }))}
+          seleccion={factores}
+          operacion={(ids) => ({ op: "localizacion", factores: ids as FactorLocalizacion[] })}
+          resumen={factores.length > 0 ? factores.map((f) => NOMBRE_FACTOR[f]).join(", ") : "Sin factores"}
+        />
+      </div>
     </section>
   );
 }
@@ -238,6 +272,15 @@ function Riesgo({ riesgo: r, opcionesNivel }: { riesgo: RiesgoMga; opcionesNivel
       </span>
       <span className={`block ${DETALLE}`}>
         <TextoEditable texto={r.mitigacion} prefijo="Mitigación:" vacio="Sin mitigación" etiqueta="la mitigación del riesgo" operacion={(mitigacion) => ({ op: "cambiarRiesgo", id: r.id, mitigacion })} />
+      </span>
+      <span className={`block ${DETALLE}`}>
+        <TextoEditable
+          texto={r.supuesto ?? ""}
+          prefijo="Supuesto:"
+          vacio="Sin supuesto"
+          etiqueta="el supuesto, la condición que se debe cumplir"
+          operacion={(supuesto) => ({ op: "cambiarRiesgo", id: r.id, supuesto })}
+        />
       </span>
     </li>
   );

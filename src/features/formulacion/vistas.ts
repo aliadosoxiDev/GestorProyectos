@@ -247,6 +247,15 @@ function tablaProductos(modelo: ModeloMga): BloqueDocumento {
   );
 }
 
+/** El indicador del objetivo general y los de gestión. Sin ninguno, nada: la tabla de productos va sola. */
+function tablaSeguimiento(modelo: ModeloMga): BloqueDocumento[] {
+  const filas = [
+    ...(modelo.identificacion.indicadoresObjetivo ?? []).map((i) => ["Objetivo general", i] as const),
+    ...(modelo.programacion.indicadoresGestion ?? []).map((i) => ["Gestión", i] as const),
+  ].map(([mide, i]) => [mide, conCodigo(i.nombre, i.codigoDnp), i.unidad ?? POR_CONFIRMAR, valorDato(i.meta), i.verificacion || POR_CONFIRMAR]);
+  return filas.length > 0 ? [tabla("Indicadores del objetivo general y de gestión", ["Mide", "Indicador", "Unidad", "Meta", "Fuente de verificación"], filas)] : [];
+}
+
 function tablaNecesidades(modelo: ModeloMga): BloqueDocumento {
   const celda = (d: Dato<number>) => (d.valor === null ? POR_CONFIRMAR : numero(d.valor));
   return tabla(
@@ -338,7 +347,7 @@ export function tablasVista(cual: VistaDocumento, datos: DatosDocumento): Bloque
     case "cadena":
       return [tablaCadena(modelo!, presupuesto)];
     case "productos":
-      return [tablaProductos(modelo!)];
+      return [tablaProductos(modelo!), ...tablaSeguimiento(modelo!)];
     case "necesidades":
       return [tablaNecesidades(modelo!)];
     case "alternativas":

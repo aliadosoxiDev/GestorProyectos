@@ -62,7 +62,7 @@ La aprobación es el contexto aportado por el equipo. Los documentos consultados
 
 Si la población comparable fuera 67, el beneficio por periodo bajaría $30.281.700 manteniendo el unitario. Es un escenario para priorizar la revisión. Se conserva el valor registrado hasta resolver el alcance.
 
-## Avance al 22 de diciembre de 2026
+## Avance al 23 de diciembre de 2026
 
 **Hecho**
 
@@ -74,17 +74,50 @@ Si la población comparable fuera 67, el beneficio por periodo bajaría $30.281.
 - **Costos transversales.** Las cinco MGA los llevan en el producto principal. Hugo ya lo hace y los
   productos suman el total del proyecto. Ver
   [Costo de los productos](../producto/modelo-mga.md#costo-de-los-productos).
+- **Lo que las cinco MGA traen y el modelo no podía guardar.** Hugo y el panel ya llenan
+  participantes, características de la población, indicadores del objetivo general y de gestión,
+  supuestos, análisis técnico, factores de localización y coordenadas. La coherencia avisa si
+  faltan. Ver [Coherencia](../producto/modelo-mga.md#coherencia).
+- **Costos contados dos veces.** El presupuesto avisa si una partida parece repetir el gravamen, la
+  fiducia, la interventoría, la gerencia o el contingente.
+- **Preguntas del evaluador.** El validador del documento técnico revisa la prosa con las preguntas
+  del evaluador que el código no puede comprobar (ver [Qué preguntan los evaluadores](#qué-preguntan-los-evaluadores)).
 
 **Pendiente en la MGA**
 
 - **Contrastar dos casos.** Las cinco son de costo-beneficio y sin costo de operación. Falta una MGA
   con operación y otra de costo-eficiencia.
 - **Costo de cada actividad.** La MGA lo pide y el cronograma no dice qué partidas ejecuta cada una.
-- **Campos que el modelo no tiene:** indicador del objetivo general, indicadores de gestión,
-  supuestos, análisis técnico y factores de localización.
+- **Catálogo de indicadores de gestión.** Hugo guarda el código, pero nada comprueba que exista.
+- **Vigencia de las cotizaciones.** `FuenteCifra.fecha` es la fecha de consulta y no la de
+  vencimiento de la oferta. En Santa Rosa el DNP encontró vencidas dos de tres.
+- **Una cifra en varios anexos.** Es la entrega 2 del plan y sigue siendo la mejora de mayor efecto.
 - **Topes de la plantilla de Excel.** Admite 4 actividades por producto y 8 participantes. Eje,
   Córdoba, San Rafael y Segovia pasan el primero (Segovia tiene 22 actividades), y Eje y Córdoba, con
   12 participantes, el segundo. Lo que no cabe sale en los pendientes del formato.
+
+## Qué preguntan los evaluadores
+
+La ART mira que el expediente esté completo, el ministerio lo técnico y los precios, y el DNP la
+viabilidad con preguntas casi fijas. Lo que más se repite en los cinco:
+
+| Tema | Lo que devolvieron | Dónde se atiende en Hugo |
+|---|---|---|
+| Problema | Magnitud escrita como meta, sin comparar con la media territorial o nacional. Problema dicho como la falta de la solución | Validador |
+| Objetivo | Indicador que mide lo entregado y no el cambio. En Córdoba se cerró con docentes que apropian las TIC, 90 % | Modelo, coherencia y validador |
+| Participantes | Sin intereses ni contribución (Eje y Santa Rosa) | Modelo y coherencia |
+| Seguimiento | Indicador de gestión que repite la longitud de la vía en vez de contar informes (San Rafael) | Instrucciones de Hugo |
+| Riesgos | Matriz ausente o sin riesgos propios, como el dólar o el cierre de sedes | Modelo y coherencia |
+| Presupuesto | Gravamen contado dos veces, transporte duplicado, contingente por encima del 10 %, un presupuesto distinto en cada anexo | Alertas del presupuesto, salvo el transporte y los anexos distintos |
+| Precios | Cotizaciones vencidas o sin todas las características, salario mínimo de otro año | Pendiente |
+| Cantidades | Sin decir cómo se calculó la cantidad por sede | Validador |
+| Cronograma | Sin preparación, fiducia, interventoría o cierre. Contratación en seis semanas | Validador, salvo los plazos poco realistas |
+| Sostenibilidad | Certificado sin fuente de recursos permanente | Validador |
+| Respuesta | No dice en qué documento y página quedó la corrección | Pendiente |
+
+Tres reglas que parecían claras no se programaron, porque una MGA aprobada las contradice: que el
+déficit baje a cero con el proyecto, que dos bienes no repitan la misma demanda y que el gravamen
+nunca vaya como actividad.
 
 ## Qué subir a la biblioteca
 

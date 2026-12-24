@@ -51,6 +51,20 @@ const CAPITULO: Record<CodigoCoherencia, string> = {
   metas_vigencia_no_cuadran: "resultados",
   focalizacion_sin_cifra: "poblacion",
   focalizacion_supera_objetivo: "poblacion",
+  sin_participantes: "involucrados",
+  sin_beneficiario: "involucrados",
+  participante_incompleto: "involucrados",
+  sin_indicador_objetivo: "resultados",
+  sin_indicador_gestion: "resultados",
+  seguimiento_incompleto: "resultados",
+  sin_caracteristicas: "poblacion",
+  caracteristica_supera_objetivo: "poblacion",
+  sin_riesgo_producto: "riesgos",
+  sin_riesgo_actividad: "riesgos",
+  riesgo_sin_supuesto: "riesgos",
+  sin_analisis_tecnico: "alternativa",
+  sin_factores_localizacion: "alternativa",
+  sitio_sin_coordenadas: "alternativa",
 };
 
 export function observacionesDelModelo(observaciones: readonly ObservacionModelo[]): ObservacionFormulacion[] {
