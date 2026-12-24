@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import type { EstadoProyecto } from "@/db/schema";
 import { CarrilHorizontal } from "@/features/proyectos/components/carril-horizontal";
-import { formatoFechaCorta } from "@/lib/formato";
+import { formatoDiaRelativo } from "@/lib/formato";
 import { moverProyecto } from "../actions";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { COLORES_PROYECTO, colorDe } from "../domain/colores";
@@ -27,6 +27,7 @@ import { textoMunicipios } from "@/features/catalogos/divipola";
 import { EstadoBadge } from "@/components/estado/estado-badge";
 import { rutaEscritorio } from "../domain/escritorio";
 import { COLUMNAS, columnaDe, destinoEnColumna, destinosManuales, pasaPorAsistente, radicacionAlMover, tituloDe, type ColumnaTablero } from "../domain/estados";
+import { nombreVisible } from "../domain/identidad";
 import { PlazoRevisionCorto } from "./plazo-revision";
 import { IndicadorHugo } from "./indicador-hugo";
 import type { ProyectoResumen } from "../types";
@@ -38,8 +39,8 @@ const PUNTO_COLUMNA: Record<string, string> = {
   ideacion: "bg-violet-500",
   estructuracion: "bg-cielo-marca",
   formulacion: "bg-indigo-500",
-  listo: "bg-emerald-500",
-  radicado: "bg-emerald-600",
+  listo: "bg-teal-400",
+  radicado: "bg-blue-600",
   aprobado: "bg-emerald-700",
   rechazado: "bg-rose-500",
 };
@@ -91,7 +92,10 @@ export function TableroProyectos({ proyectos }: { proyectos: ProyectoResumen[] }
     useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] } }),
   );
 
-  const nombreDe = (id: string | number) => optimistas.find((p) => p.id === id)?.nombre ?? "el proyecto";
+  const nombreDe = (id: string | number) => {
+    const proyecto = optimistas.find((p) => p.id === id);
+    return proyecto ? nombreVisible(proyecto) : "el proyecto";
+  };
 
   function alEmpezar({ active }: DragStartEvent) {
     setError(null);
@@ -404,7 +408,7 @@ function Tarjeta({
           {/* Carpetita del color del proyecto, la misma de la vista de carpetas. */}
           <Folder className="mt-0.5 size-4 shrink-0" style={{ color: tonos.fondo, fill: tonos.frente }} aria-hidden />
           <span title={proyecto.nombre} className="line-clamp-3">
-            {proyecto.nombre}
+            {nombreVisible(proyecto)}
           </span>
         </p>
         {(movible || levantada) && (
@@ -423,7 +427,7 @@ function Tarjeta({
       {proyecto.estado === "radicado" && proyecto.radicadoEn && catalogo && (
         <PlazoRevisionCorto {...catalogo} radicadoEn={new Date(proyecto.radicadoEn)} />
       )}
-      <div className="mt-2.5 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
         {proyecto.requisitosEvaluables > 0 ? (
           <span className="flex items-center gap-1 tabular-nums" title="Requisitos que cumple según la última evaluación">
             <ListChecks className="size-3.5" aria-hidden />
@@ -435,7 +439,10 @@ function Tarjeta({
             {proyecto.documentos} {proyecto.documentos === 1 ? "documento" : "documentos"}
           </span>
         )}
-        <time dateTime={new Date(proyecto.updatedAt).toISOString()}>{formatoFechaCorta(proyecto.updatedAt)}</time>
+        {/* A medianoche el servidor y el navegador pueden no coincidir en "hoy". */}
+        <time dateTime={new Date(proyecto.updatedAt).toISOString()} suppressHydrationWarning>
+          Actualizado {formatoDiaRelativo(proyecto.updatedAt)}
+        </time>
       </div>
       {proyecto.requisitosEvaluables > 0 && (
         <Completitud cumplen={proyecto.requisitosCumplen} total={proyecto.requisitosEvaluables} alerta={esperaRevision} />

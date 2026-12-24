@@ -1,6 +1,7 @@
 import { CarpetaFlotante, type ItemCarpeta } from "@/components/ui/carpeta-flotante";
 import { COLORES_PROYECTO, colorDe } from "../domain/colores";
 import { tituloDe } from "../domain/estados";
+import { nombreVisible } from "../domain/identidad";
 import { rutaEscritorio } from "../domain/escritorio";
 import type { ProyectoResumen } from "../types";
 import { IndicadorHugo } from "./indicador-hugo";
@@ -13,7 +14,7 @@ export function CarpetasProyectos({ proyectos }: { proyectos: ProyectoResumen[] 
       {proyectos.map((p) => (
         <li key={p.id}>
           <CarpetaFlotante
-            etiqueta={p.nombre}
+            etiqueta={nombreVisible(p)}
             insignia={p.actividadHugo && <IndicadorHugo actividad={p.actividadHugo} tamano="xs" />}
             subetiqueta={
               <>

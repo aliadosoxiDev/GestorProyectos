@@ -33,6 +33,7 @@ function coincideBusqueda(proyecto: ProyectoResumen, consulta: string): boolean 
   if (!termino) return true;
   const campos = [
     proyecto.nombre,
+    proyecto.nombreCorto ?? "",
     proyecto.bpin ?? "",
     proyecto.entidad ?? "",
     proyecto.departamento ?? "",

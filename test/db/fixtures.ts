@@ -17,6 +17,8 @@ export async function crearUsuario(): Promise<string> {
 
 export async function crearProyecto(
   datos: {
+    nombre?: string;
+    nombreCorto?: string;
     estado?: EstadoProyecto;
     creadoPor?: string;
     opcion?: OpcionVinculacion;

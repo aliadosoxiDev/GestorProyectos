@@ -1,0 +1,1 @@
+ALTER TABLE "proyectos" ADD COLUMN "nombre_corto" text;

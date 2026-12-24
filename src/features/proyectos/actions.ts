@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { inngest } from "@/inngest/client";
 import { clasificacionDisponible } from "./server/clasificacion-disponible";
 import { pendientesClasificacion } from "./data/pendientes-clasificacion";
-import { clasificacionSolicitada, carpetaDriveSincronizacion, documentoRegistrado, entrevistaSolicitada } from "@/inngest/events";
+import { clasificacionSolicitada, carpetaDriveSincronizacion, documentoRegistrado, entrevistaSolicitada, nombreCortoSolicitado } from "@/inngest/events";
 import { crearUrlDeSubida, eliminarArchivos, listarArchivos, moverArchivo, prefijoBorrador, rutaBorrador, rutaDocumento } from "@/lib/storage";
 import { actualizarDatosRegistro as guardarDatosRegistro } from "./data/actualizar-datos-registro";
 import { actualizarProyecto as guardarProyecto } from "./data/actualizar-proyecto";
@@ -68,6 +68,7 @@ export async function crearProyecto(input: z.input<typeof crearProyectoSchema>):
   if (parsed.data.estado !== "ideacion") return { errores: { estado: ["Todo proyecto empieza en Ideación"] } };
 
   const proyecto = await insertarProyecto({ ...parsed.data, creadoPor: usuario.id });
+  await pedirNombreCorto(proyecto.id);
   return { id: proyecto.id };
 }
 
@@ -103,6 +104,7 @@ export async function actualizarDatosRegistro(
   const { radicadoEn, ...datos } = parsed.data;
   const proyecto = await guardarDatosRegistro(id, { ...datos, radicadoEn: radicadoEn ? new Date(`${radicadoEn}T17:00:00Z`) : null });
   if (!proyecto) throw new Error("Proyecto no encontrado");
+  if (!datos.nombreCorto) await pedirNombreCorto(id);
   refresh();
   return null;
 }
@@ -453,6 +455,13 @@ export async function decidirDocumentoEliminadoEnDrive(proyectoId: string, docum
   }
   refresh();
   return null;
+}
+
+/** Si el aviso no sale, la corrida de cada hora lo recoge: no vale la pena hacer fallar el guardado. */
+async function pedirNombreCorto(proyectoId: string) {
+  await inngest
+    .send(nombreCortoSolicitado.create({ proyectoId }))
+    .catch((err: unknown) => console.error("pedirNombreCorto: no se pudo avisar a Hugo:", err));
 }
 
 async function asegurarProyecto(id: string) {

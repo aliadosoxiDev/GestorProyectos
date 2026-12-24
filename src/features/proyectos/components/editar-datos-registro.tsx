@@ -5,13 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { actualizarDatosRegistro } from "../actions";
+import { MAX_NOMBRE_CORTO } from "../domain/identidad";
 
-type Valores = { nombre: string; bpin: string; contribuyente: string; radicadoEn: string };
+type Valores = { nombre: string; nombreCorto: string; bpin: string; contribuyente: string; radicadoEn: string };
 type Errores = Partial<Record<keyof Valores, string[]>>;
 
 export type DatosRegistro = {
   proyectoId: string;
   nombre: string;
+  nombreCorto: string | null;
   bpin: string | null;
   contribuyente: string | null;
   radicadoEn: Date | null;
@@ -46,6 +48,7 @@ export function EditarDatosRegistro({
 function Formulario({
   proyectoId,
   nombre,
+  nombreCorto,
   bpin,
   contribuyente,
   radicadoEn,
@@ -54,6 +57,7 @@ function Formulario({
 }: DatosRegistro & { onCerrar: () => void }) {
   const inicial: Valores = {
     nombre,
+    nombreCorto: nombreCorto ?? "",
     bpin: bpin ?? "",
     contribuyente: contribuyente ?? "",
     radicadoEn: radicadoEn ? diaColombia(radicadoEn) : "",
@@ -99,6 +103,21 @@ function Formulario({
             value={valores.nombre}
             aria-invalid={errores.nombre ? true : undefined}
             onChange={(e) => cambiar("nombre")(e.target.value)}
+          />
+        </Campo>
+        <Campo
+          id="registro-nombre-corto"
+          etiqueta="Nombre corto (opcional)"
+          ayuda="El que se ve en el tablero y en los recientes. Si lo dejas vacío, Hugo propone uno."
+          errores={errores.nombreCorto}
+        >
+          <Input
+            id="registro-nombre-corto"
+            value={valores.nombreCorto}
+            maxLength={MAX_NOMBRE_CORTO}
+            placeholder="Ej. Conectividad escolar Risaralda"
+            aria-invalid={errores.nombreCorto ? true : undefined}
+            onChange={(e) => cambiar("nombreCorto")(e.target.value)}
           />
         </Campo>
         <Campo id="registro-bpin" etiqueta="Código BPIN" ayuda="Solo números. Sin BPIN el nombre se muestra como tentativo." errores={errores.bpin}>

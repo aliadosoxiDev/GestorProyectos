@@ -106,6 +106,7 @@ export function FichaProyecto({ proyecto, pie }: { proyecto: ProyectoDetalle; pi
             nombre={proyecto.nombre}
             color={colorDe(proyecto)}
             registro={{
+              nombreCorto: proyecto.nombreCorto,
               bpin: proyecto.bpin,
               contribuyente: proyecto.contribuyente,
               radicadoEn: proyecto.radicadoEn,

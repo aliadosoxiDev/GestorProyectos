@@ -15,5 +15,8 @@ describe("colorDe", () => {
   it("reparte los proyectos entre varios colores", () => {
     const usados = new Set(Array.from({ length: 60 }, () => colorDe({ id: crypto.randomUUID(), color: null })));
     expect(usados.size).toBeGreaterThan(4);
+    // Se confunden con un error y con un pendiente.
+    expect(usados).not.toContain("coral");
+    expect(usados).not.toContain("ambar");
   });
 });

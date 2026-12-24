@@ -14,6 +14,12 @@ type Identidad = {
   municipios: readonly string[];
 };
 
+/** Lo que cabe en dos renglones de una tarjeta del tablero. */
+export const MAX_NOMBRE_CORTO = 60;
+
+/** Nombre para tarjetas y listas. Mientras Hugo no proponga el corto, el oficial. */
+export const nombreVisible = (p: { nombre: string; nombreCorto: string | null }) => p.nombreCorto ?? p.nombre;
+
 /** Sin BPIN el nombre es tentativo: la MGA asigna el definitivo al registrar los objetivos. */
 export const nombreTentativo = (p: { bpin: string | null }) => !p.bpin;
 

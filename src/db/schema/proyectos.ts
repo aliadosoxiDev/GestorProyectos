@@ -7,6 +7,8 @@ export const proyectos = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     nombre: text("nombre").notNull(),
+    /** Cómo se reconoce en tarjetas y listas. Lo propone Hugo y el equipo lo corrige. Null hasta que Hugo lo proponga. */
+    nombreCorto: text("nombre_corto"),
     /**
      * Entidad territorial beneficiaria (gobernación, alcaldía...). No es quien
      * presenta: el proyecto lo presenta el contribuyente con Aliados Oxi.

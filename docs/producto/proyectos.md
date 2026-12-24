@@ -117,7 +117,12 @@ archivo nuevo no se reconoce.
   definitivo al registrar los objetivos. La app lo marca así en el tablero, en el detalle y en lo
   que reciben los modelos (`features/proyectos/domain/identidad.ts`).
 
-Nombre, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
+- **Nombre corto** (`nombreCorto`): el que se ve en el tablero, las carpetas y los recientes, porque
+  muchos nombres oficiales empiezan igual. Lo propone Hugo (función de Inngest
+  `proponer-nombres-cortos`) al crear el proyecto, y cada hora para los que falten. Nunca pisa el que
+  escribió el equipo. Si se vacía el campo, Hugo propone otro. Mientras no hay, se ve el oficial.
+
+Nombre, nombre corto, BPIN, contribuyente y fecha de radicación se corrigen en cualquier estado desde
 **Datos de registro**, en el menú de tres puntos del detalle del proyecto. El resto de la ficha solo se corrige desde el
 asistente mientras se crea, antes de la primera evaluación.
 

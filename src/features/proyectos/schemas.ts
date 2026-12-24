@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_NOMBRE_CORTO } from "./domain/identidad";
 import { municipiosDe, NOMBRES_DEPARTAMENTOS } from "@/features/catalogos/divipola";
 import { ESTADOS_ASISTENTE } from "./domain/estados";
 import { FASES } from "@/features/catalogos/fases";
@@ -114,6 +115,8 @@ const fechaDia = z
 export const datosRegistroSchema = camposProyectoSchema
   .pick({ nombre: true, bpin: true, contribuyente: true })
   .extend({
+    /** Vacío, Hugo propone uno. */
+    nombreCorto: opcional(MAX_NOMBRE_CORTO),
     radicadoEn: fechaDia.refine((v) => v === null || v <= new Date().toISOString().slice(0, 10), "La radicación no puede ser en el futuro"),
   });
 

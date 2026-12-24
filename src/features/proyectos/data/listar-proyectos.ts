@@ -109,6 +109,7 @@ export async function listarProyectos(ahora = new Date()) {
     .select({
       id: proyectos.id,
       nombre: proyectos.nombre,
+      nombreCorto: proyectos.nombreCorto,
       bpin: proyectos.bpin,
       entidad: proyectos.entidad,
       departamento: proyectos.departamento,

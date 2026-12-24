@@ -15,6 +15,15 @@ export function formatoFechaCorta(fecha: Date | string) {
   return `${bogota.getUTCDate()} ${MESES[bogota.getUTCMonth()]}`;
 }
 
+/** "hoy", "ayer" o día y mes cortos, según el día en Colombia. */
+export function formatoDiaRelativo(fecha: Date | string, ahora = new Date()) {
+  const dia = (f: Date | string) => Math.floor((new Date(f).getTime() - 5 * 60 * 60 * 1000) / 86_400_000);
+  const dias = dia(ahora) - dia(fecha);
+  if (dias === 0) return "hoy";
+  if (dias === 1) return "ayer";
+  return formatoFechaCorta(fecha);
+}
+
 /** Día, mes y hora en hora de Colombia ("17 dic, 7:36 p. m."), sin depender de ICU. */
 export function formatoFechaHoraCorta(fecha: Date | string) {
   const bogota = new Date(new Date(fecha).getTime() - 5 * 60 * 60 * 1000);

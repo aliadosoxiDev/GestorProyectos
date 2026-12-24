@@ -31,6 +31,11 @@ export const documentoRegistrado = eventType("documento/registrado", {
   }),
 });
 
+/** Hay un proyecto sin nombre corto: Hugo propone el de todos los que falten. */
+export const nombreCortoSolicitado = eventType("proyecto/nombre-corto-solicitado", {
+  schema: z.object({ proyectoId: z.uuid() }),
+});
+
 export const evidenciaSolicitada = eventType("documento/evidencia-solicitada", {
   schema: z.object({ versionId: z.uuid() }),
 });

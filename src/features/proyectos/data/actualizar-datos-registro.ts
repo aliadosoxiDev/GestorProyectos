@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { proyectos, type NuevoProyecto } from "@/db/schema";
 
-type Cambios = Pick<NuevoProyecto, "nombre" | "bpin" | "contribuyente" | "radicadoEn">;
+type Cambios = Pick<NuevoProyecto, "nombre" | "nombreCorto" | "bpin" | "contribuyente" | "radicadoEn">;
 
 /**
  * A diferencia de `actualizarProyecto`, sirve en cualquier estado: el nombre

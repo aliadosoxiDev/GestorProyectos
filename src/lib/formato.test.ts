@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enumerar, formatoDiaCorto, formatoFechaCorta, formatoTamano } from "./formato";
+import { enumerar, formatoDiaCorto, formatoDiaRelativo, formatoFechaCorta, formatoTamano } from "./formato";
 
 describe("formatoTamano", () => {
   it("muestra KB redondeando hacia arriba hasta 1 MB", () => {
@@ -16,6 +16,15 @@ describe("formatoFechaCorta", () => {
   it("usa la hora de Colombia aunque en UTC ya sea otro día", () => {
     expect(formatoFechaCorta("2026-12-02T14:19:19.918Z")).toBe("2 dic");
     expect(formatoFechaCorta("2027-01-01T03:00:00Z")).toBe("31 dic");
+  });
+});
+
+describe("formatoDiaRelativo", () => {
+  it("cambia de día a medianoche de Colombia, no de UTC", () => {
+    const ahora = new Date("2026-12-24T03:00:00Z"); // 23 dic, 10 p. m.
+    expect(formatoDiaRelativo("2026-12-23T06:00:00Z", ahora)).toBe("hoy");
+    expect(formatoDiaRelativo("2026-12-23T04:00:00Z", ahora)).toBe("ayer");
+    expect(formatoDiaRelativo("2026-12-20T15:00:00Z", ahora)).toBe("20 dic");
   });
 });
 

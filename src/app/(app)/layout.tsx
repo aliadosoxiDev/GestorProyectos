@@ -32,6 +32,7 @@ async function ProyectosSidebar() {
       proyectos={proyectos.slice(0, MAX_RECIENTES).map((p) => ({
         id: p.id,
         nombre: p.nombre,
+        nombreCorto: p.nombreCorto,
         bpin: p.bpin,
         color: colorDe(p),
         actividadHugo: p.actividadHugo,
