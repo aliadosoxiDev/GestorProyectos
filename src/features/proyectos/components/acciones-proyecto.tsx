@@ -81,19 +81,26 @@ export function AccionesProyecto({
         >
           <EllipsisVerticalIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setEditandoRegistro(true)}>
+        <DropdownMenuContent align="end" className="w-auto min-w-56 p-1.5">
+          <DropdownMenuItem
+            className="gap-2 px-2.5 py-1.5 whitespace-nowrap"
+            onClick={() => setEditandoRegistro(true)}
+          >
             <PencilLineIcon />
             Datos de registro
           </DropdownMenuItem>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger className="gap-2 px-2.5 py-1.5 whitespace-nowrap">
               <PaletteIcon />
               Cambiar color
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
+            <DropdownMenuSubContent sideOffset={6} className="w-44 p-1.5">
               {COLORES.map((c) => (
-                <DropdownMenuItem key={c} onClick={() => elegirColor(c)}>
+                <DropdownMenuItem
+                  key={c}
+                  className="gap-2 px-2.5 py-1.5 whitespace-nowrap"
+                  onClick={() => elegirColor(c)}
+                >
                   <span
                     className="size-3.5 shrink-0 rounded-full"
                     style={{ backgroundColor: COLORES_PROYECTO[c].fondo }}
@@ -105,8 +112,12 @@ export function AccionesProyecto({
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={eliminar}>
+          <DropdownMenuSeparator className="my-1.5" />
+          <DropdownMenuItem
+            variant="destructive"
+            className="gap-2 px-2.5 py-1.5 whitespace-nowrap"
+            onClick={eliminar}
+          >
             <Trash2Icon />
             Eliminar proyecto
           </DropdownMenuItem>
