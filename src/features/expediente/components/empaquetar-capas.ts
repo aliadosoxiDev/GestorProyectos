@@ -51,8 +51,11 @@ export async function empaquetarCapas(seleccion: readonly File[]): Promise<Archi
       fallos.push(`${nombre}: no se pudieron leer los archivos de esta capa de mapa`);
       continue;
     }
-    if (!extensiones.includes("prj")) avisos.push(`${nombre}.zip se sube sin el archivo .prj. Hugo no podrá ubicar la capa en el mapa.`);
-    if (!extensiones.includes("dbf")) avisos.push(`${nombre}.zip se sube sin el archivo .dbf. Hugo no podrá leer sus atributos.`);
+    const sinPrj = !extensiones.includes("prj");
+    const sinDbf = !extensiones.includes("dbf");
+    if (sinPrj && sinDbf) avisos.push(`${nombre}.zip se sube sin los archivos .prj y .dbf. Hugo no podrá ubicar la capa en el mapa ni leer sus atributos.`);
+    else if (sinPrj) avisos.push(`${nombre}.zip se sube sin el archivo .prj. Hugo no podrá ubicar la capa en el mapa.`);
+    else if (sinDbf) avisos.push(`${nombre}.zip se sube sin el archivo .dbf. Hugo no podrá leer sus atributos.`);
   }
   return { archivos: [...resto, ...paquetes], fallos, avisos };
 }

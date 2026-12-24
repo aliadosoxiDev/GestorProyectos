@@ -32,7 +32,8 @@ describe("empaquetarCapas", () => {
     expect(archivos.map((a) => a.name)).toEqual(["Area.zip"]);
     expect(fallos).toHaveLength(1);
     expect(fallos[0]).toContain("falta el archivo .shp");
-    expect(avisos).toHaveLength(2);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toContain(".prj y .dbf");
   });
 
   it("no mezcla capas de carpetas soltadas distintas", async () => {
