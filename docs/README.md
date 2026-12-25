@@ -123,6 +123,9 @@ se crea con su primer documento.
 - [2026-12 En el chat de Ideación, Hugo recibió un correo cortado, no vio la carpeta de Drive y cruzó mal dos cuadros](incidentes/2026-12-mensaje-cortado-y-cruce-a-ojo-en-ideacion.md)
 - [2026-12 El validador de ideas daba por buenas cifras y fuentes que nadie había comprobado](incidentes/2026-12-validador-daba-por-buenas-cifras-sin-respaldo.md)
 - [2026-12 Al armar el presupuesto con DeepSeek, algunos precios se perdían sin aviso y las cantidades por municipio salían mal](incidentes/2026-12-precios-perdidos-por-el-identificador.md)
+- [2026-12 Al retomar una cotización de otro chat, Hugo perdía avisos, archivos y la región](incidentes/2026-12-hugo-retomaba-mal-otro-chat.md)
+- [2026-12 La memoria del proyecto daba por hecho lo que el equipo deshizo o nunca confirmó](incidentes/2026-12-memoria-daba-por-hecho-lo-que-no-quedo.md)
+- [2026-12 Las citas con página no se cotejaban: el dictamen reclamaba un número de página y los corchetes llegaban a la MGA](incidentes/2026-12-citas-con-pagina-sin-cotejar.md)
 
 ### Archivo
 

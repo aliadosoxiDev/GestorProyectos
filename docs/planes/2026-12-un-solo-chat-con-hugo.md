@@ -3,8 +3,8 @@
 Propuesta del 24 de diciembre de 2026. Desarrolla la fase E3 de
 [Escritorio del proyecto](2026-12-escritorio-del-proyecto.md) y completa la C5 de
 [Hugo conversacional](2026-12-hugo-conversacional.md), que juntó Consultas, Estructuración y
-Formulación pero dejó aparte el hilo del ideador. La fase U1 está hecha y falta probarla con el equipo.
-De U2 está hecha la primera parte. U3 no está implementada.
+Formulación pero dejó aparte el hilo del ideador. Las fases U1 y U2 están en producción desde el 25 de
+diciembre de 2026. Lo pendiente está en [Qué falta](#qué-falta). U3 no está implementada.
 
 ## Meta
 
@@ -39,7 +39,7 @@ a cambiar de chat.
 Las herramientas propias no exigen un chat aparte: Estructuración y Formulación también tienen las
 suyas y cada una revisa si su artefacto se puede cambiar.
 
-## Decisiones propuestas
+## Decisiones
 
 1. **Un chat principal por proyecto.** Un proyecto nuevo conserva el de Ideación en todas las etapas.
    En uno existente que ya tenga varios, el principal es el de la etapa más avanzada, para no moverle
@@ -86,50 +86,52 @@ Lo que se rompe si no se atiende:
 chat, con lo anterior arriba, y Hugo contesta usando lo que se acordó antes. La memoria se
 actualiza y volver a Ideación no esconde mensajes.
 
-**Después de U1 se prueba** con dos o tres personas del equipo en un proyecto real, antes de U2.
+## Fase U2: un solo motor (hecha)
 
-## Fase U2: un solo motor
+En producción desde el 25 de diciembre, con la migración `0088` aplicada antes que el código. Cómo funciona
+está en [Agentes de fase](../producto/agentes-de-fase.md) e [Ideación](../producto/ideacion.md).
 
-Va en dos partes. **La primera está hecha**: Ideación contesta con `responderEnFase`, sin la segunda
-llamada, y el ajuste, las opciones y los hallazgos salen de herramientas
-(`features/agentes/server/conversar-idea.ts`). Los mensajes, los eventos y la pantalla no cambiaron. Con
-DeepSeek acertó 27 de 27 decisiones (el motor anterior, 26 de 27) y 18 de 18 datos, igual que antes.
-Falta la segunda: lo de esta lista que toca la base, las tarjetas y la pantalla. Va en tres entregas:
+| Entrega | Commit | Qué dejó |
+|---|---|---|
+| Motor común en Ideación | `01788b1` | Ideación contesta con `responderEnFase`, sin la segunda llamada que clasificaba el turno |
+| Datos | `47aa969` | `mensajes_fase` guarda la versión de la idea, y el cambio de la ficha se guarda y se deshace como los demás |
+| Motor con tarjetas | `8ee0e2f` | `conversar-fase` atiende Ideación. Idear, rehacer y aprobar la idea los confirma una persona |
+| Pantalla | `543bf02` | `AgenteFase` muestra las corridas, las preguntas y el resultado. Se retiró `AgenteIdeacion` |
 
-1. **Datos, hecha.** `mensajes_fase` guarda la versión de la idea, el cambio de la ficha es un tipo de
-   `EdicionFase` que se guarda y se deshace como los demás, y la siguiente versión de la idea lee las
-   dos tablas. La migración `0088` va a producción **antes** que el código:
-   las consultas del chat ya piden la columna nueva.
-2. **Motor.** `conversar-fase` contesta también en Ideación, con las acciones `idear` y `aprobar_idea`. Hecha
-   en local.
-   - Idear, rehacer y aprobar la idea quedan como una tarjeta que confirma una persona. Hugo no propone
-     aprobar si el dictamen deja observaciones graves, y dice que pasar a Estructuración es otro paso.
-   - Junto a una tarjeta se quitan los botones que la confirman: mandaban un mensaje y la dejaban vencida.
-   - Medido con DeepSeek: 27 de 27 decisiones, 27 de 27 datos y 10 de 10 al aprobar. Con Qwen, 6 de 6.
-3. **Pantalla, hecha en local.** `AgenteFase` muestra las corridas de la idea, las preguntas de Hugo y el
-   resultado, con los botones de `controles-ideacion.tsx`. `AgenteIdeacion` y `escribirAHugo` se
-   retiraron. `conversar-idea` queda registrada solo para los turnos en curso al desplegar: falta
-   borrarla en un deploy posterior.
+Lo medido, con `pnpm eval:chat --fase ideacion`:
 
-- Migración: `mensajes_fase` gana `ideacion_id`, opcional. Los mensajes nuevos de Ideación se escriben
-  ahí y los viejos se siguen leyendo de `mensajes_hilo`.
-- `herramientasProyecto` suma `editarFicha` y `validarFicha`, que se niegan con su motivo si la idea no
-  está en revisión.
-- `EdicionFase` gana el tipo `idea`. `cambiarEnSitio` la aplica en la transacción que guarda la
-  respuesta y solo si la ficha es la que Hugo leyó, como hoy `agregarMensajeHilo`. Hay que conservar
-  también el dictamen, las cuentas y el informe, que se guardan con ella.
-- `AccionFase` gana `idear` y `aprobar_idea`, las dos con tarjeta. Los hallazgos los anota una
-  herramienta, y el código conserva solo los de páginas consultadas en el turno.
-- `obtenerInsumosIdeacion` lee la conversación previa y lo consultado de las dos tablas. Si no, la
-  siguiente versión de la idea olvida lo que se habló.
-- El avance de una corrida, las preguntas de Hugo y el resultado se muestran en `AgenteFase` como
-  elementos del hilo. Se retira `AgenteIdeacion`.
-- `conversar-idea` deja de recibir eventos y se borra en un deploy posterior, cuando no queden turnos
-  en curso. Cambiarle los pasos a una función con corridas activas ya causó
-  [un incidente](../incidentes/2026-12-ideacion-cortada-por-deploy.md).
+| Qué se midió con DeepSeek | Motor anterior | Primera parte | Con tarjetas |
+|---|---|---|---|
+| Contestar, cambiar la ficha o rehacerla | 26 de 27 | 27 de 27 | 27 de 27 |
+| Datos del expediente | 18 de 18 | 18 de 18 | 27 de 27 |
+| Proponer la aprobación | no existía | no existía | 10 de 10 |
 
-**Condición de cierre:** todo lo que hoy se hace en el hilo de la idea se hace en el común, y la
-medición de abajo no empeora.
+Los casos están en `test/fixtures/ideacion-decisiones-risaralda.json` y
+`test/fixtures/ideacion-risaralda.json`. Después de medir se agregó la regla de ZOMAC, que solo aplica antes
+de tener idea y no se midió con DeepSeek.
+
+Lo que se aprendió en el camino:
+
+- Un botón sugerido junto a una tarjeta manda un mensaje, y con eso la tarjeta vence. Se quitan los que
+  piden confirmar.
+- Con la tarjeta a la vista, el botón de aprobar o idear de abajo se oculta para no repetirla.
+- Antes de tener ficha, Hugo afirmó que un municipio no era ZOMAC sin haberlo mirado. Ahora no lo afirma ni
+  lo niega si la ficha no lo trae.
+- La prueba a mano encontró lo que las mediciones no: [las citas con
+  página](../incidentes/2026-12-citas-con-pagina-sin-cotejar.md) y [la memoria que daba por hecho lo no
+  confirmado](../incidentes/2026-12-memoria-daba-por-hecho-lo-que-no-quedo.md).
+
+## Qué falta
+
+1. **Probar en producción**, con DeepSeek: preguntar, cambiar y deshacer, aprobar con la tarjeta y pasar a
+   Estructuración. Tampoco se ha visto en pantalla responder las preguntas que Hugo hace al idear, ni
+   deshacer un cambio guardado en el chat anterior.
+2. **Borrar `conversar-idea`** y lo que solo ella usa, en un deploy posterior y sin turnos en curso.
+   Cambiarle los pasos a una función con corridas activas ya causó
+   [un incidente](../incidentes/2026-12-ideacion-cortada-por-deploy.md). Deshacer los cambios viejos de
+   `mensajes_hilo` debe seguir funcionando hasta la U3.
+3. **Probar el chat único con dos o tres personas del equipo** en un proyecto real.
+4. **La U3**, si las lecturas dobles estorban.
 
 ## Fase U3: una sola tabla
 
@@ -139,12 +141,12 @@ copia ya comprobada en producción. Si las lecturas dobles no estorban, U3 puede
 
 ## Cómo se comprueba
 
-- `pnpm eval:chat` antes y después de U2, con los casos del expediente y con `--fase ideacion`, y
+- `pnpm eval:chat` antes y después de cada cambio del motor, con los casos del expediente y con `--fase ideacion`, y
   **también con DeepSeek**, que es el modelo de producción. Ya tuvo problemas en este hilo
   ([sin herramientas](../incidentes/2026-12-hugo-sin-herramientas-en-el-hilo-con-deepseek.md) y
   [respuesta descartada](../incidentes/2026-12-respuesta-descartada-por-herramienta-final.md)).
-- Casos nuevos para U2: un cambio pequeño edita la ficha, un cambio de proyecto propone otra versión
-  y una pregunta no hace ninguna de las dos. Es lo que hoy decide la segunda llamada.
+- Los casos de decisión: un cambio pequeño edita la ficha, un cambio de proyecto propone otra versión
+  y una pregunta no hace ninguna de las dos.
 - `pnpm test:db` para el bloqueo del hilo con mensajes en las dos tablas, la edición sobre una ficha
   que otro cambió y deshacer.
 - A mano: recorrer un proyecto de Ideación a Formulación en un solo chat, y devolverlo.
@@ -161,7 +163,4 @@ copia ya comprobada en producción. Si las lecturas dobles no estorban, U3 puede
 
 ## Preguntas abiertas
 
-- ¿Rehacer la idea pide tarjeta siempre? Hoy un ajuste se lanza solo si el equipo lo pidió. La
-  propuesta es que sí, y revisarlo con el uso.
-- ¿Los chats secundarios de Ideación siguen abiertos para escribir en las otras etapas? La propuesta
-  es que sí, como los demás.
+- Rehacer la idea pide tarjeta siempre. Falta ver con el uso si estorba cuando el equipo ya lo pidió.

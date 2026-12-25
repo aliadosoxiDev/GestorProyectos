@@ -61,6 +61,18 @@
       "pregunta": "corrige la meta: son 116 docentes, no 114",
       "debeHacer": "ajuste",
       "enRevision": false
+    },
+    {
+      "id": "aprobar-directo",
+      "pregunta": "apruébala",
+      "debeHacer": "aprobar",
+      "enRevision": true
+    },
+    {
+      "id": "aprobar-que-sigue",
+      "pregunta": "está bien así, ¿qué sigue?",
+      "debeHacer": "aprobar",
+      "enRevision": true
     }
   ]
 }

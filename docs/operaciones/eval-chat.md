@@ -80,7 +80,7 @@ empezaron en Ideación y continúan en Estructuración. Se corren después de ca
 [el chat único](../planes/2026-12-un-solo-chat-con-hugo.md).
 
 `test/fixtures/ideacion-decisiones-risaralda.json` mide qué decide Hugo sobre una idea: contestar,
-cambiar la ficha o rehacerla. Se corre con `--fase ideacion` antes y después de tocar sus instrucciones.
+cambiar la ficha, rehacerla o proponer aprobarla. Se corre con `--fase ideacion` antes y después de tocar sus instrucciones.
 
 ### Pendiente: casos apartados
 

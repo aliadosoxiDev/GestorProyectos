@@ -70,3 +70,10 @@ el modelo nunca llama herramientas después de contestar. Qwen sí lo hace.
 - Si el modelo contesta, verifica y después reescribe la respuesta entera, el equipo verá las dos
   versiones. No se ha visto, pero se revisará si aparece en las trazas.
 - El archivo `prueba.pdf` y su enlace siguen en el proyecto local. Se pueden borrar a mano.
+
+## Después: el relleno al final (2026-12-24)
+
+El caso contrario también apareció, con Qwen y con DeepSeek. Hugo contestaba, dejaba los botones con
+`sugerirRespuestas` y el motor le pedía escribir otra vez, así que agregaba una frase que repetía lo dicho.
+Desde `e617433` el turno termina ahí si la respuesta ya está escrita (`contestoYSugirio` en
+`src/features/conversaciones/respuesta-turno.ts`). Se ahorra además una llamada al modelo.
