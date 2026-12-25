@@ -116,7 +116,8 @@ const DEPENDENCIAS: Record<string, readonly string[]> = {
   // presupuesto. Aparte de mga porque mga no puede depender de presupuesto.
   "evaluacion-economica": ["mga", "presupuesto"],
   // El escritorio del proyecto: en qué va cada carpeta, con las reglas de la
-  // feature dueña de su contenido. Solo lee, y ninguna feature depende de esta:
+  // feature dueña de su contenido. No escribe por su cuenta: para detener un
+  // trabajo de Hugo usa la acción de su feature. Ninguna feature depende de esta:
   // las carpetas y sus rutas están en proyectos.
   escritorio: ["certificados", "elegibilidad", "evaluacion-economica", "evaluaciones", "formatos", "formulacion", "ideacion", "mga", "presupuesto", "proyectos", "radicacion"],
 };

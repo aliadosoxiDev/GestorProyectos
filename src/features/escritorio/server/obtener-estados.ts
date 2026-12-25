@@ -1,5 +1,4 @@
 import "server-only";
-import { listarCertificados } from "@/features/certificados/data/listar-certificados";
 import { obtenerProyectoCertificados } from "@/features/certificados/data/obtener-proyecto-certificados";
 import { certificadosDelProyecto } from "@/features/certificados/domain/catalogo";
 import { paqueteEnProceso } from "@/features/certificados/domain/estados";
@@ -7,11 +6,9 @@ import { revisarElegibilidad } from "@/features/elegibilidad/domain/elegibilidad
 import { obtenerAnalisisEconomico } from "@/features/evaluacion-economica/server/obtener-analisis";
 import { pasosDelProyecto } from "@/features/evaluaciones/domain/pasos";
 import { estadoPasoFormatos } from "@/features/formatos/domain/estados";
-import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
 import { estadoPasoIdea } from "@/features/ideacion/domain/estados";
 import { modeloEditableEn } from "@/features/mga/domain/edicion";
 import { obtenerVistaModelo } from "@/features/mga/server/obtener-vista-modelo";
-import { obtenerVistaPresupuesto } from "@/features/presupuesto/data/obtener-vista-presupuesto";
 import { conEstadoVigente } from "@/features/presupuesto/domain/estado";
 import { estadoPasoPresupuesto } from "@/features/presupuesto/domain/paso";
 import { CARPETAS, motivoSinEmpezar, type CarpetaEscritorio, type IdCarpeta, type PiezaEscritorio } from "@/features/proyectos/domain/escritorio";
@@ -31,14 +28,14 @@ import {
   estadoObservaciones,
   type EstadoEscritorio,
 } from "../domain/estados";
-import { obtenerFormatosPagina, obtenerFormulacionPagina } from "./consultas-pagina";
+import { obtenerCertificadosPagina, obtenerFormatosPagina, obtenerFormulacionPagina, obtenerIdeacionPagina, obtenerPresupuestoPagina } from "./consultas-pagina";
 
 type Piezas = Record<string, EstadoEscritorio>;
 
 /** Cómo se calcula cada carpeta: el estado de sus piezas, o el suyo si abre directo. Una pieza ausente no aplica al proyecto. */
 const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEscritorio | Piezas>> = {
   async idea(proyecto) {
-    const [ideacion, formatos] = await Promise.all([obtenerUltimaIdeacion(proyecto.id), obtenerFormatosPagina(proyecto)]);
+    const [ideacion, formatos] = await Promise.all([obtenerIdeacionPagina(proyecto.id), obtenerFormatosPagina(proyecto)]);
     return {
       ficha: estadoPasoIdea(ideacion),
       ...(proyecto.modalidad && { elegibilidad: estadoElegibilidad(revisarElegibilidad(proyecto).veredicto) }),
@@ -83,11 +80,11 @@ const ESTADOS: Record<IdCarpeta, (proyecto: ProyectoDetalle) => Promise<EstadoEs
     };
   },
   async presupuesto(proyecto) {
-    const vista = await obtenerVistaPresupuesto(proyecto.id);
+    const vista = await obtenerPresupuestoPagina(proyecto.id);
     return estadoPasoPresupuesto({ ...vista, fila: conEstadoVigente(vista.fila, new Date()) }, proyecto);
   },
   async certificados(proyecto) {
-    const [datos, paquete] = await Promise.all([obtenerProyectoCertificados(proyecto.id), listarCertificados(proyecto.id)]);
+    const [datos, paquete] = await Promise.all([obtenerProyectoCertificados(proyecto.id), obtenerCertificadosPagina(proyecto.id)]);
     return estadoCertificados({
       sinPaquete: Boolean(datos?.modalidad && certificadosDelProyecto(datos).motivo),
       enProceso: paqueteEnProceso(paquete),

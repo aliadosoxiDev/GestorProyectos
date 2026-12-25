@@ -65,6 +65,12 @@ Cada carpeta dice en qué va, primero lo que hay que atender y luego lo que est�
 (`features/escritorio/`). La de una etapa que no ha llegado se puede abrir y dice qué falta para
 empezar.
 
+Encima de las carpetas, la entrada muestra **"Hugo está trabajando en"**: la idea, los formatos, los
+certificados, el presupuesto, la evaluación y el documento técnico que estén en marcha, cada uno con
+su botón *Detener* (`features/escritorio/domain/trabajos.ts`). Usa las mismas acciones de cada panel.
+No salen los que se cayeron ni los que esperan al equipo. Tampoco la lectura de criterios, la
+revisión cruzada de certificados ni las respuestas del chat.
+
 La **etapa** decide qué contexto lee Hugo primero y qué sugiere, no qué se puede ver. La cabecera la muestra como línea
 de avance, junto a la ruta de la carpeta abierta (`features/proyectos/domain/etapas.ts`):
 
