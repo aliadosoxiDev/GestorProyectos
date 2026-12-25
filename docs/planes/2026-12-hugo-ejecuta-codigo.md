@@ -125,6 +125,15 @@ por archivo. LibreOffice sube la imagen de 536 MB a 1,14 GB.
 Con los dos controles, el pedido de una hoja por municipio salió bien en 4 de 4 con DeepSeek (47 a 76
 segundos) y en 2 de 2 con Qwen local (unos 4 minutos): 306 sedes, matrícula, equipos y códigos correctos.
 
+### Resúmenes con números fijos, 2026-12-25
+
+El primer Excel pedido en producción salió con los datos bien, pero con los conteos por municipio escritos como
+números: no cambiaban al corregir una sede. El recálculo no lo detecta, porque ahí no hay fórmula. `REGLA_CODIGO`
+pide ahora COUNTIFS y SUMIFS sobre la hoja de detalle. Es una regla, no un control: Hugo puede no cumplirla.
+
+Con DeepSeek, en Ideación y con el mismo pedido, 1 de 3 salió con números fijos sin la regla y 0 de 6 con ella.
+En tres de esos seis se cambió la habitabilidad y la matrícula de una sede, y los totales del resumen se actualizaron.
+
 El presupuesto es de prueba, ordenado, con 65 ítems y 8 errores puestos a propósito. Con código Hugo
 encontró los 8 y dio bien los valores en 3 de 3. Sin código lo hizo en 1 de 3: en una no vio un ítem
 mal multiplicado y en otra dio mal el IVA y el total corregidos.
