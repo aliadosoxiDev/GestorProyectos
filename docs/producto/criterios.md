@@ -97,3 +97,8 @@ así que la primera corrida de un proyecto sin línea va sin ellos.
 
 Si el evento a Inngest no sale al pedir el aprendizaje, la propuesta queda como fallida, para
 que la línea no se quede bloqueada con una propuesta en curso que nadie va a terminar.
+
+Un administrador puede **detener** la lectura en `/criterios/<linea>` (`detenerLectura`). Corta la
+llamada al modelo y no toca los criterios vigentes ni la propuesta pendiente. Una lectura que pasa de
+30 minutos se da por perdida (`features/criterios/domain/lectura.ts`): la pantalla deja de mostrarla
+en curso y el siguiente pedido la cierra.

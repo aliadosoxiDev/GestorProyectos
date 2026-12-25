@@ -81,6 +81,11 @@ export const criteriosSolicitados = eventType("criterios/solicitados", {
   }),
 });
 
+/** Un administrador detuvo la lectura de un proyecto de ejemplo, o se dio por perdida. */
+export const criteriosCancelados = eventType("criterios/cancelados", {
+  schema: z.object({ propuestaId: z.uuid() }),
+});
+
 /** Se pide al agente de ideación que proponga (o ajuste) la idea de un proyecto en ideación. */
 export const ideacionSolicitada = eventType("ideacion/solicitada", {
   schema: z.object({

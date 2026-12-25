@@ -15,7 +15,7 @@ export async function listarCriterios() {
       })
       .from(criteriosLinea),
     db
-      .select({ linea: propuestasCriterios.linea, estado: propuestasCriterios.estado })
+      .select({ linea: propuestasCriterios.linea, estado: propuestasCriterios.estado, createdAt: propuestasCriterios.createdAt })
       .from(propuestasCriterios)
       .where(inArray(propuestasCriterios.estado, ["en_curso", "pendiente"]))
       .orderBy(desc(propuestasCriterios.createdAt)),

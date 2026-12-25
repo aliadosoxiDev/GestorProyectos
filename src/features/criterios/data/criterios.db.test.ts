@@ -1,17 +1,20 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { ideaciones, proyectos, type PerfilIdea } from "@/db/schema";
+import { ideaciones, propuestasCriterios, proyectos, type PerfilIdea } from "@/db/schema";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { aprobarPropuesta } from "./aprobar-propuesta";
 import { crearPropuesta } from "./crear-propuesta";
 import { criteriosDeProyecto } from "./criterios-de-proyecto";
 import { descartarPropuesta } from "./descartar-propuesta";
 import { editarCriterios } from "./editar-criterios";
+import { cerrarPropuestaSinCambios } from "./cerrar-propuesta-sin-cambios";
 import { guardarPropuestaLista } from "./guardar-propuesta-lista";
+import { marcarPropuestaFallida } from "./marcar-propuesta-fallida";
 import { obtenerCriteriosLinea } from "./obtener-criterios-linea";
 import { obtenerPendienteLinea } from "./obtener-pendiente-linea";
 import { obtenerPropuesta } from "./obtener-propuesta";
+import { vencerPropuestas } from "./vencer-propuestas";
 
 async function propuestaLista(usuario: string, documento: string, revisionBase: number, reemplaza: string | null = null) {
   const id = await crearPropuesta({ linea: "transporte", documento, tituloDocumento: documento, solicitadoPor: usuario });
@@ -34,6 +37,37 @@ describe("criterios por línea contra Postgres", () => {
     expect(await crearPropuesta(datos)).not.toBeNull();
     expect(await crearPropuesta({ ...datos, documento: "via-b" })).toBeNull();
     expect(await crearPropuesta({ ...datos, linea: "educacion" })).not.toBeNull();
+  });
+
+  it("una lectura detenida no guarda, conserva la pendiente y libera la línea", async () => {
+    const usuario = await crearUsuario();
+    const datos = { linea: "transporte" as const, documento: "via-b", tituloDocumento: "Vía B", solicitadoPor: usuario };
+    const pendiente = await propuestaLista(usuario, "via-a", 0);
+    const id = (await crearPropuesta(datos))!;
+    expect(await marcarPropuestaFallida(id, "detenida")).toBe(true);
+    expect(await marcarPropuestaFallida(id, "otra vez")).toBe(false);
+
+    expect(await guardarPropuestaLista({ id, contenido: "tarde", resumen: "", fuentes: [], revisionBase: 0, reemplaza: pendiente })).toBe(false);
+    await cerrarPropuestaSinCambios(id, "tarde");
+    expect(await obtenerPropuesta(id)).toMatchObject({ estado: "fallida", error: "detenida", contenido: null });
+    expect((await obtenerPropuesta(pendiente))?.estado).toBe("pendiente");
+    expect(await crearPropuesta(datos)).not.toBeNull();
+  });
+
+  it("vence solo las lecturas perdidas de la línea", async () => {
+    const usuario = await crearUsuario();
+    const limite = new Date("2026-12-10");
+    const crear = async (linea: "transporte" | "educacion", createdAt: Date) => {
+      const id = (await crearPropuesta({ linea, documento: "via", tituloDocumento: "Vía", solicitadoPor: usuario }))!;
+      await db.update(propuestasCriterios).set({ createdAt }).where(eq(propuestasCriterios.id, id));
+      return id;
+    };
+    const perdida = await crear("transporte", new Date("2026-12-09"));
+    const ajena = await crear("educacion", new Date("2026-12-09"));
+    expect(await vencerPropuestas("transporte", limite)).toEqual([perdida]);
+    expect((await obtenerPropuesta(ajena))?.estado).toBe("en_curso");
+    await crear("transporte", new Date("2026-12-11"));
+    expect(await vencerPropuestas("transporte", limite)).toEqual([]);
   });
 
   it("aprobar crea los criterios y los agentes del proyecto de la línea los leen", async () => {

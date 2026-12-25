@@ -2,9 +2,11 @@ import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BotonDetener } from "@/components/hugo/boton-detener";
 import { OrbeHugo } from "@/components/hugo/orbe-hugo";
 import { Lineas, PanelCarga, Skeleton } from "@/components/ui/skeleton";
 import { ThoughtLine } from "@/components/ui/thought-line";
+import { detenerLectura } from "@/features/criterios/actions";
 import { EditorCriterios } from "@/features/criterios/components/editor-criterios";
 import { PropuestaPendiente } from "@/features/criterios/components/propuesta-pendiente";
 import { RefrescarMientras } from "@/features/criterios/components/refrescar-mientras";
@@ -48,6 +50,7 @@ async function Contenido({ params }: { params: PageProps<"/criterios/[linea]">["
               Puede tardar unos minutos. Cuando termine, su propuesta aparece aquí para revisarla.
             </p>
           </div>
+          {usuario.admin && <BotonDetener detener={detenerLectura.bind(null, datos.enCurso.id)} />}
         </div>
       )}
 

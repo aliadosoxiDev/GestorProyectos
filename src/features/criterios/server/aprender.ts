@@ -94,9 +94,10 @@ async function normativaDeLinea(linea: LineaInversion) {
 /**
  * Lee el proyecto de ejemplo de una propuesta en curso y devuelve los
  * criterios propuestos para su línea. Parte de la pendiente que haya (que esta
- * reemplaza) o, si no hay, de los vigentes.
+ * reemplaza) o, si no hay, de los vigentes. `abortSignal` corta la llamada al
+ * modelo si el equipo la detiene.
  */
-export async function aprenderDeEjemplo(propuestaId: string) {
+export async function aprenderDeEjemplo(propuestaId: string, abortSignal?: AbortSignal) {
   const propuesta = await obtenerPropuesta(propuestaId);
   if (!propuesta || propuesta.estado !== "en_curso") return null;
   const { linea } = propuesta;
@@ -130,6 +131,7 @@ export async function aprenderDeEjemplo(propuestaId: string) {
         model: await modelo("criterios"),
         instructions: instrucciones(fuente),
         prompt,
+        abortSignal,
         output: Output.object({ schema: salidaSchema }),
         maxOutputTokens: 16_000,
         providerOptions: opcionesAnthropic({ effort: "high" }),
