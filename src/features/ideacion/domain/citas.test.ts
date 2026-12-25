@@ -9,6 +9,7 @@ import {
   perfilSinCitas,
   quitarCitas,
   renumerarCitas,
+  fraseDeLaFuente,
   resolverFuenteSuelta,
   resolverFuentesIdea,
   segmentosConCitas,
@@ -169,6 +170,17 @@ describe("citas de ideación", () => {
     expect(corrido.causas).toEqual(["Sismo de 7,4 Mw [2]", "Falta de recursos municipales"]);
     expect(corrido.costoEstimado?.base).toBe("Tres proyectos similares [1]");
     expect(corrido.resumen).toBe(perfil.resumen);
+  });
+
+  it("enlaza la fuente que da la cifra de población y no la que el texto descarta", () => {
+    const fuentes = [
+      { titulo: "TECNICO 4 ABRIL.pdf", url: null, documento: "TECNICO 4 ABRIL.pdf", aporta: "521 estudiantes" },
+      { titulo: "MGA.pdf", url: null, documento: "MGA.pdf", aporta: "3.145 de las cuatro instituciones" },
+    ];
+    const resueltas = resolverFuentesIdea({ fuentes, documentos: DOCUMENTOS, biblioteca: BIBLIOTECA });
+    const numeros = (texto: string) => resolverFuenteSuelta(fraseDeLaFuente(texto, fuentes), resueltas).map((f) => f.numero);
+    expect(numeros("TECNICO 4 ABRIL.pdf, págs. 54-57 (Tablas 41 a 45). La cifra de 3.145 de la ficha MGA [2] no aplica.")).toEqual([1]);
+    expect(numeros("Ficha MGA [2] y documento técnico [1]")).toEqual([2, 1]);
   });
 
   it("resuelve la fuente suelta de población por URL, título o documento", () => {

@@ -75,6 +75,16 @@ describe("cotejarCifras", () => {
     expect(observacion.detalle).toContain("6,0, 6,1 en [4] Santa Rosa.docx");
   });
 
+  it("reconoce en millones el redondeo de una cuenta guardada, y no otra cifra parecida", () => {
+    // El caso de Salento: el resumen redondeó las dos puntas del costo.
+    const conCosto = { ...perfilBase, fuentes: perfil.fuentes, resumen: "Cuesta entre $2.007 millones por equipos y $2.810 millones por prorrateo, no $2.300 millones ni 2.007 equipos [2]." };
+    const calculos = [{ herramienta: "calcular", operacion: "prorrateo", documentos: [], versiones: [], cifras: ["2007429998", "2809864391.73"] }];
+    const cotejadas = cotejarCifras(cifrasCitadas(conCosto), (d) => textos[d] ?? null, calculos);
+    expect(cotejadas.map((c) => [c.cifra, c.multiplicador, c.encontrada])).toEqual([
+      ["2.007", 1e6, true], ["2.810", 1e6, true], ["2.300", 1e6, false], ["2.007", undefined, false],
+    ]);
+  });
+
   it("no observa las cifras respaldadas ni las que no se pudieron cotejar", () => {
     expect(observacionSinRespaldo(cotejo)).toEqual([]);
   });

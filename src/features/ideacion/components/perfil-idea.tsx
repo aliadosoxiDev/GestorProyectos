@@ -13,8 +13,9 @@ import { TIPOS_INTERVENCION } from "@/features/catalogos/tipos-intervencion";
 import { VisorDocumentoModal } from "@/features/expediente/components/visor-documento-modal";
 import type { DocumentoVisor } from "@/features/expediente/types";
 import { cn } from "@/lib/utils";
-import { quitarCitas, resolverFuentesIdea, type FuenteResuelta, type ReferenciaCitable } from "../domain/citas";
+import { fraseDeLaFuente, quitarCitas, resolverFuentesIdea, type FuenteResuelta, type ReferenciaCitable } from "../domain/citas";
 import type { CampoEditable } from "../domain/edicion";
+import { textoRangoCosto } from "../domain/rango-costo";
 import type { VistaEdicion } from "../reproduccion";
 import { PastillasDeFuenteLibre, ProveedorCitasIdea, TextoConCitas } from "./cita-fuente";
 import { CampoVivo, OrbeViajero, ProveedorEdicion } from "./edicion-en-vivo";
@@ -184,13 +185,13 @@ export function VistaPerfilIdea({
             etiqueta="Población"
             valor={perfil.poblacion.cantidad !== null ? `${formatoNumero.format(perfil.poblacion.cantidad)} personas` : "Cifra por confirmar"}
             detalle={perfil.poblacion.fuente ? `Fuente: ${quitarCitas(perfil.poblacion.fuente)}` : quitarCitas(perfil.poblacion.descripcion)}
-            pie={perfil.poblacion.cantidad !== null ? <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ?? perfil.poblacion.descripcion} /> : null}
+            pie={perfil.poblacion.cantidad !== null ? <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ? fraseDeLaFuente(perfil.poblacion.fuente, perfil.fuentes) : perfil.poblacion.descripcion} /> : null}
             apagado={perfil.poblacion.cantidad === null}
           />
           <MetricaClave
             icono={<Coins size={15} className="text-emerald-600 dark:text-emerald-400" />}
             etiqueta="Costo estimado"
-            valor={perfil.costoEstimado ? perfil.costoEstimado.rango : "Sin estimar"}
+            valor={perfil.costoEstimado ? textoRangoCosto(perfil.costoEstimado.rango) : "Sin estimar"}
             detalle={perfil.costoEstimado ? quitarCitas(perfil.costoEstimado.base) : "Requiere cotizaciones o precios de referencia"}
             pie={perfil.costoEstimado ? <PastillasDeFuenteLibre texto={perfil.costoEstimado.base} /> : null}
             apagado={!perfil.costoEstimado}

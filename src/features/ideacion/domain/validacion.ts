@@ -10,9 +10,28 @@ import { costoSinValor } from "./forma";
  */
 export const MAX_RONDAS = 2;
 
+/** Una frase, o su cierre tras una coma o una «y», que dice que no hay observaciones. */
+const SIN_OBSERVACIONES = /(^|[.!?]\s+|,?\s+y\s+|,\s*)((?:no\s+(?:hay|quedan|tiene|encontré|encuentro)|sin)\s+(?:\p{L}+\s+)?observaciones[^.!?]*)/giu;
+
+/**
+ * El resumen sin la frase que niega las observaciones que sí hay. El modelo lo
+ * escribe antes de que el código agregue las suyas, y la ficha mostraba «No hay
+ * observaciones de severidad alta ni media» junto a una media.
+ */
+export function resumenCoherente(resumen: string, observaciones: readonly ObservacionIdea[]): string {
+  const limpio = resumen.replace(SIN_OBSERVACIONES, (todo: string, antes: string, frase: string) => {
+    const nombradas = (["alta", "media", "baja"] as const).filter((s) => new RegExp(`\\b${s}s?\\b${s === "alta" ? "|\\bgraves\\b" : ""}`, "i").test(frase));
+    const falsa = observaciones.some((o) => !nombradas.length || nombradas.includes(o.severidad));
+    if (!falsa) return todo;
+    return /^[.!?]/.test(antes) ? antes[0] : "";
+  });
+  if (limpio === resumen) return resumen;
+  return limpio.replace(/([.!?])\s*[.!?]/g, "$1").replace(/^[.\s]+/, "").trim() || "El validador dejó observaciones por revisar.";
+}
+
 /** El código decide si pasa, no el modelo: pasa si no hay observaciones de severidad alta. */
 export function dictamen(salida: { resumen: string; observaciones: ObservacionIdea[] }): ValidacionIdea {
-  return { ...salida, pasa: !salida.observaciones.some((o) => o.severidad === "alta") };
+  return { ...salida, resumen: resumenCoherente(salida.resumen, salida.observaciones), pasa: !salida.observaciones.some((o) => o.severidad === "alta") };
 }
 
 /**

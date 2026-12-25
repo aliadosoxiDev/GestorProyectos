@@ -24,6 +24,23 @@ describe("dictamen", () => {
   });
 });
 
+describe("resumenCoherente", () => {
+  const con = (resumen: string, ...o: ObservacionIdea[]) => dictamen({ resumen, observaciones: o }).resumen;
+
+  it("quita la frase que niega una observación que sí está", () => {
+    expect(con("La modalidad es la correcta. No hay observaciones de severidad alta ni media.", observacion("media"))).toBe("La modalidad es la correcta.");
+    expect(con("La idea está lista y no hay observaciones. Puede seguir.", observacion("baja"))).toBe("La idea está lista. Puede seguir.");
+    expect(con("Sin observaciones.", observacion("media"))).toBe("El validador dejó observaciones por revisar.");
+  });
+
+  it("deja la frase que es cierta", () => {
+    for (const resumen of ["Lista. No hay observaciones de severidad alta.", "Lista, sin observaciones graves."]) {
+      expect(con(resumen, observacion("media"))).toBe(resumen);
+    }
+    expect(con("Lista. No hay observaciones.")).toBe("Lista. No hay observaciones.");
+  });
+});
+
 describe("textoObservaciones", () => {
   it("lleva el resumen y cada observación con su severidad y qué cambiar", () => {
     const texto = textoObservaciones(dictamen({ resumen: "Falta evidencia.", observaciones: [observacion("alta")] }));

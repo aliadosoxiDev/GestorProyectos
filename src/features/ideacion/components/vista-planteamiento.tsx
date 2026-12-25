@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowRight, PackageCheck } from "lucide-react";
 import type { PerfilIdea } from "@/db/schema";
 import { cn } from "@/lib/utils";
-import { quitarCitas } from "../domain/citas";
+import { fraseDeLaFuente, quitarCitas } from "../domain/citas";
 import type { CampoEditable } from "../domain/edicion";
+import { textoRangoCosto } from "../domain/rango-costo";
 import { PastillasDeFuenteLibre, TextoConCitas } from "./cita-fuente";
 import { CampoVivo } from "./edicion-en-vivo";
 import { formatoNumero, TARJETA_INTERNA } from "./estilos-perfil";
@@ -94,7 +95,7 @@ export function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
                 {formatoNumero.format(perfil.poblacion.cantidad)} personas
                 {textoFuentePoblacion ? `, según ${textoFuentePoblacion}` : ""}
               </span>
-              <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ?? perfil.poblacion.descripcion} />
+              <PastillasDeFuenteLibre texto={perfil.poblacion.fuente ? fraseDeLaFuente(perfil.poblacion.fuente, perfil.fuentes) : perfil.poblacion.descripcion} />
             </div>
           )}
         </div>
@@ -102,7 +103,7 @@ export function VistaPlanteamiento({ perfil }: { perfil: PerfilIdea }) {
         {perfil.costoEstimado && (
           <div className={TARJETA_INTERNA}>
             <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">Base del costo estimado</h4>
-            <p className="mt-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">{perfil.costoEstimado.rango}</p>
+            <p className="mt-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">{textoRangoCosto(perfil.costoEstimado.rango)}</p>
             <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               <TextoConCitas texto={perfil.costoEstimado.base} />
             </p>

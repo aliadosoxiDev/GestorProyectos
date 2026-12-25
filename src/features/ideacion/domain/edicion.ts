@@ -3,6 +3,7 @@ import type { CambioPerfil, FuenteIdea, MensajeIdea, PerfilIdea, SoporteIdea } f
 import { citasEnTexto, citasFueraDeRango, dondeSeCita, renumerarCitas } from "./citas";
 import { costoSinValor, fraseVacia, pareceMarcador } from "./forma";
 import { claveUrl } from "@/lib/url";
+import { textoRangoCosto } from "./rango-costo";
 import { enumerar } from "@/lib/formato";
 
 /**
@@ -198,7 +199,7 @@ export function textoDeValor(campo: string, valor: unknown): string {
     case "soportes":
       return `${v.documento}. Lo expide ${v.expide}. ${v.motivo}`;
     case "costoEstimado":
-      return `${v.rango}. Base: ${v.base}`;
+      return `${textoRangoCosto(String(v.rango))}. Base: ${v.base}`;
     case "poblacionCifra":
       return v.cantidad === null ? "Sin cifra" : `${Number(v.cantidad).toLocaleString("es-CO")} personas. Fuente: ${v.fuente}`;
     default:

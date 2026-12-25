@@ -19,6 +19,8 @@ export type CifraCitada = {
   fuentes: FuenteCitada[];
   /** La cláusula del perfil que respalda la cita, para elegir dónde aparece la cifra en el documento. */
   frase: string;
+  /** Por cuánto se multiplica si va en millones o en miles de millones. Sin unidad no está. */
+  multiplicador?: number;
 };
 
 /** Lo que encontró el cotejo de una cifra en el texto de sus documentos. */
@@ -42,6 +44,15 @@ const fuentesDeCita = (cita: string) => [...new Set((cita.match(/\d+/g) ?? []).m
  * une grupos de tres cifras, para no juntar «2026 15».
  */
 const NUMERO = /\d+(?:[.,']\d+|\s\d{3}(?!\d))*/g;
+const MILES_DE_MILLONES = /^\s*mil\s+millones/i;
+/** La unidad de una cifra. En «2.007 a 2.810 millones» la del final vale para las dos. */
+const EN_MILLONES = /^\s*(?:(?:a|y|-|–)\s*\$?\s*\d[\d.,]*\s*)?((?:mil\s+)?mill(?:ones|ón))(?!\p{L})/iu;
+
+function multiplicadorDe(despues: string): number | undefined {
+  const unidad = EN_MILLONES.exec(despues)?.[1];
+  if (!unidad) return undefined;
+  return MILES_DE_MILLONES.test(unidad) ? 1e9 : 1e6;
+}
 /** Ventana de contexto a cada lado de la cifra encontrada. */
 const CONTEXTO = 160;
 /** Cifras que se cotejan por idea: el resto no cambia el dictamen. */
@@ -79,12 +90,14 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
         return documento ? [{ fuente, documento }] : [];
       });
       if (!fuentes.length) continue;
-      const cifras = [...clausula.matchAll(NUMERO)].map((m) => m[0]).filter((c) => digitos(c).length > 1);
-      for (const cifra of cifras) {
-        const clave = `${fuentes.map((f) => f.documento).sort().join("\u0001")}\u0000${digitos(cifra)}`;
+      const cifras = [...clausula.matchAll(NUMERO)].filter((m) => digitos(m[0]).length > 1);
+      for (const m of cifras) {
+        const cifra = m[0];
+        const multiplicador = multiplicadorDe(clausula.slice(m.index + cifra.length));
+        const clave = `${fuentes.map((f) => f.documento).sort().join("\u0001")}\u0000${digitos(cifra)}\u0000${multiplicador ?? ""}`;
         if (vistas.has(clave)) continue;
         vistas.add(clave);
-        citadas.push({ campo, cifra: cifra.trim(), fuentes, frase: clausula.trim() });
+        citadas.push({ campo, cifra: cifra.trim(), fuentes, frase: clausula.trim(), ...(multiplicador ? { multiplicador } : {}) });
       }
     }
   }
@@ -178,7 +191,7 @@ export function cotejarCifras(
       const total = lecturas(c.cifra).map((l) => leido.totales!.get(l)).find(Boolean);
       if (total) return { ...c, encontrada: true, en: f, contexto: `No está escrita, sale de calcular la tabla: ${total}.` };
     }
-    const calculo = cuentaDe(c.cifra);
+    const calculo = cuentaDe(c.cifra, c.multiplicador);
     if (conTexto && calculo) {
       const sobre = calculo.documentos.length ? ` sobre ${calculo.documentos.join(", ")}` : "";
       return { ...c, encontrada: true, en: c.fuentes[0], contexto: `No está escrita: la calculó ${calculo.herramienta}${sobre}. Operación: ${calculo.operacion}` };
@@ -227,10 +240,23 @@ export function observacionSinRespaldo(cotejadas: readonly CifraCotejada[]): Obs
 const MIN_DIGITOS_CUENTA = 3;
 const POCAS_CIFRAS = 5;
 
+/** Un redondeo coincide con más facilidad que el número exacto, así que pide un dígito más. */
+const MIN_DIGITOS_REDONDEO = 4;
+
+/** Si una cuenta dio una cifra que, escrita en millones con esos decimales, es esta. */
+function esRedondeoDe(calculo: CalculoIdea, cifra: string, multiplicador: number): boolean {
+  if (digitos(cifra).length < (calculo.cifras.length <= POCAS_CIFRAS ? MIN_DIGITOS_CUENTA : MIN_DIGITOS_REDONDEO)) return false;
+  return lecturas(cifra).some((l) => {
+    const paso = multiplicador / 10 ** (l.split(".")[1]?.length ?? 0);
+    return calculo.cifras.some((c) => Math.abs(Number(c) - Number(l) * multiplicador) <= paso / 2);
+  });
+}
+
 /**
  * De qué cuenta salió una cifra, o undefined. Tiene que ser el mismo número:
- * sin separadores, «7,1» se confundía con el 71 de una sede. De una que salió
- * de varias cuentas queda la más reciente.
+ * sin separadores, «7,1» se confundía con el 71 de una sede. En millones vale
+ * su redondeo: «$2.007 millones» sale de una cuenta que dio 2.007.429.998. De
+ * una que salió de varias cuentas queda la más reciente.
  */
 function buscadorDeCuentas(calculos: readonly CalculoIdea[]) {
   const cuentas = new Map(
@@ -238,7 +264,10 @@ function buscadorDeCuentas(calculos: readonly CalculoIdea[]) {
       c.cifras.flatMap((cifra) => (digitos(cifra).length >= MIN_DIGITOS_CUENTA || c.cifras.length <= POCAS_CIFRAS ? [[Number(cifra), c] as const] : [])),
     ),
   );
-  return (cifra: string) => lecturas(cifra).map((l) => cuentas.get(Number(l))).find(Boolean);
+  return (cifra: string, multiplicador?: number) =>
+    multiplicador
+      ? calculos.findLast((c) => esRedondeoDe(c, cifra, multiplicador))
+      : lecturas(cifra).map((l) => cuentas.get(Number(l))).find(Boolean);
 }
 
 /**
@@ -249,8 +278,8 @@ function buscadorDeCuentas(calculos: readonly CalculoIdea[]) {
 export function textoSinCotejar(citadas: readonly CifraCitada[], calculos: readonly CalculoIdea[] = []): string | null {
   if (!citadas.length) return null;
   const cuentaDe = buscadorDeCuentas(calculos);
-  const conCuenta = ({ cifra }: CifraCitada) => {
-    const cuenta = cuentaDe(cifra);
+  const conCuenta = ({ cifra, multiplicador }: CifraCitada) => {
+    const cuenta = cuentaDe(cifra, multiplicador);
     return cuenta?.documentos.length ? `${cifra} (la calculó ${cuenta.herramienta} sobre ${cuenta.documentos.join(", ")})` : cifra;
   };
   const porFuente = Map.groupBy(citadas, (c) => c.fuentes.map((f) => `[${f.fuente}] ${f.documento}`).join(" y "));

@@ -304,6 +304,23 @@ export function resolverFuentesIdea({
 }
 
 /**
+ * La parte de `poblacion.fuente` que dice de dónde sale la cifra. Si empieza
+ * por el nombre de una fuente es su primera frase, con su número: lo que sigue
+ * puede citar otro documento para descartarlo, y la tarjeta enlazaba ese.
+ */
+export function fraseDeLaFuente(texto: string, fuentes: readonly { titulo: string; documento: string | null }[]): string {
+  const limpio = texto.trim();
+  const empiezaPor = (nombre: string | null) =>
+    nombre && nombre.trim().length >= 4 && limpio.toLowerCase().startsWith(nombre.trim().toLowerCase()) ? nombre.trim().length : 0;
+  const largos = fuentes.map((f) => Math.max(empiezaPor(f.titulo), empiezaPor(f.documento)));
+  const largo = Math.max(0, ...largos);
+  if (!largo) return texto;
+  const numero = largos.indexOf(largo) + 1;
+  const resto = limpio.slice(largo).split(/\.\s+(?=\p{Lu})/u)[0];
+  return `${limpio.slice(0, largo)} [${numero}]${resto}`;
+}
+
+/**
  * Resuelve un campo que nombra su propia fuente en texto libre (como
  * `poblacion.fuente`) hacia una o varias `FuenteResuelta` clicables.
  */
