@@ -172,6 +172,19 @@ describe("citas de ideación", () => {
     expect(corrido.resumen).toBe(perfil.resumen);
   });
 
+  it("lee, renumera y quita las citas con página", () => {
+    const texto = "En 29 sedes [1, p. 74, Tabla 71; 3].";
+    expect(citasFueraDeRango(texto, 2)).toEqual([3]);
+    expect(quitarCitas(texto)).toBe("En 29 sedes.");
+    expect(renumerarCitas({ ...perfilBase, problema: texto }, (n) => (n > 2 ? n - 1 : n)).problema).toBe("En 29 sedes [1, p. 74, Tabla 71][2].");
+    const fuentes = [{ titulo: "TECNICO.pdf", url: null, documento: "TECNICO.pdf", aporta: "x" }];
+    expect(segmentosConCitas(texto, resolverFuentesIdea({ fuentes, documentos: DOCUMENTOS, biblioteca: BIBLIOTECA }))).toEqual([
+      { tipo: "texto", texto: "En 29 sedes" },
+      { tipo: "cita", numeros: [1], lugares: { 1: "p. 74, Tabla 71" } },
+      { tipo: "texto", texto: "." },
+    ]);
+  });
+
   it("enlaza la fuente que da la cifra de población y no la que el texto descarta", () => {
     const fuentes = [
       { titulo: "TECNICO 4 ABRIL.pdf", url: null, documento: "TECNICO 4 ABRIL.pdf", aporta: "521 estudiantes" },

@@ -55,7 +55,7 @@ La evaluación de requisitos y los validadores mantienen sus criterios independi
 Tras guardar una respuesta en un hilo, Inngest procesa `hilos/turno-guardado` en segundo plano.
 El modelo lector propone qué líneas del resumen agregar, cambiar o quitar por ese turno, y el código las
 aplica (`src/features/conversaciones/domain/cambios-memoria.ts`). Cada cambio debe citar una frase del
-turno. Lo que no se nombra queda igual. Si no cabe en 4.000 caracteres, primero se abrevian líneas sin
+turno. Si Hugo dejó una tarjeta sin confirmar, el turno va marcado y lo que se pidió ahí no se anota como decidido. Lo que no se nombra queda igual. Si no cabe en 4.000 caracteres, primero se abrevian líneas sin
 perder cifras y después se quitan las menos importantes, solo hasta que quepa. Lo recién agregado no se toca.
 Al deshacer un cambio de Hugo, el código agrega una línea que lo dice, sin pasar por el modelo ni borrar
 nada (`src/inngest/edicion-deshecha.ts` y `notaDeshecho`).

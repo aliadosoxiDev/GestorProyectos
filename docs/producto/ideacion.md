@@ -399,7 +399,9 @@ confirmar y fuentes. Cada cifra o hecho verificable lleva su fuente en `fuentes`
 investigación o el nombre exacto del documento) y su marca `[1]`, `[2]` junto al dato en los
 textos del perfil, nunca en `nombre` ni en `localizacion`. `revisarForma` y `aplicarOperaciones`
 rechazan citas `[n]` que apunten fuera de `fuentes`, y `perfilSinCitas` limpia esos corchetes antes
-de llenar los formatos oficiales de la ART. Hugo no puede quitar una fuente que algún texto todavía
+de llenar los formatos oficiales de la ART. Una cita puede llevar el lugar del dato, como `[1, p. 74]` o
+`[1, p. 83; 2]`: todas se leen con `src/lib/citas-fuente.ts`, también en el cotejo y en el modelo MGA, y la
+pastilla muestra ese lugar. Hugo no puede quitar una fuente que algún texto todavía
 cita: primero reescribe ese dato. Al quitarla, las citas de las fuentes que seguían bajan una
 posición, y deshacer la edición las vuelve a subir.
 

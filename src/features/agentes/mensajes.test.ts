@@ -67,7 +67,7 @@ describe("historialParaHugo", () => {
     const hecha = mensaje("hugo", { accion: { ...base, confirmacion: { por: "u", en: hace(1) }, lanzada: true } });
     const fallida = mensaje("hugo", { accion: { ...base, confirmacion: { por: "u", en: hace(1) }, lanzada: false, motivo: "El documento cambió" } });
     const [a, b, c] = historialParaHugo([pendiente, hecha, fallida]);
-    expect(a.texto).toContain("Nadie la confirmó");
+    expect(a.texto).toContain("Nadie la confirmó y venció");
     expect(b.texto).toContain("el documento técnico quedó aprobado");
     expect(c.texto).toContain("no se pudo: El documento cambió");
   });

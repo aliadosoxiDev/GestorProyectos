@@ -120,3 +120,19 @@ it("conserva el aviso de un turno perdido hasta que el equipo guarda", async () 
   await guardarMemoria(await leerMemoria(id), { descartarFallo: true });
   expect(await leerMemoria(id)).toMatchObject({ resumen: "Otro turno", falloEn: null });
 });
+
+it("marca el turno que dejó una tarjeta sin confirmar para que no se anote como decidido", async () => {
+  const creadoPor = await crearUsuario();
+  const { id: proyectoId } = await crearProyecto();
+  const hilo = await asegurarHiloPrincipal({ proyectoId, creadoPor, fase: "ideacion" });
+  const turno = async (accion?: object) => {
+    const pregunta = crypto.randomUUID();
+    await db.insert(mensajesFase).values({ id: pregunta, hiloId: hilo.id, de: "equipo", texto: "Solo para Salento", autor: creadoPor });
+    await db.insert(mensajesFase).values({ id: crypto.randomUUID(), hiloId: hilo.id, de: "hugo", texto: "Queda la tarjeta", respondeA: pregunta, datos: accion ? { accion } as never : {} });
+    return obtenerTurno(proyectoId, hilo.id, pregunta);
+  };
+  const base = { tipo: "idear", indicaciones: null, lanzada: null };
+  expect(await turno({ ...base, confirmacion: null })).toMatchObject({ tarjetaSinConfirmar: "idear" });
+  expect(await turno({ ...base, confirmacion: { por: creadoPor, en: new Date().toISOString() } })).not.toHaveProperty("tarjetaSinConfirmar");
+  expect(await turno()).not.toHaveProperty("tarjetaSinConfirmar");
+});

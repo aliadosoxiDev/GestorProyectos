@@ -99,6 +99,15 @@ describe("Ideación en el chat común", () => {
     expect(respuesta?.origen === "fase" && respuesta.item.tipo === "mensaje" && respuesta.item.vigente).toBe(true);
   });
 
+  it("no pone en boca de la persona la nota de aprobación que escribió Hugo en la tarjeta", () => {
+    const aprobada = { ...corrida("a", 40), estado: "aprobada" as const, revisadaEn: new Date(hace(20)), revisadaPor: "u1", comentarioRevision: "Nota larga" };
+    const accion = { tipo: "aprobar_idea" as const, indicaciones: "Nota larga", confirmacion: { por: "u1", en: hace(20) }, lanzada: true };
+    const comentario = (chat: MensajeFase[]) =>
+      armar([aprobada], chat).flatMap((i) => (i.origen === "idea" && i.item.tipo === "revision" ? [i.item.comentario] : []));
+    expect(comentario([enIdea("equipo", 30, "a"), enIdea("hugo", 29, "a", { accion })])).toEqual([null]);
+    expect(comentario([])).toEqual(["Nota larga"]);
+  });
+
   it("reconoce la tarjeta que espera confirmación solo si es lo último del chat", () => {
     const accion = { tipo: "aprobar_idea" as const, indicaciones: null, confirmacion: null, lanzada: null };
     const chat = [enIdea("equipo", 30, "a"), enIdea("hugo", 29, "a", { accion })];

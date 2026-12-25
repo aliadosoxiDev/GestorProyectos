@@ -11,6 +11,7 @@ import type {
   SitioMga,
 } from "@/db/schema/modelos-mga";
 import type { Cronograma, Presupuesto } from "@/db/schema/presupuestos";
+import { borrarCitas } from "@/lib/citas-fuente";
 
 /** Lo que ya existe del proyecto y de donde sale el modelo cuando nadie lo ha armado. */
 export type FuentesArmado = {
@@ -47,12 +48,11 @@ export function hayFuentes(fuentes: FuentesArmado): boolean {
 
 /**
  * Quita las referencias a fuentes que trae el perfil de la idea ("[1]",
- * "[1, 3]"): apuntan a la lista de fuentes del perfil y en el modelo no
+ * "[1, 3]", "[1, p. 74]"): apuntan a la lista de fuentes del perfil y en el modelo no
  * llevan a ningún lado.
  */
 export function sinCitas(texto: string): string {
-  return texto
-    .replace(/\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "")
+  return borrarCitas(texto)
     .replace(/\s+([.,;:])/g, "$1")
     .trim();
 }

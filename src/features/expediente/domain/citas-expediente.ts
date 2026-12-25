@@ -149,6 +149,28 @@ export function documentosSinRespaldo(
   );
 }
 
+/** Lo que se le hace decir a un documento, además de cifras. */
+const VERBOS_DE_CITA =
+  /\b(?:seg[uú]n|dicen?|dice que|certifican?|acreditan?|indican?|señalan?|confirman?|establecen?|reportan?|muestran?|traen?|consta|constan|aprueban?|exigen?|incluyen?|describen?|demuestran?|respaldan?|sale de|salen de)(?![\p{L}])/iu;
+
+/**
+ * Si el texto pone algo en boca del documento: lo cita entre corchetes, o la
+ * línea que lo nombra trae una cifra o dice qué trae. Nombrar un archivo ("la
+ * fuente debe citar X.pdf") no afirma nada de él.
+ */
+function atribuyeAlgo(texto: string, documento: string, documentos: readonly string[]): boolean {
+  const lineas = texto.split("\n").filter((l) => documentosCitados(l, documentos).includes(documento));
+  // El nombre está partido entre líneas: no se sabe, y es mejor avisar.
+  if (!lineas.length) return true;
+  // Los más largos primero, para no dejar pedazos de un nombre que contiene a otro.
+  const nombres = [...documentos].sort((a, b) => b.length - a.length);
+  return lineas.some((linea) => {
+    if (documentosCitados([...linea.matchAll(/\[[^\]\n]{3,300}\]/g)].map((m) => m[0]).join(" "), documentos).includes(documento)) return true;
+    const resto = nombres.reduce((t, n) => t.replaceAll(n, " "), linea).replace(/\[\d{1,2}\]/g, " ").replace(/^\s*\d+[.)]\s/, " ");
+    return /\d/.test(resto) || VERBOS_DE_CITA.test(resto);
+  });
+}
+
 /**
  * El aviso que lleva una respuesta que cita documentos del expediente que no
  * consultó en el turno, o null. Consultar solo la biblioteca no cuenta como
@@ -161,7 +183,7 @@ export function avisoSinConsulta(
   documentos: readonly string[],
   conocidos: readonly string[] = [],
 ): string | null {
-  const sinRespaldo = documentosSinRespaldo(texto, llamadas, documentos, conocidos);
+  const sinRespaldo = documentosSinRespaldo(texto, llamadas, documentos, conocidos).filter((d) => atribuyeAlgo(texto, d, documentos));
   if (!sinRespaldo.length) return null;
   return `${INICIO_AVISO_PARCIAL} ${sinRespaldo.join(", ")}. Si necesitas una cifra exacta de ahí, pídeme que la verifique en el documento.`;
 }

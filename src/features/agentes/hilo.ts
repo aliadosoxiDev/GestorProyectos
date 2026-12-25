@@ -106,6 +106,9 @@ export function armarHiloProyecto({
 }): ItemHiloProyecto[] {
   const deFase = armarHiloFase({ mensajes: mensajesDeHiloFase(mensajes, hilo.id), usuarioId, ahora });
   const porId = new Map(deFase.map((i) => [i.id, i]));
+  const aprobadasConTarjeta = new Set(
+    mensajes.flatMap((m) => (m.accion?.tipo === "aprobar_idea" && m.accion.lanzada && m.ideacionId ? [`${m.ideacionId}:revision`] : [])),
+  );
   const items: ItemHiloProyecto[] = [];
   let anterior: FaseHilo | null = null;
   const agregar = (nuevo: Exclude<ItemHiloProyecto, { origen: "etapa" }>, etapa: FaseHilo) => {
@@ -116,6 +119,8 @@ export function armarHiloProyecto({
 
   for (const item of armarHilo({ ideaciones, mensajes: mensajesIdea, posteriores: mensajes, hilo, usuarioId, ahora })) {
     if (item.tipo !== "posterior") {
+      // Aprobada con la tarjeta, la nota la escribió Hugo y ya se leyó en ella: no va como mensaje de la persona.
+      if (item.tipo === "revision" && item.aprobada && aprobadasConTarjeta.has(item.id)) item.comentario = null;
       agregar({ origen: "idea", id: item.id, item }, "ideacion");
       continue;
     }

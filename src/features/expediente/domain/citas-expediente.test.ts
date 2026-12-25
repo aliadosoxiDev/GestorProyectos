@@ -83,6 +83,13 @@ describe("avisoSinConsulta", () => {
     expect(separarAvisoSinConsulta(inventada)).toEqual({ respuesta: inventada, conAviso: false });
   });
 
+  it("no avisa de un archivo que solo nombra, y sí del que dice algo", () => {
+    const nombra = "La fuente [9] agrupa tres archivos. Puedo corregirla para que cite los nombres exactos (Certificado CDP 2026.pdf).\n- Certificado CDP 2026.pdf";
+    expect(avisoSinConsulta(nombra, [], documentos)).toBeNull();
+    expect(avisoSinConsulta(`${nombra}\nEl Certificado CDP 2026.pdf acredita los recursos.`, [], documentos)).toContain(documentos[3]);
+    expect(avisoSinConsulta(`${nombra}\nCertificado CDP 2026.pdf: 40 equipos.`, [], documentos)).toContain(documentos[3]);
+  });
+
   it("no avisa del catálogo que devolvió la consulta de precios", () => {
     const catalogo = "Muebles/007.-catalogo-_dotacion_escolar_iii_gen_v7_0.xlsx";
     const precios = llamada("consultar_acuerdo_marco", { url: "https://www.colombiacompra.gov.co/uploads/007.-catalogo-_dotacion_escolar_iii_gen_v7_0.xlsx" });

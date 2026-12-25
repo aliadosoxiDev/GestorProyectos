@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { hilos, mensajesFase, mensajesHilo, type FaseHilo } from "@/db/schema";
+import { hilos, mensajesFase, mensajesHilo, type AccionMensajeFase, type FaseHilo } from "@/db/schema";
 import { tituloVisible } from "@/features/conversaciones/hilos";
 import { formatoFechaHoraCorta } from "@/lib/formato";
 import { etapaDeMensajeFase } from "./etapa-mensaje";
@@ -17,7 +17,7 @@ export async function obtenerTurno(proyectoId: string, hiloId: string, mensajeId
   if (!hilo) return null;
   const buscar = (tabla: typeof mensajesFase | typeof mensajesHilo) => {
     const pregunta = db.select({ id: sql<string>`coalesce(${tabla.respondeA}, ${tabla.id})` }).from(tabla).where(eq(tabla.id, mensajeId));
-    return db.select({ id: tabla.id, de: tabla.de, texto: tabla.texto, fecha: tabla.createdAt, fase: tabla === mensajesFase ? etapaDeMensajeFase : sql<FaseHilo>`'ideacion'` })
+    return db.select({ id: tabla.id, de: tabla.de, texto: tabla.texto, accion: tabla === mensajesFase ? sql<AccionMensajeFase | null>`${mensajesFase.datos}->'accion'` : sql<null>`null::jsonb`, fecha: tabla.createdAt, fase: tabla === mensajesFase ? etapaDeMensajeFase : sql<FaseHilo>`'ideacion'` })
       .from(tabla).innerJoin(hilos, eq(hilos.id, tabla.hiloId))
       .where(and(eq(tabla.hiloId, hiloId), or(inArray(tabla.id, pregunta), inArray(tabla.respondeA, pregunta))));
   };
@@ -25,8 +25,12 @@ export async function obtenerTurno(proyectoId: string, hiloId: string, mensajeId
   const pregunta = filas.find((f) => f.de === "equipo");
   const respuesta = filas.find((f) => f.de === "hugo");
   if (!pregunta || !respuesta) return null;
+  // Confirmar no pasa por aquí: lo confirmado se ve en el estado del proyecto.
+  const sinConfirmar = respuesta.accion?.confirmacion === null;
   return {
     fase: pregunta.fase, titulo: tituloVisible(hilo), fecha: `${formatoFechaHoraCorta(pregunta.fecha)} (hora de Colombia)`, equipo: pregunta.texto.slice(0, 8000), hugo: respuesta.texto.slice(0, 8000),
+    /** Hugo dejó una tarjeta: lo que se pidió todavía no lo decide nadie. */
+    ...(sinConfirmar ? { tarjetaSinConfirmar: respuesta.accion!.tipo } : {}),
     /** Se pidió por la respuesta: el turno ya se había sumado y el equipo deshizo lo que Hugo cambió con él. */
     alDeshacer: respuesta.id === mensajeId,
   };

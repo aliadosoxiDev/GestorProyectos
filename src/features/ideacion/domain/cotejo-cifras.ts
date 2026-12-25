@@ -1,3 +1,4 @@
+import { CITAS_PEGADAS, escribirCita, partesDeCita } from "@/lib/citas-fuente";
 import type { CalculoIdea, ObservacionIdea, PerfilIdea } from "@/db/schema";
 import { totalesDeTabla } from "@/features/expediente/domain/calculo-tablas";
 import { todasEnCeldas } from "@/features/expediente/domain/tablas";
@@ -35,10 +36,8 @@ export type CifraCotejada = CifraCitada & {
 
 /** Campos sin citas por regla del perfil. */
 const SIN_CITAS = new Set(["nombre", "localizacion", "fuentes"]);
-/** Una cita o varias pegadas: «[2, 4]» y «[2][4]» respaldan juntas la misma cláusula. */
-const CITA = /\[\d{1,2}(?:\s*,\s*\d{1,2})*\](?:\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\])*/g;
 /** Los números de fuente de una cita, sin repetir. */
-const fuentesDeCita = (cita: string) => [...new Set((cita.match(/\d+/g) ?? []).map(Number))];
+const fuentesDeCita = (cita: string) => [...new Set(partesDeCita(cita).map((p) => p.fuente))];
 /**
  * Un número con sus separadores: «58.000», «3,5», «45 123». El espacio solo
  * une grupos de tres cifras, para no juntar «2026 15».
@@ -80,7 +79,7 @@ export function cifrasCitadas(perfil: PerfilIdea): CifraCitada[] {
   const vistas = new Set<string>();
   for (const { campo, texto } of textosDelPerfil(perfil)) {
     let desde = 0;
-    for (const cita of texto.matchAll(CITA)) {
+    for (const cita of texto.matchAll(CITAS_PEGADAS)) {
       const tramo = texto.slice(desde, cita.index);
       const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
       const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
@@ -332,7 +331,7 @@ export function corregirCitas(
 
   const corregido = mapearConRuta(perfil, (texto, campo) => {
     let desde = 0;
-    return texto.replace(CITA, (cita: string, posicion: number) => {
+    return texto.replace(CITAS_PEGADAS, (cita: string, posicion: number) => {
       const tramo = texto.slice(desde, posicion);
       const inicioFrase = Math.max(tramo.lastIndexOf(". "), tramo.lastIndexOf("\n"));
       const clausula = inicioFrase >= 0 ? tramo.slice(inicioFrase + 1) : tramo;
@@ -364,7 +363,9 @@ export function corregirCitas(
       const quedan = citadas.filter((n) => cifras.some((c) => respalda(n, c)));
       const despues = [...quedan, ...agregadas].sort((a, b) => a - b);
       correcciones.push({ campo, antes: citadas, despues, cifras: cifras.filter((c) => !citadas.some((n) => respalda(n, c))) });
-      return `[${despues.join(", ")}]`;
+      // La fuente que se queda conserva su página.
+      const lugares = new Map(partesDeCita(cita).flatMap((p) => (p.lugar ? [[p.fuente, p.lugar] as const] : [])));
+      return escribirCita(despues.map((fuente) => ({ fuente, lugar: lugares.get(fuente) ?? null })));
     });
   }) as PerfilIdea;
 

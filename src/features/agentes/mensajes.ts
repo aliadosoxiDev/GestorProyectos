@@ -109,7 +109,7 @@ export function notaDeAccion(m: MensajeFase): string | null {
   const { accion } = m;
   if (!accion) return null;
   const { propuesta, hecha } = ACCIONES[accion.tipo];
-  if (esperaConfirmacion(accion)) return `(Hugo propuso ${propuesta} con una tarjeta. Nadie la confirmó.)`;
+  if (esperaConfirmacion(accion)) return `(Hugo propuso ${propuesta} con una tarjeta. Nadie la confirmó y venció al seguir el chat: no se hizo nada y no hay que rechazarla.)`;
   if (accion.confirmacion) {
     if (accion.lanzada === false) return `(Hugo propuso ${propuesta}. Una persona lo confirmó, pero no se pudo: ${accion.motivo ?? "sin motivo"}.)`;
     return `(Hugo propuso ${propuesta}. Una persona lo confirmó y ${hecha}.)`;

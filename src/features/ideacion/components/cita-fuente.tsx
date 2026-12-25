@@ -96,7 +96,16 @@ function accionDestino(fuente: FuenteResuelta): string {
  * Pastilla interactiva que identifica la fuente de un dato: al pasar el cursor
  * muestra de dónde sale y qué aporta, y al hacer clic abre directo el original.
  */
-export function PastillaFuente({ fuente, className }: { fuente: FuenteResuelta; className?: string }) {
+export function PastillaFuente({
+  fuente,
+  lugar,
+  className,
+}: {
+  fuente: FuenteResuelta;
+  /** Dónde está el dato en la fuente: «p. 74, Tabla 71». */
+  lugar?: string;
+  className?: string;
+}) {
   const { onAbrirFuente } = useCitasIdea();
   const { destino } = fuente;
 
@@ -156,6 +165,8 @@ export function PastillaFuente({ fuente, className }: { fuente: FuenteResuelta; 
 
         <p className="text-xs leading-snug font-semibold">{fuente.titulo}</p>
 
+        {lugar && <p className="text-[11px] font-medium opacity-90">Dónde está: {lugar}</p>}
+
         {detalleArchivo && detalleArchivo !== fuente.titulo && (
           <p className="truncate text-[11px] opacity-75">{detalleArchivo}</p>
         )}
@@ -192,7 +203,7 @@ export function TextoConCitas({ texto }: { texto: string }) {
         return (
           <span key={i} className="ml-1 inline-flex max-w-full flex-wrap items-center gap-1 align-baseline">
             {items.map((f) => (
-              <PastillaFuente key={f.numero} fuente={f} />
+              <PastillaFuente key={f.numero} fuente={f} lugar={seg.lugares?.[f.numero]} />
             ))}
           </span>
         );

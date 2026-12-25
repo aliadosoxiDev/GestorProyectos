@@ -1,5 +1,6 @@
 import type { FuenteIdea, PerfilIdea } from "@/db/schema";
 import type { DocumentoVisor } from "@/features/expediente/types";
+import { borrarCitas, CITA, escribirCita, partesDeCita } from "@/lib/citas-fuente";
 import { claveUrl } from "@/lib/url";
 
 /** Documento de la biblioteca de referencia que se puede enlazar desde una cita del perfil. */
@@ -34,9 +35,13 @@ export type FuenteResuelta = {
 
 export type SegmentoCitado =
   | { tipo: "texto"; texto: string }
-  | { tipo: "cita"; numeros: number[] };
+  | {
+      tipo: "cita";
+      numeros: number[];
+      /** Dónde está el dato en cada fuente que lo dice, por su número: «p. 74, Tabla 71». */
+      lugares?: Record<number, string>;
+    };
 
-const CITA_EXPLICITA = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
 const URL_HTTP = /^https?:\/\//i;
 const URL_EN_TEXTO = /https?:\/\/[^\s)>\]]+/g;
 /** "Anexo 1" sin confundirlo con el Anexo 10, 12 o cualquier otro que empiece por 1. */
@@ -85,17 +90,10 @@ function etiquetaCorta(fuente: Pick<FuenteIdea, "titulo" | "documento">, destino
   return recortarEtiqueta(base);
 }
 
-/** Números de cita `[1]`, `[1, 2]` que aparecen en un texto, en orden y sin repetir. */
+/** Números de cita `[1]`, `[1, 2]`, `[1, p. 74]` que aparecen en un texto, en orden y sin repetir. */
 export function citasEnTexto(texto: string | null | undefined): number[] {
   if (!texto) return [];
-  const vistos = new Set<number>();
-  for (const match of texto.matchAll(CITA_EXPLICITA)) {
-    for (const parte of match[1].split(",")) {
-      const n = Number.parseInt(parte.trim(), 10);
-      if (Number.isInteger(n)) vistos.add(n);
-    }
-  }
-  return [...vistos];
+  return [...new Set((texto.match(CITA) ?? []).flatMap((c) => partesDeCita(c).map((p) => p.fuente)))];
 }
 
 /** Citas `[n]` cuyo número no existe en `1..totalFuentes`. */
@@ -103,10 +101,9 @@ export function citasFueraDeRango(texto: string | null | undefined, totalFuentes
   return citasEnTexto(texto).filter((n) => n < 1 || n > totalFuentes);
 }
 
-/** Quita los marcadores `[1]`, `[1, 2]` dejando la puntuación y los espacios limpios. */
+/** Quita los marcadores `[1]`, `[1, 2]`, `[1, p. 74]` dejando la puntuación y los espacios limpios. */
 export function quitarCitas(texto: string): string {
-  return texto
-    .replace(/\s*\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/g, "")
+  return borrarCitas(texto)
     .replace(/\s+([.,:)!?])/g, "$1")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
@@ -179,9 +176,7 @@ export function dondeSeCita(perfil: PerfilIdea, numero: number): string[] {
  */
 export function renumerarCitas(perfil: PerfilIdea, nuevo: (numero: number) => number): PerfilIdea {
   return mapearTextos(perfil, (texto) =>
-    texto.replace(CITA_EXPLICITA, (_, numeros: string) =>
-      `[${numeros.split(",").map((n) => nuevo(Number.parseInt(n.trim(), 10))).join(", ")}]`,
-    ),
+    texto.replace(CITA, (cita) => escribirCita(partesDeCita(cita).map((p) => ({ ...p, fuente: nuevo(p.fuente) })))),
   );
 }
 
@@ -402,7 +397,7 @@ export function resolverFuenteSuelta(
  * la pestaña Evidencia, pero no se adivina a qué dato respaldan.
  */
 export function segmentosConCitas(texto: string, fuentes: FuenteResuelta[]): SegmentoCitado[] {
-  const matches = [...texto.matchAll(CITA_EXPLICITA)];
+  const matches = [...texto.matchAll(CITA)];
   if (matches.length === 0) return [{ tipo: "texto", texto }];
   const numerosValidos = new Set(fuentes.map((f) => f.numero));
 
@@ -419,10 +414,9 @@ export function segmentosConCitas(texto: string, fuentes: FuenteResuelta[]): Seg
   for (const match of matches) {
     const inicio = match.index!;
     const antes = texto.slice(cursor, inicio);
-    const numeros = match[1]
-      .split(",")
-      .map((p) => Number.parseInt(p.trim(), 10))
-      .filter((n) => numerosValidos.has(n));
+    const partes = partesDeCita(match[0]).filter((p) => numerosValidos.has(p.fuente));
+    const numeros = partes.map((p) => p.fuente);
+    const conLugar = partes.flatMap((p) => (p.lugar ? [[p.fuente, p.lugar] as const] : []));
 
     cursor = inicio + match[0].length;
 
@@ -440,11 +434,12 @@ export function segmentosConCitas(texto: string, fuentes: FuenteResuelta[]): Seg
       for (const n of numeros) {
         if (!ultimo.numeros.includes(n)) ultimo.numeros.push(n);
       }
+      if (conLugar.length) ultimo.lugares = { ...Object.fromEntries(conLugar), ...ultimo.lugares };
       continue;
     }
 
     agregarTexto(antes.replace(/[ \t]+$/, ""));
-    segmentos.push({ tipo: "cita", numeros: [...new Set(numeros)] });
+    segmentos.push({ tipo: "cita", numeros: [...new Set(numeros)], ...(conLugar.length ? { lugares: Object.fromEntries(conLugar) } : {}) });
   }
 
   agregarTexto(texto.slice(cursor));

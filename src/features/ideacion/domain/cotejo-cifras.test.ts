@@ -27,6 +27,29 @@ describe("cifrasCitadas", () => {
   });
 });
 
+describe("citas con página", () => {
+  // La idea de Eje Cafetero de diciembre de 2026: ninguna de estas citas se cotejaba y la página 74 salía como cifra del presupuesto.
+  const conPagina: PerfilIdea = {
+    ...perfilBase,
+    problema: "Se atienden 2.948 estudiantes y 146 docentes en 29 sedes [1, p. 74, Tabla 71].",
+    causas: ["Costo por beneficiario en 29 sedes [1, p. 74], del costo total de $10.436.639.169,28 [2] entre 3.094 beneficiarios [1, p. 74, Tabla 71]"],
+    fuentes: [
+      { titulo: "Técnico", url: null, documento: "TECNICO.pdf", aporta: "Población" },
+      { titulo: "Presupuesto", url: null, documento: "PRESUPUESTO.pdf", aporta: "Costo" },
+    ],
+  };
+
+  it("coteja las cifras con la fuente y no toma la página ni la tabla por una cifra", () => {
+    const vistas = cifrasCitadas(conPagina).filter((c) => /^(problema|causas)/.test(c.campo)).map((c) => [c.cifra, c.fuentes.map((f) => f.fuente)]);
+    expect(vistas).toEqual([["10.436.639.169,28", [2]], ["2.948", [1]], ["3.094", [1]], ["146", [1]], ["29", [1]]]);
+  });
+
+  it("al corregir una cita conserva la página de la fuente que queda", () => {
+    const textos: Record<string, string> = { "TECNICO.pdf": "2.948 estudiantes en 29 sedes, 3.094 en total", "PRESUPUESTO.pdf": "146 docentes. Total 10.436.639.169,28" };
+    expect(corregirCitas(conPagina, (d) => textos[d] ?? null).perfil.problema).toBe("Se atienden 2.948 estudiantes y 146 docentes en 29 sedes [1, p. 74, Tabla 71][2].");
+  });
+});
+
 describe("cotejarCifras", () => {
   const textos: Record<string, string> = {
     "Matriz 4 perfiles.xlsx": "Sede | Matrícula\nTotal sedes | 306\nTotal | 58 000",

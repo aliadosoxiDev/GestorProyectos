@@ -216,6 +216,7 @@ describe("instrumentoDe", () => {
 describe("sinCitas", () => {
   it("quita las referencias a fuentes del perfil y conserva los ids al volver a armar", () => {
     expect(sinCitas("con 42.897 estudiantes en 67 instituciones [2]")).toBe("con 42.897 estudiantes en 67 instituciones");
+    expect(sinCitas("en 29 sedes [1, p. 74, Tabla 71; 2]")).toBe("en 29 sedes");
     expect(sinCitas("Ausencia de mobiliario en 66 sedes [1, 3]. Otra frase [12]")).toBe("Ausencia de mobiliario en 66 sedes. Otra frase");
 
     const conCitas = { ...soloIdea, idea: { id: "idea-1", perfil: { ...perfil, causas: perfil.causas.map((c) => `${c} [1]`) } } };

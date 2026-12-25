@@ -40,6 +40,7 @@ function lineaEtapa(fase: FaseAgente, contexto: ContextoFase): string {
   return [
     `Estado del proyecto: ${estado} (${donde}). El chat puede venir de una etapa anterior: lo que se habló y se acordó allá sigue valiendo si la ficha y los documentos vigentes no dicen otra cosa.`,
     actual && actual !== fase ? `El siguiente paso que sugieras es el de ${NOMBRE_ETAPA[actual]}.` : "",
+    contexto.idea ? "La ficha de la idea ya está aprobada y no se edita: si su dictamen dejó una observación, no ofrezcas corregirla en la ficha. Di dónde se atiende ahora: el modelo MGA, el presupuesto, el expediente o el documento técnico." : "",
     cerrado ? `${cerrado} Contesta, pero no propongas cambios.` : "",
   ]
     .filter(Boolean)
