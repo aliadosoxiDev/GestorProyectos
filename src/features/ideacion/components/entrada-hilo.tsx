@@ -389,8 +389,14 @@ function AjusteLanzado({ ajuste }: { ajuste: string }) {
     <div className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
       <Sparkles size={12} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
       {largo ? (
-        <details className="min-w-0">
-          <summary className="cursor-pointer">Preparo otra versión con lo que pediste. Ver las instrucciones</summary>
+        <details className="group min-w-0">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            Preparo otra versión con lo que pediste.{" "}
+            <span className="whitespace-nowrap font-medium text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100">
+              Ver las instrucciones
+              <ChevronDown size={13} className="ml-0.5 inline-block align-[-2px] transition-transform group-open:rotate-180" aria-hidden />
+            </span>
+          </summary>
           <p className="mt-1.5 whitespace-pre-line">{ajuste}</p>
         </details>
       ) : (

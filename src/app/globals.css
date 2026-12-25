@@ -147,6 +147,13 @@
   html {
     @apply font-sans;
   }
+  /* Oculta el triángulo nativo de <summary> en todos los navegadores. */
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 }
 /*
  * Botón principal: píldora de aliadosoxi.com en el azul de marca. El rojo

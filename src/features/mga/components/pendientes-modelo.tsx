@@ -1,4 +1,5 @@
 import { use, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 import { resolverEvidencia } from "../actions";
 import { valorTexto } from "../domain/operaciones";
 import { claveDato } from "../domain/evidencia";
@@ -12,8 +13,11 @@ export function PendientesModelo({ vista }: { vista: VistaModelo }) {
   if (!version || !vista.pendientes.length) return null;
   const enlace = "cursor-pointer text-blue-700 hover:underline disabled:opacity-50 dark:text-blue-300";
   return (
-    <details open className="rounded-2xl border border-amber-500/30 p-5 text-sm">
-      <summary className="cursor-pointer font-semibold">Cifras por revisar ({vista.pendientes.length})</summary>
+    <details open className="group rounded-2xl border border-amber-500/30 p-5 text-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+        <span>Cifras por revisar ({vista.pendientes.length})</span>
+        <ChevronDown size={15} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
       {vista.pendientes.map(({ ruta, nombre, motivo, actual, valor, cita, propuestas }) => {
         const decidir = (propuesta: typeof propuestas[number] | null, descartar = false) =>
           iniciar(async () => { await correr(() => resolverEvidencia({ proyectoId, version, ruta, propuesta, descartar })); });

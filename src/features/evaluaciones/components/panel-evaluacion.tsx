@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Clock,
   FileText,
@@ -394,10 +395,11 @@ function PanelResultados({ evaluacion, contexto }: { evaluacion: EvaluacionDetal
       {evaluacion.cartaSolicitud && <CartaSolicitud id={ID_CARTA} texto={evaluacion.cartaSolicitud} />}
 
       {/* Costo y modelo sirven para medir, no para decidir: quedan plegados al final. */}
-      <details className="px-1 text-xs text-slate-500 dark:text-slate-400">
+      <details className="group px-1 text-xs text-slate-500 dark:text-slate-400">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
           <Info size={13} />
           Detalles técnicos
+          <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <p className="mt-1.5 flex flex-wrap gap-x-3">
           <span className="font-mono">{evaluacion.modelo ?? "Modelo no registrado"}</span>

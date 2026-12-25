@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import type { SitioMga } from "@/db/schema/modelos-mga";
 import type { VistaModelo } from "@/features/mga/server/obtener-vista-modelo";
 import { pesos, porcentaje } from "@/features/presupuesto/domain/pesos";
@@ -46,8 +47,11 @@ function Registro({ vista, sitio, editable, vigente }: Props & { sitio: SitioMga
     guardar(() => acreditarAfectacion({ ...base, afectacion: { ...valores, citas } }));
   }
   return (
-    <details className="border-t border-slate-400/20 py-3">
-      <summary className="cursor-pointer">{sitio.nombre} ({sitio.municipio}). {vigente ? "Acreditada" : a ? "Revisar evidencia" : "Sin acreditar"}</summary>
+    <details className="group border-t border-slate-400/20 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <span>{sitio.nombre} ({sitio.municipio}). {vigente ? "Acreditada" : a ? "Revisar evidencia" : "Sin acreditar"}</span>
+        <ChevronDown size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
       <form onSubmit={enviar} className="mt-3 space-y-3">
         <fieldset disabled={!editable || pendiente} className="grid gap-3 md:grid-cols-2">
           {Object.entries(etiquetas).map(([k, titulo]) => (
@@ -102,9 +106,13 @@ function Reparto({ vista, editable, p }: Props & { p: Partida }) {
       componenteId: p.componenteId, partidaId: p.id, distribucion }));
   }
   return (
-    <details className="border-t border-slate-400/20 py-3">
-      <summary className="cursor-pointer">{p.concepto}. {p.repartido} de {p.cantidad ?? "?"} {p.unidad}. {pesos(p.acreditado)} de {pesos(p.total)} acreditados.
-        {!p.completa && <strong className="text-amber-700 dark:text-amber-300"> Revisar distribución</strong>}
+    <details className="group border-t border-slate-400/20 py-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+        <span>
+          {p.concepto}. {p.repartido} de {p.cantidad ?? "?"} {p.unidad}. {pesos(p.acreditado)} de {pesos(p.total)} acreditados.
+          {!p.completa && <strong className="text-amber-700 dark:text-amber-300"> Revisar distribución</strong>}
+        </span>
+        <ChevronDown size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       {!sitios.length ? <p>Asocia sitios al producto de este componente en la cadena de valor.</p> : (
         <form onSubmit={enviar} className="mt-3 space-y-2">

@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Presupuesto } from "@/db/schema";
 import { cn } from "@/lib/utils";
 import { pesos, porcentaje } from "../domain/pesos";
@@ -52,8 +53,11 @@ export function MatrizRiesgos({ presupuesto }: { presupuesto: Presupuesto }) {
         </ul>
       )}
       {otros.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-slate-600 dark:text-slate-400">Eventos cubiertos o que no aplican ({otros.length})</summary>
+        <details className="group">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
+            <span>Eventos cubiertos o que no aplican ({otros.length})</span>
+            <ChevronDown size={14} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
           <ul className="mt-2 space-y-1.5 text-slate-600 dark:text-slate-400">
             {otros.map(({ id, nombre, valorado }) => (
               <li key={id}>

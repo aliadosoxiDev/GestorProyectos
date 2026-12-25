@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, CircleDashed, Clock, Download, Loader2, PencilLine } from "lucide-react";
 import { AutoRefresco } from "@/components/estado/auto-refresco";
 import { CLASE_TARJETA_HUGO, HaloHugo, MarcaHugo } from "@/components/hugo/hugo-identidad";
 import { IconoDocumento } from "@/components/documentos/icono-documento";
@@ -220,8 +220,9 @@ function FilaFormato({ proyectoId, formato, activo }: { proyectoId: string; form
       </div>
       {formato.estado === "listo" && formato.pendientes.length > 0 && (
         <details className="group ml-9">
-          <summary className="cursor-pointer list-none text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
             Ver lo que falta
+            <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-slate-600 dark:text-slate-300">
             {formato.pendientes.map((p) => (

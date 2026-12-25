@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { BookOpen, ExternalLink, FileText, Globe } from "lucide-react";
+import { BookOpen, ChevronDown, ExternalLink, FileText, Globe } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { MarkdownIA } from "@/components/hugo/markdown-ia";
 import type { EventoIdea } from "@/db/schema";
@@ -93,10 +93,13 @@ export function VistaEvidencia({
           )}
           <div className="grid gap-2 sm:grid-cols-2">
             {grupos.map(([titulo, nombres, alerta]) => (
-              <details key={titulo} className={cn("min-w-0 self-start rounded-lg border p-2.5",
+              <details key={titulo} className={cn("group min-w-0 self-start rounded-lg border p-2.5",
                 alerta ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/35 dark:text-amber-200"
                   : "border-slate-200 dark:border-white/10")}>
-                <summary className="cursor-pointer font-medium">{titulo} ({nombres.length})</summary>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                  <span>{titulo} ({nombres.length})</span>
+                  <ChevronDown size={14} className="shrink-0 opacity-60 transition-transform group-open:rotate-180" aria-hidden />
+                </summary>
                 <ul className="mt-2 max-h-60 space-y-1.5 overflow-y-auto text-xs break-words">
                   {nombres.map((nombre, i) => <li key={i}>{nombre}</li>)}
                 </ul>

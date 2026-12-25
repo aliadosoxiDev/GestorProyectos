@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   CircleDashed,
   Clock,
   Download,
@@ -461,9 +462,10 @@ function GrupoPropuesto({
       )}
 
       {quitados.length > 0 && (
-        <details className="pt-1">
-          <summary className="cursor-pointer list-none text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
-            {quitados.length === 1 ? "1 quitado por el equipo" : `${quitados.length} quitados por el equipo`}
+        <details className="group pt-1">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 [&::-webkit-details-marker]:hidden">
+            <span>{quitados.length === 1 ? "1 quitado por el equipo" : `${quitados.length} quitados por el equipo`}</span>
+            <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <ul className="mt-2 space-y-1.5">
             {quitados.map((c) => (
@@ -531,8 +533,9 @@ function FilaCertificado({
       </p>
       {c?.estado === "listo" && (c.pendientes.length > 0 || c.fuentes.length > 0) && (
         <details className="group pl-9">
-          <summary className="cursor-pointer list-none text-xs font-medium text-blue-700 hover:underline dark:text-blue-300">
-            {c.pendientes.length > 0 ? "Ver lo que falta y de dónde salió" : "Ver de dónde salió"}
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300 [&::-webkit-details-marker]:hidden">
+            <span>{c.pendientes.length > 0 ? "Ver lo que falta y de dónde salió" : "Ver de dónde salió"}</span>
+            <ChevronDown size={13} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <div className="mt-2 space-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/8 dark:bg-white/[0.02]">
             {c.pendientes.length > 0 && (
