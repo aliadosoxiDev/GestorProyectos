@@ -30,6 +30,7 @@ describe("correrEnVercel", () => {
     expect(pedido).toMatchObject({ image: opciones.imagen, networkPolicy: "deny-all", persistent: false });
     for (const clave of ["env", "ports", "mounts", "credentials", "source"]) expect(pedido).not.toHaveProperty(clave);
     expect(microVM.runCommand.mock.calls[0][0]).not.toHaveProperty("env");
+    expect(microVM.runCommand.mock.calls[0][0].args[1]).toMatch(/^exec setpriv .*--bounding-set=-all --no-new-privs .*corredor\.py/);
     expect(microVM.delete).toHaveBeenCalledOnce();
   });
 
@@ -43,6 +44,17 @@ describe("correrEnVercel", () => {
     create.mockRejectedValue(new Error("sin cupo"));
     await expect(correrEnVercel("{}", opciones)).rejects.toThrow(SandboxNoDisponibleError);
   });
+
+  it("si se pasó del límite por minuto, espera y vuelve a intentar", async () => {
+    create.mockRejectedValueOnce(Object.assign(new Error("Status code 429 is not ok"), { response: { status: 429 } }));
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await expect(correrEnVercel("{}", { ...opciones, limiteMs: 30_000 })).resolves.toBe('{"a":1}');
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(create).toHaveBeenCalledTimes(2);
+  }, 10_000);
 
   it("no lee una respuesta sin fin", async () => {
     const trozo = Buffer.alloc(MAX_RESPUESTA / 3);

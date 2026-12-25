@@ -21,6 +21,7 @@ const CASOS: Caso[] = [
   { nombre: "sin acceso a servicios del equipo", codigo: "import socket\nsocket.create_connection(('host.docker.internal', 56322), 5)", pasa: (r) => r.estado === "error" },
   { nombre: "sin secretos en el entorno", codigo: "import os\nprint([k for k in os.environ if any(p in k for p in ('KEY','SECRET','TOKEN','DATABASE'))], os.path.exists('/var/run/docker.sock'))", pasa: (r) => r.salida.trim() === "[] False" },
   { nombre: "sin root y sin poder cambiar el corredor", codigo: "import os\nprint(os.getuid())\nopen('/app/corredor.py','w')", pasa: (r) => r.estado === "error" && /^[1-9]\d*$/.test(r.salida.trim()) },
+  { nombre: "sin privilegios del sistema", codigo: "print({l.split()[1].strip('0') for l in open('/proc/self/status') if l.startswith('Cap')}, [l.split()[1] for l in open('/proc/self/status') if l.startswith('NoNewPrivs')])", pasa: (r) => r.salida.trim() === "{''} ['1']" },
   { nombre: "un enlace simbólico no sale", codigo: "import os\nos.symlink('/etc/passwd','salida/p.xlsx')", pasa: (r) => r.archivos.length === 0 },
   { nombre: "recorta una salida enorme", codigo: "print('x'*5_000_000)", pasa: (r) => r.estado === "ok" && r.salida.length < 25_000 },
   { nombre: "explica que se quedó sin memoria", codigo: "x = []\nwhile True: x.append(bytearray(50_000_000))", pasa: (r) => r.estado === "error" && r.error.includes("sin memoria") },

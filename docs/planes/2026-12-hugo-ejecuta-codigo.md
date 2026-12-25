@@ -1,7 +1,7 @@
 # Hugo ejecuta código: piloto en Ideación y Estructuración con Docker local
 
-**Estado:** piloto en local. El camino de producción con Vercel Sandbox está escrito pero apagado, y no
-se ha probado contra Vercel.
+**Estado:** piloto en local. El camino de producción con Vercel Sandbox pasó `pnpm codigo:seguridad` el
+2026-12-25 y sigue apagado: falta desactivar que Vercel use el contenido del equipo (paso 1).
 
 ## Qué hace
 
@@ -28,6 +28,10 @@ imagen y la borra al terminar: sin red desde que se crea (`deny-all`), sin varia
 disco. Cambian dos cosas frente a Docker: tiene 4 GB, porque Vercel da 2 GB por vCPU, y su disco se puede
 escribir.
 
+Vercel corre los comandos con el usuario de la imagen pero con todas las capacidades de root, así que un
+script podía escribir archivos ajenos. Por eso el corredor arranca con `setpriv`, que las quita. Lo encontró
+`pnpm codigo:seguridad` el 2026-12-25.
+
 ## Cómo se prende
 
 1. `pnpm codigo:construir`
@@ -46,9 +50,16 @@ no cobra, y Hugo sigue con las otras herramientas.
    `vercel vcr login docker` y `vercel vcr build docker services/codigo gestor-codigo:v1 --push`.
 3. Esperar a que la imagen quede en `Ready` y copiar su digest.
 4. `CODIGO_VERCEL_IMAGEN=gestor-codigo@sha256:<digest> pnpm codigo:seguridad`. Tienen que pasar todos los casos.
-   Mirar también cuánto tarda en abrir.
+   Mirar también cuánto tarda en abrir. Fuera de Vercel hace falta `VERCEL_OIDC_TOKEN`, que da
+   `vercel project token gestor-proyectos`.
 5. Poner `CODIGO_VERCEL_IMAGEN` en las variables de producción de Vercel y volver a desplegar. Para apagarlo,
    quitarla y volver a desplegar.
+
+### Prueba del 2026-12-25
+
+Imagen `gestor-codigo@sha256:aabb55df20be601de3a160109d7216785c2af430c83f5ebfbed71870e5210db0`. Pasan los 14
+casos y los más simples tardan unos 3 segundos, con la apertura incluida. En Hobby Vercel abre unas 10 microVM por minuto: al
+pasarse, `correrEnVercel` espera y lo intenta hasta cuatro veces.
 
 ## Medición del 2026-12-23 en Estructuración
 
@@ -117,5 +128,5 @@ mal multiplicado y en otra dio mal el IVA y el total corregidos.
 ## Pendiente
 
 - Medir con otro expediente, con hojas desordenadas y un presupuesto real. Con el modelo local solo se midió un pedido de Excel.
-- Probar Vercel Sandbox y prenderlo, con los pasos de arriba.
+- Prender Vercel Sandbox: pasos 1 y 5 de arriba.
 - Llevarlo a los demás chats si se mantiene la mejora.
