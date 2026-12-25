@@ -17,6 +17,7 @@ const DE_EDICION: Record<EdicionFase["tipo"], UbicacionEscritorio> = {
   requisito: { carpeta: "evaluacion", pieza: "requisitos" },
   presupuesto: { carpeta: "presupuesto" },
   modelo: { carpeta: "mga", pieza: "modelo" },
+  idea: { carpeta: "idea", pieza: "ficha" },
 };
 
 /**

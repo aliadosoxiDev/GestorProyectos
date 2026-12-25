@@ -94,7 +94,14 @@ Va en dos partes. **La primera está hecha**: Ideación contesta con `responderE
 llamada, y el ajuste, las opciones y los hallazgos salen de herramientas
 (`features/agentes/server/conversar-idea.ts`). Los mensajes, los eventos y la pantalla no cambiaron. Con
 DeepSeek acertó 27 de 27 decisiones (el motor anterior, 26 de 27) y 18 de 18 datos, igual que antes.
-Falta la segunda: lo de esta lista que toca la base, las tarjetas y la pantalla.
+Falta la segunda: lo de esta lista que toca la base, las tarjetas y la pantalla. Va en tres entregas:
+
+1. **Datos, hecha.** `mensajes_fase` guarda la versión de la idea, el cambio de la ficha es un tipo de
+   `EdicionFase` que se guarda y se deshace como los demás, y la siguiente versión de la idea lee las
+   dos tablas. Nadie escribe ahí todavía. La migración `0088` va a producción **antes** que el código:
+   las consultas del chat ya piden la columna nueva.
+2. **Motor.** `conversar-fase` contesta también en Ideación, con las acciones `idear` y `aprobar_idea`.
+3. **Pantalla.** `AgenteFase` muestra Ideación y se retira `AgenteIdeacion`.
 
 - Migración: `mensajes_fase` gana `ideacion_id`, opcional. Los mensajes nuevos de Ideación se escriben
   ahí y los viejos se siguen leyendo de `mensajes_hilo`.

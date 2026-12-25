@@ -31,6 +31,7 @@ import { LineaBloqueo } from "@/features/proyectos/components/pedirle-a-hugo";
 import { cn } from "@/lib/utils";
 import { confirmarPropuestaDeHugo, deshacerCambioDeHugo, detenerRespuestaEnFase, escribirAHugoEnFase } from "../actions";
 import { accesosDelMensaje } from "../domain/accesos";
+import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
 import { etiquetaEdicion, NOMBRE_VEREDICTO } from "../domain/edicion";
 import type { ResumenEtapa } from "../etapa";
 import { NOMBRE_AGENTE, NOMBRE_FASE, type FaseAgente } from "../domain/fases";
@@ -541,7 +542,7 @@ function AccionDelMensaje({ accion }: { accion: NonNullable<MensajeFase["accion"
 }
 
 /** De qué formulación o evaluación es un cambio. Los estimados del presupuesto no dependen de una revisión. */
-const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.tipo === "requisito" ? e.evaluacionId : null);
+const destinoDe = (e: EdicionFase) => (e.tipo === "capitulo" ? e.formulacionId : e.tipo === "requisito" ? e.evaluacionId : e.tipo === "idea" ? e.ideacionId : null);
 
 /** Un estimado como lo lee el equipo: en pesos, en porcentaje o como número, según la cifra. */
 /** Una cifra del presupuesto como se lee en la tabla: pesos, porcentaje o cantidad. */
@@ -576,7 +577,7 @@ function CambiosDeHugo({
         </summary>
         <ul className="mt-2 space-y-2 pl-[18px]">
           {ediciones.map((e) => (
-            <li key={`${e.tipo}-${e.tipo === "capitulo" ? e.capitulo : e.tipo === "requisito" ? e.codigo : e.proyectoId}`} className="space-y-1">
+            <li key={`${e.tipo}-${e.tipo === "capitulo" ? e.capitulo : e.tipo === "requisito" ? e.codigo : e.tipo === "idea" ? e.ideacionId : e.proyectoId}`} className="space-y-1">
               <p className="font-medium text-slate-700 first-letter:uppercase dark:text-slate-200">
                 {etiquetaEdicion(e)}
                 {e.tipo === "requisito" && ` ${e.nombre}`}
@@ -612,6 +613,13 @@ function CambiosDeHugo({
                     </li>
                   ))}
                 </ul>
+              ) : e.tipo === "idea" ? (
+                e.cambios.map((c, n) => (
+                  <div key={n}>
+                    <p className="text-slate-500 dark:text-slate-400">{etiquetaCambio(c.campo, c.indice, c.operacion)}</p>
+                    <Fragmento antes={c.antes || null} despues={c.despues || null} />
+                  </div>
+                ))
               ) : e.tipo === "capitulo" ? (
                 e.fragmentos.map((f, n) => <Fragmento key={n} antes={f.antes} despues={f.despues} />)
               ) : (

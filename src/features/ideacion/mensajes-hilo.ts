@@ -24,16 +24,18 @@ export function filaAMensaje(fila: FilaMensajeHilo): MensajeHilo {
 }
 
 /**
- * Un mensaje que se escribió en otra etapa, para que Hugo lo relea si el
- * proyecto volvió a Ideación y la conversación sigue en el mismo hilo.
+ * Un mensaje de `mensajes_fase` para que Hugo lo relea en Ideación. Si se
+ * escribió en otra etapa y el proyecto volvió, lo dice. Si es de Ideación,
+ * conserva la versión de la idea sobre la que se escribió.
  */
 export function mensajeDeOtraEtapa(fila: FilaMensajeFase, ideacionId: string | null): MensajeHilo {
+  const deIdeacion = fila.datos.etapa === "ideacion";
   return {
     id: fila.id,
     hiloId: fila.hiloId,
-    ideacionId,
+    ideacionId: deIdeacion ? fila.ideacionId : ideacionId,
     de: fila.de,
-    texto: `[Cuando el proyecto estaba en una etapa posterior] ${fila.texto}`,
+    texto: deIdeacion ? fila.texto : `[Cuando el proyecto estaba en una etapa posterior] ${fila.texto}`,
     en: fila.createdAt.toISOString(),
     autor: fila.autor,
     respondeA: fila.respondeA,

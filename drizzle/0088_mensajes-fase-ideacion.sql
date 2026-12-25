@@ -1,0 +1,3 @@
+ALTER TABLE "mensajes_fase" ADD COLUMN "ideacion_id" uuid;--> statement-breakpoint
+ALTER TABLE "mensajes_fase" ADD CONSTRAINT "mensajes_fase_ideacion_id_ideaciones_id_fk" FOREIGN KEY ("ideacion_id") REFERENCES "public"."ideaciones"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "mensajes_fase_ideacion_idx" ON "mensajes_fase" USING btree ("ideacion_id","created_at");

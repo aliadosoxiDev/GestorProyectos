@@ -15,6 +15,7 @@ export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
     en: fila.createdAt.toISOString(),
     autor: fila.autor,
     respondeA: fila.respondeA,
+    ...(fila.ideacionId ? { ideacionId: fila.ideacionId } : {}),
   };
 }
 

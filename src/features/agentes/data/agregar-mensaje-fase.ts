@@ -6,6 +6,7 @@ import { ultimoMensajeDeHilo } from "@/features/conversaciones/data/ultimo-mensa
 import { NOTA_EDICION_NO_GUARDADA } from "../domain/edicion";
 import { datosDeMensajeFase, esperaRespuesta } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
+import { guardarIdeaDelTurno, type IdeaDelTurno } from "./guardar-idea-del-turno";
 
 /**
  * Suma un mensaje a un hilo de fase. El hilo queda bloqueado mientras tanto,
@@ -18,9 +19,10 @@ import { cambiarEnSitio } from "./cambiar-en-sitio";
  *
  * Si la respuesta trae cambios en su sitio (`edicion`), se aplican en la misma
  * transacción: una respuesta descartada no deja nada cambiado. El mensaje
- * guarda solo los que se aplicaron y avisa si alguno no se pudo.
+ * guarda solo los que se aplicaron y avisa si alguno no se pudo. Lo que deja
+ * en la idea (la ficha, el dictamen, el informe y las cuentas) va en `idea`.
  */
-export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregado" | "descartado"> {
+export async function agregarMensajeFase(mensaje: MensajeFase, idea?: IdeaDelTurno): Promise<"agregado" | "descartado"> {
   return db.transaction(async (tx) => {
     const [hilo] = await tx.select({ id: hilos.id }).from(hilos).where(eq(hilos.id, mensaje.hiloId)).for("update");
     if (!hilo) return "descartado";
@@ -33,9 +35,10 @@ export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregad
       return "descartado";
     }
 
+    const fichaGuardada = idea ? await guardarIdeaDelTurno(tx, idea) : false;
     const aplicadas: EdicionFase[] = [];
     for (const edicion of mensaje.edicion ?? []) {
-      const aplicada = await cambiarEnSitio(tx, edicion, "despues");
+      const aplicada = edicion.tipo === "idea" ? (fichaGuardada ? edicion : null) : await cambiarEnSitio(tx, edicion, "despues");
       if (aplicada) aplicadas.push(aplicada);
     }
     const cuenta = (es: EdicionFase[]) => es.reduce((n, e) => n + (e.tipo === "presupuesto" ? e.cifras.length : 1), 0);
@@ -50,6 +53,7 @@ export async function agregarMensajeFase(mensaje: MensajeFase): Promise<"agregad
     await tx.insert(mensajesFase).values({
       id: mensaje.id,
       hiloId: mensaje.hiloId,
+      ideacionId: mensaje.ideacionId ?? null,
       de: mensaje.de,
       respondeA: mensaje.respondeA,
       texto: guardado.texto,

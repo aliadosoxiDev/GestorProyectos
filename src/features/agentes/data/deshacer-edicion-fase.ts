@@ -6,8 +6,8 @@ import { filaAMensajeFase, pendientesFase } from "../mensajes";
 import { cambiarEnSitio } from "./cambiar-en-sitio";
 
 /**
- * Devuelve a como estaban los capítulos o requisitos que Hugo cambió con un
- * mensaje y deja en el mensaje quién lo deshizo. Solo mientras Hugo no esté
+ * Devuelve a como estaba lo que Hugo cambió en su sitio (capítulos,
+ * requisitos, cifras, el modelo o la ficha de la idea) con un mensaje y deja en el mensaje quién lo deshizo. Solo mientras Hugo no esté
  * contestando en ningún hilo del proyecto: desde cualquiera cambia lo mismo y su respuesta podría traer cambios
  * sobre lo que leyó antes. Lo que se volvió a cambiar después no se toca.
  *

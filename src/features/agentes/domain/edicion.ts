@@ -1,6 +1,8 @@
 import type { BloqueDocumento, CapituloDocumento, CifraEstimadaFase, EdicionFase, ResultadoCorregible } from "@/db/schema";
 import type { ModeloMga } from "@/db/schema/modelos-mga";
 import { capituloPorId } from "@/features/formulacion/domain/capitulos";
+import { etiquetaCambio } from "@/features/ideacion/domain/edicion";
+import { enumerar } from "@/lib/formato";
 
 /**
  * Lo que Hugo cambia en su sitio desde un hilo: fragmentos de un capítulo del
@@ -164,7 +166,10 @@ export function mismoValor(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonico(a)) === JSON.stringify(canonico(b));
 }
 
-const clave = (e: EdicionFase) =>
+/** Los cambios de la ficha de la idea no pasan por el registro del turno: los lleva su propia sesión (`herramientasFicha`). */
+type EdicionRegistrada = Exclude<EdicionFase, { tipo: "idea" }>;
+
+const clave = (e: EdicionRegistrada) =>
   e.tipo === "capitulo"
     ? `capitulo:${e.formulacionId}:${e.capitulo}`
     : e.tipo === "requisito"
@@ -189,7 +194,7 @@ const claveCifra = (c: CifraEstimadaFase) =>
 
 /** Lo que se agrega a la respuesta de Hugo si un cambio suyo no se pudo guardar. */
 export const NOTA_EDICION_NO_GUARDADA =
-  "_Algo de lo que cambié no quedó guardado: el documento, la evaluación o el modelo MGA cambió mientras contestaba, o ya no está en revisión._";
+  "_Algo de lo que cambié no quedó guardado: la ficha, el documento, la evaluación o el modelo MGA cambió mientras contestaba, o ya no está en revisión._";
 
 /** Cuántos capítulos o requisitos puede cambiar Hugo en un turno. */
 export const MAX_EDICIONES_TURNO = 8;
@@ -201,7 +206,7 @@ export const MAX_EDICIONES_TURNO = 8;
  * primero, y lo que Hugo vuelve a leer ya trae sus cambios.
  */
 export function registroEdiciones() {
-  const ediciones = new Map<string, EdicionFase>();
+  const ediciones = new Map<string, EdicionRegistrada>();
   return {
     capitulo: (formulacionId: string, capitulo: string) => {
       const e = ediciones.get(`capitulo:${formulacionId}:${capitulo}`);
@@ -221,7 +226,7 @@ export function registroEdiciones() {
       const e = ediciones.get(`presupuesto:${proyectoId}`);
       return e?.tipo === "presupuesto" ? e.cifras : [];
     },
-    anotar: (nueva: EdicionFase): { ok: true } | { error: string } => {
+    anotar: (nueva: EdicionRegistrada): { ok: true } | { error: string } => {
       const k = clave(nueva);
       const previa = ediciones.get(k);
       if (nueva.tipo === "presupuesto") {
@@ -240,7 +245,7 @@ export function registroEdiciones() {
       if (!previa && ediciones.size >= MAX_EDICIONES_TURNO) {
         return { error: `Ya cambiaste ${MAX_EDICIONES_TURNO} capítulos o requisitos en este turno. Para más, propón una versión nueva.` };
       }
-      const junta: Exclude<EdicionFase, { tipo: "presupuesto" }> =
+      const junta: Exclude<EdicionRegistrada, { tipo: "presupuesto" }> =
         previa?.tipo === "capitulo" && nueva.tipo === "capitulo"
           ? { ...nueva, antes: previa.antes, fragmentos: [...previa.fragmentos, ...nueva.fragmentos] }
           : previa?.tipo === "modelo" && nueva.tipo === "modelo"
@@ -270,6 +275,7 @@ export function etiquetaEdicion(e: EdicionFase): string {
   if (e.tipo === "capitulo") return `el capítulo ${capituloPorId(e.capitulo)?.titulo ?? e.capitulo}`;
   if (e.tipo === "requisito") return `el requisito ${e.codigo}`;
   if (e.tipo === "modelo") return "el modelo MGA";
+  if (e.tipo === "idea") return "la ficha de la idea";
   const corregidas = e.cifras.filter((c) => c.valorAntes !== undefined).length;
   const que = corregidas === 0 ? "estimada" : corregidas === e.cifras.length ? "corregida" : "cambiada";
   return e.cifras.length === 1 ? `una cifra ${que} del presupuesto` : `${e.cifras.length} cifras ${que}s del presupuesto`;
@@ -285,6 +291,8 @@ export function notaDeEdicion(m: { edicion?: EdicionFase[]; deshecha?: unknown }
         ? `${etiquetaEdicion(e)} (${e.cifras.map((c) => c.etiqueta).join(", ")})`
         : e.tipo === "modelo"
           ? `${etiquetaEdicion(e)}: ${e.cambios.join(", ")}`
+          : e.tipo === "idea"
+            ? `${etiquetaEdicion(e)} (${enumerar(e.cambios.map((c) => etiquetaCambio(c.campo, c.indice, c.operacion)))})`
           : etiquetaEdicion(e),
   );
   const lista = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;

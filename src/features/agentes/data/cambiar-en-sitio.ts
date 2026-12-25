@@ -1,8 +1,9 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { evaluaciones, formulaciones, modelosMga, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
+import { evaluaciones, formulaciones, ideaciones, modelosMga, presupuestos, resultadosRequisito, type CifraEstimadaFase, type EdicionFase, type Presupuesto } from "@/db/schema";
 import { aplicarEdicion, CAMPOS_ESTIMABLES, cifraDe, edicionCifraSchema, type EdicionEstimable } from "@/features/presupuesto/domain/edicion";
+import { revertirEdicion } from "@/features/ideacion/domain/edicion";
 import { mismoValor } from "../domain/edicion";
 
 type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -25,10 +26,14 @@ type Transaccion = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * como Hugo lo leyó (vacío para un estimado, con su valor y su fuente para
  * una corrección) y se deshace solo lo que sigue como lo dejó Hugo. Devuelve
  * lo que se aplicó, o null si nada.
+ *
+ * Los campos de la ficha de la idea también se deshacen uno por uno. Guardarlos
+ * va con el dictamen y las cuentas del turno, en `guardarIdeaDelTurno`.
  */
 export async function cambiarEnSitio(tx: Transaccion, edicion: EdicionFase, hacia: "despues" | "antes"): Promise<EdicionFase | null> {
   if (edicion.tipo === "presupuesto") return cambiarPresupuesto(tx, edicion, hacia);
   if (edicion.tipo === "modelo") return cambiarModelo(tx, edicion, hacia);
+  if (edicion.tipo === "idea") return hacia === "antes" ? revertirIdea(tx, edicion) : null;
   const esperado = hacia === "despues" ? edicion.antes : edicion.despues;
   const nuevo = hacia === "despues" ? edicion.despues : edicion.antes;
 
@@ -128,4 +133,17 @@ async function cambiarModelo(tx: Transaccion, edicion: Extract<EdicionFase, { ti
     .set({ modelo: hacia === "despues" ? edicion.despues : edicion.antes, version: sql`${modelosMga.version} + 1` })
     .where(eq(modelosMga.proyectoId, edicion.proyectoId));
   return edicion;
+}
+
+async function revertirIdea(tx: Transaccion, edicion: Extract<EdicionFase, { tipo: "idea" }>): Promise<EdicionFase | null> {
+  const [fila] = await tx
+    .select({ estado: ideaciones.estado, perfil: ideaciones.perfil })
+    .from(ideaciones)
+    .where(eq(ideaciones.id, edicion.ideacionId))
+    .for("update");
+  if (fila?.estado !== "esperando_revision" || !fila.perfil) return null;
+  const { perfil, revertidos } = revertirEdicion(fila.perfil, edicion.cambios);
+  if (revertidos.length === 0) return null;
+  await tx.update(ideaciones).set({ perfil }).where(eq(ideaciones.id, edicion.ideacionId));
+  return { ...edicion, cambios: revertidos };
 }

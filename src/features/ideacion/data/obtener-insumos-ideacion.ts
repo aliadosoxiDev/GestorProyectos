@@ -2,9 +2,9 @@ import "server-only";
 import { and, asc, eq, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { expedienteConMetadatos } from "@/db/expediente";
-import { ideaciones, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
+import { ideaciones, mensajesFase, mensajesHilo, proyectos, type TrabajoMensaje } from "@/db/schema";
 import { calculosVigentes } from "../domain/calculos";
-import { filaAMensaje } from "@/features/ideacion/mensajes-hilo";
+import { filaAMensaje, mensajeDeOtraEtapa } from "@/features/ideacion/mensajes-hilo";
 
 /**
  * Lo que necesita el agente de ideación: la ficha del proyecto, los documentos
@@ -17,7 +17,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
   const ideacion = await db.query.ideaciones.findFirst({ where: eq(ideaciones.id, ideacionId) });
   if (!ideacion) return null;
 
-  const [proyecto, docs, anterior, trabajos, conversacion] = await Promise.all([
+  const [proyecto, docs, anterior, trabajos, trabajosFase, conversacion, conversacionFase] = await Promise.all([
     db.query.proyectos.findFirst({ where: eq(proyectos.id, ideacion.proyectoId) }),
     expedienteConMetadatos(ideacion.proyectoId),
     ideacion.basadaEn
@@ -34,6 +34,13 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
           .where(and(eq(mensajesHilo.ideacionId, ideacion.basadaEn), isNotNull(sql`${mensajesHilo.datos} -> 'trabajo'`)))
           .orderBy(asc(mensajesHilo.createdAt))
       : [],
+    ideacion.basadaEn
+      ? db
+          .select({ trabajo: sql<TrabajoMensaje>`${mensajesFase.datos} -> 'trabajo'` })
+          .from(mensajesFase)
+          .where(and(eq(mensajesFase.ideacionId, ideacion.basadaEn), isNotNull(sql`${mensajesFase.datos} -> 'trabajo'`)))
+          .orderBy(asc(mensajesFase.createdAt))
+      : [],
     // Sin idea anterior, lo que se habló en el chat antes de lanzar esta corrida.
     !ideacion.basadaEn && ideacion.hiloId
       ? db
@@ -41,6 +48,21 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
           .from(mensajesHilo)
           .where(and(eq(mensajesHilo.hiloId, ideacion.hiloId), isNull(mensajesHilo.ideacionId), lt(mensajesHilo.createdAt, ideacion.createdAt)))
           .orderBy(asc(mensajesHilo.createdAt), asc(mensajesHilo.id))
+      : [],
+    // Los de otra etapa no entran: la conversación de antes de idear es la de Ideación.
+    !ideacion.basadaEn && ideacion.hiloId
+      ? db
+          .select()
+          .from(mensajesFase)
+          .where(
+            and(
+              eq(mensajesFase.hiloId, ideacion.hiloId),
+              isNull(mensajesFase.ideacionId),
+              sql`${mensajesFase.datos} ->> 'etapa' = 'ideacion'`,
+              lt(mensajesFase.createdAt, ideacion.createdAt),
+            ),
+          )
+          .orderBy(asc(mensajesFase.createdAt), asc(mensajesFase.id))
       : [],
   ]);
   if (!proyecto) return null;
@@ -50,7 +72,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
     documentos: docs,
     indicaciones: ideacion.indicaciones,
     /** Lo que se habló en el chat antes de la primera idea. Vacío en un ajuste. */
-    conversacion: conversacion.map(filaAMensaje),
+    conversacion: [...conversacion.map(filaAMensaje), ...conversacionFase.map((f) => mensajeDeOtraEtapa(f, null))].sort((a, b) => a.en.localeCompare(b.en)),
     /** Hugo pregunta una sola vez por ideación. */
     yaPregunto: ideacion.preguntas !== null,
     respuestas: ideacion.respuestas,
@@ -70,7 +92,7 @@ export async function obtenerInsumosIdeacion(ideacionId: string) {
           informe: anterior.investigacion,
           paginas: paginasSinRepetir([
             ...anterior.traza.flatMap((e) => (e.tipo === "investigacion" ? e.paginas : [])),
-            ...trabajos.flatMap((t) => t.trabajo.paginas),
+            ...[...trabajos, ...trabajosFase].flatMap((t) => t.trabajo.paginas),
           ]),
         }
       : null,

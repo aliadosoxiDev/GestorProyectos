@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps, usuario } from "./columnas";
 import { faseHilo, type FaseHilo } from "./enums";
 import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
-import type { OpcionHilo, PasoHugo } from "./ideaciones";
+import type { CambioPerfil, OpcionHilo, PasoHugo } from "./ideaciones";
 import type { ModeloMga } from "./modelos-mga";
 import type { FuenteCifra } from "./presupuestos";
 import { proyectos } from "./proyectos";
@@ -84,7 +84,8 @@ export type ResultadoCorregible = Pick<ResultadoRequisito, "veredicto" | "justif
  * Un cambio de Hugo en su sitio, con el antes para deshacerlo: un capítulo
  * entero del documento técnico en revisión, el resultado de un requisito de
  * la evaluación en revisión, los vacíos del presupuesto que llenó con un
- * estimado o el modelo MGA entero, con las frases de lo que cambió en él.
+ * estimado, el modelo MGA entero, con las frases de lo que cambió en él, o los
+ * campos de la ficha de una idea en revisión.
  */
 export type EdicionFase =
   | {
@@ -98,7 +99,8 @@ export type EdicionFase =
     }
   | { tipo: "requisito"; evaluacionId: string; codigo: string; nombre: string; antes: ResultadoCorregible; despues: ResultadoCorregible }
   | { tipo: "presupuesto"; proyectoId: string; cifras: CifraEstimadaFase[] }
-  | { tipo: "modelo"; proyectoId: string; antes: ModeloMga; despues: ModeloMga; cambios: string[] };
+  | { tipo: "modelo"; proyectoId: string; antes: ModeloMga; despues: ModeloMga; cambios: string[] }
+  | { tipo: "idea"; ideacionId: string; cambios: CambioPerfil[] };
 
 /**
  * Una cifra del presupuesto que Hugo cambió en su sitio: un vacío que llenó
@@ -152,31 +154,9 @@ export type MensajeFase = {
   error?: boolean;
   /** La etapa del proyecto cuando se escribió: un hilo sigue de una etapa a la otra. Los de antes no la traen. */
   etapa?: FaseHilo;
+  /** La versión de la idea sobre la que se escribió, en Ideación. */
+  ideacionId?: string | null;
 };
 
 /** Lo que guarda un mensaje de fase además de las columnas propias. */
 export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "error" | "etapa">;
-
-/**
- * Un mensaje escrito en Estructuración o Formulación, en un hilo de cualquier
- * etapa. Va aparte de `mensajes_hilo` porque no cuelga de una versión de la idea:
- * trabajan sobre la evaluación, el presupuesto y el documento técnico vigentes.
- */
-export const mensajesFase = pgTable(
-  "mensajes_fase",
-  {
-    id: uuid("id").primaryKey(),
-    hiloId: uuid("hilo_id")
-      .notNull()
-      .references(() => hilos.id, { onDelete: "cascade" }),
-    de: text("de").$type<MensajeFase["de"]>().notNull(),
-    respondeA: uuid("responde_a"),
-    texto: text("texto").notNull(),
-    autor: usuario("autor"),
-    datos: jsonb("datos").$type<DatosMensajeFase>().notNull().default({}),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("mensajes_fase_hilo_idx").on(t.hiloId, t.createdAt)],
-).enableRLS();
-
-export type FilaMensajeFase = typeof mensajesFase.$inferSelect;

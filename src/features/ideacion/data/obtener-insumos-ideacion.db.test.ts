@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { mensajesHilo } from "@/db/schema";
+import { mensajesFase, mensajesHilo } from "@/db/schema";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearProyecto, crearUsuario } from "@test/db/fixtures";
 import { crearIdeacion } from "./crear-ideacion";
@@ -24,5 +24,19 @@ describe("obtenerInsumosIdeacion contra Postgres", () => {
 
     const ajuste = await crearIdeacion({ ...base, basadaEn: primera.id });
     expect((await obtenerInsumosIdeacion(ajuste.id))?.conversacion).toEqual([]);
+  });
+
+  it("junta lo hablado en Ideación de las dos tablas y deja por fuera lo de otra etapa", async () => {
+    const usuario = await crearUsuario();
+    const proyecto = await crearProyecto({ estado: "ideacion" });
+    const { id: hiloId } = await asegurarHiloPrincipal({ proyectoId: proyecto.id, fase: "ideacion", creadoPor: usuario });
+    const fila = (texto: string, desfaseMs: number) => ({ id: crypto.randomUUID(), hiloId, de: "equipo" as const, texto, createdAt: new Date(Date.now() + desfaseMs) });
+    await db.insert(mensajesHilo).values(fila("De la tabla de antes", -90_000));
+    await db.insert(mensajesFase).values([
+      { ...fila("De la tabla común", -60_000), datos: { etapa: "ideacion" } },
+      { ...fila("De Estructuración", -30_000), datos: { etapa: "estructuracion" } },
+    ]);
+    const { id } = await crearIdeacion({ proyectoId: proyecto.id, iniciadaPor: usuario, indicaciones: null, respuestas: [], hiloId, basadaEn: null });
+    expect((await obtenerInsumosIdeacion(id))?.conversacion.map((m) => m.texto)).toEqual(["De la tabla de antes", "De la tabla común"]);
   });
 });

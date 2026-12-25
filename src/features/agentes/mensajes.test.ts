@@ -24,7 +24,7 @@ describe("filaAMensajeFase y datosDeMensajeFase", () => {
     });
     const datos = datosDeMensajeFase(m);
     expect(datos).toEqual({ opciones: m.opciones, accion: m.accion });
-    const fila = { id: m.id, hiloId: m.hiloId, de: m.de, respondeA: null, texto: m.texto, autor: null, datos, createdAt: new Date(m.en) };
+    const fila = { id: m.id, hiloId: m.hiloId, de: m.de, ideacionId: null, respondeA: null, texto: m.texto, autor: null, datos, createdAt: new Date(m.en) };
     expect(filaAMensajeFase(fila)).toEqual(m);
   });
 });

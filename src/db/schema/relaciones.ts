@@ -6,7 +6,8 @@ import { archivosDrive, carpetasDrive } from "./drive";
 import { evaluaciones, evaluacionVersiones, resultadosRequisito } from "./evaluaciones";
 import { formatosLlenados } from "./formatos";
 import { formulaciones } from "./formulaciones";
-import { hilos, mensajesFase } from "./hilos";
+import { hilos } from "./hilos";
+import { mensajesFase } from "./mensajes-fase";
 import { mensajesHilo } from "./mensajes-hilo";
 import { ideaciones } from "./ideaciones";
 import { presupuestos } from "./presupuestos";
@@ -91,6 +92,7 @@ export const hilosRelations = relations(hilos, ({ one, many }) => ({
 
 export const mensajesFaseRelations = relations(mensajesFase, ({ one }) => ({
   hilo: one(hilos, { fields: [mensajesFase.hiloId], references: [hilos.id] }),
+  ideacion: one(ideaciones, { fields: [mensajesFase.ideacionId], references: [ideaciones.id] }),
 }));
 
 export const mensajesHiloRelations = relations(mensajesHilo, ({ one }) => ({

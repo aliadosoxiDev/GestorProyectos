@@ -73,8 +73,8 @@ describe("mismoValor", () => {
 });
 
 describe("registroEdiciones", () => {
-  const requisito = (de: "cumple" | "parcial" | "no_cumple", a: "cumple" | "parcial" | "no_cumple"): EdicionFase => ({
-    tipo: "requisito",
+  const requisito = (de: "cumple" | "parcial" | "no_cumple", a: "cumple" | "parcial" | "no_cumple") => ({
+    tipo: "requisito" as const,
     evaluacionId: "e1",
     codigo: "R-03",
     nombre: "CDP",

@@ -18,6 +18,7 @@ export * from "./requisitos";
 export * from "./evaluaciones";
 export * from "./ideaciones";
 export * from "./hilos";
+export * from "./mensajes-fase";
 export * from "./mensajes-hilo";
 export * from "./formulaciones";
 export * from "./formatos";
