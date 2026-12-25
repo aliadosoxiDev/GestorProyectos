@@ -1,23 +1,61 @@
 # Documentos de Hugo: fichas, cartas e informes descargables
 
 En el chat, en el hilo de la idea y en los hilos de Estructuración y Formulación, Hugo entrega
-documentos en PDF (LaTeX) o Word (OOXML directo) cuando el equipo los pide. El código vive en
-`features/conversaciones/server/generar-documento.ts` (herramientas y fuente LaTeX) y
-`features/conversaciones/server/docx-hugo.ts` (Word y estilo compartido).
+documentos en PDF (LaTeX) y Word (OOXML directo) y libros de Excel cuando el equipo los pide. El
+código vive en `features/conversaciones/server/`: `generar-documento.ts` (herramientas, instrucciones
+y fuente LaTeX), `docx-hugo.ts` (Word y estilo compartido), `generar-excel.ts` y `xlsx-hugo.ts` (Excel).
+
+## Entrega primero
+
+Un pedido como «sácame una fichita para la reunión» se resuelve en ese turno, en cualquier etapa y
+aunque el proyecto no tenga idea todavía. Hugo no pregunta antes el formato ni los datos que faltan:
+los deja entre corchetes y dice qué supuso. `REGLAS_DOCUMENTOS` trae qué lleva una ficha, un informe,
+una carta y un acta, y cómo se redactan.
+
+- Sin formato indicado salen PDF y Word. Si el compilador LaTeX no responde, queda el Word, aunque se
+  haya pedido solo PDF.
+- Al empezar cada turno la app despierta el compilador (`despertarCompilador`), que en Render se
+  duerme y tarda entre 20 y 60 segundos en volver.
+- Los términos de referencia para cotizar salen del chat como copia de trabajo: la carta y el Excel
+  que llena el proveedor. La versión del expediente la redacta [Certificados](certificados.md).
 
 ## Herramientas
 
 | Herramienta | Qué hace |
 |---|---|
-| `generarDocumento` | Arma el documento en uno o los dos formatos con el mismo contenido |
+| `generarDocumento` | Arma el documento con el mismo contenido en cada formato |
+| `generarExcel` | Arma un libro de hasta 8 hojas y 200 filas por hoja, con fórmulas, celdas amarillas para llenar y total |
 | `editarDocumento` | Cambia un documento ya generado: Hugo solo escribe lo que cambia y sale un archivo nuevo |
-| `leerDocumentoGenerado` | Devuelve el contenido guardado, con las secciones numeradas, para cambiarlo con precisión |
+| `leerDocumentoGenerado` | Devuelve el contenido guardado de un documento o de un Excel, para cambiarlo con precisión |
 | `entregarArchivo` | Vuelve a ofrecer la descarga de un archivo de cualquier chat del proyecto, si todavía existe. Solo en los chats de un proyecto |
 
-Cada llamada guarda junto a los archivos un `.json` con el documento como lo escribió Hugo
+Cada llamada guarda junto a los archivos un `.json` con el contenido como lo escribió Hugo
 (`rutaFuente` en `features/conversaciones/documentos.ts`). Los formatos de una misma llamada
 comparten nombre, así que el PDF o el Word sirven para editar. Los documentos anteriores a este
-guardado no se pueden editar: Hugo los vuelve a generar.
+guardado no se pueden editar: Hugo los vuelve a generar. Un Excel se cambia leyéndolo y generándolo
+de nuevo.
+
+## Una página
+
+Con `unaPagina` (fichas y resúmenes) el PDF se diagrama compacto y se cuentan sus páginas. Si no cupo
+se arma una vez más con letra de 9 puntos, y si aun así se pasa, Hugo recibe el aviso para recortarlo.
+Solo se mide el PDF: el Word usa letra menor y puede quedar distinto.
+
+## Para afuera o para el equipo
+
+`para` dice si el archivo lo puede ver alguien fuera del equipo. Si no se indica, un documento se trata como
+externo. En uno externo el código busca lo que no puede salir (`domain/uso-externo.ts`: Hugo, los botones y
+chats de la aplicación, comentarios internos, el fortalecimiento de la gerencia) y no lo genera hasta que
+Hugo lo reescriba. Es una lista de casos conocidos: no reemplaza leer el documento antes de enviarlo.
+
+## Excel
+
+Hugo escribe la fórmula de una columna con los títulos de las otras, por ejemplo
+`{Cantidad} * {Valor unitario}` o `PROMEDIO({Proveedor 1}, {Proveedor 2})`. `domain/hoja-calculo.ts` la
+convierte en la fórmula de cada fila y calcula su valor, así que la vista previa y Excel muestran lo
+mismo. Una celda queda en blanco, y no en cero, mientras le falte un dato. No necesita el sandbox de
+Python. Para copiar o cruzar cientos de filas de los libros del expediente sigue haciendo falta
+[`ejecutarCodigo`](../planes/2026-12-hugo-ejecuta-codigo.md). En un Excel externo no va la hoja de fuentes.
 
 ## Membrete, logos y diseño
 

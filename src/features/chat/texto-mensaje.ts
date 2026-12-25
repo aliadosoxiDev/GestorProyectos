@@ -2,6 +2,8 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { archivosDeSalida, descargasDelTurno } from "@/features/conversaciones/documentos";
 import { sinLlamadasEscritas } from "./pasos";
 
+const ENTREGAN_ARCHIVOS = new Set(["generarDocumento", "editarDocumento", "generarExcel"]);
+
 /**
  * Texto de una respuesta del chat, con las descargas de los documentos que
  * generó al final. Si Hugo rehizo el mismo documento en el turno, deja solo la
@@ -12,7 +14,7 @@ export function textoDe(m: UIMessage): string {
   const textos: string[] = [];
 
   for (const p of m.parts) {
-    if (isToolUIPart(p) && (getToolName(p) === "generarDocumento" || getToolName(p) === "editarDocumento") && p.state === "output-available") {
+    if (isToolUIPart(p) && ENTREGAN_ARCHIVOS.has(getToolName(p)) && p.state === "output-available") {
       descargas.agregar(archivosDeSalida(p.output));
       continue;
     }

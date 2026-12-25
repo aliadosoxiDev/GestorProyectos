@@ -1,5 +1,6 @@
 import "server-only";
 import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
+import { despertarCompilador } from "@/lib/documentos/compilador-latex";
 import { propagateAttributes } from "@langfuse/tracing";
 import { isStepCount, streamText, tool, type ModelMessage, type StepResult, type ToolSet } from "ai";
 import { z } from "zod";
@@ -202,6 +203,7 @@ export async function responderEnFase({
   alLlamar?: (llamada: LlamadaHerramienta) => void;
   abortSignal?: AbortSignal;
 }): Promise<SalidaFase> {
+  despertarCompilador();
   const [elegido, memoria] = await Promise.all([modeloElegido("asistente", eleccion, "low"), contextoMemoria(proyecto.id, hiloId)]);
   const web = busquedaWeb({ maxUses: MAX_BUSQUEDAS });
 
@@ -273,7 +275,9 @@ export async function responderEnFase({
   if (ultimo && mensajes.length > 2) ultimo.providerOptions = CACHE;
   if (memoria.texto) mensajes.push({ role: "user", content: memoria.texto });
   if (pantalla) mensajes.push({ role: "user", content: pantalla });
-  mensajes.push({ role: "user", content: conCodigo ? `${RECORDATORIO_TURNO}\n${RECORDATORIO_CODIGO}` : RECORDATORIO_TURNO });
+  // Sin la fecha, Hugo la inventa en las cartas y los informes.
+  const hoy = `- Hoy es ${new Date().toLocaleDateString("es-CO", { dateStyle: "long", timeZone: "America/Bogota" })}.`;
+  mensajes.push({ role: "user", content: [RECORDATORIO_TURNO, hoy, ...(conCodigo ? [RECORDATORIO_CODIGO] : [])].join("\n") });
 
   return propagateAttributes({ traceName: `conversar-${fase}`, sessionId: proyecto.id, tags: [fase] }, async (): Promise<SalidaFase> => {
     const comunes = {

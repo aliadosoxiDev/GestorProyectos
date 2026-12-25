@@ -75,6 +75,8 @@ export function pasosDe(mensaje: UIMessage | undefined): string[] {
         return "Preparando el documento";
       case "editarDocumento":
         return "Cambiando el documento";
+      case "generarExcel":
+        return "Armando el Excel";
       case "leerDocumentoGenerado":
         return "Revisando el documento";
       case "buscarEnReferencia": {

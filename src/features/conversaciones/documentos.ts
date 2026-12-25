@@ -24,12 +24,12 @@ export function rutaArchivo({ carpeta, archivo }: ArchivoHugo, usuarioId?: strin
  * misma llamada comparten el nombre y por eso la misma fuente.
  */
 export function rutaFuente(archivo: ArchivoHugo, usuarioId?: string) {
-  return rutaArchivo(archivo, usuarioId).replace(/\.(pdf|docx)$/, ".json");
+  return rutaArchivo(archivo, usuarioId).replace(/\.(pdf|docx|xlsx)$/, ".json");
 }
 
 /** El archivo de Hugo que nombra un texto: su nombre suelto o su enlace de descarga. */
 export function archivoMencionado(texto: string): string | null {
-  return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.(pdf|docx)/)?.[0] ?? null;
+  return texto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-z0-9-]{1,80}\.(pdf|docx|xlsx)/)?.[0] ?? null;
 }
 
 /** El nombre sin el UUID que lo hace único. */
@@ -37,7 +37,7 @@ export const nombreVisible = (archivo: string) => archivo.slice(37);
 
 const resultadoHerramienta = z.union([archivoHugo, z.object({ archivos: z.array(archivoHugo) })]);
 
-/** Archivos de un resultado de generarDocumento o editarDocumento (acepta el formato viejo de un archivo suelto). */
+/** Archivos de un resultado de generarDocumento, editarDocumento o generarExcel (acepta el formato viejo de un archivo suelto). */
 export function archivosDeSalida(salida: unknown): ArchivoHugo[] {
   const resultado = resultadoHerramienta.safeParse(salida);
   if (!resultado.success) return [];

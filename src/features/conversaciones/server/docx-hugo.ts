@@ -85,6 +85,8 @@ export type DocumentoHugo = {
   colorTabla?: string;
   /** Texto del pie a la izquierda. Por defecto, el título. */
   piePagina?: string;
+  /** Letra y espacios menores para que quepa en una página. */
+  unaPagina?: boolean;
 };
 
 /** Las imágenes ya leídas: los logos del membrete, en orden, y las de las secciones por su nombre. */
@@ -205,7 +207,8 @@ function parrafo(
 
 const parrafoTexto = (t: string, opciones: OpcionesTexto & OpcionesParrafo = {}) => parrafo(runs(t, opciones), opciones);
 
-function anchosColumnas(tabla: TablaHugo, ancho: number): number[] {
+/** Ancho de cada columna según el largo de lo que lleva. Lo usan el Word y el PDF. */
+export function anchosColumnas(tabla: TablaHugo, ancho: number): number[] {
   const n = tabla.columnas.length;
   const largo = tabla.columnas.map((c, i) => {
     const celdas = [c, ...tabla.filas.map((f) => f[i] ?? "")];
@@ -625,7 +628,7 @@ export async function docxHugo(doc: DocumentoHugo, recursos: RecursosDocumento =
   const documento =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${cuerpo(doc, e, recursos, relaciones)}` +
     `<w:sectPr><w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/>` +
-    `${pagina}<w:pgMar w:top="1580" w:right="${MARGEN}" w:bottom="1247" w:left="${MARGEN}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>` +
+    `${pagina}<w:pgMar w:top="${doc.unaPagina ? 1480 : 1580}" w:right="${MARGEN}" w:bottom="${doc.unaPagina ? 960 : 1247}" w:left="${MARGEN}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>` +
     "</w:body></w:document>";
 
   const zip = new JSZip();
@@ -633,7 +636,7 @@ export async function docxHugo(doc: DocumentoHugo, recursos: RecursosDocumento =
   zip.file("_rels/.rels", RELS);
   zip.file("word/_rels/document.xml.rels", relsDocumento(medios));
   zip.file("word/document.xml", documento);
-  zip.file("word/styles.xml", ESTILOS);
+  zip.file("word/styles.xml", doc.unaPagina ? ESTILOS.replaceAll('w:val="22"', 'w:val="19"') : ESTILOS);
   zip.file("word/settings.xml", AJUSTES);
   zip.file("word/header1.xml", encabezado(recursos.logos, e));
   if (recursos.logos.length) {

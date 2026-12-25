@@ -42,6 +42,23 @@ export function convertirDocumento(fuente: string, formato: keyof typeof MIME_DO
   return compilar({ "documento.tex": fuente }, "documento.tex", formato, cancelar);
 }
 
+/** Cada cuánto se vuelve a despertar el servicio. En Render se duerme a los 15 minutos sin uso. */
+const VIGENCIA_DESPIERTO_MS = 10 * 60_000;
+let despertadoEn = 0;
+
+/**
+ * Despierta el servicio al empezar un turno, sin esperarlo: en Render tarda
+ * entre 20 y 60 segundos, los mismos que Hugo se demora escribiendo el documento.
+ */
+export function despertarCompilador() {
+  if (!env.LATEX_URL || Date.now() - despertadoEn < VIGENCIA_DESPIERTO_MS) return;
+  despertadoEn = Date.now();
+  fetch(`${env.LATEX_URL}/salud`, { signal: AbortSignal.timeout(90_000), cache: "no-store" }).catch(() => {
+    // Si no despertó, el siguiente turno vuelve a intentarlo.
+    despertadoEn = 0;
+  });
+}
+
 async function compilar(
   archivos: Record<string, string>,
   principal: string,

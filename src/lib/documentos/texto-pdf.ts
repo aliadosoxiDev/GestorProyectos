@@ -32,6 +32,16 @@ export async function leerPdf(contenido: Uint8Array): Promise<LecturaPdf> {
   return { paginas: totalPages, texto };
 }
 
+/** Cuántas páginas tiene un PDF, sin leer su texto. */
+export async function contarPaginasPdf(contenido: Uint8Array): Promise<number> {
+  const pdf = await getDocumentProxy(contenido.slice());
+  try {
+    return pdf.numPages;
+  } finally {
+    await pdf.cleanup();
+  }
+}
+
 /** Mantiene las páginas separadas para buscar y citar incluso en PDF mixtos. */
 export async function paginasPdf(contenido: Uint8Array): Promise<string[]> {
   // pdf.js se queda con el buffer que recibe: se le pasa una copia porque el

@@ -1,5 +1,6 @@
 import "server-only";
 import { documentosDelTurno, MAX_SALIDA_CON_DOCUMENTOS, REGLAS_DOCUMENTOS } from "@/features/conversaciones/server/generar-documento";
+import { despertarCompilador } from "@/lib/documentos/compilador-latex";
 import { propagateAttributes } from "@langfuse/tracing";
 import {
   consumeStream,
@@ -113,6 +114,7 @@ export async function responder({
   usuarioId,
   ...entrada
 }: EntradaTurno & { conversacionId: string; preguntaId: string; usuarioId: string }) {
+  despertarCompilador();
   const { mensajes } = entrada;
   const { idModelo, herramientas, opciones } = await turnoChat(entrada);
   const documentos = documentosDelTurno({ usuarioId });

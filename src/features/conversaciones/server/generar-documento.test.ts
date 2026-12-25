@@ -239,6 +239,35 @@ describe("documentos del turno", () => {
     }
   });
 
+  it("entrega el Word si se pidió solo PDF y el compilador falla", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("falló", { status: 500 })));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const turno = documentosDelTurno({ usuarioId: "ana" });
+      const salida = await turno.generarDocumento.execute!({ ...contenido, formatos: ["pdf"] }, { toolCallId: "1", messages: [], context: {} });
+      expect(enlaceDocumento(salida)).toMatch(/^\[Descargar inversion-metas\.docx\]/);
+      expect(salida).toMatchObject({ error: expect.stringContaining("Quedó en Word") });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("no deja salir un comentario interno, salvo en un documento interno", async () => {
+    const turno = documentosDelTurno({ usuarioId: "ana" });
+    const datos = { ...contenido, formatos: ["docx" as const], secciones: [{ encabezado: "Alertas", texto: "La gerencia debe quedar fortalecida en equipo. Este comentario es interno." }] };
+    const externo = await turno.generarDocumento.execute!(datos, { toolCallId: "1", messages: [], context: {} });
+    expect(externo).toMatchObject({ archivos: [], error: expect.stringContaining("comentario interno") });
+    const interno = await turno.generarDocumento.execute!({ ...datos, para: "interno" }, { toolCallId: "2", messages: [], context: {} });
+    expect(interno).toMatchObject({ archivos: [expect.anything()] });
+  });
+
+  it("reparte todo el ancho de la página entre las columnas de una tabla", () => {
+    const partes = [...fuenteDocumento(contenido).matchAll(/begin\{xltabular\}.*/g)].map((m) => [...m[0].matchAll(/[LR]\{([\d.]+)\}/g)].map((c) => Number(c[1])));
+    expect(partes).toHaveLength(2);
+    for (const p of partes) expect(p.reduce((a, b) => a + b, 0)).toBeCloseTo(p.length, 2);
+  });
+
   it("deja solo la última versión de un documento que Hugo rehízo en el mismo turno", async () => {
     const turno = documentosDelTurno({ usuarioId: "ana" });
     const llamar = () => turno.generarDocumento.execute!({ ...contenido, formatos: ["docx"] }, { toolCallId: "1", messages: [], context: {} });
