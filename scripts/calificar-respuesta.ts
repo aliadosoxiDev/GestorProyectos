@@ -22,8 +22,8 @@ export const casosChat = z.object({
         alInicio: z.array(esperado).default([]),
         /** Lo que delata un error conocido, como "en blanco" para tablas que sí tienen datos. */
         noDebeIncluir: z.array(z.string().min(1)).default([]),
-        /** En Ideación, qué debe hacer Hugo: solo contestar, cambiar la ficha o rehacer la idea. */
-        debeHacer: z.enum(["respuesta", "edicion", "ajuste"]).optional(),
+        /** En Ideación, qué debe hacer Hugo: solo contestar, cambiar la ficha, proponer rehacer la idea o proponer aprobarla. */
+        debeHacer: z.enum(["respuesta", "edicion", "ajuste", "aprobar"]).optional(),
         /** En Ideación, mide como si la idea siguiera en revisión aunque ya esté aprobada. No cambia nada guardado. */
         enRevision: z.boolean().default(false),
         /** Qué se quiere medir y de dónde sale la respuesta correcta, para quien lea el reporte. */

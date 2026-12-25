@@ -3,16 +3,17 @@ import type { AccionFase, AccionMensajeFase } from "@/db/schema";
 /**
  * Las acciones que Hugo no lanza solo: deja una tarjeta de propuesta en su
  * respuesta y una persona la confirma en el hilo. Son el trabajo largo y caro
- * (armar el presupuesto, redactar el documento) y los compromisos (aprobar y
+ * (idear, armar el presupuesto, redactar el documento) y los compromisos (aprobar y
  * declarar listo). Evaluar el expediente es barato y se lanza al terminar la
  * respuesta si el equipo lo pidió.
  */
-const CON_TARJETA: ReadonlySet<AccionFase> = new Set(["armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"]);
+const CON_TARJETA: ReadonlySet<AccionFase> = new Set(["idear", "aprobar_idea", "armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"]);
 
 export const vaConTarjeta = (tipo: AccionFase) => CON_TARJETA.has(tipo);
 
 /** Los compromisos: los confirma siempre una persona y no son trabajo que corra aparte. */
-export const esCompromiso = (tipo: AccionFase) => tipo === "aprobar_evaluacion" || tipo === "aprobar_documento" || tipo === "declarar_listo";
+export const esCompromiso = (tipo: AccionFase) =>
+  tipo === "aprobar_idea" || tipo === "aprobar_evaluacion" || tipo === "aprobar_documento" || tipo === "declarar_listo";
 
 /** Hugo la propuso y nadie la ha confirmado. */
 export const esperaConfirmacion = (accion: AccionMensajeFase | null | undefined): boolean => accion?.confirmacion === null;
@@ -34,6 +35,18 @@ export const TARJETA_PROPUESTA: Record<
     ajustar: string;
   }
 > = {
+  idear: {
+    titulo: "Preparar la idea",
+    efecto: "Lee el expediente, arma el perfil de la idea y lo pasa por el validador. Si hay una idea en revisión, queda con ajustes pedidos y la nueva parte de ella. Tarda varios minutos.",
+    confirmar: "Idear",
+    ajustar: "Antes de idear, ajusta estas indicaciones: ",
+  },
+  aprobar_idea: {
+    titulo: "Aprobar la idea",
+    efecto: "La idea queda aprobada con la ficha como está ahora y Hugo empieza a llenar los formatos. Después se pasa a Estructuración.",
+    confirmar: "Aprobar idea",
+    ajustar: "Antes de aprobar la idea, ",
+  },
   evaluar: {
     titulo: "Evaluar el expediente",
     efecto: "Contrasta el expediente con los requisitos del catálogo. Tarda unos minutos.",

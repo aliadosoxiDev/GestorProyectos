@@ -110,11 +110,11 @@ export const ideacionMensaje = eventType("ideacion/mensaje", {
   }),
 });
 
-/** El equipo le escribió a Hugo en un hilo de Estructuración o Formulación. */
+/** El equipo le escribió a Hugo en un hilo del proyecto, con la etapa en que estaba. */
 export const faseMensaje = eventType("fase/mensaje", {
   schema: z.object({
     proyectoId: z.uuid(),
-    fase: z.enum(["estructuracion", "formulacion"]),
+    fase: z.enum(["ideacion", "estructuracion", "formulacion"]),
     /** El hilo donde se escribió el mensaje: Hugo contesta ahí. */
     hiloId: z.uuid(),
     mensajeId: z.uuid(),

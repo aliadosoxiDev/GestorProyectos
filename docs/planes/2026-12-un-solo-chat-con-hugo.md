@@ -100,7 +100,13 @@ Falta la segunda: lo de esta lista que toca la base, las tarjetas y la pantalla.
    `EdicionFase` que se guarda y se deshace como los demás, y la siguiente versión de la idea lee las
    dos tablas. Nadie escribe ahí todavía. La migración `0088` va a producción **antes** que el código:
    las consultas del chat ya piden la columna nueva.
-2. **Motor.** `conversar-fase` contesta también en Ideación, con las acciones `idear` y `aprobar_idea`.
+2. **Motor.** `conversar-fase` contesta también en Ideación, con las acciones `idear` y `aprobar_idea`. Hecha
+   en local. La pantalla de Ideación todavía escribe por `conversar-idea`: nada cambia para el equipo hasta
+   la entrega 3.
+   - Idear, rehacer y aprobar la idea quedan como una tarjeta que confirma una persona. Hugo no propone
+     aprobar si el dictamen deja observaciones graves, y dice que pasar a Estructuración es otro paso.
+   - Junto a una tarjeta se quitan los botones que la confirman: mandaban un mensaje y la dejaban vencida.
+   - Medido con DeepSeek: 27 de 27 decisiones, 27 de 27 datos y 10 de 10 al aprobar. Con Qwen, 6 de 6.
 3. **Pantalla.** `AgenteFase` muestra Ideación y se retira `AgenteIdeacion`.
 
 - Migración: `mensajes_fase` gana `ideacion_id`, opcional. Los mensajes nuevos de Ideación se escriben

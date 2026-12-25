@@ -1,24 +1,19 @@
 import { NonRetriableError } from "inngest";
-import type { AccionMensajeFase } from "@/db/schema";
+import type { AccionMensajeFase, FaseHilo, MensajeFase } from "@/db/schema";
 import { canalHiloFase } from "@/features/agentes/canal";
 import { agregarMensajeFase } from "@/features/agentes/data/agregar-mensaje-fase";
 import { anotarAccionMensaje } from "@/features/agentes/data/anotar-accion-mensaje";
-import { listarMensajesProyecto } from "@/features/agentes/data/listar-mensajes-proyecto";
 import { listarMensajesHiloFase } from "@/features/agentes/data/listar-mensajes-hilo-fase";
-import { obtenerContextoFase } from "@/features/agentes/data/obtener-contexto-fase";
 import { obtenerUltimoMensajeFase } from "@/features/agentes/data/obtener-ultimo-mensaje-fase";
-import { cambiosVigentes, registroEdiciones } from "@/features/agentes/domain/edicion";
-import { motivoProyectoCerrado, type FaseAgente } from "@/features/agentes/domain/fases";
 import { esperaConfirmacion, seLanzaAlGuardar } from "@/features/agentes/domain/propuestas";
 import { historialParaHugo, respuestaGuardadaFase } from "@/features/agentes/mensajes";
-import { contextoProyecto, herramientasProyecto, instruccionesProyecto } from "@/features/agentes/server/agente-proyecto";
 import {
   MENSAJE_RESPUESTA_CORTADA_FASE,
   RespuestaFaseCortadaError,
-  registroAccion,
-  responderEnFase,
 } from "@/features/agentes/server/conversar-fase";
 import { criteriosParaProyecto } from "@/features/criterios/server/contexto";
+import { contestarEnEtapa } from "@/features/agentes/server/turno-etapa";
+import { contestarEnIdeacion, type SalidaIdeacion } from "@/features/agentes/server/turno-ideacion";
 import { lanzarAccionFase } from "@/features/agentes/server/lanzar-accion";
 import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
@@ -51,9 +46,10 @@ function vigilarDetencion(hiloId: string, mensajeId: string) {
 }
 
 /**
- * Hugo contesta lo que el equipo escribió en un hilo de Estructuración o
- * Formulación, con las herramientas de las dos etapas. Lee el expediente, la biblioteca e internet si hace falta y, si
- * el equipo lo pide, deja lista la evaluación, que se lanza en otro paso
+ * Hugo contesta lo que el equipo escribió en un hilo del proyecto. En
+ * Ideación trabaja sobre la idea (`contestarEnIdeacion`) y desde Estructuración,
+ * con las herramientas de las dos etapas que siguen. Lee el expediente, la
+ * biblioteca e internet si hace falta y, si el equipo lo pide, deja lista la evaluación, que se lanza en otro paso
  * después de guardar la respuesta, o propone trabajo largo o un compromiso
  * con una tarjeta que una persona confirma en el hilo. Los turnos de un
  * proyecto van de a uno.
@@ -65,7 +61,7 @@ export const conversarFaseFn = inngest.createFunction(
     concurrency: { key: "event.data.proyectoId", limit: 1 },
     retries: 1,
     onFailure: async ({ event, error }) => {
-      const { fase, hiloId, mensajeId } = event.data.event.data as { fase: FaseAgente; hiloId: string; mensajeId: string };
+      const { fase, hiloId, mensajeId } = event.data.event.data as { fase: FaseHilo; hiloId: string; mensajeId: string };
       // Si el equipo ya escribió otra cosa o Hugo alcanzó a contestar, el aviso no aplica y no se agrega.
       await agregarMensajeFase({
         id: crypto.randomUUID(),
@@ -109,61 +105,47 @@ export const conversarFaseFn = inngest.createFunction(
         return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
       }
 
-      const contexto = await obtenerContextoFase(proyectoId);
-      if (!contexto) throw new NonRetriableError(`El proyecto ${proyectoId} no existe`);
-      // Hugo tiene todas sus herramientas en cualquier hilo: cada una revisa si su artefacto se puede cambiar.
-      const registro = registroAccion();
-      const ediciones = registroEdiciones();
-      // Lo que Hugo ya cambió desde cualquier hilo del proyecto y nadie deshizo: el dictamen o la evaluación no lo vieron.
-      const delProyecto = await listarMensajesProyecto(proyectoId);
-      const agente = {
-        instrucciones: instruccionesProyecto(fase),
-        contexto: await contextoProyecto({
-          fase,
-          contexto,
-          corregidos: contexto.evaluacion ? cambiosVigentes(delProyecto, { evaluacionId: contexto.evaluacion.id }) : [],
-          cambiados: contexto.formulacion ? cambiosVigentes(delProyecto, { formulacionId: contexto.formulacion.id }) : [],
-        }),
-        herramientas: herramientasProyecto(contexto, registro, ediciones, autor),
-      };
-
       // Los criterios aprobados de la línea van con el contexto de la etapa, que se lee del caché.
       const criterios = await criteriosParaProyecto(proyectoId);
-      if (criterios) agente.contexto = `${agente.contexto}\n\n${criterios}`;
+      const historial = historialParaHugo(mensajes.slice(0, hasta + 1));
+      const ideacionId = mensajes[hasta].ideacionId ?? null;
 
       const detencion = vigilarDetencion(hiloId, mensajeId);
       try {
-        const salida = await responderEnFase({
-          hiloId,
-          fase,
-          proyecto: contexto.proyecto,
-          ...agente,
-          accion: registro.actual,
-          historial: historialParaHugo(mensajes.slice(0, hasta + 1)),
-          documentos: contexto.documentos.map((d) => d.nombre),
-          expediente: contexto.documentos,
+        const enVivoDelTurno = {
           eleccion: { modelo, esfuerzo },
           pantalla: textoPantalla(pantalla),
-          alEscribir: (texto) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
-          alTrabajar: (pasos) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
+          alEscribir: (texto: string) => enVivo(() => inngest.realtime.publish(canal.texto, { mensajeId, texto })),
+          alTrabajar: (pasos: string[]) => enVivo(() => inngest.realtime.publish(canal.trabajo, { mensajeId, pasos })),
           abortSignal: detencion.signal,
-        }).catch((err: unknown) => {
-          if (detencion.signal.aborted) return null;
+        };
+        const contestar = async (): Promise<SalidaIdeacion | null> =>
+          fase === "ideacion"
+            ? contestarEnIdeacion({
+                ...enVivoDelTurno,
+                proyectoId,
+                hiloId,
+                ideacionId,
+                historial,
+                criterios,
+                alEditar: (cambios) => enVivo(() => inngest.realtime.publish(canal.edicion, { mensajeId, cambios })),
+              })
+            : contestarEnEtapa({ ...enVivoDelTurno, proyectoId, hiloId, fase, historial, criterios, autor });
+        const salida = await contestar().catch((err: unknown) => {
+          if (detencion.signal.aborted) return "detenida" as const;
           if (err instanceof RespuestaFaseCortadaError) throw new NonRetriableError(err.message);
           throw err;
         });
-        if (!salida) {
+        if (!salida) throw new NonRetriableError(`El proyecto ${proyectoId} o su idea ya no existe`);
+        if (salida === "detenida") {
           // El equipo la detuvo: el hilo ya tiene la respuesta detenida y no se lanza nada.
           await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
           return { guardada: false, respuestaId: null, accion: null, autor, recompilar: [], datosCambiados: false };
         }
 
-        // Con el proyecto listo o radicado no se guarda ninguna acción ni cambio, aunque una herramienta lo dejara pasar.
-        const abierta = !motivoProyectoCerrado(contexto.proyecto.estado);
-        const accion = salida.accion && abierta ? salida.accion : null;
-        const edicion = abierta ? ediciones.todas() : [];
+        const { accion, edicion } = salida;
         const respuestaId = crypto.randomUUID();
-        const resultado = await agregarMensajeFase({
+        const mensaje: MensajeFase = {
           id: respuestaId,
           hiloId,
           de: "hugo",
@@ -172,11 +154,14 @@ export const conversarFaseFn = inngest.createFunction(
           autor: null,
           respondeA: mensajeId,
           etapa: fase,
+          ideacionId,
+          ...salida.extra,
           ...(salida.opciones.length > 0 ? { opciones: salida.opciones } : {}),
           ...(salida.trabajo.pasos.length > 0 ? { trabajo: salida.trabajo } : {}),
           ...(accion ? { accion } : {}),
           ...(edicion.length > 0 ? { edicion } : {}),
-        });
+        };
+        const resultado = await agregarMensajeFase(mensaje, salida.idea);
         await enVivo(() => inngest.realtime.publish(canal.listo, { mensajeId }));
         const guardada = resultado === "agregado";
         // Los capítulos que cambió: su PDF se vuelve a armar. Si cambió el modelo o el presupuesto, el documento se pone al día.
@@ -209,7 +194,7 @@ export const conversarFaseFn = inngest.createFunction(
     if (esperaConfirmacion(accion as AccionMensajeFase)) return { fase, guardada: true, accion: accion.tipo, propuesta: true };
 
     const lanzada = await step.run("lanzar-accion", async () => {
-      const resultado = await lanzarAccionFase({ proyectoId, accion: accion as AccionMensajeFase, autor });
+      const resultado = await lanzarAccionFase({ proyectoId, hiloId, accion: accion as AccionMensajeFase, autor });
       await anotarAccionMensaje(respuestaId, {
         ...(accion as AccionMensajeFase),
         lanzada: resultado.lanzada,

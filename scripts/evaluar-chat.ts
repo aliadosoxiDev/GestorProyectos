@@ -201,9 +201,11 @@ async function turnoDeIdeacion(proyectoId: string) {
         historial,
         anteriores,
         criterios,
+        propuestas: { ideacionId: ideacion.id, registro: registroAccion() },
         eleccion: { modelo: values.modelo, esfuerzo },
       });
-      const hecho = salida.ajuste ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
+      const hecho =
+        salida.accion?.tipo === "aprobar_idea" ? ("aprobar" as const) : salida.accion ? ("ajuste" as const) : salida.ficha?.cambios.length ? ("edicion" as const) : ("respuesta" as const);
       return { ...salida, hecho };
     },
   };

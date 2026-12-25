@@ -35,6 +35,12 @@ const MAX_ETIQUETA = 60;
 export const pideAprobar = ({ etiqueta }: OpcionHilo) => /^(aprobar|aprobamos|apruebo|aprueba)(?=\s|$)/i.test(etiqueta.trim());
 
 /**
+ * Una opción que confirma lo propuesto. Junto a una tarjeta sobra y daña: el
+ * clic manda un mensaje, la conversación sigue y la tarjeta queda vencida.
+ */
+export const pideConfirmar = ({ etiqueta }: OpcionHilo) => /^(s[ií],? )?(confirm(ar|o|amos|a|ado)|idear|rehacer)(?=[\s,]|$)/iu.test(etiqueta.trim());
+
+/**
  * Una opción que da la idea por aprobada. Con la idea en revisión es falsa: al
  * tocarla, el equipo se lo afirmaría a Hugo en su propio mensaje.
  */

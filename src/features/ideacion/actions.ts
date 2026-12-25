@@ -2,19 +2,17 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import type { OrigenIdeacion, RespuestaIdea } from "@/db/schema";
 import { armarModeloMgaSinBloquear } from "@/features/mga/server/armar-modelo-mga";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { getClientSubscriptionToken } from "inngest/react";
 import { inngest } from "@/inngest/client";
 import { canalCorridaIdea, canalHiloIdea } from "./canal";
-import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida, ideacionSolicitada } from "@/inngest/events";
+import { formatosSolicitados, ideacionCancelada, ideacionMensaje, ideacionRespondida } from "@/inngest/events";
 import { avisarEdicionDeshecha } from "@/inngest/edicion-deshecha";
 import { requireUser } from "@/lib/auth";
 import { agregarMensajeHilo } from "./data/agregar-mensaje-hilo";
 import { asegurarHiloPrincipal } from "@/features/conversaciones/data/asegurar-hilo-principal";
 import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
-import { crearIdeacion } from "./data/crear-ideacion";
 import { deshacerEdicionIdea } from "./data/deshacer-edicion-idea";
 import { marcarIdeacionFallida } from "./data/marcar-ideacion-fallida";
 import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
@@ -23,10 +21,10 @@ import { obtenerUltimaIdeacion } from "./data/obtener-ultima-ideacion";
 import { obtenerUltimoMensajeHilo } from "./data/obtener-ultimo-mensaje-hilo";
 import { registrarRespuestasIdea } from "./data/registrar-respuestas-idea";
 import { registrarRevisionIdea } from "./data/registrar-revision-idea";
-import { ideacionEnProceso, ideacionReintentable, limiteVencimiento, sinIdeaPropuesta } from "./domain/estados";
+import { sinIdeaPropuesta } from "./domain/estados";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
 import { conNota, resolverRespuestas } from "./domain/preguntas";
-import { type EleccionModelo } from "@/features/conversaciones/schemas";
+import { lanzarIdeacion, prepararIdeacion } from "./server/lanzar-idea";
 import { cancelarIdeaSchema, deshacerEdicionSchema, detenerRespuestaSchema, mensajeIdeaSchema, respuestasIdeaSchema, revisionIdeaSchema, solicitudIdeaSchema } from "./schemas";
 
 /** La ideación corre en Inngest: estas acciones solo registran y disparan el evento. */
@@ -56,34 +54,6 @@ async function resolverHilo({
   return hilo.id;
 }
 
-/** Una ideación nueva hereda las decisiones del equipo de la idea en que se basa. */
-async function lanzar(valores: {
-  proyectoId: string;
-  iniciadaPor: string;
-  indicaciones: string | null;
-  basadaEn: { id: string; respuestas: RespuestaIdea[] } | null;
-  origen: OrigenIdeacion;
-  hiloId: string;
-  reintentoDe?: string;
-  eleccion?: EleccionModelo;
-}) {
-  const { eleccion, reintentoDe, ...datos } = valores;
-  const ideacion = await crearIdeacion({
-    ...datos,
-    basadaEn: valores.basadaEn?.id ?? null,
-    respuestas: valores.basadaEn?.respuestas ?? [],
-  });
-  try {
-    await inngest.send(ideacionSolicitada.create({ ideacionId: ideacion.id, proyectoId: valores.proyectoId, reintentoDe, ...eleccion }));
-  } catch (err) {
-    await marcarIdeacionFallida({
-      ideacionId: ideacion.id,
-      error: err instanceof Error ? err.message : "No se pudo encolar la ideación",
-    });
-    throw err;
-  }
-}
-
 /**
  * Pide a Hugo que proponga la idea del proyecto. Solo en ideación y si no hay
  * otra corriendo. Si ya hay una idea, la nueva parte de ella.
@@ -92,31 +62,14 @@ export async function solicitarIdea(input: z.input<typeof solicitudIdeaSchema>) 
   const usuario = await requireUser();
   const { proyectoId, indicaciones, hiloId, hiloNuevo, modelo, esfuerzo } = solicitudIdeaSchema.parse(input);
 
-  const estado = await obtenerEstadoProyecto(proyectoId);
-  if (!estado) throw new Error("Proyecto no encontrado");
-  if (estado !== "ideacion") throw new Error("Solo se idea un proyecto en ideación");
-
-  const ultima = await obtenerUltimaIdeacion(proyectoId);
-  // Se decide antes de marcar la vencida: después de marcarla también es un reintento.
-  const reintento = ideacionReintentable(ultima);
-  if (ultima?.estado === "esperando_respuestas") throw new Error("Hugo espera tus respuestas para seguir con la idea");
-  if (ultima && ideacionEnProceso(ultima.estado)) {
-    // Una corrida cancelada o perdida en Inngest deja la ideación en proceso: si no avanza hace rato, se da por vencida.
-    const vencida = await marcarIdeacionFallida({
-      ideacionId: ultima.id,
-      error: "Hugo dejó de avanzar y se dio por vencida.",
-      sinAvanzarDesde: limiteVencimiento(),
-    });
-    if (!vencida) throw new Error("Hugo ya está trabajando en la idea de este proyecto");
-  }
-
+  const { basadaEn, reintentoDe } = await prepararIdeacion(proyectoId);
   const hilo = await resolverHilo({ proyectoId, hiloId, hiloNuevo, texto: indicaciones || "Idear", usuarioId: usuario.id });
-  await lanzar({
+  await lanzarIdeacion({
     proyectoId,
     iniciadaPor: usuario.id,
     indicaciones: indicaciones || null,
-    basadaEn: ultima?.perfil ? ultima : null,
-    reintentoDe: reintento ? ultima?.id : undefined,
+    basadaEn,
+    reintentoDe,
     origen: "equipo",
     hiloId: hilo,
     eleccion: { modelo, esfuerzo },
@@ -216,7 +169,7 @@ export async function revisarIdea(input: z.input<typeof revisionIdeaSchema>) {
   } else if ((await obtenerEstadoProyecto(ideacion.proyectoId)) === "ideacion") {
     // La versión nueva sigue en el hilo donde se ideó la rechazada.
     const hiloId = ideacion.hiloId ?? (await resolverHilo({ proyectoId: ideacion.proyectoId, hiloId: null, hiloNuevo: false, texto: "", usuarioId: usuario.id }));
-    await lanzar({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion, origen: "revision", hiloId });
+    await lanzarIdeacion({ proyectoId: ideacion.proyectoId, iniciadaPor: usuario.id, indicaciones: datos.comentario, basadaEn: ideacion, origen: "revision", hiloId });
   }
   refresh();
 }

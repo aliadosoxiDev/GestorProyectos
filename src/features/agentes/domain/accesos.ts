@@ -3,6 +3,8 @@ import type { UbicacionEscritorio } from "@/features/proyectos/domain/escritorio
 
 /** Dónde se ve lo que lanzó o dejó hecho cada acción. */
 const DE_ACCION: Record<AccionFase, UbicacionEscritorio> = {
+  idear: { carpeta: "idea", pieza: "ficha" },
+  aprobar_idea: { carpeta: "idea", pieza: "formatos" },
   evaluar: { carpeta: "evaluacion", pieza: "requisitos" },
   armar_presupuesto: { carpeta: "presupuesto" },
   redactar: { carpeta: "documento" },

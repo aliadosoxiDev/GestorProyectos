@@ -24,8 +24,8 @@ export function filaAMensajeFase(fila: FilaMensajeFase): MensajeFase {
  * etapa. Lo que cambió en la ficha y sobre qué versión se escribió van en el
  * texto: desde aquí ya no se deshace ni se lanza.
  */
-export function mensajeIdeaAFase(mensaje: MensajeHilo, ideaAprobadaId: string | null): MensajeFase {
-  const [{ texto }] = mensajesParaHugo([mensaje], ideaAprobadaId, new Map());
+export function mensajeIdeaAFase(mensaje: MensajeHilo, ideaVigenteId: string | null, nombres: ReadonlyMap<string, string | null> = new Map()): MensajeFase {
+  const [{ texto }] = mensajesParaHugo([mensaje], ideaVigenteId, nombres);
   return {
     id: mensaje.id,
     hiloId: mensaje.hiloId,
@@ -41,13 +41,15 @@ export function mensajeIdeaAFase(mensaje: MensajeHilo, ideaAprobadaId: string | 
 
 /** Lo que va a la columna `datos`: lo que no tiene columna propia. */
 export function datosDeMensajeFase(mensaje: MensajeFase): DatosMensajeFase {
-  const { opciones, trabajo, accion, edicion, deshecha, error, etapa } = mensaje;
+  const { opciones, trabajo, accion, edicion, deshecha, hallazgos, validacion, error, etapa } = mensaje;
   return {
     ...(opciones ? { opciones } : {}),
     ...(trabajo ? { trabajo } : {}),
     ...(accion ? { accion } : {}),
     ...(edicion ? { edicion } : {}),
     ...(deshecha ? { deshecha } : {}),
+    ...(hallazgos ? { hallazgos } : {}),
+    ...(validacion ? { validacion } : {}),
     ...(error ? { error } : {}),
     ...(etapa ? { etapa } : {}),
   };
@@ -92,6 +94,8 @@ export function respuestaGuardadaFase(mensajes: readonly MensajeFase[], mensajeI
 
 /** Cómo relee Hugo cada acción: lanzada por él al guardar, propuesta con tarjeta y hecha al confirmarla. */
 const ACCIONES: Record<AccionFase, { propuesta: string; hecha: string }> = {
+  idear: { propuesta: "preparar la idea o una versión nueva", hecha: "se lanzó la ideación" },
+  aprobar_idea: { propuesta: "aprobar la idea", hecha: "la idea quedó aprobada" },
   evaluar: { propuesta: "evaluar el expediente", hecha: "se lanzó la evaluación del expediente" },
   armar_presupuesto: { propuesta: "armar el presupuesto y el cronograma", hecha: "se lanzó el armado del presupuesto y el cronograma" },
   redactar: { propuesta: "redactar el documento técnico", hecha: "se lanzó la redacción del documento técnico" },

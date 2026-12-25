@@ -7,6 +7,9 @@ import { asegurarHiloProyecto } from "@/features/conversaciones/data/asegurar-hi
 import { crearHilo } from "@/features/conversaciones/data/crear-hilo";
 import { obtenerHilo } from "@/features/conversaciones/data/obtener-hilo";
 import { RESPUESTA_DETENIDA, tituloDeHilo } from "@/features/conversaciones/hilos";
+import { obtenerUltimaIdeacion } from "@/features/ideacion/data/obtener-ultima-ideacion";
+import { ideacionEnProceso, sinIdeaPropuesta } from "@/features/ideacion/domain/estados";
+import type { FaseHilo } from "@/db/schema";
 import { obtenerEstadoProyecto } from "@/features/proyectos/data/obtener-estado-proyecto";
 import { inngest } from "@/inngest/client";
 import { avisarDatosCambiados } from "@/inngest/datos-cambiados";
@@ -17,7 +20,7 @@ import { canalHiloFase } from "./canal";
 import { agregarMensajeFase } from "./data/agregar-mensaje-fase";
 import { deshacerEdicionFase } from "./data/deshacer-edicion-fase";
 import { obtenerUltimoMensajeFase } from "./data/obtener-ultimo-mensaje-fase";
-import { faseDelProyecto, motivoProyectoCerrado, type FaseAgente } from "./domain/fases";
+import { faseDelProyecto, motivoProyectoCerrado } from "./domain/fases";
 import { confirmarPropuestaFaseSchema, deshacerEdicionFaseSchema, detenerRespuestaFaseSchema, mensajeFaseSchema } from "./schemas";
 import { anotarAccionMensaje } from "./data/anotar-accion-mensaje";
 import { confirmarPropuestaFase } from "./data/confirmar-propuesta-fase";
@@ -31,7 +34,7 @@ import { lanzarAccionFase } from "./server/lanzar-accion";
  * o uno que ya existe, que tiene que ser del proyecto. Vale uno abierto en otra
  * etapa, también en Ideación: la conversación sigue donde iba.
  */
-async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloId: string | null; hiloNuevo: boolean; texto: string; usuarioId: string }) {
+async function resolverHilo(datos: { proyectoId: string; fase: FaseHilo; hiloId: string | null; hiloNuevo: boolean; texto: string; usuarioId: string }) {
   const { proyectoId, fase, hiloId, hiloNuevo, texto, usuarioId } = datos;
   if (!hiloId) return (await asegurarHiloProyecto({ proyectoId, fase, creadoPor: usuarioId })).id;
   if (hiloNuevo) await crearHilo({ id: hiloId, proyectoId, fase, titulo: tituloDeHilo(texto), creadoPor: usuarioId });
@@ -41,10 +44,22 @@ async function resolverHilo(datos: { proyectoId: string; fase: FaseAgente; hiloI
 }
 
 /**
- * El equipo le escribe a Hugo en un hilo del proyecto, desde Estructuración en
- * adelante. Hugo contesta en Inngest y, si se lo piden,
- * lanza la evaluación o propone con una tarjeta el presupuesto, la redacción o
- * un compromiso.
+ * La versión de la idea sobre la que se escribe en Ideación: la última, o null
+ * si todavía no hay una. Con una corrida en marcha no se escribe: la idea que
+ * va a salir todavía no existe.
+ */
+async function ideaDelMensaje(proyectoId: string): Promise<string | null> {
+  const ultima = await obtenerUltimaIdeacion(proyectoId);
+  if (!ultima || sinIdeaPropuesta(ultima)) return null;
+  if (ideacionEnProceso(ultima.estado)) throw new Error("Hugo está trabajando en la idea. Escríbele cuando termine.");
+  return ultima.id;
+}
+
+/**
+ * El equipo le escribe a Hugo en un hilo del proyecto, en cualquier etapa.
+ * Hugo contesta en Inngest y, si se lo piden, cambia lo que está en revisión,
+ * lanza la evaluación o propone con una tarjeta idear, el presupuesto, la
+ * redacción o un compromiso.
  */
 export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchema>) {
   const usuario = await requireUser();
@@ -52,8 +67,8 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   if (!estado) throw new Error("Proyecto no encontrado");
-  const fase = faseDelProyecto(estado);
-  if (!fase) throw new Error("El proyecto volvió a Ideación. Recarga la página para seguir con Hugo.");
+  const fase = faseDelProyecto(estado) ?? "ideacion";
+  const ideacionId = fase === "ideacion" ? await ideaDelMensaje(proyectoId) : null;
 
   const hiloId = await resolverHilo({ proyectoId, fase, hiloId: destino, hiloNuevo, texto, usuarioId: usuario.id });
   const mensajeId = crypto.randomUUID();
@@ -66,6 +81,7 @@ export async function escribirAHugoEnFase(input: z.input<typeof mensajeFaseSchem
     autor: usuario.id,
     respondeA: null,
     etapa: fase,
+    ideacionId,
   });
   if (resultado !== "agregado") throw new Error("Hugo todavía está contestando en este chat");
 
@@ -149,13 +165,13 @@ export async function deshacerCambioDeHugo(input: z.input<typeof deshacerEdicion
 
 /**
  * Una persona confirma la propuesta que Hugo dejó como tarjeta: armar el
- * presupuesto, redactar, aprobar o declarar listo. Se lanza con ella como
+ * presupuesto, redactar, idear, aprobar o declarar listo. Se lanza con ella como
  * responsable, con las mismas revisiones que el botón de la página. Si un
  * control ya no pasa, la tarjeta queda con el motivo.
  */
 export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPropuestaFaseSchema>): Promise<{ error: string } | null> {
   const usuario = await requireUser();
-  const { proyectoId, mensajeId } = confirmarPropuestaFaseSchema.parse(input);
+  const { proyectoId, mensajeId, modelo, esfuerzo } = confirmarPropuestaFaseSchema.parse(input);
 
   const estado = await obtenerEstadoProyecto(proyectoId);
   const cerrado = estado ? motivoProyectoCerrado(estado) : "Proyecto no encontrado.";
@@ -175,8 +191,8 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
     };
   }
 
-  const { accion } = confirmada;
-  const resultado = await lanzarAccionFase({ proyectoId, accion, autor: usuario.id });
+  const { accion, hiloId } = confirmada;
+  const resultado = await lanzarAccionFase({ proyectoId, hiloId, accion, autor: usuario.id, eleccion: { modelo, esfuerzo } });
   await anotarAccionMensaje(mensajeId, { ...accion, lanzada: resultado.lanzada, ...(resultado.lanzada ? {} : { motivo: resultado.motivo }) });
   refresh();
   return null;
@@ -186,5 +202,5 @@ export async function confirmarPropuestaDeHugo(input: z.input<typeof confirmarPr
 export async function tokenHiloFase(hiloId: string) {
   await requireUser();
   const id = z.uuid().parse(hiloId);
-  return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "listo"] });
+  return getClientSubscriptionToken(inngest, { channel: canalHiloFase(id), topics: ["texto", "trabajo", "edicion", "listo"] });
 }

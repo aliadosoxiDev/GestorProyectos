@@ -108,6 +108,18 @@ export function textoHistoria(cadena: VersionEnCadena[]): string {
   return `=== VERSIONES ANTERIORES DE LA IDEA ===\nLa idea actual viene de estas versiones. Úsalo para recordar lo que el equipo ya pidió y decidió, pero responde sobre el perfil actual.\n\n${bloques.join("\n\n")}`;
 }
 
+/** La marca de un mensaje que no se escribió sobre la versión vigente de la idea. Vacía si es de la vigente. */
+export function marcaDeVersion(
+  ideacionId: string | null,
+  vigenteId: string | null,
+  nombres: ReadonlyMap<string, string | null>,
+): string {
+  if (ideacionId === vigenteId) return "";
+  if (ideacionId === null) return "[Antes de que hubiera una idea] ";
+  const nombre = nombres.get(ideacionId);
+  return `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
+}
+
 /**
  * Lo que Hugo relee del hilo: los mensajes más recientes, cada uno con lo que
  * cambió en la ficha o el ajuste que lanzó, y una marca en los que se
@@ -125,14 +137,7 @@ export function mensajesParaHugo(
       m.de === "hugo" ? notaDeEdicion(m) : null,
       m.ajuste ? `(Lanzaste otra versión de la idea con este ajuste: ${m.ajuste})` : null,
     ].filter(Boolean);
-    const nombre = m.ideacionId ? nombres.get(m.ideacionId) : null;
-    const marca =
-      m.ideacionId === ideacionId
-        ? ""
-        : m.ideacionId === null
-          ? "[Antes de que hubiera una idea] "
-          : `[Sobre una versión anterior de la idea${nombre ? `, «${nombre}»` : ""}] `;
-    return { de: m.de, texto: [`${marca}${m.texto}`, ...notas].join("\n\n") };
+    return { de: m.de, texto: [`${marcaDeVersion(m.ideacionId, ideacionId, nombres)}${m.texto}`, ...notas].join("\n\n") };
   });
 }
 

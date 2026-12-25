@@ -9,7 +9,7 @@ import { RECORDATORIO_TURNO, REGLA_BREVEDAD } from "@/features/conversaciones/re
 import { REGLA_COTIZACION, REGLA_CRUCE, REGLA_FUENTES } from "@/features/expediente/server/herramientas-expediente";
 import { herramientaDrive, REGLA_DRIVE } from "@/features/expediente/server/herramienta-drive";
 import { herramientaQueFalta, REGLA_QUE_FALTA } from "@/features/radicacion/server/herramienta-que-falta";
-import { conOpcionIdear, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
+import { conOpcionIdear, pideConfirmar, limpiarOpciones, MAX_OPCIONES } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
 import { contextoMemoria, REGLAS_MEMORIA } from "@/features/conversaciones/server/memoria";
 import { modeloElegido } from "@/features/conversaciones/server/modelo-elegido";
@@ -25,7 +25,7 @@ import { hayEjecutorCodigo } from "@/lib/codigo/ejecutor";
 import type { DocumentoConMetadatos } from "@/features/expediente/server/leer-documento-expediente";
 import { herramientaCodigo, RECORDATORIO_CODIGO, REGLA_CODIGO } from "@/features/expediente/server/herramienta-codigo";
 import { herramientaSimulador, REGLA_SIMULADOR } from "@/features/expediente/server/herramienta-simulador";
-import { vaConTarjeta } from "../domain/propuestas";
+import { esperaConfirmacion, vaConTarjeta } from "../domain/propuestas";
 import { ACOMPANAN, contestoYSugirio, respuestaDelTurno } from "@/features/conversaciones/respuesta-turno";
 
 /** Búsquedas en internet por turno: cada una se cobra aparte de los tokens. */
@@ -135,7 +135,7 @@ export function registroAccion() {
       return {
         ok: true,
         aviso: tarjeta
-          ? "Queda como tarjeta de propuesta bajo tu respuesta, con los botones Confirmar y Ajustar: no pasa nada hasta que una persona la confirme. No digas que ya la lanzaste ni que ya quedó hecha. Cuéntale al equipo en una o dos frases qué propones, qué cambia al confirmar y, si es trabajo largo, cuánto suele tardar."
+          ? "Queda como tarjeta de propuesta bajo tu respuesta, con los botones Confirmar y Ajustar: no pasa nada hasta que una persona la confirme. No digas que ya la lanzaste ni que ya quedó hecha. Cuéntale al equipo en una o dos frases qué propones, qué cambia al confirmar y, si es trabajo largo, cuánto suele tardar. Si dejas respuestas sugeridas, que sean para cambiar algo de la propuesta, no para confirmarla: eso lo hace la tarjeta."
           : "Queda lista y se lanza apenas termines tu respuesta. Cuéntale al equipo qué va a pasar y cuánto suele tardar.",
       };
     },
@@ -382,12 +382,13 @@ export async function responderEnFase({
     // Un mensaje en blanco no le sirve al equipo: falla el turno y se reintenta.
     if (!texto) throw new Error(`La respuesta en el hilo de ${fase} llegó sin texto`);
     await publicar(texto, true);
+    const dejada = accion();
 
     return {
       texto,
-      opciones: puedeIdear ? conOpcionIdear(texto, opciones) : opciones,
+      opciones: puedeIdear ? conOpcionIdear(texto, opciones) : esperaConfirmacion(dejada) ? opciones.filter((o) => !pideConfirmar(o)) : opciones,
       trabajo: { pasos: pasosDeLlamadasFase(llamadas), paginas: [...paginas].map(([url, titulo]) => ({ url, titulo })) },
-      accion: accion(),
+      accion: dejada,
       medicion: {
         modelo: elegido.id,
         pasos: pasos.length,

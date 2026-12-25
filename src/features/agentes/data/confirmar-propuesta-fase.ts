@@ -24,7 +24,7 @@ export async function confirmarPropuestaFase({
   proyectoId: string;
   mensajeId: string;
   usuarioId: string;
-}): Promise<{ resultado: "confirmada"; accion: AccionMensajeFase } | { resultado: "vencida" | "no-aplica" }> {
+}): Promise<{ resultado: "confirmada"; accion: AccionMensajeFase; hiloId: string } | { resultado: "vencida" | "no-aplica" }> {
   return db.transaction(async (tx) => {
     const [fila] = await tx
       .select({ mensaje: mensajesFase, proyectoId: hilos.proyectoId })
@@ -44,6 +44,6 @@ export async function confirmarPropuestaFase({
       .update(mensajesFase)
       .set({ datos: { ...fila.mensaje.datos, accion } })
       .where(eq(mensajesFase.id, mensajeId));
-    return { resultado: "confirmada", accion };
+    return { resultado: "confirmada", accion, hiloId: mensaje.hiloId };
   });
 }

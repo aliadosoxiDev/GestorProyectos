@@ -32,4 +32,31 @@ describe("decisionesDelTurno", () => {
     );
     expect(d.hallazgos([{ url: "https://www.risaralda.gov.co/a", titulo: null }])).toEqual([{ dato: "12 municipios afectados", url: "https://www.risaralda.gov.co/a" }]);
   });
+
+  const conPropuesta = (pasa: boolean, editable = true) => {
+    const anotar = vi.fn(() => ({ ok: true, aviso: "Queda como tarjeta" }));
+    return { anotar, d: decisionesDelTurno({ registro: { anotar, actual: () => null }, ideacionId: "i1", editable, pasa: () => pasa }) };
+  };
+
+  it("en el chat común, rehacer la idea queda propuesto y no se lanza solo", async () => {
+    const { anotar, d } = conPropuesta(true);
+    await d.herramientas.rehacerIdea.execute!({ instruccion: "Solo Quinchía" }, opciones);
+    expect(anotar).toHaveBeenCalledWith({ tipo: "idear", indicaciones: "Solo Quinchía", sobre: { id: "i1" } });
+    expect(d.ajuste()).toBeNull();
+  });
+
+  it("propone aprobar solo una idea en revisión y sin observaciones graves", async () => {
+    const lista = conPropuesta(true);
+    await lista.d.herramientas.proponerAprobarIdea!.execute!({ nota: null }, opciones);
+    expect(lista.anotar).toHaveBeenCalledWith({ tipo: "aprobar_idea", indicaciones: null, sobre: { id: "i1" } });
+
+    for (const { anotar, d } of [conPropuesta(false), conPropuesta(true, false)]) {
+      expect(await d.herramientas.proponerAprobarIdea!.execute!({ nota: null }, opciones)).toHaveProperty("error");
+      expect(anotar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sin propuestas, el chat de Ideación de antes no puede proponer aprobar", () => {
+    expect(decisionesDelTurno().herramientas).not.toHaveProperty("proponerAprobarIdea");
+  });
 });

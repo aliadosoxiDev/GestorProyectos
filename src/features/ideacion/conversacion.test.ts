@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MensajeHilo, MensajeIdea } from "@/db/schema";
-import { conOpcionIdear, daPorAprobada, limpiarOpciones, MAX_OPCIONES, pideAprobar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
+import { conOpcionIdear, daPorAprobada, limpiarOpciones, MAX_OPCIONES, pideAprobar, pideConfirmar, MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { cadenaDeVersiones, MAX_MENSAJES_HILO, mensajesParaHugo, notaDeEdicion, pasoDelAjuste, respuestaGuardada, textoConversacionPrevia, textoHistoria, type VersionEnCadena } from "./conversacion";
 
 const version = (valores: Partial<VersionEnCadena> & Pick<VersionEnCadena, "id">): VersionEnCadena => ({
@@ -248,6 +248,12 @@ describe("opciones que lanzan algo", () => {
   it("reconoce una opción de aprobar, que Hugo no puede hacer", () => {
     expect(pideAprobar({ etiqueta: "Aprobar y pasar a Estructuración", mensaje: "Aprobamos la idea" })).toBe(true);
     expect(pideAprobar({ etiqueta: "Quitar la salvedad", mensaje: "Quita la salvedad" })).toBe(false);
+  });
+
+  it("reconoce las que confirman lo que ya está en una tarjeta", () => {
+    const pide = (etiqueta: string) => pideConfirmar({ etiqueta, mensaje: "Hazlo" });
+    expect(["Confirmar e idear", "Confirmo, solo Quinchía", "Sí, confirmar", "Idear"].map(pide)).toEqual([true, true, true, true]);
+    expect(["Incluir 12 municipios", "Ajustar alcance", "Revisar la cifra confirmada"].map(pide)).toEqual([false, false, false]);
   });
 
   it("reconoce una opción que da la idea por aprobada", () => {

@@ -16,7 +16,7 @@ import { textoPantalla } from "@/features/proyectos/pantalla";
 import { flushTelemetria } from "@/lib/telemetria/langfuse";
 import { canalHiloIdea } from "@/features/ideacion/canal";
 import { obtenerContextoSinIdea } from "@/features/ideacion/data/obtener-contexto-sin-idea";
-import { contextoSinIdea, herramientasLecturaExpediente, INSTRUCCIONES_SIN_IDEA } from "@/features/ideacion/server/consultar-sin-idea";
+import { contextoSinIdea, herramientasLecturaExpediente, instruccionesSinIdea } from "@/features/ideacion/server/consultar-sin-idea";
 import { MENSAJE_RESPUESTA_CORTADA_FASE, RespuestaFaseCortadaError, responderEnFase } from "@/features/agentes/server/conversar-fase";
 import { responderSobreIdea, type SalidaHilo } from "@/features/agentes/server/conversar-idea";
 import { soloComunes } from "@/features/agentes/trabajo";
@@ -89,7 +89,7 @@ async function responderSinIdea({
       fase: "ideacion",
       hiloId,
       proyecto,
-      instrucciones: INSTRUCCIONES_SIN_IDEA,
+      instrucciones: instruccionesSinIdea(false),
       contexto: await contextoSinIdea(proyecto, documentos, await criteriosParaProyecto(proyecto.id)),
       herramientas: herramientasLecturaExpediente(documentos),
       accion: () => null,

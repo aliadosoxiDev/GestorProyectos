@@ -2,10 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { armarModeloMgaSinBloquear } from "@/features/mga/server/armar-modelo-mga";
 import { obtenerIdeaAprobada } from "@/features/ideacion/data/obtener-idea-aprobada";
-import { obtenerIdeacion } from "@/features/ideacion/data/obtener-ideacion";
-import { registrarRevisionIdea } from "@/features/ideacion/data/registrar-revision-idea";
 import { revisionIdeaSchema } from "@/features/ideacion/schemas";
 import { inngest } from "@/inngest/client";
 import { formatosSolicitados } from "@/inngest/events";
@@ -15,6 +12,7 @@ import { listarFormatos } from "./data/listar-formatos";
 import { obtenerInsumosFormatos } from "./data/obtener-insumos-formatos";
 import { FORMATOS, type IdFormato } from "./domain/catalogo";
 import { formatosEnProceso } from "./domain/estados";
+import { aprobarIdeaDe } from "./server/aprobar-idea";
 import { planFormatos } from "./server/plan-formatos";
 import { prepararFormatosIdea } from "./server/preparar-formatos-idea";
 
@@ -26,20 +24,8 @@ export async function aprobarIdea(input: { ideacionId: string; comentario?: stri
   const usuario = await requireUser();
   const datos = revisionIdeaSchema.parse({ ...input, aprobada: true });
 
-  const ideacion = await obtenerIdeacion(datos.ideacionId);
-  if (!ideacion) throw new Error("Ideación no encontrada");
-
-  const registrada = await registrarRevisionIdea({
-    ideacionId: ideacion.id,
-    aprobada: true,
-    comentario: datos.comentario || null,
-    revisorId: usuario.id,
-  });
-  if (!registrada) throw new Error("La idea ya no está esperando revisión");
-
-  await prepararFormatosIdea({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id });
-  await inngest.send(formatosSolicitados.create({ proyectoId: ideacion.proyectoId, ideacionId: ideacion.id }));
-  await armarModeloMgaSinBloquear(ideacion.proyectoId);
+  const motivo = await aprobarIdeaDe({ ideacionId: datos.ideacionId, comentario: datos.comentario || null, revisorId: usuario.id });
+  if (motivo) throw new Error(motivo);
   refresh();
 }
 

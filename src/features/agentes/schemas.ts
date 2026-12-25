@@ -3,7 +3,7 @@ import { MAX_TEXTO_MENSAJE } from "@/features/conversaciones/conversacion";
 import { eleccionModeloSchema, hiloDestinoSchema } from "@/features/conversaciones/schemas";
 import { pantallaSchema } from "@/features/proyectos/pantalla";
 
-/** Lo que el equipo le escribe a Hugo en un hilo de Estructuración o Formulación. */
+/** Lo que el equipo le escribe a Hugo en un hilo del proyecto. */
 export const mensajeFaseSchema = z.object({
   proyectoId: z.uuid(),
   ...hiloDestinoSchema.shape,
@@ -43,4 +43,5 @@ export const deshacerEdicionFaseSchema = z.object({
 export const confirmarPropuestaFaseSchema = z.object({
   proyectoId: z.uuid(),
   mensajeId: z.uuid(),
+  ...eleccionModeloSchema.shape,
 });

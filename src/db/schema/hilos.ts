@@ -4,7 +4,7 @@ import { timestamps, usuario } from "./columnas";
 import { faseHilo, type FaseHilo } from "./enums";
 import type { ResultadoRequisito } from "./evaluaciones";
 import type { CapituloDocumento } from "./formulaciones";
-import type { CambioPerfil, OpcionHilo, PasoHugo } from "./ideaciones";
+import type { CambioPerfil, HallazgoHilo, MensajeIdea, OpcionHilo, PasoHugo } from "./ideaciones";
 import type { ModeloMga } from "./modelos-mga";
 import type { FuenteCifra } from "./presupuestos";
 import { proyectos } from "./proyectos";
@@ -43,7 +43,7 @@ export type Hilo = typeof hilos.$inferSelect;
  * Formulación: trabajo largo (evaluar, armar, redactar) o un compromiso
  * (aprobar, declarar listo). Lo lanza el código, nunca la herramienta.
  */
-export type AccionFase = "evaluar" | "armar_presupuesto" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
+export type AccionFase = "idear" | "aprobar_idea" | "evaluar" | "armar_presupuesto" | "redactar" | "aprobar_evaluacion" | "aprobar_documento" | "declarar_listo";
 
 /** Lo que Hugo dejó lanzado, o propuesto para que una persona lo confirme, con un mensaje del hilo. */
 export type AccionMensajeFase = {
@@ -52,7 +52,7 @@ export type AccionMensajeFase = {
   indicaciones: string | null;
   /** La evaluación se repite aunque nada haya cambiado desde la anterior. */
   forzar?: boolean;
-  /** Lo que se propuso aprobar: la evaluación, o la formulación con la edición del PDF que se revisa. */
+  /** Lo que se propuso aprobar o rehacer: la idea, la evaluación, o la formulación con la edición del PDF que se revisa. */
   sobre?: { id: string; edicion?: number };
   /**
    * Solo en las que van con tarjeta de propuesta: null mientras nadie la
@@ -150,6 +150,10 @@ export type MensajeFase = {
   edicion?: EdicionFase[];
   /** El equipo deshizo los cambios de `edicion`: cuándo (fecha ISO) y quién. */
   deshecha?: { en: string; por: string };
+  /** En Ideación, datos nuevos que encontró en internet. También quedan en el informe de la investigación. */
+  hallazgos?: HallazgoHilo[];
+  /** En Ideación, el dictamen de la ficha si Hugo la validó al contestar. */
+  validacion?: MensajeIdea["validacion"];
   /** Hugo no pudo responder. */
   error?: boolean;
   /** La etapa del proyecto cuando se escribió: un hilo sigue de una etapa a la otra. Los de antes no la traen. */
@@ -159,4 +163,4 @@ export type MensajeFase = {
 };
 
 /** Lo que guarda un mensaje de fase además de las columnas propias. */
-export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "error" | "etapa">;
+export type DatosMensajeFase = Pick<MensajeFase, "opciones" | "trabajo" | "accion" | "edicion" | "deshecha" | "hallazgos" | "validacion" | "error" | "etapa">;

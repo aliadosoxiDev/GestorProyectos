@@ -23,7 +23,7 @@ describe("accesosDelMensaje", () => {
   });
 
   it("toda pieza a la que lleva una acción existe en el escritorio", () => {
-    const tipos: AccionFase[] = ["evaluar", "armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"];
+    const tipos: AccionFase[] = ["idear", "aprobar_idea", "evaluar", "armar_presupuesto", "redactar", "aprobar_evaluacion", "aprobar_documento", "declarar_listo"];
     for (const { carpeta, pieza } of tipos.flatMap((t) => accesosDelMensaje({ accion: accion(t) }))) {
       if (pieza) expect(piezaPorId(carpeta, pieza)).not.toBeNull();
     }

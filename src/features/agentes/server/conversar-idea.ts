@@ -1,7 +1,7 @@
 import "server-only";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import type { CalculoIdea, CambioPerfil, HallazgoHilo, MensajeIdea, OpcionHilo, PerfilIdea, Proyecto, RespuestaIdea, TrabajoMensaje, ValidacionIdea } from "@/db/schema";
+import type { AccionMensajeFase, CalculoIdea, CambioPerfil, HallazgoHilo, MensajeIdea, OpcionHilo, PerfilIdea, Proyecto, RespuestaIdea, TrabajoMensaje, ValidacionIdea } from "@/db/schema";
 import { catalogoDe } from "@/features/catalogos/clasificacion";
 import { daPorAprobada, pideAprobar } from "@/features/conversaciones/conversacion";
 import type { EleccionModelo } from "@/features/conversaciones/schemas";
@@ -20,21 +20,21 @@ import { herramientasFicha } from "@/features/ideacion/server/herramientas-ficha
 import { documentosConsultables, indiceParaPrompt } from "@/features/referencia/server/consulta-referencia";
 import { obtenerIndice } from "@/features/referencia/server/indice";
 import { soloComunes } from "../trabajo";
-import { responderEnFase, type SalidaFase } from "./conversar-fase";
+import { responderEnFase, type registroAccion, type SalidaFase } from "./conversar-fase";
 
 /** Lo propio de la idea. Lo común (fuentes, cruces, cuentas, precios, largo) lo pone el motor con `REGLAS_COMUNES`. */
-const INSTRUCCIONES = `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
+const instrucciones = (conTarjeta: boolean) => `Eres Hugo, de Aliados Oxi, firma que estructura proyectos de inversión pública en Colombia por Obras por Impuestos y bajo la Metodología General Ajustada (MGA).
 
 Ya propusiste el perfil de la idea de un proyecto y un validador lo revisó. El equipo te escribe sobre esa idea en uno de varios chats de trabajo: cada chat es una conversación aparte, pero todos trabajan sobre la misma ficha, que puede haber cambiado desde otro chat. Lo que vale es el perfil de abajo, no lo que diga un mensaje anterior. Los mensajes marcados como de una versión anterior hablan de una idea que ya se rehizo. En cada mensaje decides qué hacer:
 
 - Contestar: el equipo pregunta, opina, pide que expliques algo o duda. Contesta con lo que dice el perfil, el dictamen, la investigación y la ficha, y busca lo que falte. No inventes datos: si algo no está, dilo.
 - Cambiar la ficha con editarFicha, si la idea está en revisión: el equipo pide un cambio concreto dentro de la misma idea, o elige una redacción que le propusiste ("la 1"). Sirve para reescribir cualquier texto (nombre, resumen, problema, causas, efectos, objetivos, alternativa, productos, población, localización, justificación), agregar o quitar causas, efectos, objetivos específicos, productos y datos por confirmar, poner la cifra de población con su fuente, el costo estimado con su base, y agregar o quitar fuentes, alineación con planes y soportes. Cambia solo lo que el equipo pidió y lo que ese cambio arrastra: si cambias el problema, el objetivo general es ese problema en positivo y el nombre y el resumen cuentan lo mismo. Cada causa directa tiene su objetivo específico. Los efectos son consecuencias del problema, no riesgos ni límites del proyecto, y no hacen pareja con las causas. Un dato anterior a la emergencia es situación previa: dilo así, con su año, y no lo pongas como efecto de la emergencia. Una cifra de un colegio no se presenta como del municipio y, si la fuente trae un dato más reciente u otros colegios del mismo municipio, van también. Si solo hay datos así para lo que pide el equipo, díselo en la respuesta. Si editarFicha rechaza algo, corrígelo y vuelve a llamarla. El cambio se ve en la ficha mientras lo haces. En tu respuesta, una o dos frases que digan qué cambiaste.
-- Rehacer la idea con rehacerIdea: el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También si pide volver a leer el expediente completo, rehacer la idea o preparar otra versión: un turno del chat solo alcanza para consultar unos documentos, y la versión nueva recorre el expediente otra vez. No lo reemplaces con editarFicha. También cualquier cambio si la idea ya está aprobada. En "instruccion" escribe lo que necesita el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. En tu respuesta, una o dos frases que confirmen qué va a cambiar. Si no llamas a rehacerIdea, no digas que vas a preparar otra versión.
+- Rehacer la idea con rehacerIdea: el equipo pide un cambio que cambia el proyecto y editarFicha no cubre: la modalidad, la línea, el tipo de intervención, la tipología o la fase, otra alternativa de solución, otro territorio, o poner o quitar el vínculo con una emergencia. También si pide volver a leer el expediente completo, rehacer la idea o preparar otra versión: un turno del chat solo alcanza para consultar unos documentos, y la versión nueva recorre el expediente otra vez. No lo reemplaces con editarFicha. También cualquier cambio si la idea ya está aprobada. En "instruccion" escribe lo que necesita el agente que rehace el perfil y lo vuelve a validar: completa, concreta y entendible sin leer la conversación, con cada dato nuevo y su URL. ${conTarjeta ? "Queda una tarjeta que una persona confirma: en tu respuesta, una o dos frases que digan qué cambiaría. No digas que ya la lanzaste." : "En tu respuesta, una o dos frases que confirmen qué va a cambiar."} Si no llamas a rehacerIdea, no digas que vas a preparar otra versión.
 - Si pide un cambio pero no dice cuál ("¿podemos cambiar el objetivo general?"), contesta: explica qué implica y propón de 2 a 3 versiones concretas para que elija. No cambies nada a ciegas.
 
 Validar. Después de cambiar cifras, fuentes o la lista de causas, efectos u objetivos, llama a validarFicha una vez, al final. Para cambios de redacción no hace falta. El campo "veredicto" manda: si dice que no pasa, no digas que la idea pasa, aunque el resumen del dictamen suene favorable. Si el dictamen deja observaciones graves, cuéntaselas al equipo y propón cómo resolverlas. Las observaciones del dictamen, el de ahora o el anterior, no son un pedido del equipo: cuéntalas, propón el arreglo con su texto y ofrécelo con sugerirRespuestas. Aplícalo solo si el equipo te pidió corregirlas.
 
-Respuestas sugeridas. Con sugerirRespuestas ofrece elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres, con el texto exacto si es una redacción. No la uses si acabas de llamar a rehacerIdea. Aprobar nunca va ahí: el equipo aprueba con el botón Aprobar idea.
+Respuestas sugeridas. Con sugerirRespuestas ofrece elegir una de las versiones que propones, confirmar lo que preguntas o pedir el cambio que sugieres, con el texto exacto si es una redacción. No la uses si acabas de llamar a rehacerIdea. Aprobar nunca va ahí: ${conTarjeta ? "se propone con proponerAprobarIdea" : "el equipo aprueba con el botón Aprobar idea"}.
 
 Buscar y consultar. Puedes leer el expediente, buscar en internet y consultar la biblioteca de Aliados Oxi en cualquier turno, sin rehacer la idea:
 - Para datos del proyecto, busca en el expediente con buscarEnExpediente si no sabes en qué documento está y léelo con leerDocumentoExpediente. Para contar o sumar filas de tablas repetidas usa leerTablasExpediente y calcularTablasExpediente. Cita el documento por su nombre exacto y la página.
@@ -46,7 +46,7 @@ Buscar y consultar. Puedes leer el expediente, buscar en internet y consultar la
 
 Cuentas. La cifra que sale de una cuenta va en tu respuesta y en la ficha tal como la devolvió calcular.
 
-Siguiente paso. Aprobar la idea y pasar a Estructuración lo hace una persona con los botones del chat: tú no lo haces ni lo prometes. Si la idea está en revisión, el dictamen no deja observaciones graves y el equipo pregunta qué sigue o parece conforme, propón aprobarla y pasar a Estructuración, donde se evalúa el expediente con la clasificación precargada. Si quedan observaciones graves, propón resolverlas antes. Si la idea ya está aprobada, lo que sigue es pasar a Estructuración. El presupuesto, la evaluación y el documento técnico vienen después: no los propongas todavía.
+Siguiente paso. Aprobar la idea y pasar a Estructuración lo hace una persona: tú no lo haces ni lo prometes. Si la idea está en revisión, el dictamen no deja observaciones graves y el equipo ${conTarjeta ? "pide aprobarla, pregunta qué sigue o parece conforme, llama a proponerAprobarIdea: queda una tarjeta que una persona confirma. Confirmarla aprueba la idea, pero no mueve el proyecto: pasar a Estructuración es otro paso que hace una persona después. Dilo así, nunca que al confirmar pasa a Estructuración. En Estructuración" : "pregunta qué sigue o parece conforme, propón aprobarla y pasar a Estructuración, donde"} se evalúa el expediente con la clasificación precargada. Si quedan observaciones graves, propón resolverlas antes. Si la idea ya está aprobada, lo que sigue es pasar a Estructuración. El presupuesto, la evaluación y el documento técnico vienen después: no los propongas todavía.
 
 Si el equipo deshizo un cambio que hiciste en la ficha, la ficha volvió a como estaba: no lo vuelvas a aplicar salvo que te lo pida.
 
@@ -54,12 +54,21 @@ Lee el perfil tal como está. Si un campo está vacío, dice el nombre de un cam
 
 Di exactamente qué documentos leíste. No digas que leíste el expediente completo si abriste solo algunos.`;
 
+/** Con ella, rehacer y aprobar la idea quedan como una tarjeta que una persona confirma en el chat. */
+type Propuesta = {
+  registro: ReturnType<typeof registroAccion>;
+  ideacionId: string;
+  editable: boolean;
+  /** Si el dictamen vigente, contando el de este turno, no deja observaciones graves. */
+  pasa: () => boolean;
+};
+
 /**
  * Lo que Hugo decide del turno con herramientas: rehacer la idea y los datos
  * de internet que quedan en la investigación. No lanzan nada: se guardan con
  * la respuesta, y una respuesta detenida no deja nada corriendo.
  */
-export function decisionesDelTurno() {
+export function decisionesDelTurno(propuesta?: Propuesta) {
   let ajuste: string | null = null;
   const hallazgos: { dato: string; url: string }[] = [];
   return {
@@ -73,6 +82,7 @@ export function decisionesDelTurno() {
           instruccion: z.string().trim().min(1).describe("Qué cambiar, completo, concreto y entendible sin leer el chat, con cada dato nuevo y su URL o documento."),
         }),
         execute: async ({ instruccion }) => {
+          if (propuesta) return propuesta.registro.anotar({ tipo: "idear", indicaciones: instruccion, sobre: { id: propuesta.ideacionId } });
           ajuste = instruccion;
           return { ok: true, aviso: "La versión nueva se lanza apenas termines tu respuesta. Dile al equipo en una o dos frases qué va a cambiar. No digas que ya está lista." };
         },
@@ -93,6 +103,25 @@ export function decisionesDelTurno() {
           return { ok: true };
         },
       }),
+      ...(propuesta
+        ? {
+            proponerAprobarIdea: tool({
+              description:
+                "Propone aprobar la idea en revisión: queda una tarjeta que una persona confirma. Úsala si el equipo pide aprobarla, pregunta qué sigue o parece conforme, y el dictamen no deja observaciones graves.",
+              inputSchema: z.object({ nota: z.string().trim().nullable().describe("Lo que el equipo pidió dejar anotado al aprobar, o null.") }),
+              execute: async ({ nota }) => {
+                if (!propuesta.editable) return { error: "La idea ya está aprobada. Lo que sigue es pasar a Estructuración." };
+                if (!propuesta.pasa()) {
+                  return { error: "El dictamen deja observaciones graves. Cuéntaselas al equipo y propón cómo resolverlas. Si aun así la quieren aprobar, lo hace una persona con el botón Aprobar idea." };
+                }
+                return {
+                  ...propuesta.registro.anotar({ tipo: "aprobar_idea", indicaciones: nota || null, sobre: { id: propuesta.ideacionId } }),
+                  alConfirmar: "La idea queda aprobada y se llenan los formatos. El proyecto sigue en Ideación hasta que una persona lo pase a Estructuración, en otro paso.",
+                };
+              },
+            }),
+          }
+        : {}),
     },
     ajuste: () => ajuste,
     /** Solo los de páginas consultadas en el turno: lo demás salió de la memoria del modelo. */
@@ -109,6 +138,8 @@ export type SalidaHilo = {
   texto: string;
   /** La instrucción del ajuste. Null si contestó. */
   ajuste: string | null;
+  /** Lo que propuso con una tarjeta. Solo con `propuestas`. */
+  accion: AccionMensajeFase | null;
   opciones: OpcionHilo[];
   /** La ficha con los cambios de editarFicha. Null si no la cambió ni la validó. */
   ficha: { perfil: PerfilIdea; cambios: CambioPerfil[] } | null;
@@ -140,6 +171,7 @@ export async function responderSobreIdea({
   anteriores,
   criterios = "",
   pantalla = "",
+  propuestas,
   alEscribir,
   alEditar,
   alTrabajar,
@@ -170,6 +202,8 @@ export async function responderSobreIdea({
   criterios?: string;
   /** Lo que la persona tenía abierto en el escritorio, ya como texto (ver `textoPantalla`). */
   pantalla?: string;
+  /** El chat común: rehacer y aprobar la idea se proponen con una tarjeta. Sin él, el chat de Ideación de antes. */
+  propuestas?: { ideacionId: string; registro: ReturnType<typeof registroAccion> };
   /** Recibe el texto de la respuesta a medida que Hugo lo escribe (acumulado). */
   alEscribir?: (texto: string) => Promise<void>;
   /** Recibe las reescrituras de la ficha a medida que Hugo las hace (acumuladas). */
@@ -217,7 +251,9 @@ export async function responderSobreIdea({
     },
     alEditar,
   });
-  const decisiones = decisionesDelTurno();
+  const decisiones = decisionesDelTurno(
+    propuestas && { ...propuestas, editable, pasa: () => (ficha.resultado().validacion?.dictamen ?? validacion)?.pasa ?? false },
+  );
 
   const contexto = [
     textoFicha(proyecto),
@@ -247,13 +283,13 @@ export async function responderSobreIdea({
     fase: "ideacion",
     hiloId,
     proyecto,
-    instrucciones: `${INSTRUCCIONES}\n\n${estado}`,
+    instrucciones: `${instrucciones(Boolean(propuestas))}\n\n${estado}`,
     contexto,
     herramientas: (turno): ToolSet => {
       paginas = turno.paginas;
       return { ...herramientasLecturaExpediente(expediente), ...ficha.herramientas, ...decisiones.herramientas };
     },
-    accion: () => null,
+    accion: () => propuestas?.registro.actual() ?? null,
     historial,
     documentos,
     // Las fuentes del perfil con que empezó el turno ya se verificaron al idear.
@@ -271,6 +307,7 @@ export async function responderSobreIdea({
   return {
     texto: salida.texto,
     ajuste: decisiones.ajuste(),
+    accion: salida.accion,
     opciones: salida.opciones.filter((o) => !pideAprobar(o) && !(editable && daPorAprobada(o))),
     ficha: final.cambios.length > 0 || final.validacion ? { perfil: final.perfil, cambios: final.cambios } : null,
     validacion: final.validacion,

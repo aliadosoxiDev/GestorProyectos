@@ -4,6 +4,9 @@ import { frasesDeTrabajo, pasosDeLlamadas, resumenTrabajoMensaje, type LlamadaHe
 
 /** Las herramientas con que Hugo deja lista o propone una acción, y la acción. */
 export const HERRAMIENTA_ACCION: Record<string, AccionFase> = {
+  proponerIdear: "idear",
+  rehacerIdea: "idear",
+  proponerAprobarIdea: "aprobar_idea",
   evaluarExpediente: "evaluar",
   armarPresupuesto: "armar_presupuesto",
   redactarDocumento: "redactar",
@@ -67,6 +70,8 @@ export function pasosDeLlamadasFase(llamadas: LlamadaHerramienta[]): PasoAgente[
 }
 
 const FRASE_ACCION: Record<AccionFase, string> = {
+  idear: "Propuso preparar la idea",
+  aprobar_idea: "Propuso aprobar la idea",
   evaluar: "Dejó lista la evaluación del expediente",
   armar_presupuesto: "Propuso armar el presupuesto",
   redactar: "Propuso redactar el documento técnico",
